@@ -79,6 +79,18 @@ export const parsePlannedCents = (body: unknown) => {
   return fields?.plannedCents ?? null;
 };
 
+export const parsePlanLines = (body: unknown) => {
+  const lines = (body as { lines?: unknown } | null)?.lines;
+  if (!Array.isArray(lines)) return null;
+  const parsed = lines.map((line: { categoryId?: unknown; plannedCents?: unknown } | null) =>
+    typeof line?.categoryId === "string" &&
+    (line.plannedCents === null || (isCents(line.plannedCents) && Number(line.plannedCents) >= 0))
+      ? { category: line.categoryId, planned_cents: line.plannedCents as number | null }
+      : null,
+  );
+  return parsed.every((line) => line !== null) ? parsed : null;
+};
+
 export const parseNewCategory = (body: unknown) => {
   const fields = parseFields(body, categoryFields, ["name", "group", "kind"]);
   return (

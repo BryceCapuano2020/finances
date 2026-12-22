@@ -1,5 +1,6 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
-import type { BudgetSettings, IsoDate, SinkingFund, Snapshot } from "../domain.ts";
+import type { BudgetLine, BudgetSettings, IsoDate, SinkingFund, Snapshot } from "../domain.ts";
+import { monthLines } from "./month-lines.ts";
 import { expenseTransactions, spentCents } from "./spend.ts";
 import { sum } from "./stats.ts";
 
@@ -50,9 +51,9 @@ const savedToward = (
 ): number => {
   const first = monthOf(since);
   const last = monthOf(today);
-  const planned = snapshot.budget.filter(
-    (l) => l.categoryId === fund.categoryId && l.month > first && l.month <= last,
-  );
+  const planned: BudgetLine[] = [];
+  for (let m = addMonths(first, 1); m <= last; m = addMonths(m, 1))
+    planned.push(...monthLines(snapshot.budget, m).filter((l) => l.categoryId === fund.categoryId));
   const spent = expenseTransactions(snapshot).filter(
     (t) => t.categoryId === fund.categoryId && monthOf(t.date) > first && monthOf(t.date) <= last,
   );

@@ -33,30 +33,32 @@ export const useBudgetEditors = () => {
         }),
     );
 
+  const putLines = (
+    month: IsoMonth,
+    lines: { categoryId: string; plannedCents: number | null }[],
+  ) => (lines.length ? putJson(`/api/budget/${month}`, { lines }) : Promise.resolve());
+
   const saveLines = (month: IsoMonth, lines: BudgetLine[]) =>
     editSnapshot(
       (s) => setMonthLines(s, month, lines),
-      async () => {
-        for (const l of lines) {
-          await putJson(`/api/budget/${month}/${l.categoryId}`, { plannedCents: l.plannedCents });
-        }
-      },
+      () =>
+        putLines(
+          month,
+          lines.map(({ categoryId, plannedCents }) => ({ categoryId, plannedCents })),
+        ),
     );
 
   const restoreLines = (month: IsoMonth, previous: BudgetLine[], written: BudgetLine[]) =>
     editSnapshot(
       (s) => setMonthLines(s, month, previous),
-      async () => {
+      () => {
         const kept = new Set(previous.map((l) => l.categoryId));
-        for (const l of previous) {
-          await putJson(`/api/budget/${month}/${l.categoryId}`, { plannedCents: l.plannedCents });
-        }
-        for (const l of written) {
-          if (kept.has(l.categoryId)) continue;
-          await deleteJson(`/api/budget/${month}/${l.categoryId}`).catch((e) => {
-            if (!(e instanceof ApiError && e.status === 404)) throw e;
-          });
-        }
+        return putLines(month, [
+          ...previous.map(({ categoryId, plannedCents }) => ({ categoryId, plannedCents })),
+          ...written
+            .filter((l) => !kept.has(l.categoryId))
+            .map(({ categoryId }) => ({ categoryId, plannedCents: null })),
+        ]);
       },
     );
 

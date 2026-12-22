@@ -1,3 +1,4 @@
+import { monthLines } from "../budget/month-lines.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { Detector, Insight, Transaction } from "../domain.ts";
 import { netTransactions } from "../flows/net.ts";
@@ -31,9 +32,9 @@ export const fixedLineDrift: Detector = (snapshot) => {
   const current = monthOf(snapshot.asOf);
   const spending = netTransactions(snapshot);
   const insights: Insight[] = [];
-  for (const line of snapshot.budget) {
+  for (const line of monthLines(snapshot.budget, current)) {
     const category = snapshot.categories.find((c) => c.id === line.categoryId);
-    if (line.month !== current || category?.variability !== "fixed") continue;
+    if (category?.variability !== "fixed") continue;
     const spends = recentSpend(spending, snapshot.asOf, line.categoryId);
     if (!spends) continue;
     const actual = median(spends);

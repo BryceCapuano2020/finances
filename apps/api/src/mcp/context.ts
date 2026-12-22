@@ -58,6 +58,7 @@ export const toolContext = ({
     undefined,
     agentActor(connection),
     call,
+    timeZone,
   );
   const scoped = scopedLedger(ledger, connection.accountIds);
   return {

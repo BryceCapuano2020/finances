@@ -33,6 +33,44 @@ describe("budget", () => {
     expect((await send("DELETE", "/budget/2026-01/c1")).status).toBe(404);
   });
 
+  it("saves a suggested plan as one change that keeps started months as shown", async () => {
+    const { db, store, send } = await setup();
+    await store.upsertCategories([makeCategory({ id: "c2", name: "Supermarket" })]);
+    await send("PUT", "/budget/2025-10/c1", { plannedCents: 40_000 });
+    const lines = () =>
+      db
+        .prepare("SELECT month, category_id, planned_cents FROM budget_lines ORDER BY 1, 2")
+        .all()
+        .then((r) => r.results);
+    const before = await lines();
+    const count = async () => (await store.changes(null, 50)).batches.length;
+    const batches = await count();
+    const res = await send("PUT", "/budget/2025-10", {
+      lines: [
+        { categoryId: "c1", plannedCents: 100 },
+        { categoryId: "c2", plannedCents: 200 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(await lines()).toEqual([
+      { month: "2025-10", category_id: "c1", planned_cents: 100 },
+      { month: "2025-10", category_id: "c2", planned_cents: 200 },
+      { month: "2025-11", category_id: "c1", planned_cents: 40_000 },
+    ]);
+    expect((await count()) - batches).toBe(1);
+    const [made] = (await store.changes(null, 1)).batches;
+    await store.undoChange(made?.id ?? "", false);
+    expect(await lines()).toEqual(before);
+  });
+
+  it.each([{}, { lines: [] }, { lines: [{ categoryId: "c1" }] }, { lines: [{ plannedCents: 1 }] }])(
+    "rejects the lines %j",
+    async (body) => {
+      const { send } = await setup();
+      expect((await send("PUT", "/budget/2026-01", body)).status).toBe(400);
+    },
+  );
+
   it("returns 404 for an unknown category", async () => {
     const { send } = await setup();
     expect((await send("PUT", "/budget/2026-01/nope", { plannedCents: 1 })).status).toBe(404);

@@ -7,9 +7,12 @@ import {
   type Op,
   refused,
   type SyncCounts,
+  shownPlanRows,
   TOMBSTONES_TABLE,
+  wholePlanOps,
 } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
+import { budgetLines, type OpenMonth, openMonthOf, planMonths } from "./budget.ts";
 import {
   checkExpected,
   type Expected,
@@ -65,6 +68,7 @@ export const commandRunner = (
   db: D1Database,
   log: ChangeLog,
   now: () => string,
+  openMonth: OpenMonth = openMonthOf(now),
 ): CommandRunner => ({
   async run(command, raw, options = {}) {
     const { grant, dryRun = false } = options;
@@ -72,7 +76,9 @@ export const commandRunner = (
       return refused("insufficient_scope", "this connection can only read");
     const parsed = command.parse(raw);
     if (!parsed.ok) return refused("invalid_input", parsed.error);
-    const rows = await readRows(db, command.reads(parsed.value));
+    const refs = command.reads(parsed.value);
+    const read = await budgetLines(db, planMonths(refs));
+    const rows = shownPlanRows(refs, await readRows(db, refs), read);
     const planned = command.plan(rows, parsed.value, now());
     if (!planned.ok) return planned;
     const blocked = outside(grant, command.accounts?.(rows, parsed.value) ?? []);
@@ -80,7 +86,8 @@ export const commandRunner = (
       return refused("account_not_allowed", "this connection cannot change that account", {
         account_ids: blocked,
       });
-    const { ops } = planned.plan;
+    const budget = await budgetLines(db, planMonths(planned.plan.ops));
+    const ops = wholePlanOps(planned.plan.ops, budget, openMonth());
     const touched = await previewOps(db, ops);
     const checked = checkExpected(touched, options.expected ?? {});
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);

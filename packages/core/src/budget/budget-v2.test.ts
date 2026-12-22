@@ -231,7 +231,10 @@ describe("sinkingFunds", () => {
 
   it("ignores spending and planning before the last due date", () => {
     const snapshot = ledger({
-      budget: [line({ month: "2026-03", categoryId: "insurance", plannedCents: 99999 })],
+      budget: [
+        line({ month: "2026-03", categoryId: "insurance", plannedCents: 99999 }),
+        line({ month: "2026-04", categoryId: "insurance", plannedCents: 0 }),
+      ],
       transactions: [spend("x", "2026-06-02", 50000, "insurance")],
     });
     const [plan] = sinkingFunds(snapshot, "2026-12-11", { ...settings, sinkingFunds: [fund] });

@@ -1,10 +1,12 @@
-import type {
-  BudgetLine,
-  IsoMonth,
-  PaybackLink,
-  SavedFilter,
-  Tag,
-  TransferPair,
+import {
+  type BudgetLine,
+  copyForward,
+  type IsoMonth,
+  type PaybackLink,
+  planUpsert,
+  type SavedFilter,
+  type Tag,
+  type TransferPair,
 } from "@finances/core";
 import { byKey, type Capture, type ChangeLog, capture } from "./changes/index.ts";
 import {
@@ -22,6 +24,7 @@ import {
   toTag,
   toTransferPair,
 } from "./ledger-rows.ts";
+import { budgetLines, type OpenMonth, writePlan } from "./write/budget.ts";
 
 type RecurringDecisionValue = "confirmed" | "rejected";
 
@@ -65,6 +68,7 @@ export const ledgerDailyEdits = (
   newId: () => string,
   now: () => string,
   log: ChangeLog,
+  openMonth: OpenMonth,
 ): LedgerDailyEdits => {
   const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
   const logged = async (captures: Capture[], sql: string, ...params: unknown[]) =>
@@ -267,22 +271,14 @@ export const ledgerDailyEdits = (
     },
 
     async copyPreviousBudget(month) {
-      await logged(
-        [
-          capture(
-            "budget_lines",
-            "SELECT ? AS k0, category_id AS k1 FROM budget_lines WHERE month = ?",
-            month,
-            previousMonth(month),
-          ),
-        ],
-        `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
-         SELECT ?, category_id, planned_cents, 0 FROM budget_lines
-         WHERE month = ? AND NOT EXISTS (SELECT 1 FROM budget_lines WHERE month = ?)`,
-        month,
-        previousMonth(month),
-        month,
-      );
+      const budget = await budgetLines(db, [previousMonth(month), month]);
+      if (!budget.some((l) => l.month === month))
+        await writePlan(
+          db,
+          log,
+          openMonth,
+          copyForward(budget, previousMonth(month), month).map((l) => planUpsert(l)),
+        );
       const rows = await db
         .prepare("SELECT * FROM budget_lines WHERE month = ? ORDER BY category_id")
         .bind(month)

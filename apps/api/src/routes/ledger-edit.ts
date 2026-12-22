@@ -1,4 +1,4 @@
-import { type RuleActions, ruleCriteriaIssue, todayIso } from "@finances/core";
+import { type RuleActions, ruleCriteriaIssue, setPlan, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { closeUnlisted, isClose, isSourceChange, keepByStatement } from "./account-source.ts";
@@ -8,6 +8,7 @@ import {
   parseMonth,
   parseNewCategory,
   parseNewRule,
+  parsePlanLines,
   parsePlannedCents,
   parseRuleOrder,
   parseRulePatch,
@@ -23,6 +24,15 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
       if (id !== undefined && !(await store().categoryExists(id))) return false;
     return true;
   };
+
+  app.put("/budget/:month", async (c) => {
+    const month = parseMonth(c.req.param("month"));
+    const lines = parsePlanLines(await readBody(c));
+    if (!month) return badRequest("month must be YYYY-MM");
+    if (!lines?.length) return badRequest("body needs lines of categoryId and plannedCents");
+    const outcome = await store().run(setPlan, { month, lines });
+    return outcome.ok ? c.json({ ok: true }) : badRequest(outcome.message);
+  });
 
   app.put("/budget/:month/:categoryId", async (c) => {
     const month = parseMonth(c.req.param("month"));

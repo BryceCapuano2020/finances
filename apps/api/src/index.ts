@@ -43,7 +43,9 @@ export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = a
     .route("/api/metrics", metricsRoutes(sink))
     .route(
       "/api",
-      ledgerRoutes(() => d1Ledger(meter.env.DB)),
+      ledgerRoutes(() =>
+        d1Ledger(meter.env.DB, undefined, undefined, undefined, undefined, env.APP_TIME_ZONE),
+      ),
     )
     .route("/api/plaid", plaidRoutes())
     .route("/webhooks/plaid", plaidWebhook());

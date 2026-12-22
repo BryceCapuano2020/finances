@@ -1,5 +1,12 @@
-import type { Account, BudgetLine, Category, IsoMonth, Rule } from "@finances/core";
-import { camelKeys, ruleActionsArgs } from "@finances/core";
+import {
+  type Account,
+  type BudgetLine,
+  type Category,
+  camelKeys,
+  type IsoMonth,
+  type Rule,
+  ruleActionsArgs,
+} from "@finances/core";
 import { byIds, byKey, type ChangeLog } from "./changes/index.ts";
 import {
   type AccountRow,
@@ -12,6 +19,7 @@ import {
   toCategory,
   toRule,
 } from "./ledger-rows.ts";
+import { type OpenMonth, writePlan } from "./write/budget.ts";
 
 export interface AccountPatch {
   userName?: string | null;
@@ -43,7 +51,12 @@ const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
 const retiredActions = (stored: object) =>
   Object.fromEntries(Object.entries(stored).filter(([key]) => !KNOWN_ACTIONS.includes(key)));
 
-export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog): LedgerEdits => {
+export const ledgerEdits = (
+  db: D1Database,
+  newId: () => string,
+  log: ChangeLog,
+  openMonth: OpenMonth,
+): LedgerEdits => {
   const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
   const logged = async (table: string, key: unknown[], sql: string, ...params: unknown[]) => {
     const [result] = await log.write([byKey(table, ...key)], [statement(sql, ...params)]);
@@ -80,17 +93,15 @@ export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog)
 
   return {
     async setBudgetLine(month, categoryId, plannedCents) {
-      const r = await logged(
-        "budget_lines",
-        [month, categoryId],
-        `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
-         SELECT ?, id, ?, 0 FROM categories WHERE id = ?
-         ON CONFLICT(month, category_id) DO UPDATE SET planned_cents = excluded.planned_cents, source = NULL`,
-        month,
-        plannedCents,
-        categoryId,
-      );
-      if (r.meta.changes === 0) return null;
+      if (!(await categoryById(categoryId))) return null;
+      await writePlan(db, log, openMonth, [
+        {
+          kind: "upsert",
+          table: "budget_lines",
+          key: { month, category_id: categoryId },
+          values: { planned_cents: plannedCents },
+        },
+      ]);
       const row = await first<BudgetLineRow>(
         "SELECT * FROM budget_lines WHERE month = ? AND category_id = ?",
         month,
@@ -99,16 +110,10 @@ export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog)
       return row && toBudgetLine(row);
     },
 
-    async deleteBudgetLine(month, categoryId) {
-      const r = await logged(
-        "budget_lines",
-        [month, categoryId],
-        "DELETE FROM budget_lines WHERE month = ? AND category_id = ?",
-        month,
-        categoryId,
-      );
-      return r.meta.changes > 0;
-    },
+    deleteBudgetLine: (month, categoryId) =>
+      writePlan(db, log, openMonth, [
+        { kind: "delete", table: "budget_lines", key: { month, category_id: categoryId } },
+      ]),
 
     async createCategory(input) {
       const category = { ...input, id: manualId() };

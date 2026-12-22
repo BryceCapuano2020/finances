@@ -5,6 +5,7 @@ import {
   isStale,
   TOMBSTONES_TABLE,
 } from "@finances/core";
+import { keptThroughUndo, type OpenMonth } from "../write/budget.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { orphanedRows } from "./orphans.ts";
 import {
@@ -194,6 +195,7 @@ export const undoStatements = (
 export const undoChange = async (
   db: D1Database,
   log: ChangeLog,
+  openMonth: OpenMonth,
   id: string,
   dryRun: boolean,
   options: UndoOptions = {},
@@ -208,7 +210,8 @@ export const undoChange = async (
       skipped: plan.skipped,
     };
   const undoId = crypto.randomUUID();
-  await db.batch(undoStatements(db, log, plan, undoId));
+  const kept = await keptThroughUndo(db, plan.fresh, openMonth);
+  await db.batch(undoStatements(db, log, plan, undoId, kept));
   const undone = await changeBatch(db, undoId);
   return undone ? { kind: "done", batch: undone, skipped: plan.skipped } : { kind: "undone" };
 };

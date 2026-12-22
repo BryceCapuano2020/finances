@@ -69,7 +69,7 @@ describe("fixedLineDrift", () => {
 
   it("ignores budget lines outside the current month", () => {
     const snapshot = snapshotWith(150000, 180000);
-    snapshot.budget = [line({ month: "2026-11", categoryId: "rent", plannedCents: 150000 })];
+    snapshot.budget = [line({ month: "2027-01", categoryId: "rent", plannedCents: 150000 })];
     expect(fixedLineDrift(snapshot)).toEqual([]);
   });
 

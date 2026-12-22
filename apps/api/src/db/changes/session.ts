@@ -1,4 +1,5 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, netOutSession } from "@finances/core";
+import { keptThroughUndo, type OpenMonth } from "../write/budget.ts";
 import type { ChangeLog } from "./capture.ts";
 import { changeBatch, toChangeRows } from "./read.ts";
 import {
@@ -55,6 +56,7 @@ export const sessionBatches = async (db: D1Database, sessionId: string) =>
 export const undoSession = async (
   db: D1Database,
   log: ChangeLog,
+  openMonth: OpenMonth,
   sessionId: string | string[],
   {
     also = [],
@@ -99,9 +101,18 @@ export const undoSession = async (
   const nothingRestored = !plans.length && skipped.length > 0;
   const last = plans.length - 1;
   const unlogged = [...also, ...(plans.length ? [] : (logged?.statements ?? []))];
+  const kept = await keptThroughUndo(
+    db,
+    plans.flatMap((p) => p.fresh),
+    openMonth,
+  );
+  const atEnd = {
+    captures: [...kept.captures, ...(logged?.captures ?? [])],
+    statements: [...kept.statements, ...(logged?.statements ?? [])],
+  };
   const statements = [
     ...plans.flatMap((plan, i) =>
-      undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
+      undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? atEnd : undefined),
     ),
     ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
   ];

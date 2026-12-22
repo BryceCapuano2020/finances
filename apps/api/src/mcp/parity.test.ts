@@ -14,6 +14,7 @@ const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 const PENDING_TOOLS: string[] = [];
 
 const WRITE_ROUTES: Record<string, Coverage> = {
+  "PUT /api/budget/:month": { tool: "set_plan" },
   "PUT /api/budget/:month/:categoryId": { tool: "set_plan" },
   "DELETE /api/budget/:month/:categoryId": { tool: "set_plan" },
   "POST /api/budget/:month/copy-previous": { tool: "set_plan" },

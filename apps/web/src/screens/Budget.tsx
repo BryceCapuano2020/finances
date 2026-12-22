@@ -7,6 +7,7 @@ import {
   budgetFor,
   categoryAverages,
   type IsoMonth,
+  monthLines,
   monthOf,
   type PlanSectionView,
   planViews,
@@ -118,7 +119,7 @@ export const Budget = () => {
   });
   const sectionOf = (key: SectionKey) => plan.sections.find((s) => s.key === key);
   const rowsOf = (key: SectionKey) => (sectionOf(key)?.rows ?? []).map(withGroup);
-  const typed = snapshot.budget.filter((l) => l.month === month);
+  const typed = monthLines(snapshot.budget, month);
   const suggested = () => suggestBudget(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {

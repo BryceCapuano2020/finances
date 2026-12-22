@@ -7,6 +7,7 @@ import {
   decideArgs,
   deleteItem,
   deleteItemArgs,
+  monthLines,
   type PlanLine,
   saveCategory,
   saveCategoryArgs,
@@ -50,7 +51,7 @@ const withLastMonth = (
     ...lines.map((l) => l.category),
     ...budget.filter((b) => b.month === month).map((b) => b.categoryId),
   ]);
-  const last = budget.filter((b) => b.month === addMonths(month, -1));
+  const last = monthLines(budget, addMonths(month, -1));
   const fresh = last.filter((b) => !planned.has(b.categoryId));
   const report: CopyReport = {
     copied: fresh.map((b) => nameOf(b.categoryId)),
