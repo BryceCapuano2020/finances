@@ -33,12 +33,21 @@ const entryStatus = (of: typeof bill, rows: Parameters<typeof entryStatuses>[1])
   entryStatuses([of], rows, TODAY).get(of.id);
 
 describe("entryStatuses", () => {
-  it("shows the latest due date while it is unpaid", () => {
-    expect(entryStatus(bill, [])).toEqual({ nextDue: "2030-03-05", status: "late" });
+  it("shows the oldest late date", () => {
+    expect(entryStatus(bill, [])).toEqual({ nextDue: "2030-01-05", status: "late" });
+  });
+
+  it("shows the oldest late date when more than one is late", () => {
+    const paid = [row("2030-01-05", -9_000, "City Power")];
+    expect(entryStatus(bill, paid)).toEqual({ nextDue: "2030-02-05", status: "late" });
+    const march = { from: "2030-02-01", to: "2030-03-31" };
+    const next = entryStatuses([bill], paid, TODAY, march).get(bill.id);
+    expect(next).toEqual({ nextDue: "2030-02-05", status: "late" });
   });
 
   it("moves on once it is paid", () => {
-    const paid = [row("2030-03-05", -9_000, "City Power")];
+    const dates = ["2030-01-05", "2030-02-05", "2030-03-05"];
+    const paid = dates.map((date) => row(date, -9_000, "City Power"));
     expect(entryStatus(bill, paid)).toEqual({
       nextDue: "2030-04-05",
       status: "due",
