@@ -11106,7 +11106,7 @@
                 "ends_on": {
                   "type": "string",
                   "format": "date",
-                  "description": "Only with end. Defaults to today"
+                  "description": "Only with end. Defaults to the later of today and the first date"
                 }
               }
             },
