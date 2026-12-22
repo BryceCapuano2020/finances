@@ -43,12 +43,26 @@ export const moveAccountRefs: Command<MoveAccountRefs> = {
 
   plan(rows: (ChangeRecord | null)[], input) {
     const to = new Map(input.moves.map((m) => [m.from, m.to]));
+    const from = new Map(
+      rowsOf(input).map(({ key }, i) => [key.id, rows[i]?.account_id as string | null]),
+    );
     const ops = rowsOf(input).flatMap(({ table, key, column }, i): Op[] => {
       const value = rows[i]?.[column];
       if (typeof value !== "string") return [];
       const next = column === "account_id" ? (to.get(value) ?? null) : moved(value, to);
       return next === null ? [] : [{ kind: "update", table, key, values: { [column]: next } }];
     });
-    return { ok: true, plan: { ops } };
+    const holds = ops.flatMap((op) =>
+      op.table === "schedule_entries" && op.kind === "update"
+        ? [
+            {
+              table: op.table,
+              key: op.key,
+              values: { account_id: from.get(op.key.id as string) ?? null },
+            },
+          ]
+        : [],
+    );
+    return { ok: true, plan: { ops, holds } };
   },
 };

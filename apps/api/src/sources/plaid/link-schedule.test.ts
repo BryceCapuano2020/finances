@@ -1,5 +1,5 @@
 import { saveScheduleEntry } from "@finances/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import "../../../test/cloudflare-workers.ts";
 import { linkWorld, NOW, PICKS } from "../../../test/plaid/link-world.ts";
 import { d1Ledger } from "../../db/ledger.ts";
@@ -102,5 +102,24 @@ describe("linking over an imported account", () => {
     const world = await seeded();
     await confirm(world, { matches: {} });
     expect(await entries(world.db)).toEqual(BEFORE);
+  });
+
+  it("finishes the link when an entry changes account as it is being moved", async () => {
+    const world = await seeded();
+    const prepare = world.db.prepare.bind(world.db);
+    const spy = vi.spyOn(world.db, "prepare").mockImplementation((sql) => {
+      if (sql.includes("write_guards") && sql.includes("schedule_entries")) {
+        spy.mockRestore();
+        void prepare(
+          "UPDATE schedule_entries SET account_id = 'elsewhere' WHERE id = 'manual:mine'",
+        ).run();
+      }
+      return prepare(sql);
+    });
+    await confirm(world);
+    const moved = await entries(world.db);
+    expect(moved).toEqual(AFTER.map((e) => (e.id === "manual:mine" ? row(e.id, "elsewhere") : e)));
+    const status = prepare("SELECT status FROM plaid_items WHERE item_id = 'item-1'");
+    expect(await status.first("status")).toBe("live");
   });
 });

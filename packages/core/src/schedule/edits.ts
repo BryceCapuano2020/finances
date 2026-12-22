@@ -93,6 +93,28 @@ const renameFinder = (
   };
 };
 
+const booked = (transactions: Transaction[], today: IsoDate) =>
+  transactions
+    .filter((t) => !t.pending && t.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+const current = (entries: ScheduleEntry[], today: IsoDate) =>
+  entries.filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today));
+
+const offerable = (rows: Transaction[], today: IsoDate, entries: ScheduleEntry[]) =>
+  renameFinder(rows, today, entries, (entry, payee) =>
+    turnedDown(entry, { entryId: entry.id, reason: "payee", payee }),
+  );
+
+export const offeredPayees = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+): string[] => {
+  const renamed = offerable(booked(transactions, today), today, entries);
+  return current(entries, today).flatMap((e) => renamed(e)?.merchant ?? []);
+};
+
 const turnedDown = (entry: ScheduleEntry, edit: ProposedEdit): boolean =>
   entry.dismissedEdits.some(({ reason, value }) => {
     if (edit.reason === "payee") return reason === "payee" && value === normalizePayee(edit.payee);
@@ -107,9 +129,7 @@ export const editsFrom = (
   today: IsoDate,
   duesIn: (from: IsoDate, to: IsoDate) => Due[],
 ): ProposedEdit[] => {
-  const rows = transactions
-    .filter((t) => !t.pending && t.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const rows = booked(transactions, today);
   const dues = new Map<string, Due[]>();
   for (const due of duesIn(rows[0]?.date ?? today, today)) {
     const own = dues.get(due.entryId);
@@ -117,19 +137,15 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = renameFinder(rows, today, entries, (entry, payee) =>
-    turnedDown(entry, { entryId: entry.id, reason: "payee", payee }),
-  );
-  return entries
-    .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
-    .flatMap((entry): ProposedEdit[] => {
-      const named = renamed(entry);
-      if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
-      const own = dues.get(entry.id) ?? [];
-      const changes = [priceChange(entry, own, dateOf, today), ended(entry, own)];
-      const change = changes.find((edit) => edit !== null && !turnedDown(entry, edit));
-      return change ? [change] : [];
-    });
+  const renamed = offerable(rows, today, entries);
+  return current(entries, today).flatMap((entry): ProposedEdit[] => {
+    const named = renamed(entry);
+    if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
+    const own = dues.get(entry.id) ?? [];
+    const changes = [priceChange(entry, own, dateOf, today), ended(entry, own)];
+    const change = changes.find((edit) => edit !== null && !turnedDown(entry, edit));
+    return change ? [change] : [];
+  });
 };
 
 export const proposeEdits = (

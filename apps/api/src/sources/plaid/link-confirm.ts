@@ -333,6 +333,12 @@ const finishLink = async (
   ]);
 };
 
+const runStep = async (step: Command, run: () => Promise<CommandOutcome>) => {
+  const outcome = await run();
+  const reread = step === "move_account_refs" && !outcome.ok && outcome.code === "stale";
+  return reread ? run() : outcome;
+};
+
 const refusal = (command: string, outcome: CommandOutcome) =>
   outcome.ok ? null : `${command} refused: ${outcome.message}`;
 
@@ -359,7 +365,8 @@ export const advanceLink = async (
         return "live" as const;
       }
       const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
-      const refused = refusal(command.name, await ledger.run(command, input, options));
+      const run = () => ledger.run(command, input, options);
+      const refused = refusal(command.name, await runStep(step.command, run));
       if (refused) {
         emitFor(deps.db, "link.confirm.step", { step: "rollback", rows: step.seq, of: step.total });
         await rollback(refused);

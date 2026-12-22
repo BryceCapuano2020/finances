@@ -1,5 +1,5 @@
-import { mergeAccounts } from "@finances/core";
-import { describe, expect, it } from "vitest";
+import { mergeAccounts, moveAccountRefs } from "@finances/core";
+import { describe, expect, it, vi } from "vitest";
 import { POWER, scheduleFixture } from "../../test/schedule.ts";
 
 const path = (id: string) => `/schedule/${encodeURIComponent(id)}`;
@@ -130,6 +130,24 @@ describe("two schedule writes at once", () => {
       }),
       f.send("PATCH", path(id), { accountId: "a4" }),
     ]);
+    expect((await f.stored())[0]?.accountId).toBe("a4");
+  });
+
+  it("never moves an entry a link did not read", async () => {
+    const { f, id } = await added({ ...POWER, accountId: "a2" });
+    const batch = f.db.batch.bind(f.db);
+    const spy = vi.spyOn(f.db, "batch").mockImplementationOnce(async (statements) => {
+      spy.mockRestore();
+      await f.send("PATCH", path(id), { accountId: "a4" });
+      return batch(statements);
+    });
+    const moved = await f.ledger.run(moveAccountRefs, {
+      moves: [{ from: "a2", to: "a3" }],
+      rule_ids: [],
+      filter_ids: [],
+      schedule_ids: [id],
+    });
+    expect(moved).toMatchObject({ ok: false, code: "stale" });
     expect((await f.stored())[0]?.accountId).toBe("a4");
   });
 

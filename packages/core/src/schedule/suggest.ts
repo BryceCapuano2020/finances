@@ -3,6 +3,7 @@ import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { cycleDays } from "./cadence.ts";
 import { isCarried } from "./carried.ts";
 import { type Context, detect, type Found, groupSeries } from "./detect.ts";
+import { offeredPayees } from "./edits.ts";
 import { homeSeries, ONE_AT_A_TIME } from "./home.ts";
 import { ownedMatcher } from "./owned.ts";
 import { knownPayees, normalizePayee } from "./payee.ts";
@@ -72,7 +73,10 @@ export const suggestions = (
     context,
   );
   const listed = ownedMatcher(owned, rows, today);
-  const unlisted = found.filter(({ entry }) => !listed(entry));
+  const offered = knownPayees(offeredPayees(entries, transactions, today));
+  const unlisted = found.filter(
+    ({ entry }) => !listed(entry) && [...knownPayees(entry.payees)].every((p) => !offered.has(p)),
+  );
   return withIds(unlisted, new Set(owned.map((e) => e.id)));
 };
 

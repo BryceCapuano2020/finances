@@ -144,7 +144,7 @@ export const getSchedule = readTool({
         dismissed_edits: e.dismissedEdits.map((edit) => ({ ...edit })),
         next_due: nextDue,
         status,
-        yearly_cents: yearlyEntryCents(e),
+        yearly_cents: yearlyEntryCents(e, ctx.today),
         suggested: suggested(e),
       })),
       edits: proposeEdits(entries, snapshot.transactions, ctx.today)

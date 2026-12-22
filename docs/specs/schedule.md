@@ -68,7 +68,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. This does not apply to a payee that also charges for other things, meaning one with a payment in the last 3 cycles that settled no due date. There, a $60 order never pays a $15 membership. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
 - A payment exactly halfway between two due dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
-- A paycheck expects the regular amount. A payment from the entry's own payee within 3 days of the date settles it at any amount, so a raise never shows late. The new amount is offered as an edit. Further from the date, a deposit more than 25 percent off never settles it. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
+- A paycheck expects the regular amount. A payment from the entry's own payee within 3 days of the date settles it from half the expected pay up, so a raise or a short check never shows late and a small reimbursement settles nothing. The new amount is offered as an edit. Further from the date, a deposit more than 25 percent off never settles it. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
 - A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
 - A missed date counts as late only while no later date of the same entry has been paid. Rent missed in March clears once April is paid. Two unpaid months in a row still show the older one. This holds for the status, `next_due` in any range, Bills still to pay and the count of missed dates.
@@ -100,7 +100,7 @@ Precision first. A person should agree with at least 9 of 10 suggestions.
 - Weak and on the list: two or three charges of a bill about a month apart, one insurance charge with cadence unknown and no next date, a steady subscription that turned irregular, and anything quiet for more than 1.5 cycles.
 - More than 3 missed dates drops it from the list.
 - Strong means a recent payment within 1.5 cycles and a steady amount, or a bill or income signal.
-- Never suggest what the owner already has. A dismissed or quiet entry hides a suggestion only when the payee or bank text matches. The same amount and day is never enough.
+- Never suggest what the owner already has. A dismissed or quiet entry hides a suggestion only when the payee or bank text matches. The same amount and day is never enough. A new name offered as an edit is not suggested while the offer stands.
 - A new payee name is offered as an edit after two charges on the due date. One is enough when the names share their main words, the amount is close and the day matches. That payee is then not suggested.
 - An ended entry counts 0 for the year ahead.
 - Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.

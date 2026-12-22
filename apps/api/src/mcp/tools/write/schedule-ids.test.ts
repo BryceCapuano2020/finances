@@ -43,3 +43,14 @@ describe("save_schedule_entry", () => {
     expect((await f.stored())[0]?.payees).toEqual(["Grid Co"]);
   });
 });
+
+describe("get_schedule", () => {
+  it("reports nothing a year for an entry that has ended", async () => {
+    const f = await scheduleFixture();
+    await f.add({ ...POWER, anchor: "2029-01-05", endsOn: "2029-06-05" });
+    const found = (await f.call("get_schedule", {})) as unknown as {
+      value: { entries: { yearly_cents: number }[] };
+    };
+    expect(found.value.entries.map((e) => e.yearly_cents)).toEqual([0]);
+  });
+});

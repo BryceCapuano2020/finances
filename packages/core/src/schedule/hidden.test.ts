@@ -27,20 +27,26 @@ describe("what the owner's entries hide", () => {
     expect(found(history, [box])).toEqual([]);
   });
 
-  it.each(["dismissed", "confirmed"] as const)(
-    "keeps a new subscription beside a %s entry with the same amount and day",
-    (state) => {
-      const gym = entry({
-        name: "Old Gym",
-        amountCents: -1_500,
-        anchor: "2030-01-05",
-        cadence: monthly(5),
-        state,
-      });
-      const history = rows(spring("05"), -1_500, "Streamly");
-      expect(found(history, [gym]).map((e) => e.name)).toEqual(["Streamly"]);
-    },
-  );
+  const oldGym = (over: Partial<ReturnType<typeof entry>> = {}) =>
+    entry({
+      name: "Old Gym",
+      amountCents: -1_500,
+      anchor: "2030-01-05",
+      cadence: monthly(5),
+      ...over,
+    });
+  const names = (owned: ReturnType<typeof entry>) =>
+    found(rows(spring("05"), -1_500, "Streamly"), [owned]).map((e) => e.name);
+
+  it("keeps a new subscription beside a dismissed entry with the same amount and day", () => {
+    expect(names(oldGym({ state: "dismissed" }))).toEqual(["Streamly"]);
+  });
+
+  it("lists it beside a confirmed one only once it is turned down as a new name", () => {
+    expect(names(oldGym())).toEqual([]);
+    const dismissedEdits = [{ reason: "payee" as const, value: "streamly" }];
+    expect(names(oldGym({ dismissedEdits }))).toEqual(["Streamly"]);
+  });
 });
 
 describe("a payee the owner may mean", () => {
