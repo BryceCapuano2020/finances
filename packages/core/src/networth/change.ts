@@ -9,10 +9,15 @@ export interface NotChange {
 
 /**
  * Splits the movement across the points into what counts as change and what does not: the first
- * balance of an account that joins, the last of one that leaves, and every move of an old one.
+ * balance of an account that joins, the last of one that a twin replaces, and every move of an old
+ * one. Any other account that leaves drops to zero.
  * A point with no split by account is never guessed about.
  */
-export const notChange = (points: NetWorthPoint[], old: ReadonlySet<string>): NotChange => {
+export const notChange = (
+  points: NetWorthPoint[],
+  old: ReadonlySet<string>,
+  replaced: ReadonlySet<string>,
+): NotChange => {
   const result: NotChange = { cents: 0, leftOutOld: false };
   for (let i = 1; i < points.length; i++) {
     const before = points[i - 1]?.accountCents;
@@ -23,8 +28,9 @@ export const notChange = (points: NetWorthPoint[], old: ReadonlySet<string>): No
       const to = after[id];
       if (old.has(id)) result.leftOutOld = true;
       if (from === undefined) result.cents += to ?? 0;
-      else if (to === undefined) result.cents -= from;
-      else if (old.has(id)) result.cents += to - from;
+      else if (to === undefined) {
+        if (replaced.has(id)) result.cents -= from;
+      } else if (old.has(id)) result.cents += to - from;
     }
   }
   return result;

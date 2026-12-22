@@ -54,12 +54,17 @@ const clean = (text: string, institution: string): string =>
     institution,
   );
 
+/** The last four of the account number, from the field or the end of the name. */
+export const accountMask = (a: Pick<Account, "name" | "mask">): string | undefined => {
+  const bare = a.name.replace(IMPORT_TAG, "");
+  return a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;
+};
+
 export const accountDisplayName = (a: NameInput): string => {
   const owner = a.userName?.trim();
   if (owner) return owner;
   if (VENMO.test(a.institution)) return "Venmo";
-  const bare = a.name.replace(IMPORT_TAG, "");
-  const mask = a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;
+  const mask = accountMask(a);
   const product = clean(a.name, a.institution) || clean(a.officialName ?? "", a.institution);
   const banking = a.type === "cash" || a.type === "credit";
   const base = banking && mask ? a.institution : product || a.institution;
@@ -67,8 +72,7 @@ export const accountDisplayName = (a: NameInput): string => {
 };
 
 export const accountRowName = (a: NameInput): string => {
-  const bare = a.name.replace(IMPORT_TAG, "");
-  const mask = a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;
+  const mask = accountMask(a);
   const banking = a.type === "cash" || a.type === "credit";
   if (a.userName?.trim() || VENMO.test(a.institution) || !banking || !mask) {
     return accountDisplayName(a);

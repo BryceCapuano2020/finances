@@ -3,6 +3,7 @@ import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { notChange } from "./change.ts";
+import { replacedAccounts } from "./replaced.ts";
 import { staleAccounts } from "./stale.ts";
 
 export interface OldBalance {
@@ -108,9 +109,11 @@ export const netWorthView = (
     today,
     lastCheck,
   );
+  const compared = moved ? points.slice(-held.length) : [];
   const excluded = notChange(
-    moved ? points.slice(-held.length) : [],
+    compared,
     new Set(stale.map((a) => a.id)),
+    replacedAccounts(compared, accounts),
   );
   const first = moved ? held[0] : all.at(-1);
   const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);
