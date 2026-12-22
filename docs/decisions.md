@@ -1,6 +1,6 @@
 # Product decisions
 
-The owner's answers, in order. Anything not listed here is still open, and gets asked before it is built in.
+The owner's answers up to 2026-12-21, in order. New ones go in `decisions/`, one file each. Anything in neither place is still open, and gets asked before it is built in.
 
 | Date | Topic | Decision |
 |---|---|---|
