@@ -201,6 +201,7 @@ const modeView = (
   incomeFloorCents: number,
   whole: boolean,
   landedFlow: CashFlow = flow,
+  inHandFlow: CashFlow = landedFlow,
 ): CashFlowModeView => {
   const landedValue = new Map(landedFlow.nodes.map((n) => [n.id, n.valueCents]));
   const income = sumCents(
@@ -226,12 +227,16 @@ const modeView = (
   const landedRows = projected ? valueRows : shownFigures(landedFlow, whole);
   const landedSpent = shownSpent(landedFlow, landedRows);
   const landedIncome = shownIncome(landedFlow, landedRows);
+  const inHandRows = shownFigures(inHandFlow, whole);
+  const savedInHand = shownIncome(inHandFlow, inHandRows) - shownSpent(inHandFlow, inHandRows);
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const value = valueRows.get(n.id) ?? shownCents(n.valueCents, whole);
     const expected = shownCents(n.projectedCents, whole);
+    // Saved is hatched for whatever landed money does not cover, as income is.
+    const due = n.kind === "saved" ? value - Math.max(0, savedInHand) : expected;
     const landed =
       n.kind === "saved"
         ? landedIncome - landedSpent
@@ -253,7 +258,7 @@ const modeView = (
       compareCents: shownCompare,
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
       sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), landedIncome),
-      projectedFill: Math.min(1, expected / Math.max(1, value)),
+      projectedFill: Math.max(0, Math.min(1, due / Math.max(1, value))),
       showValue: n.kind !== "hub",
     };
   });
@@ -363,7 +368,7 @@ export const cashFlowViews = (
   const gate = landedIncome >= floor ? 0 : Number.POSITIVE_INFINITY;
   return {
     soFar: modeView(drawn, false, gate, whole, landed),
-    projected: modeView(ahead, true, gate, whole),
+    projected: modeView(ahead, true, gate, whole, ahead, landed),
   };
 };
 

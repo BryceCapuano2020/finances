@@ -332,7 +332,7 @@ describe("cashFlowViews projected fill", () => {
     for (const mode of ["soFar", "projected"] as const) {
       const saved = views[mode].nodes.find((n) => n.kind === "saved");
       // $9,630 is drawn and $4,630 of it is in hand.
-      expect(saved).toMatchObject({ valueCents: 963000, projectedCents: 500000 });
+      expect(saved).toMatchObject({ valueCents: 963000 });
       expect(saved?.projectedFill).toBeCloseTo(500000 / 963000, 12);
     }
   });
