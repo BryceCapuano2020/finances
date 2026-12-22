@@ -26,6 +26,19 @@ for (const width of [1440, 375]) {
       }
     });
 
+    test("filing a person payment under a spending category counts it", async ({ page }) => {
+      await openDemo(page, "/spending/transactions");
+      const day = page.locator('main .card section[aria-label="2030-12-09"]');
+      const dana = day.locator('[data-tx-id="t-dana"]');
+      await expect(dana).toHaveAttribute("data-counted", "none");
+      const before = await day.locator(".day-head .num").innerText();
+      await dana.locator("[data-tx-open]").click();
+      await pick(page.locator(".drawer"), "Category", "Restaurants");
+      await expect(dana).toHaveAttribute("data-counted", "amount");
+      await expect(dana.locator(".num.r")).toHaveClass(/\bpos\b/);
+      await expect(day.locator(".day-head .num")).not.toHaveText(before);
+    });
+
     test("a day header equals its calendar cell", async ({ page }) => {
       await openDemo(page, "/spending");
       const cell = page.locator(".cal-day:has(.cal-amt)[data-date]").first();

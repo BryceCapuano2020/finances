@@ -83,7 +83,7 @@ describe("cashFlow", () => {
       "2026-12-01",
       "2026-12-31",
     );
-    expect(flow.expenseCents).toBe(12000);
+    expect(flow.expenseCents).toBe(21000);
   });
 
   it("nets a refund larger than spending inside the category", () => {

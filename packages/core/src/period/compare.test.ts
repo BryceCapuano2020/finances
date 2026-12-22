@@ -223,7 +223,7 @@ describe("comparePeriod shared rules", () => {
       }
     }
     expect(comparePeriod(snapshot, periodOf("month", TODAY), TODAY, "previous").spentCents).toBe(
-      91000,
+      95000,
     );
   });
 
