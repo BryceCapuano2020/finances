@@ -58,7 +58,7 @@ export interface OverridableLedger
   ): Promise<CommandOutcome>;
   keepByStatement(accountId: string): Promise<CommandOutcome>;
   feedEnded(accountId: string): Promise<boolean>;
-  callClaimed(): boolean;
+  callClaimed(): string | null;
 }
 
 const defined = (o: TransactionPatch) =>
@@ -98,7 +98,7 @@ export const d1Ledger = (
     setOverrides: (ids, override, options) =>
       commands.run(updateTransactions, { ids, set: defined(override) }, options),
     feedEnded: (accountId) => feedEnded(db, accountId),
-    callClaimed: () => log.claimed(),
+    callClaimed: () => log.claimedBatch(),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,

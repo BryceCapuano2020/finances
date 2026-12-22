@@ -78,7 +78,7 @@ export interface ChangeLog {
   ): D1PreparedStatement[];
   syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
   callBatch: string | null;
-  claimed(): boolean;
+  claimedBatch(): string | null;
 }
 
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -93,11 +93,11 @@ export const changeLog = (
 ): ChangeLog => {
   const callBatch = call ? crypto.randomUUID() : null;
   const connectionId = actor.kind === "agent" ? (actor.connectionId ?? null) : null;
-  let claimed = false;
+  let claimed: string | null = null;
 
   const claimCall = (batchId: string) => {
     if (claimed || !connectionId) return [];
-    claimed = true;
+    claimed = batchId;
     const { idempotency, usage } = call ?? {};
     return [
       ...(idempotency
@@ -186,6 +186,6 @@ export const changeLog = (
 
     syncBatch: (source, counts) => open(crypto.randomUUID(), { kind: "sync", source }, { counts }),
     callBatch,
-    claimed: () => claimed,
+    claimedBatch: () => claimed,
   };
 };

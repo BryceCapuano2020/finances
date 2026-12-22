@@ -94,6 +94,96 @@ const race = async (
   return [results[0] as Outcome<WriteResult>, results[1] as Outcome<WriteResult>];
 };
 
+const signal = () => {
+  let resolve = () => {};
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
+// Both calls find no stored result, then the `slow` one reads the ledger only after the other
+// call has committed. `replyPending` also keeps the committing call from saving its result until
+// the slow call has looked for it (or has returned without looking).
+const overtake = async (
+  f: WriteFixture,
+  name: string,
+  body: Record<string, unknown>,
+  { slow, replyPending }: { slow: 0 | 1; replyPending: boolean },
+) => {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) throw new Error("no tool");
+  const { ctx, context } = testContext({ db: f.db, now: NOW });
+  const bothLooked = signal();
+  const committed = signal();
+  const slowLooked = signal();
+  let arrived = 0;
+  const calls = ([0, 1] as const).map((i) => {
+    const real = limitStore(f.db, ctx.connection.id, NOW, "UTC", () => "h");
+    let looks = 0;
+    const limits = {
+      ...real,
+      replay: async (key: string) => {
+        const prior = await real.replay(key);
+        if (++looks > 1) {
+          if (i === slow) slowLooked.resolve();
+          return prior;
+        }
+        if (++arrived === 2) bothLooked.resolve();
+        await bothLooked.promise;
+        if (i === slow) await committed.promise;
+        return prior;
+      },
+      remember: async (...saved: Parameters<typeof real.remember>) => {
+        if (i !== slow) {
+          committed.resolve();
+          if (replyPending) await slowLooked.promise;
+        }
+        return real.remember(...saved);
+      },
+    };
+    const result = runTool(tool, body, context, limits) as Promise<Outcome<WriteResult>>;
+    return i === slow ? result.finally(() => slowLooked.resolve()) : result;
+  });
+  const [a, b] = await Promise.all(calls);
+  const stored = await limitStore(f.db, ctx.connection.id, NOW, "UTC", () => "h").replay("k1");
+  return { a: value(a as Outcome<WriteResult>), b: value(b as Outcome<WriteResult>), stored };
+};
+
+const orderings = [
+  { slow: 0, replyPending: false },
+  { slow: 1, replyPending: false },
+  { slow: 0, replyPending: true },
+  { slow: 1, replyPending: true },
+] as const;
+
+describe.each(orderings)("concurrent calls with one key, $slow slower ($replyPending)", (order) => {
+  it.each([
+    ["update_transactions", args("one")],
+    ["delete_transactions", { ids: ["t1"], idempotency_key: "k1" }],
+  ])("%s returns one stored result to both", async (name, body) => {
+    const f = await writeFixture();
+    const { a, b, stored } = await overtake(f, name, body, order);
+    const batches = await f.batches();
+    expect(batches.length).toBe(1);
+    expect(a).toMatchObject({ change_id: batches[0]?.id, rows_changed: 1 });
+    expect(a.rows.length).toBeGreaterThan(0);
+    expect(b).toEqual(a);
+    expect(stored?.result).toEqual(a);
+    const used = await f.db.prepare("SELECT rows FROM mcp_usage WHERE bucket LIKE 'd:%'").first();
+    expect(used).toEqual({ rows: 1 });
+  });
+});
+
+it("never replaces a stored result", async () => {
+  const f = await writeFixture();
+  const { ctx } = testContext({ db: f.db, now: NOW });
+  const limits = limitStore(f.db, ctx.connection.id, NOW, "UTC", () => "h");
+  await limits.remember("k1", "h1", { change_id: null, summary: "first" }, null);
+  await limits.remember("k1", "h1", { change_id: null, summary: "second" }, null);
+  expect((await limits.replay("k1"))?.result).toEqual({ change_id: null, summary: "first" });
+});
+
 describe("idempotency keys on logged writes", () => {
   it("applies two concurrent writes with one key once and returns one result", async () => {
     const f = await writeFixture();

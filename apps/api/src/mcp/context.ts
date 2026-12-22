@@ -68,6 +68,6 @@ export const toolContext = ({
     today: todayIso(now, timeZone),
     timeZone,
     allows: accountFilter(connection.accountIds),
-    usageCounted: () => ledger.callClaimed(),
+    claimedChange: () => ledger.callClaimed(),
   };
 };

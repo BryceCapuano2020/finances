@@ -91,8 +91,21 @@ const placeholderId = (result: unknown): string | null => {
     : null;
 };
 
+type Stored = { hash: string; result: unknown };
+
+// The call that commits stores a placeholder with its change, then saves its result.
+const saved = async (key: string, first: Stored, limits: LimitStore): Promise<Stored> => {
+  let row = first;
+  for (let n = 0; n < LIMITS.resultPolls && placeholderId(row.result) !== null; n++) {
+    await new Promise((done) => setTimeout(done, LIMITS.resultPollMs));
+    row = (await limits.replay(key)) ?? row;
+  }
+  return row;
+};
+
 const settled = async (
-  prior: { hash: string; result: unknown },
+  key: string,
+  prior: Stored,
   hash: string,
   limits: LimitStore,
   ctx: ToolContext,
@@ -103,8 +116,9 @@ const settled = async (
       message: "This idempotency_key was used with other arguments",
       fix: "Use a new idempotency_key for a different call",
     });
-  const id = placeholderId(prior.result);
-  if (id === null) return ok(prior.result as WriteResult);
+  const { result } = await saved(key, prior, limits);
+  const id = placeholderId(result);
+  if (id === null) return ok(result as WriteResult);
   const change = await limits.changeOf(id);
   const used = await limits.rowsUsedToday();
   return ok({
@@ -155,10 +169,19 @@ const runWrite = async (
   );
   if (key && !dryRun) {
     const prior = await limits.replay(key);
-    if (prior) return settled(prior, hash, limits, ctx);
+    if (prior) return settled(key, prior, hash, limits, ctx);
   }
+  // Another call with this key may have committed since the replay above, and its result then
+  // answers this one too. A placeholder for this call's own change does not count.
+  const overtaken = async (call: ToolContext) => {
+    const prior = key && !dryRun ? await limits.replay(key) : null;
+    if (!key || !prior) return null;
+    const id = placeholderId(prior.result);
+    if (id !== null && id === call.claimedChange()) return null;
+    return settled(key, prior, hash, limits, call);
+  };
   const planned = await tool.plan(input, ctx);
-  if (!planned.ok) return planned;
+  if (!planned.ok) return (await overtaken(ctx)) ?? planned;
   const plan = planned.value;
   const counted = tool.limits === "counted";
   const left = Math.max(0, ctx.connection.dailyRowCap - (await limits.rowsUsedToday()));
@@ -175,30 +198,40 @@ const runWrite = async (
   }
   if (large) {
     const checked = await checkHandle(limits, tool.name, hash, handle);
-    if (!checked.ok) return checked;
+    if (!checked.ok) return (await overtaken(ctx)) ?? checked;
   }
   if (counted && plan.rows > left)
-    return fail({
-      code: "daily_limit",
-      message: `This call changes ${plan.rows} rows and ${left} are left today`,
-      fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
-      details: { daily_rows_left: left, resets_on: limits.resetsOn() },
-    });
+    return (
+      (await overtaken(ctx)) ??
+      fail({
+        code: "daily_limit",
+        message: `This call changes ${plan.rows} rows and ${left} are left today`,
+        fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
+        details: { daily_rows_left: left, resets_on: limits.resetsOn() },
+      })
+    );
   const rows = counted ? plan.rows : 0;
   const keyed = key ? { key, hash } : undefined;
   const usage = rows ? { bucket: limits.usageBucket(), rows } : undefined;
   const call = context(plan.summary, keyed, usage, run?.sessionId);
-  const applied = await tool.apply(plan.ops, call).catch(async (e) => {
-    const prior = key ? await limits.replay(key) : null;
-    if (!prior) throw e;
-    return prior;
-  });
-  if ("hash" in applied) return settled(applied, hash, limits, ctx);
+  let applied: Outcome<Applied>;
+  try {
+    applied = await tool.apply(plan.ops, call);
+  } catch (e) {
+    // Any stored row answers, this call's own too: its write may have committed before the error.
+    const stored = await overtaken(ctx);
+    if (stored) return stored;
+    throw e;
+  }
+  const theirs = await overtaken(call);
+  if (theirs) return theirs;
   if (!applied.ok) return applied;
-  if (rows && !call.usageCounted()) await limits.addRows(rows);
+  if (rows && call.claimedChange() === null) await limits.addRows(rows);
   const result = resultOf(plan, applied.value.changeId, false, left - rows, applied.value);
-  if (key) await limits.remember(key, hash, result);
-  return ok(result);
+  if (!key) return ok(result);
+  await limits.remember(key, hash, result, call.claimedChange());
+  // Calls that changed nothing may have saved first; the stored result answers them all.
+  return (await overtaken(call)) ?? ok(result);
 };
 
 const invalidInput = (tool: ToolDef, message: string) =>

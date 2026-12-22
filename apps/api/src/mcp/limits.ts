@@ -6,6 +6,8 @@ export const LIMITS = {
   previewTtlMs: 10 * 60_000,
   callsPerMinute: 60,
   idempotencyTtlMs: 24 * 60 * 60_000,
+  resultPolls: 20,
+  resultPollMs: 100,
 };
 
 type PreviewCheck = "ok" | "preview_mismatch" | "preview_expired";
@@ -45,7 +47,8 @@ export interface LimitStore {
   checkPreview(handle: string, tool: string, hash: string): Promise<PreviewCheck>;
   replay(key: string): Promise<{ hash: string; result: unknown } | null>;
   changeOf(changeId: string): Promise<{ rows: number; summary: string } | null>;
-  remember(key: string, hash: string, result: unknown): Promise<void>;
+  /** Keeps the first result saved; `claimed` names the change whose placeholder it may fill. */
+  remember(key: string, hash: string, result: unknown, claimed: string | null): Promise<void>;
 }
 
 export const limitStore = (
@@ -124,13 +127,14 @@ export const limitStore = (
         .first<{ n: number }>();
       return { rows: count?.n ?? 0, summary: batch.summary ?? "" };
     },
-    async remember(key, hash, result) {
+    async remember(key, hash, result, claimed) {
       await db
         .prepare(
           `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
+           ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json
+           WHERE result_json = json_object('change_id', ?)`,
         )
-        .bind(connectionId, key, hash, JSON.stringify(result), at)
+        .bind(connectionId, key, hash, JSON.stringify(result), at, claimed)
         .run();
     },
   };
