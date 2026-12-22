@@ -54,6 +54,7 @@ export interface PlanSectionView {
   spentCents: number;
   leftCents: number;
   avg?: SectionAverages;
+  unbudgeted?: true;
 }
 
 export interface PlanTop {
@@ -66,6 +67,8 @@ export interface PlanView {
   sections: PlanSectionView[];
   top: PlanTop;
   flexibleTile?: FlexibleTile;
+  /** The month has no budget lines, so there is no plan to grade spending against. */
+  unbudgeted?: true;
 }
 
 export interface PlanOptions extends ViewOptions {
@@ -358,6 +361,28 @@ const flexibleTileOf = (
 
 const HIDDEN_ROW = "hidden";
 
+/** Spending alone: every Planned, Left and Over figure is gone, guessed bill amounts included. */
+const ungraded = (view: PlanView): PlanView => ({
+  ...view,
+  unbudgeted: true,
+  sections: view.sections.map((s) => ({
+    ...s,
+    unbudgeted: true,
+    plannedCents: 0,
+    leftCents: 0,
+    rows: s.rows.map((r) => ({
+      ...r,
+      planCents: 0,
+      rolloverCents: 0,
+      leftCents: 0,
+      overCents: 0,
+      unplanned: true,
+      bar: null,
+    })),
+  })),
+  top: { ...view.top, plannedCents: 0, leftCents: 0 },
+});
+
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
 const planBuilder = (
@@ -486,7 +511,7 @@ const planBuilder = (
     });
     const planned$ = sum(sections.map((s) => s.plannedCents));
     const spent$ = sum(sections.map((s) => s.spentCents));
-    return {
+    const view: PlanView = {
       sections,
       top: { plannedCents: planned$, spentCents: spent$, leftCents: planned$ - spent$ },
       ...(flexible
@@ -499,6 +524,7 @@ const planBuilder = (
           }
         : {}),
     };
+    return lines.size === 0 ? ungraded(view) : view;
   };
 };
 

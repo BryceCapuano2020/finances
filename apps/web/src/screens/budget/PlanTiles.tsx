@@ -12,6 +12,7 @@ export const PlanTiles = ({
   closed,
   billsLeftCents,
   days,
+  unbudgeted = false,
 }: {
   view: PlanComparison;
   top: PlanTop;
@@ -19,14 +20,15 @@ export const PlanTiles = ({
   closed: boolean;
   billsLeftCents: number;
   days: number;
+  unbudgeted?: boolean;
 }) => {
   if (view === "plan")
     return (
       <section aria-label="Budget pace">
         <div className="tiles plan">
-          <Stat label="Planned" value={formatDollars(top.plannedCents)} />
+          {unbudgeted ? null : <Stat label="Planned" value={formatDollars(top.plannedCents)} />}
           <Stat label="Spent" value={formatNet(top.spentCents)} />
-          {top.leftCents < 0 ? (
+          {unbudgeted ? null : top.leftCents < 0 ? (
             <div className="plan-over">
               <Stat label="Over" value={formatDollars(-top.leftCents)} />
             </div>

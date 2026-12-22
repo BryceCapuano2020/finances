@@ -54,10 +54,13 @@ const Figures = ({
   lumpy,
   quiet,
   avgLabel,
+  noPlan,
   onPlanned,
 }: {
   row: PlanRow;
   avgLabel: string;
+  /** A closed month with no budget: there is no plan to show or set. */
+  noPlan: boolean;
   lumpy: boolean;
   quiet: boolean;
   upcoming: boolean;
@@ -67,7 +70,9 @@ const Figures = ({
 }) => {
   if ((row.hidden || row.id === UNCATEGORIZED_ROW) && view === "plan")
     return <td className="r" colSpan={2} />;
-  const plan = (
+  const plan = noPlan ? (
+    <td />
+  ) : (
     <td className="num r" data-label="Plan">
       <PlanCell
         name={row.name}
@@ -129,6 +134,7 @@ export const PlanGroup = ({
   readOnly,
   onPlanned,
   onTurnOff,
+  unbudgeted = false,
 }: {
   title: string;
   rows: PlanRow[];
@@ -143,15 +149,17 @@ export const PlanGroup = ({
   readOnly: boolean;
   onPlanned: (categoryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
+  unbudgeted?: boolean;
 }) => {
   const { today } = useData();
+  const noPlan = unbudgeted && readOnly;
   const upcoming = month > monthOf(today);
   const avg = view === "avg";
   const heads: [string, string, string, string] = [
     "Category",
     "Spent",
-    avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
-    avg ? (lumpy ? "" : "Vs avg") : quiet ? "" : "Left",
+    avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : noPlan ? "" : "Plan",
+    avg ? (lumpy ? "" : "Vs avg") : quiet || noPlan ? "" : "Left",
   ];
   const card = (
     <Card
@@ -208,6 +216,7 @@ export const PlanGroup = ({
                 avgLabel={heads[2] ?? ""}
                 view={view}
                 readOnly={readOnly}
+                noPlan={noPlan}
                 onPlanned={(cents) => onPlanned(r.id, cents)}
               />
               <td className="r">

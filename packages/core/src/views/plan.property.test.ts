@@ -25,16 +25,16 @@ describe("Plan", () => {
 
   it("adds sections to the top figures and subtracts left from exact cents", () => {
     holds(snapshotArb, ({ snapshot, month, today }) => {
-      const { sections, top } = planView(snapshot, month, { whole: false, today });
+      const { sections, top, unbudgeted } = planView(snapshot, month, { whole: false, today });
       const sum = (pick: (s: (typeof sections)[number]) => number) =>
         sections.reduce((t, s) => t + pick(s), 0);
       expect(top.spentCents).toBe(sum((s) => s.spentCents));
       expect(top.plannedCents).toBe(sum((s) => s.plannedCents));
-      expect(top.leftCents).toBe(top.plannedCents - top.spentCents);
+      expect(top.leftCents).toBe(unbudgeted ? 0 : top.plannedCents - top.spentCents);
       for (const row of sections.flatMap((s) => s.rows)) {
         const cap = row.planCents + row.rolloverCents;
-        expect(row.leftCents).toBe(Math.max(0, cap - row.spentCents));
-        expect(row.overCents).toBe(Math.max(0, row.spentCents - cap));
+        expect(row.leftCents).toBe(unbudgeted ? 0 : Math.max(0, cap - row.spentCents));
+        expect(row.overCents).toBe(unbudgeted ? 0 : Math.max(0, row.spentCents - cap));
       }
     });
   });

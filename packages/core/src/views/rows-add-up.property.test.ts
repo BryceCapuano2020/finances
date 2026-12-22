@@ -308,13 +308,15 @@ describe("rows add up: Budget groups", () => {
             s.key === "flexible" ? r.planCents : r.planCents + r.rolloverCents;
           expect(sumCents(s.rows.map(room))).toBe(s.plannedCents);
           expect(sumCents(s.rows.map((r) => r.spentCents))).toBe(s.spentCents);
-          expect(s.leftCents).toBe(s.plannedCents - s.spentCents);
+          expect(s.leftCents).toBe(view.unbudgeted ? 0 : s.plannedCents - s.spentCents);
           const ids = s.rows.map((r) => r.id);
           expect(new Set(ids).size).toBe(ids.length);
         }
         expect(sumCents(view.sections.map((s) => s.plannedCents))).toBe(view.top.plannedCents);
         expect(sumCents(view.sections.map((s) => s.spentCents))).toBe(view.top.spentCents);
-        expect(view.top.leftCents).toBe(view.top.plannedCents - view.top.spentCents);
+        expect(view.top.leftCents).toBe(
+          view.unbudgeted ? 0 : view.top.plannedCents - view.top.spentCents,
+        );
       },
       RUNS,
     );

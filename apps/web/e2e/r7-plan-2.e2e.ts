@@ -140,7 +140,9 @@ test("a closed month is read only and its rows agree with the tile within half a
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: /plan for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
-  await expect(tile(page, "Planned")).toHaveCount(1);
+  // This month has no budget lines, so there is no Planned figure.
+  await expect(tile(page, "Planned")).toHaveCount(0);
+  await expect(page.locator('section.card[aria-label="Unplanned"] .plan-static')).toHaveCount(0);
   await view(page, "Against avg month");
   const rows = await page.locator('section.card[aria-label="Flexible"] tbody tr').count();
   expect(
