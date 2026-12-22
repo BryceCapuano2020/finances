@@ -30,6 +30,7 @@ const setup = async () => {
         .first<{ n: number }>()
     )?.n;
   return {
+    f,
     log: async () =>
       (
         value(await f.call("list_changes", {})) as unknown as {
@@ -39,7 +40,8 @@ const setup = async () => {
     remove: async () => value(await f.call("delete_transactions", { ids: ["monarch:r"] })),
     undo: async (change_id: string | null | undefined) =>
       value(await f.call("undo_change", { change_id })),
-    importAgain: () => f.ledger.upsertTransactions(history),
+    importAgain: (merchant = "Juniper Cafe") =>
+      f.ledger.upsertTransactions(history.map((r) => ({ ...r, merchant }))),
     rows: () => count("transactions", "id"),
     tombstones: () => count("removed_bank_rows", "transaction_id"),
   };
@@ -57,6 +59,30 @@ describe("deleting an imported row", () => {
     const t = await setup();
     expect((await t.remove()).rows_changed).toBe(1);
     expect(await t.log()).toMatchObject({ rows_count: 1 });
+  });
+
+  it("leaves no tombstone when redoing the delete skips an edited row", async () => {
+    const t = await setup();
+    const undone = await t.undo((await t.remove()).change_id);
+    await t.importAgain("Juniper Bar");
+    await t.f.call("undo_change", { change_id: undone.change_id });
+    expect(await t.rows()).toBe(1);
+    expect(await t.tombstones()).toBe(0);
+  });
+
+  it("previews only the rows being deleted", async () => {
+    const t = await setup();
+    const dry = value(await t.f.call("delete_transactions", { ids: ["monarch:r"], dry_run: true }));
+    expect(dry.rows.map((r) => r.entity_id)).toEqual(["monarch:r"]);
+  });
+
+  it("counts one row in a run and on a retry", async () => {
+    const t = await setup();
+    value(await t.f.call("start_run", { run_id: "r1", name: "Tidy" }));
+    const args = { ids: ["monarch:r"], run_id: "r1", idempotency_key: "k1" };
+    value(await t.f.call("delete_transactions", args));
+    expect(value(await t.f.call("delete_transactions", args)).rows_changed).toBe(1);
+    expect(value(await t.f.call("get_run", { run_id: "r1" }))).toMatchObject({ rows_changed: 1 });
   });
 
   it("comes back on undo, once", async () => {

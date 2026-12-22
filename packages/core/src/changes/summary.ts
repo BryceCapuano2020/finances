@@ -8,7 +8,7 @@ import {
   type JsonValue,
   WHOLE_RECORD,
 } from "./types.ts";
-import { isTombstoneRow, visibleRows } from "./visible.ts";
+import { visibleRows } from "./visible.ts";
 
 export type NameOf = (field: string, value: JsonValue) => string | undefined;
 
@@ -73,7 +73,7 @@ export const changeSummary = (
   }
   const link = linkSummary(batch.rows);
   if (link) return link;
-  const shown = visibleRows(batch.rows).filter((r) => !isTombstoneRow(r));
+  const shown = visibleRows(batch.rows);
   const rows = shown.length > 0 ? shown : batch.rows;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;

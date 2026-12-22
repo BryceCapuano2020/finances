@@ -4,7 +4,7 @@ import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } fr
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
-import { RETIRED_TABLE } from "./undo.ts";
+import { RETIRED_TABLE, withoutStranded } from "./undo.ts";
 
 export type GroupUndoOutcome =
   | { kind: "missing" }
@@ -73,7 +73,10 @@ export const undoGroup = async (
       parseRecord(r.after_json),
       parseRecord(current.get(rowKey(r)) ?? null),
     );
-  const fresh = changed.filter((r) => !stale(r));
+  const fresh = withoutStranded(
+    changed.filter((r) => !stale(r)),
+    changed,
+  );
   const skipped = changed.filter(stale).flatMap(toChangeRows);
   if (!fresh.length) return changed.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
   if (dryRun)

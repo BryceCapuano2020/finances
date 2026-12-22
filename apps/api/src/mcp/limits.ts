@@ -1,4 +1,4 @@
-import { addDays, todayIso } from "@finances/core";
+import { addDays, TOMBSTONES_TABLE, todayIso } from "@finances/core";
 import { bumpUsage } from "../db/usage.ts";
 
 export const LIMITS = {
@@ -119,8 +119,8 @@ export const limitStore = (
         .first<{ summary: string | null }>();
       if (!batch) return null;
       const count = await db
-        .prepare("SELECT COUNT(*) AS n FROM change_rows WHERE batch_id = ?")
-        .bind(changeId)
+        .prepare("SELECT COUNT(*) AS n FROM change_rows WHERE batch_id = ? AND tbl <> ?")
+        .bind(changeId, TOMBSTONES_TABLE)
         .first<{ n: number }>();
       return { rows: count?.n ?? 0, summary: batch.summary ?? "" };
     },
