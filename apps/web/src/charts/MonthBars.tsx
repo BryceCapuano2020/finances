@@ -40,18 +40,12 @@ export const MonthBars = ({
 }) => {
   const phone = usePhone();
   const box = useRef<HTMLDivElement>(null);
-  const scrolls = phone && tapReadout;
   const [shown, setShown] = useState<{ text: string; anchor: TipAnchor } | null>(null);
   useEffect(() => {
     const hide = () => setShown(null);
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", hide, { capture: true });
   }, []);
-  useEffect(() => {
-    // Start at the newest month, since the strip is wider than the phone.
-    const el = box.current;
-    if (scrolls && el) el.scrollLeft = el.scrollWidth;
-  }, [scrolls]);
   const figures = monthBarFigures({
     cents: bars.map((b) => b.cents),
     avgCents,
@@ -71,7 +65,7 @@ export const MonthBars = ({
   return (
     <>
       <div
-        className={`year-bars${scrolls ? " scrolls" : ""}`}
+        className="year-bars"
         ref={box}
         style={{ "--cols": bars.length } as React.CSSProperties}
         onPointerLeave={hide}

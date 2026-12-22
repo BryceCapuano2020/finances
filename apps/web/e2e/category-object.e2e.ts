@@ -111,9 +111,7 @@ test("each bar reads out month and amount on tap at 390", async ({ browser }) =>
   await context.close();
 });
 
-test("month bars are 44px wide and the strip starts at the newest month at 390", async ({
-  browser,
-}) => {
+test("all 12 month bars fit a 390 phone, with no sideways scroll", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -122,17 +120,11 @@ test("month bars are 44px wide and the strip starts at the newest month at 390",
   const page = await context.newPage();
   const { panel } = await openFromBreakdown(page);
   const bars = panel.locator(".year-bar");
+  await expect(bars).toHaveCount(12);
   const count = await bars.count();
-  for (let i = 0; i < count; i++) {
-    const box = await bars.nth(i).boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-  }
+  for (let i = 0; i < count; i++) await expect(bars.nth(i)).toBeInViewport({ ratio: 1 });
   const strip = panel.locator(".year-bars");
-  const scrolled = await strip.evaluate(
-    (el) => el.scrollLeft > 0 && el.scrollWidth > el.clientWidth,
-  );
-  expect(scrolled).toBe(true);
-  await expect(bars.nth(count - 1)).toBeInViewport();
+  expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const before = await panel.locator(".obj-figure .label").innerText();
   await bars.nth(count - 2).tap();
   await expect(panel.locator(".obj-figure .label")).not.toHaveText(before);
