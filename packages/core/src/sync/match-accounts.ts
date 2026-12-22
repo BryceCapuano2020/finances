@@ -10,14 +10,27 @@ export const maskOf = (account: MatchableAccount): string | null =>
 const institutionWords = (account: MatchableAccount) =>
   new Set([...words(account.institution)].filter((w) => !GENERIC.has(w)));
 
-const fits = (plaid: MatchableAccount, monarch: MatchableAccount) => {
-  const [a, b] = [maskOf(plaid), maskOf(monarch)];
-  return (
-    plaid.type === monarch.type &&
-    sharedWords(institutionWords(plaid), institutionWords(monarch)) > 0 &&
-    (!a || !b || a === b)
-  );
+// "U.S. Bank" and "TD Bank" have no words left, so the whole name is compared too.
+const institutionKey = (account: MatchableAccount) =>
+  account.institution.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const sameInstitution = (a: MatchableAccount, b: MatchableAccount) =>
+  institutionKey(a) === institutionKey(b) ||
+  sharedWords(institutionWords(a), institutionWords(b)) > 0;
+
+const sameMask = (a: MatchableAccount, b: MatchableAccount) => {
+  const mask = maskOf(a);
+  return mask !== null && mask === maskOf(b);
 };
+
+// An import can leave the type as "other". The last four digits then have to vouch for it.
+const sameKind = (plaid: MatchableAccount, monarch: MatchableAccount) =>
+  plaid.type === monarch.type || (monarch.type === "other" && sameMask(plaid, monarch));
+
+const fits = (plaid: MatchableAccount, monarch: MatchableAccount) =>
+  sameKind(plaid, monarch) &&
+  sameInstitution(plaid, monarch) &&
+  (!maskOf(plaid) || !maskOf(monarch) || sameMask(plaid, monarch));
 
 const ranked = (plaid: MatchableAccount, candidates: MatchableAccount[]) => {
   const mask = maskOf(plaid);
@@ -45,16 +58,17 @@ export const matchAccounts = (
   plaid: MatchableAccount[],
   monarch: MatchableAccount[],
 ): AccountMatch[] => {
-  const options = plaid.map((p) =>
-    ranked(
-      p,
-      monarch.filter((m) => fits(p, m)),
-    ),
-  );
-  const picks = plaid.map((p, i) => settled(p, options[i] ?? [])?.id);
+  const options = plaid.map((p) => {
+    const fitting = monarch.filter((m) => fits(p, m));
+    // The two sources can name one bank differently. These are asked about, never picked.
+    const possible = fitting.length ? [] : monarch.filter((m) => sameKind(p, m) && sameMask(p, m));
+    return { fitting: ranked(p, fitting), possible: ranked(p, possible) };
+  });
+  const picks = plaid.map((p, i) => settled(p, options[i]?.fitting ?? [])?.id);
   const claimed = (id: string) => picks.filter((x) => x === id).length;
   return plaid.map((p, i): AccountMatch => {
-    const candidates = (options[i] ?? []).map((m) => m.id);
+    const { fitting = [], possible = [] } = options[i] ?? {};
+    const candidates = [...fitting, ...possible].map((m) => m.id);
     const pick = picks[i];
     if (pick && claimed(pick) === 1) return { kind: "sure", plaid: p.id, monarch: pick };
     return candidates.length
