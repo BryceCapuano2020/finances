@@ -6,10 +6,10 @@ import {
   mergeTransactions,
   mergeTransactionsArgs,
 } from "@finances/core";
+import { findPairs } from "../../../duplicates/pairing.ts";
 import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
-import { findPairs } from "../pairing.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
 
 const { pair_ids: _pairs, link_ids: _links, ...MERGE } = mergeTransactionsArgs;
@@ -73,7 +73,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
     if (!into.ok) return into;
     if (from.value === into.value)
       return refuse("invalid_input", "from_account and into_account must differ");
-    const found = await findPairs(ctx, {
+    const found = await findPairs(ctx.ledger, {
       account: from.value,
       other: into.value,
       keepAccount: into.value,

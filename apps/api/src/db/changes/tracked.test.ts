@@ -117,6 +117,10 @@ const ROWS: Record<string, Row> = {
       lines_json: '[{"categoryId":null,"amountCents":-1},{"categoryId":null,"amountCents":-1}]',
     },
   },
+  merged_imports: {
+    key: { transaction_id: "monarch:t9" },
+    values: { account_id: "a1", kept_id: "plaid:t9", date: "2030-01-20" },
+  },
   removed_bank_rows: { key: { transaction_id: "plaid:t9" }, values: { account_id: "a1" } },
   plaid_account_links: {
     key: { plaid_account_id: "p1" },

@@ -22,6 +22,9 @@ const ROOMS: Record<string, LazyPart<object>> = {
   "/settings/connections/review": lazyPart(() =>
     import("./screens/connections/LinkReview.tsx").then((m) => m.LinkReview),
   ),
+  "/settings/connections/duplicates": lazyPart(() =>
+    import("./screens/connections/Duplicates.tsx").then((m) => m.Duplicates),
+  ),
   "/settings/activity": lazyPart(() => import("./screens/Activity.tsx").then((m) => m.Activity)),
   "/settings/display": lazyPart(() => import("./screens/Display.tsx").then((m) => m.Display)),
   "/settings/agents": lazyPart(() => import("./screens/Agents.tsx").then((m) => m.Agents)),

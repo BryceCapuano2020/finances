@@ -1,9 +1,10 @@
 import type { JsonValue } from "../changes/types.ts";
+import type { Op } from "../commands/types.ts";
 import { dropState, type RowState, type Steps, without } from "./carry.ts";
 import { type MergeConflict, mergeFields, type OnConflict } from "./merge-fields.ts";
 import { type LinkRow, relinkMerged } from "./merge-links.ts";
-import { tombstone } from "./tombstone.ts";
-import { FLAGS_TABLE, UNMATCHED } from "./types.ts";
+import { isBankId, tombstone } from "./tombstone.ts";
+import { FLAGS_TABLE, MERGED_TABLE, UNMATCHED } from "./types.ts";
 
 export { type MergeConflict, type OnConflict, OVERRIDE_COLUMNS } from "./merge-fields.ts";
 export type { LinkRow } from "./merge-links.ts";
@@ -90,6 +91,17 @@ const carryRow = (
   return { keep_id: pair.keep_id, removed_id: pair.remove_id, carried, conflicts };
 };
 
+const mergedImport = (pair: MergePair, gone: RowState): Op => ({
+  kind: "upsert",
+  table: MERGED_TABLE,
+  key: { transaction_id: pair.remove_id },
+  values: {
+    account_id: String(gone.row?.account_id),
+    kept_id: pair.keep_id,
+    date: String(gone.row?.date),
+  },
+});
+
 export const mergePairs = (
   pairs: MergePair[],
   states: Map<string, RowState>,
@@ -117,6 +129,7 @@ export const mergePairs = (
   for (const pair of pairs) {
     const gone = states.get(pair.remove_id) as RowState;
     steps.attach.push(tombstone(pair.remove_id, String(gone.row?.account_id)));
+    if (!isBankId(pair.remove_id)) steps.attach.push(mergedImport(pair, gone));
     dropState(gone, steps);
   }
   return results;

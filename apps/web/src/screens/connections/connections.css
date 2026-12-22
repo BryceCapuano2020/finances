@@ -491,3 +491,140 @@
     animation: none;
   }
 }
+.dup-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem 9rem 11rem;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-bottom: 1px solid var(--line-faint);
+}
+.dup-entry .btn {
+  justify-self: end;
+}
+.dup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+}
+.dup .dup {
+  gap: var(--s3);
+}
+.dup-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  padding: var(--s3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.dup-bar .btn {
+  margin-left: auto;
+}
+.dup h2,
+.dup h3 {
+  padding: 0 var(--s3);
+}
+.dup h3 {
+  margin-bottom: var(--s2);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.dup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dup li {
+  border-top: 1px solid var(--line-faint);
+}
+.dup-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 5.5rem;
+  align-items: start;
+  gap: var(--s3);
+  padding: var(--s3);
+  cursor: pointer;
+}
+.dup h3 label {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  cursor: pointer;
+}
+.dup h3 input,
+.dup-row input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.dup-sides {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dup-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: var(--s3);
+}
+.dup-row.differ .dup-side {
+  grid-template-columns: 3rem minmax(0, 1fr) 7rem;
+}
+.dup-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dup-source,
+.dup-date,
+.dup-carries {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.dup-carries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s2);
+}
+.dup-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .dup-entry {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    padding-inline: 0;
+  }
+  .dup-entry h2 {
+    grid-column: 1 / -1;
+  }
+  .dup-bar {
+    gap: var(--s4);
+    padding: var(--s3) 0;
+  }
+  .dup-row {
+    grid-template-columns: auto 1fr auto;
+    padding: var(--s3) 0;
+  }
+  .dup h2,
+  .dup h3 {
+    padding-left: 0;
+  }
+  .dup-side {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .dup-row.differ .dup-side {
+    grid-template-columns: 3rem minmax(0, 1fr);
+    gap: 0 var(--s2);
+  }
+  .dup-row.differ .dup-date {
+    grid-column: 2;
+  }
+}

@@ -5,6 +5,7 @@ import { useData } from "../data.tsx";
 import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
 import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
+import { DuplicatesEntry } from "./connections/DuplicatesEntry.tsx";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 import { SourceRow } from "./connections/SourceRow.tsx";
 
@@ -36,6 +37,7 @@ export const Connections = () => {
           Add bank
         </Button>
       </PageHead>
+      <DuplicatesEntry />
       <PlaidItems connect={connect} error={error} detail={detail} busy={busy} />
       <Card title="Sources" flush>
         {SOURCES.map((s) => {

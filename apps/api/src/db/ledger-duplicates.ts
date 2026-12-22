@@ -1,21 +1,17 @@
-import type { MatchableRow } from "@finances/core";
+import {
+  BANK_ID_PREFIX,
+  type DuplicateRow,
+  type ImportedRange,
+  type MergedImport,
+} from "@finances/core";
 
-export interface DuplicateRow extends MatchableRow {
-  account_id: string;
-  hand_category: boolean;
-  excluded: boolean;
-  renamed: boolean;
-  redated: boolean;
-  split: boolean;
-  notes: boolean;
-  tags: boolean;
-  reviewed: boolean;
-  payback: boolean;
-  transfer: boolean;
-}
+export type { DuplicateRow };
 
 export interface LedgerDuplicates {
   duplicateRows(accountIds: string[], from?: string, to?: string): Promise<DuplicateRow[]>;
+  importedAndBankAccounts(): Promise<string[]>;
+  mergedImports(): Promise<MergedImport[]>;
+  importedRanges(): Promise<ImportedRange[]>;
   oldestRowDate(accountId: string): Promise<string | null>;
 }
 
@@ -27,15 +23,14 @@ interface Stored {
   merchant: string;
   raw_description: string;
   pending: number;
-  hand_category: number;
-  has_exclude: number;
-  has_merchant: number;
-  has_date: number;
-  has_split: number;
-  has_notes: number;
+  category_id: string | null;
+  notes: string;
+  reviewed: number;
+  override_json: string | null;
+  split: string | null;
   has_tags: number;
-  is_reviewed: number;
   has_payback: number;
+  is_paying_back: number;
   has_transfer: number;
 }
 
@@ -44,16 +39,17 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
     const found = await db
       .prepare(
         `SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description, t.pending,
-           COALESCE(o.category_override, 0) AS hand_category,
-           o.count_as_spending IS NOT NULL AS has_exclude,
-           o.merchant IS NOT NULL AS has_merchant,
-           o.date IS NOT NULL AS has_date,
-           EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id) AS has_split,
-           COALESCE(o.notes, t.notes) <> '' AS has_notes,
+           t.category_id, t.notes, t.reviewed,
+           CASE WHEN o.transaction_id IS NOT NULL THEN json_object(
+             'category_override', o.category_override, 'category_id', o.category_id,
+             'notes', o.notes, 'reviewed', o.reviewed, 'count_as_spending', o.count_as_spending,
+             'merchant', o.merchant, 'date', o.date) END AS override_json,
+           (SELECT s.lines_json FROM transaction_splits s WHERE s.transaction_id = t.id) AS split,
            EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id) AS has_tags,
-           COALESCE(o.reviewed, t.reviewed) AS is_reviewed,
            EXISTS (SELECT 1 FROM payback_links p WHERE p.dismissed = 0
              AND (p.charge_id = t.id OR p.payback_id = t.id)) AS has_payback,
+           EXISTS (SELECT 1 FROM payback_links p WHERE p.dismissed = 0
+             AND p.payback_id = t.id) AS is_paying_back,
            EXISTS (SELECT 1 FROM transfer_pairs x WHERE x.dismissed = 0
              AND (x.out_id = t.id OR x.in_id = t.id)) AS has_transfer
          FROM transactions t LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
@@ -71,17 +67,40 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
       merchant: r.merchant,
       raw_description: r.raw_description,
       pending: r.pending === 1,
-      hand_category: r.hand_category === 1,
-      excluded: r.has_exclude === 1,
-      renamed: r.has_merchant === 1,
-      redated: r.has_date === 1,
-      split: r.has_split === 1,
-      notes: r.has_notes === 1,
+      category_id: r.category_id,
+      notes: r.notes,
+      reviewed: r.reviewed,
+      override: r.override_json === null ? null : JSON.parse(r.override_json),
+      split: r.split,
       tags: r.has_tags === 1,
-      reviewed: r.is_reviewed === 1,
       payback: r.has_payback === 1,
+      paid_back: r.is_paying_back === 1,
       transfer: r.has_transfer === 1,
     }));
+  },
+  async importedAndBankAccounts() {
+    const found = await db
+      .prepare(
+        `SELECT account_id FROM transactions GROUP BY account_id
+         HAVING SUM(instr(id, ?1) = 1) > 0 AND SUM(instr(id, ?1) <> 1) > 0`,
+      )
+      .bind(BANK_ID_PREFIX)
+      .all<{ account_id: string }>();
+    return found.results.map((r) => r.account_id);
+  },
+  async mergedImports() {
+    const found = await db
+      .prepare(
+        "SELECT transaction_id AS id, account_id, kept_id AS keep_id, date FROM merged_imports",
+      )
+      .all<MergedImport>();
+    return found.results;
+  },
+  async importedRanges() {
+    const found = await db
+      .prepare("SELECT account_id, start_date AS start, end_date AS end FROM statement_imports")
+      .all<ImportedRange>();
+    return found.results;
   },
   oldestRowDate: (accountId) =>
     db

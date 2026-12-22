@@ -1,4 +1,5 @@
 export { MAX_SYNC_ROWS } from "./args.ts";
+export * from "./duplicates.ts";
 export * from "./fields.ts";
 export * from "./link-figures.ts";
 export { maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";

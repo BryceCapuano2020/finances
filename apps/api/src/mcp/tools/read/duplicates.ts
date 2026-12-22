@@ -1,4 +1,5 @@
 import {
+  carriesOf,
   DEFAULT_WINDOW_DAYS,
   invalidInput,
   MAX_WINDOW_DAYS,
@@ -8,7 +9,7 @@ import {
   requireRef,
   arg as s,
 } from "@finances/core";
-import { carriesOf, countsOf, findPairs } from "../pairing.ts";
+import { countsOf, findPairs } from "../../../duplicates/pairing.ts";
 import { accountNames } from "./load.ts";
 import { FORMAT, PAGING, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -59,7 +60,7 @@ export const findDuplicates = readTool({
     const named = accountNames((await ctx.ledger.accounts()).filter((a) => ctx.allows(a.id)));
     const account = requireRef(args.account, named, "account");
     const other = args.other_account ? requireRef(args.other_account, named, "account") : undefined;
-    const found = await findPairs(ctx, {
+    const found = await findPairs(ctx.ledger, {
       account,
       other,
       from: args.from,

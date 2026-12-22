@@ -50,6 +50,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },
+  "POST /api/duplicates/merge": { tool: "merge_transactions" },
   "POST /api/plaid/sync": { tool: "sync_now" },
   "POST /api/changes/group/undo": { tool: "undo_change" },
   "POST /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
