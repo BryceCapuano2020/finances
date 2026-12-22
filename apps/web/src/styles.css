@@ -443,6 +443,7 @@ button.chip[aria-pressed="true"] {
   letter-spacing: -0.01em;
 }
 .networth-old {
+  margin: calc(-1 * var(--s3)) 0 var(--s3);
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--s2);

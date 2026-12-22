@@ -87,16 +87,6 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
               {since}
             </span>
           </div>
-          {view.old.length > 0 ? (
-            <div className="muted small num networth-old">
-              {view.liveOnly ? <span>Live accounts only</span> : null}
-              {view.old.map((o) => (
-                <span key={o.asOf}>
-                  {formatDollars(o.cents)} as of {shortDate(o.asOf)}
-                </span>
-              ))}
-            </div>
-          ) : null}
         </div>
         <div className="networth-ranges">
           <Segmented
@@ -117,6 +107,16 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           </button>
         </div>
       </div>
+      {view.old.length > 0 ? (
+        <div className="muted small num networth-old">
+          {view.liveOnly ? <span>Live accounts only</span> : null}
+          {view.old.map((o) => (
+            <span key={o.asOf}>
+              {formatDollars(o.cents)} as of {shortDate(o.asOf)}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {isBackfillBlocked(snapshot.accounts) ? null : (
         <label className="switch">
           <input
