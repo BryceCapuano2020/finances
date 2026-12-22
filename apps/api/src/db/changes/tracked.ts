@@ -425,4 +425,6 @@ export const tracked = (table: string): Tracked => {
   return def;
 };
 
+export const isTracked = (table: string): boolean => TRACKED.some((t) => t.table === table);
+
 export const rank = (table: string) => TRACKED.findIndex((t) => t.table === table);
