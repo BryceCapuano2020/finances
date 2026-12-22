@@ -1,5 +1,8 @@
+import type { ChangeRecord } from "../changes/types.ts";
 import { daysBetween } from "../dates.ts";
 import type { IsoDate } from "../domain.ts";
+import type { RowState } from "./carry.ts";
+import { mergeFields } from "./merge-fields.ts";
 import { pairRows, type RowPairing } from "./pair-rows.ts";
 import { isBankId } from "./tombstone.ts";
 import type { MatchableRow } from "./types.ts";
@@ -11,16 +14,14 @@ export interface AccountRow extends MatchableRow {
 }
 
 export interface DuplicateRow extends AccountRow {
-  hand_category: boolean;
-  hand_category_id: string | null;
-  excluded: boolean;
-  renamed: boolean;
-  redated: boolean;
-  split: boolean;
-  notes: boolean;
+  category_id: string | null;
+  notes: string;
+  reviewed: number;
+  override: ChangeRecord | null;
+  split: string | null;
   tags: boolean;
-  reviewed: boolean;
   payback: boolean;
+  paid_back: boolean;
   transfer: boolean;
 }
 
@@ -63,20 +64,41 @@ export interface DuplicateRef {
   removeId: string;
 }
 
+const stateOf = (r: DuplicateRow): RowState => ({
+  id: r.id,
+  row: {
+    merchant: r.merchant,
+    raw_description: r.raw_description ?? null,
+    category_id: r.category_id,
+    notes: r.notes,
+    reviewed: r.reviewed,
+  },
+  override: r.override,
+  tags: [],
+  flag: null,
+  split: null,
+});
+
 export const carriesOf = (remove: DuplicateRow, keep: DuplicateRow): string[] => {
-  const clash =
-    remove.hand_category && keep.hand_category && remove.hand_category_id !== keep.hand_category_id;
+  const merged = mergeFields(stateOf(keep), stateOf(remove), "keep");
+  const field = (name: string, set: unknown) => {
+    if (merged.conflicts.some((c) => c.field === name)) return [`${name}_kept`];
+    return merged.carried.includes(name) && set ? [name] : [];
+  };
+  const link = (name: string, mine: boolean, theirs: boolean) =>
+    mine ? [theirs ? `${name}_kept` : name] : [];
+  const { override } = remove;
   return [
-    ...(remove.hand_category ? [clash ? "category_kept" : "category"] : []),
-    ...(remove.renamed && !keep.renamed ? ["merchant"] : []),
-    ...(remove.redated && !keep.redated ? ["date"] : []),
-    ...(remove.excluded && !keep.excluded ? ["count_as_spending"] : []),
-    ...(remove.split && !keep.split ? ["split"] : []),
-    ...(remove.notes ? ["notes"] : []),
+    ...field("category", override?.category_override === 1),
+    ...field("merchant", override?.merchant != null),
+    ...field("date", true),
+    ...field("count_as_spending", true),
+    ...(remove.split && remove.split !== keep.split ? [keep.split ? "split_kept" : "split"] : []),
+    ...field("notes", true),
     ...(remove.tags ? ["tags"] : []),
-    ...(remove.reviewed && !keep.reviewed ? ["reviewed"] : []),
-    ...(remove.payback ? ["payback"] : []),
-    ...(remove.transfer ? ["transfer"] : []),
+    ...field("reviewed", (override?.reviewed ?? remove.reviewed) === 1),
+    ...link("payback", remove.payback, remove.paid_back && keep.paid_back),
+    ...link("transfer", remove.transfer, keep.transfer),
   ];
 };
 

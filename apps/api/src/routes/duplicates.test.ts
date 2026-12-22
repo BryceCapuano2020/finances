@@ -121,6 +121,69 @@ describe("GET /duplicates", () => {
     const [pair] = (await s.list()).groups[0]?.pairs ?? [];
     expect(pair?.carries).toEqual(["category_kept", "notes"]);
   });
+
+  const carries = async (s: Awaited<ReturnType<typeof setup>>) =>
+    (await s.list()).groups[0]?.pairs.find((p) => p.keepId === "plaid:a")?.carries;
+
+  const split = (s: Awaited<ReturnType<typeof setup>>, id: string, first: number) =>
+    s.db
+      .prepare("INSERT INTO transaction_splits (transaction_id, lines_json) VALUES (?, ?)")
+      .bind(
+        id,
+        JSON.stringify([
+          { categoryId: "c1", amountCents: first },
+          { categoryId: "c2", amountCents: -1_234 - first },
+        ]),
+      )
+      .run();
+
+  it("says which of the owner's edits give way to the bank row's", async () => {
+    const s = await setup(twice);
+    await s.ledger.setOverride("plaid:a", {
+      countAsSpending: true,
+      merchant: "Cafe",
+      reviewed: false,
+    });
+    await s.ledger.setOverride("monarch:a", {
+      countAsSpending: false,
+      merchant: "Juniper",
+      reviewed: true,
+    });
+    await split(s, "plaid:a", -100);
+    await split(s, "monarch:a", -200);
+    expect(await carries(s)).toEqual([
+      "merchant_kept",
+      "count_as_spending_kept",
+      "split_kept",
+      "reviewed_kept",
+    ]);
+  });
+
+  it("says nothing about edits the two rows share", async () => {
+    const s = await setup(twice);
+    for (const id of ["plaid:a", "monarch:a"]) {
+      await s.ledger.setOverride(id, { countAsSpending: false, notes: "same", reviewed: true });
+      await split(s, id, -100);
+    }
+    expect(await carries(s)).toEqual([]);
+  });
+
+  it("lists reviewed only when the merge marks the bank row reviewed", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -1_234, reviewed: true }),
+      imported("a", "2030-01-10", { amountCents: -1_234 }),
+    ]);
+    await s.ledger.setOverride("monarch:a", { reviewed: true });
+    expect(await carries(s)).toEqual([]);
+    await s.ledger.setOverride("monarch:a", { reviewed: false });
+    expect(await carries(s)).toEqual([]);
+    await s.db.prepare("UPDATE transactions SET reviewed = 0 WHERE id = 'plaid:a'").run();
+    await s.db.prepare("UPDATE transactions SET reviewed = 1 WHERE id = 'monarch:a'").run();
+    await s.db.prepare("DELETE FROM transaction_overrides").run();
+    expect(await carries(s)).toEqual(["reviewed"]);
+    await s.ledger.setOverride("plaid:a", { reviewed: false });
+    expect(await carries(s)).toEqual([]);
+  });
 });
 
 describe("POST /duplicates/merge", () => {

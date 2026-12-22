@@ -9,12 +9,11 @@ export const DuplicatesEntry = () => {
   return (
     <section className="dup-entry" aria-label="Duplicates">
       <h2>Duplicates</h2>
-      <Stat label="Charges" value={String(view.count || view.tiedCount)} />
-      {view.count ? (
-        <Stat label="Total" value={formatNet(-view.totalCents)} />
-      ) : (
-        <Stat label="Tied" value="" />
-      )}
+      <Stat
+        label={view.count ? "Charges" : "Not sure"}
+        value={String(view.count || view.tiedCount)}
+      />
+      {view.count ? <Stat label="Total" value={formatNet(-view.totalCents)} /> : <span />}
       <a className="btn" href="#/settings/connections/duplicates">
         Review<span className="sr"> duplicates</span>
       </a>

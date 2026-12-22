@@ -16,13 +16,9 @@ export type DuplicatesStatus = "loading" | "ready" | "failed";
 const demoMerged = new Set<string>();
 
 const fetchDuplicates = async (demo: boolean): Promise<Duplicates> => {
-  if (demo) {
-    const { demoDuplicates } = await import("../fixturePlaid.ts");
-    return withoutDuplicates(demoDuplicates(), demoMerged);
-  }
-  const found = await getJson<Duplicates>("/api/duplicates");
+  const found = await getJson<Duplicates>(demo ? "/demo-duplicates.json" : "/api/duplicates");
   if (!found.groups) throw new Error();
-  return found;
+  return withoutDuplicates(found, demoMerged);
 };
 
 const merged = (count: number) => `Merged ${count} ${count === 1 ? "duplicate" : "duplicates"}`;

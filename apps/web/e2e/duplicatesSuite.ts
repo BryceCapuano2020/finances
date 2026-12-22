@@ -60,7 +60,9 @@ export const defineDuplicatesTests = (engine: string) => {
       await expect(page.locator("main h1")).toHaveText("Duplicates");
       await expect(page.locator(".dup-bar .value").nth(1)).toHaveText(total);
       await expect(rows(page)).toHaveCount(6);
-      await expect(page.getByRole("region", { name: "Tied" }).locator("input")).not.toBeChecked();
+      await expect(
+        page.getByRole("region", { name: "Not sure" }).locator("input"),
+      ).not.toBeChecked();
       await expect(mergeButton(page)).toHaveText("Merge 5");
 
       await rows(page).first().click();
@@ -105,7 +107,7 @@ export const defineDuplicatesTests = (engine: string) => {
 
     test("merging every pair leaves an empty screen and no entry", async ({ page }) => {
       await openDemo(page, ROUTE);
-      await page.getByRole("region", { name: "Tied" }).locator("input").check();
+      await page.getByRole("region", { name: "Not sure" }).locator("input").check();
       await mergeButton(page).click();
       await expect(page.getByRole("heading", { name: "No duplicates" })).toBeVisible();
       await page.locator(".empty").getByRole("link", { name: "Connections" }).click();
@@ -164,6 +166,22 @@ export const defineDuplicatesTests = (engine: string) => {
       await expect(page.locator(".toast")).toContainText("These duplicates changed");
       await expect(rows(page)).toHaveCount(2);
       await expect(mergeButton(page)).toHaveText("Merge 2");
+    });
+
+    test("names each edit that gives way to the bank row", async ({ page }) => {
+      const kept = ["count_as_spending_kept", "split_kept", "notes_kept", "reviewed_kept"];
+      const found = answer(1);
+      await openLive(page, ROUTE, {
+        "GET /api/duplicates": (r) =>
+          r.fulfill({
+            json: {
+              ...found,
+              groups: [{ ...found.groups[0], pairs: [{ ...pair(0), carries: kept }] }],
+            },
+          }),
+      });
+      for (const label of ["Exclude stays", "split stays", "notes stay", "review stays"])
+        await expect(rows(page).getByText(`Bank ${label}`, { exact: true })).toBeVisible();
     });
 
     test("a failed load offers Retry, and Connections stays quiet", async ({ page }) => {
