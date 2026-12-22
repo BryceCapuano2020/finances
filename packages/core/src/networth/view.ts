@@ -2,10 +2,8 @@ import { alignEnd } from "../agent/networth.ts";
 import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
-import { type NetWorthJoin, notChange } from "./change.ts";
+import { notChange } from "./change.ts";
 import { staleAccounts } from "./stale.ts";
-
-export type { NetWorthJoin } from "./change.ts";
 
 export interface OldBalance {
   asOf: IsoDate;
@@ -32,8 +30,6 @@ export interface NetWorthView {
   liveOnly: boolean;
   /** Balances older than 3 days, by the day each was last checked. */
   old: OldBalance[];
-  /** Days in the range on which an account's history begins. */
-  joins: NetWorthJoin[];
 }
 
 export interface NetWorthOptions extends ViewOptions {
@@ -114,7 +110,6 @@ export const netWorthView = (
   );
   const excluded = notChange(
     moved ? points.slice(-held.length) : [],
-    accounts,
     new Set(stale.map((a) => a.id)),
   );
   const first = moved ? held[0] : all.at(-1);
@@ -128,6 +123,5 @@ export const netWorthView = (
     startDate: first?.date ?? today,
     liveOnly: excluded.leftOutOld,
     old: oldBalances(stale, lastCheck, whole),
-    joins: excluded.joins,
   };
 };

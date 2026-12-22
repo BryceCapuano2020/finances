@@ -30,7 +30,6 @@ export {
   wealthTimeline,
 } from "./timeline.ts";
 export {
-  type NetWorthJoin,
   type NetWorthRange,
   type NetWorthSeriesPoint,
   type NetWorthView,

@@ -132,7 +132,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
       )}
       <ErrorText message={error} />
       <div key={range} className="swap-in">
-        <WealthTimeline timeline={timeline} range={range} table={table} joins={view.joins} />
+        <WealthTimeline timeline={timeline} range={range} table={table} />
       </div>
       <StaleMarker />
     </section>

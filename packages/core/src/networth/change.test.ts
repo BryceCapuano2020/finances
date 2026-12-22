@@ -77,7 +77,6 @@ describe("netWorthView change when accounts join or leave", () => {
       [account("a", 1_100), account("b", 50_200)],
     );
     expect(result.changeCents).toBe(300);
-    expect(result.joins).toEqual([{ date: "2030-11-15", names: ["b"] }]);
   });
 
   it("does not count the last balance of an account that leaves", () => {
@@ -88,10 +87,9 @@ describe("netWorthView change when accounts join or leave", () => {
     expect(result.changeCents).toBe(0);
   });
 
-  it("marks no join across a total with no split", () => {
+  it("guesses no join across a total with no split", () => {
     const { accountCents, ...total } = point("2030-11-01", { a: 1_000 });
     const result = view([total, point(TODAY, { a: 1_000, b: 500 })], [account("a", 1_500)]);
-    expect(result.joins).toEqual([]);
     expect(result.changeCents).toBe(500);
   });
 

@@ -16,19 +16,12 @@ export const defineNetWorthChangeTests = () => {
     await expect(card(page).locator(".networth-old")).toContainText(/\$[\d,]+ as of [A-Z]/);
   });
 
-  test("the day an account joins is marked with its name", async ({ page }) => {
+  test("an account joining adds no change, with the toggle on or off", async ({ page }) => {
     await openDemo(page, "/wealth");
-    await expect(card(page).locator(".wealth-join")).toHaveCount(0);
+    const chip = card(page).locator(".stat-line .chip");
+    const before = await chip.innerText();
     await card(page).getByText("Include accounts before they connected").click();
-    const marker = card(page).locator(".wealth-join");
-    await expect(marker).toHaveCount(1);
-    await expect(marker.locator("text")).toHaveText("Example Bank 1002");
-    const line = await marker.locator("line").boundingBox();
-    if (!line) throw new Error("no marker line");
-    await page.mouse.move(line.x, line.y + line.height / 2);
-    await expect(card(page).locator(".wealth-tip")).toContainText("Example Bank 1002 added");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      await page.evaluate(() => window.innerWidth),
-    );
+    await expect(page.getByRole("switch", { name: /Include accounts/ })).not.toBeChecked();
+    await expect(chip).toHaveText(before);
   });
 };

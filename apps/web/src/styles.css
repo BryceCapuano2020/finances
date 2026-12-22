@@ -3223,15 +3223,6 @@ main:focus {
     padding-inline: 0;
   }
 }
-.wealth-join line {
-  stroke: var(--text-3);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-.wealth-join text {
-  fill: var(--text-2);
-  font-size: 11px;
-}
 .wealth-legend {
   display: flex;
   flex-wrap: wrap;
