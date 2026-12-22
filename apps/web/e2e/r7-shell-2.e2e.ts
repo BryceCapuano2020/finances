@@ -30,6 +30,8 @@ test.describe("toast", () => {
   test("it lasts about ten seconds and pauses while hovered", async ({ page }) => {
     await page.clock.install();
     await openTransactionRows(page);
+    // An installed clock still follows real time. Pause it so only runFor ages the toast.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await expect(toast(page)).toHaveCount(1);
