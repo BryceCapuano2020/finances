@@ -22,7 +22,10 @@ export const isNewPrice = (
   owned: ScheduleEntry[],
   rows: Transaction[],
 ): boolean => {
-  if (found.amountCents > 0 || entry.amountCents > 0 || !isOnlyEntryFor(entry, owned)) return false;
+  if (found.amountCents > 0 || entry.amountCents > 0) return false;
+  // Beside another entry a new price cannot be offered as an edit, but a dismissal still holds.
+  const only = isOnlyEntryFor(entry, owned);
+  if (!only && entry.state !== "dismissed") return false;
   const named = rows.filter(
     (t) => t.amountCents < 0 && payeeMatches(entry.payees, t) && payeeMatches(found.payees, t),
   );
@@ -30,7 +33,7 @@ export const isNewPrice = (
   if (!first) return false;
   const old = named.filter((t) => within(t.amountCents, entry.amountCents, SETTLES_PERCENT));
   const last = old.at(-1);
-  if (!last) return entry.endsOn === null;
+  if (!last) return only && entry.endsOn === null;
   const gap = daysBetween(last.date, first.date);
   return gap >= 0 && gap <= MAX_GAP_CYCLES * cycleDays(entry.cadence);
 };

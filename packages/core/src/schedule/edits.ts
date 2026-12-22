@@ -42,24 +42,33 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
   return { entryId: entry.id, reason: "ended", endsOn };
 };
 
-/** An entry gone quiet while another name pays its amount, on its date, from its account. */
+/**
+ * An entry gone quiet while another name pays its amount, on its date, from its account. A name
+ * another listed entry answers to is taken, and a name that keeps paying beats a one-off.
+ */
 export const renamedTo = (
   entry: ScheduleEntry,
   rows: Transaction[],
   today: IsoDate,
+  entries: ScheduleEntry[],
 ): Transaction | undefined => {
   const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
   const recent = rows.filter((t) => t.date >= quietSince);
   if (recent.some((t) => payeeMatches(entry.payees, t))) return undefined;
-  return recent
-    .filter(
-      (t) =>
-        Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
-        (entry.accountId === null || t.accountId === entry.accountId) &&
-        (entry.categoryId === null || t.categoryId === entry.categoryId) &&
-        within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
-        dueDates(entry, addDays(t.date, -SHIFT_DAYS), addDays(t.date, SHIFT_DAYS)).length > 0,
-    )
+  const others = entries.filter((e) => e.id !== entry.id && e.state !== "suggested");
+  const similar = rows.filter(
+    (t) =>
+      Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
+      (entry.accountId === null || t.accountId === entry.accountId) &&
+      (entry.categoryId === null || t.categoryId === entry.categoryId) &&
+      within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
+      dueDates(entry, addDays(t.date, -SHIFT_DAYS), addDays(t.date, SHIFT_DAYS)).length > 0 &&
+      !others.some((other) => payeeMatches(other.payees, t)),
+  );
+  const times = (t: Transaction) => similar.filter((s) => payeeMatches([t.merchant], s)).length;
+  return similar
+    .filter((t) => t.date >= quietSince)
+    .sort((a, b) => times(a) - times(b))
     .at(-1);
 };
 
@@ -77,7 +86,7 @@ export const proposeEdits = (
   return entries
     .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
     .flatMap((entry): ProposedEdit[] => {
-      const named = renamedTo(entry, rows, today);
+      const named = renamedTo(entry, rows, today, entries);
       if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
       const own = dues.filter((d) => d.entryId === entry.id);
       const change = priceChange(entry, own, dateOf, today) ?? ended(entry, own);

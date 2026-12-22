@@ -20,11 +20,11 @@ const alreadyListed = (
   entry: ScheduleEntry,
   rows: Transaction[],
   today: IsoDate,
+  owned: ScheduleEntry[],
 ): boolean => {
   const own = rows.filter((t) => payeeMatches(found.payees, t));
-  if (renamedTo(entry, rows, today) && own.some((t) => t === renamedTo(entry, rows, today))) {
-    return true;
-  }
+  const renamed = renamedTo(entry, rows, today, owned);
+  if (renamed && own.includes(renamed)) return true;
   const sameAmount =
     found.amountVaries ||
     entry.amountVaries ||
@@ -67,7 +67,8 @@ export const suggest = (
     .filter(
       (f) =>
         !owned.some(
-          (entry) => alreadyListed(f, entry, rows, today) || isNewPrice(f, entry, owned, rows),
+          (entry) =>
+            alreadyListed(f, entry, rows, today, owned) || isNewPrice(f, entry, owned, rows),
         ),
     );
   return withIds(found, new Set(owned.map((e) => e.id)));

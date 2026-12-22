@@ -33,11 +33,27 @@ const totalOf = (parts: Transaction[]): Cents => parts.reduce((sum, t) => sum + 
 const sameSign = (entry: ScheduleEntry, t: Transaction) =>
   Math.sign(t.amountCents) === Math.sign(entry.amountCents);
 
+const running = (entry: ScheduleEntry, date: IsoDate): boolean =>
+  entry.endsOn === null || entry.endsOn >= date;
+
+/** The entry a deposit is pay for: the closest amount, then the one with least paid that day. */
+const payerOf = (
+  entries: ScheduleEntry[],
+  t: Transaction,
+  groups: Map<string, Transaction[]>,
+): ScheduleEntry | undefined => {
+  const off = (e: ScheduleEntry) => Math.abs(t.amountCents - e.amountCents);
+  const got = (e: ScheduleEntry) => totalOf(groups.get(`${e.id}|${t.date}`) ?? []);
+  return entries
+    .filter((e) => sameSign(e, t) && running(e, t.date) && payeeMatches(e.payees, t))
+    .sort((a, b) => off(a) - off(b) || got(a) - got(b))[0];
+};
+
 const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
   const groups = new Map<string, Transaction[]>();
   for (const t of rows) {
-    const payer = entries.findIndex((e) => sameSign(e, t) && payeeMatches(e.payees, t));
-    const key = t.amountCents > 0 && payer >= 0 ? `${payer}|${t.date}` : t.id;
+    const payer = t.amountCents > 0 ? payerOf(entries, t, groups) : undefined;
+    const key = payer ? `${payer.id}|${t.date}` : t.id;
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   return [...groups.values()].map((parts) => ({
@@ -68,11 +84,12 @@ const isRegular = (entry: ScheduleEntry, payment: Payment): boolean =>
     within(cents, entry.amountCents, SETTLES_PERCENT),
   );
 
-const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[]): boolean => {
+const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[], date: IsoDate): boolean => {
   const mine = new Set(entry.payees.map(normalizePayee));
   return entries.some(
     (other) =>
       other.id !== entry.id &&
+      running(other, date) &&
       Math.sign(other.amountCents) === Math.sign(entry.amountCents) &&
       other.payees.some((payee) => mine.has(normalizePayee(payee))),
   );
@@ -109,7 +126,7 @@ export const candidates = (
     return found.flatMap((entry) => {
       const after = windowDays(entry.cadence);
       const early = entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after;
-      const shared = sharesPayee(entry, entries);
+      const shared = sharesPayee(entry, entries, payment.date);
       return dueDates(entry, addDays(payment.date, -after), addDays(payment.date, early))
         .filter((dueOn) => fits(entry, payment, dueOn, { shared, mixed: mixed.has(entry) }))
         .map((dueOn) => ({
