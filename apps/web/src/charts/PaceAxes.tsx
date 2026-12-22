@@ -44,7 +44,7 @@ export const YTicks = ({ ticks }: { ticks: { cents: number; y: number }[] }) => 
   <>
     {ticks.map((t) => (
       <span key={t.cents} className="spend-ytick num" style={{ top: t.y * PLOT_HEIGHT }}>
-        {formatDollars(t.cents)}
+        {formatNet(t.cents)}
       </span>
     ))}
   </>

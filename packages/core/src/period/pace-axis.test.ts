@@ -154,3 +154,30 @@ describe("paceChart", () => {
     expect(chart.bottom).toBe(0);
   });
 });
+
+describe("paceChart for a month that is mostly money back", () => {
+  const chart = chartOf({ current: [0, -23_000, -23_000], reference: [], projection: null });
+
+  it("labels the axis below zero with ticks spread over the whole plot", () => {
+    expect(chart.ticks.map((t) => t.cents)).toEqual([-20_000, -10_000, 0, 10_000]);
+    expect(chart.top).toBe(10_000);
+    expect(chart.ticks.find((t) => t.cents === 0)?.y).toBeCloseTo(chart.zero);
+    for (const t of chart.ticks) {
+      expect(t.y).toBeGreaterThanOrEqual(0);
+      expect(t.y).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("keeps the top tick above every line", () => {
+    const mixed = chartOf({ current: [0, -50_000], reference: [0, 30_000], projection: null });
+    expect(mixed.ticks.at(-1)?.cents).toBeGreaterThanOrEqual(30_000);
+    expect(mixed.ticks.at(-1)?.y).toBeCloseTo(0);
+  });
+});
+
+describe("paceChart just one tick below zero", () => {
+  it("keeps the quiet month's ticks", () => {
+    const chart = chartOf({ current: [0, -2_510], reference: [], projection: null });
+    expect(chart.ticks.map((t) => t.cents)).toEqual([0, 2_500, 5_000, 7_500, 10_000]);
+  });
+});
