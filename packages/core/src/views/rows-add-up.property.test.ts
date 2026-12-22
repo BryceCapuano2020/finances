@@ -168,6 +168,26 @@ describe("rows add up: Cash flow table", () => {
   });
 });
 
+describe("rows add up: Cash flow panel", () => {
+  it("a panel opens on the figure its row shows", () => {
+    holds(
+      snapshotArb,
+      ({ snapshot, month, today }) => {
+        const views = cashFlowViews(snapshot, `${month}-01`, monthEnd(month), today);
+        for (const [mode, projected] of [
+          [views.soFar, false],
+          [views.projected, true],
+        ] as const)
+          for (const n of mode.nodes) {
+            const figure = projected ? n.valueCents : n.landedCents;
+            same(n.panelCents, n.kind === "netIn" ? -figure : figure);
+          }
+      },
+      RUNS,
+    );
+  });
+});
+
 describe("rows add up: Up and Down", () => {
   it("every Up or Down amount is the difference of the two figures shown beside it", () => {
     holds(
