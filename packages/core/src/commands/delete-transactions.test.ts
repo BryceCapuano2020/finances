@@ -29,6 +29,7 @@ describe("deleteTransactions", () => {
       "transaction_overrides",
       "transaction_tags",
       "transaction_flags",
+      "removed_bank_rows",
       "transactions",
     ]);
   });
@@ -41,7 +42,7 @@ describe("deleteTransactions", () => {
     });
   });
 
-  it("tombstones bank rows so a sync cannot bring them back", () => {
+  it("tombstones every row so a sync or an import cannot bring it back", () => {
     const planned = deleteTransactions.plan(
       rowsFor(["plaid:1", "t2"], ["a1", "a2"]),
       { ids: ["plaid:1", "t2"] },
@@ -53,7 +54,12 @@ describe("deleteTransactions", () => {
       key: { transaction_id: "plaid:1" },
       values: { account_id: "a1" },
     });
-    expect(JSON.stringify(planned)).not.toContain('"transaction_id":"t2"},"values"');
+    expect(planned.ok && planned.plan.ops).toContainEqual({
+      kind: "upsert",
+      table: "removed_bank_rows",
+      key: { transaction_id: "t2" },
+      values: { account_id: "a2" },
+    });
   });
 
   it("refuses linked rows unless unlink is set, then deletes the links first", () => {
@@ -66,6 +72,12 @@ describe("deleteTransactions", () => {
     const planned = deleteTransactions.plan(rows, { ...input, unlink: true }, "now");
     expect(planned.ok && planned.plan.ops).toEqual([
       { kind: "delete", table: "transfer_pairs", key: { id: "p1" } },
+      {
+        kind: "upsert",
+        table: "removed_bank_rows",
+        key: { transaction_id: "t1" },
+        values: { account_id: "a1" },
+      },
       { kind: "delete", table: "transactions", key: { id: "t1" } },
     ]);
   });

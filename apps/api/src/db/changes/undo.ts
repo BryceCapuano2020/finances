@@ -1,4 +1,10 @@
-import { type ChangeBatch, type ChangeRow, inverseRows, isStale } from "@finances/core";
+import {
+  type ChangeBatch,
+  type ChangeRow,
+  inverseRows,
+  isStale,
+  TOMBSTONES_TABLE,
+} from "@finances/core";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { orphanedRows } from "./orphans.ts";
 import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
@@ -53,6 +59,16 @@ export type Overlay = Map<string, string | null>;
 
 const rowKey = (r: StoredRow) => `${r.tbl}${r.key_json}`;
 
+export const withoutStranded = (fresh: StoredRow[], all: StoredRow[]) => {
+  const kept = new Set(fresh.map(rowKey));
+  const stayed = new Set(
+    all.filter((r) => r.tbl === "transactions" && !kept.has(rowKey(r))).map((r) => r.key_json),
+  );
+  return fresh.filter(
+    (r) => r.tbl !== TOMBSTONES_TABLE || r.before_json === null || !stayed.has(r.key_json),
+  );
+};
+
 const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
   const rows = await storedRows(db, id);
   const current = await currentRecords(db, id, rows);
@@ -63,7 +79,11 @@ const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
     r.tbl === RETIRED_TABLE ||
     orphans.has(r) ||
     isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
-  return { fresh: rows.filter((r) => !stale(r)), skipped: rows.filter(stale) };
+  const fresh = withoutStranded(
+    rows.filter((r) => !stale(r)),
+    rows,
+  );
+  return { fresh, skipped: rows.filter(stale) };
 };
 
 export interface UndoOptions {
