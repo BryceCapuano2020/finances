@@ -21,11 +21,17 @@ if $ready; then
     export MERGE_PR_STATE
     trap 'rm -rf "$MERGE_PR_STATE"' EXIT
     touch "$MERGE_PR_STATE/tried"
+    main_scripts() { git fetch -q origin main && git rev-parse origin/main:scripts; }
+    started_with="$(main_scripts || true)"
     while :; do
       rm -f "$MERGE_PR_STATE/merged"
       code=0
       "$0" "$@" || code=$?
       [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
+      if [ "$(main_scripts || echo "$started_with")" != "$started_with" ]; then
+        echo "Merged a batch. The scripts changed on main, so this run stops. Start it again to use the new ones."
+        exit 75
+      fi
       echo "Merged a batch. Looking for more ready PRs."
     done
   fi

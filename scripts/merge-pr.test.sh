@@ -278,4 +278,25 @@ expect "packages are installed before the push, since the pre-push check needs t
 expect "a dry run pushes nothing" "$(MERGE_SHADOW=1 DRY=true shadow_run | head -1)" "rc=0 pushed=0"
 expect "a retry of the same batch is not recorded twice" "$(MERGE_SHADOW=1 ROUNDS=2 shadow_run | head -1)" "rc=0 pushed=1"
 expect "only the shadow wrapper tests a batch" "$(grep -cE '(^|[ (])test_batch( |$)' "$here/merge-pr.sh")" 1
+ready_rounds() (
+  unset MERGE_PR_STATE
+  box="$(mktemp -d)" && mkdir "$box/bin"
+  g() { command git -C "$box/run" -c user.name=t -c user.email=t@t "$@"; }
+  command git init -q --bare -b main "$box/remote.git" && command git clone -q "$box/remote.git" "$box/run" 2>/dev/null
+  mkdir "$box/run/scripts" && cp "$here/merge-pr.sh" "$box/run/scripts/" && g add -A && g commit -qm one && g push -q origin HEAD:main
+  command git clone -q "$box/remote.git" "$box/other"
+  cat >"$box/bin/gh" <<GH
+#!/usr/bin/env bash
+echo round >>"$box/rounds"
+[ "\$(grep -c . "$box/rounds")" -le 2 ] || exit 0
+echo 1 >"\$MERGE_PR_STATE/merged"
+echo x >>"$box/other/$1"
+cd "$box/other" && git add -A && git -c user.name=t -c user.email=t@t commit -qm next && git push -q origin HEAD:main
+GH
+  chmod +x "$box/bin/gh"
+  cd "$box/run" && PATH="$box/bin:$PATH" bash scripts/merge-pr.sh --ready >"$box/out" 2>&1
+  echo "rc=$? rounds=$(grep -c . "$box/rounds") $(grep -c 'The scripts changed on main' "$box/out")"
+)
+expect "--ready keeps going while the scripts on main stay the same" "$(ready_rounds notes.md)" "rc=0 rounds=3 0"
+expect "--ready stops after a round that changed the scripts on main" "$(ready_rounds scripts/merge-pr.sh)" "rc=75 rounds=1 1"
 exit $fails
