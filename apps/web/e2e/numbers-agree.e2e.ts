@@ -192,7 +192,7 @@ test.describe("numbers agree", () => {
     expect(sum(paidRows.map(dollars))).toBe(paid);
     const bill = planRow(page, "Bills", "Streaming");
     await bill.getByRole("button", { name: "Edit plan for Streaming" }).click();
-    await expect(page.getByLabel("Plan for Streaming")).toHaveValue("15.99");
+    await expect(page.getByLabel("Plan for Streaming")).toHaveValue("16");
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("20");
     await page.keyboard.press("Enter");

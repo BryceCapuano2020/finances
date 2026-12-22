@@ -111,7 +111,9 @@ test("a charge in a Flexible category added as a bill shows on the Bills card", 
       range.selectNodeContents(el);
       return range.getBoundingClientRect().right;
     });
-  const planned = bills(page).locator(".plan-value:not([data-length])").first();
+  const planned = bills(page)
+    .locator("tr:has(.bill-paid):not([data-marked-bill]) .plan-static")
+    .first();
   expect(await right(row.locator(".plan-static"))).toBeCloseTo(await right(planned), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
@@ -221,13 +223,14 @@ test("editing a bill amount saves it, and Undo restores it", async ({ page }) =>
   await expect(amount).toHaveText("$16");
 });
 
-test("clearing a bill's plan can be undone", async ({ page }) => {
+test("clearing the plan above a bill can be undone", async ({ page }) => {
   await openDemo(page, "/budget");
-  const row = bills(page).locator("tr", { has: page.locator('[data-open-bill="gym"]') });
-  await row.getByRole("button", { name: "Edit plan for Gym" }).click();
-  await page.getByLabel("Plan for Gym").fill("0");
+  const name = "Gas & electric beyond bills";
+  const own = bills(page).getByRole("button", { name: `Edit plan for ${name}` });
+  await own.click();
+  await page.getByLabel(`Plan for ${name}`).fill("0");
   await page.keyboard.press("Enter");
-  await expect(row.getByRole("button", { name: "Set plan for Gym" })).toBeVisible();
+  await expect(own).toHaveCount(0);
   await page.locator(".toast-action").click();
-  await expect(row.getByRole("button", { name: "Edit plan for Gym" })).toBeVisible();
+  await expect(own).toHaveText("$13");
 });

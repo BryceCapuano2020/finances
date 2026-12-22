@@ -76,7 +76,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
   name: "set_plan",
   title: "Set plan",
   description:
-    "Sets a month's planned amounts by category, the savings target, sinking funds and categories left off the plan, or copies last month's plan.",
+    "Sets a month's planned amounts by category, the savings target, sinking funds and categories left off the plan, or copies last month's plan. Amounts are whole lines.",
   input: setPlanArgs,
   command: setPlan,
   async prepare(args, ctx) {

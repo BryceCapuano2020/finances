@@ -9,9 +9,20 @@
 - No payment changes Planned, up or down, in any section or in total. A bill plans its expected amount, or its category's plan line where that is larger.
 - A bill outside the fixed categories counts in Bills in the month it is due. Its category gives up the expected amount from its plan, down to zero.
 - The Bills rows always add up to the header, and paid is always part of it. A paid bill's row shows what was paid.
-- Paid under, the difference goes to one more row named after the category, after the dated rows. A plan above the bills goes there too. It has no date and no status. It is not a bill, so Bills left, the calendar and search leave it out. Unplanned charges in a fixed category fill it first. In a fixed category, editing it edits the plan line.
+- Paid under, the difference goes to one more row named after the category, after the dated rows. A plan above the bills goes there too. It has no date and no status. It is not a bill, so Bills left, the calendar and search leave it out. Unplanned charges in a fixed category fill it first. In a fixed category, it can be edited as below.
 - Paid over, the row and the header show what was paid. The header is then larger than what is planned for bills by the overspent amount, and Planned stays. Food is planned at $500 and a $100 power bill at $100. Paid $90, Planned is $600, Left is $510 and Bills reads $100. Paid $120, Planned is $600, Left is $480 and Bills reads $120. This is the only case where Planned and the headers differ.
 - Overspending in one bill first uses up the extra row of its own category, never another's.
 - Spending never raises Planned. In a month with a budget, spending in a fixed category with no plan and no bill goes to Unplanned, where Planned is zero. It lowers Left.
 - A month with no budget at all keeps its sections. Fixed categories stay under Fixed. Only the bill rule applies there.
 - Replaces: main added that spending to the Bills header and kept the category on the Bills card. The new rule wins.
+
+Editing on the Budget:
+
+- Every editable amount opens with the number the row shows. After saving, the row shows the number typed.
+- The rest row and a section row store what was typed plus what the category's bills count this month. A plan line stays the whole amount, on screen and in the MCP tools. `get_plan` reports it as `plan_line_cents`.
+- A paid bill's amount is what was paid and is plain text. So is a part paid bill, and a row for more than one charge in the month.
+- An unpaid bill's amount edits the bill. Zero or empty is refused and the old amount stays.
+- Clearing a section row or the rest row clears what that row adds. A paid bill's amount never changes from an edit elsewhere.
+- A bill paid under its estimate leaves money saved in the rest row, and Planned can't go below the estimate. That rest row is plain text until the next month.
+- A bill outside the fixed categories that is paid over takes the extra out of its section while there is room, as in Fixed. Plan $300, bill $100, paid $120: the section shows $180, Bills $120, nothing is overspent.
+- Tab and Enter skip the plain text.

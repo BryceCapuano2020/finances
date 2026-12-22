@@ -8,10 +8,10 @@ test("a plan cell keeps its exact name and offers the amount as its description"
   page,
 }) => {
   await openDemo(page, "/budget");
-  const rent = page.getByRole("button", { name: "Edit plan for Rent", exact: true });
-  await expect(rent).toBeVisible();
-  await expect(rent).toHaveAccessibleDescription(/^\$[\d,]+$/);
-  await expect(rent).toHaveText(/^\$[\d,]+$/);
+  const cell = page.getByRole("button", { name: "Edit plan for Streaming", exact: true });
+  await expect(cell).toBeVisible();
+  await expect(cell).toHaveAccessibleDescription(/^\$[\d,]+$/);
+  await expect(cell).toHaveText(/^\$[\d,]+$/);
 });
 
 for (const width of [1440, 390]) {

@@ -7,8 +7,8 @@ import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { BillStatus } from "./BillStatus.tsx";
+import { EditCell } from "./EditCell.tsx";
 import { MarkedBillRow } from "./MarkedBillRow.tsx";
-import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
@@ -35,38 +35,30 @@ export const FixedChecklist = ({
   if (card.rows.length === 0) return null;
   const known = (id: string) => snapshot.categories.find((c) => c.id === id);
   const groupOf = (id: string) => known(id)?.group ?? "";
-  const amountCell = ({ kind, bill, name, editCents, ...row }: BillCardRow) => {
-    if (editCents === null)
-      return <span className="plan-static num">{formatDollars(row.amountCents)}</span>;
-    if (kind !== "bill" && editCents === 0 && row.spentCents !== 0)
+  const amountCell = ({ edit, label, amountCents, spentCents, kind }: BillCardRow) => {
+    const unplanned =
+      edit?.kind === "plan" && kind !== "bill" && edit.lineCents === 0 && spentCents !== 0;
+    if (!edit || (unplanned && readOnly))
       return (
-        <>
-          <span className="plan-static">{formatNet(row.spentCents)}</span>{" "}
-          {readOnly ? null : (
-            <PlanCell
-              name={name}
-              cents={editCents}
-              onSave={(cents) => onPlanned(row.categoryId, cents)}
-            />
-          )}
-        </>
+        <span className="plan-static num">
+          {unplanned ? formatNet(spentCents) : formatDollars(amountCents)}
+        </span>
       );
-    const priced = bill && editCents > 0 ? bill.entry : null;
-    return (
-      <PlanCell
-        name={kind === "rest" ? `${name} beyond bills` : name}
-        cents={priced?.amountCents ?? editCents}
-        shownCents={row.amountCents}
+    const cell = (
+      <EditCell
+        edit={edit}
+        name={label}
+        shownCents={unplanned ? 0 : amountCents}
         readOnly={readOnly}
-        onSave={(cents) =>
-          priced && cents > 0 ? onAmount(priced.id, cents) : onPlanned(row.categoryId, cents)
-        }
-        onUndo={(saved) =>
-          priced && saved > 0
-            ? onAmount(priced.id, priced.amountCents)
-            : onPlanned(row.categoryId, editCents)
-        }
+        onPlanned={onPlanned}
+        onAmount={onAmount}
       />
+    );
+    if (!unplanned) return cell;
+    return (
+      <>
+        <span className="plan-static">{formatNet(spentCents)}</span> {cell}
+      </>
     );
   };
   return (

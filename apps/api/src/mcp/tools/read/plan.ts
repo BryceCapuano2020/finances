@@ -2,6 +2,7 @@ import {
   type BudgetSettings,
   billsCardFigures,
   billsView,
+  budgetFor,
   monthEnd,
   monthOf,
   monthSavingsRate,
@@ -20,6 +21,7 @@ const line = s.obj({
   category_id: s.str(),
   name: s.str(),
   planned_cents: s.nullable(s.cents()),
+  plan_line_cents: s.cents(),
   spent_cents: s.cents(),
   rollover_cents: s.cents(),
   left_cents: s.nullable(s.cents()),
@@ -52,7 +54,7 @@ export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left (card_* are the Bills card header), savings target against saved, and sinking funds. A section can exceed its lines by unlisted money: Bills from non-fixed categories. Exact cents. Month defaults to now.",
+    "Plan, rollover, spent, left, drift by category; section and budget totals; bills paid and left (card_*: Bills header); savings; sinking funds. A section can exceed its lines by unlisted Bills. plan_line_cents: what set_plan writes. Exact cents. Month: now.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),
@@ -99,6 +101,7 @@ export const getPlan = readTool({
         r.driftCents,
       ]),
     );
+    const stored = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
     const saving = savingsProgress(snapshot, month, settings);
     return {
       currency: CURRENCY,
@@ -108,6 +111,7 @@ export const getPlan = readTool({
           category_id: r.id,
           name: r.name,
           planned_cents: r.planCents,
+          plan_line_cents: stored.get(r.id) ?? 0,
           spent_cents: r.spentCents,
           rollover_cents: r.rolloverCents,
           left_cents: r.leftCents,

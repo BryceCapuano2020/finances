@@ -23,6 +23,7 @@ export interface BillRow {
   paidCents: number | null;
   late: boolean;
   entries: { id: string; amountCents: number }[];
+  dueCount: number;
   payments: BillPaid[];
 }
 
@@ -94,6 +95,7 @@ const rowFrom = (
       id: e.id,
       amountCents: Math.abs(e.amountCents),
     })),
+    dueCount: dues.length,
     payments: dues.flatMap((d) =>
       d.payments.map((p) => ({
         id: p.transactionId,

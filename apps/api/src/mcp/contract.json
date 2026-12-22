@@ -7618,6 +7618,7 @@
                 "category_id",
                 "name",
                 "planned_cents",
+                "plan_line_cents",
                 "spent_cents",
                 "rollover_cents",
                 "left_cents",
@@ -7640,6 +7641,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "plan_line_cents": {
+                  "type": "integer"
                 },
                 "spent_cents": {
                   "type": "integer"

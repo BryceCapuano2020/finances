@@ -193,8 +193,8 @@ test("the plan above a bill has its own row, and editing it moves the header onl
   await expect(own).toHaveText("$13");
   await own.click();
   const input = bills.getByRole("textbox", { name: "Plan for Gas & electric beyond bills" });
-  await expect(input).toHaveValue("100");
-  await input.fill("150");
+  await expect(input).toHaveValue("13");
+  await input.fill("63");
   await input.press("Enter");
   await expect(own).toHaveText("$63");
   await expect(bills).toContainText("of $2,801 paid");

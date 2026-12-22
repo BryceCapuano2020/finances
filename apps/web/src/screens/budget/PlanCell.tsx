@@ -25,6 +25,7 @@ export const PlanCell = ({
   cents,
   shownCents = cents,
   readOnly = false,
+  accepts = () => true,
   onSave,
   onUndo,
 }: {
@@ -32,6 +33,7 @@ export const PlanCell = ({
   cents: number;
   shownCents?: number;
   readOnly?: boolean;
+  accepts?: (cents: number) => boolean;
   onSave: (cents: number) => unknown;
   onUndo?: (saved: number) => unknown;
 }) => {
@@ -64,7 +66,11 @@ export const PlanCell = ({
       setError(parsed.error);
       return;
     }
-    const change = planChange(cents, parsed.cents);
+    const change = planChange(shownCents, parsed.cents);
+    if (change !== "none" && !accepts(parsed.cents)) {
+      setError("Invalid");
+      return;
+    }
     if (change !== "none") {
       announce(
         () => onSave(parsed.cents),
@@ -73,7 +79,7 @@ export const PlanCell = ({
           label: "Undo",
           run: () => (onUndo ? onUndo(parsed.cents) : onSave(cents)),
           ...(change === "cleared"
-            ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
+            ? { focus: `button[aria-label$=" plan for ${CSS.escape(name)}"]` }
             : {}),
         },
       );
@@ -99,7 +105,7 @@ export const PlanCell = ({
           aria-label={`Plan for ${name}`}
           aria-invalid={error !== null}
           inputMode="decimal"
-          defaultValue={cents > 0 ? centsToInput(cents) : ""}
+          defaultValue={shownCents > 0 ? centsToInput(shownCents) : ""}
           onChange={() => setError(null)}
           onKeyDown={(e) => {
             if (e.key === "Tab") {

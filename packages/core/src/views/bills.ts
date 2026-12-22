@@ -1,4 +1,4 @@
-import { type BillState, billCardRows, billState } from "../budget/bills.ts";
+import { type BillRow, type BillState, billCardRows, billState } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { planView } from "./plan.ts";
 import { apportionShown, shownCents, type ViewOptions } from "./rounding.ts";
@@ -31,6 +31,19 @@ export interface BillsView {
   totalCents: number;
 }
 
+export const shownBills = (rows: BillRow[], whole: boolean) => {
+  const counted = apportionShown(
+    rows.map((r) => r.planCents),
+    whole,
+  );
+  return rows.map((r, i) => {
+    const shown = counted[i] ?? 0;
+    const paid = r.paidCents !== null;
+    const covered = paid ? shown : shownCents(r.coveredCents, whole);
+    return { shown, covered, total: paid ? covered : covered + shown };
+  });
+};
+
 export const billsView = (
   snapshot: Snapshot,
   month: IsoMonth,
@@ -50,15 +63,11 @@ export const billsView = (
   );
   // One apportioning pass over what each bill counts for, paid or still owed, so every total below
   // is the sum of the rows shown.
-  const counted = apportionShown(
-    rows.map((r) => r.planCents),
-    whole,
-  );
+  const counted = shownBills(rows, whole);
   const views = rows.map((r, i): BillRowView => {
-    const shown = counted[i] ?? 0;
+    const { shown, covered, total } = counted[i] as (typeof counted)[number];
     const paid = r.paidCents !== null;
     const expected = shownCents(r.expectedCents, whole);
-    const covered = paid ? shown : shownCents(r.coveredCents, whole);
     return {
       id: r.id,
       categoryId: r.categoryId,
@@ -71,9 +80,9 @@ export const billsView = (
       paidCents: paid ? shown : null,
       shownCents: shown,
       editPlanCents: r.lineCents,
-      totalCents: paid ? covered : covered + shown,
+      totalCents: total,
       coveredCents: covered,
-      entry: r.entries.length === 1 ? (r.entries[0] ?? null) : null,
+      entry: r.entries.length === 1 && r.dueCount === 1 ? (r.entries[0] ?? null) : null,
     };
   });
   const paidCents = sum(views.map((r) => r.coveredCents));

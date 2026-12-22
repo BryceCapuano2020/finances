@@ -1,4 +1,5 @@
 import type { BillRowView, BillsView } from "./bills.ts";
+import type { CellEdit } from "./cell-edit.ts";
 import type { BillGroup, PlanRowView, PlanSectionView } from "./plan.ts";
 import { apportionShown } from "./rounding.ts";
 
@@ -9,7 +10,8 @@ export interface BillCardRow {
   name: string;
   amountCents: number;
   paidCents: number;
-  editCents: number | null;
+  label: string;
+  edit: CellEdit | null;
   spentCents: number;
   bill?: BillRowView;
 }
@@ -24,14 +26,20 @@ const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0
 
 const within = (cents: number, max: number): number => Math.max(0, Math.min(cents, max));
 
-const billRow = (bill: BillRowView, amountCents: number): BillCardRow => ({
+const billEdit = ({ paid, entry, marked, coveredCents }: BillRowView): CellEdit | null =>
+  paid || marked || !entry || coveredCents !== 0
+    ? null
+    : { kind: "bill", entryId: entry.id, priceCents: entry.amountCents };
+
+const billRow = (bill: BillRowView, amountCents: number, label = bill.name): BillCardRow => ({
   key: bill.id,
   kind: "bill",
   categoryId: bill.categoryId,
   name: bill.name,
   amountCents,
   paidCents: bill.paid ? amountCents : within(bill.coveredCents, amountCents),
-  editCents: bill.editPlanCents,
+  label,
+  edit: billEdit(bill),
   spentCents: 0,
   bill,
 });
@@ -43,20 +51,23 @@ const planRow = (row: PlanRowView, amountCents: number): BillCardRow => ({
   name: row.name,
   amountCents,
   paidCents: within(row.unbilledCents ?? row.spentCents, amountCents),
-  editCents: row.editPlanCents,
+  label: row.label ?? row.name,
+  edit: row.edit ?? null,
   spentCents: row.spentCents,
 });
 
 interface Rest {
   categoryId: string;
   name: string;
-  editCents: number | null;
+  label: string;
+  edit: CellEdit | null;
   spentCents: number;
 }
 
 const restRow = (of: Rest, amountCents: number): BillCardRow => ({
   ...of,
   key: `${of.categoryId}/rest`,
+  label: `${of.label} beyond bills`,
   kind: "rest",
   amountCents,
   paidCents: within(of.spentCents, amountCents),
@@ -68,13 +79,15 @@ const billRows = (
   restCents: number,
   rest: Rest,
 ): BillCardRow[] => {
+  const shownRow = (b: BillRowView, amountCents: number) =>
+    billRow(b, amountCents, b.marked ? b.name : rest.label);
   const counted = bills.map((b) => b.totalCents);
   const above = plannedCents - sum(counted);
-  if (restCents < 0) return bills.map((b, i) => billRow(b, counted[i] ?? 0));
+  if (restCents < 0) return bills.map((b, i) => shownRow(b, counted[i] ?? 0));
   if (restCents > 0 && above > 0)
-    return [...bills.map((b, i) => billRow(b, counted[i] ?? 0)), restRow(rest, above)];
+    return [...bills.map((b, i) => shownRow(b, counted[i] ?? 0)), restRow(rest, above)];
   const fitted = apportionShown(counted, above !== 0, plannedCents);
-  return bills.map((b, i) => billRow(b, fitted[i] ?? 0));
+  return bills.map((b, i) => shownRow(b, fitted[i] ?? 0));
 };
 
 const categoryRows = (
@@ -87,11 +100,13 @@ const categoryRows = (
     const spent = Math.max(0, row.unbilledCents ?? row.spentCents);
     return [planRow(row, unbudgeted ? spent : planned)];
   }
-  if (unbudgeted) return [billRow(bill, bill.totalCents)];
+  const label = row.label ?? row.name;
+  if (unbudgeted) return [billRow(bill, bill.totalCents, label)];
   return billRows([bill], planned, row.restCents ?? 0, {
     categoryId: row.id,
     name: row.name,
-    editCents: row.editPlanCents,
+    label,
+    edit: row.edit ?? null,
     spentCents: row.unbilledCents ?? 0,
   });
 };
@@ -103,7 +118,7 @@ const groupRows = (marked: BillRowView[], groups: BillGroup[] | undefined): Bill
       marked.filter((b) => b.categoryId === g.categoryId),
       g.plannedCents,
       g.restCents,
-      { categoryId: g.categoryId, name: g.name, editCents: null, spentCents: 0 },
+      { categoryId: g.categoryId, name: g.name, label: g.name, edit: null, spentCents: 0 },
     ),
   );
 };

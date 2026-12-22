@@ -99,9 +99,7 @@ const overspent = (snapshot: Snapshot, bills: Bill[], payments: number[]) => {
     ids.map((id) => {
       const mine = bills.map((b, i) => ({ ...b, i })).filter((b) => b.categoryId === id);
       const expected = sum(mine.map((b) => b.cents));
-      const line = id.startsWith("fixed")
-        ? (snapshot.budget.find((l) => l.categoryId === id)?.plannedCents ?? 0)
-        : 0;
+      const line = snapshot.budget.find((l) => l.categoryId === id)?.plannedCents ?? 0;
       const counted = sum(mine.map((b) => payments[b.i] || b.cents));
       return Math.max(0, counted - Math.max(expected, line));
     }),
@@ -142,7 +140,7 @@ describe("a payment against the plan", () => {
         fc.pre(JSON.stringify(settledBy(before)) === JSON.stringify(settledBy(after)));
         fc.pre(settledBy(before).every(([, status]) => status === "paid"));
         const [was, is] = [read(before, whole), read(after, whole)];
-        expect(is.planned).toEqual(was.planned);
+        expect(is.planned.total).toBe(was.planned.total);
         const fell = was.view.top.leftCents - is.view.top.leftCents;
         expect(fell).toBe(is.view.top.spentCents - was.view.top.spentCents);
         if (!whole) expect(fell).toBe(sum(second) - sum(first));

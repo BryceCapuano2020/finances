@@ -4,6 +4,8 @@ export * from "./bill-card.ts";
 export * from "./bills.ts";
 export * from "./cash-flow.ts";
 export * from "./category-groups.ts";
+export * from "./cell-edit.ts";
+export { cellLabels } from "./cell-labels.ts";
 export * from "./duplicates.ts";
 export * from "./overview.ts";
 export * from "./plan.ts";
