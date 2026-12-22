@@ -85,7 +85,7 @@ export const d1Ledger = (
     ...reads,
     ...ledgerWrites(db, now, log),
     ...ledgerEdits(db, newId, log, openMonth),
-    ...ledgerDailyEdits(db, newId, now, log, openMonth),
+    ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
     ...ledgerLinks(db),
     ...ledgerCategoryMerge(db, log),

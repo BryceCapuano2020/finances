@@ -1,16 +1,6 @@
-import {
-  type BudgetLine,
-  copyForward,
-  type IsoMonth,
-  type PaybackLink,
-  planUpsert,
-  type SavedFilter,
-  type Tag,
-  type TransferPair,
-} from "@finances/core";
+import type { PaybackLink, SavedFilter, Tag, TransferPair } from "@finances/core";
 import { byKey, type Capture, type ChangeLog, capture } from "./changes/index.ts";
 import {
-  type BudgetLineRow,
   type BudgetSettingsInput,
   type BudgetSettingsRow,
   flag,
@@ -18,13 +8,11 @@ import {
   type StoredBudgetSettings,
   type TagRow,
   type TransferPairRow,
-  toBudgetLine,
   toBudgetSettings,
   toSavedFilter,
   toTag,
   toTransferPair,
 } from "./ledger-rows.ts";
-import { budgetLines, type OpenMonth, writePlan } from "./write/budget.ts";
 
 type RecurringDecisionValue = "confirmed" | "rejected";
 
@@ -54,21 +42,13 @@ export interface LedgerDailyEdits {
   ): Promise<SavedFilter | null>;
   deleteSavedFilter(id: string): Promise<boolean>;
   saveBudgetSettings(settings: BudgetSettingsInput): Promise<StoredBudgetSettings>;
-  copyPreviousBudget(month: IsoMonth): Promise<BudgetLine[]>;
 }
-
-const previousMonth = (month: IsoMonth): IsoMonth => {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() - 1);
-  return date.toISOString().slice(0, 7);
-};
 
 export const ledgerDailyEdits = (
   db: D1Database,
   newId: () => string,
   now: () => string,
   log: ChangeLog,
-  openMonth: OpenMonth,
 ): LedgerDailyEdits => {
   const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
   const logged = async (captures: Capture[], sql: string, ...params: unknown[]) =>
@@ -268,22 +248,6 @@ export const ledgerDailyEdits = (
         flag(settings.bufferTargetCents !== undefined),
       );
       return toBudgetSettings(await first<BudgetSettingsRow>("SELECT * FROM budget_settings"));
-    },
-
-    async copyPreviousBudget(month) {
-      const budget = await budgetLines(db, [previousMonth(month), month]);
-      if (!budget.some((l) => l.month === month))
-        await writePlan(
-          db,
-          log,
-          openMonth,
-          copyForward(budget, previousMonth(month), month).map((l) => planUpsert(l)),
-        );
-      const rows = await db
-        .prepare("SELECT * FROM budget_lines WHERE month = ? ORDER BY category_id")
-        .bind(month)
-        .all<BudgetLineRow>();
-      return rows.results.map(toBudgetLine);
     },
   };
 };

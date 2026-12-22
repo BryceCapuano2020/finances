@@ -127,10 +127,4 @@ describe("budget editing helpers", () => {
     };
     expect(setBudgetSettings(base, settings).budgetSettings).toEqual(settings);
   });
-  it("knows when a month needs a copy from the previous one", async () => {
-    const { needsMonthCopy } = await import("./edits.ts");
-    expect(needsMonthCopy(base, "2030-12")).toBe(false);
-    expect(needsMonthCopy(base, "2031-01")).toBe(true);
-    expect(needsMonthCopy(base, "2030-10")).toBe(false);
-  });
 });

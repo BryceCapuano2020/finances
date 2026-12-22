@@ -162,7 +162,6 @@ const WRITES: Record<string, Write> = {
   setBudgetLine: async (l, db, rng) =>
     l.setBudgetLine(pick(rng, MONTHS), pick(rng, await cats(db)), int(rng, 0, 90_000)),
   deleteBudgetLine: (l) => l.deleteBudgetLine("2030-01", "c0"),
-  copyPreviousBudget: (l) => l.copyPreviousBudget("2030-02"),
   createCategory: (l, _, rng) =>
     l.createCategory({ ...makeCategory(), name: `New ${int(rng, 1, 99)}` }),
   updateCategory: async (l, db, rng) =>

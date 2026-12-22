@@ -328,16 +328,3 @@ describe("view settings", () => {
     expect(await statusOf(send("PUT", "/view-settings", body))).toBe(400);
   });
 });
-
-describe("copy previous budget", () => {
-  it("copies into an empty month and returns the lines", async () => {
-    const { send } = await setup();
-    await send("PUT", "/budget/2025-12/c1", { plannedCents: 100 });
-    const res = await send("POST", "/budget/2026-01/copy-previous");
-    expect(res).toEqual({
-      status: 200,
-      body: [{ month: "2026-01", categoryId: "c1", plannedCents: 100, rolloverCents: 0 }],
-    });
-    expect(await statusOf(send("POST", "/budget/2026-13/copy-previous"))).toBe(400);
-  });
-});

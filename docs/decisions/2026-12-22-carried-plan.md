@@ -4,6 +4,8 @@
 
 - A month with no plan lines of its own shows the plan of the latest month before it that has lines, past months included.
 - Months before the first planned month stay without a budget.
+- A plan written to a month before the first planned month becomes the first plan. Later months without lines follow it.
+- Copy last month is gone from the Plan screen, since a month already shows the earlier plan. This replaces that part of the empty month line in `decisions.md`. `set_plan` keeps `copy_last_month`.
 - The plan is derived when read. Reading never writes.
 - The first edit of such a month writes its whole plan and the edit as one change, with one undo.
 - Removing the last line stores it as zero, so the earlier plan does not come back.

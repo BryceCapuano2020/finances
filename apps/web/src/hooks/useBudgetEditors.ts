@@ -1,16 +1,10 @@
-import {
-  addMonths,
-  type BudgetLine,
-  type BudgetSettings,
-  copyForward,
-  type IsoMonth,
-} from "@finances/core";
-import { ApiError, deleteJson, postJson, putJson } from "../api.ts";
+import type { BudgetLine, BudgetSettings, IsoMonth } from "@finances/core";
+import { ApiError, deleteJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import { removePlanned, setBudgetSettings, setMonthLines, setPlanned } from "../lib/edits.ts";
 
 export const useBudgetEditors = () => {
-  const { demo, editSnapshot } = useData();
+  const { editSnapshot } = useData();
 
   const saveSettings = (next: BudgetSettings) =>
     editSnapshot(
@@ -62,20 +56,5 @@ export const useBudgetEditors = () => {
       },
     );
 
-  const copyPrevious = async (month: IsoMonth) => {
-    if (demo) {
-      await editSnapshot(
-        (s) => setMonthLines(s, month, copyForward(s.budget, addMonths(month, -1), month)),
-        async () => {},
-      );
-      return;
-    }
-    const lines = await postJson<BudgetLine[]>(`/api/budget/${month}/copy-previous`);
-    await editSnapshot(
-      (s) => setMonthLines(s, month, lines),
-      async () => {},
-    );
-  };
-
-  return { saveSettings, savePlanned, removeLine, saveLines, restoreLines, copyPrevious };
+  return { saveSettings, savePlanned, removeLine, saveLines, restoreLines };
 };

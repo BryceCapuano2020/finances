@@ -1,5 +1,4 @@
 import {
-  addMonths,
   type BudgetLine,
   type BudgetSettings,
   type Category,
@@ -73,7 +72,3 @@ export const setBudgetSettings = (s: Snapshot, budgetSettings: BudgetSettings): 
   ...s,
   budgetSettings,
 });
-
-export const needsMonthCopy = (s: Snapshot, month: IsoMonth): boolean =>
-  !s.budget.some((l) => l.month === month) &&
-  s.budget.some((l) => l.month === addMonths(month, -1));
