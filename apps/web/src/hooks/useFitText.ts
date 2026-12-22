@@ -48,7 +48,8 @@ let pending = new Set<Element>();
 const flush = () => {
   const batch = pending;
   pending = new Set();
-  for (const target of batch) watched.get(target)?.refit();
+  const cut = [...batch].filter((el) => el instanceof HTMLElement && needsFit(el));
+  for (const target of cut) watched.get(target)?.refit();
 };
 
 // A font that arrives after the first fit changes the text width but not the box, so the
@@ -65,14 +66,15 @@ const onFontsLoading = () => void document.fonts.ready.then(refitAll);
 const watch = (el: HTMLElement, refit: () => void) => {
   // Read every row first and write only the few that are cut. A write between two reads
   // makes the browser lay out the whole list again, so mixing them costs more per row as the
-  // list grows. The writes wait for a frame: resizing an observed element inside the callback
-  // makes WebKit raise "ResizeObserver loop completed with undelivered notifications".
+  // list grows. Both wait for a frame: resizing an observed element inside the callback, or
+  // laying out there while a style sheet arrives, makes WebKit raise "ResizeObserver loop
+  // completed with undelivered notifications".
   shared ??= new ResizeObserver((entries) => {
     for (const entry of entries) {
       const item = watched.get(entry.target);
       if (!item || entry.contentRect.width === item.width) continue;
       item.width = entry.contentRect.width;
-      if (entry.target instanceof HTMLElement && needsFit(entry.target)) pending.add(entry.target);
+      pending.add(entry.target);
     }
     if (pending.size === 0) return;
     cancelAnimationFrame(frame);
