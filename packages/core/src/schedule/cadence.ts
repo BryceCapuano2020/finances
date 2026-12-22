@@ -64,6 +64,17 @@ export const cycleDays = (cadence: Cadence): number => {
   return cadence.every === "month" ? MONTH_DAYS * cadence.interval : MONTH_DAYS / 2;
 };
 
+const NEXT_DATE_GRACE = 7;
+
+/** A payment this close to a due date is meant for it, even with an older one unpaid. */
+export const graceDays = (cadence: Cadence): number => {
+  const cycle = cycleDays(cadence);
+  return cycle < 2 * NEXT_DATE_GRACE ? Math.floor(cycle / 2) : NEXT_DATE_GRACE;
+};
+
+/** The latest a bill can be paid and still be taken first: under one full cycle. */
+export const lateDays = (cadence: Cadence): number => Math.ceil(cycleDays(cadence)) - 1;
+
 /** How far from a due date a payment may land and still settle it. */
 export const windowDays = (cadence: Cadence): number =>
   cadence.every === "month" ? LONG_WINDOW : Math.floor(cycleDays(cadence) / 2);

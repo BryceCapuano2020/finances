@@ -1,10 +1,10 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
-import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { dueDates } from "./cadence.ts";
-import { atAnEarlierAmount, type Candidate, candidates } from "./candidates.ts";
+import { type Candidate, candidates } from "./candidates.ts";
 import { type DueCalendar, dueCalendar } from "./due-calendar.ts";
 import { byPreference } from "./preference.ts";
+import { settlement } from "./settled.ts";
 import type { Due, ScheduleEntry } from "./types.ts";
 
 const MARGIN_DAYS = 40;
@@ -14,16 +14,18 @@ const counts = (entry: ScheduleEntry): boolean =>
 
 const keyOf = (entryId: string, dueOn: IsoDate) => `${entryId}|${dueOn}`;
 
-const paidOf = (payments: Due["payments"]) => payments.reduce((sum, p) => sum + p.cents, 0);
-
 interface Slot {
   payments: Due["payments"];
+  paidOn: IsoDate[];
   cents: number;
 }
 
 const accepts = (candidate: Candidate, slot: Slot) => {
   if (slot.payments.length === 0) return true;
-  const { entry, payment, byCategory, offAmount, shared } = candidate;
+  const { entry, due, payment, byCategory, offAmount, shared, turn } = candidate;
+  if (turn === "in-order" && settlement(entry, due.dueOn, slot.payments, slot.paidOn).settles) {
+    return false;
+  }
   const expected = Math.abs(entry.amountCents);
   const open = Math.abs(slot.cents) < expected;
   const total = Math.abs(slot.cents + payment.cents);
@@ -42,11 +44,12 @@ const assign = (
   for (const candidate of byPreference(candidates(entries, rows, today, calendar), entries)) {
     const { entry, due, payment } = candidate;
     const key = keyOf(entry.id, due.dueOn);
-    const slot = settled.get(key) ?? { payments: [], cents: 0 };
+    const slot = settled.get(key) ?? { payments: [], paidOn: [], cents: 0 };
     if (payment.parts.some((t) => used.has(t.id)) || !accepts(candidate, slot)) continue;
     for (const t of payment.parts) {
       used.add(t.id);
       slot.payments.push({ transactionId: t.id, cents: t.amountCents });
+      slot.paidOn.push(t.date);
       slot.cents += t.amountCents;
     }
     settled.set(key, slot);
@@ -61,12 +64,7 @@ const dueOf = (
   today: IsoDate,
   paidOn: IsoDate[],
 ): Due => {
-  const paid = Math.abs(paidOf(payments));
-  const amount = Math.abs(entry.amountCents);
-  const earlier = paidOn.length > 0 && paidOn.every((d) => atAnEarlierAmount(entry, dueOn, d));
-  const enough = entry.amountCents > 0 || entry.amountVaries || paid >= amount;
-  const settles =
-    payments.length > 0 && (earlier || enough || within(paid, amount, SETTLES_PERCENT));
+  const { paid, amount, earlier, settles } = settlement(entry, dueOn, payments, paidOn);
   const open = payments.length > 0 ? "part-paid" : today > dueOn ? "late" : "due";
   return {
     entryId: entry.id,
@@ -92,7 +90,6 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   // The whole history settles together, so the range asked for never changes an answer.
   const settled = assign(counted, rows, today, dueCalendar(rows, today));
-  const dateOf = new Map(rows.map((t) => [t.id, t.date]));
   return (from: IsoDate, to: IsoDate): Due[] => {
     const first = rows[0]?.date ?? from;
     const start = addDays(first < from ? first : from, -MARGIN_DAYS);
@@ -101,9 +98,9 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
       .flatMap((entry) =>
         stillOwed(
           dueDates(entry, start, end).map((dueOn) => {
-            const payments = settled.get(keyOf(entry.id, dueOn))?.payments ?? [];
-            const paidOn = payments.flatMap((p) => dateOf.get(p.transactionId) ?? []);
-            return dueOf(entry, dueOn, [...payments], today, paidOn);
+            const slot = settled.get(keyOf(entry.id, dueOn));
+            const payments = [...(slot?.payments ?? [])];
+            return dueOf(entry, dueOn, payments, today, slot?.paidOn ?? []);
           }),
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
