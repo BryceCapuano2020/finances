@@ -66,7 +66,6 @@ The owner's answers up to 2026-12-21, in order. New ones go in `decisions/`, one
 | 2026-12-12 | Paybacks | Never suggested automatically. Marked by hand with P in Review or by a rule. |
 | 2026-12-13 | Local CI | CI moves off GitHub Actions to local runs. `scripts/merge-pr.sh` runs the check and Playwright on the PR merged with main, posts a `local-ci` status and merges. A pre-push hook runs the fast checks. Workflows run only by hand. Deploys stay manual. |
 | 2026-12-14 | Sign rule | Spending never shows a minus. Money in shows "+" in green. A "+" on a spending change, such as "Spending +$900", is allowed. |
-| 2026-12-21 | Cash flow loss | When Spent is more than Income, the Saved figure is labelled From savings and shows the plain amount with no minus, in the header, the table and the projected view. |
 | 2026-12-14 | Whole dollars | Money shows whole dollars by default. Show cents is a preference on a new Settings, Display page. |
 | 2026-12-14 | Preferences | Every preference can be read and written through MCP. Enrichments ship as options the user or their agent configures. |
 | 2026-12-14 | Sidebar | No numbers in the sidebar. Review shows a dot when items wait, and nothing at zero. |
