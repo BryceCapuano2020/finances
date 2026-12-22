@@ -41,6 +41,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
       otherCents: 0,
       debtCents: 0,
       netWorthCents: 0,
+      split: false,
     },
     timeline,
   );

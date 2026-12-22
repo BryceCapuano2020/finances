@@ -13,8 +13,10 @@ export const formatDollars = (value: number): string => core.formatDollars(value
 export const formatSigned = (value: number): string => core.formatSigned(value, { cents });
 export const formatBalance = (value: number): string => core.formatBalance(value, { cents });
 /** Net worth keeps its sign. The other wealth rows show their size under their own name. */
-export const formatWealthRow = ({ key, cents: value }: core.WealthRow): string =>
-  key === "net" ? formatBalance(value) : formatDollars(value);
+export const formatWealthRow = ({ key, cents: value }: core.WealthRow): string => {
+  if (value === null) return "";
+  return key === "net" ? formatBalance(value) : formatDollars(value);
+};
 export const exactCents = (value: number): string => core.formatCents(value, { cents: true });
 export const formatNet = (value: number): string => core.formatNet(value, { cents });
 

@@ -1,5 +1,6 @@
 import {
   type WealthAxis,
+  type WealthBand,
   type WealthDay,
   type WealthLayer,
   type WealthLayers,
@@ -37,7 +38,6 @@ const LONG_SPAN_DAYS = 300;
 const FILL_OPACITY = 0.22;
 const TIP_GAP = 12;
 const TIP_HEIGHT = 128;
-const BAND_KEYS = ["cash", "investments", "other", "debt"] as const;
 
 const ribbon = (topPath: string, bottom: Pt[]): string =>
   `${topPath} ${pointsPath(bottom.toReversed()).replace("M", "L")}Z`;
@@ -55,7 +55,7 @@ export const StackedAreaChart = ({
   days: WealthDay[];
   layers: WealthLayers[];
   axis: WealthAxis;
-  drawn: { hasOther: boolean; hasDebt: boolean };
+  drawn: { bands: WealthBand[]; splitFrom: number | null };
   label: string;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
@@ -91,11 +91,12 @@ export const StackedAreaChart = ({
   const lastLayers = layers.at(-1);
   if (!last || !lastLayers) return <p className="muted pad">No data yet.</p>;
 
-  const bands = BAND_KEYS.filter(
-    (k) => (k !== "other" || drawn.hasOther) && (k !== "debt" || drawn.hasDebt),
-  );
+  const { bands, splitFrom } = drawn;
+  // Before per-account history only net worth is known: gray area, no bands.
+  const grayEnd = splitFrom === null ? count : splitFrom + 1;
   const point = hover === null ? null : days[hover];
-  const rows = (day: WealthDay) => wealthRows(day, drawn);
+  const rows = (day: WealthDay) =>
+    wealthRows(day, drawn).filter((r): r is WealthRow & { cents: number } => r.cents !== null);
   const text = (day: WealthDay) =>
     `${shortDate(day.date)} ${day.date.slice(0, 4)}, ${rows(day)
       .toSorted((a, b) => Number(b.key === "net") - Number(a.key === "net"))
@@ -191,13 +192,25 @@ export const StackedAreaChart = ({
           y1={y(axis.position(0))}
           y2={y(axis.position(0))}
         />
+        {grayEnd > 1 ? (
+          <path
+            className="wealth-unsplit"
+            d={ribbon(
+              pointsPath(edge((l) => l.net).slice(0, grayEnd)),
+              edge(() => axis.position(0)).slice(0, grayEnd),
+            )}
+            fill="var(--chart-ref)"
+            fillOpacity={FILL_OPACITY}
+          />
+        ) : null}
         {bands.map((k) => {
-          const top = edge((l) => l[k].to);
-          const bottom = edge((l) => l[k].from);
+          const from = splitFrom ?? 0;
+          const top = edge((l) => l[k].to).slice(from);
+          const bottom = edge((l) => l[k].from).slice(from);
           const topPath = pointsPath(top);
           return (
             <g key={k} className={`wealth-band wealth-band-${k}`} data-band={k}>
-              {count > 1 ? (
+              {top.length > 1 ? (
                 <path
                   d={ribbon(topPath, bottom)}
                   fill={SERIES_COLOR[k]}
@@ -206,7 +219,7 @@ export const StackedAreaChart = ({
                   strokeWidth="2"
                 />
               ) : null}
-              {count > 1 ? (
+              {top.length > 1 ? (
                 <path
                   d={topPath}
                   fill="none"
