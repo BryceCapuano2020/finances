@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
 set -o pipefail
+# The merge lane runs these tests inside a merge. Its own settings must not reach them.
+for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
 eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
