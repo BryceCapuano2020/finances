@@ -45,10 +45,10 @@ export const defineNetWorthMinusTests = () => {
       await expect(page.locator(".wealth-table tbody tr").first()).toContainText("-$472,215");
     });
 
-    test(`Overview keeps the minus on net worth at ${width}`, async ({ page }, info) => {
+    test(`Overview shows no net worth without its minus at ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await openUnderwater(page, "/spending");
-      await expect(page.getByText("-$472,215").first()).toBeVisible();
+      await expect(page.locator("main")).not.toContainText(/(^|[^-])\$472,215/);
       await page.screenshot({ path: info.outputPath(`overview-${width}.png`) });
     });
   }
