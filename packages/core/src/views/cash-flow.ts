@@ -104,7 +104,16 @@ const shareOf = (cents: number, whole: number): number => (whole > 0 ? cents / w
 
 const spendsOf = (kind: FlowKind) => kind === "category" || kind === "netIn" || kind === "group";
 
-const SPENDING_ROWS: FlowKind[] = ["income", "group", "netIn"];
+const DOLLAR = 100;
+
+/** Rounded spending plus rounded saving, kept within what the income rows can round to. */
+const incomeTotal = (income: FlowNode[], spentCents: number, whole: boolean): number => {
+  const cents = income.map((n) => n.valueCents);
+  const wanted = shownCents(spentCents, whole) + shownCents(sumCents(cents) - spentCents, whole);
+  const bound = (round: (n: number) => number) =>
+    sumCents(cents.map((c) => round(c / DOLLAR) * DOLLAR));
+  return Math.max(bound(Math.floor), Math.min(bound(Math.ceil), wanted));
+};
 
 const shownOf = (flow: CashFlow, shown: Map<string, number>, kinds: FlowKind[]): number =>
   sumCents(flow.nodes.filter((n) => kinds.includes(n.kind)).map((n) => shown.get(n.id) ?? 0));
@@ -149,19 +158,28 @@ const savingsRibbons = (
 };
 
 /**
- * The shown figure of every row in one flow. Income, group and net-in rows are apportioned
- * together, so Income minus Spent is Saved, and each group's categories add up to the group.
- * Income and net-in rows are money in, so they come out positive. Groups and categories are
- * spending. From savings is what Spent has over Income.
+ * The shown figure of every row in one flow. The spending rows (groups and net-in) add up to the
+ * rounded spending, the figure Budget and Breakdown show. The income rows add up to that plus the
+ * rounded saving, as near as their own rounding allows, so Income minus Spent is Saved. Each group's
+ * categories add up to the group. Income and net-in rows are money in, so they come out positive.
+ * Groups and categories are spending. From savings is what Spent has over Income.
  */
 const shownFigures = (flow: CashFlow, whole: boolean): Map<string, number> => {
-  const rows = flow.nodes.filter((n) => SPENDING_ROWS.includes(n.kind));
-  const asSpend = (n: FlowNode, cents: number) => (n.kind === "group" ? cents : -cents);
-  const dollars = apportionShown(
-    rows.map((n) => asSpend(n, n.valueCents)),
-    whole,
-  );
-  const shown = new Map(rows.map((n, i) => [n.id, asSpend(n, dollars[i] ?? 0)]));
+  const asSpend = (n: FlowNode, cents: number) => (n.kind === "netIn" ? -cents : cents);
+  const shown = new Map<string, number>();
+  const put = (rows: FlowNode[], total?: number) => {
+    const dollars = apportionShown(
+      rows.map((n) => asSpend(n, n.valueCents)),
+      whole,
+      total,
+    );
+    for (const [i, n] of rows.entries()) shown.set(n.id, asSpend(n, dollars[i] ?? 0));
+  };
+  const spending = flow.nodes.filter((n) => n.kind === "group" || n.kind === "netIn");
+  const income = flow.nodes.filter((n) => n.kind === "income");
+  const spentExact = sumCents(spending.map((n) => asSpend(n, n.valueCents)));
+  put(spending);
+  put(income, incomeTotal(income, spentExact, whole));
   for (const group of flow.nodes.filter((n) => n.kind === "group")) {
     const members = flow.nodes.filter((n) => n.parent === group.id);
     const split = apportionShown(

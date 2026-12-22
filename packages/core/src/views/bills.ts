@@ -78,23 +78,45 @@ export const billsView = (
   };
 };
 
+interface FixedRow {
+  id?: string;
+  spentCents: number;
+  planCents: number;
+  rolloverCents?: number;
+  unbilledCents?: number;
+}
+
 interface FixedFigures {
   spentCents: number;
   plannedCents: number;
-  rows?: Array<{ spentCents: number; planCents: number }>;
+  rows?: FixedRow[];
 }
 
 export const billsCardFigures = (
   fixed: FixedFigures | undefined,
   view: BillsView,
 ): { paidCents: number; totalCents: number } => {
-  // Paid is actual charges, counted per category up to its plan, so paid is always part of total
-  // and the left figure still equals the unpaid rows.
+  // Paid is counted per category up to its plan and rollover, so it agrees with Bills left. A bill
+  // counts its whole plan once paid and nothing before, so paid agrees with the row's status, also
+  // when the charge moved to another category. A row with neither counts all it spent in both.
+  const bills = new Map(view.rows.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
   const rows = fixed?.rows ?? [
     { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
   ];
+  const capOf = (r: FixedRow) => Math.max(0, r.planCents + (r.rolloverCents ?? 0));
+  const ownOf = (r: FixedRow) => r.unbilledCents ?? r.spentCents;
+  const unplanned = sum(
+    (fixed?.rows ?? [])
+      .filter((r) => capOf(r) === 0 && !bills.has(r.id ?? ""))
+      .map((r) => Math.max(0, ownOf(r))),
+  );
+  const paid = rows.map((r) => {
+    const bill = bills.get(r.id ?? "");
+    if (bill) return bill.paid ? r.planCents : 0;
+    return Math.min(ownOf(r), capOf(r));
+  });
   return {
-    paidCents: sum(rows.map((r) => Math.min(r.spentCents, r.planCents))) + view.markedPaidCents,
-    totalCents: (fixed?.plannedCents ?? 0) + view.markedCents,
+    paidCents: sum(paid) + unplanned + view.markedPaidCents,
+    totalCents: (fixed?.plannedCents ?? 0) + unplanned + view.markedCents,
   };
 };
