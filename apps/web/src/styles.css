@@ -747,6 +747,7 @@ button.chip[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 .plan-link {
+  justify-content: flex-start;
   color: inherit;
   text-decoration: none;
 }

@@ -134,7 +134,7 @@ export const Budget = () => {
     for (const r of s.rows) if (s.key !== "unplanned") variability.set(r.id, s.key);
   const everyRow = everything.sections.flatMap((s) => s.rows.map(withGroup));
   const bills = billsView(snapshot, month, today, viewOptions());
-  const scheduled = billsScheduled(snapshot);
+  const scheduled = billsScheduled(snapshot, month);
   const idleScheduled = (r: PlanRow) =>
     scheduled.has(r.id) && r.planCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>

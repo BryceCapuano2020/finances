@@ -122,6 +122,47 @@ describe("the Plan sections", { timeout: 60_000 }, () => {
     );
   });
 
+  const unspent = (snapshot: Snapshot): Snapshot => {
+    const scheduled = (id: string) =>
+      sum(
+        (snapshot.schedule ?? [])
+          .filter((e) => e.categoryId === id)
+          .map((e) => Math.abs(e.amountCents)),
+      );
+    return {
+      ...snapshot,
+      transactions: [],
+      budget: snapshot.budget.map((l) =>
+        scheduled(l.categoryId) === 0
+          ? l
+          : {
+              ...l,
+              plannedCents: Math.min(l.plannedCents, scheduled(l.categoryId)),
+              rolloverCents: 0,
+            },
+      ),
+    };
+  };
+
+  it("shows headers that add up to Planned in whole dollars when nothing is unused", () => {
+    fc.assert(
+      fc.property(household, (found) => {
+        const snapshot = unspent(found);
+        const options = { whole: true, today: TODAY, showUnused: false };
+        const { sections, top } = planView(snapshot, MONTH, options);
+        const card = billCard(
+          sections.find((s) => s.key === "fixed"),
+          billsView(snapshot, MONTH, TODAY, { whole: true }),
+        );
+        const others = sections.filter((s) => s.key !== "fixed").map((s) => s.plannedCents);
+        expect(card.totalCents + sum(others)).toBe(top.plannedCents);
+        expect(sum(card.rows.map((r) => r.amountCents))).toBe(card.totalCents);
+        for (const r of card.rows) expect(r.amountCents % 100).toBe(0);
+      }),
+      { numRuns: 600 },
+    );
+  });
+
   it("keeps fixed spending under Fixed in a month with no budget", () => {
     fc.assert(
       fc.property(household, (snapshot) => {

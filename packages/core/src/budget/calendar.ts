@@ -5,7 +5,7 @@ import { withoutPostedPending } from "../flows/pending.ts";
 import { type ScheduleEntry, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
 import { withoutBillMoney } from "./bill-money.ts";
-import { duesIn, monthBills, owedBills, scheduleOf } from "./dues.ts";
+import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
 import { olderKeeping } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
@@ -65,7 +65,7 @@ const paidBills = (
   ).filter((d) => d.kind !== "paycheck");
   const dates = new Map(snapshot.transactions.map((t) => [t.id, t.date]));
   const paid = new Map<IsoDate, CalendarBill[]>();
-  const bills = billIds(snapshot);
+  const bills = billIds(snapshot, month);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const named = namer(snapshot);
   const paidName = ({ categoryId, name }: ReturnType<typeof named>) =>
@@ -121,15 +121,18 @@ export const billAmountsDue = (
   return amounts;
 };
 
-export const billsScheduled = (snapshot: Snapshot): Set<string> =>
+export const billsScheduled = (
+  snapshot: Snapshot,
+  month: IsoMonth = monthOf(snapshot.asOf),
+): Set<string> =>
   new Set(
-    scheduleOf(snapshot)
-      .filter((e) => e.kind !== "paycheck" && e.state !== "dismissed")
+    liveEntries(snapshot, month)
+      .filter((e) => e.kind !== "paycheck")
       .map((e) => e.categoryId ?? ""),
   );
 
-export const billIds = (snapshot: Snapshot): Set<string> => {
-  const scheduled = billsScheduled(snapshot);
+export const billIds = (snapshot: Snapshot, month?: IsoMonth): Set<string> => {
+  const scheduled = billsScheduled(snapshot, month);
   return new Set(
     snapshot.categories
       .filter(

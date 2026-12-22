@@ -11,6 +11,11 @@ export const scheduleOf = (snapshot: Snapshot): ScheduleEntry[] => snapshot.sche
 export const countedEntries = (snapshot: Snapshot): ScheduleEntry[] =>
   scheduleOf(snapshot).filter(isCounted);
 
+export const liveEntries = (snapshot: Snapshot, month: IsoMonth): ScheduleEntry[] =>
+  countedEntries(snapshot).filter(
+    (e) => e.cadence.every !== "unknown" && (e.endsOn === null || e.endsOn >= `${month}-01`),
+  );
+
 export const LONGEST_LATE_MONTHS = 12;
 
 type Reader = (from: IsoDate, to: IsoDate, keepCleared?: boolean) => EntryDue[];

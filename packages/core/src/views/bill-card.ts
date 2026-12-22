@@ -1,6 +1,7 @@
 import type { BillRowView, BillsView } from "./bills.ts";
 import type { CellEdit } from "./cell-edit.ts";
 import type { PlanRowView, PlanSectionView } from "./plan.ts";
+import { apportionShown } from "./rounding.ts";
 
 export interface BillCardRow {
   key: string;
@@ -12,6 +13,7 @@ export interface BillCardRow {
   label: string;
   edit: CellEdit | null;
   spentCents: number;
+  exactCents: number;
   bill?: BillRowView;
 }
 
@@ -40,6 +42,7 @@ const billRow = (bill: BillRowView, amountCents: number, label = bill.name): Bil
   label,
   edit: billEdit(bill),
   spentCents: 0,
+  exactCents: bill.exactCents,
   bill,
 });
 
@@ -53,6 +56,7 @@ const planRow = (row: PlanRowView, amountCents: number): BillCardRow => ({
   label: row.label ?? row.name,
   edit: row.edit ?? null,
   spentCents: row.spentCents,
+  exactCents: row.exactCents ?? amountCents,
 });
 
 const categoryRows = (
@@ -84,17 +88,32 @@ const apart = (rows: BillCardRow[]): BillCardRow[] =>
     return row.edit && nth > 1 ? { ...row, label: `${row.label} ${nth}` } : row;
   });
 
-type CardSection = Pick<PlanSectionView, "rows" | "unbudgeted">;
+type CardSection = Pick<PlanSectionView, "rows" | "unbudgeted"> &
+  Partial<Pick<PlanSectionView, "plannedCents" | "exactPlannedCents">>;
+
+const sharing = (rows: BillCardRow[], fixed: CardSection | undefined): BillCardRow[] => {
+  const exact = rows.map((r) => r.exactCents);
+  if (!fixed || fixed.unbudgeted || sum(exact) !== fixed.exactPlannedCents) return rows;
+  const target = fixed.plannedCents;
+  if (target === undefined || sum(rows.map((r) => r.amountCents)) === target) return rows;
+  const shares = apportionShown(exact, true, target);
+  return rows.map((r, i) => {
+    const amountCents = shares[i] ?? 0;
+    const full = r.amountCents > 0 && r.paidCents === r.amountCents;
+    return { ...r, amountCents, paidCents: full ? amountCents : within(r.paidCents, amountCents) };
+  });
+};
 
 export const billCard = (fixed: CardSection | undefined, view: BillsView): BillCard => {
   const unbudgeted = fixed?.unbudgeted === true;
   const due = view.rows.filter((r) => !r.carried);
   const own = new Map(due.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
-  const rows = [
+  const counted = [
     ...(fixed?.rows ?? []).flatMap((r) => categoryRows(r, own.get(r.id), unbudgeted)),
     ...markedRows(due.filter((r) => r.marked)),
     ...view.rows.filter((r) => r.carried).map((r) => billRow(r, r.totalCents)),
   ].sort(byDate);
+  const rows = sharing(counted, fixed);
   return {
     rows: apart(rows),
     paidCents: sum(rows.map((r) => r.paidCents)),

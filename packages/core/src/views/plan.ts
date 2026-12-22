@@ -32,6 +32,7 @@ const OUTSIDE_ROWS = "outside_rows";
 
 export interface PlanRowView {
   id: string;
+  exactCents?: number;
   name: string;
   planCents: number;
   rolloverCents: number;
@@ -74,6 +75,7 @@ export interface Unlisted {
 
 export interface PlanSectionView {
   key: SectionKey;
+  exactPlannedCents?: number;
   label: string;
   rows: PlanRowView[];
   plannedCents: number;
@@ -270,6 +272,7 @@ const sectionTotals = (
 };
 
 interface SettledSection {
+  exactPlannedCents?: number;
   rows: PlanRowView[];
   unlisted?: Unlisted;
   plannedCents: number;
@@ -350,6 +353,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
       });
       return {
         ...view,
+        ...(keys[g] === "fixed" ? { exactCents: Math.max(0, r.capCents) } : {}),
         unplanned: r.view.unplanned,
         editPlanCents: r.view.editPlanCents,
         ...(r.view.hidden ? { hidden: true as const } : {}),
@@ -363,6 +367,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
       rows: views.filter((view) => view.id !== OUTSIDE_ROWS),
       ...unlistedOf(views.find((view) => view.id === OUTSIDE_ROWS)),
       plannedCents: planned[g] ?? 0,
+      ...(keys[g] === "fixed" ? { exactPlannedCents: sumExact(rows, roomOf("fixed")) } : {}),
       spentCents: spentTotal,
       avgMonthCents: avgMonth[g] ?? 0,
       avgToDateCents: avgToDate[g] ?? 0,
@@ -595,6 +600,7 @@ const planBuilder = (
         label,
         rows: s.rows,
         plannedCents: s.plannedCents,
+        ...(s.exactPlannedCents === undefined ? {} : { exactPlannedCents: s.exactPlannedCents }),
         spentCents: s.spentCents,
         leftCents: s.plannedCents - s.spentCents,
         ...(key === "fixed" ? { isBillsTotal: true as const } : {}),

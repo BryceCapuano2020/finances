@@ -1,4 +1,10 @@
-import { type BillRow, type BillState, billCardRows, billState } from "../budget/bills.ts";
+import {
+  type BillRow,
+  type BillState,
+  billCardRows,
+  billState,
+  billTotalCents,
+} from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { planView } from "./plan.ts";
 import { apportionShown, shownCents, type ViewOptions } from "./rounding.ts";
@@ -21,6 +27,7 @@ export interface BillRowView {
   totalCents: number;
   coveredCents: number;
   owedCents: number;
+  exactCents: number;
   entry: { id: string; amountCents: number } | null;
 }
 
@@ -85,6 +92,7 @@ export const billsView = (
       editPlanCents: r.lineCents,
       totalCents: total,
       coveredCents: covered,
+      exactCents: billTotalCents(r),
       owedCents: paid ? 0 : shown - shownCents(r.clearedCents, whole),
       entry: r.entries.length === 1 && r.dueCount === 1 ? (r.entries[0] ?? null) : null,
     };

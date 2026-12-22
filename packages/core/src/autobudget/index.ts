@@ -1,5 +1,5 @@
 import { billAmountsDue, billsScheduled } from "../budget/calendar.ts";
-import { countedEntries } from "../budget/dues.ts";
+import { liveEntries } from "../budget/dues.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "../budget/spend.ts";
 import { median, roundTo, sum } from "../budget/stats.ts";
 import type { BudgetLine, Category, IsoMonth, Snapshot } from "../domain.ts";
@@ -14,8 +14,12 @@ const LARGE_STEP_CENTS = 1_000;
 const roundPlan = (cents: number): number =>
   roundTo(cents, cents < SMALL_LIMIT_CENTS ? SMALL_STEP_CENTS : LARGE_STEP_CENTS);
 
-const latestAmount = (snapshot: Snapshot, categoryId: string): number | undefined => {
-  const latest = countedEntries(snapshot)
+const latestAmount = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  categoryId: string,
+): number | undefined => {
+  const latest = liveEntries(snapshot, month)
     .filter((e) => e.categoryId === categoryId && e.kind !== "paycheck")
     .sort((a, b) => a.anchor.localeCompare(b.anchor))
     .at(-1);
@@ -31,7 +35,7 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     return months.map((m) => spentCents(inMonth(own, m)));
   };
   const dues = billAmountsDue(snapshot, month, snapshot.asOf);
-  const scheduled = billsScheduled(snapshot);
+  const scheduled = billsScheduled(snapshot, month);
   const planFor = (c: Category): number => {
     const due = dues.get(c.id);
     if (due !== undefined) return due;
@@ -41,7 +45,7 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     }
     const typical = median(monthlySpend(c.id, flexMonths));
     if (c.variability === "fixed") {
-      const stored = latestAmount(snapshot, c.id);
+      const stored = latestAmount(snapshot, month, c.id);
       if (stored !== undefined) return stored;
     }
     return roundPlan(typical);

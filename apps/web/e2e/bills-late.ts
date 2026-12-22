@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
+import { openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 export const lateBills = () => {
@@ -53,4 +54,23 @@ export const lateBills = () => {
     await row.getByRole("link", { name: "Streaming" }).click();
     await expect(page.locator(".obj-panel [data-bill-status]")).toHaveText("Unpaid");
   });
+
+  for (const width of [375, 390, 768])
+    test(`every name on the Bills card starts at the same place at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openDemo(page, "/budget");
+      const names = page.locator('section.card[aria-label="Bills"] tbody th a');
+      await expect(names.first()).toBeVisible();
+      const starts = await names.evaluateAll((links) =>
+        links.map((link) => {
+          const text = document.createRange();
+          text.selectNodeContents(link);
+          return Math.round(text.getBoundingClientRect().left);
+        }),
+      );
+      expect(starts.length).toBeGreaterThan(3);
+      expect(new Set(starts).size).toBe(1);
+    });
 };
