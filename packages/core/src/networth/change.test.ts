@@ -39,7 +39,7 @@ describe("netWorthView change with old balances", () => {
     expect(result.changeCents).toBe(500);
     expect(result.currentCents).toBe(10_500);
     expect(result.currentCents - result.startCents).toBe(result.changeCents);
-    expect(result.leftOut).toBe("Change leaves out $90.00 last updated Dec 1");
+    expect(result.leftOut).toBe("Change leaves out 1 account last updated Dec 1");
   });
 
   it("keeps an account checked 3 days ago", () => {
@@ -65,55 +65,61 @@ describe("netWorthView change with old balances", () => {
 });
 
 describe("netWorthView line for what the change leaves out", () => {
-  const label = (old: [cents: number, day: string][], whole = true) => {
+  const label = (old: [cents: number, day: string][]) => {
     const accounts = old.map(([cents, day], i) => account(`old${i}`, cents, day));
     const balances = Object.fromEntries(accounts.map((a) => [a.id, a.balanceCents]));
     const points = [point("2029-11-01", balances), point(TODAY, balances)];
-    return netWorthView(points, accounts, TODAY, "ALL", { whole }).leftOut;
+    return netWorthView(points, accounts, TODAY, "ALL").leftOut;
   };
 
-  it("adds up the accounts last updated on one day", () => {
-    expect(
-      label([
-        [400_000, "2030-12-02"],
-        [220_000, "2030-12-02"],
-      ]),
-    ).toBe("Change leaves out $6,200 last updated Dec 2");
+  it.each([
+    [
+      "savings and a card that cancel out",
+      [
+        [100_000, "2030-12-02"],
+        [-100_000, "2030-12-02"],
+      ],
+      "2 accounts last updated Dec 2",
+    ],
+    ["a card alone", [[-100_000, "2030-12-02"]], "1 account last updated Dec 2"],
+    [
+      "three accounts on one day",
+      [
+        [1_000, "2030-12-02"],
+        [2_000, "2030-12-02"],
+        [3_000, "2030-12-02"],
+      ],
+      "3 accounts last updated Dec 2",
+    ],
+    [
+      "two days",
+      [
+        [1_000, "2030-12-02"],
+        [2_000, "2030-11-20"],
+      ],
+      "2 accounts last updated Nov 20 or later",
+    ],
+    [
+      "several days",
+      [
+        [1_000, "2030-12-05"],
+        [2_000, "2030-12-05"],
+        [3_000, "2030-12-04"],
+        [4_000, "2030-12-02"],
+        [5_000, "2030-12-02"],
+      ],
+      "5 accounts last updated Dec 2 or later",
+    ],
+    ["a day in another year", [[1_000, "2029-12-02"]], "1 account last updated Dec 2, 2029"],
+  ] satisfies [string, [number, string][], string][])("counts %s", (_, old, expected) => {
+    expect(label(old)).toBe(`Change leaves out ${expected}`);
   });
 
-  it("gives one entry for each of two days, oldest first", () => {
-    expect(
-      label([
-        [620_000, "2030-12-02"],
-        [100_000, "2030-11-20"],
-      ]),
-    ).toBe("Change leaves out $1,000 last updated Nov 20 and $6,200 last updated Dec 2");
-  });
-
-  it("gives the total and the oldest day for more than two days", () => {
-    expect(
-      label([
-        [6_000_000, "2030-12-05"],
-        [80_000, "2030-12-04"],
-        [620_000, "2030-12-02"],
-      ]),
-    ).toBe("Change leaves out $67,000 last updated Dec 2 or later");
-  });
-
-  it("names the year of a day in another year", () => {
-    expect(label([[620_000, "2029-12-02"]])).toBe(
-      "Change leaves out $6,200 last updated Dec 2, 2029",
-    );
-  });
-
-  it("counts only the old balances the change covers", () => {
-    const accounts = [
-      account("old", 620_000, "2030-12-02"),
-      account("unseen", 900_000, "2030-12-02"),
-    ];
-    const points = [point("2030-11-01", { old: 620_000 }), point(TODAY, { old: 620_000 })];
+  it("counts only the old accounts the change covers", () => {
+    const accounts = [account("old", 1_000, "2030-12-02"), account("unseen", 900, "2030-12-02")];
+    const points = [point("2030-11-01", { old: 1_000 }), point(TODAY, { old: 1_000 })];
     expect(netWorthView(points, accounts, TODAY, "ALL").leftOut).toBe(
-      "Change leaves out $6,200 last updated Dec 2",
+      "Change leaves out 1 account last updated Dec 2",
     );
   });
 });

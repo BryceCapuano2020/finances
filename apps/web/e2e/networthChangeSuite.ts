@@ -13,7 +13,7 @@ export const defineNetWorthChangeTests = () => {
   test("the line says what the change leaves out and when it was updated", async ({ page }) => {
     await openDemo(page, "/wealth");
     await expect(card(page).locator(".networth-old")).toHaveText(
-      /^Change leaves out \$[\d,]+ last updated [A-Z][a-z]{2} \d+$/,
+      /^Change leaves out \d+ accounts? last updated [A-Z][a-z]{2} \d+( or later)?$/,
     );
   });
 

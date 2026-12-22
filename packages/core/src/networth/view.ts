@@ -104,7 +104,6 @@ export const netWorthView = (
       stale.filter((a) => excluded.leftOut.has(a.id)),
       lastCheck,
       today,
-      whole,
     ),
   };
 };

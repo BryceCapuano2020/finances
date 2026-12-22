@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { sinceDate } from "../lib/dates.ts";
-import { formatDollars, viewOptions } from "../lib/format.ts";
+import { formatDollars } from "../lib/format.ts";
 import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
@@ -58,7 +58,6 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   const [error, run] = useAction();
   const view = netWorthView(points, snapshot.accounts, today, range, {
     lastCheck: (a) => accountCheckAt(a, plaidItems),
-    ...viewOptions(),
   });
   const timeline = useMemo(
     () => wealthTimeline(points, snapshot.accounts, today, range),
