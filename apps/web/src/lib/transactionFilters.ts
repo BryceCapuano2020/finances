@@ -39,7 +39,7 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
 
 export interface FilterExtras {
   titleOf?: (t: Transaction) => string;
-  reviewQueueIds?: Set<string>;
+  reviewQueueIds?: ReadonlySet<string>;
 }
 
 export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>

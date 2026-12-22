@@ -69,6 +69,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-14 | Whole dollars | Money shows whole dollars by default. Show cents is a preference on a new Settings, Display page. |
 | 2026-12-14 | Preferences | Every preference can be read and written through MCP. Enrichments ship as options the user or their agent configures. |
 | 2026-12-14 | Sidebar | No numbers in the sidebar. Review shows a dot when items wait, and nothing at zero. |
+| 2026-12-21 | Review dot | A dot on a Transactions row means the row is in the Review list. Unreviewed rows that never go to Review have no dot and keep the empty check circle. |
 | 2026-12-14 | Bills paid | The sum of actual charges, never the plan. |
 | 2026-12-14 | Rows add up | Rows always add up to their totals. Whole dollars use largest-remainder rounding. |
 | 2026-12-21 | Payments with people | A row whose category is spending or income counts, whoever is on the other side. A payment to or from a person with no category, or with a transfer category, does not count. Linked paybacks still net once. Excluded stays out. |

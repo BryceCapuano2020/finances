@@ -38,7 +38,7 @@ import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts"
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import type { Entry } from "../lib/renderedPrefix.ts";
-import { needsReviewCount, reviewQueueOf } from "../lib/reviewCount.ts";
+import { needsReviewCount, reviewIdsOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
   knownIdsOnly,
@@ -174,10 +174,7 @@ export const Transactions = () => {
   );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
-  const reviewQueueIds = useMemo(
-    () => new Set(reviewQueueOf(snapshot).map((i) => i.transaction.id)),
-    [snapshot],
-  );
+  const reviewQueueIds = reviewIdsOf(snapshot);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
   const deferredQuery = useDeferredValue(query);
@@ -387,6 +384,7 @@ export const Transactions = () => {
     tagNames,
     nets,
     transfers,
+    reviewIds: reviewQueueIds,
     categories,
     selectedId: holds({ items }, cursorId) ? cursorId : null,
     leaving: leaving.size > 0 && items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS,
