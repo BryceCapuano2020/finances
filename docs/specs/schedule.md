@@ -152,12 +152,22 @@ Merging two accounts or two categories moves `accountId` and `categoryId` on sch
 ## What moves and what goes
 The Recurring switch in the transaction panel, Not a bill on every bill, Add bill on a pending charge (it stays a bill when the posted row replaces it), Budget's Bills card, Bills still to pay, the calendar, projected cash flow, third paycheck, payday insights, stale subscriptions and the MCP plan all read this module. Then delete `recurring/`, `budget/bill-schedule.ts`, `budget/bill-match.ts`, `flows/paychecks.ts`, and the separate projections in `budget/third-paycheck.ts` and `insights/budget-paydays.ts`. A search test fails if a cadence is guessed anywhere else.
 
+## Rules for PR 4 and PR 5
+- The schedule arrives in core as `snapshot.schedule: ScheduleEntry[]`. `snapshot.recurring` stays for one release and no figure reads it.
+- What is owed is the entry's amount, not the category's plan. Bills still to pay, the calendar, projected cash flow and the Bills card use it. The budget plan stays the plan, as in Monarch.
+- Editing an amount on the Bills card writes the entry. When the category's plan for the month equals the sum of its entries before the edit, the same change moves the plan for that month and later too, so the two stay in step. A plan the owner set apart from the bills stays as it is. One Undo covers both.
+- A category with bills but no plan line plans the sum of its entries due that month.
+- Settling replaces the old 25 percent and 7 day match for bills. No owner decision set those limits. The decision file says so.
+- PR 5 merges before PR 4, and both ship in the same deploy. Otherwise confirmed bills fall back to suggestions and rejected ones return.
+- PR 5 only adds rows to `schedule_entries`. It changes no existing row and is safe to run twice.
+- PR 4 lists every demo figure and every recorded hidden figure that moves, before and after, with the reason.
+
 ## Pull requests, in order
 1. `core`: the module, with no callers. Turn the bill and paycheck `it.fails` cases on the `swarm/*` branches into normal tests here. Check each expected value against this spec first, and list any that disagree.
 2. `store`: table, commands, routes, change log, MCP tools. After 1.
 3. `screen`: the web screen on the routes. After 2. A draft with screenshots for the lead.
 4. `figures`: move every caller, then delete the old code. After 1 and 2. Show each demo figure before and after in the PR, and explain every change.
-5. `move`: carry existing decisions and streams over, once, safe to run twice. With 4.
+5. `move`: carry existing decisions and streams over, once, safe to run twice. Lands before 4, in the same deploy.
 
 Each is under about 500 lines where it can be, and each keeps main releasable.
 
