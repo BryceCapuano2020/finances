@@ -1,6 +1,7 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, IsoMonth, Snapshot } from "../domain.ts";
-import { firstLoadedMonth, monthSpendByCategory } from "./older.ts";
+import { monthSpendByCategory } from "./older.ts";
+import { firstLoadedMonth } from "./older-range.ts";
 
 const key = (categoryId: string, month: IsoMonth): string => `${categoryId}:${month}`;
 

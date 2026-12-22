@@ -67,7 +67,13 @@ const referencesFor = (
   today: IsoDate,
   windowStart?: IsoDate,
 ): References => {
-  const finished = (p: Period) => p.end <= today && coversFrom(snapshot, p.start, windowStart);
+  // Older totals carry a whole year against another, not a usual year's curve.
+  const older = period.kind === "year" && to !== "usual" ? snapshot.older : undefined;
+  const finished = (p: Period) =>
+    p.end <= today &&
+    (older
+      ? p.start >= `${monthOf(older.firstDate)}-01`
+      : coversFrom(snapshot, p.start, windowStart));
   if (to === "usual") {
     const periods = Array.from({ length: USUAL_COUNT[period.kind] }, (_, i) =>
       earlier(period, i + 1),

@@ -5,6 +5,7 @@ import { periodOf } from "../period/period.ts";
 import { projectedCurve } from "./compare-pace.ts";
 import { includedFlexible } from "./flexible.ts";
 import { categoryNormals } from "./normals.ts";
+import { olderTotalsIn } from "./older-range.ts";
 import {
   completeMonthsBefore,
   countedSpending,
@@ -65,8 +66,13 @@ export const categoryAverages = (
   ];
 };
 
-export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number =>
-  spentCents(countedSpending(includedFlexible(snapshot), month, true));
+export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number => {
+  const flexible = includedFlexible(snapshot);
+  const older = olderTotalsIn(flexible, `${month}-01`, monthEnd(month));
+  return (
+    older.reduce((sum, t) => sum + t.cents, 0) + spentCents(countedSpending(flexible, month, true))
+  );
+};
 
 export const flexibleRest = (
   snapshot: Snapshot,

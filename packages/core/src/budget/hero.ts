@@ -1,6 +1,6 @@
 import { fraction, peakCents } from "../chart.ts";
 import { monthEnd, monthOf } from "../dates.ts";
-import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import type { Category, IsoDate, IsoMonth, OlderSpend, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
@@ -8,6 +8,7 @@ import { flexibleSpentCents } from "./averages.ts";
 import { BREAKDOWN_SIZE, splitBreakdown } from "./breakdown-split.ts";
 import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
+import { olderTotalsIn } from "./older-range.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 export interface BreakdownSlice {
@@ -62,13 +63,16 @@ const breakdownOf = (
   counted: Transaction[],
   categories: Category[],
   whole = false,
+  older: OlderSpend["totals"] = [],
 ): BreakdownSlice[] => {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const totals = new Map<string, number>();
-  for (const t of counted) {
-    const id = byId.has(t.categoryId ?? "") ? (t.categoryId ?? "") : "";
-    totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
-  }
+  const add = (categoryId: string | null, cents: number) => {
+    const id = byId.has(categoryId ?? "") ? (categoryId ?? "") : "";
+    totals.set(id, (totals.get(id) ?? 0) + cents);
+  };
+  for (const t of counted) add(t.categoryId, -t.amountCents);
+  for (const t of older) add(t.categoryId, t.cents);
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const slice = ([id]: [string, number], cents: number): BreakdownSlice => ({
     categoryId: id,
@@ -99,10 +103,12 @@ export const breakdownView = (
   { whole = true }: ViewOptions = {},
 ): PeriodBreakdown => {
   const rows = spendingRowsIn(snapshot, from, to);
-  const slices = breakdownOf(rows, snapshot.categories, whole);
+  const older = olderTotalsIn(snapshot, from, to);
+  const slices = breakdownOf(rows, snapshot.categories, whole, older);
+  const olderCents = older.reduce((sum, t) => sum + t.cents, 0);
   return {
     slices: withBars(slices, peakCents(slices.map((s) => s.cents))),
-    totalCents: shownCents(spentCents(rows), whole),
+    totalCents: shownCents(olderCents + spentCents(rows), whole),
   };
 };
 

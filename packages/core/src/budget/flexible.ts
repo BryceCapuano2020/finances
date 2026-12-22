@@ -1,5 +1,6 @@
 import type { IsoMonth, Snapshot } from "../domain.ts";
 import { flexibleOnly } from "./calendar.ts";
+import { olderKeeping } from "./older-range.ts";
 import { countedSpending, isUncategorized, spentCents } from "./spend.ts";
 
 const flexibleCache = new WeakMap<Snapshot, Snapshot>();
@@ -18,6 +19,7 @@ const deriveIncludedFlexible = (snapshot: Snapshot): Snapshot => {
   const flexible = flexibleOnly(snapshot);
   return {
     ...flexible,
+    ...olderKeeping(flexible, (id) => !off.has(id)),
     transactions: flexible.transactions.filter((t) => !off.has(t.categoryId ?? "")),
   };
 };
