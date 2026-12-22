@@ -1,11 +1,16 @@
-import { addDays, monthOf } from "../dates.ts";
+import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { apportionShown } from "../views/rounding.ts";
 import { flexibleAverage, flexibleSpentCents } from "./averages.ts";
+import { includedFlexible } from "./flexible.ts";
 import { type BreakdownSlice, breakdownView } from "./hero.ts";
+import { monthSpendByCategory } from "./older.ts";
+import { firstLoadedMonth } from "./older-range.ts";
+import { median } from "./stats.ts";
 
 const TOP_CHANGES = 5;
 const GRACE_DAYS = 14;
+const NORMAL_MONTHS = 6;
 const EXACT = { whole: false };
 
 export interface YearMonth {
@@ -54,17 +59,48 @@ const lastYearSpan = (year: number, today: IsoDate) => {
 };
 
 const priorYearCovered = (snapshot: Snapshot, year: number, historyFrom?: IsoDate): boolean => {
-  const first = snapshot.transactions.map((t) => t.date).sort()[0];
   const limit = addDays(`${year - 1}-01-01`, GRACE_DAYS);
+  // With older totals the history goes back past the loaded window.
+  if (snapshot.older) return snapshot.older.firstDate <= limit;
+  const first = snapshot.transactions.map((t) => t.date).sort()[0];
   return (
     first !== undefined && first <= limit && (historyFrom === undefined || historyFrom <= limit)
   );
 };
 
+// The usual month is each category's median over the six months before, added up. When those
+// months are older than the loaded rows, take the same medians from the monthly totals.
+const usualMonthCents = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+  historyFrom?: IsoDate,
+): number => {
+  const flexible = includedFlexible(snapshot);
+  const first = firstLoadedMonth(flexible) ?? month;
+  const months = Array.from({ length: NORMAL_MONTHS }, (_, i) =>
+    addMonths(month, i - NORMAL_MONTHS),
+  ).filter((m) => m >= first && m < monthOf(today));
+  const loadedFrom = monthOf(flexible.older?.before ?? "");
+  if (!months.some((m) => m < loadedFrom))
+    return flexibleAverage(snapshot, month, today, historyFrom).monthCents;
+  const spent = months.map((m) => monthSpendByCategory(flexible, m, true));
+  const known = new Set(flexible.categories.map((c) => c.id));
+  const byCategory = new Map<string, number[]>();
+  spent.forEach((totals, i) => {
+    for (const [id, cents] of totals) {
+      const key = known.has(id) ? id : "";
+      const values = byCategory.get(key) ?? months.map(() => 0);
+      values[i] = (values[i] ?? 0) + cents;
+      byCategory.set(key, values);
+    }
+  });
+  return [...byCategory.values()].reduce((sum, values) => sum + median(values), 0);
+};
+
 // Other holds different categories each year, so open it and compare category by category.
 const categoriesIn = (slices: BreakdownSlice[]): BreakdownSlice[] =>
   slices.flatMap((s) => s.inside ?? [s]);
-
 const changesOf = (now: BreakdownSlice[], before: BreakdownSlice[]): YearChange[] => {
   if (before.length === 0) return [];
   const prior = new Map(categoriesIn(before).map((s) => [s.categoryId, s.cents]));
@@ -116,7 +152,7 @@ export const yearView = (
   return {
     months,
     totalCents: months.reduce((sum, m) => sum + m.cents, 0),
-    avgCents: flexibleAverage(snapshot, avgMonth, today, historyFrom).monthCents,
+    avgCents: usualMonthCents(snapshot, avgMonth, today, historyFrom),
     changes: yearChanges(snapshot, year, today, historyFrom),
   };
 };

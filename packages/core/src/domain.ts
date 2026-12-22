@@ -219,6 +219,10 @@ export interface OlderSpend {
     month: IsoMonth;
     accountId: string;
     categoryId: string | null;
+    /** A split line's row category, when it differs. Flexible views choose rows by it. */
+    filedAs?: string | null;
+    /** Never posted. Spending views count it, rollover does not. */
+    pending?: true;
     cents: Cents;
   }>;
 }

@@ -7,6 +7,7 @@ import { parentId } from "../splits/index.ts";
 import { billIds, billStreams, idsOf } from "./bill-schedule.ts";
 import { type BillRow, billRows } from "./bills.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
+import { olderKeeping } from "./older-range.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
@@ -208,6 +209,7 @@ export const upcomingBillCents = (
 
 const withoutCategories = (snapshot: Snapshot, ids: Set<string>): Snapshot => ({
   ...snapshot,
+  ...olderKeeping(snapshot, (id) => !ids.has(id)),
   transactions: snapshot.transactions.filter((t) => !ids.has(t.categoryId ?? "")),
 });
 

@@ -1,21 +1,28 @@
 import { monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { isSpending } from "./older-range.ts";
 import { countedSpending } from "./spend.ts";
 
 // The app loads a window of rows. Spending before it travels as one total per account, category and
 // month, worked out from the full history by the same counting rules the screens use.
 
-const totalsBefore = (full: Snapshot, months: IsoMonth[]): OlderSpend["totals"] =>
-  months.flatMap((month) => {
+const totalsBefore = (full: Snapshot, months: IsoMonth[]): OlderSpend["totals"] => {
+  const rowCategory = new Map(full.transactions.map((t) => [t.id, t.categoryId]));
+  return months.flatMap((month) => {
     const totals = new Map<string, OlderSpend["totals"][number]>();
-    for (const { accountId, categoryId, amountCents } of countedSpending(full, month)) {
-      const key = JSON.stringify([accountId, categoryId]);
+    for (const t of countedSpending(full, month, true)) {
+      const { accountId, categoryId, amountCents } = t;
+      const filed = t.splitOf ? (rowCategory.get(t.splitOf) ?? null) : categoryId;
+      const key = JSON.stringify([accountId, categoryId, filed, t.pending]);
       const cents = (totals.get(key)?.cents ?? 0) - amountCents;
-      totals.set(key, { month, accountId, categoryId, cents });
+      const filedAs = filed === categoryId ? {} : { filedAs: filed };
+      const unposted = t.pending ? { pending: true as const } : {};
+      totals.set(key, { month, accountId, categoryId, ...filedAs, ...unposted, cents });
     }
     return [...totals.values()];
   });
+};
 
 // Netting the loaded rows alone misses a payback, transfer or posted row that is older than them.
 const correctionsFor = (full: Snapshot, loaded: Snapshot): Record<string, number | null> => {
@@ -49,19 +56,19 @@ export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
   };
 };
 
-// A category the owner has since made income or transfer no longer counts as spending.
-const isSpending = (snapshot: Snapshot, { categoryId }: OlderSpend["totals"][number]): boolean => {
-  const kind = snapshot.categories.find((c) => c.id === categoryId)?.kind;
-  return kind === undefined || kind === "expense";
-};
-
 /** Counted spending per category in one month, from the totals or from the loaded rows. */
-export const monthSpendByCategory = (snapshot: Snapshot, month: IsoMonth): Map<string, number> => {
+export const monthSpendByCategory = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  withPending = false,
+): Map<string, number> => {
   const { older } = snapshot;
   const rows =
     older && `${month}-01` < older.before
-      ? older.totals.filter((t) => t.month === month && isSpending(snapshot, t))
-      : countedSpending(snapshot, month).map((t) => ({ ...t, cents: -t.amountCents }));
+      ? older.totals.filter(
+          (t) => t.month === month && (withPending || !t.pending) && isSpending(snapshot, t),
+        )
+      : countedSpending(snapshot, month, withPending).map((t) => ({ ...t, cents: -t.amountCents }));
   const spent = new Map<string, number>();
   for (const { categoryId, cents } of rows)
     spent.set(categoryId ?? "", (spent.get(categoryId ?? "") ?? 0) + cents);
@@ -73,11 +80,10 @@ export const mergeOlderCategory = (older: OlderSpend, from: string, to: string):
   const moved = (id: string | null) => (id === from ? to : id);
   return {
     ...older,
-    totals: older.totals.map((t) => ({ ...t, categoryId: moved(t.categoryId) })),
+    totals: older.totals.map((t) => ({
+      ...t,
+      categoryId: moved(t.categoryId),
+      ...(t.filedAs === undefined ? {} : { filedAs: moved(t.filedAs) }),
+    })),
   };
 };
-
-export const firstLoadedMonth = (snapshot: Snapshot): IsoMonth | undefined =>
-  [snapshot.older?.firstDate, ...snapshot.transactions.map((t) => t.date)]
-    .flatMap((date) => (date ? [monthOf(date)] : []))
-    .sort()[0];

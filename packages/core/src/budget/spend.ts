@@ -1,6 +1,7 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { olderTotalsIn } from "./older-range.ts";
 
 export const UNCATEGORIZED = "Uncategorized";
 
@@ -73,4 +74,5 @@ export const spendingRowsIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate): 
 };
 
 export const spentInRange = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Cents =>
+  olderTotalsIn(snapshot, from, to).reduce((sum, t) => sum + t.cents, 0) +
   spentCents(spendingRowsIn(snapshot, from, to));

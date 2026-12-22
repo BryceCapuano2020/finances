@@ -165,7 +165,10 @@ export const Hero = memo(() => {
         versus={versus}
         label={`Spent and ${name}`}
         chart={chart}
-        first={firstDataIndex(period, historyFrom)}
+        first={firstDataIndex(
+          period,
+          period.kind === "year" ? (snapshot.older?.firstDate ?? historyFrom) : historyFrom,
+        )}
         planCents={planned ? figures.flexPlanCents : null}
       />
       {period.kind === "year" ? (
