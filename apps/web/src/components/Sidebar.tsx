@@ -11,11 +11,11 @@ import { ReviewDot } from "./ReviewDot.tsx";
 const RoomLink = ({
   room,
   active,
-  waiting = false,
+  waiting = null,
 }: {
   room: Room;
   active: boolean;
-  waiting?: boolean;
+  waiting?: string | null;
 }) => {
   const Icon = roomIcon(room);
   const roomHref = useRoomHref();
@@ -29,7 +29,7 @@ const RoomLink = ({
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span>{room.label}</span>
-      {waiting ? <ReviewDot /> : null}
+      {waiting ? <ReviewDot label={waiting} /> : null}
     </a>
   );
 };
@@ -53,12 +53,12 @@ const RoomPages = ({ room, route }: { room: Room; route: string }) => {
 
 export const Sidebar = ({
   route,
-  reviewWaiting = false,
+  reviewWaiting = null,
   demo,
   sync,
 }: {
   route: string;
-  reviewWaiting?: boolean;
+  reviewWaiting?: string | null;
   demo: boolean;
   sync?: ReactNode;
 }) => {
@@ -76,7 +76,7 @@ export const Sidebar = ({
           <RoomLink
             room={room}
             active={current === room.id}
-            waiting={room.id === "review" && reviewWaiting}
+            waiting={room.id === "review" ? reviewWaiting : null}
           />
           <Reveal open={current === room.id}>
             <RoomPages room={room} route={route} />

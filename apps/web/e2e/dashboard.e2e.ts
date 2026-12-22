@@ -64,18 +64,15 @@ test.describe("hero", () => {
     await expect(hero(page).locator(".spend-halo")).toHaveCount(1);
   });
 
-  test("keeps the first two figures in one row on a phone", async ({ page }) => {
+  test("stacks the two blocks on a phone with Customize beside the first", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openDemo(page, "/spending");
-    const figs = hero(page).locator(".hero-stats .hero-fig");
-    await expect(figs).toHaveCount(5);
-    const tops = await figs.evaluateAll((els) =>
-      els.slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().top)),
-    );
-    expect(new Set(tops).size).toBe(1);
-    await expect(figs.nth(0)).toContainText("Plan left");
-    await expect(figs.nth(1)).toContainText("Bills left");
-    expect(await noOverflow(page)).toBe(true);
+    const flexible = await hero(page).locator(".hero-lead").boundingBox();
+    const bills = await hero(page).locator(".strip-bills").boundingBox();
+    const customize = await hero(page).getByRole("button", { name: "Customize" }).boundingBox();
+    expect(bills?.y).toBeGreaterThan((flexible?.y ?? 0) + (flexible?.height ?? 0) - 1);
+    expect(Math.abs((customize?.y ?? 0) - (flexible?.y ?? 0))).toBeLessThanOrEqual(8);
+    expect((customize?.x ?? 0) + (customize?.width ?? 0)).toBeLessThanOrEqual(375);
   });
 
   test("the breakdown shows the month total and keeps its bars on a phone", async ({ page }) => {

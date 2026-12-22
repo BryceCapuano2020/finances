@@ -35,16 +35,10 @@ test("Escape and an outside click close it and return focus to the button", asyn
   await expect(customize(page)).toBeFocused();
 });
 
-test("the chip shows only an arrow and an amount, with the comparison for screen readers", async ({
-  page,
-}) => {
+test("the lead has no compare chip and reads Flexible spending", async ({ page }) => {
   await openDemo(page, "/spending");
-  const chip = card(page).locator(".compare-chip");
-  await expect(chip.locator("svg")).toHaveCount(1);
-  await expect(chip.locator(".sr")).toHaveText(/^(Up|Down) \$[\d,]+ versus avg month by today$/);
-  await expect(chip.locator("> span[aria-hidden]")).toHaveText(/^\$[\d,]+$/);
-  expect((await chip.locator(".sr").boundingBox())?.width).toBeLessThanOrEqual(1);
-  await expect(card(page).locator(".hero-lead .label")).toHaveText("Flexible spent");
+  await expect(card(page).locator(".compare-chip")).toHaveCount(0);
+  await expect(card(page).locator(".hero-lead .label")).toHaveText("Flexible spending");
 });
 
 test("the hero has no side column, legend or fills, and draws ticks with gridlines", async ({
@@ -59,11 +53,12 @@ test("the hero has no side column, legend or fills, and draws ticks with gridlin
   await expect(card(page).locator(".spend-spent")).toHaveCount(0);
   expect(await card(page).locator(".spend-grid").count()).toBeGreaterThanOrEqual(3);
   expect(await card(page).locator(".spend-ytick").count()).toBeGreaterThanOrEqual(3);
-  const figures = card(page).locator(".hero-stats .hero-fig");
-  await expect(figures.nth(1).locator(".label")).toHaveText("Bills left");
-  await expect(figures.nth(1).locator(".value")).toHaveText(/^\$[\d,]+$/);
-  await expect(figures.nth(2).locator(".label")).toHaveText("Days left");
-  await expect(figures.nth(2).locator(".value")).toHaveText(/^\d+$/);
+  const bills = card(page).locator(".hero-stats .hero-fig");
+  await expect(bills.locator(".label")).toHaveText("Bills still to pay");
+  await expect(bills.locator(".value")).toHaveText(/^\$[\d,]+$/);
+  await expect(card(page).locator(".strip-flex .strip-sub span").nth(1)).toHaveText(
+    /^\d+ days to go$/,
+  );
 });
 
 test("difference only draws one line around zero with side labels", async ({ page }) => {
@@ -83,11 +78,10 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(tip).toContainText("Avg to date");
 });
 
-test("the compare choice renames the chip and labels", async ({ page }) => {
+test("the compare choice renames the chart labels", async ({ page }) => {
   await openDemo(page, "/spending");
   await customize(page).click();
   await page.getByRole("radio", { name: "Previous month" }).check();
-  await expect(card(page).locator(".compare-chip")).toContainText("versus Nov");
   await expect(card(page).locator(".spend-end", { hasText: "Nov" })).toBeVisible();
 });
 

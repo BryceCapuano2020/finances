@@ -62,7 +62,7 @@ test("Overview flexible spent counts only included categories", async ({ page })
   const plan = await tileValue(page, "Flexible");
   await goTo(page, "/spending");
   const lead = page.locator(".hero-lead");
-  await expect(lead.locator(".label")).toHaveText("Flexible spent");
+  await expect(lead.locator(".label")).toHaveText("Flexible spending");
   await expect(lead.locator(".hero-number")).toHaveText(plan);
 });
 
@@ -79,7 +79,10 @@ test("the flexible tile and its chip leave out turned off categories on Plan and
   const planChip = await chip();
   await goTo(page, "/spending");
   await expect(page.locator(".hero-number")).toHaveText(after);
-  await expect(page.locator(".compare-chip > span[aria-hidden]")).toHaveText(planChip);
+  // The gap shows in the Against view now that the strip has no chip.
+  await page.getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  await expect(page.locator(".hero-number")).toHaveText(new RegExp(`^[-+\u2212]?\\${planChip}$`));
 });
 
 test("a closed month compares the full month and its chip equals its card", async ({ page }) => {

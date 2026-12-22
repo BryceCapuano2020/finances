@@ -88,7 +88,9 @@ test.describe("Overview at 1440x900", () => {
     const rows = page.locator(".cal-grid .cal-day");
     const third = await bottom(rows.nth(20));
     expect(third).toBeLessThanOrEqual(900);
-    expect((await box(page.locator(".hero-stats"))).height).toBeLessThanOrEqual(56);
+    // Two blocks of label, figure and a small line: the strip stays under 80px.
+    expect((await box(page.locator(".hero-stats"))).height).toBeLessThanOrEqual(80);
+    expect((await box(page.locator(".hero-lead"))).height).toBeLessThanOrEqual(80);
     const lead = await box(page.locator(".hero-lead"));
     const strip = await box(page.locator(".hero-stats"));
     expect(Math.abs(lead.y - strip.y)).toBeLessThanOrEqual(4);
@@ -113,20 +115,17 @@ test.describe("Overview at 1440x900", () => {
 
   test("the strip equals core", async ({ page }) => {
     await openDemo(page, "/spending");
-    const strip = overviewStrip(snapshot, month, DEMO_TODAY, []);
-    const fig = (name: string) =>
-      page
-        .locator(".hero-stats .hero-fig", { has: page.getByText(name, { exact: true }) })
-        .locator(".value");
-    await expect(fig("Bills left")).toHaveText(formatDollars(strip.billsLeftCents ?? 0));
-    await expect(fig("Days left")).toHaveText(String(strip.daysLeft));
-    await expect(fig("Net worth")).toHaveText(
-      new RegExp(`^\\${formatDollars(strip.netWorthCents ?? 0)}`),
+    const strip = overviewStrip(snapshot, month, DEMO_TODAY, {});
+    await expect(page.locator(".hero-of")).toHaveText(strip.flexible?.ofLabel ?? "");
+    await expect(page.locator(".strip-flex .strip-sub span")).toHaveText([
+      strip.flexible?.leftLabel ?? "",
+      strip.flexible?.daysLabel ?? "",
+    ]);
+    await expect(page.locator(".strip-bills .value")).toHaveText(
+      formatDollars(strip.bills?.leftCents ?? 0),
     );
-    if (strip.planLeftCents !== null)
-      await expect(fig("Plan left")).toHaveText(formatDollars(strip.planLeftCents));
-    await expect(fig("To review")).toHaveText(String(strip.reviewLabel));
-    expect(strip.daysLeft).toBe(hero.daysLeft);
+    await expect(page.locator(".strip-bills .strip-sub")).toHaveText(strip.bills?.nextLabel ?? "");
+    expect(strip.flexible?.daysLabel).toBe(`${hero.daysLeft} days to go`);
   });
 
   test("the chart has y ticks, a Plan line and the end labels", async ({ page }) => {
@@ -273,74 +272,48 @@ for (const width of [390, 375]) {
       });
     }
 
-    test("cells stay tappable and the strip is two columns with Customize last", async ({
+    test("cells stay tappable and the blocks stack with Customize beside the first", async ({
       page,
     }) => {
       await openDemo(page, "/spending");
       expect((await box(page.locator(".cal-day").first())).height).toBeGreaterThanOrEqual(40);
-      const cols = await page
-        .locator(".hero-stats")
-        .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
-      expect(cols).toBe(2);
-      const items = await page
-        .locator(".hero-stats > *")
-        .evaluateAll((els) =>
-          els.map((e) => ({ y: e.getBoundingClientRect().y, x: e.getBoundingClientRect().x })),
-        );
-      for (let i = 1; i < items.length; i += 1) {
-        const prev = items[i - 1];
-        const here = items[i];
-        if (!prev || !here) continue;
-        expect(here.y > prev.y || (here.y === prev.y && here.x > prev.x)).toBe(true);
-      }
-      const last = await box(page.locator(".hero-stats .customize"));
-      const before = await box(page.locator(".hero-stats > *").nth(items.length - 2));
-      expect(last.y).toBeGreaterThan(before.y + before.height - 1);
+      const lead = await box(page.locator(".ov-strip .hero-lead"));
+      const bills = await box(page.locator(".ov-strip .strip-bills"));
+      const button = await box(page.locator(".ov-strip .customize"));
+      expect(bills.y).toBeGreaterThan(lead.y + lead.height - 1);
+      expect(Math.abs(button.y - lead.y)).toBeLessThanOrEqual(8);
+      expect(button.x + button.width).toBeLessThanOrEqual(width);
     });
   });
 }
 
 test.describe("strip rules", () => {
-  test("Week and Year holding today keep only the headline, Net worth and To review", async ({
-    page,
-  }) => {
+  test("Week and Year holding today keep only the spent figure and Customize", async ({ page }) => {
     for (const p of ["week:2030-12-09", "year:2030-01-01"]) {
       await openDemo(page, `/spending?p=${p}`);
-      await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText([
-        "Net worth",
-        "To review",
-      ]);
+      await expect(page.locator(".hero-stats .hero-fig")).toHaveCount(0);
+      await expect(page.locator(".hero-lead .hero-number")).toBeVisible();
     }
   });
 
-  test("a past day has no Net worth, and stepping back a month drops it too", async ({ page }) => {
-    const netWorth = page.locator(".hero-stats .hero-fig .label", { hasText: "Net worth" });
+  test("a past day has no bills, and stepping back a month drops them too", async ({ page }) => {
     await openDemo(page, "/spending?p=day:2030-12-09");
-    await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText(["To review"]);
+    await expect(page.locator(".strip-bills")).toHaveCount(0);
     await openDemo(page, "/spending");
-    await expect(netWorth).toHaveCount(1);
+    await expect(page.locator(".strip-bills")).toHaveCount(1);
     await page.getByRole("button", { name: "Previous period" }).click();
-    await expect(netWorth).toHaveCount(0);
-    await expect(page.locator(".hero-stats .nw-chip")).toHaveCount(0);
+    await expect(page.locator(".strip-bills")).toHaveCount(0);
   });
 
-  test("an upcoming month shows Bills left but not Days left, a past month shows neither", async ({
+  test("an upcoming month shows the bills but no days to go, a past month shows neither", async ({
     page,
   }) => {
     await openDemo(page, "/spending?p=month:2031-01-01");
-    await expect(
-      page.locator(".hero-stats .hero-fig .label", { hasText: "Days left" }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".hero-stats .hero-fig .label", { hasText: "Bills left" }),
-    ).toHaveCount(1);
+    await expect(page.locator(".ov-strip")).not.toContainText("days to go");
+    await expect(page.locator(".strip-bills")).toHaveCount(1);
     await openDemo(page, "/spending?p=month:2030-09-01");
-    await expect(
-      page.locator(".hero-stats .hero-fig .label", { hasText: "Bills left" }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".hero-stats .hero-fig .label", { hasText: "Days left" }),
-    ).toHaveCount(0);
+    await expect(page.locator(".strip-bills")).toHaveCount(0);
+    await expect(page.locator(".ov-strip")).not.toContainText("days to go");
   });
 
   test("Customize lives in the strip on Overview only", async ({ page }) => {
@@ -352,21 +325,15 @@ test.describe("strip rules", () => {
     await expect(page.getByRole("button", { name: "Customize" })).toHaveCount(0);
   });
 
-  test("To review links to Review", async ({ page }) => {
+  test("Review is reached from the sidebar badge, not the strip", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/spending");
+    await expect(page.locator(".ov-strip").getByRole("link")).toHaveCount(0);
     await page
-      .locator(".hero-stats")
-      .getByRole("link", { name: /^To review/ })
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: /^Review/ })
       .click();
     await expect(page).toHaveURL(/#\/review/);
-  });
-
-  test("the net worth chip is neutral", async ({ page }) => {
-    await openDemo(page, "/spending");
-    const chip = page.locator(".hero-stats .hero-fig .chip");
-    await expect(chip).toHaveText(/^(Up|Down) since last month\$[\d,]+$/);
-    await expect(chip.locator("svg")).toBeVisible();
-    await expect(chip).not.toHaveClass(/pos|neg|caution|accent/);
   });
 });
 

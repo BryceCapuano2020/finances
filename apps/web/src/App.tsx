@@ -1,3 +1,4 @@
+import { reviewBadge } from "@finances/core";
 import { type ReactNode, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider, preloadLayers } from "./components/Layers.tsx";
@@ -63,7 +64,7 @@ const Shell = () => {
   const title = pageTitle(route, objectName(object, { ...snapshot, accounts: allAccounts }));
   useRouteEffects(title);
   useFocusParam();
-  const reviewWaiting = needsReviewCount(snapshot) > 0;
+  const reviewWaiting = reviewBadge(needsReviewCount(snapshot));
   return (
     <Frame
       route={route}
@@ -103,7 +104,7 @@ const Waiting = () => {
       sidebar={
         <>
           <Sidebar route={route} demo={demoUrl()} />
-          <TabBar route={route} reviewWaiting={false} />
+          <TabBar route={route} reviewWaiting={null} />
         </>
       }
       top={<RoomHeader route={route} />}
