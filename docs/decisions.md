@@ -308,6 +308,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - Feed-owned rows: agents may merge away or delete a row a live bank feed owns. The removal leaves a tombstone keyed on the provider's transaction id and account, written in the same change batch, so Undo clears it. Sync skips a tombstoned id, and a posted row that replaces a tombstoned pending row is tombstoned too. Options offered: allow and keep it gone, allow and let sync bring it back, refuse. Passed over: Refuse. The migration (0508) runs on deploy, which needs the owner's yes.
 - Clashing hand-set categories on a merge: the kept row wins, and the clash is returned in the result as `conflict: {field, kept, removed}`. `on_conflict: "removed"` flips it. Options offered: kept row wins, stop and list the clashes, newest edit wins. Passed over: Stop and list them, and Newest edit wins.
 
+## A pending charge that posts (2026-12-21, job I)
+
+- The posted row takes the bank's posted name, and rules and the bank's category run again. A name or category the owner changed stays, and so do both once the pending row was reviewed.
+
 ## Transaction fields (2026-12-15)
 
 - Recurring shows in the transaction panel only for a row that matches an existing stream. Turning it off rejects the stream.
