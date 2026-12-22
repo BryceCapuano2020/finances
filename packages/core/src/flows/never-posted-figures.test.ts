@@ -82,6 +82,7 @@ const home = (variability: Variability, rows: Transaction[]): Snapshot => ({
   ],
   transactions: rows,
   budget: [],
+  holdings: [],
   recurring: [],
   rules: [],
   schedule: [BILL],
