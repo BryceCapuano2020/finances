@@ -3,6 +3,7 @@ import { billsPaid } from "../budget/bills.ts";
 import { includedFlexible } from "../budget/flexible.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { currentNetWorth } from "../networth/current.ts";
 import { comparePeriod, periodSpentCents } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { cashFlowViews, landedHeadline } from "../views/cash-flow.ts";
@@ -19,11 +20,6 @@ export interface HeadlineFigures {
   netWorthCents: number;
   savedCents: number;
 }
-
-const netWorthCents = (snapshot: Snapshot) =>
-  snapshot.accounts
-    .filter((a) => !a.closedOn && !a.hidden)
-    .reduce((sum, a) => sum + a.balanceCents, 0);
 
 // The headline's spent figure without the usual line, the projection or anything else. Cheap
 // enough to derive on a hover.
@@ -46,7 +42,7 @@ export const headlineFigures = (
     driftCents: flexible.deltaCents,
     projectedCents: projectedFlexibleCents(snapshot, month, today, "usual", historyFrom),
     billsPaidCents: billsPaid(snapshot, month, today).paidCents,
-    netWorthCents: netWorthCents(snapshot),
+    netWorthCents: currentNetWorth(snapshot.accounts),
     savedCents: landedHeadline(snapshot, period.start, period.end, today).savedCents,
   };
 };
