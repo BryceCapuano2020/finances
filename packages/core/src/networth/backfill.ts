@@ -1,4 +1,4 @@
-import type { Account, Cents, DatedBalance, IsoDate, OwnTransfer, Transaction } from "../domain.ts";
+import type { Account, Cents, DatedBalance, IsoDate, Transaction } from "../domain.ts";
 import { upperBound } from "./bisect.ts";
 import { type Rows, readEarly } from "./read-early.ts";
 

@@ -21,8 +21,8 @@ import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import {
-  netWorthTransactionsSql,
   balancesSql,
+  netWorthTransactionsSql,
   type OwnTransferRow,
   ownTransfersSql,
   toDatedBalance,
