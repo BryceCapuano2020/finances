@@ -99,6 +99,48 @@ describe("matchAccounts", () => {
   });
 });
 
+describe("the same account from two sources", () => {
+  const mine = (over: Partial<MatchableAccount>) =>
+    account({ id: "p1", name: "Checking", mask: "1111", ...over });
+  const imported = (over: Partial<MatchableAccount>) =>
+    account({ id: "m1", name: "Checking (...1111)", ...over });
+  const sure = [{ kind: "sure", plaid: "p1", monarch: "m1" }];
+  const ask = [{ kind: "ambiguous", plaid: "p1", candidates: ["m1"] }];
+
+  it.each(["U.S. Bank", "TD Bank", "M&T Bank", "Bank", "Sample Bank"])(
+    "matches %s to itself",
+    (institution) => {
+      expect(matchAccounts([mine({ institution })], [imported({ institution })])).toEqual(sure);
+    },
+  );
+
+  it("matches a short name whatever its punctuation", () => {
+    const plaid = [mine({ institution: "US Bank" })];
+    expect(matchAccounts(plaid, [imported({ institution: "U.S. Bank" })])).toEqual(sure);
+  });
+
+  it("asks when only type and last four agree", () => {
+    const plaid = [mine({ institution: "Citibank Online" })];
+    const monarch = [imported({ institution: "Citi" })];
+    expect(matchAccounts(plaid, monarch)).toEqual(ask);
+    expect(nothingToMatch(plaid, monarch)).toBe(false);
+  });
+
+  it("keeps a same-bank match ahead of one at another bank", () => {
+    const monarch = [imported({}), imported({ id: "m2", institution: "Other Credit Union" })];
+    expect(matchAccounts([mine({})], monarch)).toEqual(sure);
+  });
+
+  it("offers an account that imported with no known type", () => {
+    expect(matchAccounts([mine({})], [imported({ type: "other" })])).toEqual(sure);
+  });
+
+  it("does not offer an untyped account without the same last four", () => {
+    const monarch = [imported({ type: "other", name: "Car" })];
+    expect(matchAccounts([mine({})], monarch)).toEqual([{ kind: "new", plaid: "p1" }]);
+  });
+});
+
 describe("nothingToMatch", () => {
   const card = account({ id: "p1", name: "Rewards Card", type: "credit", mask: "4821" });
 

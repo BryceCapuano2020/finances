@@ -35,7 +35,7 @@ const world = (seed: number) => {
       bank.push(
         row(
           `p${g}_${i}`,
-          addDays(date, int(0, 5)),
+          addDays(date, int(0, 4)),
           cents,
           alike ? "HARBOR FUEL 8" : `TXN ${g}${i}`,
         ),

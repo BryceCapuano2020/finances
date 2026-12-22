@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { memoryStore } from "../sync/testkit.ts";
+import { moveAccountRefs } from "./move-account-refs.ts";
+
+const json = (accountIds: string[]) => JSON.stringify({ text: "grocer", accountIds });
+
+const seed = () =>
+  memoryStore({
+    rules: [{ id: "r1", criteria_json: json(["monarch:chk", "monarch:other"]), position: 0 }],
+    saved_filters: [{ id: "f1", name: "Joint", query_json: json(["monarch:chk", "plaid:chk"]) }],
+  });
+
+const input = {
+  moves: [{ from: "monarch:chk", to: "plaid:chk" }],
+  rule_ids: ["r1"],
+  filter_ids: ["f1"],
+};
+
+describe("move_account_refs", () => {
+  it("points rules and saved filters at the new account", () => {
+    const store = seed();
+    store.run(moveAccountRefs, input);
+    expect(store.get("rules", { id: "r1" })).toEqual({
+      id: "r1",
+      criteria_json: json(["plaid:chk", "monarch:other"]),
+      position: 0,
+    });
+    expect(store.get("saved_filters", { id: "f1" })).toEqual({
+      id: "f1",
+      name: "Joint",
+      query_json: json(["plaid:chk"]),
+    });
+  });
+
+  it("plans nothing the second time, or for a row that is gone", () => {
+    const store = seed();
+    store.run(moveAccountRefs, input);
+    expect(store.plan(moveAccountRefs, input)).toEqual([]);
+    expect(store.plan(moveAccountRefs, { ...input, rule_ids: ["no"], filter_ids: [] })).toEqual([]);
+  });
+});

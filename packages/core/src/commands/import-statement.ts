@@ -1,11 +1,15 @@
 import { type Args, validateArgs } from "../objects/args.ts";
 import { owedStatement, tieOut } from "../statements/tie-out.ts";
 import type { Statement } from "../statements/types.ts";
+import { pairRows } from "../sync/pair-rows.ts";
+import { BANK_ID_PREFIX, type MatchableRow } from "../sync/types.ts";
 import { looselySame } from "../sync/words.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
 export const MAX_STATEMENT_ROWS = 1_000;
 const FED_BY_HAND = ["manual", "monarch"];
+// A bank feed dates a charge by purchase, a statement by posting.
+const FEED_DAYS = 4;
 
 interface StatementRow {
   date: string;
@@ -53,9 +57,19 @@ const fields: Args = {
   newest_balance_date: { kind: "date", nullable: true },
 };
 
+const matchable = (id: string, r: StatementRow): MatchableRow => ({
+  id,
+  date: r.date,
+  amount_cents: r.amount_cents,
+  merchant: r.description,
+  raw_description: r.description,
+  pending: false,
+});
+
+/** The statement lines the ledger does not hold yet. */
 export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
   const unused = [...existing];
-  return rows.filter((r) => {
+  const left = rows.filter((r) => {
     const i = unused.findIndex(
       (e) =>
         e.date === r.date &&
@@ -65,6 +79,14 @@ export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
     if (i >= 0) unused.splice(i, 1);
     return i < 0;
   });
+  const fed = unused.filter((e) => e.id.startsWith(BANK_ID_PREFIX));
+  const { pairs } = pairRows(
+    left.map((r, i) => matchable(String(i), r)),
+    fed.map((e) => matchable(e.id, e)),
+    FEED_DAYS,
+  );
+  const held = new Set(pairs.map((p) => p.left.id));
+  return left.filter((_, i) => !held.has(String(i)));
 };
 
 const statementOf = (input: StatementImport): Statement => {

@@ -1,6 +1,6 @@
 # Product decisions
 
-The owner's answers, in order. Anything not listed here is still open, and gets asked before it is built in.
+The owner's answers up to 2026-12-21, in order. New ones go in `decisions/`, one file each. Anything in neither place is still open, and gets asked before it is built in.
 
 | Date | Topic | Decision |
 |---|---|---|
@@ -99,6 +99,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 ## Audit decisions (2026-12-12)
 
 - Pending charges count in Spent, the heatmaps and the chart, with a pending tag. A posted row replaces its pending row with no double count.
+- (2026-12-21) A pending charge is dropped only for its own posted row: same account, amount and merchant, dated that day or the next. Two bank feed rows are never matched this way, since sync removes the pending row the bank replaced.
 - Today stays in the current period. The chart dot reads the date, then "partial".
 - A big credit held out of spending shows in Review only. No Details line and nothing extra on the hero.
 - One net flex left everywhere: flex planned plus rollover minus flex spent, across all flex categories. It can go negative. The sidebar bar uses the same numbers.
@@ -106,6 +107,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - A past month opens as a month overview with no day selected, until a day is picked. The design gets a preview first.
 - Several paybacks can fill one charge up to its amount.
 - Auto-paired transfers and income rows skip the review queue. Rule-categorized rows still go to review.
+- (2026-12-21) Two rows are never paired as a transfer by themselves when the owner or a rule gave either one a spending or income category. A pair the owner confirmed still wins.
 
 ## Audit decisions, part 2 (2026-12-12)
 
@@ -212,6 +214,7 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 ## Refunds and the net rule (2026-12-13)
 
 - A refund or payback nets inside its category as soon as it appears. Nothing is held out. Review shows big credits for a look, and Exclude is the only way to keep one out of spending.
+- (2026-12-21) A linked payback nets its charge whatever category the payback has, a transfer category included. It nets once. A linked charge or payback is never paired as a transfer by itself.
 - A manual edit always wins over a rule or the hold.
 - Moving a charge between categories never changes total spending.
 - A saved rule applies only to its own rows and never overrides a manual edit.
@@ -231,6 +234,12 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - A hidden account leaves net worth and every Wealth figure, Performance included (Return, SPY return, Net contributions, Portfolio value).
 - Hiding a debt raises net worth. That is correct.
 - Rows shown under Hidden stay out of the card Total and appear dimmed. A card with only hidden rows has no Total.
+
+## Investment figures and sparklines (2026-12-21)
+
+- Return, SPY return and net contributions show only when deposits are known and every included investment account was checked in the last 3 days. Otherwise a deposit could read as a return.
+- Performance names its range by the first day it really covers.
+- An account sparkline draws nothing for a day without a balance.
 
 ## Round 8 decisions (2026-12-14)
 
@@ -282,9 +291,17 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Statements are imported by the agent through the MCP import_statement tool. The app does not parse statement files and has no in-app import card.
 
+## A statement line the feed already brought (2026-12-21, job I)
+
+- A statement line matches a bank feed charge of the exact amount up to 4 days apart, one to one, and is not added again. A line from an earlier statement or a hand entry still needs the same day.
+
 ## Round 10 preview (2026-12-14)
 
 - The year heat strip is removed from Plan too. The year lives only in the Spending year section.
+
+## A removed bank connected again (2026-12-21, job I)
+
+- Linking offers the accounts of a removed connection, matched like imported accounts. Confirm moves their history to the new account, so nothing counts twice.
 
 ## Action speed budgets (2026-12-15)
 
@@ -301,6 +318,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Feed-owned rows: agents may merge away or delete a row a live bank feed owns. The removal leaves a tombstone keyed on the provider's transaction id and account, written in the same change batch, so Undo clears it. Sync skips a tombstoned id, and a posted row that replaces a tombstoned pending row is tombstoned too. Options offered: allow and keep it gone, allow and let sync bring it back, refuse. Passed over: Refuse. The migration (0508) runs on deploy, which needs the owner's yes.
 - Clashing hand-set categories on a merge: the kept row wins, and the clash is returned in the result as `conflict: {field, kept, removed}`. `on_conflict: "removed"` flips it. Options offered: kept row wins, stop and list the clashes, newest edit wins. Passed over: Stop and list them, and Newest edit wins.
+
+## A pending charge that posts (2026-12-21, job I)
+
+- The posted row takes the bank's posted name, and rules and the bank's category run again. A name or category the owner changed stays, and so do both once the pending row was reviewed.
 
 ## Transaction fields (2026-12-15)
 
@@ -327,6 +348,11 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - New bank connections never appear in Review; they wait in Settings, Connections. The Review dot reflects the review queue only. Reviewing many new connections at once is overwhelming.
 
+## Matching accounts at linking (2026-12-21, job I)
+
+- A linked account is never added as new without review while an imported account of the same type has the same last four digits. When the bank names differ, the review asks and picks nothing.
+- Short bank names such as U.S. Bank match on the whole name. An imported account with no known type can match any type when the bank and last four agree.
+
 ## Panel never scrolls the page (2026-12-16)
 
 - Opening a transaction never scrolls the page; the panel floats inside the screen and may cover rows.
@@ -347,9 +373,17 @@ Match Monarch for now.
 - Panel section titles use the small label style.
 - A pending charge added as a bill stays a bill through the sync.
 
+## Assistant figures: usual and savings rate (2026-12-21)
+
+- An assistant tool gives the figure its screen gives, from the same core function. `get_overview` compares with usual by today, as the Overview chip does, and `get_plan` has no savings rate while Cash flow has none.
+
 ## Undo shortcut (2026-12-20, relayed by the lead, #569)
 
 - Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.
+
+## Assistant figures: past ranges (2026-12-21)
+
+- A past range answers with that range's figures: net worth is not shifted to today's balance, and portfolio value is the one on the range's last day. `get_net_worth` backfills, as Wealth does by default.
 
 ## Group by Category on Transactions (2026-12-20, issue 639, relayed by the lead)
 
@@ -360,12 +394,21 @@ Match Monarch.
 - Totals come from `categoryGroupsView` in core. A spending heading equals its Breakdown slice and the income heading equals the Cash flow figure. The rows under a heading add up to it by largest remainder.
 - A heading opens and closes by click, Enter and Space. `group=category` survives filter changes. Overview's All categories opens Transactions grouped. Recent's All transactions stays by day.
 
+## Assistant search (2026-12-21)
+
+- A search row says when it is split or excluded, and which rows it is linked to whatever its date.
+- A search gives `spent_total_cents`, the counted spending of every match, from the same lines as the Transactions totals.
+
 ## Menu choices are buttons (2026-12-20, issue 643, relayed by the lead)
 
 Match Monarch for now.
 
 - Choices in the shared select (account filter, Payback picker and every other menu) are buttons named by the account or charge. The selected one has `aria-pressed`.
 - The menu is a labelled group, not a listbox. Arrow keys, type-ahead, Escape and Tab behave as before.
+
+## Assistant bank health (2026-12-21)
+
+- The assistant reads each bank's last check and error from its own connection, with the rules the sync pill uses. A bank that needs a sign-in is never reported as synced.
 
 ## Excluded rows in the list (2026-12-20, issue 641, owner via the lead)
 
@@ -378,3 +421,9 @@ Match Monarch for now.
 
 - A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
 - The Bills header counts paid per category up to its plan, so paid is a part of the total.
+
+## Imported charges and their bank copies (2026-12-22, #949)
+
+- Imported and bank rows pair one to one by account and exact amount, nearest date first, at most 4 days apart. The name only breaks ties between equally near rows. A paired row is sure, not likely, so connecting a bank no longer leaves both copies. The bank row stays and takes over the imported row's hand-set fields.
+- Two real charges of one amount on one day that both sources saw stay two rows. An imported row with no bank partner stays.
+- Rows already doubled are repaired on the next sync through the change log, so Undo works. Not built yet (#949).

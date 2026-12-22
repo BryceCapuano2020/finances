@@ -1,4 +1,14 @@
-import { headlineFigures, monthOf, reviewQueue, type SourceName, arg as s } from "@finances/core";
+import {
+  banksToReconnect,
+  headlineFigures,
+  itemFor,
+  latestCheckAt,
+  monthOf,
+  reviewQueue,
+  type SourceName,
+  arg as s,
+} from "@finances/core";
+import { bankChecks } from "./banks.ts";
 import { historyFrom, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -34,6 +44,7 @@ const output = s.obj({
       ok: s.bool(),
       last_ok_at: s.nullable(s.str()),
       age_hours: s.nullable(s.int(0)),
+      needs_reconnect: s.opt(s.arr(s.str())),
     }),
   ),
 });
@@ -49,6 +60,15 @@ export const getOverview = readTool({
     const figures = headlineFigures(snapshot, ctx.today, historyFrom(ctx));
     const detailed = input.response_format === "detailed";
     const runs = await Promise.all(SYNCED.map((source) => ctx.ledger.lastSync(source)));
+    // A run can succeed while skipping a bank whose login lapsed, so each connection is read too.
+    const checks = await bankChecks(ctx);
+    const banks =
+      ctx.connection.accountIds === "all"
+        ? checks
+        : checks.filter((c) => snapshot.accounts.some((a) => itemFor(a, [c])));
+    const lapsed = banksToReconnect(banks);
+    const hoursSince = (at: string) =>
+      Math.max(0, Math.round((Date.parse(ctx.now) - Date.parse(at)) / MS_PER_HOUR));
     return {
       currency: CURRENCY,
       month: monthOf(ctx.today),
@@ -65,23 +85,21 @@ export const getOverview = readTool({
         title: i.title,
         ...(detailed ? { detail: i.detail, severity: i.severity, kind: i.kind } : {}),
       })),
-      sync: runs.flatMap((run) =>
-        run
-          ? [
-              {
-                source: run.source,
-                ok: run.ok,
-                last_ok_at: run.ok ? run.finishedAt : null,
-                age_hours: run.ok
-                  ? Math.max(
-                      0,
-                      Math.round((Date.parse(ctx.now) - Date.parse(run.finishedAt)) / MS_PER_HOUR),
-                    )
-                  : null,
-              },
-            ]
-          : [],
-      ),
+      sync: runs.flatMap((run) => {
+        if (!run) return [];
+        const bankRun = run.source === "plaid";
+        const ran = run.ok ? run.finishedAt : null;
+        const at = (bankRun ? latestCheckAt(banks) : null) ?? ran;
+        return [
+          {
+            source: run.source,
+            ok: run.ok && !(bankRun && lapsed.length > 0),
+            last_ok_at: at,
+            age_hours: at === null ? null : hoursSince(at),
+            ...(bankRun && lapsed.length > 0 ? { needs_reconnect: lapsed } : {}),
+          },
+        ];
+      }),
     };
   },
 });

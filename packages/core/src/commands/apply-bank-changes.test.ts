@@ -126,6 +126,56 @@ describe("apply_bank_changes", () => {
     expect(store.plan(applyBankChanges, input)).toEqual([]);
   });
 
+  describe("when the pending row posts under a better name", () => {
+    const posted = (pending: object, override: object | null = null) => {
+      const store = memoryStore({
+        transactions: [
+          ledgerRow({
+            id: "pend1",
+            pending: 1,
+            merchant: "SQ *PENDING 00417",
+            category_id: "shopping",
+            ...pending,
+          }),
+        ],
+        transaction_overrides: override ? [{ transaction_id: "pend1", ...override }] : [],
+      });
+      store.run(
+        applyBankChanges,
+        changes({
+          rows: [bankRow({ id: "post1", pending_transaction_id: "pend1", merchant: "Sample Gym" })],
+          removed: ["pend1"],
+        }),
+      );
+      return store;
+    };
+
+    it("takes the posted name and drops the category guessed for the pending one", () => {
+      expect(posted({}).get("transactions", { id: "post1" })).toMatchObject({
+        merchant: "Sample Gym",
+        category_id: null,
+      });
+    });
+
+    it.each([
+      ["the row", { reviewed: 1 }, null],
+      ["its override", {}, { reviewed: 1 }],
+    ])("keeps both once reviewed on %s", (_, pending, override) => {
+      expect(posted(pending, override).get("transactions", { id: "post1" })).toMatchObject({
+        merchant: "SQ *PENDING 00417",
+        category_id: "shopping",
+      });
+    });
+
+    it("keeps what the owner changed", () => {
+      const store = posted({}, { category_id: "fitness", category_override: 1, merchant: "Gym" });
+      expect(store.get("transaction_overrides", { transaction_id: "post1" })).toMatchObject({
+        category_id: "fitness",
+        merchant: "Gym",
+      });
+    });
+  });
+
   it("orders inserts before moves and deletes last", () => {
     const store = memoryStore(userState);
     const ops = store.plan(

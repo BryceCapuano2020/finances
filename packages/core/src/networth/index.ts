@@ -9,6 +9,7 @@ import type {
 
 export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
+export { rangeSeries } from "./range.ts";
 export { staleAccounts } from "./stale.ts";
 export {
   alignBands,

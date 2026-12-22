@@ -3,6 +3,7 @@ import {
   adoptHistory,
   type BankRow,
   linkAccount,
+  moveAccountRefs,
   type RowMatches,
   type RowPair,
   syncAccounts,
@@ -14,7 +15,7 @@ import { emitFor } from "../../telemetry/context.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { type AccountPlan, fetchItem, monarchAccounts, planAccount } from "./link-preview.ts";
+import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
@@ -35,7 +36,7 @@ export interface ConfirmDeps {
   ledger?: OverridableLedger;
 }
 
-type Command = "sync_accounts" | "link_account" | "adopt_history" | "finish";
+type Command = "sync_accounts" | "link_account" | "adopt_history" | "move_account_refs" | "finish";
 
 interface Step {
   command: Command;
@@ -119,6 +120,30 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
   return inputs;
 };
 
+const naming = async (db: D1Database, table: string, column: string, ids: string[]) =>
+  (
+    await db
+      .prepare(
+        `SELECT id FROM ${table} WHERE EXISTS (
+           SELECT 1 FROM json_each(${column}, '$.accountIds')
+           WHERE value IN (SELECT value FROM json_each(?)))`,
+      )
+      .bind(JSON.stringify(ids))
+      .all<{ id: string }>()
+  ).results.map((r) => r.id);
+
+const refsStep = async (
+  db: D1Database,
+  moves: { from: string; to: string }[],
+): Promise<Step | null> => {
+  const old = moves.map((m) => m.from);
+  const rule_ids = await naming(db, "rules", "criteria_json", old);
+  const filter_ids = await naming(db, "saved_filters", "query_json", old);
+  return rule_ids.length || filter_ids.length
+    ? { command: "move_account_refs", input: { moves, rule_ids, filter_ids } }
+    : null;
+};
+
 const chosen = (pick: string | null | undefined, open: Map<string, unknown>) =>
   pick == null ? null : open.has(pick) ? pick : false;
 
@@ -126,6 +151,7 @@ const COMMANDS = {
   sync_accounts: syncAccounts,
   link_account: linkAccount,
   adopt_history: adoptHistory,
+  move_account_refs: moveAccountRefs,
 } as const;
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
@@ -147,7 +173,7 @@ const planSteps = async (
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
-  const open = new Map((await monarchAccounts(deps.db)).map((m) => [m.id, m]));
+  const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
   if (picks.includes(false)) return { ok: false, error: "Unknown Monarch account" };
   const taken = picks.filter((p): p is string => typeof p === "string");
@@ -185,6 +211,11 @@ const planSteps = async (
     for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
       steps.push({ command: "adopt_history", input });
   }
+  const refs = await refsStep(
+    deps.db,
+    plans.flatMap((p) => (p.monarch ? [{ from: p.monarch.id, to: p.account.id }] : [])),
+  );
+  if (refs) steps.push(refs);
   const finish: Finish = {
     accounts: fetched.accounts.map((a) => a.id),
     products: fetched.products,

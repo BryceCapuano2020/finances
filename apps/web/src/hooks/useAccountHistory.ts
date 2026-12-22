@@ -6,7 +6,7 @@ import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
 import { inBackground } from "../telemetry/index.ts";
 
-const SPARK_DAYS = 90;
+export const SPARK_DAYS = 90;
 
 type AccountHistoryStatus = "loading" | "ready" | "failed";
 

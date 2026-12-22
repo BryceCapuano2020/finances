@@ -87,6 +87,18 @@ export const insertValues = (row: BankRow, from: ChangeRecord | null = null): Ch
   ...(from ? userValues(from) : defaults(row)),
 });
 
+// The bank often names a pending charge badly. The posted row's name stands, and rules and the
+// bank's category run again, unless the owner reviewed the pending row. A hand change lives in the
+// override, which moves to the posted row either way.
+export const postedValues = (
+  row: BankRow,
+  pending: ChangeRecord,
+  override: ChangeRecord | null,
+): ChangeRecord =>
+  Number(override?.reviewed ?? pending.reviewed) === 1
+    ? insertValues(row, pending)
+    : { ...insertValues(row, pending), merchant: row.merchant, category_id: null };
+
 export const bankChanged = (current: ChangeRecord, row: BankRow) => {
   const next = bankValues(row);
   return BANK_OWNED.some((f) => (current[f] ?? null) !== next[f]);

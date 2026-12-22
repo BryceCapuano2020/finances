@@ -13,7 +13,7 @@ import {
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
-import { bankChanged, bankValues, insertValues } from "../sync/fields.ts";
+import { bankChanged, bankValues, insertValues, postedValues } from "../sync/fields.ts";
 import { tombstoned, tombstoneReads, writeTombstone } from "../sync/tombstone.ts";
 import type { ApplyBankChanges } from "../sync/types.ts";
 import type { Command } from "./types.ts";
@@ -97,7 +97,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
         kind: "upsert",
         table: "transactions",
         key: { id: row.id },
-        values: insertValues(row, source?.row ?? null),
+        values: source?.row ? postedValues(row, source.row, source.override) : insertValues(row),
       });
       if (!source) continue;
       moveState(source, row.id, steps, { cents: row.amount_cents, now });

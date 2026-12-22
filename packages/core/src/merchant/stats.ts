@@ -116,7 +116,7 @@ export const merchantVersusUsual = (
   name: string,
   today: IsoDate,
 ): VersusUsual => {
-  const mine = snapshot.transactions.filter((t) => t.merchant === name);
+  const mine = ofMerchant(snapshot.transactions, name);
   const cmp = comparePeriod(
     { ...snapshot, transactions: mine },
     periodOf("month", `${monthOf(today)}-01`),

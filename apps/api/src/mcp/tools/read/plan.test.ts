@@ -42,7 +42,8 @@ it("returns the savings target and progress", async () => {
     target_cents: progress.targetCents,
     saved_cents: progress.savedCents,
     income_cents: progress.incomeCents,
-    rate: progress.rate,
+    // The Cash flow headline's rate, to the whole percent.
+    rate: 0.13,
   });
 });
 

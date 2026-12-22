@@ -17,7 +17,7 @@ test("Spending shows the core headline figures", async ({ page }) => {
   await openDemo(page, `/spending?p=${MONTH}`);
   const hero = page.locator('section[aria-label="Spending pace"]');
   await expect(hero.locator(".hero-number")).toHaveText(formatNet(core.spentCents));
-  const usual = formatDollars(core.usualCents).replace(/[$]/g, "\\$");
+  const usual = formatDollars(core.usualMonthCents).replace(/[$]/g, "\\$");
   await expect(hero).toContainText(new RegExp(`Avg month\\s*${usual}`));
   await expect(hero.locator(".spend-end", { hasText: "Projected" }).locator("b")).toHaveText(
     formatNet(core.projectedCents ?? 0),

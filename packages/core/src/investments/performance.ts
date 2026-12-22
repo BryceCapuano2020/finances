@@ -80,3 +80,12 @@ export const investmentPerformance = (
     availability: { balances: true, flows: flows.length > 0, prices: prices.length > 0 },
   };
 };
+
+// What the portfolio was worth on the range's last day. `portfolioValueCents` is today's.
+export const valueAtRangeEnd = (
+  { balances }: InvestmentInput,
+  performance: InvestmentPerformance,
+): Cents =>
+  balances.every((b) => b.date <= performance.to)
+    ? performance.portfolioValueCents
+    : (performance.series.at(-1)?.valueCents ?? 0);

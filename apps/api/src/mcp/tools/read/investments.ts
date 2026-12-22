@@ -7,6 +7,7 @@ import {
   type Return,
   readCursor,
   arg as s,
+  valueAtRangeEnd,
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
 import { loadReference } from "./load.ts";
@@ -64,7 +65,8 @@ export const getInvestments = readTool({
           to: "2030-12-31",
         },
       );
-    const perf = investmentPerformance(await investmentInput(ctx.ledger, from, to), from, to);
+    const found = await investmentInput(ctx.ledger, from, to);
+    const perf = investmentPerformance(found, from, to);
     const snapshot = await loadReference(ctx);
     const open = new Set(
       snapshot.accounts
@@ -88,7 +90,7 @@ export const getInvestments = readTool({
     const bench = returns(perf.benchmark?.twr);
     return {
       currency: CURRENCY,
-      portfolio_value_cents: perf.portfolioValueCents,
+      portfolio_value_cents: valueAtRangeEnd(found, perf),
       twr_pct: total?.twr_pct ?? null,
       twr_annualized_pct: total?.annualized_pct ?? null,
       benchmark:

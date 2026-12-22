@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { groupAccounts, isDebt } from "@finances/core";
+import { addDays, groupAccounts, isDebt } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -9,7 +9,7 @@ import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { useAccountHistory } from "../hooks/useAccountHistory.ts";
+import { SPARK_DAYS, useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
@@ -159,7 +159,11 @@ export const Accounts = () => {
                       account={a}
                       actions={actions}
                       shownCents={shown.get(a.id)}
-                      series={balanceSeries(history, a, actions.linkedOn(a))}
+                      series={balanceSeries(history, a, actions.linkedOn(a), {
+                        from: addDays(today, -SPARK_DAYS),
+                        to: today,
+                        checkedOn: actions.checkedAt(a).slice(0, 10),
+                      })}
                     />
                   ))}
                 </tbody>

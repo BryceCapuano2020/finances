@@ -1,5 +1,5 @@
 import type { Account, DatedBalance, IsoDate } from "@finances/core";
-import { daysBetween, staleAccounts } from "@finances/core";
+import { addDays, daysBetween, staleAccounts } from "@finances/core";
 import { shortDate } from "./dates.ts";
 
 const MINUTE_MS = 60_000;
@@ -50,16 +50,35 @@ const afterPadding = (own: DatedBalance[], linkedOn: IsoDate | undefined): Dated
   return flat ? own.filter((r) => r.date >= linkedOn) : own;
 };
 
+export interface SparkDays {
+  from: IsoDate;
+  to: IsoDate;
+  /** The day the current balance was read. */
+  checkedOn: IsoDate;
+}
+
+const perDay = (own: DatedBalance[], cents: number, days: SparkDays): (number | null)[] => {
+  const known = new Map(own.map((r) => [r.date, r.balanceCents]));
+  known.set(days.checkedOn, cents);
+  return Array.from(
+    { length: daysBetween(days.from, days.to) + 1 },
+    (_, i) => known.get(addDays(days.from, i)) ?? null,
+  );
+};
+
+/** With days, one slot per day and null where no balance is known. */
 export const balanceSeries = (
   rows: DatedBalance[],
   account: Account,
   linkedOn?: IsoDate,
-): number[] => {
+  days?: SparkDays,
+): (number | null)[] => {
   const own = afterPadding(
     rows.filter((r) => r.accountId === account.id).sort((a, b) => a.date.localeCompare(b.date)),
     linkedOn,
   );
-  return own.length < MIN_REAL_POINTS
-    ? []
+  if (own.length < MIN_REAL_POINTS) return [];
+  return days
+    ? perDay(own, account.balanceCents, days)
     : [...own.map((r) => r.balanceCents), account.balanceCents];
 };

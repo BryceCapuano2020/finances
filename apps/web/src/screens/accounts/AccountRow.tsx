@@ -55,7 +55,7 @@ export const AccountRow = ({
   account: Account;
   actions: AccountActions;
   shownCents?: number | undefined;
-  series?: number[];
+  series?: (number | null)[];
 }) => {
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);

@@ -2,7 +2,7 @@
 
 - Maintainability is the top goal. Prefer the simplest design that a newcomer can read, with small files, clear names and tests next to code.
 
-- Product choices belong to the owner. Ask with the interview tool. Logged answers live in `docs/decisions.md`.
+- Product choices belong to the owner. Ask with the interview tool. Log each answer as its own file in `docs/decisions/`. Older answers stay in `docs/decisions.md`, which nobody adds to.
 - Never commit real financial data. Real observations go in `private/`, which git ignores. Fixtures use synthetic values.
 - `packages/core` stays pure: no Cloudflare, fetch or DOM. Apps depend on core, never the reverse.
 - Money is integer cents.
@@ -31,13 +31,15 @@
 Correctness:
 
 - A figure bug starts as a failing test in `packages/core`, in `rows-add-up.property.test.ts` when it fits. A fix with no failing test first is not done.
-- Before changing what a screen shows, grep `docs/decisions.md` and quote the matching line in the PR.
+- Before changing what a screen shows, search both places with `grep -rin <topic> docs/decisions*` and quote the matching line in the PR.
+- Before marking a PR ready, have a fresh subagent that did not write it try to break it with messy data, and fix what it finds. Say in the PR body what it tried.
 - Changing an existing test's expected value or assertion needs one line in the PR body saying why. Never merge or delete tests in a fix PR. The merge gate holds such PRs for the owner.
 - One transaction or category shows the same figure everywhere. Before pushing, open the change in demo mode and compare the list, the panel, search and the related view.
 
 Speed to merge:
 
 - One issue per PR, under about 300 lines, with a conventional commit title such as `fix(core): ...`. The gate refuses other titles.
+- One builder per area. Before starting, list the files open PRs change with `gh pr list --json number,files`. If one changes the same source file, build on its branch or take other work.
 - Rebase on main right before pushing, then run the check and only the e2e files you touched.
 - Time budgets live only in tests tagged `@timing`, which the default run skips. Wait on a condition, never sleep.
 - Gate files (scripts, config, `package.json` scripts) go in their own PR, never in a product PR.

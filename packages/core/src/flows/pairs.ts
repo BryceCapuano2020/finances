@@ -1,4 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
+import { matchesRule } from "../categorize/match.ts";
+import { categoryRuleId } from "../categorize/source.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
@@ -60,13 +62,39 @@ const hasTransferSignal = (
         t.counterparty.toLowerCase() !== optionalName(accounts.get(t.accountId))),
   );
 
+const ruled = (snapshot: Snapshot, t: Transaction): boolean => {
+  // Every screen that counts runs this, so a broken rules list must break only the Rules page.
+  const rules = snapshot.rules ?? [];
+  return (
+    categoryRuleId(rules, t) !== null ||
+    (t.amountCents > 0 &&
+      rules.some((r) => r.actions.paybackCategoryId === t.categoryId && matchesRule(r, t)))
+  );
+};
+
+// The owner or a rule said this row is spending or income, so only the owner may call it a move.
+// A split is always made by hand. A category the bank's code chose says nothing either way.
+const filedAsSpendingOrIncome = (
+  snapshot: Snapshot,
+  t: Transaction,
+  categories: Map<string, Category>,
+): boolean => {
+  const counts = (id: string | null) => {
+    const category = categories.get(id ?? "");
+    return category !== undefined && !isTransfer(category);
+  };
+  if (t.splits?.length) return t.splits.some((line) => counts(line.categoryId));
+  return counts(t.categoryId) && (t.categoryFromUser === true || ruled(snapshot, t));
+};
+
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
   const ownNames = new Set(snapshot.accounts.map(ownName));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
-  const outflows = free.filter((t) => t.amountCents < 0);
-  const inflows = free.filter((t) => t.amountCents > 0);
+  const open = free.filter((t) => !filedAsSpendingOrIncome(snapshot, t, categories));
+  const outflows = open.filter((t) => t.amountCents < 0);
+  const inflows = open.filter((t) => t.amountCents > 0);
   const inflowsByCents = new Map<number, Transaction[]>();
   for (const into of inflows) {
     const same = inflowsByCents.get(into.amountCents) ?? [];
@@ -94,7 +122,11 @@ const byScoreThenIds = (a: Candidate, b: Candidate): number =>
 
 export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[] => {
   const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
-  const taken = new Set(confirmed.flatMap((p) => [p.outId, p.inId]));
+  const linked = (snapshot.paybackLinks ?? []).filter((l) => l.confirmed);
+  const taken = new Set([
+    ...confirmed.flatMap((p) => [p.outId, p.inId]),
+    ...linked.flatMap((l) => [l.chargeId, l.paybackId]),
+  ]);
   const free = snapshot.transactions.filter((t) => !t.pending && !taken.has(t.id));
   const auto: TransferPair[] = [];
   for (const { out, into } of candidates(snapshot, free).sort(byScoreThenIds)) {

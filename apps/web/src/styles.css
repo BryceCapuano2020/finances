@@ -1970,6 +1970,13 @@ button.chip[aria-pressed="true"] {
 .hchart-reference {
   pointer-events: none;
 }
+section.investments .row-between {
+  flex-wrap: wrap;
+}
+.investments-since {
+  margin-left: var(--s2);
+  font-weight: 400;
+}
 div.stale {
   display: flex;
   align-items: center;

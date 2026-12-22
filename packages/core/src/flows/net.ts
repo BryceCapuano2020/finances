@@ -57,11 +57,14 @@ export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] =
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
   const transfer = (t: Transaction) => isTransfer(categories.get(t.categoryId ?? ""));
+  // A linked payback reaches the fold whatever it is filed under, and any part left out of it
+  // leaves afterwards with the other transfers.
+  const paybacks = new Set(
+    (snapshot.paybackLinks ?? []).filter((l) => l.confirmed).map((l) => l.paybackId),
+  );
+  const nets = (t: Transaction) => paybacks.has(t.splitOf ?? t.id) || !transfer(t);
   const kept = snapshot.transactions.filter(
-    (t) => !paired.has(t.id) && t.countAsSpending !== false && (t.splits?.length || !transfer(t)),
+    (t) => !paired.has(t.id) && t.countAsSpending !== false && (t.splits?.length || nets(t)),
   );
-  return foldPaybacks(
-    snapshot,
-    expandSplits(kept).filter((t) => !transfer(t)),
-  );
+  return foldPaybacks(snapshot, expandSplits(kept).filter(nets)).filter((t) => !transfer(t));
 });

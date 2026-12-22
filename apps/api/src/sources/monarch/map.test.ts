@@ -66,6 +66,10 @@ describe("accounts", () => {
 
   it("reads Monarch's broad type names", () => {
     expect(accountType("depository")).toBe("cash");
+    expect(accountType("Money Market")).toBe("cash");
+    expect(accountType("money_market")).toBe("cash");
+    expect(accountType("cd")).toBe("cash");
+    expect(accountType("Certificate of Deposit")).toBe("cash");
     expect(accountType("brokerage")).toBe("investment");
     expect(accountType("credit")).toBe("credit");
     expect(accountType("loan")).toBe("loan");

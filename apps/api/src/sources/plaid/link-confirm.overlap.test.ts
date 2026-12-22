@@ -151,7 +151,7 @@ describe("Confirm on a card whose twins differ in name and posted date", async (
 });
 
 describe("the link review on that card", () => {
-  it("lists one row only at the bank, one only in Ingot, and pairs the tied coffees", async () => {
+  it("lists one row only at the bank, one only in Ingot, and pairs every twin as sure", async () => {
     const world = await overlapWorld();
     const review = (await (await world.send("/items/item-1/preview")).json()) as {
       accounts: {
@@ -161,9 +161,8 @@ describe("the link review on that card", () => {
     };
     const [card] = review.accounts;
     expect(card?.unmatched).toMatchObject({ plaid: 1, monarch: 1 });
-    expect(card?.adopted.sure).toBe(3);
-    const coffees = card?.adopted.likely.filter((p) => p.monarch_id.startsWith("monarch:d"));
-    expect(coffees?.map((p) => p.plaid_id).sort()).toEqual(["plaid:tx_d0", "plaid:tx_d1"]);
+    expect(card?.adopted.sure).toBe(26);
+    expect(card?.adopted.likely).toEqual([]);
   });
 });
 

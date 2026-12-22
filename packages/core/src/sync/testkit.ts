@@ -8,6 +8,7 @@ const KEYS: Record<string, string[]> = {
   accounts: ["id"],
   account_balances: ["account_id", "date"],
   rules: ["id"],
+  saved_filters: ["id"],
   transactions: ["id"],
   transaction_overrides: ["transaction_id"],
   transaction_tags: ["transaction_id"],

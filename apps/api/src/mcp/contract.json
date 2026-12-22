@@ -5740,6 +5740,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "needs_reconnect": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -5867,6 +5873,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "needs_reconnect": {
+                  "type": "boolean"
                 },
                 "subtype": {
                   "type": "string"
@@ -6180,10 +6189,14 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": ["currency", "spent_total_cents", "rows", "next_cursor"],
         "properties": {
           "currency": {
             "type": "string"
+          },
+          "spent_total_cents": {
+            "type": "integer",
+            "description": "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines."
           },
           "rows": {
             "type": "array",
