@@ -83,6 +83,7 @@ interface FixedRow {
   spentCents: number;
   planCents: number;
   rolloverCents?: number;
+  unbilledCents?: number;
 }
 
 interface FixedFigures {
@@ -103,15 +104,16 @@ export const billsCardFigures = (
     { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
   ];
   const capOf = (r: FixedRow) => Math.max(0, r.planCents + (r.rolloverCents ?? 0));
+  const ownOf = (r: FixedRow) => r.unbilledCents ?? r.spentCents;
   const unplanned = sum(
     (fixed?.rows ?? [])
       .filter((r) => capOf(r) === 0 && !bills.has(r.id ?? ""))
-      .map((r) => Math.max(0, r.spentCents)),
+      .map((r) => Math.max(0, ownOf(r))),
   );
   const paid = rows.map((r) => {
     const bill = bills.get(r.id ?? "");
     if (bill) return bill.paid ? r.planCents : 0;
-    return Math.min(r.spentCents, capOf(r));
+    return Math.min(ownOf(r), capOf(r));
   });
   return {
     paidCents: sum(paid) + unplanned + view.markedPaidCents,

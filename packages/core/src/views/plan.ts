@@ -1,5 +1,5 @@
 import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
-import { billRows } from "../budget/bills.ts";
+import { billedElsewhere, billRows, markedBillRows } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { breakdownView } from "../budget/hero.ts";
 import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
@@ -28,6 +28,7 @@ export interface PlanRowView {
   avgMonthCents?: number;
   avgToDateCents?: number;
   vsAvgCents?: number;
+  unbilledCents?: number;
 }
 
 export interface AvgBar {
@@ -296,6 +297,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
         unplanned: r.view.unplanned,
         editPlanCents: r.view.editPlanCents,
         ...(r.view.hidden ? { hidden: true as const } : {}),
+        ...(r.view.unbilledCents === undefined ? {} : { unbilledCents: r.view.unbilledCents }),
       };
     });
     return {
@@ -362,7 +364,15 @@ const planBuilder = (
   );
   const averageFor = (id: string, key = id): Average | undefined =>
     averages ? { ...NO_AVERAGE, ...avgOf.get(key) } : undefined;
-  const bills = new Map(billRows(snapshot, month, today).map((b) => [b.categoryId, b]));
+  const billList = billRows(snapshot, month, today);
+  const bills = new Map(billList.map((b) => [b.categoryId, b]));
+  const fixedIds = new Set(
+    snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
+  );
+  const taken = billedElsewhere([
+    ...billList.filter((b) => fixedIds.has(b.categoryId)),
+    ...markedBillRows(snapshot, month, today),
+  ]);
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
   return (showUnused) => {
@@ -383,6 +393,8 @@ const planBuilder = (
       );
       if (bill) row.view.editPlanCents = bill.lineCents;
       if (whole) row.sharedSpentCents = shared.get(c.id) ?? 0;
+      const billed = c.variability === "fixed" ? (taken.get(c.id) ?? 0) : 0;
+      if (billed) row.view.unbilledCents = shownCents((spent.get(c.id) ?? 0) - billed, whole);
       const used = row.capCents !== 0 || row.spentCents !== 0;
       const key = sectionOf(c);
       const idle = key === "non_monthly" && !used && !keep?.has(c.id);
@@ -421,7 +433,7 @@ const planBuilder = (
       .map((c) => c.id);
     const offSpent = sum(offIds.map((id) => spent.get(id) ?? 0));
     if (offSpent !== 0) {
-      const row = exactRow(TURNED_OFF_ROW, "Off budget", 0, 0, offSpent, whole, undefined, true);
+      const row = exactRow(TURNED_OFF_ROW, "Turned off", 0, 0, offSpent, whole, undefined, true);
       if (whole) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
       put("unplanned", row);
     }
