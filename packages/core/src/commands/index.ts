@@ -56,6 +56,14 @@ export {
   saveScheduleEntry,
 } from "./schedule.ts";
 export { MAX_SCHEDULE_ITEMS, type ScheduleInput, scheduleInputArgs } from "./schedule-input.ts";
+export {
+  type Carried,
+  type MoveLine,
+  type MoveSources,
+  type ScheduleMove,
+  scheduleMove,
+} from "./schedule-move.ts";
+export { moveListing } from "./schedule-move-list.ts";
 export { type ScheduleRefresh, scheduleRefresh } from "./schedule-refresh.ts";
 export { scheduleEntryOf, scheduleRecord } from "./schedule-row.ts";
 export { setBill, setBillArgs } from "./set-bill.ts";

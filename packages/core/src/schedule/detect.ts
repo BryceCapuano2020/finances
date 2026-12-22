@@ -7,7 +7,7 @@ import { fitCadence } from "./fit.ts";
 import { normalizePayee } from "./payee.ts";
 import type { ScheduleEntry } from "./types.ts";
 
-const STEADY_PERCENT = 10;
+export const STEADY_PERCENT = 10;
 const BILL_CODE = /^(RENT_AND_UTILITIES|LOAN_PAYMENTS|GENERAL_SERVICES_INSURANCE)/;
 const INCOME_CODE = /^INCOME_/;
 const NOT_PAY_CODE = /^(TRANSFER_IN_|INCOME_(INTEREST|DIVIDENDS))/;
@@ -30,7 +30,7 @@ const seriesOf = (payee: string, rows: Transaction[]): Series => {
   return { payee, rows, days: [...days].map(([k, cents]) => ({ date: k.slice(0, 10), cents })) };
 };
 
-const amountClusters = (series: Series): Series[] => {
+export const amountClusters = (series: Series): Series[] => {
   const clusters: Transaction[][] = [];
   const amountOf = new Map(series.days.map((d) => [d.date, d.cents]));
   for (const t of series.rows) {
@@ -58,6 +58,12 @@ export const groupSeries = (rows: Transaction[]): Series[] => {
   return [...groups].map(([key, group]) => seriesOf(key.slice(key.indexOf("|") + 1), group));
 };
 
+export const kindOf = (typical: number, steady: boolean, code: string): ScheduleEntry["kind"] => {
+  if (typical > 0) return "paycheck";
+  const small = Math.abs(typical) < LARGEST_SUBSCRIPTION_CENTS;
+  return steady && small && !BILL_CODE.test(code) ? "subscription" : "bill";
+};
+
 const entryOf = (
   series: Series,
   today: IsoDate,
@@ -78,11 +84,9 @@ const entryOf = (
     (income ? INCOME_CODE : BILL_CODE).test(code) || billCategories.has(latest.categoryId ?? "");
   const recent = daysBetween(lastDate, today) <= cycleDays(fit.cadence) * 1.5;
   const notPay = income && NOT_PAY_CODE.test(code);
-  const small = Math.abs(typical) < LARGEST_SUBSCRIPTION_CENTS;
-  const spending = steady && small && !BILL_CODE.test(code) ? "subscription" : "bill";
   return {
     id: "",
-    kind: income ? "paycheck" : spending,
+    kind: kindOf(typical, steady, code),
     name: latest.merchant,
     payees: [...new Set(series.rows.map(sourceMerchantOf))],
     categoryId: latest.categoryId,
