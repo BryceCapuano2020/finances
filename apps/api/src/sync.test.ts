@@ -152,3 +152,59 @@ it("saves auto transfer pairs and payback suggestions after categorizing", async
     inId: "in",
   });
 });
+
+const row = (
+  id: string,
+  date: string,
+  amountCents: number,
+  categoryId: string,
+  merchant = "Shop",
+) =>
+  ({
+    id,
+    accountId: "chk",
+    date,
+    amountCents,
+    merchant,
+    rawDescription: "",
+    categoryId,
+    notes: "",
+    pending: false,
+    reviewed: true,
+  }) as never;
+
+it("sends a refund bigger than its category's spending back to review", async () => {
+  const { store } = fakeStore();
+  const reopened: string[][] = [];
+  Object.assign(store, {
+    snapshot: async () => ({
+      ...emptySnapshot,
+      categories: [{ id: "misc", name: "Miscellaneous", kind: "expense", variability: "flexible" }],
+      transactions: [
+        row("big", "2030-01-04", 500_000, "misc"),
+        row("small", "2030-01-06", -2_000, "misc"),
+      ],
+    }),
+    reopenReview: async (ids: string[]) => void reopened.push(ids),
+  });
+  await runSync(
+    store,
+    [],
+    "2030-01-31",
+    () => "t",
+    () => [],
+  );
+  expect(reopened.flat()).toEqual(["big"]);
+});
+
+it("does not record a skipped run", async () => {
+  const { store, recorded } = fakeStore();
+  const skipped = source("plaid", async () => ({
+    source: "plaid",
+    ok: false,
+    counts: {},
+    error: "skipped: sync already running",
+  }));
+  await runSync(store, [skipped], "2030-01-31", () => "t");
+  expect(recorded).toEqual([]);
+});
