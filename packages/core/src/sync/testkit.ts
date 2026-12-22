@@ -21,6 +21,7 @@ const KEYS: Record<string, string[]> = {
   recurring_streams: ["id"],
   transaction_splits: ["transaction_id"],
   categories: ["id"],
+  schedule_entries: ["id"],
 };
 
 const keyOf = (table: string, record: ChangeRecord) =>

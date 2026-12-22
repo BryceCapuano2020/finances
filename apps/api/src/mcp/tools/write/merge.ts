@@ -15,7 +15,7 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
   name: "merge_categories",
   title: "Merge categories",
   description:
-    "Moves every transaction, plan line, rule and saved filter from one category into another of the same kind, then removes the first. One row per category and transaction. Undo restores both.",
+    "Moves every transaction, plan line, rule, saved filter and schedule entry from one category into another of the same kind, then removes the first. One row per category and transaction. Undo restores both.",
   input: {
     from: { kind: "text", maxLength: 200, description: "Category id or name to remove" },
     into: { kind: "text", maxLength: 200, description: "Category id or name to keep" },
@@ -51,6 +51,9 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
     );
     const filters = (await ctx.ledger.savedFilters()).filter((f) =>
       f.query.categoryIds?.includes(from.value),
+    );
+    const scheduled = (await ctx.ledger.scheduleEntries()).filter(
+      (e) => e.categoryId === from.value,
     );
     const move = (
       entity: ChangeRow["entity"],
@@ -97,6 +100,7 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
           : []),
       ]),
       ...filters.map((f) => move("setting", `saved_filter:${f.id}`, "category_ids", f.name)),
+      ...scheduled.map((e) => move("setting", `schedule:${e.id}`, "category_id", e.name)),
     );
     return ok({
       ops: { from: from.value, into: into.value },

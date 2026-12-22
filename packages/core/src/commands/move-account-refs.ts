@@ -6,6 +6,7 @@ interface MoveAccountRefs {
   moves: { from: string; to: string }[];
   rule_ids: string[];
   filter_ids: string[];
+  schedule_ids?: string[];
 }
 
 export const moveAccountRefsArgs: Args = {
@@ -15,11 +16,13 @@ export const moveAccountRefsArgs: Args = {
   },
   rule_ids: { kind: "list", of: { kind: "id" } },
   filter_ids: { kind: "list", of: { kind: "id" } },
+  schedule_ids: { kind: "list", of: { kind: "id" }, optional: true },
 };
 
-const rowsOf = ({ rule_ids, filter_ids }: MoveAccountRefs) => [
+const rowsOf = ({ rule_ids, filter_ids, schedule_ids = [] }: MoveAccountRefs) => [
   ...rule_ids.map((id) => ({ table: "rules", key: { id }, column: "criteria_json" })),
   ...filter_ids.map((id) => ({ table: "saved_filters", key: { id }, column: "query_json" })),
+  ...schedule_ids.map((id) => ({ table: "schedule_entries", key: { id }, column: "account_id" })),
 ];
 
 const moved = (json: string, to: Map<string, string>) => {
@@ -41,8 +44,9 @@ export const moveAccountRefs: Command<MoveAccountRefs> = {
   plan(rows: (ChangeRecord | null)[], input) {
     const to = new Map(input.moves.map((m) => [m.from, m.to]));
     const ops = rowsOf(input).flatMap(({ table, key, column }, i): Op[] => {
-      const json = rows[i]?.[column];
-      const next = typeof json === "string" ? moved(json, to) : null;
+      const value = rows[i]?.[column];
+      if (typeof value !== "string") return [];
+      const next = column === "account_id" ? (to.get(value) ?? null) : moved(value, to);
       return next === null ? [] : [{ kind: "update", table, key, values: { [column]: next } }];
     });
     return { ok: true, plan: { ops } };
