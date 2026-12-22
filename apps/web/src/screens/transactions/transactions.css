@@ -83,7 +83,6 @@
   flex: none;
 }
 
-/* The panel is a column, which would stretch the tag across it. */
 .drawer > .tag {
   align-self: flex-start;
 }
@@ -111,7 +110,6 @@
   overflow-wrap: anywhere;
 }
 
-/* This panel was full before the source rows, so it packs tighter. */
 .drawer:has(.panel-source) {
   gap: var(--s2);
 }
@@ -120,7 +118,6 @@
     padding-top: var(--s3);
   }
 }
-/* Two lines of notes, not three, where height is short. */
 @media (max-width: 900px), (max-height: 760px) {
   .drawer:has(.panel-source) textarea {
     height: 56px;

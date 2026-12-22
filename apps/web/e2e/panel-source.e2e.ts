@@ -19,7 +19,6 @@ for (const viewport of sizes) {
       await row.first().locator(".tx-main").click();
       const inPanel = page.locator(".drawer").getByText("Pending", { exact: true });
       await expect(inPanel).toBeVisible();
-      // The phone list's grid cell is a few pixels wider than the text.
       const extra = ((await inPanel.boundingBox())?.width ?? 0) - (inList?.width ?? 0);
       expect(Math.abs(extra)).toBeLessThan(5);
     });
