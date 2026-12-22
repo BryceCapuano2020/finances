@@ -2,6 +2,12 @@ import type { StatementLedgerRow } from "@finances/core";
 
 export interface LedgerImport {
   statementRows(accountId: string, start: string, end: string): Promise<StatementLedgerRow[]>;
+  /** Rows a person merged away or deleted, as they were. */
+  removedRows(
+    accountId: string,
+    start: string,
+    end: string,
+  ): Promise<Omit<StatementLedgerRow, "id">[]>;
   newestStatementEnd(accountId: string): Promise<string | null>;
   /** When a person or assistant last typed this balance, as a timestamp. */
   balanceTypedAt(accountId: string): Promise<string | null>;
@@ -16,6 +22,16 @@ export const ledgerImport = (db: D1Database): LedgerImport => ({
       )
       .bind(accountId, start, end)
       .all<StatementLedgerRow>();
+    return found.results;
+  },
+  async removedRows(accountId, start, end) {
+    const found = await db
+      .prepare(
+        `SELECT date, amount_cents, description FROM removed_bank_rows
+         WHERE account_id = ? AND date >= ? AND date <= ? ORDER BY date, transaction_id`,
+      )
+      .bind(accountId, start, end)
+      .all<Omit<StatementLedgerRow, "id">>();
     return found.results;
   },
   async newestStatementEnd(accountId) {

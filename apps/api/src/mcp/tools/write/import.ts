@@ -7,7 +7,7 @@ import { accountsOf, reference, resolveOne } from "./refs.ts";
 type ImportInput = Parameters<typeof importStatement.plan>[1];
 type ImportArgs = Omit<
   ImportInput,
-  "import_id" | "existing" | "newest_statement_end" | "typed_balance_date"
+  "import_id" | "existing" | "removed" | "newest_statement_end" | "typed_balance_date"
 >;
 
 export const importStatementTool = commandTool<ImportArgs, ImportInput>({
@@ -26,13 +26,19 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
       account: account.value,
       import_id: `import:${crypto.randomUUID()}`,
       existing: await ctx.ledger.statementRows(account.value, args.start, args.end),
+      removed: await ctx.ledger.removedRows(account.value, args.start, args.end),
       newest_statement_end: await ctx.ledger.newestStatementEnd(account.value),
       typed_balance_date: typedAt && todayIso(new Date(typedAt), ctx.timeZone),
     });
   },
   summary: (_, __, input) => {
-    const added = freshRows(input.rows, input.existing).length;
-    if (!added) return `No new rows, ${counted(input.rows.length, "row")} already in the ledger`;
-    return `Added ${counted(added, "row")}, skipped ${input.rows.length - added} already in the ledger`;
+    const added = freshRows(input.rows, input.existing, input.removed).length;
+    const removed = freshRows(input.rows, input.existing).length - added;
+    const held = input.rows.length - added - removed;
+    const earlier = removed ? `${counted(removed, "row")} removed earlier` : "";
+    if (!added && !held) return `No new rows, ${earlier}`;
+    const also = removed ? `, ${removed} removed earlier` : "";
+    if (!added) return `No new rows, ${counted(held, "row")} already in the ledger${also}`;
+    return `Added ${counted(added, "row")}, skipped ${held} already in the ledger${also}`;
   },
 });

@@ -1,9 +1,9 @@
-import type { JsonValue } from "../changes/types.ts";
+import type { ChangeRecord, JsonValue } from "../changes/types.ts";
 import type { Op } from "../commands/types.ts";
 import { dropState, type RowState, type Steps, without } from "./carry.ts";
 import { type MergeConflict, mergeFields, type OnConflict } from "./merge-fields.ts";
 import { type LinkRow, relinkMerged } from "./merge-links.ts";
-import { isBankId, tombstone } from "./tombstone.ts";
+import { isBankId, removedByHand } from "./tombstone.ts";
 import { FLAGS_TABLE, MERGED_TABLE, UNMATCHED } from "./types.ts";
 
 export { type MergeConflict, type OnConflict, OVERRIDE_COLUMNS } from "./merge-fields.ts";
@@ -128,7 +128,7 @@ export const mergePairs = (
   );
   for (const pair of pairs) {
     const gone = states.get(pair.remove_id) as RowState;
-    steps.attach.push(tombstone(pair.remove_id, String(gone.row?.account_id)));
+    steps.attach.push(removedByHand(gone.row as ChangeRecord));
     if (!isBankId(pair.remove_id)) steps.attach.push(mergedImport(pair, gone));
     dropState(gone, steps);
   }

@@ -31,6 +31,7 @@ interface StatementImport {
   rows: StatementRow[];
   import_id: string;
   existing: LedgerRow[];
+  removed: StatementRow[];
   newest_statement_end: string | null;
   typed_balance_date: string | null;
 }
@@ -55,6 +56,7 @@ const fields: Args = {
   ...importStatementArgs,
   import_id: { kind: "id" },
   existing: { kind: "list", of: { kind: "object", fields: { id: { kind: "id" }, ...row } } },
+  removed: { kind: "list", of: { kind: "object", fields: row } },
   newest_statement_end: { kind: "date", nullable: true },
   typed_balance_date: { kind: "date", nullable: true },
 };
@@ -68,19 +70,33 @@ const matchable = (id: string, r: StatementRow): MatchableRow => ({
   pending: false,
 });
 
-/** The statement lines the ledger does not hold yet. */
-export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
-  const unused = [...existing];
-  const left = rows.filter((r) => {
-    const i = unused.findIndex(
-      (e) =>
-        e.date === r.date &&
-        e.amount_cents === r.amount_cents &&
-        looselySame(e.description, r.description),
-    );
-    if (i >= 0) unused.splice(i, 1);
+const sameEntry = (a: StatementRow, b: StatementRow) =>
+  a.date === b.date && a.amount_cents === b.amount_cents;
+
+// Each held row answers for one line only, so two equal charges stay two.
+const unheld = (
+  lines: StatementRow[],
+  held: StatementRow[],
+  alike: (a: string, b: string) => boolean,
+) =>
+  lines.filter((r) => {
+    const i = held.findIndex((e) => sameEntry(e, r) && alike(e.description, r.description));
+    if (i >= 0) held.splice(i, 1);
     return i < 0;
   });
+
+/** The statement lines the ledger does not hold and nobody removed. */
+export const freshRows = (
+  rows: StatementRow[],
+  existing: LedgerRow[],
+  removed: StatementRow[] = [],
+) => {
+  const unused = [...existing];
+  const gone = [...removed];
+  // Exact descriptions claim first, so a looser line cannot take another line's row.
+  const exact = (a: string, b: string) => a === b;
+  const unmatched = unheld(unheld(rows, unused, exact), gone, exact);
+  const left = unheld(unheld(unmatched, unused, looselySame), gone, looselySame);
   const fed = unused.filter((e) => e.id.startsWith(BANK_ID_PREFIX));
   const { pairs } = pairRows(
     left.map((r, i) => matchable(String(i), r)),
@@ -140,7 +156,7 @@ export const importStatement: Command<StatementImport> = {
         difference_cents: tie.differenceCents,
         hints: tie.hints.map((h) => ({ kind: h.kind, description: h.description })),
       });
-    const fresh = freshRows(input.rows, input.existing);
+    const fresh = freshRows(input.rows, input.existing, input.removed);
     const newest = setsBalance(input);
     if (!fresh.length && !newest) return { ok: true, plan: { ops: [] } };
     const ids = fresh.map((_, i) => `${input.import_id}:${i}`);

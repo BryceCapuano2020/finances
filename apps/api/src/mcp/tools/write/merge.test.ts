@@ -236,7 +236,8 @@ describe("merge_transactions with a feed row", () => {
     expect(done.report).toEqual([{ keep_id: "monarch:1", removed_id: "plaid:1", carried: [] }]);
     expect(done.rows_changed).toBe(1);
     const tomb = await f.db.prepare("SELECT * FROM removed_bank_rows").all();
-    expect(tomb.results).toEqual([{ transaction_id: "plaid:1", account_id: "bank" }]);
+    const was = { date: "2030-01-08", amount_cents: -1_237, description: "NETFLIX.COM 4411" };
+    expect(tomb.results).toEqual([{ transaction_id: "plaid:1", account_id: "bank", ...was }]);
     const feed: BankRow = {
       id: "plaid:1",
       account_id: "bank",

@@ -286,7 +286,7 @@ export const TRACKED: Tracked[] = [
     entity: "transaction",
     prefix: "removed:",
     keys: ["transaction_id"],
-    columns: ["transaction_id", "account_id"],
+    columns: ["transaction_id", "account_id", "date", "amount_cents", "description"],
     label: ([id]) =>
       `CASE WHEN ${id} LIKE 'plaid:%' THEN 'Bank row removed' ELSE 'Imported row removed' END`,
   },

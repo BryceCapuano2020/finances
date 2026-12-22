@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { deleteTransactions } from "./delete-transactions.ts";
 
+const content = { date: "2030-01-05", amount_cents: -700 };
+const kept = { ...content, description: "" };
+
 const rowsFor = (ids: string[], accounts: string[] = []) => {
-  const txs = ids.map((id, i) => ({ id, account_id: accounts[i] ?? "a1" }));
+  const txs = ids.map((id, i) => ({ id, account_id: accounts[i] ?? "a1", ...content }));
   return [...txs, ...[1, 2, 3, 4].flatMap(() => ids.map(() => null))];
 };
 
@@ -52,13 +55,13 @@ describe("deleteTransactions", () => {
       kind: "upsert",
       table: "removed_bank_rows",
       key: { transaction_id: "plaid:1" },
-      values: { account_id: "a1" },
+      values: { account_id: "a1", ...kept },
     });
     expect(planned.ok && planned.plan.ops).toContainEqual({
       kind: "upsert",
       table: "removed_bank_rows",
       key: { transaction_id: "t2" },
-      values: { account_id: "a2" },
+      values: { account_id: "a2", ...kept },
     });
   });
 
@@ -76,7 +79,7 @@ describe("deleteTransactions", () => {
         kind: "upsert",
         table: "removed_bank_rows",
         key: { transaction_id: "t1" },
-        values: { account_id: "a1" },
+        values: { account_id: "a1", ...kept },
       },
       { kind: "delete", table: "transactions", key: { id: "t1" } },
     ]);

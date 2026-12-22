@@ -133,7 +133,8 @@ describe("update_transactions set.account", () => {
     );
     expect(await accountOf(f, "plaid:t3")).toBe("a3");
     const tomb = await f.db.prepare("SELECT * FROM removed_bank_rows").all();
-    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2" }]);
+    const was = { date: null, amount_cents: null, description: null };
+    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2", ...was }]);
     value(await f.call("undo_change", { change_id: done.change_id }));
     expect(await f.dump()).toEqual(start);
   });
@@ -207,7 +208,8 @@ describe("delete_transactions", () => {
     const start = await f.dump();
     const done = value(await f.call("delete_transactions", { ids: ["plaid:t3"] }));
     const tomb = await f.db.prepare("SELECT * FROM removed_bank_rows").all();
-    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2" }]);
+    const was = { date: "2030-01-12", amount_cents: -5_000, description: "CORNER MARKET 01" };
+    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2", ...was }]);
     value(await f.call("undo_change", { change_id: done.change_id }));
     expect(await f.dump()).toEqual(start);
     expect(await f.call("delete_transactions", { ids: ["nope"] })).toMatchObject({
