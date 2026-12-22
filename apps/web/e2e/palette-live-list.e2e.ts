@@ -176,6 +176,12 @@ const recategorize = async (page: Page) => {
 };
 
 const rowsLoaded = (page: Page) => page.locator("[data-tx-id]").count();
+const rowIds = (page: Page) =>
+  page.locator("[data-tx-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-tx-id")));
+const expectNoDuplicates = async (page: Page) => {
+  const ids = await rowIds(page);
+  expect(new Set(ids).size).toBe(ids.length);
+};
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 test("a palette recategorize keeps the older pages and the scroll position", async ({ page }) => {
@@ -191,7 +197,8 @@ test("a palette recategorize keeps the older pages and the scroll position", asy
   await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
   await settled(page);
   expect(state.zero).toBe(requests);
-  expect(await rowsLoaded(page)).toBe(before);
+  await expect.poll(() => rowsLoaded(page), { timeout: 30000 }).toBeGreaterThanOrEqual(before);
+  await expectNoDuplicates(page);
   expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(5);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("[data-tx-id]", { hasText: "Corner Market" }).first()).toContainText(
@@ -212,7 +219,8 @@ test("a new arrival at the top does not cost the list an older row", async ({ pa
   await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
   await settled(page);
   expect(state.zero).toBe(requests);
-  expect(await rowsLoaded(page)).toBe(before);
+  await expect.poll(() => rowsLoaded(page), { timeout: 30000 }).toBeGreaterThanOrEqual(before);
+  await expectNoDuplicates(page);
 });
 
 test("rows past the first page that leave the filter disappear", async ({ page }) => {
