@@ -94,6 +94,7 @@ const entryOf = (
     endsOn: null,
     state: "suggested",
     strength: (steady || known) && recent && !notPay ? "strong" : "weak",
+    dismissedEdits: [],
   };
 };
 

@@ -22,7 +22,13 @@ export interface ScheduleEntry {
   endsOn: IsoDate | null;
   state: "suggested" | "confirmed" | "dismissed";
   strength: "strong" | "weak" | null;
+  dismissedEdits: DismissedEdit[];
 }
+
+export type DismissedEdit =
+  | { reason: "amount"; value: Cents }
+  | { reason: "ended"; value: IsoDate }
+  | { reason: "payee"; value: string };
 
 /** `expectedCents` and `paidCents` are sizes; `kind` says which way the money goes. */
 export interface Due {

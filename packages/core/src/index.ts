@@ -36,6 +36,7 @@ export * from "./review/index.ts";
 export {
   beforeNextPaycheck,
   type DateRange,
+  type DismissedEdit,
   entryStatuses,
   type ProposedEdit,
   proposeEdits,

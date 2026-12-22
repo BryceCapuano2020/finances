@@ -9,5 +9,12 @@ export {
 export { normalizePayee } from "./payee.ts";
 export { settle } from "./settle.ts";
 export { suggest } from "./suggest.ts";
-export type { Cadence, Due, MonthDay, ProposedEdit, ScheduleEntry } from "./types.ts";
+export type {
+  Cadence,
+  DismissedEdit,
+  Due,
+  MonthDay,
+  ProposedEdit,
+  ScheduleEntry,
+} from "./types.ts";
 export { type DateRange, rangeProblem, scheduleView } from "./view.ts";

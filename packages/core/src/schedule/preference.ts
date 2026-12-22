@@ -13,10 +13,6 @@ const orderOfIds = (entries: ScheduleEntry[]) => {
   return order;
 };
 
-/**
- * Best first: matched by name, on amount, closest entry, nearest date, then the earlier due date,
- * payment and id. Equal candidates keep their order.
- */
 export const byPreference = (all: Candidate[], entries: ScheduleEntry[]): Candidate[] => {
   const order = orderOfIds(entries);
   const equals = new Map<number, Candidate[]>();

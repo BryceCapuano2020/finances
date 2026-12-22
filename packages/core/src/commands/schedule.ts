@@ -1,7 +1,9 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
-import { normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
+import { type DismissedEdit, normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
 import {
+  dismissedEdit,
+  EDIT_REASONS,
   inputProblem,
   listArg,
   listProblem,
@@ -67,7 +69,14 @@ const merged = (item: SaveItem, row: Row): { entry: ScheduleEntry } | { problem:
   if (missing) return { problem: refused("invalid_input", `${missing} is required`) };
   const current = row
     ? scheduleEntryOf(row)
-    : { payees: [], categoryId: null, accountId: null, amountVaries: false, endsOn: null };
+    : {
+        payees: [],
+        categoryId: null,
+        accountId: null,
+        amountVaries: false,
+        endsOn: null,
+        dismissedEdits: [],
+      };
   const next = {
     ...current,
     ...defined(input),
@@ -162,28 +171,52 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
   },
 };
 
-type Choice = "confirm" | "dismiss" | "end";
+type Choice = "confirm" | "dismiss" | "end" | "dismiss-edit";
 
 export interface DecideSchedule {
-  decisions: { id: string; decision: Choice; endsOn?: string }[];
+  decisions: {
+    id: string;
+    decision: Choice;
+    endsOn?: string;
+    reason?: DismissedEdit["reason"];
+    value?: DismissedEdit["value"];
+  }[];
   today: string;
 }
 
 export const decideScheduleArgs = {
   id: { kind: "id" },
-  decision: { kind: "enum", values: ["confirm", "dismiss", "end"] },
+  decision: { kind: "enum", values: ["confirm", "dismiss", "end", "dismiss-edit"] },
   endsOn: {
     kind: "date",
     optional: true,
     description: "Only with end. Defaults to the later of today and the first date",
   },
+  reason: {
+    kind: "enum",
+    values: EDIT_REASONS,
+    optional: true,
+    description: "Only with dismiss-edit, from the offered edit",
+  },
+  value: {
+    kind: "any",
+    optional: true,
+    description:
+      "Only with dismiss-edit. The offered amount in cents, end date or payee name, to match reason",
+  },
 } as const satisfies Args;
 
 const decided = (
   entry: ScheduleEntry,
-  { decision, endsOn }: DecideSchedule["decisions"][number],
+  { decision, endsOn, reason, value }: DecideSchedule["decisions"][number],
   today: string,
 ): ScheduleEntry => {
+  if (decision === "dismiss-edit") {
+    const edit = dismissedEdit(reason, value) as DismissedEdit;
+    const same = (old: DismissedEdit) => old.reason === edit.reason && old.value === edit.value;
+    const others = entry.dismissedEdits.filter((old) => !same(old));
+    return { ...entry, dismissedEdits: [...others, edit] };
+  }
   if (decision === "dismiss") return { ...entry, state: "dismissed" };
   if (decision === "confirm") return { ...entry, state: "confirmed", strength: null, endsOn: null };
   // Ending a suggestion is the owner's word on it, so sync must leave it alone.
@@ -191,6 +224,18 @@ const decided = (
   // An entry never ends before its first date.
   const fallback = today > entry.anchor ? today : entry.anchor;
   return { ...entry, state, strength: null, endsOn: endsOn ?? fallback };
+};
+
+const fieldProblem = ({ decision, endsOn, reason, value }: DecideSchedule["decisions"][number]) => {
+  if (endsOn !== undefined && decision !== "end")
+    return "endsOn is only allowed with the end decision";
+  if (decision === "dismiss-edit")
+    return dismissedEdit(reason, value)
+      ? null
+      : "dismiss-edit needs a reason, and a value that suits it";
+  return reason === undefined && value === undefined
+    ? null
+    : "reason and value are only allowed with the dismiss-edit decision";
 };
 
 export const decideScheduleEntry: Command<DecideSchedule> = {
@@ -204,12 +249,11 @@ export const decideScheduleEntry: Command<DecideSchedule> = {
     );
     if (!parsed.ok) return parsed;
     const { decisions } = parsed.value;
-    const stray = decisions.some((d) => d.endsOn !== undefined && d.decision !== "end");
     const problem =
       listProblem(
         "decisions",
         decisions.map((d) => d.id),
-      ) ?? (stray ? "endsOn is only allowed with the end decision" : null);
+      ) ?? decisions.map(fieldProblem).find(Boolean);
     return problem ? { ok: false, error: problem } : parsed;
   },
   reads: ({ decisions }) => decisions.map((d) => ref(d.id)),

@@ -103,3 +103,65 @@ describe("schedule routes", () => {
     expect((await f.send("POST", `/changes/${gone.body.changeId}/undo`)).status).toBe(409);
   });
 });
+
+describe("dismissing a proposed edit", () => {
+  const PAST = { ...POWER, anchor: "2025-01-05" };
+  const range = "/schedule?from=2030-01-01&to=2030-01-31";
+
+  it("drops it from the list, and one undo brings it back", async () => {
+    const f = await scheduleFixture();
+    await f.history("2025-01-02");
+    const { ids } = await f.add(PAST);
+    const offered = [{ entryId: ids[0], reason: "ended", endsOn: "2025-01-05" }];
+    expect((await f.send("GET", range)).body.edits).toEqual(offered);
+    const { body } = await f.send("POST", "/schedule/decide", {
+      decisions: [{ id: ids[0], decision: "dismiss-edit", reason: "ended", value: "2025-01-05" }],
+    });
+    expect((await f.send("GET", range)).body.edits).toEqual([]);
+    expect(await f.stored()).toMatchObject([{ state: "confirmed", endsOn: null }]);
+    expect((await f.send("POST", `/changes/${body.changeId}/undo`)).status).toBe(200);
+    expect((await f.send("GET", range)).body.edits).toEqual(offered);
+  });
+
+  it.each([
+    {},
+    { reason: "ended" },
+    { value: "2025-01-05" },
+    { reason: "gone", value: "2025-01-05" },
+    { reason: "ended", value: -1 },
+    { reason: "amount", value: "2025-01-05" },
+    { reason: "payee", value: "###" },
+    { reason: "payee", value: null },
+  ])("answers 400 to %j and writes nothing", async (fields) => {
+    const f = await scheduleFixture();
+    const { ids } = await f.add(PAST);
+    const decisions = [{ id: ids[0], decision: "dismiss-edit", ...fields }];
+    expect((await f.send("POST", "/schedule/decide", { decisions })).status).toBe(400);
+    expect(await f.stored()).toMatchObject([{ dismissedEdits: [] }]);
+    expect(await f.batches()).toHaveLength(1);
+  });
+
+  it("answers 404 for an unknown entry", async () => {
+    const f = await scheduleFixture();
+    const decisions = [{ id: "nope", decision: "dismiss-edit", reason: "amount", value: -1 }];
+    expect((await f.send("POST", "/schedule/decide", { decisions })).status).toBe(404);
+    expect(await f.batches()).toHaveLength(0);
+  });
+
+  it("survives sync refreshing the suggestion it sits on", async () => {
+    const f = await scheduleFixture();
+    await f.suggest();
+    const [found] = await f.stored();
+    const dismissed = { id: found?.id, decision: "dismiss-edit", reason: "amount", value: -1 };
+    await f.send("POST", "/schedule/decide", { decisions: [dismissed] });
+    await f.db.batch([f.db.prepare("UPDATE schedule_entries SET amount_cents = -1")]);
+    await f.suggest();
+    expect(await f.stored()).toMatchObject([
+      {
+        state: "suggested",
+        amountCents: -1_500,
+        dismissedEdits: [{ reason: "amount", value: -1 }],
+      },
+    ]);
+  });
+});

@@ -48,7 +48,12 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
  * An entry gone quiet while another name pays its amount, on its date, from its account. A name
  * another listed entry answers to is taken, and a name that keeps paying beats a one-off.
  */
-export const renameFinder = (rows: Transaction[], today: IsoDate, entries: ScheduleEntry[]) => {
+export const renameFinder = (
+  rows: Transaction[],
+  today: IsoDate,
+  entries: ScheduleEntry[],
+  refused: (entry: ScheduleEntry, name: string) => boolean = () => false,
+) => {
   const rowsNamed = byName(rows, namesOf);
   const listedAs = byName(
     entries.filter((e) => e.state !== "suggested"),
@@ -69,6 +74,7 @@ export const renameFinder = (rows: Transaction[], today: IsoDate, entries: Sched
         (entry.categoryId === null || t.categoryId === entry.categoryId) &&
         within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
         onItsDate(entry, t) &&
+        !refused(entry, t.merchant) &&
         !listedAs(namesOf(t)).some((other) => other.id !== entry.id),
     );
     const paidAs = new Map<string, number>();
@@ -82,6 +88,13 @@ export const renameFinder = (rows: Transaction[], today: IsoDate, entries: Sched
       .at(-1);
   };
 };
+
+const turnedDown = (entry: ScheduleEntry, edit: ProposedEdit): boolean =>
+  entry.dismissedEdits.some(({ reason, value }) => {
+    if (edit.reason === "payee") return reason === "payee" && value === normalizePayee(edit.payee);
+    const offered = edit.reason === "amount" ? edit.amountCents : edit.endsOn;
+    return reason === edit.reason && value === offered;
+  });
 
 /** Changes offered to confirmed entries. Nothing is applied here. */
 export const editsFrom = (
@@ -100,14 +113,17 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = renameFinder(rows, today, entries);
+  const renamed = renameFinder(rows, today, entries, (entry, payee) =>
+    turnedDown(entry, { entryId: entry.id, reason: "payee", payee }),
+  );
   return entries
     .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
     .flatMap((entry): ProposedEdit[] => {
       const named = renamed(entry);
       if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
       const own = dues.get(entry.id) ?? [];
-      const change = priceChange(entry, own, dateOf, today) ?? ended(entry, own);
+      const changes = [priceChange(entry, own, dateOf, today), ended(entry, own)];
+      const change = changes.find((edit) => edit !== null && !turnedDown(entry, edit));
       return change ? [change] : [];
     });
 };
