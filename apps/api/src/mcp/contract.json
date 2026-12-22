@@ -7115,6 +7115,301 @@
       }
     },
     {
+      "name": "get_schedule",
+      "title": "Bills, paychecks and subscriptions",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["paycheck", "bill", "subscription"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["suggested", "confirmed", "dismissed"]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only entries with a due date from this day."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only entries with a due date up to this day."
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["currency", "entries", "edits", "before_next_paycheck"],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "name",
+                "payees",
+                "category_id",
+                "account_id",
+                "amount_cents",
+                "amount_varies",
+                "cadence",
+                "anchor",
+                "ends_on",
+                "state",
+                "strength",
+                "next_due",
+                "status",
+                "yearly_cents",
+                "suggested"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["paycheck", "bill", "subscription"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "payees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "category_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "account_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "amount_cents": {
+                  "type": "integer"
+                },
+                "amount_varies": {
+                  "type": "boolean"
+                },
+                "cadence": {},
+                "anchor": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["suggested", "confirmed", "dismissed"]
+                },
+                "strength": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["strong", "weak"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next_due": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["paid", "part-paid", "due", "late"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "yearly_cents": {
+                  "type": "integer"
+                },
+                "suggested": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entry_id", "reason"],
+              "properties": {
+                "entry_id": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": ["amount", "ended", "payee"]
+                },
+                "amount_cents": {
+                  "type": "integer"
+                },
+                "since": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "payee": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "before_next_paycheck": {
+            "type": "object",
+            "required": ["paycheck", "unpaid", "total_cents"],
+            "properties": {
+              "paycheck": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "entry_id",
+                      "name",
+                      "due_on",
+                      "expected_cents",
+                      "paid_cents",
+                      "status",
+                      "suggested"
+                    ],
+                    "properties": {
+                      "entry_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "due_on": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "expected_cents": {
+                        "type": "integer"
+                      },
+                      "paid_cents": {
+                        "type": "integer"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["paid", "part-paid", "due", "late"]
+                      },
+                      "suggested": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unpaid": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "entry_id",
+                    "name",
+                    "due_on",
+                    "expected_cents",
+                    "paid_cents",
+                    "status",
+                    "suggested"
+                  ],
+                  "properties": {
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "due_on": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "expected_cents": {
+                      "type": "integer"
+                    },
+                    "paid_cents": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["paid", "part-paid", "due", "late"]
+                    },
+                    "suggested": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "total_cents": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "get_investments",
       "title": "Investments",
       "scope": "ledger:read",
@@ -10489,6 +10784,458 @@
           },
           "is_bill": {
             "type": "boolean"
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "A run from start_run"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "save_schedule_entry",
+      "title": "Save schedule entries",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entries"],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["paycheck", "bill", "subscription"]
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "payees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "maxItems": 20
+                },
+                "category_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "account_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "amount_cents": {
+                  "type": "integer",
+                  "minimum": -1000000000000,
+                  "maximum": 1000000000000
+                },
+                "amount_varies": {
+                  "type": "boolean"
+                },
+                "cadence": {
+                  "description": "{ every: \"week\", interval: 1|2|4 }, { every: \"month\", interval: 1|2|3|6|12, day: 1-31|\"last\" } or { every: \"half-month\", days: [day, day] }"
+                },
+                "anchor": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "maxItems": 100
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "A run from start_run"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "decide_schedule_entry",
+      "title": "Decide schedule entries",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decisions"],
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "decision"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": ["confirm", "dismiss", "end"]
+                },
+                "ends_on": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Only with end. Defaults to today"
+                }
+              }
+            },
+            "maxItems": 100
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "A run from start_run"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete_schedule_entry",
+      "title": "Delete schedule entries",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ids"],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 100
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

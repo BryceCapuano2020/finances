@@ -12,6 +12,7 @@ import { getRecurring } from "./recurring.ts";
 import { getReference } from "./reference.ts";
 import { getReviewQueue } from "./review.ts";
 import { getRun } from "./run.ts";
+import { getSchedule } from "./schedule.ts";
 import { getSpending } from "./spending.ts";
 import { searchTransactions } from "./transactions.ts";
 
@@ -25,6 +26,7 @@ export const READ_TOOLS: readonly ReadToolDef<never, unknown>[] = [
   getCashFlow,
   getNetWorth,
   getRecurring,
+  getSchedule,
   getInvestments,
   getPlan,
   getReviewQueue,
