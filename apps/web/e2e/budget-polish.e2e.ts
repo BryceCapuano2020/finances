@@ -100,7 +100,6 @@ test("Tab commits a plan cell and opens the next one with its text selected", as
   const rent = page.getByLabel("Plan for Rent");
   await rent.fill("123");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Edit plan for Rent" })).toContainText("123");
   const next = page.locator("input.plan-input");
   await expect(next).toHaveCount(1);
   await expect(next).toBeFocused();
@@ -113,6 +112,8 @@ test("Tab commits a plan cell and opens the next one with its text selected", as
   expect(selection[1]).toBe(selection[2]);
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByLabel("Plan for Rent")).toBeFocused();
+  // Rent is paid, so its cell shows the charge. The reopened input holds the saved plan.
+  await expect(page.getByLabel("Plan for Rent")).toHaveValue("123");
 });
 
 test("Tab with an invalid plan value keeps the input open", async ({ page }) => {

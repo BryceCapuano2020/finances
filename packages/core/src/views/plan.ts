@@ -422,7 +422,7 @@ const planBuilder = (
       .map((c) => c.id);
     const offSpent = sum(offIds.map((id) => spent.get(id) ?? 0));
     if (offSpent !== 0) {
-      const row = exactRow(TURNED_OFF_ROW, "Turned off", 0, 0, offSpent, whole, undefined, true);
+      const row = exactRow(TURNED_OFF_ROW, "Off budget", 0, 0, offSpent, whole, undefined, true);
       if (whole) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
       put("unplanned", row);
     }

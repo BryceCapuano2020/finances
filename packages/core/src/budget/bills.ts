@@ -23,13 +23,14 @@ export const billState = (row: BillRow, today: IsoDate): BillState =>
   row.paidCents !== null ? "paid" : row.dueDate < today ? "late" : "upcoming";
 
 /**
- * A monthly bill is paid by any charge in its category that month, for the month's real total.
- * A fee alone does not pay it.
+ * A monthly bill is paid by any charge in its category that month, for the sum of the month's
+ * charges. A fee alone does not pay it.
  */
 const paidByCategory = (inMonth: Transaction[], categoryId: string, planCents: number) => {
-  const own = inMonth.filter((t) => t.categoryId === categoryId);
-  const cents = spentCents(own);
-  return cents > 0 && withoutFees(own, planCents).length > 0 ? { cents, rows: own } : null;
+  const charges = inMonth.filter((t) => t.categoryId === categoryId && t.amountCents < 0);
+  return withoutFees(charges, planCents).length > 0
+    ? { cents: spentCents(charges), rows: charges }
+    : null;
 };
 
 export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {

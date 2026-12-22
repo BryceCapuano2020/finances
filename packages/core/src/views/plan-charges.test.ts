@@ -47,6 +47,15 @@ describe("a charge in a monthly bill's category pays the bill", () => {
     expect(planView(twice, month, { today }).top.spentCents).toBe(34000);
   });
 
+  it("shows the charges paid, while the category's spent nets a refund", () => {
+    const refunded = {
+      ...snapshot,
+      transactions: [...snapshot.transactions, spend("back", "2026-12-11", -3000, "power")],
+    };
+    expect(billRows(refunded, month, today)[0]?.paidCents).toBe(4000);
+    expect(rowOf(planView(refunded, month, { today }), "power")?.spentCents).toBe(1000);
+  });
+
   it("leaves an excluded charge out", () => {
     const excluded = {
       ...snapshot,

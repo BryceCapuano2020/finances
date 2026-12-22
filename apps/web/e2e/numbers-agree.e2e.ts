@@ -212,9 +212,7 @@ test.describe("numbers agree", () => {
     await expect(page.getByLabel("Plan for Streaming")).toHaveValue("20");
   });
 
-  test("7: a payment far over the plan leaves the bill unpaid and counts as spending", async ({
-    page,
-  }) => {
+  test("7: a payment far over the plan pays the bill and shows what was paid", async ({ page }) => {
     await live(page, "/budget", (s) => ({
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
@@ -223,8 +221,8 @@ test.describe("numbers agree", () => {
       ),
     }));
     const gym = planRow(page, "Bills", "Gym");
-    await expect(gym.locator(".bill-paid")).toHaveCount(0);
-    await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$130");
+    await expect(gym.locator(".bill-paid")).toHaveCount(1);
+    await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$450");
   });
 
   test("8: each row shows its own rounded amount and the day total is their sum", async ({

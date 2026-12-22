@@ -25,9 +25,6 @@ for (const width of [1440, 390]) {
       await cells.first().click();
       await page.getByLabel(`Plan for ${first}`).fill("123");
       await page.keyboard.press("Tab");
-      await expect(
-        page.getByRole("button", { name: `Edit plan for ${first}`, exact: true }),
-      ).toContainText("123");
       await expect(page.locator("input.plan-input")).toHaveCount(1);
       const next = page.locator("input.plan-input");
       await expect(next).toBeFocused();
@@ -38,6 +35,9 @@ for (const width of [1440, 390]) {
       ]);
       expect(sel[0]).toBe(0);
       expect(sel[1]).toBe(sel[2]);
+      // A paid bill's cell shows the charge, so read the saved plan from the reopened input.
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByLabel(`Plan for ${first}`)).toHaveValue("123");
     });
 
     test("Shift+Tab commits and opens the previous plan input", async ({ page }) => {
@@ -49,11 +49,10 @@ for (const width of [1440, 390]) {
       await cells.nth(1).click();
       await page.getByLabel(`Plan for ${labels[1]}`).fill("77");
       await page.keyboard.press("Shift+Tab");
-      await expect(
-        page.getByRole("button", { name: `Edit plan for ${labels[1]}`, exact: true }),
-      ).toContainText("77");
       await expect(page.getByLabel(`Plan for ${labels[0]}`)).toBeFocused();
       await expect(page.locator("input.plan-input")).toHaveCount(1);
+      await page.keyboard.press("Tab");
+      await expect(page.getByLabel(`Plan for ${labels[1]}`)).toHaveValue("77");
     });
 
     test("an invalid value plus Tab keeps the input open with its error", async ({ page }) => {
