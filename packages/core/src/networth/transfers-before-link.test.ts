@@ -256,3 +256,25 @@ describe("net worth change for money moved around the switch day", () => {
         expect(change({ ...home, balances })).toBe(0);
       });
 });
+
+describe("net worth change with an unmatched copy that closed before the switch day", () => {
+  const LAST_SWITCH = "2030-11-10";
+
+  for (const direction of ["to savings", "from savings"] as const)
+    for (const backfill of [true, false])
+      for (const range of ["ALL", "3M"] as const)
+        it(`is 0 ${direction} when that copy saw the money arrive (backfill ${backfill}, ${range})`, () => {
+          const home = household(direction, { backfill, range, linked: SWITCH });
+          const [was, is] = direction === "to savings" ? [0, 300_000] : [300_000, 0];
+          const old = account("monarch:old savings", is, { closedOn: SWITCH });
+          const other = account("monarch:brk", 0, { closedOn: LAST_SWITCH, replacedById: "brk" });
+          const balances = [
+            ...home.balances,
+            ...daily(old.id, START, addDays(SWITCH, -1), (d) => (d < SENT ? was : is)),
+            ...daily(other.id, START, addDays(LAST_SWITCH, -1), () => 0),
+            ...daily("brk", LAST_SWITCH, TODAY, () => 0),
+          ];
+          const accounts = [...home.accounts, old, other, account("brk", 0)];
+          expect(change({ ...home, accounts, balances })).toBe(0);
+        });
+});

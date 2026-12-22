@@ -77,7 +77,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   };
   const copies = accounts.filter((a) => a.source === "monarch");
   const listed = copies.every(
-    (a) => !isImportedTotalId(a.id) && (a.closedOn !== switched || replaced.has(a.id)),
+    (a) => !isImportedTotalId(a.id) && (replaced.has(a.id) || !recorded.has(a.id)),
   );
   const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
   const balanceRows = (id: string): Reading[] =>
