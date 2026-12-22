@@ -38,6 +38,16 @@ export interface PaceChart {
 
 const FLOOR_ROOM = 1.12;
 
+/** Once a line runs a whole tick below $0, one step covers both sides of $0. */
+const reachBelow = (axis: PaceAxis, bottom: number): PaceAxis => {
+  if (-bottom < (axis.ticks[1] ?? 0)) return axis;
+  const step = niceTicks(axis.topCents - bottom, TICK_COUNT)[1] ?? axis.topCents;
+  const first = Math.ceil(bottom / step);
+  const last = Math.ceil(axis.topCents / step);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step || 0);
+  return { ticks, topCents: last * step };
+};
+
 export const paceChart = ({
   current,
   reference,
@@ -51,10 +61,10 @@ export const paceChart = ({
   axis: PaceAxis;
   planCents: number | null;
 }): PaceChart => {
-  const top = axis.topCents;
   const length = Math.max(reference.length, current.length, 2);
   const values = [...current, ...reference, ...(projected ?? [])];
   const bottom = Math.min(0, Math.min(...values) * FLOOR_ROOM);
+  const { ticks, topCents: top } = reachBelow(axis, bottom);
   const at = (i: number, cents: number): ChartPoint => ({
     x: i / (length - 1),
     y: (top - cents) / (top - bottom),
@@ -63,7 +73,7 @@ export const paceChart = ({
   const first = current.length - 1;
   const y = (cents: number): number => at(0, cents).y;
   return {
-    ticks: axis.ticks.map((cents) => ({ cents, y: y(cents) })),
+    ticks: ticks.map((cents) => ({ cents, y: y(cents) })),
     planY: planCents === null ? null : y(planCents),
     line,
     referenceLine: reference.map((c, i) => at(i, c)),
