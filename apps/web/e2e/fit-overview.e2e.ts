@@ -19,7 +19,7 @@ const box = (page: Page, selector: string, text?: string): Promise<Box> =>
 test.describe("overview fit at 1024", () => {
   test.use({ viewport: { width: 1024, height: 900 } });
   test("Next period does not overlap the Day button (#525)", async ({ page }) => {
-    await openNetInDemo(page, "/spending?p=month:2030-12-01");
+    await openNetInDemo(page, "/spending?p=month:2026-12-01");
     const next = await box(page, '[aria-label="Next period"]');
     const day = await box(page, ".period-kinds button", "Day");
     expect(overlaps(next, day), JSON.stringify({ next, day })).toBe(false);
@@ -29,7 +29,7 @@ test.describe("overview fit at 1024", () => {
 test.describe("overview fit at 1280", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test("week title stays between the arrows (#526)", async ({ page }) => {
-    await openDemo(page, "/spending?p=week:2030-12-30");
+    await openDemo(page, "/spending?p=week:2026-12-28");
     const { textRight, nextLeft, prevRight, textLeft } = await page.evaluate(() => {
       const h1 = document.querySelector(".period-stepper h1")!;
       const range = document.createRange();

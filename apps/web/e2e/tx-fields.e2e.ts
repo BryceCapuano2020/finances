@@ -56,7 +56,7 @@ test("a cleared or future date keeps the old date", async ({ page }) => {
   await date.press("Enter");
   await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
   await drawer.getByRole("button", { name: /^Date/ }).click();
-  await drawer.getByLabel("Date").fill("2031-06-01");
+  await drawer.getByLabel("Date").fill("2027-06-01");
   await drawer.getByLabel("Date").press("Enter");
   await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
   expect(sent.filter((s) => JSON.stringify(s.body).includes("date"))).toEqual([]);
@@ -111,10 +111,10 @@ test("date and hide from reports save from the panel", async ({ page }) => {
   await expect(shown).toHaveText(/\w{3}, \w{3} \d{1,2}, \d{4}/);
   await shown.click();
   const date = drawer.getByLabel("Date");
-  await date.fill("2030-11-02");
+  await date.fill("2026-11-02");
   await date.press("Enter");
-  await expect.poll(() => sent.at(-1)?.body).toEqual({ date: "2030-11-02" });
-  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText("Sat, Nov 2, 2030");
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ date: "2026-11-02" });
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText("Mon, Nov 2, 2026");
   const hide = drawer.getByRole("button", { name: "Hide from reports" });
   await hide.click();
   await expect(hide).toHaveAttribute("aria-pressed", "true");

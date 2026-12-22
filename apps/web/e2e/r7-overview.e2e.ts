@@ -7,7 +7,7 @@ const chip = (page: Page) => hero(page).locator(".compare-chip");
 
 test.describe("breakdown follows the period", () => {
   test("a week lists only that week", async ({ page }) => {
-    await openDemo(page, "/spending?p=week:2030-12-08");
+    await openDemo(page, "/spending?p=week:2026-12-08");
     const total = await page.locator(".breakdown .total").innerText();
     await openDemo(page, "/spending");
     const month = await page.locator(".breakdown .total").innerText();
@@ -15,7 +15,7 @@ test.describe("breakdown follows the period", () => {
     await expect(hero(page).locator(".hero-number")).not.toHaveText(month);
   });
   test("a year lists the whole year", async ({ page }) => {
-    await openDemo(page, "/spending?p=year:2030-01-01");
+    await openDemo(page, "/spending?p=year:2026-01-01");
     const total = Number((await page.locator(".breakdown .total").innerText()).replace(/\D/g, ""));
     expect(total).toBeGreaterThan(5000);
   });
@@ -23,7 +23,7 @@ test.describe("breakdown follows the period", () => {
 
 test.describe("chart states", () => {
   test("upcoming month shows bills left only, no empty chip, no today rule", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2031-01-01");
+    await openDemo(page, "/spending?p=month:2027-01-01");
     await expect(chip(page)).toHaveCount(0);
     await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
       "Bills left",
@@ -40,16 +40,16 @@ test.describe("chart states", () => {
     await expect(hero(page)).not.toContainText("Flex left");
   });
   test("past month shows no left, days or Net worth tiles", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-10-01");
+    await openDemo(page, "/spending?p=month:2026-10-01");
     await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText(["To review"]);
     await expect(chip(page)).toBeVisible();
   });
   test("an empty week has x ticks", async ({ page }) => {
-    await openDemo(page, "/spending?p=week:2031-01-27");
+    await openDemo(page, "/spending?p=week:2027-01-27");
     expect(await hero(page).locator(".spend-xtick").count()).toBeGreaterThan(2);
   });
   test("week and year x ticks are evenly spaced", async ({ page }) => {
-    for (const p of ["week:2030-12-09", "year:2030-01-01"]) {
+    for (const p of ["week:2026-12-09", "year:2026-01-01"]) {
       await openDemo(page, `/spending?p=${p}`);
       const xs = await hero(page)
         .locator(".spend-xtick")
@@ -59,11 +59,11 @@ test.describe("chart states", () => {
     }
   });
   test("a reference with zero spend is still history", async ({ page }) => {
-    await openDemo(page, "/spending?p=day:2030-12-12&cmp=previous");
+    await openDemo(page, "/spending?p=day:2026-12-12&cmp=previous");
     await expect(hero(page)).not.toContainText("Not enough history");
   });
   test("upcoming period tooltip reads the average ahead", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-12-01");
+    await openDemo(page, "/spending?p=month:2026-12-01");
     const box = (await plot(page).boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
     const tip = page.getByTestId("spend-tip");
@@ -72,7 +72,7 @@ test.describe("chart states", () => {
     await expect(tip).not.toContainText("Spent");
   });
   test("year with only the running year has no usual", async ({ page }) => {
-    await openDemo(page, "/spending?p=year:2031-01-01");
+    await openDemo(page, "/spending?p=year:2027-01-01");
     await expect(hero(page).locator(".spend-end", { hasText: "Avg year" })).toHaveCount(0);
   });
 });
@@ -120,7 +120,7 @@ test.describe("chip tone and glyph", () => {
   test("the title stays put when Upcoming appears", async ({ page }) => {
     await openDemo(page, "/spending");
     const now = (await page.locator(".dash-bar h1").boundingBox())!;
-    await openDemo(page, "/spending?p=month:2031-01-01");
+    await openDemo(page, "/spending?p=month:2027-01-01");
     const later = (await page.locator(".dash-bar h1").boundingBox())!;
     expect(Math.abs(now.x + now.width / 2 - (later.x + later.width / 2))).toBeLessThan(2);
   });
@@ -128,7 +128,7 @@ test.describe("chip tone and glyph", () => {
 
 test.describe("first month of history", () => {
   test("days before data are not drawn", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2029-12-01");
+    await openDemo(page, "/spending?p=month:2025-12-01");
     const x = await hero(page)
       .locator(".spend-line")
       .evaluate((el) => (el as SVGPathElement).getPointAtLength(0).x);
@@ -138,7 +138,7 @@ test.describe("first month of history", () => {
 
 test.describe("overview round 7 follow-ups", () => {
   test("an upcoming month with no plan shows the bills due, not $0", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2031-01-01");
+    await openDemo(page, "/spending?p=month:2027-01-01");
     const left = await hero(page)
       .locator(".hero-stats .hero-fig", { hasText: "Bills left" })
       .locator(".value")
@@ -163,7 +163,7 @@ test.describe("overview round 7 follow-ups", () => {
     expect(blocked).toBe(true);
   });
   test("a year has no month calendar or day list and shows its total once", async ({ page }) => {
-    await openDemo(page, "/spending?p=year:2030-01-01");
+    await openDemo(page, "/spending?p=year:2026-01-01");
     await expect(page.locator(".hero-number")).toBeVisible();
     await expect(page.locator(".calendar")).toHaveCount(0);
     await expect(page.locator(".day-list")).toHaveCount(0);

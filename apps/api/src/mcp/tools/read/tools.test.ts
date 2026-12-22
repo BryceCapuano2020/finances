@@ -12,10 +12,10 @@ import { validateOutput } from "./testing.ts";
 
 const REQUIRED: Record<string, unknown> = {
   find_duplicates: { account: demoSnapshot().accounts[0]?.id },
-  get_spending: { month: "2030-12" },
-  get_cash_flow: { from_month: "2030-11", to_month: "2030-12" },
-  get_net_worth: { from: "2029-12-01", to: DEMO_TODAY },
-  get_investments: { from: "2030-06-01", to: DEMO_TODAY },
+  get_spending: { month: "2026-12" },
+  get_cash_flow: { from_month: "2026-11", to_month: "2026-12" },
+  get_net_worth: { from: "2025-12-01", to: DEMO_TODAY },
+  get_investments: { from: "2026-06-01", to: DEMO_TODAY },
 };
 const input = (name: string) => REQUIRED[name] ?? {};
 
@@ -94,7 +94,7 @@ describe("the read tools", () => {
   it("return series_bands next to series, one row each, summing to net worth", async () => {
     const tool = READ_TOOLS.find((t) => t.name === "get_net_worth");
     const result = await call(tool as (typeof READ_TOOLS)[number], {
-      from: "2030-06-01",
+      from: "2026-06-01",
       to: DEMO_TODAY,
       interval: "day",
     });
@@ -230,7 +230,7 @@ describe("large results", () => {
         notes: "x".repeat(1_500),
         reviewed: false,
         pending: false,
-        date: "2030-12-01",
+        date: "2026-12-01",
       }),
     );
     const ctx = readContext({

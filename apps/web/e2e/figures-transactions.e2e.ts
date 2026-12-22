@@ -18,7 +18,7 @@ import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
 
-const MONTH = "2030-12";
+const MONTH = "2026-12";
 const snapshot = demoSnapshot();
 
 const spentValue = (page: Page) => page.locator('.hero-fig:has-text("Spent in") .value');
@@ -45,7 +45,7 @@ const breakdownAmount = async (page: Page, demo: string, name: string) => {
   return row.locator(":scope > .amount");
 };
 
-test("check 8: Spent in Dec 2030 for Groceries equals core and the Breakdown row", async ({
+test("check 8: Spent in Dec 2026 for Groceries equals core and the Breakdown row", async ({
   page,
 }) => {
   await openDemo(page, `/spending/transactions?cat=groceries&counted=${MONTH}`);
@@ -216,7 +216,7 @@ test("847: a person payment that does not count looks different, so a day adds u
   page,
 }) => {
   await openDemo(page, "/spending/transactions");
-  const section = page.locator('main .card section[aria-label="2030-12-09"]');
+  const section = page.locator('main .card section[aria-label="2026-12-09"]');
   const dana = section.locator('[data-tx-id="t-dana"]');
   await expect(dana).toHaveAttribute("data-counted", "none");
   await expect(dana.locator(".num.r")).toHaveClass(/muted/);
@@ -224,10 +224,10 @@ test("847: a person payment that does not count looks different, so a day adds u
   const ids = await counted.evaluateAll((els) => els.map((el) => el.getAttribute("data-tx-id")));
   const day = dayTotals(
     snapshot,
-    snapshot.transactions.filter((t) => t.date === "2030-12-09"),
+    snapshot.transactions.filter((t) => t.date === "2026-12-09"),
   );
   const sum = ids.reduce((total, id) => total - (day.rows.get(id ?? "") ?? 0), 0);
-  expect(sum).toBe(day.totals.get("2030-12-09"));
+  expect(sum).toBe(day.totals.get("2026-12-09"));
   await expect(section.locator(".day-head .num")).toHaveText(formatNet(sum));
 });
 

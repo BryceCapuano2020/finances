@@ -229,6 +229,7 @@ test("a long refund title stays on one line at 1440 and wraps at most once at 10
   await openNetInDemo(page, "/review");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
+  await find(page, async (p) => (await title(p).innerText()).includes("Trailhead"));
   await expect(title(page)).toContainText("Trailhead");
   expect((await title(page).boundingBox())?.height ?? 99).toBeLessThan(30);
   const tall = (await card(page).boundingBox())?.height ?? 0;

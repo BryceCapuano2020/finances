@@ -17,8 +17,8 @@ it("matches text, direction and date, newest first", async () => {
   const { data } = await call(searchTransactions, {
     text: "Corner Market",
     direction: "out",
-    from: "2030-12-01",
-    to: "2030-12-31",
+    from: "2026-12-01",
+    to: "2026-12-31",
   });
   expect(rows(data).length).toBeGreaterThan(0);
   for (const r of rows(data)) {
@@ -65,7 +65,7 @@ it("matches every account id behind a merged account entry", async () => {
     ...(base.transactions[0] as Transaction),
     id,
     accountId,
-    date: "2030-12-02",
+    date: "2026-12-02",
   });
   const snapshot = {
     ...base,

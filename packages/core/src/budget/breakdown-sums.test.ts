@@ -26,8 +26,8 @@ describe("breakdownView rows add up to the total over the demo snapshot", () => 
     });
   }
 
-  it("year 2030 adds up", () => {
-    const year = periodOf("year", "2030-06-01");
+  it("year 2026 adds up", () => {
+    const year = periodOf("year", "2026-06-01");
     const view = breakdownView(demo, year.start, year.end);
     expect(sumCents(view.slices.map((s) => s.cents))).toBe(view.totalCents);
   });

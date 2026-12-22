@@ -8,16 +8,16 @@ type Point = { date: string; net_worth_cents: number };
 const series = (data: Record<string, unknown>) => data.series as Point[];
 
 it("ends the series on the net worth the app shows", async () => {
-  const { data } = await call(getNetWorth, { from: "2029-12-01", to: DEMO_TODAY });
+  const { data } = await call(getNetWorth, { from: "2025-12-01", to: DEMO_TODAY });
   const core = headlineFigures({ ...demoSnapshot(), asOf: DEMO_TODAY }, DEMO_TODAY);
   expect(series(data).at(-1)).toEqual({ date: DEMO_TODAY, net_worth_cents: core.netWorthCents });
   expect(validateOutput(getNetWorth, data)).toBeNull();
 });
 
 it("keeps one point a month by default and every point for day", async () => {
-  const month = await call(getNetWorth, { from: "2029-12-01", to: DEMO_TODAY });
+  const month = await call(getNetWorth, { from: "2025-12-01", to: DEMO_TODAY });
   expect(series(month.data)).toHaveLength(13);
-  const day = await call(getNetWorth, { from: "2030-01-01", to: DEMO_TODAY, interval: "day" });
+  const day = await call(getNetWorth, { from: "2026-01-01", to: DEMO_TODAY, interval: "day" });
   expect(series(day.data)).toHaveLength(13);
 });
 
@@ -45,15 +45,15 @@ it("refuses day points over more than a year", async () => {
 });
 
 it("pages the series", async () => {
-  const first = await call(getNetWorth, { from: "2029-12-01", to: DEMO_TODAY, limit: 5 });
+  const first = await call(getNetWorth, { from: "2025-12-01", to: DEMO_TODAY, limit: 5 });
   expect(series(first.data)).toHaveLength(5);
   const second = await call(getNetWorth, {
-    from: "2029-12-01",
+    from: "2025-12-01",
     to: DEMO_TODAY,
     limit: 5,
     cursor: first.data.next_cursor,
   });
-  expect(series(second.data)[0]?.date).toBe("2030-05-01");
+  expect(series(second.data)[0]?.date).toBe("2026-05-01");
 });
 
 it("defaults to the year ending today", async () => {

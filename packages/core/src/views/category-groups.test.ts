@@ -3,10 +3,13 @@ import { ledger, spend } from "../budget/fixtures.ts";
 import { breakdownView } from "../budget/hero.ts";
 import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { account, category, tx } from "../insights/testkit.ts";
+import { periodOf } from "../period/period.ts";
 import { cashFlowViews } from "./cash-flow.ts";
 import { categoryGroupsView } from "./category-groups.ts";
 import { shownCents, sumCents } from "./rounding.ts";
 
+const DEMO_MONTH_FROM = periodOf("month", DEMO_TODAY).start;
+const DEMO_MONTH_TO = periodOf("month", DEMO_TODAY).end;
 const MONTH_FROM = "2026-12-01";
 const MONTH_TO = "2026-12-31";
 
@@ -112,11 +115,11 @@ describe("categoryGroupsView matches Breakdown and Cash flow", () => {
 
   it("gives the income heading the Cash flow Paychecks figure on the demo data", () => {
     const demo = demoSnapshot();
-    const flow = cashFlowViews(demo, "2030-12-01", "2030-12-31", DEMO_TODAY).soFar;
+    const flow = cashFlowViews(demo, DEMO_MONTH_FROM, DEMO_MONTH_TO, DEMO_TODAY).soFar;
     const paychecks = flow.nodes.find((n) => n.kind === "income" && n.label === "Paychecks");
     const groups = categoryGroupsView(
       demo,
-      demo.transactions.filter((t) => t.date >= "2030-12-01" && t.date <= "2030-12-31"),
+      demo.transactions.filter((t) => t.date >= DEMO_MONTH_FROM && t.date <= DEMO_MONTH_TO),
     );
     const income = groups.find((g) => g.name === "Paychecks");
     expect(paychecks).toBeDefined();
@@ -128,9 +131,11 @@ describe("categoryGroupsView matches Breakdown and Cash flow", () => {
 describe("categoryGroupsView on the demo data", () => {
   it("adds each heading to its Breakdown slice for the month", () => {
     const demo = demoSnapshot();
-    const month = demo.transactions.filter((t) => t.date >= "2030-12-01" && t.date <= "2030-12-31");
+    const month = demo.transactions.filter(
+      (t) => t.date >= DEMO_MONTH_FROM && t.date <= DEMO_MONTH_TO,
+    );
     const groups = categoryGroupsView(demo, month);
-    const b = breakdownView(demo, "2030-12-01", "2030-12-31");
+    const b = breakdownView(demo, DEMO_MONTH_FROM, DEMO_MONTH_TO);
     const slices = [...b.slices, ...b.slices.flatMap((s) => s.inside ?? [])];
     for (const s of slices.filter((x) => x.categoryId))
       expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
@@ -139,9 +144,11 @@ describe("categoryGroupsView on the demo data", () => {
 
 describe("categoryGroupsView over a week and a year", () => {
   const demo = demoSnapshot();
+  const week = periodOf("week", DEMO_TODAY);
+  const year = periodOf("year", DEMO_TODAY);
   const ranges = [
-    ["week", "2030-12-09", "2030-12-15"],
-    ["year", "2030-01-01", "2030-12-31"],
+    ["week", week.start, week.end],
+    ["year", year.start, year.end],
   ] as const;
   it.each(ranges)("matches the Breakdown slices for a %s", (_name, from, to) => {
     const groups = categoryGroupsView(

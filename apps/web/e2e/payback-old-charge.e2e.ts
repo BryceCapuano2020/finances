@@ -9,7 +9,7 @@ const serve = () => {
   snapshot.transactions.push({
     ...base,
     id: "t-old",
-    date: "2030-01-05",
+    date: "2026-01-05",
     amountCents: -12_000,
     merchant: "Old Gear Shop",
   });

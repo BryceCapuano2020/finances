@@ -13,7 +13,7 @@ test("Plan month arrows replace the content so bars start at their final width",
   await openDemo(page, "/budget");
   await mark(page);
   await page.getByRole("button", { name: "Previous period" }).click();
-  await expect(page.getByRole("heading", { name: /November 2030/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /November 2026/ })).toBeVisible();
   await expect(swap(page)).not.toHaveAttribute("data-mark", "old");
   await mark(page);
   await page.getByRole("button", { name: "Against plan", exact: true }).click();

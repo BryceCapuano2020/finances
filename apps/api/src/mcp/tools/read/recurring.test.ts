@@ -23,7 +23,7 @@ it("lists the live streams the app lists, without dismissed ones", async () => {
     merchant: "Maple Property Mgmt",
     amount_cents: -200_000,
     yearly_cents: yearlyCents({ cadence: "monthly", amountCents: -200_000 }),
-    next_date: "2031-01-01",
+    next_date: "2027-01-01",
   });
   expect(validateOutput(getRecurring, data)).toBeNull();
 });

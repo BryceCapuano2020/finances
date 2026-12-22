@@ -58,7 +58,7 @@ for (const width of [1440, 375]) {
       await expect(figure).toHaveText(hero ?? "");
       await expect(year(page).locator(".hero-fig .label").first()).toHaveText("Flexible spent");
       const december = await year(page).locator(".year-bar").last().getAttribute("aria-label");
-      expect(december).toMatch(/^Dec 2030 \$[1-9]/);
+      expect(december).toMatch(/^Dec 2026 \$[1-9]/);
     });
 
     test("twelve month bars fit the width and a click opens that month", async ({ page }) => {
@@ -77,8 +77,8 @@ for (const width of [1440, 375]) {
         return;
       }
       await bars(page).nth(10).click();
-      await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
-      await expect(page).toHaveURL(/p=month:2030-11-01/);
+      await expect(page.locator(".dash-bar h1")).toHaveText("November 2026");
+      await expect(page).toHaveURL(/p=month:2026-11-01/);
       await expect(bars(page).nth(10)).toHaveAttribute("aria-pressed", "true");
     });
 
@@ -87,9 +87,9 @@ for (const width of [1440, 375]) {
       const prev = page.getByRole("button", { name: "Previous period" });
       await prev.focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
+      await expect(page.locator(".dash-bar h1")).toHaveText("November 2026");
       await page.getByRole("button", { name: "Year", exact: true }).click();
-      await expect(page.locator(".dash-bar h1")).toHaveText("2030");
+      await expect(page.locator(".dash-bar h1")).toHaveText("2026");
       expect(await top(page, ".period-controls")).toBeLessThan(await top(page, ".hero-top"));
     });
   });
@@ -103,7 +103,7 @@ test.describe("year tooltip", () => {
     const bar = bars(page).nth(2);
     await bar.scrollIntoViewIfNeeded();
     await bar.hover();
-    await expect(tip(page)).toContainText("Mar 2030");
+    await expect(tip(page)).toContainText("Mar 2026");
     await page.mouse.wheel(0, -200);
     await expect(tip(page)).toHaveCount(0);
   });
@@ -120,7 +120,7 @@ test.describe("year tooltip", () => {
   test("shows on keyboard focus", async ({ page }) => {
     await openDemo(page, "/spending");
     await bars(page).nth(4).focus();
-    await expect(tip(page)).toContainText("May 2030");
+    await expect(tip(page)).toContainText("May 2026");
     await bars(page).nth(4).blur();
     await expect(tip(page)).toHaveCount(0);
   });
@@ -135,9 +135,9 @@ test.describe("year comparison against the prior year", () => {
   test("is hidden when data starts partway through the prior year", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Year", exact: true }).click();
-    await expect(page.locator(".dash-bar h1")).toHaveText("2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("2026");
     await expect(year(page)).toBeVisible();
     await expect(year(page).locator("table.year-changes")).toHaveCount(0);
-    await expect(year(page).getByText("vs 2029")).toHaveCount(0);
+    await expect(year(page).getByText("vs 2025")).toHaveCount(0);
   });
 });

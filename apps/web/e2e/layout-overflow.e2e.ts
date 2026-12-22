@@ -1,9 +1,10 @@
+import { DEMO_TODAY } from "@finances/core";
 import { expect, test } from "@playwright/test";
 import { openDemo, openNetInDemo } from "./helpers.ts";
 
 test("period controls do not overlap at 1024px", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
-  await openNetInDemo(page, "/spending?p=month:2030-12-01");
+  await openNetInDemo(page, `/spending?p=month:${DEMO_TODAY.slice(0, 7)}-01`);
   const boxes = await page.evaluate(() => {
     const box = (el: Element) => el.getBoundingClientRect();
     const day = [...document.querySelectorAll("button")].find(

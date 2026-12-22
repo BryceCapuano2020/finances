@@ -33,7 +33,7 @@ it("lists open accounts grouped as the Accounts screen does", async () => {
 
 it("shows closed accounts only when asked", async () => {
   const { data } = await call(listAccounts, { include_hidden: true });
-  expect(rows(data).some((r) => r.closed_on === "2030-01-01")).toBe(true);
+  expect(rows(data).some((r) => r.closed_on === "2026-01-01")).toBe(true);
   for (const r of rows(data)) expect(r.closed).toBe(r.closed_on !== undefined);
   const open = await call(listAccounts, {});
   expect(rows(open.data).every((r) => r.closed === false)).toBe(true);

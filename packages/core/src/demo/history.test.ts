@@ -35,7 +35,7 @@ describe("demoNetWorth", () => {
   ])("keeps its series with backfill $backfill", ({ backfill, first, assets }) => {
     const series = demoNetWorth(backfill);
     expect(series).toHaveLength(1096);
-    expect(series[0]).toEqual({ date: "2027-12-11", ...first });
+    expect(series[0]).toEqual({ date: "2023-12-11", ...first });
     expect(series.at(-1)).toEqual({
       date: DEMO_TODAY,
       cashCents: 6_184_500,
@@ -56,20 +56,20 @@ describe("demoAccountHistory", () => {
     [
       365,
       2920,
-      { accountId: "checking", date: "2029-12-10", balanceCents: -134_393 },
+      { accountId: "checking", date: "2025-12-10", balanceCents: -134_393 },
       3_660_122_389,
     ],
     [
       1095,
       8760,
-      { accountId: "checking", date: "2027-12-11", balanceCents: -3_259_712 },
+      { accountId: "checking", date: "2023-12-11", balanceCents: -3_259_712 },
       -3_697_125_482,
     ],
   ])("keeps %i days", (days, length, first, sum) => {
     const rows = demoAccountHistory(from(days), DEMO_TODAY);
     expect(rows).toHaveLength(length);
     expect(rows[0]).toEqual(first);
-    expect(rows.at(-1)).toEqual({ accountId: "auto", date: "2030-12-09", balanceCents: -620_000 });
+    expect(rows.at(-1)).toEqual({ accountId: "auto", date: "2026-12-09", balanceCents: -620_000 });
     expect(total(rows.map((r) => r.balanceCents))).toBe(sum);
   });
 });
@@ -78,8 +78,8 @@ describe("demoInvestments", () => {
   const point = (date: string, valueCents: number) => ({ date, valueCents });
 
   it.each([
-    [365, 366, point("2029-12-10", 9_707_370), 11_960_000, 3_935_280_642, 3_964_270_461],
-    [1095, 1096, point("2027-12-11", 8_066_960), 11_960_000, 10_985_264_033, 10_989_571_646],
+    [365, 366, point("2025-12-10", 9_707_370), 11_960_000, 3_935_280_642, 3_964_270_461],
+    [1095, 1096, point("2023-12-11", 8_066_960), 11_960_000, 10_985_264_033, 10_989_571_646],
   ])("keeps %i days", (days, length, first, last, sum, benchmarkSum) => {
     const { series, benchmark } = demoInvestments(from(days), DEMO_TODAY);
     expect(series).toHaveLength(length);
@@ -104,7 +104,7 @@ describe("demoInvestments", () => {
 
   it("leaves out hidden accounts", () => {
     const { series, benchmark } = demoInvestments(from(365), DEMO_TODAY, null, ["brokerage"]);
-    expect(series[0]).toEqual(point("2029-12-10", 4_723_821));
+    expect(series[0]).toEqual(point("2025-12-10", 4_723_821));
     expect(series.at(-1)).toEqual(point(DEMO_TODAY, 5_820_000));
     expect(total(series.map((p) => p.valueCents))).toBe(1_914_994_414);
     expect(total(benchmark?.series.map((p) => p.valueCents) ?? [])).toBe(1_929_101_610);

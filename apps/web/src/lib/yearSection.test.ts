@@ -4,10 +4,10 @@ import { changeRows, yearBars } from "./yearSection.ts";
 
 describe("yearBars", () => {
   it("labels each month with the core value", () => {
-    const bars = yearBars(yearView(demoSnapshot(), 2030, DEMO_TODAY).months);
+    const bars = yearBars(yearView(demoSnapshot(), 2026, DEMO_TODAY).months);
     expect(bars).toHaveLength(12);
-    expect(bars[0]).toMatchObject({ key: "2030-01", long: "Jan", short: "J" });
-    expect(bars[0]?.label).toMatch(/^Jan 2030 \$[\d,]+$/);
+    expect(bars[0]).toMatchObject({ key: "2026-01", long: "Jan", short: "J" });
+    expect(bars[0]?.label).toMatch(/^Jan 2026 \$[\d,]+$/);
   });
   it("shows a month that has not started as $0", () => {
     const bars = yearBars([{ month: "2031-02", cents: 0 }]);

@@ -81,10 +81,10 @@ test.describe("r7 transactions list", () => {
   test("a month drill-in keeps its scope through filter changes and can be removed", async ({
     page,
   }) => {
-    await openDemo(page, `${route}?cat=shopping&counted=2030-12`);
+    await openDemo(page, `${route}?cat=shopping&counted=2026-12`);
     await page.getByRole("searchbox", { name: "Search" }).fill("gear");
-    await expect(page).toHaveURL(/counted=2030-12/);
-    await page.getByRole("button", { name: /Dec 2030/ }).click();
+    await expect(page).toHaveURL(/counted=2026-12/);
+    await page.getByRole("button", { name: /Dec 2026/ }).click();
     await expect(page).not.toHaveURL(/counted=/);
   });
 
@@ -122,16 +122,16 @@ test.describe("r7 transactions list", () => {
     await openDemo(page, route);
     await page.getByRole("button", { name: "More filters" }).click();
     const from = page.getByLabel("From", { exact: true });
-    await from.fill("2030-02-30");
+    await from.fill("2026-02-30");
     await from.blur();
     await expect(from).toHaveAttribute("aria-invalid", "true");
-    await from.fill("2030-12-02");
+    await from.fill("2026-12-02");
     await from.press("Enter");
-    await expect(page).toHaveURL(/from=2030-12-02/);
+    await expect(page).toHaveURL(/from=2026-12-02/);
     await from.focus();
-    await from.fill("2030-11-01");
+    await from.fill("2026-11-01");
     await from.press("Escape");
-    await expect(page).toHaveURL(/from=2030-12-02/);
+    await expect(page).toHaveURL(/from=2026-12-02/);
     await from.focus();
     await from.fill("");
     await from.press("Enter");
@@ -283,7 +283,7 @@ test.describe("r7 transactions list", () => {
   });
 
   test("a pending charge with a posted twin is listed once", async ({ page }) => {
-    await openDemo(page, `${route}?from=2030-12-02&to=2030-12-02&q=lantern`);
+    await openDemo(page, `${route}?from=2026-12-02&to=2026-12-02&q=lantern`);
     await expect(page.locator(".tx-block")).toHaveCount(1);
   });
 

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const JAN = "/budget?p=month:2031-01-01";
+const JAN = "/budget?p=month:2027-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const view = (page: Page, name: "Against plan" | "Against avg month") =>
   page.getByRole("button", { name, exact: true }).click();

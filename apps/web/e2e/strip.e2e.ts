@@ -24,7 +24,7 @@ for (const width of [1440, 375]) {
       await expect(controls(page).getByRole("button", { name: "Month", exact: true })).toHaveCount(
         0,
       );
-      await expect(heading(page)).toHaveText("December 2030");
+      await expect(heading(page)).toHaveText("December 2026");
       for (const route of ["/spending", "/spending/transactions", "/wealth", "/review"]) {
         await openDemo(page, route);
         await expect(strip(page)).toHaveCount(0);
@@ -41,16 +41,16 @@ for (const width of [1440, 375]) {
     test("the controls and a year bar set the period", async ({ page }) => {
       await openDemo(page, "/spending");
       await controls(page).getByRole("button", { name: "Day", exact: true }).click();
-      await expect(page).toHaveURL(/p=day:2030-12-10/);
-      await expect(heading(page)).toHaveText("Tue, Dec 10, 2030");
+      await expect(page).toHaveURL(/p=day:2026-12-10/);
+      await expect(heading(page)).toHaveText("Thu, Dec 10, 2026");
       await controls(page).getByRole("button", { name: "Week", exact: true }).click();
-      await expect(heading(page)).toHaveText("Dec 9 to Dec 15, 2030");
+      await expect(heading(page)).toHaveText("Dec 7 to Dec 13, 2026");
       await goNov(page);
-      await expect(page).toHaveURL(/p=month:2030-11-01/);
-      await expect(heading(page)).toHaveText("November 2030");
+      await expect(page).toHaveURL(/p=month:2026-11-01/);
+      await expect(heading(page)).toHaveText("November 2026");
       await page.goBack();
       await expect(heading(page)).toHaveText(
-        width > 640 ? "Dec 9 to Dec 15, 2030" : "December 2030",
+        width > 640 ? "Dec 7 to Dec 13, 2026" : "December 2026",
       );
     });
 
@@ -59,23 +59,23 @@ for (const width of [1440, 375]) {
       await goNov(page);
       const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
       await nav.getByRole("link", { name: /^Budget/ }).click();
-      await expect(page).toHaveURL(/#\/budget\?p=month:2030-11-01/);
+      await expect(page).toHaveURL(/#\/budget\?p=month:2026-11-01/);
       await nav.getByRole("link", { name: /^Spending/ }).click();
-      await expect(heading(page)).toHaveText("November 2030");
+      await expect(heading(page)).toHaveText("November 2026");
     });
 
     test("the control changes the kind and keeps today in view", async ({ page }) => {
       await openDemo(page, "/spending");
       await controls(page).getByRole("button", { name: "Day", exact: true }).click();
-      await expect(heading(page)).toHaveText("Tue, Dec 10, 2030");
+      await expect(heading(page)).toHaveText("Thu, Dec 10, 2026");
       await controls(page).getByRole("button", { name: "Week", exact: true }).click();
-      await expect(heading(page)).toHaveText("Dec 9 to Dec 15, 2030");
+      await expect(heading(page)).toHaveText("Dec 7 to Dec 13, 2026");
       await controls(page).getByRole("button", { name: "Year", exact: true }).click();
-      await expect(page).toHaveURL(/p=year:2030-01-01/);
-      await expect(heading(page)).toHaveText("2030");
+      await expect(page).toHaveURL(/p=year:2026-01-01/);
+      await expect(heading(page)).toHaveText("2026");
       await controls(page).getByRole("button", { name: "Previous period" }).click();
-      await expect(heading(page)).toHaveText("2029");
-      await expect(page.locator('section[aria-label="Year"] h2')).toHaveText("2029");
+      await expect(heading(page)).toHaveText("2025");
+      await expect(page.locator('section[aria-label="Year"] h2')).toHaveText("2025");
     });
 
     test("the hero counts the selected period", async ({ page }) => {
@@ -89,15 +89,15 @@ for (const width of [1440, 375]) {
     test("the controls pick the budget month in Plan", async ({ page }) => {
       await openDemo(page, "/budget");
       await controls(page).getByRole("button", { name: "Previous period" }).click();
-      await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "November 2026" })).toBeVisible();
       await controls(page).getByRole("button", { name: "Next period" }).click();
-      await expect(page.getByRole("heading", { name: "December 2030" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible();
     });
   });
 }
 
 test.describe("bad params never blank the app", () => {
-  const BAD = ["m=2030-13", "p=month:2030-13-01", "p=garbage", "p=day:9999-99-99&cmp=zzz&view=zzz"];
+  const BAD = ["m=2026-13", "p=month:2026-13-01", "p=garbage", "p=day:9999-99-99&cmp=zzz&view=zzz"];
   for (const route of ["/spending", "/budget"]) {
     for (const query of BAD) {
       test(`${route}?${query}`, async ({ page }) => {
@@ -130,6 +130,6 @@ test.describe("error boundary", () => {
     await expect(frame.getByRole("link", { name: "Reload" })).toHaveCount(0);
     await goTo(page, "/spending");
     await expect(frame).toHaveCount(0);
-    await expect(heading(page)).toHaveText("December 2030");
+    await expect(heading(page)).toHaveText("December 2026");
   });
 });

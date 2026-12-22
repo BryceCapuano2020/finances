@@ -223,7 +223,7 @@ describe("a merchant rename changes only what is shown", () => {
 describe("recurring off leaves bill forecasts", () => {
   it("does not infer the bill again from its charges", () => {
     const demo = demoSnapshot();
-    const due = (s: typeof demo) => dueBills(s, DEMO_TODAY, "2030-12-31").map((b) => b.categoryId);
+    const due = (s: typeof demo) => dueBills(s, DEMO_TODAY, "2026-12-31").map((b) => b.categoryId);
     expect(due(demo)).toContain("streaming");
     const off = {
       ...demo,

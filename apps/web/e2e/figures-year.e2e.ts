@@ -28,15 +28,15 @@ for (const width of [1440, 390]) {
     test("Flexible spent, Avg month and month bars equal core yearView", async ({ page }) => {
       const view = yearView(
         demoSnapshot(),
-        2030,
+        2026,
         DEMO_TODAY,
         addDays(DEMO_TODAY, -365),
-        "2030-12",
+        "2026-12",
         { whole: true },
       );
       expect(formatNet(view.totalCents)).toBe("$11,920");
       expect(formatNet(view.avgCents)).toBe("$1,053");
-      await openDemo(page, "/spending?p=month:2030-12-01");
+      await openDemo(page, "/spending?p=month:2026-12-01");
       await expect(figure(page, "Flexible spent")).toHaveText(formatNet(view.totalCents));
       await expect(figure(page, "Avg month")).toHaveText(formatNet(view.avgCents));
       const labels = await year(page)
@@ -47,7 +47,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-const TODAY = "2031-01-12";
+const TODAY = "2027-01-12";
 const base = demoSnapshot();
 const spend = (categoryId: string, date: string, cents: number): Transaction => ({
   id: `year-${categoryId}-${date}`,
@@ -64,15 +64,15 @@ const spend = (categoryId: string, date: string, cents: number): Transaction => 
 const twoYears: Snapshot = {
   ...base,
   transactions: [
-    spend("groceries", "2030-01-05", 45_000),
-    spend("groceries", "2031-01-05", 60_000),
-    spend("restaurants", "2030-01-06", 30_000),
-    spend("restaurants", "2031-01-06", 30_020),
-    spend("shopping", "2030-01-07", 32_000),
-    spend("shopping", "2031-01-07", 20_000),
-    spend("transit", "2030-01-08", 1_000),
-    spend("transit", "2031-01-08", 4_000),
-    spend("pets", "2031-01-09", 5_000),
+    spend("groceries", "2026-01-05", 45_000),
+    spend("groceries", "2027-01-05", 60_000),
+    spend("restaurants", "2026-01-06", 30_000),
+    spend("restaurants", "2027-01-06", 30_020),
+    spend("shopping", "2026-01-07", 32_000),
+    spend("shopping", "2027-01-07", 20_000),
+    spend("transit", "2026-01-08", 1_000),
+    spend("transit", "2027-01-08", 4_000),
+    spend("pets", "2027-01-09", 5_000),
   ],
 };
 
@@ -93,7 +93,7 @@ for (const width of [1440, 390]) {
     test.use({ viewport: { width, height: 900 } });
 
     test("rows, values and chips equal core yearView changes", async ({ page }) => {
-      const { changes } = yearView(twoYears, 2031, TODAY, historyStart(TODAY), "2031-01");
+      const { changes } = yearView(twoYears, 2027, TODAY, historyStart(TODAY), "2027-01");
       expect(changes.map((c) => c.name)).toEqual([
         "Groceries",
         "Shopping",
@@ -102,7 +102,7 @@ for (const width of [1440, 390]) {
       ]);
       await openTwoYears(page);
       const table = year(page).locator("table.year-changes");
-      await expect(table.locator("thead")).toContainText("vs 2030");
+      await expect(table.locator("thead")).toContainText("vs 2026");
       const rows = table.locator("tbody tr");
       await expect(rows).toHaveCount(changes.length);
       for (const [i, c] of changes.entries()) {
@@ -118,7 +118,7 @@ for (const width of [1440, 390]) {
     });
 
     test("a change under 50 cents shows no row", async ({ page }) => {
-      const { changes } = yearView(twoYears, 2031, TODAY, historyStart(TODAY), "2031-01");
+      const { changes } = yearView(twoYears, 2027, TODAY, historyStart(TODAY), "2027-01");
       expect(changes.some((c) => c.name === "Restaurants")).toBe(false);
       await openTwoYears(page);
       const table = year(page).locator("table.year-changes");

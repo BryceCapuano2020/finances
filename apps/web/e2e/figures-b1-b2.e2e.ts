@@ -6,7 +6,7 @@ test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 test("a net money in month reads +$ in the Transactions header, in the money in tone", async ({
   page,
 }) => {
-  await openNetInDemo(page, "/spending/transactions?cat=shopping&counted=2030-12");
+  await openNetInDemo(page, "/spending/transactions?cat=shopping&counted=2026-12");
   const value = page.locator('.hero-fig:has-text("Spent in") .value');
   await expect(value).toHaveText(/^\+\$/);
   await expect(value).toHaveClass(/pos/);
@@ -15,7 +15,7 @@ test("a net money in month reads +$ in the Transactions header, in the money in 
 test("a spending month in the Transactions header has no sign and no money in tone", async ({
   page,
 }) => {
-  await openDemo(page, "/spending/transactions?cat=groceries&counted=2030-12");
+  await openDemo(page, "/spending/transactions?cat=groceries&counted=2026-12");
   const value = page.locator('.hero-fig:has-text("Spent in") .value');
   await expect(value).toHaveText(/^\$/);
   await expect(value).not.toHaveClass(/pos/);

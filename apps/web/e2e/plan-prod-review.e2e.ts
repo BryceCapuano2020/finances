@@ -36,7 +36,7 @@ test("Non-monthly compares nothing against a zero average", async ({ page }) => 
 });
 
 test("Non-monthly rows with no spend, plan or average sit under unused", async ({ page }) => {
-  await openDemo(page, "/budget?p=month:2031-01-01");
+  await openDemo(page, "/budget?p=month:2027-01-01");
   const yearly = group(page, "Non-monthly");
   for (const row of await yearly.locator("tbody tr").all()) {
     const text = await row.innerText();

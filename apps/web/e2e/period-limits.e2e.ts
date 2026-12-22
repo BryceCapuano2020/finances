@@ -30,14 +30,14 @@ for (const width of [1440, 375]) {
       await open(page, "/spending");
       await expect(hero(page).getByText("Upcoming")).toHaveCount(0);
       await next(page).click();
-      await expect(page.locator(".dash-bar h1")).toHaveText("January 2031");
+      await expect(page.locator(".dash-bar h1")).toHaveText("January 2027");
       await expect(hero(page).getByText("Upcoming")).toBeVisible();
       await expect(next(page)).toBeDisabled();
     });
 
     test("a link past the range clamps to next month", async ({ page }) => {
       await open(page, "/spending?p=month:2035-05-01");
-      await expect(page.locator(".dash-bar h1")).toHaveText("January 2031");
+      await expect(page.locator(".dash-bar h1")).toHaveText("January 2027");
       await expect(next(page)).toBeDisabled();
     });
 

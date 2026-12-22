@@ -18,7 +18,7 @@ import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-const JAN = "2031-01";
+const JAN = "2027-01";
 const NOW = monthOf(DEMO_TODAY);
 const snapshot = demoSnapshot();
 const nameOf = new Map(snapshot.categories.map((c) => [c.id, c.name]));

@@ -111,7 +111,7 @@ describe("Flexible tile chip", () => {
 describe("Flexible tile chip on demo data", () => {
   it("equals the row changes and stays near the tile figures for every month", () => {
     const demo = demoSnapshot();
-    for (const m of ["2030-12", "2030-11", "2030-10", "2030-09"] as const) {
+    for (const m of ["2026-12", "2026-11", "2026-10", "2026-09"] as const) {
       const v = planView(demo, m, { averages: true, today: DEMO_TODAY });
       const tile = v.flexibleTile;
       const rows = v.sections.find((s) => s.key === "flexible")?.rows ?? [];
@@ -127,7 +127,7 @@ describe("Flexible tile chip on demo data", () => {
 describe("Budget Spent rows match the Breakdown", () => {
   it("shows each category's Spent as the Breakdown does, for every demo month", () => {
     const demo = demoSnapshot();
-    for (const m of ["2030-12", "2030-11", "2030-10", "2030-09"] as const) {
+    for (const m of ["2026-12", "2026-11", "2026-10", "2026-09"] as const) {
       const v = planView(demo, m, { averages: true, today: DEMO_TODAY });
       const slices = breakdownView(demo, `${m}-01`, monthEnd(m)).slices;
       for (const row of v.sections.find((s) => s.key === "flexible")?.rows ?? []) {

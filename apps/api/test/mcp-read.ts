@@ -55,12 +55,12 @@ const addDemoParts = (snapshot: Snapshot): DemoParts => ({
   balances: snapshot.accounts
     .filter((a) => a.type === "investment")
     .flatMap((a): DatedBalance[] => [
-      { accountId: a.id, date: "2030-06-01", balanceCents: Math.round(a.balanceCents * 0.9) },
+      { accountId: a.id, date: "2026-06-01", balanceCents: Math.round(a.balanceCents * 0.9) },
       { accountId: a.id, date: DEMO_TODAY, balanceCents: a.balanceCents },
     ]),
-  flows: [{ accountId: "brokerage", date: "2030-08-01", amountCents: 50_000 }],
+  flows: [{ accountId: "brokerage", date: "2026-08-01", amountCents: 50_000 }],
   prices: [
-    { symbol: "SPY", date: "2030-05-30", closeCents: 50_000 },
+    { symbol: "SPY", date: "2026-05-30", closeCents: 50_000 },
     { symbol: "SPY", date: DEMO_TODAY, closeCents: 55_000 },
   ],
   insights: [
@@ -88,7 +88,7 @@ const netWorthPoints = (accounts: Account[]): NetWorthBandPoint[] => {
   return Array.from({ length: 13 }, (_, i) => {
     const back = (12 - i) * 100_000 + (i === 12 ? 100 : 0);
     return {
-      date: i === 12 ? DEMO_TODAY : `${addMonths("2029-12", i)}-01`,
+      date: i === 12 ? DEMO_TODAY : `${addMonths("2025-12", i)}-01`,
       cashCents: cash - back,
       investmentsCents: investments,
       otherCents: other,
@@ -102,8 +102,8 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
   const all = { ...addDemoParts(demoSnapshot()), ...parts };
   const sync: SyncResult = {
     source: "plaid",
-    startedAt: "2030-12-10T07:55:00Z",
-    finishedAt: "2030-12-10T08:00:00Z",
+    startedAt: "2026-12-10T07:55:00Z",
+    finishedAt: "2026-12-10T08:00:00Z",
     ok: true,
     counts: {},
   };
