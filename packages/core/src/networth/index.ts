@@ -190,5 +190,6 @@ export const netWorthSeries = (
   const isCarried = (id: string, date: IsoDate) => Boolean(carried.get(id)?.(date));
   const switched = switchDate(input.accounts, input.balances);
   const { accounts, transactions, transfers = [] } = input;
-  return ownMoves(points, accounts, transfers, transactions, isCarried, switched);
+  const recorded = groupByAccount(input.balances);
+  return ownMoves(points, accounts, transfers, transactions, recorded, isCarried, switched);
 };

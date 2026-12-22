@@ -23,7 +23,10 @@ const moveArb = fc.record({
   from: fc.nat(3),
   to: fc.nat(3),
   cents: fc.integer({ min: 1, max: 50_000 }),
-  sent: fc.integer({ min: 0, max: LAST }),
+  sent: fc.oneof(
+    fc.integer({ min: 0, max: LAST }),
+    fc.integer({ min: SWITCH - 3, max: SWITCH + 3 }),
+  ),
   travel: fc.integer({ min: 0, max: 3 }),
   spent: fc.tuple(chargeArb, chargeArb),
 });
@@ -33,6 +36,8 @@ const shapeArb = fc.constantFrom(
   "matched copies" as const,
   "unmatched copies" as const,
 );
+
+const strayArb = fc.record({ of: fc.nat(3), closes: fc.integer({ min: 1, max: SWITCH }) });
 
 const linked = (id: string, balanceCents: number, type: Account["type"]): Account => ({
   id,
@@ -54,7 +59,9 @@ describe("own money moves across a switch from imported history", () => {
         fc.array(accountArb, { minLength: 2, maxLength: 4 }),
         fc.array(moveArb, { maxLength: 6 }),
         fc.boolean(),
-        (shape, rows, moves, backfill) => {
+        fc.boolean(),
+        fc.array(strayArb, { maxLength: 2 }),
+        (shape, rows, moves, backfill, copiesReadSwitchDay, strays) => {
           const switched = shape === "linked only" ? 0 : SWITCH;
           const household = rows.map((r, i) => ({
             ...r,
@@ -65,7 +72,8 @@ describe("own money moves across a switch from imported history", () => {
             const [from, to] = [household[m.from], household[m.to]];
             if (!from || !to || from === to) return [];
             const later = from.join > switched || to.join > switched;
-            const earliest = later ? switched + 1 : Math.min(switched, 1);
+            const afterSwitch = later && shape !== "matched copies";
+            const earliest = afterSwitch ? switched + 1 : Math.min(switched, 1);
             const sent = Math.max(m.sent, earliest);
             const arrived = Math.min(LAST, sent + m.travel);
             const inTransit = sent <= switched && arrived >= switched && sent < arrived;
@@ -102,7 +110,7 @@ describe("own money moves across a switch from imported history", () => {
               closedOn: day(switched),
             });
             history.push(
-              ...days(0, switched).map((n) => ({
+              ...days(0, copiesReadSwitchDay ? switched + 1 : switched).map((n) => ({
                 accountId: id,
                 date: day(n),
                 balanceCents: cents(n),
@@ -121,6 +129,25 @@ describe("own money moves across a switch from imported history", () => {
                 a.type,
                 (n) => held(a.id, a.opening, n),
               );
+          const unmatched = shape === "linked only" ? [] : strays;
+          unmatched.forEach(({ of, closes }, n) => {
+            const a = household[of % household.length];
+            if (!a) return;
+            const id = `monarch:stray${n}`;
+            const cents = (at: number) => held(a.id, a.opening, at);
+            imported.push({
+              ...linked(id, cents(closes - 1), a.type),
+              source: "monarch",
+              closedOn: day(closes),
+            });
+            history.push(
+              ...days(0, closes).map((at) => ({
+                accountId: id,
+                date: day(at),
+                balanceCents: cents(at),
+              })),
+            );
+          });
           const accounts = [
             ...imported,
             ...household.map((a) => linked(a.id, held(a.id, a.opening, LAST), a.type)),
@@ -154,6 +181,22 @@ describe("own money moves across a switch from imported history", () => {
             { backfill, liveEnd: true, perAccount: true },
           );
           const view = netWorthView(points, accounts, TODAY, "ALL", { whole: false });
+          if (unmatched.length > 0) {
+            const settled = day(switched);
+            const asMain = points.map((p) => ({
+              ...p,
+              ...(p.transfers
+                ? {
+                    transfers: p.transfers.filter(
+                      (t) => t.out.date > settled || t.into.date > settled,
+                    ),
+                  }
+                : {}),
+            }));
+            const main = netWorthView(asMain, accounts, TODAY, "ALL", { whole: false });
+            expect(view.changeCents).toBe(main.changeCents);
+            return;
+          }
           const counts = (c: (typeof charges)[number]) => {
             const at = household.find((a) => a.id === c.accountId);
             if (!at || c.date <= day(0)) return false;

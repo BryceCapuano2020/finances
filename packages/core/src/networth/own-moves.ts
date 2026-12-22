@@ -1,5 +1,7 @@
+import { isImportedTotalId } from "../accounts/imported.ts";
 import type {
   Account,
+  DatedBalance,
   IsoDate,
   NetWorthPoint,
   OwnTransfer,
@@ -49,6 +51,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   accounts: Account[],
   transfers: OwnTransfer[],
   transactions: Transaction[],
+  recorded: ReadonlyMap<string, DatedBalance[]>,
   carried: (id: string, date: IsoDate) => boolean,
   switched: IsoDate,
 ): P[] => {
@@ -72,10 +75,42 @@ export const ownMoves = <P extends NetWorthPoint>(
     const day = shownOn(own, rowsOf(leg.accountId), leg.date, last.date, since !== "");
     return { accountId: holder, date: leg.date, cents: leg.cents, shown: day, since };
   };
+  const copies = accounts.filter((a) => a.source === "monarch");
+  const listed = copies.every(
+    (a) => !isImportedTotalId(a.id) && (replaced.has(a.id) || !recorded.has(a.id)),
+  );
+  const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
+  const balanceRows = (id: string): Reading[] =>
+    (recorded.get(id) ?? []).map((b) => ({ date: b.date, cents: b.balanceCents }));
+  const countedRows = new Map(
+    copies.map((a) => [a.id, balanceRows(a.id).filter((r) => !a.closedOn || r.date < a.closedOn)]),
+  );
+  const inHistory = (leg: TransferLeg): boolean =>
+    chainOf(leg).some((id) => {
+      const own = countedRows.get(id) ?? [];
+      const i = own.findIndex((r) => r.date >= leg.date);
+      const [prior, at] = [own[i - 1], own[i]];
+      if (!prior || !at) return false;
+      const last = i === own.length - 1 && at.date === leg.date;
+      return !(last && readEarly(rowsOf(leg.accountId), prior, at, undefined));
+    });
+  const unseen = (leg: TransferLeg): boolean => {
+    const chain = chainOf(leg);
+    if (chain.some((id) => countedRows.has(id))) return false;
+    const [first, next] = chain.flatMap(balanceRows).sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (!first || first.date > leg.date) return true;
+    return first.date === leg.date && !readEarly(rowsOf(leg.accountId), undefined, first, next);
+  };
+  const unlisted = (leg: ShownLeg): ShownLeg => ({ ...leg, shown: "", since: switched });
   const moves = transfers.flatMap((t): ShownTransfer[] => {
-    if (t.out.date <= switched && t.into.date <= switched) return [];
+    const settled = t.out.date <= switched && t.into.date <= switched;
+    const toNew = listed && inHistory(t.out) && unseen(t.into);
+    const fromNew = listed && inHistory(t.into) && unseen(t.out);
+    if (settled && !toNew && !fromNew) return [];
     const [out, into] = [shown(t.out), shown(t.into)];
-    return out && into ? [{ out, into }] : [];
+    if (!out || !into) return [];
+    if (!settled) return [{ out, into }];
+    return [toNew ? { out, into: unlisted(into) } : { out: unlisted(out), into }];
   });
   const removed = accounts
     .filter((a) => a.disconnected && !replaced.has(a.id))
