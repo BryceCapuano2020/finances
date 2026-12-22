@@ -904,7 +904,8 @@ button.chip[aria-pressed="true"] {
     grid-row: 1;
     grid-column: 4;
   }
-  .plan-bill > :nth-child(2) {
+  .plan-row > :nth-child(2):empty,
+  .plan-row:has([colspan]) > :empty {
     display: none;
   }
 }
