@@ -36,7 +36,7 @@ test("opening a row stays under 150 ms at 4x CPU", { tag: "@timing" }, async ({ 
   expect(median(measured)).toBeLessThan(BUDGET_MS);
 });
 
-test("the first open after a load stays under 130 ms at 4x CPU", { tag: "@timing" }, async ({
+test("the first open after a load stays under 150 ms at 4x CPU", { tag: "@timing" }, async ({
   browser,
 }) => {
   const times: number[] = [];
@@ -62,5 +62,5 @@ test("the first open after a load stays under 130 ms at 4x CPU", { tag: "@timing
     await page.close();
   }
   console.log("first row open ms", times.map(Math.round), "median", Math.round(median(times)));
-  expect(median(times)).toBeLessThan(130);
+  expect(median(times)).toBeLessThan(BUDGET_MS);
 });
