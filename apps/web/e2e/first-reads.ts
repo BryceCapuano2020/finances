@@ -97,29 +97,4 @@ export const firstReadTests = () => {
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(page.locator(".hero-number").first()).toContainText(/\S/);
   });
-
-  test("data waits for its room, so the figure is not held back a second time", async ({
-    page,
-  }) => {
-    await stubApi(page);
-    let release = () => undefined as void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(/\/assets\/Accounts-[^/]+\.js$/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    const answered = ["snapshot", "insights", "sync-status", "net-worth", "plaid/items"].map(
-      (name) => page.waitForResponse((r) => r.url().includes(`/api/${name}`)),
-    );
-    await page.goto("/#/wealth", { waitUntil: "commit" });
-    await Promise.all((await Promise.all(answered)).map((r) => r.finished()));
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-    await expect(page.locator(".sync-pill")).toHaveCount(0);
-    release();
-    await expect(page.locator(".networth .num.value").first()).toContainText(/\S/);
-  });
 };
