@@ -145,6 +145,7 @@ const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
     if (done.value.status === "running")
       return ok({
         changeId: null,
+        transient: true,
         preview: [],
         summary: "A sync is already running. Yours joined it. Check list_connections later",
       });

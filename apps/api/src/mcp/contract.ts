@@ -191,6 +191,8 @@ export interface Applied {
   changeId: string | null;
   summary?: string;
   preview?: ChangeRow[];
+  /** A stand-in reply while another call does the work. Never stored under the key. */
+  transient?: boolean;
 }
 
 export interface WriteToolDef<I, Ops> extends ToolBase {
