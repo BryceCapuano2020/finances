@@ -18,6 +18,13 @@ const deleteRule = async (page: Page, id: string) => {
   await editorDelete(page).click();
 };
 
+// The Duplicates section loads after the heading and pushes the banks down when it lands, so wait
+// for it before measuring or aiming at a bank row.
+const openBanks = async (page: Page) => {
+  await openDemo(page, "/settings/connections");
+  await expect(page.getByRole("region", { name: "Duplicates" })).toBeVisible();
+};
+
 const clickTwiceInPlace = async (page: Page, target: ReturnType<Page["locator"]>, gap: number) => {
   await target.scrollIntoViewIfNeeded();
   const box = await target.boundingBox();
@@ -40,9 +47,10 @@ for (const size of [
     test("two quick clicks on the same Remove spot delete one bank and Undo restores it", async ({
       page,
     }) => {
-      await openDemo(page, "/settings/connections");
+      await openBanks(page);
       await expect(banks(page)).toHaveCount(2);
       await clickTwiceInPlace(page, removeIn(page, 0), 60);
+      await expect(banks(page)).toHaveCount(1);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(banks(page)).toHaveCount(2);
     });
@@ -50,7 +58,7 @@ for (const size of [
     test("removing two banks in a row shares one toast and Undo restores both", async ({
       page,
     }) => {
-      await openDemo(page, "/settings/connections");
+      await openBanks(page);
       await removeIn(page, 0).click();
       await removeIn(page, 0).click();
       await expect(page.locator(".toast")).toHaveCount(1);
@@ -62,7 +70,7 @@ for (const size of [
     });
 
     test("a removed bank keeps its space while the pointer stays on the list", async ({ page }) => {
-      await openDemo(page, "/settings/connections");
+      await openBanks(page);
       const top = (row: ReturnType<typeof banks>) =>
         row.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
       const before = await top(banks(page).nth(1));
@@ -74,7 +82,7 @@ for (const size of [
     });
 
     test("focus stays on a Remove button after a removal", async ({ page }) => {
-      await openDemo(page, "/settings/connections");
+      await openBanks(page);
       await removeIn(page, 0).focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("main").locator(":focus")).toHaveAccessibleName("Remove");
@@ -88,6 +96,8 @@ for (const size of [
         await r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       });
       await expect(banks(page)).toHaveCount(2);
+      // Stop the fake clock, so only fastForward spends the toast's time however slow the clicks are.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
       await removeIn(page, 0).click();
       await removeIn(page, 0).click();
       await page.mouse.move(0, 0);
