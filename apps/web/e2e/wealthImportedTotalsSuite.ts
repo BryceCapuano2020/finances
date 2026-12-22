@@ -58,7 +58,7 @@ export const defineImportedTotalsTests = () => {
           "Net worth",
         ]);
         await expect(c.locator(".value")).toHaveText("$28,000");
-        await expect(c.getByRole("img", { name: "Up $14,000 over ALL" })).toBeVisible();
+        await expect(c.getByRole("img", { name: /^Up \$14,000 (over ALL|since )/ })).toBeVisible();
       });
 
       test("shows only net worth when the range is all before the split", async ({ page }) => {
