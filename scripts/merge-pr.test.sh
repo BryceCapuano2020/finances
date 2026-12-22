@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 logmain="$tmp/main"
@@ -253,6 +253,30 @@ seed_lock "$(($(date +%s) - 500)) b"
 expect "a heartbeat stops once another run holds the lock" "$(merge_id=a; beat_remote_lock "$tmp/a-beat" && echo beat || echo stopped)" stopped
 expect "a heartbeat leaves another run's lock alone" "$(remote_has)" b
 expect "a dead run's lock goes stale within 10 minutes" "$(grep -c 'MERGE_LOCK_TTL:-600}' "$here/merge-pr.sh")" 1
+own_fault() (
+  eval "$(sed -n '/^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^land()/,/^}/p' "$here/merge-pr.sh")"
+  box="$(mktemp -d)" && work="$box/work" && logbase="$box/log" && logmain="$box/log" && dry=false
+  command git init -q -b main "$work" && mkdir "$work/scripts" && cd "$work" || exit
+  commit() { command git add -A && command git -c user.name=t -c user.email=t@t commit -qm "$1"; }
+  echo "exit $1" >scripts/a.test.sh && commit base && base="$(command git rev-parse HEAD)"
+  echo "exit $2" >scripts/a.test.sh && echo x >x && commit "pull request" && batch_head="$(command git rev-parse HEAD)"
+  prs=(7) heads=(h7) failed_prs=""
+  stack() { kept=("$@"); }
+  stage() { echo check >"$logbase.failed"; echo "${3:-FAIL a script test}" >"$logbase.check.log"; return 1; }
+  verified_on_main() { return 1; }
+  flaky_batch() { return 1; }
+  batch_touches() { return 0; }
+  suspects() { :; }
+  resolve() { echo "status $2" >>"$box/said"; }
+  report_fail() { echo "FAIL on $1" >>"$box/said"; }
+  : >"$box/said"
+  (land 0) >"$box/out" 2>&1
+  echo "rc=$? $(tr '\n' ' ' <"$box/said")$([ "$(command git rev-parse HEAD)" = "$batch_head" ] && echo kept)"
+)
+expect "scripts that fail on main too stop the run and fail no PR" "$(own_fault 1 1 | sed 's/ kept$//')" "rc=70 status error"
+expect "a PR that breaks a script test is still failed" "$(own_fault 0 1 | grep -c 'FAIL on 7')" 1
+expect "checking the scripts on main leaves the batch in place" "$(own_fault 0 1 | grep -c 'kept$')" 1
+expect "--ready stops at once when the lane itself is broken" "$(grep -c '"\$code" -ne 70 \] || exit 70' "$here/merge-pr.sh")" 1
 for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
 shadow_run() (
   eval "$(sed -n "/^stage()/,/^}/p" "$here/merge-pr.sh")"

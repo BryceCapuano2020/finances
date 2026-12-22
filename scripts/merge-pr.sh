@@ -27,6 +27,7 @@ if $ready; then
       rm -f "$MERGE_PR_STATE/merged"
       code=0
       "$0" "$@" || code=$?
+      [ "$code" -ne 70 ] || exit 70
       [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
       if [ "$(main_scripts || echo "$started_with")" != "$started_with" ]; then
         echo "Merged a batch. The scripts changed on main, so this run stops. Start it again to use the new ones."
@@ -566,6 +567,23 @@ flaky_batch() {
   return 0
 }
 
+script_tests() {
+  local file
+  for file in "$work"/scripts/*.test.sh; do (cd "$work" && bash "$file") || return 1; done
+}
+
+# True when the check failed in the script tests and they fail on main too, so no PR is to blame.
+lane_fault() {
+  local batch_head code=0
+  grep -qx check "$logbase.failed" 2>/dev/null || return 1
+  ! unit_failed "$logbase.check.log" && grep -q '^FAIL ' "$logbase.check.log" || return 1
+  batch_head="$(git -C "$work" rev-parse HEAD)"
+  git -C "$work" checkout -q --force --detach "$base" || return 1
+  script_tests >"$logbase.scripts-on-main.log" 2>&1 </dev/null || code=1
+  git -C "$work" checkout -q --force --detach "$batch_head"
+  [ "$code" -eq 1 ]
+}
+
 split_batch() {
   local half=$(($# / 2)) retry_flaky=false
   echo "Splitting the batch in half."
@@ -748,6 +766,12 @@ land() {
     fi
     merge_kept "${list[@]}" || land "${list[@]}"
     return 0
+  fi
+  if lane_fault; then
+    for i in "${list[@]}"; do resolve "${heads[$i]}" error "The merge scripts fail on main too. Not about this PR."; done
+    echo "The merge scripts fail their own tests on main too, so no PR is to blame. Stopping:" >&2
+    grep '^FAIL ' "$logbase.scripts-on-main.log" >&2 || true
+    exit 70
   fi
   local files=""
   if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
