@@ -139,7 +139,7 @@ for (const size of [
             bal("a1b2", "2026-06-01", 1_040_000),
             bal("a1b2", "2026-12-08", 1_050_000),
           ],
-          flows: [{ accountId: "a1b2", date: "2030-06-01", amountCents: 40_000 }],
+          flows: [{ accountId: "a1b2", date: "2026-06-01", amountCents: 40_000 }],
           prices: [
             { symbol: "SPY", date: "2025-12-28", closeCents: 40_000 },
             { symbol: "SPY", date: "2026-06-03", closeCents: 44_000 },

@@ -28,7 +28,7 @@ for (const width of [1440, 375]) {
 
     test("filing a person payment under a spending category counts it", async ({ page }) => {
       await openDemo(page, "/spending/transactions");
-      const day = page.locator('main .card section[aria-label="2030-12-09"]');
+      const day = page.locator('main .card section[aria-label="2026-12-09"]');
       const dana = day.locator('[data-tx-id="t-dana"]');
       await expect(dana).toHaveAttribute("data-counted", "none");
       const before = await day.locator(".day-head .num").innerText();

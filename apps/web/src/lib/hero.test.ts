@@ -67,14 +67,13 @@ describe("demo deposit refund", () => {
     const snapshot = demoSnapshot();
     const { current } = comparePeriod(
       snapshot,
-      periodOf("month", "2030-11-30"),
-      "2030-11-30",
+      periodOf("month", "2026-11-30"),
+      "2026-11-30",
       "usual",
     );
-    const net = countedSpending(snapshot, "2030-11", true).reduce(
-      (sum, t) => sum - t.amountCents,
-      0,
-    );
+    const rows = countedSpending(snapshot, "2026-11", true);
+    expect(rows.length).toBeGreaterThan(0);
+    const net = rows.reduce((sum, t) => sum - t.amountCents, 0);
     expect(current.at(-1)).toBe(net);
   });
 });

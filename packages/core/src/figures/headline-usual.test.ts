@@ -31,9 +31,10 @@ test("compares with usual by today, as the Overview chip does, on any day", () =
 
 test("gives the savings rate the Cash flow headline gives", () => {
   const snapshot = demoSnapshot();
-  const views = cashFlowViews(snapshot, "2030-12-01", "2030-12-31", DEMO_TODAY, { whole: false });
+  const views = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", DEMO_TODAY, { whole: false });
   const percent = views.soFar.headline.ratePercent;
-  expect(monthSavingsRate(snapshot, "2030-12", DEMO_TODAY)).toBe(
+  expect(percent).not.toBeNull();
+  expect(monthSavingsRate(snapshot, "2026-12", DEMO_TODAY)).toBe(
     percent === null ? null : percent / 100,
   );
 });

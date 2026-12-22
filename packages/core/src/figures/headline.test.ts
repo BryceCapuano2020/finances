@@ -20,7 +20,7 @@ test("leaves hidden and closed accounts out of net worth", () => {
   const snapshot = demoSnapshot();
   const [first, second, ...rest] = snapshot.accounts;
   if (!first || !second) throw new Error("demo needs two accounts");
-  const accounts = [{ ...first, hidden: true }, { ...second, closedOn: "2030-01-01" }, ...rest];
+  const accounts = [{ ...first, hidden: true }, { ...second, closedOn: "2026-01-01" }, ...rest];
   const all = headlineFigures(snapshot, DEMO_TODAY).netWorthCents;
   expect(headlineFigures({ ...snapshot, accounts }, DEMO_TODAY).netWorthCents).toBe(
     all - first.balanceCents - second.balanceCents,

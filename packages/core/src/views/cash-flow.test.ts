@@ -366,11 +366,15 @@ describe("cashFlowViews usual by today", () => {
 
 describe("cashFlowViews change matches the figures beside it", () => {
   const demo = demoSnapshot();
-  for (const month of ["2030-12", "2030-11"]) {
+  for (const month of ["2026-12", "2026-11"]) {
     it(`is the shown value minus the shown compare, ${month}`, () => {
       const views = cashFlowViews(demo, `${month}-01`, `${month}-31`, DEMO_TODAY);
-      for (const n of views.soFar.nodes) {
-        if (n.changeCents === null || n.compareCents === null || n.kind === "netIn") continue;
+      const compared = views.soFar.nodes.filter(
+        (n) => n.changeCents !== null && n.compareCents !== null && n.kind !== "netIn",
+      );
+      expect(compared.length).toBeGreaterThan(0);
+      for (const n of compared) {
+        if (n.changeCents === null || n.compareCents === null) continue;
         expect(n.changeCents, n.id).toBe(n.valueCents - n.compareCents);
       }
     });

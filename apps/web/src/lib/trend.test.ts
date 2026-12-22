@@ -13,7 +13,7 @@ describe("categoryTrend", () => {
     expect(Math.max(...trend)).toBeGreaterThan(0);
   });
   it("is flat zero for a category with no spending", () => {
-    const trend = categoryTrend(demoSnapshot(), "no-such-category", "2031-01");
+    const trend = categoryTrend(demoSnapshot(), "no-such-category", "2026-12");
     expect(trend.every((v) => v === 0)).toBe(true);
   });
 });

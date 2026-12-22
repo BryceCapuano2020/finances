@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HeatCells } from "./HeatCells.tsx";
 import { Baseline } from "./Marks.tsx";
+import { EndLabels } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import { areaPath, pointsPath } from "./path.ts";
 import { Sparkline } from "./Sparkline.tsx";
@@ -69,5 +70,14 @@ describe("heat cells, sparkline and baseline", () => {
       </PlotFrame>,
     );
     expect(html).toContain('y1="50"');
+  });
+});
+
+describe("EndLabels", () => {
+  it("reads + on a net credit", () => {
+    const html = renderToStaticMarkup(
+      <EndLabels labels={[{ name: "Spent", cents: -56_100, y: 0 }]} />,
+    );
+    expect(html).toContain("+$561");
   });
 });

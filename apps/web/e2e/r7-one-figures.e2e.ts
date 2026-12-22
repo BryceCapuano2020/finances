@@ -314,6 +314,8 @@ test("a net credit reads + on the week chart and Breakdown rows, with the +$30 u
   await openNetInDemo(page, "/spending?p=week:2026-12-07");
   const hero = (await page.locator(".hero-number").innerText()).trim();
   expect(hero, "check 10 nets the +$30 uncategorized money in").toBe("+$561");
+  // This week holds the demo day, so the chart has no "Spent" end label yet. charts.test.tsx covers its sign.
+  await expect(page.locator(".spend-end", { hasText: "Spent" })).toHaveCount(0);
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
   await expect(page.locator(".breakdown .inside")).toContainText("+$30");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
