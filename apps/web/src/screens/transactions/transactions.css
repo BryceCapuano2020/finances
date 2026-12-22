@@ -83,6 +83,11 @@
   flex: none;
 }
 
+/* The panel is a column, which would stretch the tag across it. */
+.drawer > .tag {
+  align-self: flex-start;
+}
+
 .panel-source {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

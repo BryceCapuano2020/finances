@@ -12,6 +12,18 @@ for (const viewport of sizes) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
+    test("the panel's Pending tag is as wide as the one in the list", async ({ page }) => {
+      await openTransactionRows(page);
+      const row = page.locator(".tx-block", { has: page.getByText("Pending", { exact: true }) });
+      const inList = await row.first().getByText("Pending", { exact: true }).boundingBox();
+      await row.first().locator(".tx-main").click();
+      const inPanel = page.locator(".drawer").getByText("Pending", { exact: true });
+      await expect(inPanel).toBeVisible();
+      // The phone list's grid cell is a few pixels wider than the text.
+      const extra = ((await inPanel.boundingBox())?.width ?? 0) - (inList?.width ?? 0);
+      expect(Math.abs(extra)).toBeLessThan(5);
+    });
+
     test("the charge panel names the account and the bank's text without scrolling", async ({
       page,
     }) => {
