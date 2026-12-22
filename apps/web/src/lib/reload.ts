@@ -9,18 +9,9 @@ export const RELOAD_KEY = "finances-reloaded";
  */
 export const watchLeaving = (page: EventTarget): (() => boolean) => {
   let leaving = false;
-  page.addEventListener("beforeunload", () => {
-    leaving = true;
-  });
-  for (const event of ["pageshow", "pointerdown", "keydown"])
-    page.addEventListener(
-      event,
-      () => {
-        leaving = false;
-      },
-      // The key gate and open layers stop keys before they bubble.
-      { capture: true },
-    );
+  // Captured, because the key gate and open layers stop keys before they bubble.
+  for (const type of ["beforeunload", "pageshow", "pointerdown", "keydown"])
+    page.addEventListener(type, (e) => (leaving = e.type === "beforeunload"), true);
   return () => leaving;
 };
 
