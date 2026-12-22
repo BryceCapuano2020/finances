@@ -38,7 +38,8 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
   const last = past.slice(-MISSED_TO_END);
   if (last.length < MISSED_TO_END || last.some((d) => d.payments.length > 0)) return null;
   const paid = past.filter((d) => d.payments.length > 0).at(-1);
-  return { entryId: entry.id, reason: "ended", endsOn: paid?.dueOn ?? addDays(entry.anchor, -1) };
+  const endsOn = paid && paid.dueOn > entry.anchor ? paid.dueOn : entry.anchor;
+  return { entryId: entry.id, reason: "ended", endsOn };
 };
 
 /** An entry gone quiet while another name pays its amount, on its date, from its account. */

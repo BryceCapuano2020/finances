@@ -4,6 +4,7 @@ import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { detect, groupSeries } from "./detect.ts";
 import { renamedTo } from "./edits.ts";
 import { normalizePayee, payeeMatches } from "./payee.ts";
+import { isNewPrice } from "./replaced.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 const HISTORY_MONTHS = 13;
@@ -63,6 +64,11 @@ export const suggest = (
   );
   const found = groupSeries(rows)
     .flatMap((series) => detect(series, today, billCategories))
-    .filter((f) => !owned.some((entry) => alreadyListed(f, entry, rows, today)));
+    .filter(
+      (f) =>
+        !owned.some(
+          (entry) => alreadyListed(f, entry, rows, today) || isNewPrice(f, entry, owned, rows),
+        ),
+    );
   return withIds(found, new Set(owned.map((e) => e.id)));
 };

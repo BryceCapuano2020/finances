@@ -58,6 +58,42 @@ describe("proposeEdits", () => {
     expect(suggest(history, [byHand], TODAY)).toEqual([]);
   });
 
+  const risen = [
+    ...rows(["2026-07-09", "2026-08-09", "2026-09-09"], -2000, "Streambox"),
+    ...rows(["2026-10-09", "2026-11-09", "2026-12-09"], -3000, "Streambox"),
+  ];
+
+  it.each([
+    ["confirmed", {}],
+    ["dismissed", { state: "dismissed" as const }],
+  ])("never offers a %s entry's new price as a second entry", (_, over) => {
+    expect(suggest(risen, [{ ...bill, ...over }], TODAY)).toEqual([]);
+  });
+
+  it("offers a second charge from the payee that runs beside the first", () => {
+    const beside = [
+      ...rows(["2026-10-09", "2026-11-09", "2026-12-09"], -2000, "Streambox"),
+      ...rows(["2026-10-20", "2026-11-20", "2026-12-20"], -6000, "Streambox"),
+    ];
+    expect(suggest(beside, [bill], TODAY)).toMatchObject([{ amountCents: -6000 }]);
+  });
+
+  it("offers a charge that starts long after an ended entry stopped", () => {
+    const rejoined = [
+      ...rows(["2026-01-09", "2026-02-09"], -2000, "Streambox"),
+      ...rows(["2026-10-09", "2026-11-09", "2026-12-09"], -3000, "Streambox"),
+    ];
+    const ended = { ...bill, anchor: "2026-01-09", endsOn: "2026-02-09" };
+    expect(suggest(rejoined, [ended], TODAY)).toMatchObject([{ amountCents: -3000 }]);
+  });
+
+  it("never ends an entry before its anchor", () => {
+    const elsewhere = rows(["2026-07-01"], -500, "Corner Shop");
+    expect(proposeEdits([bill], elsewhere, TODAY)).toEqual([
+      { entryId: bill.id, reason: "ended", endsOn: bill.anchor },
+    ]);
+  });
+
   it("changes nothing on the entry itself", () => {
     const before = structuredClone(bill);
     proposeEdits([bill], old, TODAY);
