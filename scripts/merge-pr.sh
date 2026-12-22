@@ -111,7 +111,7 @@ trap 'exit 143' INT TERM HUP
 
 is_gate_file() {
   local file="$1" name="${1##*/}"
-  case "$file" in scripts/* | .githooks/* | .github/*) return 0 ;; esac
+  case "$file" in scripts/* | docs/lanes/* | .githooks/* | .github/*) return 0 ;; esac
   case "$name" in
     .npmrc | .nvmrc | biome.json | knip.json | knip.ts | tsconfig*.json | playwright.config.ts | vite.config.ts | vitest.config.* | wrangler.jsonc) return 0 ;;
   esac
