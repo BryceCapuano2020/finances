@@ -70,8 +70,12 @@ describe("a sinking fund charged shortly before its date", () => {
 });
 
 describe("a sinking fund with no target yet", () => {
-  it("keeps the date that was saved", () => {
-    const [empty] = sinkingFunds(withSnapshot({ asOf: "2026-12-22" }), "2026-12-22", {
+  it("keeps the date that was saved after a charge inside the 7 days", () => {
+    const snapshot = withSnapshot({
+      asOf: "2026-12-30",
+      transactions: [charge("2026-12-29", -500)],
+    });
+    const [empty] = sinkingFunds(snapshot, "2026-12-30", {
       ...settings,
       sinkingFunds: [{ categoryId: "tax", targetCents: 0, dueDate: "2027-01-05" }],
     });
