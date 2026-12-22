@@ -133,6 +133,27 @@ const WRITES: Record<string, Write> = {
   dismissInsight: (l) => l.dismissInsight("i0"),
   keepByStatement: async (l, db, rng) =>
     l.keepByStatement(pick(rng, await ids(db, "SELECT id FROM accounts"))),
+  closeAccount: async (l, _, rng) => {
+    const id = `plaid:gone${int(rng, 1, 3)}`;
+    const account = {
+      id,
+      external_id: id,
+      name: "Old Savings",
+      official_name: null,
+      institution: "Sample Bank",
+      type: "cash",
+      subtype: "savings",
+      mask: null,
+      balance_cents: int(rng, 0, 90_000),
+    };
+    await l.run(syncAccounts, { item_id: "item1", accounts: [account] });
+    await l.run(syncAccounts, {
+      item_id: "item1",
+      accounts: [],
+      unreported: [{ id, last_reported_on: "2030-01-01" }],
+    });
+    return l.closeAccount(id, "2030-02-01");
+  },
   updateAccount: async (l, _, rng) =>
     l.updateAccount(pick(rng, ["a1", "a2"]), {
       userName: `Name ${int(rng, 1, 9)}`,

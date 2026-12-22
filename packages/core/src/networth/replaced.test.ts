@@ -65,3 +65,20 @@ describe("net worth change when an account closes", () => {
     ).toBe(0);
   });
 });
+
+describe("closing an account the bank stopped listing", () => {
+  const marked = account("card", 7_000, { ...closed, bankLastReportedOn: "2030-10-30" });
+  const checking = account("checking", 1_000);
+
+  it("counts as a drop", () => {
+    expect(change({ card: 7_000, checking: 1_000 }, { checking: 1_000 }, [marked, checking])).toBe(
+      -7_000,
+    );
+  });
+
+  it("counts nothing when a linked twin replaces it", () => {
+    const old = { ...marked, mask: "1002" };
+    const twin = account("reissued", 7_000, { mask: "1002" });
+    expect(change({ card: 7_000 }, { reissued: 7_000 }, [old, twin])).toBe(0);
+  });
+});

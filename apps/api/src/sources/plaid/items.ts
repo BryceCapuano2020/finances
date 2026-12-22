@@ -128,6 +128,31 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         ),
       );
     },
+    /** The day the bank's answer last held these accounts. */
+    async markListed(accountIds: string[], day: string) {
+      if (accountIds.length === 0) return;
+      await db.batch(
+        accountIds.map((id) =>
+          db
+            .prepare(
+              `INSERT INTO plaid_account_listings (account_id, listed_on) VALUES (?, ?)
+               ON CONFLICT(account_id) DO UPDATE SET listed_on = excluded.listed_on`,
+            )
+            .bind(id, day),
+        ),
+      );
+    },
+    /** The connection's accounts, each with the last day an answer held it. */
+    async listings(itemId: string): Promise<{ id: string; listedOn: string | null }[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT m.account_id AS id, l.listed_on AS listedOn FROM plaid_item_accounts m
+           LEFT JOIN plaid_account_listings l ON l.account_id = m.account_id WHERE m.item_id = ?`,
+        )
+        .bind(itemId)
+        .all<{ id: string; listedOn: string | null }>();
+      return results;
+    },
     async accountIds(itemId: string): Promise<string[]> {
       const { results } = await db
         .prepare("SELECT account_id FROM plaid_item_accounts WHERE item_id = ?")

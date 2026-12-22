@@ -5,6 +5,7 @@ export {
   backfillBankRows,
   backfillBankRowsArgs,
 } from "./backfill-bank-rows.ts";
+export { closeAccount } from "./close-account.ts";
 export {
   deleteTransactions,
   deleteTransactionsArgs,

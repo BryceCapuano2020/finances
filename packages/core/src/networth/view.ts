@@ -1,3 +1,4 @@
+import { ownCheckAt } from "../accounts/checks.ts";
 import { alignEnd } from "../agent/networth.ts";
 import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
@@ -77,7 +78,7 @@ export const netWorthView = (
   accounts: Account[],
   today: IsoDate,
   range: NetWorthRange,
-  { whole = true, lastCheck = (a: Account) => a.updatedAt }: NetWorthOptions = {},
+  { whole = true, lastCheck = ownCheckAt }: NetWorthOptions = {},
 ): NetWorthView => {
   const all = alignedSeries(points, accounts, today);
   const start = rangeStart(range, today);

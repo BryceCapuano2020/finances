@@ -6,6 +6,7 @@ const WRITE_MODULE = ["apps/api/src/db/write/", "apps/api/src/db/changes/"];
 const INFRA_TABLES = new Set([
   "plaid_items",
   "plaid_item_accounts",
+  "plaid_account_listings",
   "plaid_locks",
   "plaid_webhook_seen",
   "plaid_sync_runs",

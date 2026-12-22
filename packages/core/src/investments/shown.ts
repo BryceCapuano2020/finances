@@ -1,3 +1,4 @@
+import { ownCheckAt } from "../accounts/checks.ts";
 import type { Account, IsoDate } from "../domain.ts";
 import { staleAccounts } from "../networth/stale.ts";
 
@@ -9,7 +10,7 @@ export const returnsShown = (
   flowsAvailable: boolean,
   accounts: Account[],
   today: IsoDate,
-  lastCheck: (account: Account) => string = (a) => a.updatedAt,
+  lastCheck: (account: Account) => string = ownCheckAt,
 ): boolean => {
   const included = accounts.filter((a) => a.type === "investment" && !a.hidden);
   return flowsAvailable && staleAccounts(included, today, lastCheck).length === 0;

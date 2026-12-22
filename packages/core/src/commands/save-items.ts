@@ -2,6 +2,7 @@ import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
 import { categoryObject } from "../objects/category.ts";
 import { normalizeTagName, tagNameProblem } from "../objects/tag.ts";
+import { closeAccount } from "./close-account.ts";
 import { keepByStatement } from "./keep-by-statement.ts";
 import { type Command, type Planned, refused } from "./types.ts";
 
@@ -105,7 +106,9 @@ export interface AccountEdit {
   name?: string | null;
   hidden?: boolean;
   source?: "manual";
+  closed?: boolean;
   feed_ended?: boolean;
+  on?: string;
 }
 
 export const updateAccountArgs: Args = {
@@ -113,23 +116,29 @@ export const updateAccountArgs: Args = {
   name: { kind: "text", maxLength: 100, nullable: true, optional: true },
   hidden: { kind: "boolean", optional: true },
   source: { kind: "enum", values: ["manual"], optional: true },
+  closed: { kind: "boolean", optional: true },
+};
+
+const filledIn: Args = {
+  feed_ended: { kind: "boolean", optional: true },
+  on: { kind: "date", optional: true },
 };
 
 export const updateAccount: Command<AccountEdit> = {
   name: "update_account",
   object: "account",
   destructive: false,
-  parse: (raw) =>
-    validateArgs<AccountEdit>(
-      { ...updateAccountArgs, feed_ended: { kind: "boolean", optional: true } },
-      raw,
-    ),
+  parse: (raw) => validateArgs<AccountEdit>({ ...updateAccountArgs, ...filledIn }, raw),
   reads: ({ account }) => [{ table: "accounts", key: { id: account } }],
   accounts: (_, { account }) => [account],
-  plan([current = null], { account, name, hidden, source, feed_ended }) {
+  plan([current = null], { account, name, hidden, source, closed, feed_ended, on = "" }) {
     if (!current) return refused("not_found", "account not found");
-    if (name === undefined && hidden === undefined && source === undefined)
-      return refused("invalid_input", "give name, hidden or source");
+    const edits = [name, hidden, source].filter((v) => v !== undefined).length;
+    if (closed !== undefined) {
+      if (!closed || edits) return refused("invalid_input", "give closed true on its own");
+      return closeAccount.plan([current], { account, on }, "");
+    }
+    if (!edits) return refused("invalid_input", "give name, hidden, source or closed");
     const kept = source
       ? keepByStatement.plan([current], { account, feed_ended: feed_ended ?? false }, "")
       : null;

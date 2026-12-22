@@ -5864,6 +5864,9 @@
                 "closed_on": {
                   "type": "string"
                 },
+                "unlisted_on": {
+                  "type": "string"
+                },
                 "last_sync_at": {
                   "anyOf": [
                     {
@@ -10535,6 +10538,9 @@
           "source": {
             "type": "string",
             "enum": ["manual"]
+          },
+          "closed": {
+            "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

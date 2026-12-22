@@ -113,6 +113,31 @@ const syncInvestments = async (
   counts.flows += flows ?? 0;
 };
 
+interface AccountsAnswer {
+  accounts: PlaidAccount[];
+  item?: { error?: object | null };
+}
+
+// An account with no stored listing day was last known listed when the bank last changed it.
+const missingFrom = async (
+  ctx: Context,
+  itemId: string,
+  listed: { id: string }[],
+  { item }: AccountsAnswer,
+) => {
+  // An empty or flagged answer says nothing about which accounts are gone.
+  if (!listed.length || item?.error) return [];
+  const present = new Set(listed.map((a) => a.id));
+  const gone = (await ctx.items.listings(itemId)).filter((l) => !present.has(l.id));
+  if (!gone.length) return [];
+  const changed = new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.updatedAt]));
+  return gone.flatMap(({ id, listedOn }) => {
+    const at = changed.get(id);
+    const day = listedOn ?? (at && todayIso(new Date(at), ctx.timeZone));
+    return day ? [{ id, last_reported_on: day }] : [];
+  });
+};
+
 const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
   const counts = empty();
   const notes: string[] = [];
@@ -120,23 +145,28 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
   if (item?.status !== "live") return { counts, notes, failed: false };
   const stamp = ctx.now.toISOString();
   try {
-    const fetched = await ctx.api<{ accounts: PlaidAccount[] }>("/accounts/get", {
+    const fetched = await ctx.api<AccountsAnswer>("/accounts/get", {
       access_token: item.accessToken,
     });
     const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
     const details = accountDetailsById(fetched.accounts);
     await storeRawAccounts(ctx.db, fetched.accounts, stamp);
+    const unreported = await missingFrom(ctx, item.itemId, mapped, fetched);
     committed(
       syncAccounts.name,
       await ctx.ledger.run(
         syncAccounts,
-        { item_id: item.itemId, accounts: toBankAccounts(mapped, details) },
+        { item_id: item.itemId, accounts: toBankAccounts(mapped, details), unreported },
         { actor: SYNC_ACTOR },
       ),
     );
     await ctx.items.linkAccounts(
       item.itemId,
       mapped.map((a) => a.id),
+    );
+    await ctx.items.markListed(
+      mapped.map((a) => a.id),
+      todayIso(ctx.now, ctx.timeZone),
     );
     counts.accounts += mapped.length;
 

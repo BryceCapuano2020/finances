@@ -184,7 +184,14 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
     async closeAccounts(ids, on) {
       if (!ids.length) return;
       await db.batch(
-        ids.map((id) => db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").bind(on, id)),
+        ids.map((id) =>
+          db
+            .prepare(
+              `UPDATE accounts SET closed_on = ?, bank_last_reported_on = NULL
+               WHERE id = ? AND closed_on IS NULL`,
+            )
+            .bind(on, id),
+        ),
       );
     },
 

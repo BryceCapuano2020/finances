@@ -27,6 +27,12 @@ export const accountObject = {
     closedOn: { column: "closed_on", kind: "date", nullable: true, editable: false },
     mask: { column: "mask", kind: "text", nullable: true, editable: false },
     officialName: { column: "official_name", kind: "text", nullable: true, editable: false },
+    bankLastReportedOn: {
+      column: "bank_last_reported_on",
+      kind: "date",
+      nullable: true,
+      editable: false,
+    },
     userName: { column: "user_name", kind: "text", maxLength: 100, nullable: true, editable: true },
     hidden: { column: "hidden", kind: "boolean", editable: true },
   },
