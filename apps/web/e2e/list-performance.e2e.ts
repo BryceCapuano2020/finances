@@ -46,37 +46,40 @@ const rows = (page: Page) => page.locator(".tx-block").count();
 // after each frame, because a font can start loading, or a hold can begin, after an earlier
 // check. It waits on the page's own state and never on a span of idle time, which a loaded
 // machine may never offer, so load only makes it take longer.
-const settled = (page: Page) =>
-  page.evaluate(async () => {
-    let changed = false;
-    const watch = new MutationObserver(() => {
-      changed = true;
-    });
-    watch.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      characterData: true,
-    });
-    const frame = () => new Promise((done) => requestAnimationFrame(done));
-    const resting = () =>
-      document.fonts.status === "loaded" &&
-      !document.querySelector("[data-hold], .route-ghost, .leaving");
-    try {
-      for (let calm = 0; calm < 3; ) {
-        await document.fonts.ready;
-        await frame();
-        // Mutation records are delivered as a microtask, so let one run before reading the flag.
-        await Promise.resolve();
-        // Read and clear in one step, so a change between two frames is never dropped.
-        const was = changed;
-        changed = false;
-        calm = !was && resting() ? calm + 1 : 0;
-      }
-    } finally {
-      watch.disconnect();
-    }
+// It runs inside the page. With `arrive` it first navigates, then also waits for that many rows.
+const atRest = async (arrive?: { hash: string; rows: number }) => {
+  let changed = false;
+  const watch = new MutationObserver(() => {
+    changed = true;
   });
+  watch.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const resting = () =>
+    document.fonts.status === "loaded" &&
+    !document.querySelector("[data-hold], .route-ghost, .leaving") &&
+    document.getElementsByClassName("tx-block").length >= (arrive?.rows ?? 0);
+  if (arrive) window.location.hash = arrive.hash;
+  try {
+    for (let calm = 0; calm < 3; ) {
+      await document.fonts.ready;
+      await frame();
+      // Mutation records are delivered as a microtask, so let one run before reading the flag.
+      await Promise.resolve();
+      // Read and clear in one step, so a change between two frames is never dropped.
+      const was = changed;
+      changed = false;
+      calm = !was && resting() ? calm + 1 : 0;
+    }
+  } finally {
+    watch.disconnect();
+  }
+};
+const settled = (page: Page) => page.evaluate(atRest, undefined);
 
 /** Returns the stop function of the task trace that covers the final entry. */
 const warmEntry = async (page: Page) => {
@@ -102,12 +105,24 @@ const warmEntry = async (page: Page) => {
 // Measured at 4 layouts with the fix and 52 without it. The budget leaves room for noise, not for a per-row read.
 const LAYOUT_BUDGET = 20;
 
+// Both calls go over a DevTools session of our own, not through Playwright. The merge gate records a
+// trace, and Playwright snapshots the page around each of its calls. A snapshot reads layout in every
+// day box that is off screen, so it would add about 40 layouts to the count.
 const layoutCounter = async (page: Page) => {
   const client = await page.context().newCDPSession(page);
   await client.send("Performance.enable");
-  return async () => {
-    const { metrics } = await client.send("Performance.getMetrics");
-    return metrics.find((m) => m.name === "LayoutCount")?.value ?? 0;
+  return {
+    count: async () => {
+      const { metrics } = await client.send("Performance.getMetrics");
+      return metrics.find((m) => m.name === "LayoutCount")?.value ?? 0;
+    },
+    arrive: async (to: { hash: string; rows: number }) => {
+      const { exceptionDetails } = await client.send("Runtime.evaluate", {
+        expression: `(${atRest})(${JSON.stringify(to)})`,
+        awaitPromise: true,
+      });
+      expect(exceptionDetails).toBeUndefined();
+    },
   };
 };
 
@@ -130,15 +145,9 @@ test("entering the room lays the page out a handful of times, not once per row",
   await openDemo(page, "/spending");
   await settled(page);
   const layouts = await layoutCounter(page);
-  const before = await layouts();
-  await page.evaluate(() => {
-    window.location.hash = "/spending/transactions";
-  });
-  // Attached, not visible: a visibility check reads layout on every poll, and those reads would
-  // land in the layout count.
-  await page.locator(".tx-block").nth(99).waitFor({ state: "attached" });
-  await settled(page);
-  expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
+  const before = await layouts.count();
+  await layouts.arrive({ hash: "/spending/transactions", rows: 100 });
+  expect(await layouts.count()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
 test("entry renders the first 100 rows within the long task budget", { tag: "@timing" }, async ({
