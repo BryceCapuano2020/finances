@@ -2,6 +2,8 @@ name: CI
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["shadow/**"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]

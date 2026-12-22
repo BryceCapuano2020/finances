@@ -248,4 +248,31 @@ seed_lock "$(($(date +%s) - 500)) b"
 expect "a heartbeat stops once another run holds the lock" "$(merge_id=a; beat_remote_lock "$tmp/a-beat" && echo beat || echo stopped)" stopped
 expect "a heartbeat leaves another run's lock alone" "$(remote_has)" b
 expect "a dead run's lock goes stale within 10 minutes" "$(grep -c 'MERGE_LOCK_TTL:-600}' "$here/merge-pr.sh")" 1
+for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
+shadow_run() (
+  eval "$(sed -n "/^stage()/,/^}/p" "$here/merge-pr.sh")"
+  shadowed_sha=""
+  box="$(mktemp -d)" && work="$box/work" && verify_dir="$box/verify" && base=base1 && dry="${DRY:-false}" && logbase="$box/log" && merge_id=lane-abc-1-2
+  prs=(11 12) && kept=(0 1)
+  mkdir -p "$work" "$verify_dir"
+  : >"$box/calls"
+  timeout() { shift; "$@"; }
+  git() { echo "git $*" >>"$box/calls"; case "$*" in *"push -q origin HEAD:refs"*) return "${PUSH_RC:-0}" ;; *rev-parse*) echo abc123 ;; *verify*push*) return "${RECORD_RC:-0}" ;; esac; }
+  install() { echo install >>"$box/calls"; }
+  test_batch() { [ -z "${FAILS:-}" ] || echo "$FAILS" >"$logbase.failed"; return "${STAGE_RC:-0}"; }
+  code=0
+  for _ in $(seq "${ROUNDS:-1}"); do stage >/dev/null || code=$?; done
+  [ "${1:-}" != order ] || { sed -n 's/^install$/install/p; s/.*HEAD:refs.*/push/p' "$box/calls" | tr '\n' ' ' | sed 's/ $//'; return; }
+  echo "rc=$code pushed=$(grep -c 'HEAD:refs/heads/shadow/' "$box/calls" 2>/dev/null || true)"
+  cat "$verify_dir"/shadow/*.txt 2>/dev/null | grep -E "^(prs|lane|failed|sha):"
+)
+expect "shadow mode is off unless asked for" "$(shadow_run | head -1)" "rc=0 pushed=0"
+expect "shadow mode records a passing batch" "$(MERGE_SHADOW=1 shadow_run | tr '\n' ';')" "rc=0 pushed=1;sha: abc123;prs: 11 12;lane: pass;failed: none;"
+expect "shadow mode records what failed and keeps the lane's answer" "$(MERGE_SHADOW=1 STAGE_RC=1 FAILS=e2e shadow_run | tr '\n' ';')" "rc=1 pushed=1;sha: abc123;prs: 11 12;lane: fail;failed: e2e;"
+expect "a refused shadow push does not change the lane's answer" "$(MERGE_SHADOW=1 PUSH_RC=1 shadow_run | tr '\n' ';')" "rc=0 pushed=1;"
+expect "a refused record does not change the lane's answer" "$(MERGE_SHADOW=1 RECORD_RC=1 shadow_run | head -1)" "rc=0 pushed=1"
+expect "packages are installed before the push, since the pre-push check needs them" "$(MERGE_SHADOW=1 shadow_run order)" "install push"
+expect "a dry run pushes nothing" "$(MERGE_SHADOW=1 DRY=true shadow_run | head -1)" "rc=0 pushed=0"
+expect "a retry of the same batch is not recorded twice" "$(MERGE_SHADOW=1 ROUNDS=2 shadow_run | head -1)" "rc=0 pushed=1"
+expect "only the shadow wrapper tests a batch" "$(grep -cE '(^|[ (])test_batch( |$)' "$here/merge-pr.sh")" 1
 exit $fails
