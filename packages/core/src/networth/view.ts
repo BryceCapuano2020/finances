@@ -90,12 +90,19 @@ export const netWorthView = (
   const removed = points.at(-1)?.removed ?? [];
   const leftOut = new Set([...stale.map((a) => a.id), ...removed]);
   const spanned = moved ? points.slice(-held.length) : [];
+  const closes = accounts
+    .filter((a) => a.source === "monarch" && points.some((p) => a.id in (p.accountCents ?? {})))
+    .map((a) => a.closedOn ?? "")
+    .filter(Boolean)
+    .sort();
   const excluded = notChange(spanned, {
     old: leftOut,
     replaced: replacedAccounts(accounts),
     removed: new Set(removed),
     successors: successorAccounts(accounts),
     imported: new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.id)),
+    linked: new Set(accounts.filter((a) => a.source === "plaid").map((a) => a.id)),
+    firstClose: closes[0] ?? "",
   });
   const transferCents = oneSidedCents(spanned, leftOut);
   const first = moved ? held[0] : all.at(-1);

@@ -1,5 +1,5 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
-import type { Cents, NetWorthPoint } from "../domain.ts";
+import type { Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 
 export interface NotChange {
   cents: Cents;
@@ -12,6 +12,9 @@ export interface ChangeAccounts {
   successors: ReadonlySet<string>;
   removed: ReadonlySet<string>;
   imported: ReadonlySet<string>;
+  linked: ReadonlySet<string>;
+  /** The first day an imported account that has balances closed. */
+  firstClose: IsoDate;
 }
 
 type Split = Record<string, Cents>;
@@ -20,11 +23,23 @@ const isTotal = (split: Split): boolean => Object.keys(split).some(isImportedTot
 
 const missing = (from: Split, to: Split): string[] => Object.keys(from).filter((id) => !(id in to));
 
-const handsOver = (before: Split, after: Split, { replaced, imported }: ChangeAccounts): boolean =>
-  isTotal(before) ||
-  isTotal(after) ||
-  (missing(before, after).some((id) => imported.has(id) && !replaced.has(id)) &&
-    missing(after, before).some((id) => !imported.has(id)));
+/**
+ * After the first close, with a linked account already held, the switch is over: an account only
+ * drawn back to a later close joined later.
+ */
+const handsOver = (
+  before: Split,
+  point: NetWorthPoint,
+  after: Split,
+  { replaced, imported, linked, firstClose }: ChangeAccounts,
+): boolean => {
+  if (isTotal(before) || isTotal(after)) return true;
+  if (!missing(before, after).some((id) => imported.has(id) && !replaced.has(id))) return false;
+  const over = point.date > firstClose && Object.keys(before).some((id) => linked.has(id));
+  return missing(after, before).some(
+    (id) => !imported.has(id) && !(over && point.backfilled?.includes(id)),
+  );
+};
 
 const newcomers = (
   before: Split,
@@ -49,7 +64,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     const before = points[i - 1]?.accountCents;
     const after = point?.accountCents;
     if (!point || !before || !after) continue;
-    if (handsOver(before, after, accounts)) {
+    if (handsOver(before, point, after, accounts)) {
       const fresh = new Set(newcomers(before, point, after, accounts));
       for (const id of missing(after, before)) {
         if (fresh.has(id)) result.cents += after[id] ?? 0;
