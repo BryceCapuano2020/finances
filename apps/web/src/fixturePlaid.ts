@@ -1,3 +1,4 @@
+import type { DuplicatePair, DuplicateSide, Duplicates } from "@finances/core";
 import type { BriefRow, LinkPreview } from "./lib/plaidReview.ts";
 
 const row = (id: string, date: string, merchant: string, amountCents: number): BriefRow => ({
@@ -92,4 +93,62 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
       tieOut: null,
     },
   ],
+});
+
+const side = (date: string, merchant: string): DuplicateSide => ({ date, merchant });
+
+const pair = (
+  id: string,
+  amountCents: number,
+  keep: DuplicateSide,
+  carries: string[] = [],
+  remove = keep,
+  copy = id,
+): DuplicatePair => ({
+  keepId: `plaid:${id}`,
+  removeId: `monarch:${copy}`,
+  amountCents,
+  daysApart: keep.date === remove.date ? 0 : 1,
+  carries,
+  keep,
+  remove,
+});
+
+const group = (accountId: string, pairs: DuplicatePair[], tied: DuplicatePair[] = []) => ({
+  accountId,
+  from: "2030-12-08",
+  to: "2030-12-10",
+  pairs,
+  tied,
+});
+
+export const demoDuplicates = (): Duplicates => ({
+  groups: [
+    group(
+      "card1",
+      [
+        pair(
+          "t-dinner",
+          -8_000,
+          side("2030-12-09", "Harbor Ramen Group"),
+          ["notes", "tags"],
+          side("2030-12-10", "Harbor Ramen"),
+        ),
+        pair("t542", -614, side("2030-12-09", "Bluebird Coffee")),
+        pair("t543", -6_624, side("2030-12-10", "Corner Market"), ["category"]),
+      ],
+      [pair("t540", -6_315, side("2030-12-08", "Harbor Ramen"), [], undefined, "t540-again")],
+    ),
+    group("card2", [
+      pair(
+        "t545",
+        -14_800,
+        side("2030-12-08", "Pine Street Hardware"),
+        ["count_as_spending"],
+        side("2030-12-08", "Pine St Hdwe"),
+      ),
+    ]),
+    group("checking", [pair("t541", -8_711, side("2030-12-09", "City Power & Gas"), ["split"])]),
+  ],
+  totalCents: -38_749,
 });

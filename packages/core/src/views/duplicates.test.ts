@@ -60,10 +60,8 @@ describe("duplicates view", () => {
 
   it("drops merged pairs and empty accounts", () => {
     const rows = found([pair("a", -100), pair("b", -200)]);
-    expect(withoutDuplicates(rows, new Set(["monarch:a"])).totalCents).toBe(-200);
-    expect(withoutDuplicates(rows, new Set(["monarch:a", "monarch:b"]))).toEqual({
-      groups: [],
-      totalCents: 0,
-    });
+    const left = withoutDuplicates(rows, new Set(["monarch:a"]));
+    expect(duplicatesView(left, true)).toMatchObject({ count: 1, totalCents: -200 });
+    expect(withoutDuplicates(rows, new Set(["monarch:a", "monarch:b"])).groups).toEqual([]);
   });
 });

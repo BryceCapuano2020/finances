@@ -1,13 +1,13 @@
 import { type DuplicateAccount, selectedDuplicates } from "@finances/core";
-import { CircleCheck, Merge } from "lucide-react";
+import { Merge } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { PageHead } from "../../components/ui.tsx";
+import { PageHead, Stat } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useDuplicates } from "../../hooks/useDuplicates.ts";
 import { formatNet } from "../../lib/format.ts";
 import { DuplicateRow } from "./DuplicateRow.tsx";
-import "./duplicates.css";
+import "./connections.css";
 
 const Accounts = ({
   accounts,
@@ -62,8 +62,7 @@ export const Duplicates = () => {
       ) : null}
       {status === "loading" ? <div className="list-hold" aria-hidden="true" /> : null}
       {empty ? (
-        <div className="dup-none">
-          <CircleCheck size={20} strokeWidth={1.75} aria-hidden="true" />
+        <div className="empty">
           <h2>No duplicates</h2>
           <a className="btn" href="#/settings/connections">
             Connections
@@ -72,14 +71,8 @@ export const Duplicates = () => {
       ) : view ? (
         <div className="dup">
           <div className="dup-bar">
-            <div className="tile">
-              <div className="label">Charges</div>
-              <div className="num value">{view.count}</div>
-            </div>
-            <div className="tile">
-              <div className="label">Total</div>
-              <div className="num value">{formatNet(-view.totalCents)}</div>
-            </div>
+            <Stat label="Charges" value={String(view.count)} />
+            <Stat label="Total" value={formatNet(-view.totalCents)} />
             <Button
               variant="primary"
               disabled={busy || picked.length === 0}
@@ -91,7 +84,7 @@ export const Duplicates = () => {
           </div>
           <Accounts accounts={view.sure} checked={checked} onToggle={toggle} />
           {view.tiedCount ? (
-            <section className="dup-tied" aria-label="Tied">
+            <section className="col" aria-label="Tied">
               <h2>Tied</h2>
               <Accounts accounts={view.tied} checked={checked} onToggle={toggle} />
             </section>

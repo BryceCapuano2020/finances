@@ -46,15 +46,9 @@ export const selectedDuplicates = (
 };
 
 export const withoutDuplicates = (found: Duplicates, gone: ReadonlySet<string>): Duplicates => {
+  const kept = (pairs: DuplicatePair[]) => pairs.filter((p) => !gone.has(p.removeId));
   const groups = found.groups
-    .map((g) => ({
-      ...g,
-      pairs: g.pairs.filter((p) => !gone.has(p.removeId)),
-      tied: g.tied.filter((p) => !gone.has(p.removeId)),
-    }))
+    .map((g) => ({ ...g, pairs: kept(g.pairs), tied: kept(g.tied) }))
     .filter((g) => g.pairs.length || g.tied.length);
-  return {
-    groups,
-    totalCents: sumCents(groups.flatMap((g) => g.pairs.map((p) => p.amountCents))),
-  };
+  return { ...found, groups };
 };

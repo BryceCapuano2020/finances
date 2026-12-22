@@ -7,18 +7,13 @@ import { sidesDiffer, sideTitle } from "../../lib/merchant.ts";
 import { rowDate } from "../../lib/plaidReview.ts";
 
 const CARRIES: Record<string, string> = {
-  category: "Category",
   category_kept: "Bank category stays",
   merchant: "Name",
-  date: "Date",
   count_as_spending: "Exclude",
-  split: "Split",
-  notes: "Notes",
-  tags: "Tags",
-  reviewed: "Reviewed",
-  payback: "Payback",
-  transfer: "Transfer",
 };
+
+const carried = (field: string) =>
+  CARRIES[field] ?? `${field.charAt(0).toUpperCase()}${field.slice(1)}`;
 
 const Side = ({ side, label }: { side: DuplicateSide; label?: string }) => {
   const { today } = useData();
@@ -64,7 +59,7 @@ export const DuplicateRow = memo(
                 <CornerDownRight size={12} strokeWidth={2} aria-hidden="true" />
                 <span className="sr">Carries over</span>
                 {pair.carries.map((field) => (
-                  <span key={field}>{CARRIES[field] ?? field}</span>
+                  <span key={field}>{carried(field)}</span>
                 ))}
               </span>
             ) : null}

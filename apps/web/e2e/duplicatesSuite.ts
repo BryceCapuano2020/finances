@@ -108,7 +108,7 @@ export const defineDuplicatesTests = (engine: string) => {
       await page.getByRole("region", { name: "Tied" }).locator("input").check();
       await mergeButton(page).click();
       await expect(page.getByRole("heading", { name: "No duplicates" })).toBeVisible();
-      await page.locator(".dup-none").getByRole("link", { name: "Connections" }).click();
+      await page.locator(".empty").getByRole("link", { name: "Connections" }).click();
       await expect(page.locator("main h1")).toHaveText("Connections");
       await expect(page.locator(".dup-entry")).toHaveCount(0);
     });

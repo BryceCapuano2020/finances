@@ -1,6 +1,7 @@
+import { Stat } from "../../components/ui.tsx";
 import { useDuplicates } from "../../hooks/useDuplicates.ts";
 import { formatNet } from "../../lib/format.ts";
-import "./duplicates.css";
+import "./connections.css";
 
 export const DuplicatesEntry = () => {
   const { view } = useDuplicates();
@@ -8,20 +9,12 @@ export const DuplicatesEntry = () => {
   return (
     <section className="dup-entry" aria-label="Duplicates">
       <h2>Duplicates</h2>
-      <div className="tile">
-        <div className="label">Charges</div>
-        <div className="num value">{view.count || view.tiedCount}</div>
-      </div>
-      <div className="tile">
-        {view.count ? (
-          <>
-            <div className="label">Total</div>
-            <div className="num value">{formatNet(-view.totalCents)}</div>
-          </>
-        ) : (
-          <div className="label">Tied</div>
-        )}
-      </div>
+      <Stat label="Charges" value={String(view.count || view.tiedCount)} />
+      {view.count ? (
+        <Stat label="Total" value={formatNet(-view.totalCents)} />
+      ) : (
+        <Stat label="Tied" value="" />
+      )}
       <a className="btn" href="#/settings/connections/duplicates">
         Review<span className="sr"> duplicates</span>
       </a>

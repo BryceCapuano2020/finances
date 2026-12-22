@@ -17,11 +17,11 @@ const demoMerged = new Set<string>();
 
 const fetchDuplicates = async (demo: boolean): Promise<Duplicates> => {
   if (demo) {
-    const { demoDuplicates } = await import("../fixtureDuplicates.ts");
+    const { demoDuplicates } = await import("../fixturePlaid.ts");
     return withoutDuplicates(demoDuplicates(), demoMerged);
   }
   const found = await getJson<Duplicates>("/api/duplicates");
-  if (!Array.isArray(found?.groups)) throw new Error("Unexpected answer");
+  if (!found.groups) throw new Error();
   return found;
 };
 
