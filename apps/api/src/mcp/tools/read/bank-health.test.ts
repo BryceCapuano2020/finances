@@ -32,14 +32,12 @@ const plaid = {
 const banks = async (accountIds: "all" | string[] = "all") => {
   const db = testD1();
   const now = "2026-09-10T12:00:00Z";
-  await d1Ledger(db, () => now).upsertAccounts(
-    [
-      ["old", "Old Bank"],
-      ["good", "Good Bank"],
-    ].map(([id, institution]) =>
-      makeAccount({ id, externalId: `ext-${id}`, source: "plaid", institution }),
-    ),
-  );
+  const bank = (id: string, institution: string) =>
+    makeAccount({ id, externalId: `ext-${id}`, source: "plaid", institution });
+  await d1Ledger(db, () => now).upsertAccounts([
+    bank("old", "Old Bank"),
+    bank("good", "Good Bank"),
+  ]);
   await db
     .prepare(
       "INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json) VALUES ('plaid', '2026-09-10T11:00:00Z', '2026-09-10T11:00:00Z', 1, '{}')",
