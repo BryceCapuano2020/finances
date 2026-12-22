@@ -212,6 +212,7 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 ## Refunds and the net rule (2026-12-13)
 
 - A refund or payback nets inside its category as soon as it appears. Nothing is held out. Review shows big credits for a look, and Exclude is the only way to keep one out of spending.
+- (2026-12-21) A linked payback nets its charge whatever category the payback has, a transfer category included. It nets once. A linked charge or payback is never paired as a transfer by itself.
 - A manual edit always wins over a rule or the hold.
 - Moving a charge between categories never changes total spending.
 - A saved rule applies only to its own rows and never overrides a manual edit.
