@@ -18,9 +18,9 @@ describe("withoutPostedPending", () => {
     expect(ids([pending(), posted()])).toEqual(["posted"]);
   });
 
-  it("drops it when the posted copy lands one day either side", () => {
+  it("drops it when the posted copy lands a day later, not a day earlier", () => {
     expect(ids([pending(), posted({ date: "2026-12-09" })])).toEqual(["posted"]);
-    expect(ids([pending({ date: "2026-12-09" }), posted()])).toEqual(["posted"]);
+    expect(ids([pending({ date: "2026-12-09" }), posted()])).toEqual(["pending", "posted"]);
   });
 
   it("keeps a pending row with no posted copy", () => {
