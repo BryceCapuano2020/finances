@@ -13,6 +13,7 @@ import { readLocation } from "./router.ts";
 import { initTelemetry } from "./telemetry/index.ts";
 import "@fontsource-variable/inter";
 import "./styles.css";
+import "./screens/schedule/schedule.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
