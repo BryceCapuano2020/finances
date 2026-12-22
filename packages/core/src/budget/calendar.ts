@@ -211,7 +211,7 @@ export const withoutBills = (snapshot: Snapshot): Snapshot =>
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const kept = withoutCategories(
-    withoutBillMoney(pinUnposted(snapshot)),
+    withoutBillMoney(snapshot),
     idsOf(snapshot, "fixed", "non_monthly"),
   );
   const paired = pairedIds(snapshot);

@@ -1,6 +1,7 @@
 import { monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 import { isSpending } from "./older-range.ts";
 import { countedSpending } from "./spend.ts";
 
@@ -36,7 +37,7 @@ const correctionsFor = (full: Snapshot, loaded: Snapshot): Record<string, number
 
 /** `full` cut down to the rows dated `from` or later, with the older spending as totals. */
 export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
-  const transactions = full.transactions.filter((t) => t.date >= from);
+  const transactions = pinUnposted(full).transactions.filter((t) => t.date >= from);
   if (transactions.length === full.transactions.length) return full;
   const older = full.transactions.filter((t) => t.date < from).map((t) => t.date);
   const firstDate = older.reduce((first, date) => (date < first ? date : first));

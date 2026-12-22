@@ -68,16 +68,19 @@ export const neverPostedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
   const candidates = chargesAndRefunds(snapshot).filter(
     (t) => live.has(t.accountId) && !linked.has(t.id),
   );
-  const accounts = new Set(candidates.map((t) => t.accountId));
-  return new Set(
-    [...accounts].flatMap((id) =>
-      unposted(
-        candidates.filter((t) => t.accountId === id),
-        snapshot.transactions.filter((t) => t.accountId === id),
-        taken,
-      ),
+  const open = candidates.filter((t) => t.neverPosted !== true);
+  const found = [...new Set(open.map((t) => t.accountId))].flatMap((id) =>
+    unposted(
+      open.filter((t) => t.accountId === id),
+      snapshot.transactions.filter((t) => t.accountId === id),
+      taken,
     ),
   );
+  const unjudged = new Set(open.filter((t) => t.neverPosted === undefined).map((t) => t.id));
+  return new Set([
+    ...candidates.filter((t) => t.neverPosted === true).map((t) => t.id),
+    ...found.filter((id) => unjudged.has(id)),
+  ]);
 });
 
 export const isNeverPosted = (snapshot: Snapshot, t: Transaction): boolean =>
@@ -91,12 +94,13 @@ export const tagUnposted = (rows: Transaction[], snapshot: Snapshot): Transactio
 
 export const mayNeverPost = waiting;
 
-export const pinUnposted = (snapshot: Snapshot): Snapshot => {
+export const pinUnposted = perSnapshot((snapshot: Snapshot): Snapshot => {
+  if (!snapshot.transactions.some(waiting)) return snapshot;
   const never = neverPostedIds(snapshot);
   return {
     ...snapshot,
     transactions: snapshot.transactions.map((t) =>
-      waiting(t) ? { ...t, countAsSpending: !never.has(t.id) } : t,
+      waiting(t) ? { ...t, neverPosted: never.has(t.id) } : t,
     ),
   };
-};
+});

@@ -1,5 +1,6 @@
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 import { duesIn, LONGEST_LATE_MONTHS } from "./dues.ts";
 
 const isFixed = (snapshot: Snapshot): ((categoryId: string | null) => boolean) => {
@@ -45,14 +46,15 @@ const cache = new WeakMap<Snapshot, Snapshot>();
 export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
   const known = cache.get(snapshot);
   if (known) return known;
-  const taken = takenByBills(snapshot);
-  const fixed = isFixed(snapshot);
+  const pinned = pinUnposted(snapshot);
+  const taken = takenByBills(pinned);
+  const fixed = isFixed(pinned);
   const rest =
     taken.size === 0
-      ? snapshot
+      ? pinned
       : {
-          ...snapshot,
-          transactions: snapshot.transactions.flatMap((t) => {
+          ...pinned,
+          transactions: pinned.transactions.flatMap((t) => {
             const cents = taken.get(t.id) ?? 0;
             if (cents === 0 || fixed(t.categoryId)) return [t];
             const left = reduced(t, cents);
