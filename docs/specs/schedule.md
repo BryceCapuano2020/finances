@@ -2,7 +2,7 @@
 
 Owner, 2026-12-21, on the previewed screen: "yes build it. should be modular and mcp editable".
 
-This replaces guessing with a stored list. The owner confirms each entry once. Detection only suggests. It changes the 2026-12-12 decision "Recurring: Detected in core from transactions".
+This replaces guessing with a stored list. The owner confirms each entry once. Detection only suggests. It changes the 2026-12-12 decisions "Recurring: Detected in core from transactions" and that Recurring stops being a page. PR 1 logs both in `docs/decisions.md`.
 
 ## The rules
 1. An entry says who, how much, how often and when next. The owner, the web app and the MCP tools can add, edit, end or delete one. Sync can only add suggestions. It never changes or removes an entry the owner confirmed or edited.
@@ -41,7 +41,7 @@ interface Due {
   dueOn: IsoDate;
   expectedCents: number;
   paidCents: number;
-  status: "paid" | "part-paid" | "due" | "late" | "skipped";
+  status: "paid" | "part-paid" | "due" | "late";
   payments: { transactionId: string; cents: number }[];
 }
 
@@ -58,11 +58,19 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - A payment goes to the nearest unpaid due date from 20 days before to 20 days after, for monthly or longer cadences, and half a cycle for shorter ones. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
 - Two entries that share a payee split the payments by amount first, then by date.
 - Parts add up. Two halves pay a bill, and one half is `part-paid`. A roommate's payback does not make a paid bill unpaid: settling uses the full charge, and spending uses the net.
-- `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it, and a price change is suggested as an edit.
+- `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it.
+- An amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
+- A payment exactly halfway between two due dates pays the earlier unpaid one.
+- `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
 - A paycheck expects the regular amount. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
-- A pay or due date on a weekend or bank holiday may arrive up to 3 days either side.
-- Late means past due with nothing paid. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
+- A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
+- Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
+
+## Figures
+- Every confirmed bill, and every strong suggestion, due this month shows on the Bills card and counts in Bills still to pay, whatever its category type or cadence. This follows the 2026-12-17 decision on confirmed streams and replaces the fixed-only rule of 2026-12-15. A quarterly bill counts only in a month it is due.
+- Paid in the Bills header counts each bill up to its expected amount, so paid is a part of the total (2026-12-20). The row and Spent still show the full charge.
+- `figures.ts` owns these sums.
 
 ## Suggestions
 - From the last 13 months of counted transactions: at least 3 payments for monthly or shorter, 2 for quarterly or longer, on a steady cadence. Quarterly and yearly are found.
@@ -84,7 +92,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 `Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.
 
 ## What moves and what goes
-Budget's Bills card, Bills still to pay, the calendar, projected cash flow, third paycheck, payday insights, stale subscriptions and the MCP plan all read this module. Then delete `recurring/`, `budget/bill-schedule.ts`, `budget/bill-match.ts`, `flows/paychecks.ts`, and the separate projections in `budget/third-paycheck.ts` and `insights/budget-paydays.ts`. A search test fails if a cadence is guessed anywhere else.
+The Recurring switch in the transaction panel, Not a bill on every bill, Add bill on a pending charge (it stays a bill when the posted row replaces it), Budget's Bills card, Bills still to pay, the calendar, projected cash flow, third paycheck, payday insights, stale subscriptions and the MCP plan all read this module. Then delete `recurring/`, `budget/bill-schedule.ts`, `budget/bill-match.ts`, `flows/paychecks.ts`, and the separate projections in `budget/third-paycheck.ts` and `insights/budget-paydays.ts`. A search test fails if a cadence is guessed anywhere else.
 
 ## Pull requests, in order
 1. `core`: the module, with no callers. Turn the bill and paycheck `it.fails` cases on the `swarm/*` branches into normal tests here. Check each expected value against this spec first, and list any that disagree.
