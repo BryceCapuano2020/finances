@@ -22,6 +22,10 @@ export const BillsBlock = ({ block }: { block: Bills }) => (
   <div className="hero-fig strip-bills">
     <div className="label">Bills still to pay</div>
     <div className="num value">{formatDollars(block.leftCents)}</div>
-    {block.nextLabel ? <div className="strip-sub">{block.nextLabel}</div> : null}
+    {block.nextLabel ? (
+      <div className="strip-sub" data-bill-name>
+        {block.nextLabel}
+      </div>
+    ) : null}
   </div>
 );
