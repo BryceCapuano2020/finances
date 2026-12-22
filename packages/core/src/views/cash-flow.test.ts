@@ -327,6 +327,22 @@ describe("cashFlowViews projected fill", () => {
     expect(income?.projectedFill).toBeCloseTo(500100 / 1000100, 12);
   });
 
+  it("fills the part of Saved that has not landed, in both modes", () => {
+    const views = cashFlowViews(due, "2026-12-01", "2026-12-31", "2026-12-15");
+    for (const mode of ["soFar", "projected"] as const) {
+      const saved = views[mode].nodes.find((n) => n.kind === "saved");
+      // $9,630 is drawn and $4,630 of it is in hand.
+      expect(saved).toMatchObject({ valueCents: 963000, projectedCents: 500000 });
+      expect(saved?.projectedFill).toBeCloseTo(500000 / 963000, 12);
+    }
+  });
+
+  it("fills all of Saved when what has landed is short", () => {
+    const short = ledger({ ...due, transactions: [spend("d1", "2026-12-02", 12049, "dining")] });
+    const { projected } = cashFlowViews(short, "2026-12-01", "2026-12-31", "2026-12-15");
+    expect(projected.nodes.find((n) => n.kind === "saved")?.projectedFill).toBe(1);
+  });
+
   it("fills nothing on a node with nothing expected", () => {
     expect(soFar.nodes.find((n) => n.id === "group:Food")?.projectedFill).toBe(0);
   });
