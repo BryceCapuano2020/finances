@@ -1,5 +1,6 @@
 import {
   addDays,
+  duplicateMatches,
   type IsoDate,
   isBankId,
   type MatchableRow,
@@ -39,27 +40,22 @@ const keeper = (a: DuplicateRow, b: DuplicateRow, keepAccount?: string) => {
   return isBankId(b.id) && !isBankId(a.id) ? b : a;
 };
 
-export const findPairs = async (ledger: LedgerDuplicates, scope: Scope): Promise<Pairs> => {
-  const ids = [scope.account, ...(scope.other ? [scope.other] : [])];
+const pairAccounts = async (ledger: LedgerDuplicates, scope: Scope, other: string) => {
   const rows = await ledger.duplicateRows(
-    ids,
+    [scope.account, other],
     scope.from ? addDays(scope.from, -scope.window) : undefined,
     scope.to ? addDays(scope.to, scope.window) : undefined,
   );
-  const side = (r: DuplicateRow) => (scope.other ? r.account_id === scope.account : isBankId(r.id));
-  const taken = new Set(scope.other ? [] : (await ledger.mergedImports()).map((m) => m.keep_id));
+  const side = (r: DuplicateRow) => r.account_id === scope.account;
   const found = pairRows(
-    rows.filter((r) => side(r) && !taken.has(r.id)),
+    rows.filter(side),
     rows.filter((r) => !side(r)),
     scope.window,
   );
   const rowOf = byId(rows);
-  const inRange = (r: MatchableRow) =>
-    (!scope.from || r.date >= scope.from) && (!scope.to || r.date <= scope.to);
   const get = (r: MatchableRow) => rowOf.get(r.id) as DuplicateRow;
-  const pairs = found.pairs
-    .filter((p) => inRange(p.left) || inRange(p.right))
-    .map((p): Pairing => {
+  return {
+    pairs: found.pairs.map((p): Pairing => {
       const [left, right] = [get(p.left), get(p.right)];
       const keep = keeper(left, right, scope.keepAccount);
       return {
@@ -69,14 +65,54 @@ export const findPairs = async (ledger: LedgerDuplicates, scope: Scope): Promise
         confidence: p.confidence,
         tied_with: p.tied_with,
       };
-    });
+    }),
+    only_account: found.only_left.map(get),
+    only_other: found.only_right.map(get),
+    tied_account: found.tied_left.map(get),
+  };
+};
+
+const pairSources = async (ledger: LedgerDuplicates, scope: Scope) => {
+  const rows = await ledger.duplicateRows([scope.account]);
+  const matches = duplicateMatches(
+    rows,
+    await ledger.mergedImports(),
+    await ledger.importedRanges(),
+    scope.window,
+  ).flatMap((m) => m.found);
+  const rowOf = byId(rows);
+  const pairs = matches.map(({ pair, sure }): Pairing => {
+    return {
+      keep: rowOf.get(pair.left.id) as DuplicateRow,
+      remove: rowOf.get(pair.right.id) as DuplicateRow,
+      days: pair.days,
+      confidence: sure ? "sure" : "tied",
+      tied_with: pair.tied_with,
+    };
+  });
+  const used = new Set(pairs.flatMap((p) => [p.keep.id, p.remove.id]));
+  const spare = rows.filter((r) => !used.has(r.id));
   return {
     pairs,
-    only_account: [...found.only_left, ...rows.filter((r) => taken.has(r.id))]
-      .filter(inRange)
-      .map(get),
-    only_other: found.only_right.filter(inRange).map(get),
-    tied_account: found.tied_left.filter(inRange).map(get),
+    only_account: spare.filter((r) => isBankId(r.id)),
+    only_other: spare.filter((r) => !isBankId(r.id)),
+    tied_account: [],
+  };
+};
+
+export const findPairs = async (ledger: LedgerDuplicates, scope: Scope): Promise<Pairs> => {
+  const found = scope.other
+    ? await pairAccounts(ledger, scope, scope.other)
+    : await pairSources(ledger, scope);
+  const inRange = (r: MatchableRow) =>
+    (!scope.from || r.date >= scope.from) && (!scope.to || r.date <= scope.to);
+  return {
+    pairs: found.pairs
+      .filter((p) => inRange(p.keep) || inRange(p.remove))
+      .sort((a, b) => a.keep.date.localeCompare(b.keep.date) || a.keep.id.localeCompare(b.keep.id)),
+    only_account: found.only_account.filter(inRange),
+    only_other: found.only_other.filter(inRange),
+    tied_account: found.tied_account.filter(inRange),
   };
 };
 

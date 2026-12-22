@@ -111,7 +111,8 @@ export const carriesOf = (remove: DuplicateRow, keep: DuplicateRow): string[] =>
 };
 
 const isFromMonarch = (id: string) => id.startsWith("monarch:");
-const isByHand = (id: string) => !isFromMonarch(id) && !id.startsWith("import:") && !isBankId(id);
+export const isByHand = (id: string) =>
+  !isFromMonarch(id) && !id.startsWith("import:") && !isBankId(id);
 
 interface Range {
   start: IsoDate;
@@ -204,13 +205,13 @@ const pairOf = (p: RowPairing, rowOf: Map<string, DuplicateRow>): DuplicatePair 
   };
 };
 
-const paired = (c: Coverage<DuplicateRow>) => {
+const paired = (c: Coverage<DuplicateRow>, window: number) => {
   const used = new Set<string>();
   const round = (bank: DuplicateRow[], imported: DuplicateRow[], sure: boolean) => {
     const found = pairRows(
       bank.filter((r) => !used.has(r.id)),
       imported.filter((r) => !used.has(r.id)),
-      DUPLICATE_WINDOW_DAYS,
+      window,
     ).pairs;
     return found.map((p) => {
       used.add(p.left.id).add(p.right.id);
@@ -237,20 +238,30 @@ const paired = (c: Coverage<DuplicateRow>) => {
   ];
 };
 
+export const duplicateMatches = (
+  rows: DuplicateRow[],
+  merged: MergedImport[],
+  ranges: ImportedRange[],
+  window = DUPLICATE_WINDOW_DAYS,
+) =>
+  coverage(rows, merged, ranges).map(({ accountId, from, to, ...covered }) => ({
+    accountId,
+    from,
+    to,
+    found: paired({ accountId, from, to, ...covered }, window),
+  }));
+
 export const findDuplicatePairs = (
   rows: DuplicateRow[],
   merged: MergedImport[],
   ranges: ImportedRange[],
 ): Duplicates => {
   const rowOf = new Map(rows.map((r) => [r.id, r]));
-  const groups = coverage(rows, merged, ranges).flatMap((c) => {
-    const found = paired(c);
+  const groups = duplicateMatches(rows, merged, ranges).flatMap(({ found, ...group }) => {
     const listed = (sure: boolean) =>
       found.filter((f) => f.sure === sure).map((f) => pairOf(f.pair, rowOf));
     if (!found.length) return [];
-    return [
-      { accountId: c.accountId, from: c.from, to: c.to, pairs: listed(true), tied: listed(false) },
-    ];
+    return [{ ...group, pairs: listed(true), tied: listed(false) }];
   });
   groups.sort((a, b) => a.accountId.localeCompare(b.accountId));
   return {

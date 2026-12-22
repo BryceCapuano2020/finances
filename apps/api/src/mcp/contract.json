@@ -6466,6 +6466,9 @@
                     "type": "string"
                   }
                 },
+                "added_by_hand": {
+                  "type": "boolean"
+                },
                 "keep": {
                   "type": "object",
                   "required": ["date", "merchant"],
