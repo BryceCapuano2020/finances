@@ -1,3 +1,4 @@
+import { isFlushing } from "./lib/delayedCommit.ts";
 import { codeFromStatus } from "./telemetry/errors.ts";
 import { reportError, requestHeaders, trackRequest } from "./telemetry/index.ts";
 
@@ -32,6 +33,9 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...requestHeaders() },
       body: body ? JSON.stringify(body) : null,
       signal: controller.signal,
+      // WebKit drops a request from a page that is unloading unless it is kept alive. Only then,
+      // because the browser refuses a large body on a kept-alive request.
+      keepalive: isFlushing(),
     });
     const text = await res.text();
     finishRequest(res);

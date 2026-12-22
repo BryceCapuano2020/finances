@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { delayedCommit, flushDelayedCommits } from "./delayedCommit.ts";
+import { delayedCommit, flushDelayedCommits, isFlushing } from "./delayedCommit.ts";
 
 describe("delayedCommit", () => {
   it("commits once however often it settles", () => {
@@ -16,5 +16,14 @@ describe("delayedCommit", () => {
     delayedCommit(commit).cancel();
     flushDelayedCommits();
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("says it is flushing only while a page-leave commit runs", () => {
+    const seen: boolean[] = [];
+    delayedCommit(() => seen.push(isFlushing()));
+    flushDelayedCommits();
+    delayedCommit(() => seen.push(isFlushing())).settle();
+    expect(seen).toEqual([true, false]);
+    expect(isFlushing()).toBe(false);
   });
 });
