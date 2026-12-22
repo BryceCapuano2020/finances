@@ -25,8 +25,13 @@ const imported = (date: string, assets: number, liabilities = 0): NetWorthBandPo
   otherCents: 0,
   assetsCents: assets,
   liabilitiesCents: liabilities,
-  importedTotal: true,
 });
+
+const importedAccounts = (closedOn: string): Account[] =>
+  ["assets", "liabilities"].map((kind) => ({
+    ...account(`monarch:history-${kind}`, "other", 0),
+    closedOn,
+  }));
 
 const split = (date: string, cash: number, investments: number, debt = 0, other = 0) => ({
   date,
@@ -41,6 +46,7 @@ const accounts = [
   account("c", "cash", 10_000),
   account("i", "investment", 20_000),
   account("d", "credit", -5_000),
+  ...importedAccounts("2030-12-07"),
 ];
 
 const run = (points: NetWorthBandPoint[], acc: Account[], range: NetWorthRange = "ALL") =>
@@ -109,7 +115,10 @@ describe("imported totals followed by accounts", () => {
 });
 
 describe("only imported totals", () => {
-  const t = run([imported("2030-12-01", 24_000, -2_000), imported(TODAY, 30_000, -2_000)], []);
+  const t = run(
+    [imported("2030-12-01", 24_000, -2_000), imported(TODAY, 30_000, -2_000)],
+    importedAccounts("2030-12-11"),
+  );
 
   it("has no split and no bands, only net worth", () => {
     expect(t.splitFrom).toBeNull();
@@ -146,7 +155,12 @@ describe("a real Other account", () => {
   it("still shows as Other next to imported totals", () => {
     const t = run(
       [imported("2030-12-01", 60_000), split(TODAY, 10_000, 20_000, 0, 40_000)],
-      [account("c", "cash", 10_000), account("i", "investment", 20_000), car],
+      [
+        account("c", "cash", 10_000),
+        account("i", "investment", 20_000),
+        car,
+        ...importedAccounts(TODAY),
+      ],
     );
     expect(t.bands).toEqual(["cash", "investments", "other"]);
     expect(wealthRows(t.days.at(-1)!, t).map((r) => r.name)).toEqual([
@@ -167,7 +181,7 @@ describe("a range that starts after the split", () => {
     split("2030-11-20", 1_000, 0),
     split(TODAY, 1_000, 0),
   ];
-  const acc = [account("c", "cash", 1_000)];
+  const acc = [account("c", "cash", 1_000), ...importedAccounts("2030-10-01")];
 
   it("marks every visible day as split", () => {
     const t = run(points, acc, "1M");
