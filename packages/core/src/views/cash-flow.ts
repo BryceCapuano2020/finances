@@ -167,8 +167,6 @@ const modeView = (
   const landedIncome = shownIncome(landedFlow, landedRows);
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
-    const received = n.valueCents - (projected ? 0 : n.projectedCents);
-    const spendValue = n.kind === "netIn" ? -n.valueCents : n.valueCents;
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const value = valueRows.get(n.id) ?? shownCents(n.valueCents, whole);
@@ -190,7 +188,7 @@ const modeView = (
       usualCents: usual === avg ? null : usual,
       hasUsual: usual !== null,
       avgCents: avg,
-      panelCents: shownCents(n.kind === "income" ? received : spendValue, whole),
+      panelCents: spendValueOf(n, figure),
       compareCents: shownCompare,
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
       sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), landedIncome),
