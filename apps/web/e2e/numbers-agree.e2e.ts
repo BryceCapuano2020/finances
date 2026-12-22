@@ -112,12 +112,7 @@ test.describe("numbers agree", () => {
           .innerText(),
       );
     const spentSum = sum(pairs.map((p) => dollars(p[0] ?? "0")));
-    const outsidePlan = await page
-      .locator('[data-marked-bill] td[data-label="Amount"]')
-      .allInnerTexts();
-    const planSum =
-      sum(pairs.map((p) => (p.length > 1 ? dollars(p[1] ?? "0") : 0))) -
-      sum(outsidePlan.map(dollars));
+    const planSum = sum(pairs.map((p) => (p.length > 1 ? dollars(p[1] ?? "0") : 0)));
     expect(await tile("Planned")).toBe(planSum);
     expect(await tile("Spent")).toBe(spentSum);
     expect(await tile("Left")).toBe(planSum - spentSum);

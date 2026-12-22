@@ -4,6 +4,7 @@ import { pairedIds } from "../flows/net.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { type ScheduleEntry, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
+import { withoutBillMoney } from "./bill-money.ts";
 import { duesIn, monthBills, owedBills, scheduleOf } from "./dues.ts";
 import { olderKeeping } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -205,7 +206,10 @@ export const withoutBills = (snapshot: Snapshot): Snapshot =>
   withoutCategories(snapshot, billIds(snapshot));
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
-  const kept = withoutCategories(snapshot, idsOf(snapshot, "fixed", "non_monthly"));
+  const kept = withoutCategories(
+    withoutBillMoney(snapshot),
+    idsOf(snapshot, "fixed", "non_monthly"),
+  );
   const paired = pairedIds(snapshot);
   return { ...kept, transactions: kept.transactions.filter((t) => !paired.has(t.id)) };
 };

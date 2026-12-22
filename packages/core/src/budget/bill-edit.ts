@@ -37,3 +37,32 @@ export const billAmountEdit = (
   const lines = [{ ...line, month }, ...later].map((l) => ({ ...l, plannedCents: moved }));
   return { entry, lines: moved === planned ? [] : lines };
 };
+
+export interface BillAmount {
+  id: string;
+  amountCents: number;
+}
+
+export const billPlanMoves = (
+  snapshot: Snapshot,
+  amounts: BillAmount[],
+  month: IsoMonth,
+  today: IsoDate,
+): BudgetLine[] => {
+  const moved = new Map<string, BudgetLine>();
+  let current = snapshot;
+  for (const { id, amountCents } of amounts) {
+    const edit = billAmountEdit(current, id, amountCents, month, today);
+    if (!edit) continue;
+    for (const line of edit.lines) moved.set(`${line.month}|${line.categoryId}`, line);
+    current = {
+      ...current,
+      schedule: scheduleOf(current).map((e) => (e.id === id ? edit.entry : e)),
+      budget: [
+        ...current.budget.filter((l) => !moved.has(`${l.month}|${l.categoryId}`)),
+        ...moved.values(),
+      ],
+    };
+  }
+  return [...moved.values()];
+};

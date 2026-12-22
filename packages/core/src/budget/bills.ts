@@ -32,6 +32,9 @@ export const billState = (row: BillRow): BillState =>
 
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
+export const billTotalCents = (row: BillRow): number =>
+  row.coveredCents + (row.paidCents === null ? row.planCents : 0);
+
 export const billedElsewhere = (rows: BillRow[]): Map<string, number> => {
   const totals = new Map<string, number>();
   for (const row of rows)

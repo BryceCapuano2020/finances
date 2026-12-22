@@ -5,10 +5,11 @@ import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { flexibleSpentCents } from "./averages.ts";
+import { markedBillRows } from "./bills.ts";
 import { BREAKDOWN_SIZE, splitBreakdown } from "./breakdown-split.ts";
-import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 import { olderTotalsIn } from "./older-range.ts";
+import { linesLessBills } from "./plan-lines.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 export interface BreakdownSlice {
@@ -129,7 +130,8 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
   const flexible = new Set(
     snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id),
   );
-  const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
+  const less = linesLessBills(snapshot, month, markedBillRows(snapshot, month, snapshot.asOf));
+  const lines = [...less.values()].filter((l) => flexible.has(l.categoryId));
   // Rollover stays on each category row. The flexible plan is the sum of planned amounts.
   const budget = lines.reduce((sum, l) => sum + l.plannedCents, 0);
   // The same function as the Flexible spent headline, so Plan left and the headline agree.

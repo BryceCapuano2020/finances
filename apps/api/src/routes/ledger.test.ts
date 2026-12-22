@@ -4,6 +4,7 @@ import {
   makeAccount,
   makeCategory,
   makeInsight,
+  makeStream,
   makeTransaction as txn,
 } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -420,6 +421,13 @@ describe("GET /snapshot", () => {
     const body = (await res.json()) as { asOf: string; transactions: Transaction[] };
     expect(body.asOf).toBe("2026-01-31");
     expect(body.transactions).toHaveLength(2);
+  });
+
+  it("sends no stored streams, so an old client shows no stale bill", async () => {
+    const { store, get } = await setup();
+    await store.replaceRecurring("monarch", [makeStream()]);
+    const res = await get("/snapshot?from=2026-01-01&to=2026-01-31");
+    expect(((await res.json()) as Snapshot).recurring).toEqual([]);
   });
 
   it("rejects bad dates", async () => {

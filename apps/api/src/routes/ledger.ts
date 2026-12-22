@@ -176,7 +176,10 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.get("/snapshot", async (c) => {
     const range = parseRange(c.req.query("from"), c.req.query("to"), MAX_SNAPSHOT_DAYS);
     if (!range) return bad("from and to must be YYYY-MM-DD, at most 731 days apart");
-    return c.json(await scheduledSnapshot(store(), range.from, range.to));
+    return c.json({
+      ...(await scheduledSnapshot(store(), range.from, range.to)),
+      recurring: [],
+    });
   });
 
   app.get("/net-worth", async (c) => {

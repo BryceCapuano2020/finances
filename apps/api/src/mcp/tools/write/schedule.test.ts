@@ -59,6 +59,31 @@ describe("schedule tools", () => {
     expect(await f.stored()).toMatchObject([{ id, name: "Water", endsOn: "2030-02-01" }]);
   });
 
+  it("moves the plan with an edited amount, as the web does", async () => {
+    const f = await scheduleFixture();
+    const bill = { ...WATER, category_id: "Household" };
+    const added = await done(f, "save_schedule_entry", {
+      entries: [bill, { ...bill, name: "Gas Works", amount_cents: -1_000 }],
+    });
+    const planned = async () =>
+      (await f.ledger.snapshot("2030-01-01", "2030-02-28")).budget.find(
+        (l) => l.categoryId === "c2" && l.month === "2030-02",
+      )?.plannedCents;
+    await done(f, "set_plan", {
+      month: "2030-02",
+      lines: [{ category: "c2", planned_cents: 5_000 }],
+    });
+    const ids = (await f.stored()).map((e) => e.id);
+    expect(added.rows_changed).toBe(2);
+    await done(f, "save_schedule_entry", {
+      entries: [
+        { id: ids[0], amount_cents: -6_000 },
+        { id: ids[1], amount_cents: -2_000 },
+      ],
+    });
+    expect(await planned()).toBe(8_000);
+  });
+
   it("previews without writing, and refuses a list with one bad item", async () => {
     const f = await scheduleFixture();
     const preview = await done(f, "save_schedule_entry", { entries: [WATER], dry_run: true });

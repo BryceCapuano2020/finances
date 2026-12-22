@@ -102,6 +102,7 @@ interface FixedFigures {
   plannedCents: number;
   rows?: FixedRow[];
   unbudgeted?: true;
+  holdsMarkedBills?: true;
 }
 
 export const billsCardFigures = (
@@ -132,9 +133,6 @@ export const billsCardFigures = (
   return {
     paidCents: sum(paid) + unplanned + view.markedPaidCents,
     totalCents:
-      (fixed?.plannedCents ?? 0) +
-      sum(rows.map((r) => (bills.get(r.id ?? "")?.totalCents ?? r.planCents) - r.planCents)) +
-      unplanned +
-      view.markedCents,
+      (fixed?.plannedCents ?? 0) + unplanned + (fixed?.holdsMarkedBills ? 0 : view.markedCents),
   };
 };

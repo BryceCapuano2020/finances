@@ -1,6 +1,7 @@
+import { flexibleRest } from "../budget/averages.ts";
 import { dueBills } from "../budget/calendar.ts";
 import { owedPaychecks } from "../budget/dues.ts";
-import { rangeAverages, restBeyondBills } from "../budget/figures.ts";
+import { rangeAverages } from "../budget/figures.ts";
 import { spendingRowsIn, UNCATEGORIZED } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
@@ -147,7 +148,7 @@ const addRest = (
 ) => {
   const month = monthOf(from);
   if (from !== `${month}-01` || to !== monthEnd(month) || month !== monthOf(today)) return;
-  for (const [id, rest] of restBeyondBills(snapshot, month, today))
+  for (const [id, rest] of flexibleRest(snapshot, month, today))
     add(expense, byId.get(id), rest, rest);
 };
 

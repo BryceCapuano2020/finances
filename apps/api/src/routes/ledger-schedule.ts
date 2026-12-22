@@ -1,6 +1,5 @@
 import {
   addDays,
-  billAmountEdit,
   type Command,
   type DateRange,
   decideScheduleEntry,
@@ -14,7 +13,7 @@ import {
 } from "@finances/core";
 import { type Context, Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
+import { planMoves } from "../db/plan-moves.ts";
 import { isoDate, objectList, plainObject } from "../parse.ts";
 import { badRequest } from "./ledger-respond.ts";
 
@@ -41,11 +40,10 @@ export const ledgerScheduleRoutes = (
     return Response.json({ error: outcome.message }, { status });
   };
 
-  const planMoves = async (id: string, cents: unknown, month: unknown, day: IsoDate) => {
-    if (typeof month !== "string" || !isoDate(`${month}-01`) || !Number.isInteger(cents)) return [];
-    const snapshot = await scheduledSnapshot(store(), addDays(day, -HISTORY_DAYS), day);
-    return billAmountEdit(snapshot, id, cents as number, month, day)?.lines ?? [];
-  };
+  const amountMoves = (id: string, cents: unknown, month: unknown, day: IsoDate) =>
+    typeof month === "string" && isoDate(`${month}-01`) && Number.isInteger(cents)
+      ? planMoves(store(), [{ id, amountCents: cents as number }], month, day)
+      : [];
 
   const suggestionIds = async () =>
     (await store().scheduleEntries()).filter((e) => e.state === "suggested").map((e) => e.id);
@@ -91,7 +89,7 @@ export const ledgerScheduleRoutes = (
     const { planMonth, ...changes } = fields;
     const id = c.req.param("id");
     const entry = { ...changes, id, create: false };
-    const lines = await planMoves(id, changes.amountCents, planMonth, today(c));
+    const lines = await amountMoves(id, changes.amountCents, planMonth, today(c));
     return run(c, saveScheduleEntry, { entries: [entry], lines, today: today(c) });
   });
 

@@ -1,6 +1,6 @@
 export * from "./accounts/index.ts";
 export * from "./agent/index.ts";
-export { billAmountEdit } from "./budget/bill-edit.ts";
+export { type BillAmount, billAmountEdit, billPlanMoves } from "./budget/bill-edit.ts";
 export { billMarks, entryFor, withEntries } from "./budget/bill-marks.ts";
 export * from "./budget/index.ts";
 export * from "./categorize/index.ts";
