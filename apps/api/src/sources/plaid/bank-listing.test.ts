@@ -82,3 +82,33 @@ it("takes the last change the bank made when no listing day is stored", async ()
   await sync("25", rest);
   expect((await account())?.bankLastReportedOn).toBe("2030-11-01");
 });
+
+it("keeps an owner's close a drop when the bank is removed later", async () => {
+  const { db, ledger, sync } = await world();
+  await sync("01");
+  await sync("05", rest);
+  await ledger.closeAccount(ID, "2030-11-06");
+  const others = rest.map((a) => `plaid:${a.account_id}`);
+  await ledger.closeAccounts([ID, ...others], "2030-11-20");
+  await db.prepare("DELETE FROM plaid_item_accounts").run();
+  const { accounts } = await ledger.snapshot("2030-10-01", "2030-11-30");
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  expect(byId.get(ID)).toMatchObject({ closedOn: "2030-11-06" });
+  expect(byId.get(ID)?.disconnected).toBeUndefined();
+  expect(byId.get(others[0] as string)).toMatchObject({
+    closedOn: "2030-11-20",
+    disconnected: true,
+  });
+});
+
+it("leaves out a marked account nobody closed when the bank is removed", async () => {
+  const { db, ledger, sync } = await world();
+  await sync("01");
+  await sync("05", rest);
+  await ledger.closeAccounts([ID], "2030-11-20");
+  await db.prepare("DELETE FROM plaid_item_accounts").run();
+  const { accounts } = await ledger.snapshot("2030-10-01", "2030-11-30");
+  const account = accounts.find((a) => a.id === ID);
+  expect(account).toMatchObject({ closedOn: "2030-11-20", disconnected: true });
+  expect(account?.bankLastReportedOn).toBeUndefined();
+});
