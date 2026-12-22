@@ -280,6 +280,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Statements are imported by the agent through the MCP import_statement tool. The app does not parse statement files and has no in-app import card.
 
+## A statement line the feed already brought (2026-12-21, job I)
+
+- A statement line matches a bank feed charge of the exact amount up to 4 days apart, one to one, and is not added again. A line from an earlier statement or a hand entry still needs the same day.
+
 ## Round 10 preview (2026-12-14)
 
 - The year heat strip is removed from Plan too. The year lives only in the Spending year section.
