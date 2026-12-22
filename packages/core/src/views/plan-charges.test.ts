@@ -30,14 +30,14 @@ describe("a charge the bill matcher misses", () => {
     categories: [power],
     budget: [line({ categoryId: "power", plannedCents: 5000 })],
     recurring: [powerBill],
-    transactions: [spend("p", "2026-12-09", 4000, "power")],
+    transactions: [spend("p", "2026-12-09", 2000, "power")],
   });
 
   it("is spent on the Budget row while the bill stays unpaid", () => {
     expect(billRows(snapshot, month, today)[0]?.paidCents).toBeNull();
     const view = planView(snapshot, month, { today });
-    expect(rowOf(view, "power")?.spentCents).toBe(4000);
-    expect(view.top.spentCents).toBe(4000);
+    expect(rowOf(view, "power")?.spentCents).toBe(2000);
+    expect(view.top.spentCents).toBe(2000);
   });
 
   it("does not count as paid in the card header while the row says unpaid", () => {
