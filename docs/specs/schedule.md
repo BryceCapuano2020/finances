@@ -68,7 +68,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
 
 ## Figures
-- Every confirmed bill, and every strong suggestion, due this month shows on the Bills card and counts in Bills still to pay, whatever its category type or cadence. This follows the 2026-12-17 decision on confirmed streams and replaces the fixed-only rule of 2026-12-15. A quarterly bill counts only in a month it is due.
+- Every confirmed bill, and every strong suggestion, due this month shows on the Bills card and counts in Bills still to pay, whatever its category type or cadence. This follows the 2026-12-17 decision on confirmed streams and replaces the fixed-only rule of 2026-12-15. A quarterly or yearly bill counts in the month it is due and in no other month. The owner confirmed this on 2026-12-21, asked whether a quarterly bill due this month counts: "well yes, if its that quarty". PR 4 logs it in `docs/decisions.md` as a change to the 2026-12-15 Bills card rule, with those words. Until PR 4 the old rule stands.
 - Paid in the Bills header counts each bill up to its expected amount, so paid is a part of the total (2026-12-20). The row and Spent still show the full charge.
 - `figures.ts` owns these sums.
 
