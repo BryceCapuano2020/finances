@@ -1,7 +1,7 @@
 import { valueAxis } from "../chart.ts";
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthBandPoint } from "../domain.ts";
-import { formatAxis } from "../money.ts";
+import { formatBalanceAxis } from "../money.ts";
 import { isDebt } from "./groups.ts";
 import { type NetWorthRange, rangeStart } from "./view.ts";
 
@@ -85,7 +85,7 @@ export const wealthAxis = (minCents: Cents, maxCents: Cents): WealthAxis => {
     ticks: axis.ticks.map((cents) => ({
       cents,
       position: axis.position(cents),
-      label: formatAxis(cents),
+      label: formatBalanceAxis(cents),
     })),
     position: axis.position,
   };

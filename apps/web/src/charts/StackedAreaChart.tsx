@@ -10,7 +10,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "reac
 import { spreadLabels } from "../lib/chartMath.ts";
 import { fitTickCount } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
-import { formatDollars } from "../lib/format.ts";
+import { formatWealthRow } from "../lib/format.ts";
 import { endTagMargin } from "../lib/networth.ts";
 import { DateTicks, EndTags, Gridlines } from "./Axes.tsx";
 import { Crosshair, Line } from "./Marks.tsx";
@@ -42,6 +42,7 @@ const BAND_KEYS = ["cash", "investments", "other", "debt"] as const;
 const ribbon = (topPath: string, bottom: Pt[]): string =>
   `${topPath} ${pointsPath(bottom.toReversed()).replace("M", "L")}Z`;
 
+const formatEnd = (row: WealthRow | undefined): string => (row ? formatWealthRow(row) : "");
 const middle = (layer: WealthLayer): number => (layer.from + layer.to) / 2;
 
 export const StackedAreaChart = ({
@@ -73,7 +74,7 @@ export const StackedAreaChart = ({
   const phone = W < PHONE_WIDTH;
   const plotHeight = phone ? PHONE_PLOT : WIDE_PLOT;
   const last = days.at(-1);
-  const endValues = last ? wealthRows(last, drawn).map((r) => formatDollars(r.cents)) : [];
+  const endValues = last ? wealthRows(last, drawn).map(formatWealthRow) : [];
   const right = endTagMargin(endValues, phone ? PHONE_RIGHT : BASE_MARGIN.right);
   const MARGIN = {
     ...BASE_MARGIN,
@@ -98,7 +99,7 @@ export const StackedAreaChart = ({
   const text = (day: WealthDay) =>
     `${shortDate(day.date)} ${day.date.slice(0, 4)}, ${rows(day)
       .toSorted((a, b) => Number(b.key === "net") - Number(a.key === "net"))
-      .map((r) => `${r.name} ${formatDollars(r.cents)}`)
+      .map((r) => `${r.name} ${formatWealthRow(r)}`)
       .join(", ")}`;
   const step = (by: number) =>
     setHover((h) => Math.min(count - 1, Math.max(0, (h ?? count - 1) + by)));
@@ -134,7 +135,7 @@ export const StackedAreaChart = ({
   );
   const endTags = ends.map((e, i) => ({
     name: names.get(e.key)?.name ?? "",
-    value: formatDollars(names.get(e.key)?.cents ?? 0),
+    value: formatEnd(names.get(e.key)),
     y: endYs[i] ?? y(e.at),
   }));
 
@@ -261,7 +262,7 @@ export const StackedAreaChart = ({
                 aria-hidden="true"
                 style={{ background: SERIES_COLOR[r.key] }}
               />
-              <span className="muted">{r.name}</span> <strong>{formatDollars(r.cents)}</strong>
+              <span className="muted">{r.name}</span> <strong>{formatWealthRow(r)}</strong>
             </span>
           ))}
         </div>

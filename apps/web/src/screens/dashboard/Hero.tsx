@@ -16,7 +16,13 @@ import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
-import { formatDollars, formatNet, formatSigned, viewOptions } from "../../lib/format.ts";
+import {
+  formatBalance,
+  formatDollars,
+  formatNet,
+  formatSigned,
+  viewOptions,
+} from "../../lib/format.ts";
 import { heroChip, heroGap, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
@@ -137,7 +143,7 @@ export const Hero = memo(() => {
         {strip.netWorthCents === null ? null : (
           <StripFigure
             label="Net worth"
-            value={formatDollars(strip.netWorthCents)}
+            value={formatBalance(strip.netWorthCents)}
             chip={<NetWorthChip cents={strip.netWorthChangeCents} />}
           />
         )}
