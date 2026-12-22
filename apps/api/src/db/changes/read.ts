@@ -7,7 +7,7 @@ import {
   objectRows,
 } from "@finances/core";
 import { objectScope } from "./history.ts";
-import { tracked } from "./tracked.ts";
+import { isTracked, tracked } from "./tracked.ts";
 
 export interface StoredRow {
   batch_id: string;
@@ -37,7 +37,10 @@ interface BatchRow {
 export const parseRecord = (json: string | null) =>
   json === null ? null : (JSON.parse(json) as ChangeRecord);
 
+export const readInFull = (rows: StoredRow[]): boolean => rows.every((r) => isTracked(r.tbl));
+
 export const toChangeRows = (row: StoredRow): ChangeRow[] => {
+  if (!isTracked(row.tbl)) return [];
   const def = tracked(row.tbl);
   const entityId = `${def.prefix ?? ""}${(JSON.parse(row.key_json) as unknown[]).join("|")}`;
   const extra = {

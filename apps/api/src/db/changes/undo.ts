@@ -7,7 +7,14 @@ import {
 } from "@finances/core";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { orphanedRows } from "./orphans.ts";
-import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
+import {
+  changeBatch,
+  parseRecord,
+  readInFull,
+  type StoredRow,
+  storedRows,
+  toChangeRows,
+} from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
@@ -71,6 +78,7 @@ export const withoutStranded = (fresh: StoredRow[], all: StoredRow[]) => {
 
 const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
   const rows = await storedRows(db, id);
+  if (!readInFull(rows)) return { fresh: [], skipped: rows };
   const current = await currentRecords(db, id, rows);
   const now = (r: StoredRow) =>
     overlay.has(rowKey(r)) ? overlay.get(rowKey(r)) : current.get(rowKey(r));

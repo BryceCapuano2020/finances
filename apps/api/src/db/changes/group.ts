@@ -1,6 +1,13 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
 import { byKeys, type ChangeLog } from "./capture.ts";
-import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
+import {
+  changeBatch,
+  parseRecord,
+  readInFull,
+  type StoredRow,
+  storedRows,
+  toChangeRows,
+} from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
@@ -61,6 +68,8 @@ export const undoGroup = async (
   if (found.some((b) => JSON.parse(b.actor_json).kind === "sync")) return { kind: "sync" };
   if (found.some((b) => b.undone_by)) return { kind: "undone" };
   const batchRows = await Promise.all(found.map((b) => storedRows(db, b.id)));
+  const all = batchRows.flat();
+  if (!readInFull(all)) return { kind: "stale", rows: all.flatMap(toChangeRows) };
   const current = new Map<string, string | null>();
   for (const [i, rows] of batchRows.entries())
     for (const tbl of new Set(rows.map((r) => r.tbl)))
