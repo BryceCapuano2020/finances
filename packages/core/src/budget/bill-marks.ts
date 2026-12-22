@@ -31,6 +31,7 @@ const newBill = (charge: Charge): ScheduleEntry => {
     accountId: charge.accountId,
     amountCents: charge.amountCents,
     amountVaries: false,
+    amountFrom: null,
     cadence: { every: "month", interval: 1, day: Number(charge.date.slice(8)) },
     anchor: charge.date,
     endsOn: null,

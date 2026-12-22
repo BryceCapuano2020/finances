@@ -38,6 +38,7 @@ export const demoSchedule = (): ScheduleEntry[] =>
     accountId: null,
     amountCents,
     amountVaries: id === "utilities",
+    amountFrom: null,
     cadence,
     anchor,
     endsOn: null,

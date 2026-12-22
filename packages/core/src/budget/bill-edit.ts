@@ -17,9 +17,11 @@ export const billAmountEdit = (
 ): BillAmountEdit | null => {
   const found = scheduleOf(snapshot).find((e) => e.id === entryId);
   if (!found) return null;
+  const cents = Math.sign(found.amountCents) * Math.abs(amountCents);
   const entry: ScheduleEntry = {
     ...found,
-    amountCents: Math.sign(found.amountCents) * Math.abs(amountCents),
+    amountCents: cents,
+    ...(cents === found.amountCents ? {} : { amountFrom: today }),
     state: "confirmed",
     strength: null,
   };

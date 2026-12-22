@@ -41,6 +41,7 @@ public struct ScheduleEntry: Codable, Sendable, Equatable {
     @Nullable public var accountId: String?
     public var amountCents: Cents
     public var amountVaries: Bool
+    @Nullable public var amountFrom: String?
     public var cadence: ScheduleCadence
     public var anchor: String
     @Nullable public var endsOn: String?
