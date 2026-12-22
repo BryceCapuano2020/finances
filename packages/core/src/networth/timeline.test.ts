@@ -74,20 +74,19 @@ describe("wealthTimeline days", () => {
   it("plain", () => {
     const t = only([band(TODAY, 10_000, 20_000, -5_000)], open(10_000, 20_000, -5_000));
     expect(dayRow(t.days[0])).toEqual([10_000, 20_000, 0, -5_000, 25_000]);
-    expect(t.hasOther).toBe(false);
-    expect(t.hasDebt).toBe(true);
+    expect(t.bands).not.toContain("other");
+    expect(t.bands).toContain("debt");
   });
 
   it("other asset", () => {
     const t = only([band(TODAY, 0, 0, 0, 40_000)], open(0, 0, 0, 40_000));
     expect(t.days[0]?.otherCents).toBe(40_000);
-    expect(t.hasOther).toBe(true);
+    expect(t.bands).toContain("other");
   });
 
   it("no other", () => {
     const t = only([band(TODAY, 1, 1, 0)], open(1, 1, 0));
-    expect(t.hasOther).toBe(false);
-    expect(t.hasDebt).toBe(false);
+    expect(t.bands).toEqual(["cash", "investments"]);
   });
 
   it("moves an overpaid card into cash", () => {
@@ -184,12 +183,12 @@ describe("alignBands", () => {
 });
 
 describe("wealthAxis", () => {
-  it("includes zero, covers the data and prints no minus", () => {
+  it("includes zero, covers the data and prints a minus only below zero", () => {
     const axis = wealthAxis(-861_500, 17_640_000);
     expect(axis.ticks.some((t) => t.cents === 0)).toBe(true);
     expect(axis.hi).toBeGreaterThanOrEqual(17_640_000);
     expect(axis.lo).toBeLessThanOrEqual(-861_500);
-    expect(axis.ticks.every((t) => !t.label.includes("-"))).toBe(true);
+    expect(axis.ticks.every((t) => t.label.startsWith("-") === t.cents < 0)).toBe(true);
     expect(axis.ticks.find((t) => t.cents === 0)?.label).toBe("$0");
   });
 

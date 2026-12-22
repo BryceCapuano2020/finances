@@ -70,20 +70,20 @@ for (const width of [320, 375, 390]) {
 
 test.describe("overview fit at 320", () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  test("Net worth chip does not overlap To review in Day view (#528)", async ({ page }) => {
+  test("Customize does not overlap the Flexible spending figure in Day view (#528)", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Day", exact: true }).first().tap();
     await page.waitForTimeout(300);
     const overlap = await page.evaluate(() => {
-      const chip = document.querySelector(".nw-chip")!.getBoundingClientRect();
-      const review = [...document.querySelectorAll(".hero-fig")]
-        .find((el) => el.textContent?.includes("To review"))!
-        .getBoundingClientRect();
+      const button = document.querySelector(".ov-strip .customize")!.getBoundingClientRect();
+      const lead = document.querySelector(".ov-strip .hero-line")!.getBoundingClientRect();
       return !(
-        chip.right <= review.left ||
-        chip.left >= review.right ||
-        chip.bottom <= review.top ||
-        chip.top >= review.bottom
+        button.right <= lead.left ||
+        button.left >= lead.right ||
+        button.bottom <= lead.top ||
+        button.top >= lead.bottom
       );
     });
     expect(overlap).toBe(false);

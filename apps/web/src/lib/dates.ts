@@ -43,7 +43,6 @@ export const monthLabel = (month: string): string => {
   return `${MONTHS[m - 1]} ${y}`;
 };
 
-/** A short date that names its year once it is not this one. */
 export const sinceDate = (iso: string, today: string): string =>
   iso.slice(0, 4) === today.slice(0, 4) ? shortDate(iso) : `${shortDate(iso)}, ${iso.slice(0, 4)}`;
 

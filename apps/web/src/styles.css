@@ -442,7 +442,11 @@ button.chip[aria-pressed="true"] {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+.networth-old {
+  margin-top: var(--s1);
+}
 .tile .stat-line {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -3538,6 +3542,12 @@ main:focus {
   font-weight: 500;
   cursor: pointer;
 }
+.customize-button.icon-only,
+.ov-strip .customize-button {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
 .customize-button svg {
   color: var(--accent-text);
 }
@@ -3851,9 +3861,51 @@ main:focus {
 .hero-stats .hero-fig .value.accent {
   color: var(--accent-ink);
 }
-.nw-chip {
-  gap: 2px;
-  font-size: 11px;
+.ov-strip {
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ov-strip .hero-lead {
+  flex: 0 1 320px;
+}
+.ov-strip .hero-stats {
+  flex: 1;
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.ov-strip .customize {
+  margin-left: auto;
+}
+.hero-of {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.strip-flex .bar {
+  margin-top: var(--s2);
+  height: 4px;
+}
+.strip-flex .fill {
+  height: 4px;
+}
+.strip-flex .bar-tick {
+  height: 8px;
+  top: -2px;
+}
+.strip-sub {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s1, 4px);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.strip-bills .strip-sub {
+  display: block;
+  white-space: nowrap;
 }
 .spend-lower {
   display: grid;
@@ -4164,6 +4216,23 @@ main:focus {
   .hero-stats .customize {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+  .ov-strip {
+    position: relative;
+  }
+  .ov-strip .hero-lead {
+    flex: none;
+    padding-right: 44px;
+  }
+  .ov-strip .hero-stats {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .ov-strip .customize {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
   }
   .hero-stats .customize-popover {
     position: fixed;

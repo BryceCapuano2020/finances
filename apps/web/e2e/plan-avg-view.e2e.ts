@@ -132,11 +132,13 @@ for (const view of ["Against avg month", "Against plan"] as const) {
 test("bills and flexible spending match the Spending screen", async ({ page }) => {
   await page.goto("/?demo#/spending");
   const hero = page.locator('section[aria-label="Spending pace"]');
-  await expect(hero).toContainText("Flexible spent");
-  const text = (await hero.innerText()).replace(/\s+/g, " ");
-  const flexible = text.match(/Flexible spent\s*([-\u2212+]?\$[\d,]+)/)?.[1];
-  expect(flexible).toBeTruthy();
-  const heroChip = await hero.locator(".compare-chip > span[aria-hidden]").innerText();
+  await expect(hero).toContainText("Flexible spending");
+  const flexible = await hero.locator(".hero-number").innerText();
+  expect(flexible).toMatch(/^[-\u2212+]?\$[\d,]+$/);
+  // The gap shows in the Against view now that the strip has no chip.
+  await hero.getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  const heroChip = (await hero.locator(".hero-number").innerText()).replace(/^[-+\u2212]/, "");
   await page.goto("/?demo#/budget");
   await page.locator("main h1").waitFor();
   await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(

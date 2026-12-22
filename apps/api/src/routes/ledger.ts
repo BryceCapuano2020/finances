@@ -179,9 +179,11 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.get("/net-worth", async (c) => {
     const range = parseRange(c.req.query("from"), c.req.query("to"));
     if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
-    return c.json(
-      await store().netWorth(range.from, range.to, { backfill: c.req.query("backfill") === "1" }),
-    );
+    const opts = {
+      backfill: c.req.query("backfill") === "1",
+      perAccount: c.req.query("accounts") === "1",
+    };
+    return c.json(await store().netWorth(range.from, range.to, opts));
   });
 
   app.get("/insights", async (c) => c.json(await store().insights()));

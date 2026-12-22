@@ -8,7 +8,7 @@ import {
 import { useMemo } from "react";
 import { SERIES_COLOR, StackedAreaChart } from "../charts/StackedAreaChart.tsx";
 import { shortDate } from "../lib/dates.ts";
-import { formatDollars } from "../lib/format.ts";
+import { formatWealthRow } from "../lib/format.ts";
 
 const chartName = (range: NetWorthRange) =>
   `Net worth by cash, investments and debt over ${range === "ALL" ? "all time" : range}`;
@@ -41,6 +41,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
       otherCents: 0,
       debtCents: 0,
       netWorthCents: 0,
+      split: false,
     },
     timeline,
   );
@@ -70,7 +71,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
                 ) : null}
               </th>
               {wealthRows(day, timeline).map((r) => (
-                <td key={r.key}>{formatDollars(r.cents)}</td>
+                <td key={r.key}>{formatWealthRow(r)}</td>
               ))}
             </tr>
           ))}

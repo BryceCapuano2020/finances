@@ -1,13 +1,16 @@
+import { isImportedTotal } from "../accounts/imported.ts";
 import { valueAxis } from "../chart.ts";
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthBandPoint } from "../domain.ts";
-import { formatAxis } from "../money.ts";
+import { formatBalanceAxis } from "../money.ts";
 import { isDebt } from "./groups.ts";
 import { type NetWorthRange, rangeStart } from "./view.ts";
 
 const AXIS_TICKS = 8;
 
 export type WealthBand = "cash" | "investments" | "other" | "debt";
+
+const BAND_ORDER: WealthBand[] = ["cash", "investments", "other", "debt"];
 
 const BY_TYPE: Partial<Record<Account["type"], WealthBand>> = {
   cash: "cash",
@@ -48,6 +51,14 @@ export const alignBands = (
   }));
 };
 
+// Imported totals close on the day per-account balances begin, so earlier days have no split.
+const splitStart = (accounts: Account[]): IsoDate =>
+  accounts
+    .filter((a) => isImportedTotal(a) && !a.hidden)
+    .map((a) => a.closedOn ?? "")
+    .sort()
+    .at(-1) ?? "";
+
 export interface WealthDay {
   date: IsoDate;
   cashCents: Cents;
@@ -55,6 +66,8 @@ export interface WealthDay {
   otherCents: Cents;
   debtCents: Cents;
   netWorthCents: Cents;
+  /** False before per-account history starts: only `netWorthCents` is known. */
+  split: boolean;
 }
 
 export interface WealthTick {
@@ -72,8 +85,10 @@ export interface WealthAxis {
 
 export interface WealthTimeline {
   days: WealthDay[];
-  hasOther: boolean;
-  hasDebt: boolean;
+  /** Index of the first day with a split, or null when no visible day has one. */
+  splitFrom: number | null;
+  /** Categories with a balance on a split day in the visible range, in drawing order. */
+  bands: WealthBand[];
   axis: WealthAxis;
 }
 
@@ -85,13 +100,23 @@ export const wealthAxis = (minCents: Cents, maxCents: Cents): WealthAxis => {
     ticks: axis.ticks.map((cents) => ({
       cents,
       position: axis.position(cents),
-      label: formatAxis(cents),
+      label: formatBalanceAxis(cents),
     })),
     position: axis.position,
   };
 };
 
-const toDay = (p: NetWorthBandPoint, date: IsoDate): WealthDay => {
+const toDay = (p: NetWorthBandPoint, date: IsoDate, split: boolean): WealthDay => {
+  if (!split)
+    return {
+      date,
+      cashCents: 0,
+      investmentsCents: 0,
+      otherCents: 0,
+      debtCents: 0,
+      netWorthCents: p.assetsCents + p.liabilitiesCents,
+      split: false,
+    };
   let cash = p.cashCents;
   let investments = p.investmentsCents;
   let other = p.otherCents;
@@ -111,6 +136,7 @@ const toDay = (p: NetWorthBandPoint, date: IsoDate): WealthDay => {
     otherCents: other,
     debtCents: debt - shortfall,
     netWorthCents: p.assetsCents + p.liabilitiesCents,
+    split: true,
   };
 };
 
@@ -126,13 +152,18 @@ export const openBandPoint = (accounts: Account[], today: IsoDate): NetWorthBand
   };
 };
 
-const filled = (points: NetWorthBandPoint[], from: IsoDate, to: IsoDate): WealthDay[] => {
+const filled = (
+  points: NetWorthBandPoint[],
+  from: IsoDate,
+  to: IsoDate,
+  splitFrom: IsoDate,
+): WealthDay[] => {
   const days: WealthDay[] = [];
   let at = 0;
   for (let date = from; date <= to; date = addDays(date, 1)) {
     while (at + 1 < points.length && (points[at + 1]?.date ?? "") <= date) at++;
     const source = points[at];
-    if (source) days.push(toDay(source, date));
+    if (source) days.push(toDay(source, date, source.date >= splitFrom));
   }
   return days;
 };
@@ -149,14 +180,22 @@ export const wealthTimeline = (
   const start = rangeStart(range, today);
   const from = start && start > first ? start : first;
   const end = (source.at(-1)?.date ?? today) > today ? (source.at(-1)?.date ?? today) : today;
-  const days = filled(source, from, end);
+  const days = filled(source, from, end, splitStart(accounts));
   const stacked = days.map((d) => d.cashCents + d.investmentsCents + d.otherCents);
   const bottoms = days.map((d) => d.debtCents);
   const nets = days.map((d) => d.netWorthCents);
+  const splitFrom = days.findIndex((d) => d.split);
+  const used = (has: (d: WealthDay) => boolean) => days.some((d) => d.split && has(d));
+  const present: Record<WealthBand, boolean> = {
+    cash: used((d) => d.cashCents !== 0),
+    investments: used((d) => d.investmentsCents !== 0),
+    other: used((d) => d.otherCents !== 0),
+    debt: used((d) => d.debtCents !== 0),
+  };
   return {
     days,
-    hasOther: days.some((d) => d.otherCents !== 0),
-    hasDebt: days.some((d) => d.debtCents !== 0),
+    splitFrom: splitFrom < 0 ? null : splitFrom,
+    bands: BAND_ORDER.filter((k) => present[k]),
     axis: wealthAxis(Math.min(0, ...bottoms, ...nets), Math.max(1, ...stacked, ...nets)),
   };
 };
@@ -201,16 +240,29 @@ export const wealthLayers = (days: WealthDay[], axis: WealthAxis): WealthLayers[
 export interface WealthRow {
   key: WealthBand | "net";
   name: string;
-  cents: Cents;
+  /** Null where the day has no split: the cell stays empty, never $0. */
+  cents: Cents | null;
 }
 
-export const wealthRows = (
-  day: WealthDay,
-  drawn: { hasOther: boolean; hasDebt: boolean },
-): WealthRow[] => [
-  { key: "cash", name: "Cash", cents: day.cashCents },
-  { key: "investments", name: "Investments", cents: day.investmentsCents },
-  ...(drawn.hasOther ? [{ key: "other" as const, name: "Other", cents: day.otherCents }] : []),
-  ...(drawn.hasDebt ? [{ key: "debt" as const, name: "Debt", cents: day.debtCents }] : []),
-  { key: "net", name: "Net worth", cents: day.netWorthCents },
+const BAND_NAMES: Record<WealthBand, string> = {
+  cash: "Cash",
+  investments: "Investments",
+  other: "Other",
+  debt: "Debt",
+};
+
+const bandCents = (day: WealthDay): Record<WealthBand, Cents> => ({
+  cash: day.cashCents,
+  investments: day.investmentsCents,
+  other: day.otherCents,
+  debt: day.debtCents,
+});
+
+export const wealthRows = (day: WealthDay, drawn: { bands: WealthBand[] }): WealthRow[] => [
+  ...drawn.bands.map((key) => ({
+    key,
+    name: BAND_NAMES[key],
+    cents: day.split ? bandCents(day)[key] : null,
+  })),
+  { key: "net" as const, name: "Net worth", cents: day.netWorthCents },
 ];

@@ -86,17 +86,17 @@ describe("plan totals", () => {
     ["c", 15, 0, 22],
   ];
 
-  it("heads a section with the sum of its rows", () => {
+  it("heads a section with the sum of its planned amounts", () => {
     const section = plan(rows).sections[0];
-    expect(section).toMatchObject({ plannedCents: d(1085), spentCents: d(393) });
+    expect(section).toMatchObject({ plannedCents: d(1045), spentCents: d(393) });
   });
 
   it("sums the top figures from the sections", () => {
     const view = plan(rows);
     expect(view.top).toEqual({
-      plannedCents: d(1085),
+      plannedCents: d(1045),
       spentCents: d(393),
-      leftCents: d(692),
+      leftCents: d(652),
     });
   });
 
@@ -196,14 +196,14 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
   const rentPaid = (id: string, date: string) =>
     tx({ id, categoryId: "rent", merchant: "Landlord", amountCents: -d(1500), date });
 
-  it("counts a bill paid twice once, so the top matches the cards", () => {
+  it("counts both charges of a bill paid twice, so the top is the real spending", () => {
     const view = planView(
       base([rentPaid("r1", "2026-12-01"), rentPaid("r2", "2026-12-02")]),
       "2026-12",
     );
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(fixed).toMatchObject({ plannedCents: d(1500), spentCents: d(1500) });
-    expect(view.top.spentCents).toBe(d(1500));
+    expect(fixed).toMatchObject({ plannedCents: d(1500), spentCents: d(3000) });
+    expect(view.top.spentCents).toBe(d(3000));
   });
 
   it("shows a bill's plan and an unpaid bill as spent zero", () => {
@@ -413,5 +413,17 @@ describe("planViews", () => {
     const one = scans((s) => planView(s, month, { ...options, showUnused: false }));
     expect(one).toBeGreaterThan(0);
     expect(scans((s) => planViews(s, month, { ...options, showUnused: false }))).toBe(one);
+  });
+});
+
+describe("the Flexible header", () => {
+  it("is the sum of planned amounts while each row keeps its own rollover", () => {
+    const view = plan([
+      ["food", 500, -700, 0],
+      ["shopping", 300, 0, 0],
+    ]);
+    const flexible = view.sections.find((s) => s.key === "flexible");
+    expect(flexible?.plannedCents).toBe(d(800));
+    expect(flexible?.rows.map((r) => r.rolloverCents)).toEqual([d(-700), 0]);
   });
 });

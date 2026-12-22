@@ -25,8 +25,13 @@ test("Overview and Plan show the same chip and the Plan rows add up to it within
 }) => {
   await openDemo(page, "/spending");
   const hero = page.locator('section[aria-label="Spending pace"]');
-  const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
   const overviewAverage = (await hero.innerText()).match(/Avg month\s*\$([\d,]+)/)?.[1] ?? "";
+  // The gap shows in the Against view now that the strip has no chip.
+  await hero.getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  const overviewChip = money(
+    (await hero.locator(".hero-number").innerText()).replace(/^[-+\u2212]/, ""),
+  );
   await goTo(page, "/budget");
   const chip = flexibleTile(page).locator(".compare-chip > span[aria-hidden]");
   await expect(chip).toBeVisible();
@@ -39,9 +44,13 @@ test("Overview and Plan show the same chip and the Plan rows add up to it within
   expect(planChip).toBe(overviewChip);
 });
 
-test("the chip names the figure it compares against on both screens", async ({ page }) => {
+test("Overview Against and the Plan chip name the figure they compare against", async ({
+  page,
+}) => {
   await openDemo(page, "/spending");
-  await expect(page.locator(".compare-chip")).toContainText("versus avg month by today");
+  await page.getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  await expect(page.locator(".hero-lead .label")).toContainText("Against avg month");
   await goTo(page, "/budget");
   await expect(page.locator('section[aria-label="Budget pace"] .compare-chip .sr')).toContainText(
     "versus avg month by today",
@@ -77,7 +86,7 @@ test("Turn off keeps a row in place, shown off, until Done", async ({ page }) =>
   await flip(page, "Groceries");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
-  await expect(page.locator("section.card", { hasText: "Turned off" })).toContainText("Groceries");
+  await expect(page.getByRole("region", { name: "Turned off" })).toContainText("Groceries");
 });
 
 test("Save budget returns focus to the first plan cell", async ({ page }) => {

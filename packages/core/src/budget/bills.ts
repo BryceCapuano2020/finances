@@ -1,4 +1,4 @@
-import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { billMatches, closestMatch } from "./bill-match.ts";
 import { billDues, billIds, dueIn } from "./bill-schedule.ts";
@@ -14,12 +14,35 @@ export interface BillRow {
   planCents: number;
   lineCents: number;
   paidCents: number | null;
+  paidBy?: { id: string; categoryId: string };
 }
 
 export type BillState = "paid" | "late" | "upcoming";
 
 export const billState = (row: BillRow, today: IsoDate): BillState =>
   row.paidCents !== null ? "paid" : row.dueDate < today ? "late" : "upcoming";
+
+const paymentOf = (match: Transaction | null | undefined) =>
+  match
+    ? {
+        paidCents: -match.amountCents,
+        paidBy: { id: match.id, categoryId: match.categoryId ?? "" },
+      }
+    : { paidCents: null };
+
+export const billedElsewhere = (rows: BillRow[]): Map<string, number> => {
+  const payments = new Map(
+    rows.flatMap((r) =>
+      r.paidBy && (r.marked || r.paidBy.categoryId !== r.categoryId)
+        ? [[r.paidBy.id, { categoryId: r.paidBy.categoryId, cents: r.paidCents ?? 0 }] as const]
+        : [],
+    ),
+  );
+  const totals = new Map<string, number>();
+  for (const { categoryId, cents } of payments.values())
+    totals.set(categoryId, (totals.get(categoryId) ?? 0) + cents);
+  return totals;
+};
 
 export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
   const dues = billDues(snapshot, month, today);
@@ -56,7 +79,7 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
           dueDate: due.date,
           planCents,
           lineCents: line,
-          paidCents: match ? -match.amountCents : null,
+          ...paymentOf(match),
         },
       ];
     })
@@ -94,7 +117,7 @@ export const markedBillRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
           dueDate,
           planCents,
           lineCents: planCents,
-          paidCents: match ? -match.amountCents : null,
+          ...paymentOf(match),
         },
       ];
     });
