@@ -27,12 +27,7 @@ const covered = (page: Page) =>
       .filter(({ box }) => box.height > 0 && box.bottom > sheet.top && box.top < sheet.bottom)
       .map(({ name, box }) => ({
         name,
-        // Only the part inside the sheet is on screen. The rest has scrolled past its edge.
-        px: Math.max(
-          0,
-          Math.min(toast.bottom, box.bottom, sheet.bottom) -
-            Math.max(toast.top, box.top, sheet.top),
-        ),
+        px: Math.max(0, Math.min(toast.bottom, box.bottom) - Math.max(toast.top, box.top)),
         across: toast.left < box.right && box.left < toast.right,
       }))
       .filter((c) => c.across && c.px > 0)
