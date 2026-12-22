@@ -89,9 +89,18 @@ interface Shape {
 const SAYS_NO_BILLER =
   /^(withdrawal|check|cheque|transfer|payment|debit|purchase|deposit|mobile|zelle|venmo|paypal|cash app)\b/;
 
+const changedPriceAtMostOnce = (cents: number[]) => {
+  const changes = cents.flatMap((c, i) => (i > 0 && c !== cents[i - 1] ? [i] : []));
+  const [at] = changes;
+  if (at === undefined) return true;
+  return (
+    changes.length === 1 && within(cents[at] as number, cents[at - 1] as number, SETTLES_PERCENT)
+  );
+};
+
 const clearlyOneBiller = ({ rows, days }: Series) =>
   days.length > 2 &&
-  new Set(days.map((d) => d.cents)).size === 1 &&
+  changedPriceAtMostOnce(days.map((d) => d.cents)) &&
   !SAYS_NO_BILLER.test(normalizePayee((rows.at(-1) as Transaction).merchant));
 
 const canBeStrong = (series: Series) =>

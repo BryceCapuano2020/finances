@@ -89,7 +89,7 @@ Precision first. A person should agree with at least 9 of 10 suggestions.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.
 - A cash withdrawal, known by its bank code, category or bank text, is never a bill.
-- A charge with no category and no bank code is strong only when one steady biller is plain: at least 3 charges of one amount under a name that is not a word like check or withdrawal.
+- A charge with no category and no bank code is strong only when one steady biller is plain: at least 3 charges, with at most one price change within 25 percent, under a name that is not a word like check or withdrawal.
 - Two charges less than 20 days apart count as extra. A monthly series has at most one.
 - Shops and other everyday spending count only as a membership. That is the exact same amount at least 4 times on a monthly date.
 - Bills are read from the last 6 months first. The full history is used when that gives nothing, or gives a long or unknown cycle.
