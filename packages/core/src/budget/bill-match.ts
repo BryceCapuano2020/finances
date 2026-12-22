@@ -1,7 +1,8 @@
-import { daysBetween } from "../dates.ts";
+import { daysBetween, monthOf } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 
 const WITHIN_DAYS = 7;
+const EARLY_DAYS = 20;
 const SHARE_NUMERATOR = 1;
 const SHARE_DENOMINATOR = 4;
 
@@ -24,7 +25,11 @@ export const billMatches = ({
   const sameMerchant = streamMerchants.includes(payment.merchant.toLowerCase());
   const nearPlan =
     paid > 0 && Math.abs(paid - planCents) * SHARE_DENOMINATOR <= planCents * SHARE_NUMERATOR;
-  const nearDue = Math.abs(daysBetween(payment.date, dueDate)) <= WITHIN_DAYS;
+  const nearDue =
+    Math.abs(daysBetween(payment.date, dueDate)) <= WITHIN_DAYS ||
+    (payment.date < dueDate &&
+      monthOf(payment.date) === monthOf(dueDate) &&
+      daysBetween(payment.date, dueDate) <= EARLY_DAYS);
   return (sameCategory || sameMerchant) && nearPlan && nearDue;
 };
 
