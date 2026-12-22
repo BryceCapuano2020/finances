@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { makeCategory } from "../../../../test/builders.ts";
-import { type WriteFixture, writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import {
+  READ_ONLY,
+  SOME,
+  type WriteFixture,
+  writeFixture,
+} from "../../../../test/mcp/write-fixture.ts";
 import type { WriteResult } from "../../contract.ts";
 
 const must = async (f: WriteFixture, name: string, args: Record<string, unknown>) => {
@@ -261,6 +266,29 @@ describe("update_account with closed", () => {
     await refused({ account: "a1", closed: true }, "the bank still lists this account");
     await refused({ ...close, hidden: true }, "give closed true on its own");
     await refused({ account: "Card", closed: false }, "give closed true on its own");
+    await refused({ account: "Cash Box", closed: true }, "the bank still lists this account");
+  });
+
+  it("refuses without the right to make the change, and leaves the account as it was", async () => {
+    const f = await unlisted();
+    const start = await f.dump();
+    const code = async (args: object, grant = {}) =>
+      (await f.call("update_account", args, grant)) as { error?: { code: string } };
+    expect((await code({ account: "Nowhere", closed: true })).error?.code).toBe("not_found");
+    expect((await code(close, READ_ONLY)).error?.code).toBe("insufficient_scope");
+    expect((await code(close, SOME)).error?.code).toBe("account_not_allowed");
+    expect((await code({ account: "Card", closed: "true" })).error?.code).toBe("invalid_input");
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("leaves the account as the button does", async () => {
+    const [button, assistant] = [await unlisted(), await unlisted()];
+    await button.ledger.closeAccount("a2", "2030-02-01");
+    await must(assistant, "update_account", close);
+    const row = (f: typeof button) =>
+      f.db.prepare("SELECT * FROM accounts WHERE id = 'a2'").first();
+    expect(await row(assistant)).toEqual(await row(button));
+    expect(await assistant.batches()).toHaveLength(1);
   });
 });
 
