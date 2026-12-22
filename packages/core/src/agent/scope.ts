@@ -1,10 +1,11 @@
 import type { Snapshot } from "../domain.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 
 export const scopeSnapshot = (
   snapshot: Snapshot,
   allows: (accountId: string) => boolean,
 ): Snapshot => {
-  const transactions = snapshot.transactions.filter((t) => allows(t.accountId));
+  const transactions = pinUnposted(snapshot).transactions.filter((t) => allows(t.accountId));
   const kept = new Set(transactions.map((t) => t.id));
   return {
     ...snapshot,

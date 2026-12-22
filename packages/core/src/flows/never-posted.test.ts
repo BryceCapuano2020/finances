@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { scopeSnapshot } from "../agent/scope.ts";
 import { windowed } from "../budget/older.ts";
 import type { Account, Snapshot, Transaction } from "../domain.ts";
 import { merchantRows, merchantSpentCents } from "../merchant/index.ts";
@@ -251,5 +252,19 @@ describe("a charge at the edge of the loaded window", () => {
     expect(merchantRows(loaded).some((t) => t.id === "monarch:hold")).toBe(
       merchantRows(full).some((t) => t.id === "monarch:hold"),
     );
+  });
+});
+
+describe("a charge linked to a row an assistant cannot see", () => {
+  it("counts, as it does for the owner", () => {
+    const rows = [FIRST(), hold(), feed(20)];
+    const full = {
+      ...snapshot([...rows, row("monarch:back", 5, { accountId: "other", amountCents: 10_000 })]),
+      holdings: [],
+      recurring: [],
+      paybackLinks: [{ chargeId: "monarch:hold", paybackId: "monarch:back", confirmed: true }],
+    } as unknown as Snapshot;
+    const scoped = scopeSnapshot(full, (id) => id !== "other");
+    expect([...neverPostedIds(scoped)]).toEqual([]);
   });
 });
