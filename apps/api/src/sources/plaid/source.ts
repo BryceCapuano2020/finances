@@ -115,6 +115,8 @@ const syncInvestments = async (
 
 // An account with no stored listing day was last known listed when the bank last changed it.
 const missingFrom = async (ctx: Context, itemId: string, listed: { id: string }[]) => {
+  // An answer with no accounts at all says nothing about any one of them.
+  if (!listed.length) return [];
   const present = new Set(listed.map((a) => a.id));
   const gone = (await ctx.items.listings(itemId)).filter((l) => !present.has(l.id));
   if (!gone.length) return [];
