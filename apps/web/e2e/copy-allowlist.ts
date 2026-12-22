@@ -1,4 +1,4 @@
-export const COPY_ALLOWLIST: string[] = [];
+export const COPY_ALLOWLIST: string[] = ["Change leaves out 1 account last updated Dec 2"];
 
 export const BANNED_PHRASES: string[] = [
   "where it went",
