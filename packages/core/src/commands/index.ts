@@ -28,6 +28,7 @@ export {
   mergeTransactions,
   mergeTransactionsArgs,
 } from "./merge-transactions.ts";
+export { moveAccountRefs, moveAccountRefsArgs } from "./move-account-refs.ts";
 export {
   isTransactionState,
   recategorizeTransactions,
