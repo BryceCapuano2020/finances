@@ -143,9 +143,7 @@ describe("apply_bank_changes", () => {
       store.run(
         applyBankChanges,
         changes({
-          rows: [
-            bankRow({ id: "post1", pending_transaction_id: "pend1", merchant: "Sample Gym" }),
-          ],
+          rows: [bankRow({ id: "post1", pending_transaction_id: "pend1", merchant: "Sample Gym" })],
           removed: ["pend1"],
         }),
       );

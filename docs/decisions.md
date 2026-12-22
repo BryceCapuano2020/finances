@@ -375,3 +375,7 @@ Match Monarch for now.
 
 - A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
 - The Bills header counts paid per category up to its plan, so paid is a part of the total.
+
+## A pending charge that posts (2026-12-21, job I)
+
+- The posted row takes the bank's posted name, and rules and the bank's category run again. A name or category the owner changed stays, and so do both once the pending row was reviewed.
