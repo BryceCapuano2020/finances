@@ -1,5 +1,6 @@
 import {
   type ChangeActor,
+  type IsoDate,
   type ScheduleEntry,
   type ScheduleRefresh,
   scheduleRecord,
@@ -11,7 +12,23 @@ const SYNC: ChangeActor = { kind: "sync", source: "schedule" };
 
 export interface ScheduleWrites {
   refreshSchedule(refresh: ScheduleRefresh, seen: ScheduleEntry[]): Promise<boolean>;
+  /** The first suggestions. Writes nothing once the list has ever held an entry. */
+  seedSchedule(entries: ScheduleEntry[]): Promise<void>;
 }
+
+// A batch logs its own rows with neither side before it writes, so those do not count.
+const EVER_LISTED = `SELECT 1 FROM schedule_entries UNION ALL SELECT 1 FROM change_rows
+  WHERE tbl = 'schedule_entries' AND (before_json IS NOT NULL OR after_json IS NOT NULL)`;
+
+/** Cheap, so a read that has nothing to seed does not load a snapshot. */
+export const canSeed = async (db: D1Database, from: IsoDate, to: IsoDate): Promise<boolean> =>
+  (await db
+    .prepare(
+      `SELECT 1 WHERE EXISTS (SELECT 1 FROM transactions WHERE date BETWEEN ? AND ?)
+         AND NOT EXISTS (${EVER_LISTED})`,
+    )
+    .bind(from, to)
+    .first()) !== null;
 
 /**
  * Sync's only way into the schedule. Each statement checks the state itself, so a row the owner
@@ -34,6 +51,22 @@ export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrite
   const kept = new Set(["id", "dismissed_edits_json"]);
   const set = ALL.filter((c) => !kept.has(c)).map((c) => `${c} = excluded.${c}`);
   return {
+    async seedSchedule(entries) {
+      const at = now();
+      await log.write(
+        [
+          byIds(
+            "schedule_entries",
+            entries.map((e) => e.id),
+          ),
+        ],
+        [
+          db
+            .prepare(`${INSERT_ENTRIES} AND NOT EXISTS (${EVER_LISTED}) ON CONFLICT(id) DO NOTHING`)
+            .bind(JSON.stringify(entries.map((e) => scheduleRecord(e, at)))),
+        ],
+      );
+    },
     async refreshSchedule({ save, remove }, seen) {
       const ids = [...save.map((e) => e.id), ...remove];
       if (!ids.length) return true;

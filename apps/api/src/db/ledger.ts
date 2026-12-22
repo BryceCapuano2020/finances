@@ -22,6 +22,7 @@ import { type LedgerRulesApply, ledgerRulesApply } from "./ledger-rules-apply.ts
 import { type ScheduleReads, scheduleReads } from "./ledger-schedule.ts";
 import { type LedgerWrites, ledgerWrites } from "./ledger-write.ts";
 import { carriedSchedule } from "./schedule-carry.ts";
+import { firstSchedule } from "./schedule-first-read.ts";
 import { type ChunkRunner, chunkRunner } from "./write/chunks.ts";
 import { type SyncRecategorize, syncRecategorize } from "./write/recategorize.ts";
 import {
@@ -89,7 +90,10 @@ export const d1Ledger = (
     ...ledgerImport(db),
     ...commands,
     ...schedule,
-    scheduleEntries: () => carriedSchedule(db, now, reads, schedule.scheduleEntries),
+    scheduleEntries: async () => {
+      const entries = await carriedSchedule(db, now, reads, schedule.scheduleEntries);
+      return firstSchedule(db, now, reads, entries, schedule.scheduleEntries);
+    },
     ...scheduleWrites(db, now),
     ...chunkRunner(commands),
     ...syncRecategorize(db, commands),
