@@ -7,6 +7,7 @@ import { openLive, respond } from "./liveApi.ts";
 const ROUTE = "/budget/schedule";
 const DEMO = withExamples(demoSnapshot());
 const SEED = DEMO.schedule ?? [];
+const open = (page: Page, route: string) => openDemo(page, route, "examples");
 const viewOf = (entries = SEED) =>
   scheduleView(entries, DEMO.transactions, { from: "2026-12-01", to: "2026-12-31" }, DEMO_TODAY);
 
@@ -69,7 +70,7 @@ const openMessy = async (page: Page, entries: ScheduleEntry[]) => {
 export const defineScheduleTests = (engine: string) => {
   test.describe(`bills and paychecks in ${engine}`, () => {
     test("opens from the Bills card and the palette, on its own URL", async ({ page }) => {
-      await openDemo(page, "/budget");
+      await open(page, "/budget");
       await page.getByRole("link", { name: "Bills and paychecks" }).click();
       await expect(page).toHaveURL(/#\/budget\/schedule/);
       await expect(page.locator("main h1")).toHaveText("Bills and paychecks");
@@ -77,7 +78,7 @@ export const defineScheduleTests = (engine: string) => {
       for (const name of ["Paychecks", "Bills", "Subscriptions"])
         await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
 
-      await openDemo(page, "/spending");
+      await open(page, "/spending");
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByRole("combobox").fill("bills and pay");
       await page.keyboard.press("Enter");
@@ -85,7 +86,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("says what each row is and what is wrong with it", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await expect(rowOf(page, "Northwind Payroll")).toContainText("+$3,200");
       await expect(rowOf(page, "Northwind Payroll")).toContainText("Every 2 weeks");
       await expect(rowOf(page, "City Power")).toContainText("about $87");
@@ -99,7 +100,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("confirms one and takes it back", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       const row = rowOf(page, "Harbor Cable");
       await button(page, "Confirm Harbor Cable").click();
       await expect(page.locator(".toast")).toContainText("Confirmed Harbor Cable");
@@ -110,7 +111,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("confirms every strong suggestion at once, with one Undo", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await expect(confirmAll(page)).toHaveText("Confirm all 1");
       await confirmAll(page).click();
       await expect(page.locator(".toast")).toContainText("Confirmed 1");
@@ -121,7 +122,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("edits an amount and a cadence", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Fastlane Internet").click();
       await panel(page).getByLabel("Amount").fill("61.50");
       await pick(page, "How often", "Every 2 weeks");
@@ -136,7 +137,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("adds one", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Add").click();
       await save(page).click();
       await expect(panel(page).getByRole("alert")).toHaveText("Name is needed");
@@ -152,7 +153,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("dismisses, ends and deletes, each with Undo", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Harbor Cable").click();
       await panel(page).getByRole("button", { name: "Dismiss" }).click();
       await expect(rowOf(page, "Harbor Cable")).toHaveCount(0);
@@ -173,14 +174,14 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("ends a quiet one from its row", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Ended, Harbor Cable").click();
       await expect(rowOf(page, "Harbor Cable")).not.toContainText("No charge");
       await expect(rowOf(page, "Harbor Cable")).toContainText("Ended");
     });
 
     test("accepts a new price, a new name and an end", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Accept new price for Cloud Vault").click();
       await expect(rowOf(page, "Cloud Vault")).not.toContainText("New price");
       await expect(rowOf(page, "Cloud Vault")).toContainText("$3");
@@ -193,7 +194,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("dismisses an offered edit, with Undo", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       for (const [offer, name, text] of [
         ["new price", "Cloud Vault", "New price"],
         ["new name", "Lumen Music", "Now billed"],
@@ -207,7 +208,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("an open form follows an Undo, so Save cannot redo it", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Fastlane Internet").click();
       await panel(page).getByLabel("Amount").fill("61");
       await save(page).click();
@@ -217,7 +218,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("a date it cannot read keeps the form open", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Add").click();
       await panel(page).getByLabel("Name").fill("Car Tax");
       await panel(page).getByLabel("Amount").fill("300");
@@ -228,7 +229,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("ending one that has not started says when it ends", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Maple Property Mgmt").click();
       await panel(page).getByRole("button", { name: "End", exact: true }).click();
       await expect(page.locator(".toast")).toContainText("Maple Property Mgmt ends Jan 1");
@@ -276,7 +277,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("works by keyboard alone", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Fastlane Internet").focus();
       await page.keyboard.press("Enter");
       await expect(panel(page)).toBeVisible();
@@ -301,7 +302,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("a click on a row opens the form, and its buttons do their own job", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Confirm Harbor Cable").click();
       await expect(page.locator(".toast")).toContainText("Confirmed");
       await expect(panel(page)).toHaveCount(0);
@@ -313,7 +314,7 @@ export const defineScheduleTests = (engine: string) => {
 
     test("a phone row opens on tap, with a pencil on the date line", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       const row = rowOf(page, "Fastlane Internet");
       const edit = button(page, "Edit Fastlane Internet");
       await expect(edit).toHaveText("");
@@ -361,7 +362,7 @@ export const defineScheduleTests = (engine: string) => {
     ] as const) {
       test(`the form fits without scrolling at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
-        await openDemo(page, ROUTE);
+        await open(page, ROUTE);
         await button(page, "Edit Harbor Cable").click();
         await expect(save(page)).toBeInViewport();
         await pick(page, "How often", "Twice a month");
@@ -493,7 +494,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("section and form titles stay at 17 px or less", async ({ page }) => {
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await button(page, "Edit Harbor Cable").click();
       const sizes = await page
         .locator(".sched h2, .drawer h2")
@@ -503,7 +504,7 @@ export const defineScheduleTests = (engine: string) => {
 
     test("every control on a phone is a 44 px target with a name", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
-      await openDemo(page, ROUTE);
+      await open(page, ROUTE);
       await expect(button(page, "Edit Harbor Cable")).toBeVisible();
       const small = (scope: string) =>
         page.locator(scope).evaluateAll((all) =>
@@ -534,64 +535,68 @@ export const defineScheduleTests = (engine: string) => {
       await expect.poll(() => small(".drawer button, .drawer input")).toEqual([]);
     });
 
-    test("Budget, the calendar and this screen agree on every row", async ({ page }) => {
-      const { categories } = DEMO;
-      await openDemo(page, ROUTE);
-      await expect(page.locator(".sched-item")).toHaveCount(SEED.length);
-      const rows = [];
-      for (const entry of SEED) {
-        const row = rowOf(page, entry.name);
-        rows.push({
-          entry,
-          category: categories.find((c) => c.id === entry.categoryId)?.name,
-          amount: (await row.locator(".sched-amount").innerText()).replace("about ", ""),
-          date: await row.locator(".sched-date").innerText(),
-          ended: (await row.locator(".sched-status").getByText("Ended").count()) > 0,
-        });
-      }
-      const counted = rows.filter((r) => !r.ended && r.entry.strength !== "weak");
-      const bills = counted.filter((r) => r.entry.kind !== "paycheck");
-      const uncounted = rows.filter((r) => !counted.includes(r));
+    for (const [mode, data] of [
+      ["", demoSnapshot()],
+      ["examples", DEMO],
+    ] as const)
+      test(`Budget, the calendar and this screen agree on every row ${mode}`, async ({ page }) => {
+        const { categories, schedule = [] } = data;
+        await openDemo(page, ROUTE, mode);
+        await expect(page.locator(".sched-item")).toHaveCount(schedule.length);
+        const rows = [];
+        for (const entry of schedule) {
+          const row = rowOf(page, entry.name);
+          rows.push({
+            entry,
+            category: categories.find((c) => c.id === entry.categoryId)?.name,
+            amount: (await row.locator(".sched-amount").innerText()).replace("about ", ""),
+            date: await row.locator(".sched-date").innerText(),
+            ended: (await row.locator(".sched-status").getByText("Ended").count()) > 0,
+          });
+        }
+        const counted = rows.filter((r) => !r.ended && r.entry.strength !== "weak");
+        const bills = counted.filter((r) => r.entry.kind !== "paycheck");
+        const uncounted = rows.filter((r) => !counted.includes(r));
 
-      await openDemo(page, "/spending");
-      const days = page.locator(".calendar .cal-day");
-      await expect(days.first()).toBeVisible();
-      const labels = await days.evaluateAll((all) =>
-        all.map((el) => el.getAttribute("aria-label") ?? ""),
-      );
-      for (const { entry, category, amount } of bills) {
-        const day = Number(entry.anchor.slice(8));
-        const label = labels.find((l) => Number.parseInt(l, 10) === day) ?? "";
-        const named = label.includes(entry.name) || label.includes(category ?? entry.name);
-        expect(named, `${entry.name} on ${label}`).toBe(true);
-        if (day > Number(DEMO_TODAY.slice(8))) expect(label).toContain(`${amount} due`);
-      }
-      for (const { entry } of uncounted)
-        expect(labels.filter((label) => label.includes(entry.name))).toEqual([]);
-
-      await openDemo(page, "/budget");
-      const card = page.locator("tr.plan-bill");
-      await expect(card.first()).toBeVisible();
-      const dollars = (text: string) => Number(text.replace(/[^0-9.]/g, ""));
-      for (const category of new Set(bills.map((r) => r.category ?? r.entry.name))) {
-        const own = bills.filter((r) => (r.category ?? r.entry.name) === category);
-        const name = category === "Insurance" ? "Shield Insurance" : category;
-        const line = card
-          .filter({ has: page.locator("th", { hasText: name }) })
-          .filter({ has: page.locator("td.muted", { hasText: /[0-9]/ }) });
-        await expect(line).toHaveCount(1);
-        const total = own.reduce((sum, r) => sum + dollars(r.amount), 0);
-        await expect(line.locator('[data-label="Amount"]')).toContainText(
-          `$${total.toLocaleString("en-US")}`,
+        await openDemo(page, "/spending", mode);
+        const days = page.locator(".calendar .cal-day");
+        await expect(days.first()).toBeVisible();
+        const labels = await days.evaluateAll((all) =>
+          all.map((el) => el.getAttribute("aria-label") ?? ""),
         );
-        const paid = (await line.getByText("Paid", { exact: true }).count()) > 0;
-        expect(paid, name).toBe(own.every((r) => r.date.startsWith("Jan ")));
-      }
-      for (const { entry } of uncounted)
-        await expect(card.filter({ hasText: entry.name })).toHaveCount(0);
-      const pay = rows.find((r) => r.entry.kind === "paycheck");
-      await expect(page.locator("main")).toContainText(`${pay?.amount.slice(1)} to savings`);
-    });
+        for (const { entry, category, amount } of bills) {
+          const day = Number(entry.anchor.slice(8));
+          const label = labels.find((l) => Number.parseInt(l, 10) === day) ?? "";
+          const named = label.includes(entry.name) || label.includes(category ?? entry.name);
+          expect(named, `${entry.name} on ${label}`).toBe(true);
+          if (day > Number(DEMO_TODAY.slice(8))) expect(label).toContain(`${amount} due`);
+        }
+        for (const { entry } of uncounted)
+          expect(labels.filter((label) => label.includes(entry.name))).toEqual([]);
+
+        await openDemo(page, "/budget", mode);
+        const card = page.locator("tr.plan-bill");
+        await expect(card.first()).toBeVisible();
+        const dollars = (text: string) => Number(text.replace(/[^0-9.]/g, ""));
+        for (const category of new Set(bills.map((r) => r.category ?? r.entry.name))) {
+          const own = bills.filter((r) => (r.category ?? r.entry.name) === category);
+          const name = category === "Insurance" ? "Shield Insurance" : category;
+          const line = card
+            .filter({ has: page.locator("th", { hasText: name }) })
+            .filter({ has: page.locator("td.muted", { hasText: /[0-9]/ }) });
+          await expect(line).toHaveCount(1);
+          const total = own.reduce((sum, r) => sum + dollars(r.amount), 0);
+          await expect(line.locator('[data-label="Amount"]')).toContainText(
+            `$${total.toLocaleString("en-US")}`,
+          );
+          const paid = (await line.getByText("Paid", { exact: true }).count()) > 0;
+          expect(paid, name).toBe(own.every((r) => r.date.startsWith("Jan ")));
+        }
+        for (const { entry } of uncounted)
+          await expect(card.filter({ hasText: entry.name })).toHaveCount(0);
+        const pay = rows.find((r) => r.entry.kind === "paycheck");
+        await expect(page.locator("main")).toContainText(`${pay?.amount.slice(1)} to savings`);
+      });
 
     test("an empty list shows Add and nothing else", async ({ page }) => {
       await openMessy(page, []);

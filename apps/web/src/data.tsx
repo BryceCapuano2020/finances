@@ -109,18 +109,18 @@ const writeDemoEdits = (data: Loaded) => {
   }
 };
 
+const demoData = (f: typeof import("./fixtures.ts")) => {
+  const mode = new URLSearchParams(window.location.search).get("demo");
+  if (mode === "net-in") return f.netInDemoSnapshot();
+  return mode === "examples" ? f.withExamples(f.demoSnapshot()) : f.demoSnapshot();
+};
+
 const loadDemo = async (backfill: boolean): Promise<Loaded> => {
   const saved = readDemoEdits();
   if (saved) return { ...saved, backfill };
   const f = await import("./fixtures.ts");
   return {
-    snapshot: brandSnapshot(
-      f.withExamples(
-        new URLSearchParams(window.location.search).get("demo") === "net-in"
-          ? f.netInDemoSnapshot()
-          : f.demoSnapshot(),
-      ),
-    ),
+    snapshot: brandSnapshot(demoData(f)),
     insights: f.demoInsights(),
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),

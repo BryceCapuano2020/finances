@@ -198,7 +198,7 @@ test.describe("numbers agree", () => {
     await page.keyboard.type("20");
     await page.keyboard.press("Enter");
     await expect(bill.getByRole("button", { name: "Edit plan for Streaming" })).toHaveText("$20");
-    await expect(head).toHaveText(
+    await expect(head.locator(".num")).toHaveText(
       `$${paid?.toLocaleString()} of $${((total ?? 0) + 4).toLocaleString()} paid`,
     );
     await page.reload();

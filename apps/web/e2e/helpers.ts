@@ -30,8 +30,8 @@ const gotoLoading = (page: Page, url: string) =>
     },
   );
 
-export const openDemo = async (page: Page, route: string) => {
-  await gotoLoading(page, `/?demo#${route}`);
+export const openDemo = async (page: Page, route: string, mode = "") => {
+  await gotoLoading(page, `/?demo${mode && `=${mode}`}#${route}`);
   await page.locator("main h1").waitFor();
 };
 
