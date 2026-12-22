@@ -5,7 +5,8 @@ export type MonthDay = number | "last";
 export type Cadence =
   | { every: "week"; interval: 1 | 2 | 4 }
   | { every: "month"; interval: 1 | 2 | 3 | 6 | 12; day: MonthDay }
-  | { every: "half-month"; days: [MonthDay, MonthDay] };
+  | { every: "half-month"; days: [MonthDay, MonthDay] }
+  | { every: "unknown" };
 
 export interface ScheduleEntry {
   id: string;

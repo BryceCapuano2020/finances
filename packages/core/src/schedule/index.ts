@@ -16,7 +16,7 @@ export {
 } from "./overview.ts";
 export { normalizePayee } from "./payee.ts";
 export { settle } from "./settle.ts";
-export { suggest } from "./suggest.ts";
+export { suggest, suggestions } from "./suggest.ts";
 export type {
   Cadence,
   DismissedEdit,

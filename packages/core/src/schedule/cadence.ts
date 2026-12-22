@@ -46,6 +46,7 @@ export const dueDates = (
   to: IsoDate,
 ): IsoDate[] => {
   const { cadence, anchor, endsOn } = entry;
+  if (cadence.every === "unknown") return [];
   const end = endsOn !== null && endsOn < to ? endsOn : to;
   if (cadence.every === "week") return weeklyDates(anchor, 7 * cadence.interval, from, end);
   return cadence.every === "month"
@@ -54,6 +55,7 @@ export const dueDates = (
 };
 
 export const cycleDays = (cadence: Cadence): number => {
+  if (cadence.every === "unknown") return 12 * MONTH_DAYS;
   if (cadence.every === "week") return 7 * cadence.interval;
   return cadence.every === "month" ? MONTH_DAYS * cadence.interval : MONTH_DAYS / 2;
 };

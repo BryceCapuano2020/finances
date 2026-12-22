@@ -12,6 +12,7 @@ const OVERDUE_DAYS = 31;
 
 const perYear = (cadence: Cadence): number => {
   if (cadence.every === "week") return 52 / cadence.interval;
+  if (cadence.every === "unknown") return 0;
   return cadence.every === "month" ? 12 / cadence.interval : 24;
 };
 

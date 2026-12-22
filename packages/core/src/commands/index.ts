@@ -66,6 +66,7 @@ export {
 export { moveListing } from "./schedule-move-list.ts";
 export { type ScheduleRefresh, scheduleRefresh } from "./schedule-refresh.ts";
 export { scheduleEntryOf, scheduleRecord } from "./schedule-row.ts";
+export { suggestListing } from "./schedule-suggest-list.ts";
 export { setBill, setBillArgs } from "./set-bill.ts";
 export { type PlanLine, setPlan, setPlanArgs } from "./set-plan.ts";
 export {
