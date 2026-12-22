@@ -50,4 +50,28 @@ describe("bank text and renames", () => {
     ];
     expect(suggest(t, [gone], "2030-06-20", cats).map((e) => e.name)).toEqual(["City Power"]);
   });
+
+  const rawDescription = "PIXELBOX MEDIA 44";
+  const before = ["2030-01-09", "2030-02-09", "2030-03-09"];
+  const after = ["2030-04-09", "2030-05-09", "2030-06-09"];
+
+  it("keeps one strong entry when the bank changes the name and the category", () => {
+    const t = [
+      ...rows(before, -700, "Pixelbox", { rawDescription, categoryId: "fun" }),
+      ...rows(after, -700, "Vidcrate", { rawDescription, categoryId: "software" }),
+    ];
+    expect(suggest(t, [], "2030-06-20", cats)).toMatchObject([
+      { name: "Vidcrate", strength: "strong", payees: ["Pixelbox", "Vidcrate"] },
+    ]);
+  });
+
+  it("keeps two names apart when the amount changes with the category", () => {
+    const t = [
+      ...rows(before, -700, "Pixelbox", { rawDescription, categoryId: "fun" }),
+      ...rows(after, -1900, "Vidcrate", { rawDescription, categoryId: "software" }),
+    ];
+    const found = suggest(t, [], "2030-06-20", cats);
+    expect(found.flatMap((e) => (e.payees.length > 1 ? [e.payees] : []))).toEqual([]);
+    expect(found.map((e) => e.name)).toContain("Vidcrate");
+  });
 });

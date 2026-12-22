@@ -84,7 +84,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 ## Suggestions
 Precision first. A person should agree with at least 9 of 10 suggestions.
 
-- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most), they never use different categories, and the joined dates around the change still make one rhythm. Text that fails either of the first two for any pair of names belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
+- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most) and the joined dates around the change still make one rhythm. A new category at the change is allowed only when the account stays and the amount stays within 10 percent. Text that overlaps for any pair of names, or changes category without carrying on, belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.

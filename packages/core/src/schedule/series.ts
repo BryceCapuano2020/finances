@@ -8,6 +8,7 @@ import { rhythmOf } from "./rhythm.ts";
 
 export const STEADY_PERCENT = 10;
 const RENAME_PERCENT = 5;
+const SAME_AMOUNT_PERCENT = 10;
 const RENAME_GAP_DAYS = 45;
 const RENAME_DAY_SPREAD = 4;
 
@@ -104,10 +105,29 @@ export const oneRhythm = (earlier: Transaction[], later: Transaction[]): boolean
 
 type Sharing = [name: string, rows: Transaction[]][];
 
-/**
- * Each bank text that stands for one payee, with the names it went by in turn. Text that two names
- * use at once, or for different categories, belongs to nobody.
- */
+const carriesOn = (earlier: Transaction[], later: Transaction[]): boolean => {
+  const [last, first] = [earlier.at(-1) as Transaction, later[0] as Transaction];
+  return (
+    last.accountId === first.accountId &&
+    within(first.amountCents, last.amountCents, SAME_AMOUNT_PERCENT)
+  );
+};
+
+const onePayee = (inTurn: Sharing): boolean => {
+  const noOverlap = inTurn.every(([, a], i) =>
+    inTurn.slice(i + 1).every(([, b]) => tookOver(a, b)),
+  );
+  return (
+    noOverlap &&
+    inTurn.every(([, later], i) => {
+      const earlier = inTurn[i - 1]?.[1];
+      if (!earlier) return true;
+      const categories = new Set([...earlier, ...later].flatMap((t) => t.categoryId ?? []));
+      return categories.size <= 1 || carriesOn(earlier, later);
+    })
+  );
+};
+
 export const ownBankTexts = (rows: Transaction[]): Map<string, Sharing> => {
   const texts = new Map<string, Map<string, Transaction[]>>();
   for (const t of rows) {
@@ -123,13 +143,10 @@ export const ownBankTexts = (rows: Transaction[]): Map<string, Sharing> => {
   }
   const owned = new Map<string, Sharing>();
   for (const [text, names] of texts) {
-    const categories = new Set([...names.values()].flat().flatMap((t) => t.categoryId ?? []));
     const inTurn: Sharing = [...names].sort(([, a], [, b]) =>
       (a[0]?.date ?? "").localeCompare(b[0]?.date ?? ""),
     );
-    const alone = () =>
-      inTurn.every(([, a], i) => inTurn.slice(i + 1).every(([, b]) => tookOver(a, b)));
-    if (categories.size <= 1 && alone()) owned.set(text, inTurn);
+    if (onePayee(inTurn)) owned.set(text, inTurn);
   }
   return owned;
 };
