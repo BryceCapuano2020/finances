@@ -121,6 +121,9 @@ Routes, camelCase, under the same prefix as `/recurring`:
 - `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to today.
 - Creating or editing an entry makes it `confirmed`. Confirming an ended entry clears `endsOn`. Delete works on any state. Deleting a suggestion lets sync suggest it again, and dismissing it does not.
 - One call is one change with one undo. If any item is invalid or unknown, nothing is written. At most 100 items.
+- Adding an entry removes any suggestion of the same kind that shares a normalized payee, in the same change. Undo brings the suggestion back. So nothing counts twice between syncs.
+- Undoing a delete after sync has suggested the same id again is refused as `stale`.
+- `endsOn` before `anchor` answers 400.
 - Bad input answers 400 with a message naming the field. An unknown id answers 404.
 
 MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` and change id:
@@ -129,6 +132,8 @@ MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` 
 - `decide_schedule_entry`: `decisions`, as above.
 - `delete_schedule_entry`: `ids`. Marked destructive.
 - Writes need `ledger:write`. An entry tied to an account the connection may not change is refused with `account_not_allowed`.
+- A `schedule:` change belongs to its entry's account, both before and after the change, even when only one field changed. `list_changes`, session and group undo and single undo all follow it, so a connection never reads or undoes an edit to an entry in an account it may not use. An entry with no account is open to every connection.
+- `yearly_cents` carries the sign of `amount_cents`.
 
 `setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime.
 
