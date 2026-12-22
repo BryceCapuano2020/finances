@@ -144,6 +144,18 @@ describe("one bill reads the same on every screen", () => {
     );
   });
 
+  it("opens every bill the calendar lists", () => {
+    fc.assert(
+      fc.property(household, (snapshot) => {
+        const listed = calendarView(snapshot, MONTH, TODAY).days.flatMap((d) =>
+          d.inMonth ? d.bills : [],
+        );
+        for (const bill of listed)
+          expect(billView(snapshot, MONTH, TODAY, bill.billId)).not.toBeNull();
+      }),
+    );
+  });
+
   it("shows the same unpaid bills on the calendar, in cash flow and before the next paycheck", () => {
     fc.assert(
       fc.property(household, (snapshot) => {

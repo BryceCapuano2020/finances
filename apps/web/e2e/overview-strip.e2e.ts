@@ -122,8 +122,7 @@ for (const width of [1440, 390]) {
 
     test("no unpaid bills hides the Bills block", async ({ page }) => {
       await openWith(page, "/spending", (s) => {
-        // With no streams and no fixed categories, nothing is a bill.
-        s.recurring = [];
+        s.schedule = [];
         for (const c of s.categories) if (c.variability === "fixed") c.variability = "non_monthly";
       });
       await expect(strip(page).locator(".hero-number")).toBeVisible();

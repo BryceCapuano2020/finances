@@ -404,12 +404,11 @@ test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
 });
 
-test("Insurance has one schedule and one place on Budget, in Non-monthly (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("quarterly Insurance shows on Bills in its month and keeps its Non-monthly plan (owner decision 2026-12-21)", async ({
   page,
 }) => {
   await openDemo(page, `/budget?p=${DEC}`);
-  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toHaveCount(0);
-  await expect(page.locator("main").getByText("Insurance", { exact: true })).toHaveCount(1);
+  await expect(billsCard(page).locator("tbody tr", { hasText: "Shield Insurance" })).toHaveCount(1);
   await expect(page.locator('section.card[aria-label="Sinking funds"]')).not.toContainText(
     "Insurance",
   );

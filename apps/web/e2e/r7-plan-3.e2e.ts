@@ -43,7 +43,7 @@ test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
   );
 });
 
-test("a $0 plan on Gym keeps the row and the focus, and Bills left leaves quarterly Insurance out (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
+test("a $0 plan on Gym keeps the row and the focus, and Bills left counts quarterly Insurance in its month (owner decision 2026-12-21)", async ({
   page,
 }) => {
   await openDemo(page, "/budget");

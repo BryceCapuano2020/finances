@@ -57,6 +57,7 @@ export const FixedChecklist = ({
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
         {[...rows].sort(byDue).map((r) => {
           const bill = billOf(r.id);
+          const priced = r.editPlanCents > 0 ? bill?.entry : null;
           return (
             <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">
@@ -90,13 +91,16 @@ export const FixedChecklist = ({
                 ) : (
                   <PlanCell
                     name={r.name}
-                    cents={bill?.entry ? bill.entry.amountCents : r.editPlanCents}
+                    cents={priced?.amountCents ?? r.editPlanCents}
                     shownCents={bill ? bill.shownCents : r.planCents}
                     readOnly={readOnly}
                     onSave={(cents) =>
-                      bill?.entry && cents > 0
-                        ? onAmount(bill.entry.id, cents)
-                        : onPlanned(r.id, cents)
+                      priced && cents > 0 ? onAmount(priced.id, cents) : onPlanned(r.id, cents)
+                    }
+                    onUndo={(saved) =>
+                      priced && saved > 0
+                        ? onAmount(priced.id, priced.amountCents)
+                        : onPlanned(r.id, r.editPlanCents)
                     }
                   />
                 )}

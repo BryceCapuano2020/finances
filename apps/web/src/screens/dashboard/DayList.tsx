@@ -85,7 +85,7 @@ export const DayList = ({
         {rest.map((t) => row(t))}
         {bills.map((b) => (
           <li key={`${b.name}-${b.amountCents}`}>
-            <BillLink id={b.categoryId} month={monthOf(date)}>
+            <BillLink id={b.billId} month={monthOf(date)}>
               <span className="mix-icon">
                 <CategoryIcon
                   name={category(b.categoryId)?.name ?? b.name}

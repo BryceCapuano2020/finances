@@ -116,7 +116,7 @@ describe("calendarMonth", () => {
   it("shows stored recurring streams on future days as unpaid", () => {
     const days = calendarMonth(withStreams(rentStream), "2026-12", "2026-12-10");
     expect(day(days, "2026-12-15")?.bills).toEqual([
-      { categoryId: "rent", name: "Landlord", amountCents: 150000, paid: false },
+      { categoryId: "rent", billId: "rent", name: "Landlord", amountCents: 150000, paid: false },
     ]);
     expect(day(days, "2026-12-14")?.bills).toEqual([]);
   });

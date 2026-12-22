@@ -172,7 +172,7 @@ test("Undo while the hide is still saving ends included, also after a reload", a
   ).toHaveAttribute("aria-pressed", "false");
 });
 
-test("recurring turns off a detected stream", async ({ page }) => {
+test("recurring turns off a stored bill", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page, "Ironworks Gym");
   const recurring = drawer.getByRole("button", { name: "Recurring" });
@@ -182,9 +182,9 @@ test("recurring turns off a detected stream", async ({ page }) => {
   await expect
     .poll(() => sent.at(-1))
     .toEqual({
-      method: "PUT",
-      path: "/api/recurring/decisions/r-gym",
-      body: { decision: "rejected" },
+      method: "POST",
+      path: "/api/schedule/decide",
+      body: { decisions: [{ id: "r-gym", decision: "dismiss" }] },
     });
 });
 

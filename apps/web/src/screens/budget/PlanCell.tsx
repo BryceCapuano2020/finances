@@ -26,12 +26,14 @@ export const PlanCell = ({
   shownCents = cents,
   readOnly = false,
   onSave,
+  onUndo,
 }: {
   name: string;
   cents: number;
   shownCents?: number;
   readOnly?: boolean;
   onSave: (cents: number) => unknown;
+  onUndo?: (saved: number) => unknown;
 }) => {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export const PlanCell = ({
         change === "cleared" ? `${name} plan cleared` : "Plan saved",
         {
           label: "Undo",
-          run: () => onSave(cents),
+          run: () => (onUndo ? onUndo(parsed.cents) : onSave(cents)),
           ...(change === "cleared"
             ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
             : {}),

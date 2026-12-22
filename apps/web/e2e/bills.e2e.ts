@@ -103,9 +103,8 @@ test("a charge in a Flexible category added as a bill shows on the Bills card", 
   await page.locator("[data-add-bill]").click();
   await expect(page.locator(".toast")).toContainText("Bill added");
   await goTo(page, "/budget");
-  const row = bills(page).locator("[data-marked-bill]");
+  const row = bills(page).locator("[data-marked-bill]", { hasText: "Metro Transit" });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("Metro Transit");
   const right = (cell: Locator) =>
     cell.evaluate((el) => {
       const range = document.createRange();
@@ -189,7 +188,7 @@ test.describe("phone tap targets at 390", () => {
     await page.locator("[data-add-bill]").click();
     await expect(page.locator(".toast")).toContainText("Bill added");
     await goTo(page, "/budget");
-    await tall(bills(page).locator("[data-marked-bill] [data-open-bill]"));
+    await tall(bills(page).getByRole("link", { name: "Metro Transit" }));
   });
 });
 
@@ -207,4 +206,28 @@ test("a bill with a cleared plan stays on Bills", async ({ page }) => {
   const row = bills(page).locator("tr", { has: page.locator('[data-open-bill="rent"]') });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Rent");
+});
+
+test("editing a bill amount saves it, and Undo restores it", async ({ page }) => {
+  await openDemo(page, "/budget");
+  const amount = bills(page)
+    .locator("tr", { has: page.locator('[data-open-bill="streaming"]') })
+    .getByRole("button", { name: "Edit plan for Streaming" });
+  await amount.click();
+  await page.getByLabel("Plan for Streaming").fill("20");
+  await page.keyboard.press("Enter");
+  await expect(amount).toHaveText("$20");
+  await page.locator(".toast-action").click();
+  await expect(amount).toHaveText("$16");
+});
+
+test("clearing a bill's plan can be undone", async ({ page }) => {
+  await openDemo(page, "/budget");
+  const row = bills(page).locator("tr", { has: page.locator('[data-open-bill="gym"]') });
+  await row.getByRole("button", { name: "Edit plan for Gym" }).click();
+  await page.getByLabel("Plan for Gym").fill("0");
+  await page.keyboard.press("Enter");
+  await expect(row.getByRole("button", { name: "Set plan for Gym" })).toBeVisible();
+  await page.locator(".toast-action").click();
+  await expect(row.getByRole("button", { name: "Edit plan for Gym" })).toBeVisible();
 });

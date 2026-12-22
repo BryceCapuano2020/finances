@@ -226,7 +226,11 @@ test("the header is the sum of the section headings, and paid bills show what wa
       .filter({ has: page.locator(".label", { hasText: new RegExp(`^${label}$`) }) })
       .locator(".value")
       .innerText();
-  const planned = flexPlan + billsPlan + yearPlan;
+  const outsidePlan = await group(page, "Bills")
+    .locator("[data-marked-bill] td:nth-child(4)")
+    .allInnerTexts();
+  const planned =
+    flexPlan + billsPlan + yearPlan - outsidePlan.reduce((sum, t) => sum + cents(t), 0);
   const spent = flexSpent + billsPaid + yearSpent + loose;
   expect(cents(await value("Planned"))).toBe(planned);
   expect(cents(await value("Spent"))).toBe(spent);

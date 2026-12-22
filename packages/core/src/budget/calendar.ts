@@ -10,6 +10,7 @@ import { countedSpending, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
   categoryId: string;
+  billId: string;
   name: string;
   amountCents: number;
   paid: boolean;
@@ -65,6 +66,7 @@ const paidBills = (
   const paid = new Map<IsoDate, CalendarBill[]>();
   const bills = billIds(snapshot);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+  const named = namer(snapshot);
   const paidName = ({ categoryId, name }: ReturnType<typeof named>) =>
     (bills.has(categoryId) && categories.get(categoryId)) || name;
   for (const { entry, payments } of near) {
@@ -82,22 +84,28 @@ const paidBills = (
   return paid;
 };
 
-const named = (entry: ScheduleEntry) => ({
-  categoryId: entry.categoryId ?? "",
-  name: entry.name,
-});
+const namer = (snapshot: Snapshot) => {
+  const fixed = idsOf(snapshot, "fixed");
+  return (entry: ScheduleEntry) => {
+    const categoryId = entry.categoryId ?? "";
+    const billId = fixed.has(categoryId) ? categoryId : entry.id;
+    return { categoryId, billId, name: entry.name };
+  };
+};
 
 export interface DueBill extends CalendarBill {
   date: IsoDate;
 }
 
-export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] =>
-  owedBills(snapshot, today, to).map((due) => ({
+export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] => {
+  const named = namer(snapshot);
+  return owedBills(snapshot, today, to).map((due) => ({
     ...named(due.entry),
     date: due.dueOn,
     amountCents: unpaidCents(due),
     paid: false,
   }));
+};
 
 export const billAmountsDue = (
   snapshot: Snapshot,
