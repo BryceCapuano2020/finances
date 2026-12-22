@@ -20,7 +20,7 @@ export const writeCarry = async (
       )
       .bind(...set.map((c) => record[c]), entry.id, updatedAt);
   });
-  await changeLog(db, { kind: "user" }, now).write(
+  await changeLog(db, { kind: "sync", source: "schedule-move" }, now).write(
     [
       byIds(
         "schedule_entries",

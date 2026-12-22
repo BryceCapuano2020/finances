@@ -44,9 +44,11 @@ const fresh = {
   anchor: "2030-01-05",
 };
 
-const valuesOf = (planned: ReturnType<typeof run>) => {
+const valuesOf = (planned: ReturnType<typeof run>, row: object = {}) => {
   if (!planned.ok) throw new Error(planned.message);
-  return planned.plan.ops.map((op) => (op.kind === "delete" ? null : op.values));
+  return planned.plan.ops.map((op) =>
+    op.kind === "delete" ? null : ({ ...row, ...op.values } as Record<string, unknown>),
+  );
 };
 
 describe("saveScheduleEntry", () => {
@@ -116,6 +118,7 @@ describe("saveScheduleEntry", () => {
     const current = stored({ state: "suggested", strength: "weak" });
     const [values] = valuesOf(
       run(saveScheduleEntry, { entries: [{ id: "e1", create: false, name: "Power" }] }, [current]),
+      current,
     );
     expect(values).toMatchObject({
       name: "Power",
@@ -213,14 +216,14 @@ describe("dismissing a proposed edit", () => {
       { decisions: [{ id: "e1", decision: "dismiss-edit", ...fields }], today: TODAY },
       [row],
     );
-  const kept = (planned: ReturnType<typeof run>) =>
-    JSON.parse(valuesOf(planned)[0]?.dismissed_edits_json as string);
+  const kept = (planned: ReturnType<typeof run>, row: object) =>
+    JSON.parse(valuesOf(planned, row)[0]?.dismissed_edits_json as string);
 
   it("remembers it and changes nothing else, so a suggestion stays one", () => {
     const row = stored({ state: "suggested", strength: "strong" });
     const planned = decide({ reason: "amount", value: -9_900 }, row);
-    expect(kept(planned)).toEqual([{ reason: "amount", value: -9_900 }]);
-    expect(valuesOf(planned)[0]).toMatchObject({
+    expect(kept(planned, row)).toEqual([{ reason: "amount", value: -9_900 }]);
+    expect(valuesOf(planned, row)[0]).toMatchObject({
       state: "suggested",
       strength: "strong",
       ends_on: null,
@@ -230,10 +233,10 @@ describe("dismissing a proposed edit", () => {
 
   it("adds to the ones before, once each, with the payee normalized", () => {
     const before = stored({ dismissedEdits: [{ reason: "payee", value: "power" }] });
-    expect(kept(decide({ reason: "payee", value: "SQ *Power Co" }, before))).toEqual([
+    expect(kept(decide({ reason: "payee", value: "SQ *Power Co" }, before), before)).toEqual([
       { reason: "payee", value: "power" },
     ]);
-    expect(kept(decide({ reason: "ended", value: "2030-01-05" }, before))).toHaveLength(2);
+    expect(kept(decide({ reason: "ended", value: "2030-01-05" }, before), before)).toHaveLength(2);
   });
 
   it.each([

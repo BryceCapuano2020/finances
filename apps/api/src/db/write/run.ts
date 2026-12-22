@@ -14,6 +14,7 @@ import {
   checkExpected,
   type Expected,
   guardStatements,
+  heldGuards,
   isGuardFailure,
   previewOps,
 } from "./preview.ts";
@@ -95,20 +96,21 @@ export const commandRunner = (
       count: records.size,
       ...(planned.plan.report ? { report: planned.plan.report } : {}),
     };
-    if (dryRun || !touched.length) return { ok: true, plan: { ...result, changeId: null } };
-    const changeId = log.callBatch ?? crypto.randomUUID();
+    const held = heldGuards(planned.plan.holds ?? []);
+    const idle = !touched.length;
+    if (dryRun || (idle && !held.length)) return { ok: true, plan: { ...result, changeId: null } };
+    const changeId = idle ? null : (log.callBatch ?? crypto.randomUUID());
+    const guards = guardStatements(db, [...checked.guards, ...held]);
     try {
-      await log.write(
-        opCaptures(ops),
-        [...guardStatements(db, checked.guards), ...opStatements(db, ops)],
-        {
+      if (changeId === null) await db.batch(guards);
+      else
+        await log.write(opCaptures(ops), [...guards, ...opStatements(db, ops)], {
           id: changeId,
           ...(options.actor ? { actor: options.actor } : {}),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
           ...(options.connectionId ? { connectionId: options.connectionId } : {}),
           ...(options.actor?.kind === "sync" ? { counts: syncCounts(ops) } : {}),
-        },
-      );
+        });
     } catch (e) {
       if (isGuardFailure(e)) return refused("stale", "a row changed while this write ran");
       throw e;

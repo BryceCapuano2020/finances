@@ -87,6 +87,7 @@ export {
   type Command,
   type CommandError,
   type CommandErrorCode,
+  type Held,
   type Op,
   type Plan,
   type Planned,

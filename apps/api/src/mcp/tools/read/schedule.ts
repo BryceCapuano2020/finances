@@ -79,7 +79,7 @@ const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
 export const getSchedule = readTool({
   name: "get_schedule",
   title: "Bills, paychecks and subscriptions",
-  description: `The stored list of bills, paychecks and subscriptions: how often, next date, status, yearly cost, offered edits, and what is still due before the next paycheck. Negative amounts are money out. suggested true means the owner has not confirmed the entry, so say its figures are suggested and not confirmed. Accept an offered edit with save_schedule_entry, or an end with decide_schedule_entry. Turn one down with decide_schedule_entry and dismiss-edit. ${THIRD_PARTY_TEXT}`,
+  description: `Stored bills, paychecks and subscriptions: how often, next date, status, yearly cost, offered edits, and what is due before the next paycheck. Negative amounts are money out. When suggested is true, say the figures are not confirmed. Accept an offered edit with save_schedule_entry (a payee through add_payees) or an end with decide_schedule_entry, or turn it down with dismiss-edit. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     kind: s.opt(kind),
     state: s.opt(state),

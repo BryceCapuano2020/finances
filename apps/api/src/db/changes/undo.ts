@@ -16,6 +16,7 @@ import {
   toChangeRows,
 } from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
+import { forwardScheduleRefs } from "./schedule-refs.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
 
@@ -181,6 +182,7 @@ export const undoStatements = (
     [
       ...dependents.deletes,
       ...restoreStatements(db, fresh.map(toRestore)),
+      ...forwardScheduleRefs(db, batch.id),
       ...extra.statements,
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),

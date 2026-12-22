@@ -10914,6 +10914,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "add_payees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "maxItems": 20
+                },
                 "kind": {
                   "type": "string",
                   "enum": ["paycheck", "bill", "subscription"]

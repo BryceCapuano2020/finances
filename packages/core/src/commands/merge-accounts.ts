@@ -120,6 +120,11 @@ export const mergeAccounts: Command<MergeAccounts> = {
       ok: true,
       plan: {
         ops: [...orderedOps(steps), ...scheduled],
+        holds: scheduled.map(({ table, key }) => ({
+          table,
+          key,
+          values: { account_id: input.from_account },
+        })),
         report: [{ counts }, ...reportRows(results)],
       },
     };

@@ -16,6 +16,7 @@ import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, type Reference, reference, resolveOne } from "./refs.ts";
+import { newScheduleIds } from "./schedule-ids.ts";
 
 const snakeName = (name: string) => Object.keys(snakeKeys({ [name]: 0 }))[0] as string;
 
@@ -84,9 +85,13 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
   name: "save_schedule_entry",
   title: "Save schedule entries",
   description:
-    "Adds or edits bills, paychecks and subscriptions, several in one call. Give id to edit. A new one needs kind, name, amount_cents, cadence and anchor. amount_cents is positive for a paycheck, else negative. Saved entries are confirmed.",
+    "Adds or edits schedule entries, several in one call. Give id to edit. A new one needs kind, name, amount_cents, cadence and anchor. amount_cents is positive for a paycheck, else negative. payees replaces the list, add_payees adds to it. Saving confirms.",
   input: {
-    entries: list({ id: { kind: "id", optional: true }, ...snakeFields(scheduleInputArgs) }),
+    entries: list({
+      id: { kind: "id", optional: true },
+      add_payees: scheduleInputArgs.payees,
+      ...snakeFields(scheduleInputArgs),
+    }),
   },
   example: EXAMPLE,
   command: saveScheduleEntry,
@@ -97,17 +102,22 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
     );
     if (!stored.ok) return stored;
     const ref = await reference(ctx);
-    const items: SaveSchedule["entries"] = [];
+    const resolved: Item[] = [];
     for (const item of entries) {
       const found = named(item, ref, ctx);
       if (!found.ok) return found;
-      const { id, ...fields } = found.value;
-      items.push({
-        ...camelKeys(fields),
-        id: id ?? `manual:${crypto.randomUUID()}`,
-        create: !id,
-      } as SaveSchedule["entries"][number]);
+      resolved.push(found.value);
     }
+    const fresh = await newScheduleIds(
+      resolved.filter((e) => !e.id) as Record<string, unknown>[],
+      ctx.connection.id,
+      (ids) => ctx.ledger.takenScheduleIds(ids),
+    );
+    const items = resolved.map(({ id, ...fields }) => ({
+      ...camelKeys(fields),
+      id: id ?? (fresh.shift() as string),
+      create: !id,
+    })) as SaveSchedule["entries"];
     // A suggestion in a hidden account stays; the next sync drops it if the new entry covers it.
     const suggestionIds = stored.value
       .filter((e) => e.state === "suggested" && openTo(ctx)(e))

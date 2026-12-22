@@ -80,16 +80,19 @@ describe("carrying bill decisions to the schedule", () => {
     log.mockRestore();
   });
 
-  it("is one change in Activity that one Undo takes back for good", async () => {
+  it("is one change in Activity that Undo refuses, so the old decisions are never lost", async () => {
     const f = await household();
     await f.ledger.scheduleEntries();
+    const before = await f.rows();
     const { results } = await f.db.prepare("SELECT id, actor_json FROM change_batches").all<{
       id: string;
       actor_json: string;
     }>();
-    expect(results.map((r) => JSON.parse(r.actor_json))).toEqual([{ kind: "user" }]);
-    expect((await f.send("POST", `/changes/${results[0]?.id}/undo`)).status).toBe(200);
-    expect(await f.ledger.scheduleEntries()).toEqual([]);
+    expect(results.map((r) => JSON.parse(r.actor_json))).toEqual([
+      { kind: "sync", source: "schedule-move" },
+    ]);
+    expect((await f.send("POST", `/changes/${results[0]?.id}/undo`)).status).not.toBe(200);
+    expect(await f.rows()).toEqual(before);
   });
 
   it("adds nothing twice on a second start with nothing newer, for one cheap read", async () => {

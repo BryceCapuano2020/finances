@@ -4,6 +4,8 @@ export interface ScheduleReads {
   scheduleEntries(): Promise<ScheduleEntry[]>;
   /** The entry's account now, or when it was deleted. */
   scheduleAccount(id: string): Promise<string | null>;
+  /** Which of these ids an entry holds now or held before. */
+  takenScheduleIds(ids: string[]): Promise<string[]>;
 }
 
 export const scheduleReads = (db: D1Database): ScheduleReads => ({
@@ -12,6 +14,18 @@ export const scheduleReads = (db: D1Database): ScheduleReads => ({
       .prepare("SELECT * FROM schedule_entries ORDER BY name, id")
       .all<ChangeRecord>();
     return found.results.map(scheduleEntryOf);
+  },
+  async takenScheduleIds(ids) {
+    const found = await db
+      .prepare(
+        `WITH asked AS (SELECT value AS id FROM json_each(?))
+         SELECT id FROM asked WHERE id IN (SELECT id FROM schedule_entries)
+           OR json_array(id) IN
+             (SELECT key_json FROM change_rows WHERE tbl = 'schedule_entries')`,
+      )
+      .bind(JSON.stringify(ids))
+      .all<{ id: string }>();
+    return found.results.map((r) => r.id);
   },
   async scheduleAccount(id) {
     const current = await db

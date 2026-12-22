@@ -12,8 +12,15 @@ export type Op =
   | { kind: "update"; table: string; key: ChangeRecord; values: ChangeRecord }
   | { kind: "delete"; table: string; key: ChangeRecord };
 
+export interface Held {
+  table: string;
+  key: ChangeRecord;
+  values: ChangeRecord | null;
+}
+
 export interface Plan {
   ops: Op[];
+  holds?: Held[];
   preview?: ChangeRow[];
   report?: JsonValue[];
 }
