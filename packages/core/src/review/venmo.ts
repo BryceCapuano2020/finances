@@ -9,11 +9,17 @@ const titleCase = (word: string): string =>
     )
     .join("");
 
+// Banks append ACH details such as "WEB ID: 123" to a line. None of it is a name.
+const TRAILER = /\b(?:(?:web|ppd|ccd|tel)\s+id\b|(?:des|indn|co\s+id)\s*:).*$/is;
+
+export const withoutTrailer = (rawDescription: string): string =>
+  rawDescription.replace(TRAILER, "").trim();
+
 export const isVenmo = (rawDescription: string): boolean => WORD.test(rawDescription);
 
 export const venmoPerson = (rawDescription: string): string | null => {
   if (!isVenmo(rawDescription)) return null;
-  const words = rawDescription
+  const words = withoutTrailer(rawDescription)
     .replace(WORD, " ")
     .replace(/[*:#]/g, " ")
     .split(/\s+/)
