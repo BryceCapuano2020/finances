@@ -72,7 +72,8 @@ const PATCH_COLUMNS: Record<keyof ItemPatch, string> = {
   newAccounts: "new_accounts",
 };
 
-const patchValue = (value: ItemPatch[keyof ItemPatch]) => (value === true ? 1 : value);
+const patchValue = (value: ItemPatch[keyof ItemPatch]) =>
+  typeof value === "boolean" ? Number(value) : value;
 
 export const plaidItems = (db: D1Database, vault: TokenVault) => {
   const withToken = async (r: Row): Promise<PlaidItem> => ({

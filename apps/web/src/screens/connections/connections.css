@@ -200,7 +200,11 @@
   padding: 10px 14px;
   border-top: 1px solid var(--line-faint);
 }
-.px-ar-foot .px-link {
+.px-ar-foot .px-link.add {
+  color: inherit;
+  margin-right: auto;
+}
+.px-ar-foot .px-link:not(.add) {
   color: var(--neg);
 }
 @media (max-width: 1180px) {

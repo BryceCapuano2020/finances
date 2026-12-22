@@ -114,7 +114,13 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
           webhook: `${c.env.APP_ORIGIN}/webhooks/plaid`,
           redirect_uri: `${c.env.APP_ORIGIN}/connect/oauth`,
           ...(accessToken
-            ? { access_token: accessToken }
+            ? {
+                access_token: accessToken,
+                // Update mode only signs in again unless the account picker is asked for.
+                ...(raw.addAccounts === true
+                  ? { update: { account_selection_enabled: true } }
+                  : {}),
+              }
             : {
                 ...PRODUCTS[kind as keyof typeof PRODUCTS],
                 additional_consented_products: ["liabilities"],

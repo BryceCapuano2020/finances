@@ -45,6 +45,7 @@ export const BankRow = ({
   onToggle,
   onReview,
   onSignIn,
+  onAddAccounts,
   onResume,
   onRemove,
   ref,
@@ -59,6 +60,7 @@ export const BankRow = ({
   onToggle: () => void;
   onReview: () => void;
   onSignIn: () => void;
+  onAddAccounts: () => void;
   onResume: () => void;
   onRemove: () => void;
   ref?: Ref<HTMLDivElement>;
@@ -124,6 +126,12 @@ export const BankRow = ({
           <Button {...disabled} onClick={() => !unavailable && onSignIn()}>
             <RefreshCw aria-hidden="true" strokeWidth={2} />
             Reconnect
+          </Button>
+        ) : null}
+        {item.newAccounts && (view.kind === "synced" || view.kind === "expires") ? (
+          <Button variant="primary" {...disabled} onClick={() => !unavailable && onAddAccounts()}>
+            <CirclePlus aria-hidden="true" strokeWidth={2} />
+            Add account
           </Button>
         ) : null}
         {view.kind === "paused" ? (

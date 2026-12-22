@@ -61,8 +61,11 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
       "/items/:id/repaired",
       handle(deps, async (c, { vault }) => {
         const items = plaidItems(c.env.DB, vault);
-        if (!(await repairItem(items, c.req.param("id") ?? "", clock(deps).toISOString())))
-          return c.json({ error: "Unknown item" }, 404);
+        const id = c.req.param("id") ?? "";
+        const stamp = clock(deps).toISOString();
+        if (!(await repairItem(items, id, stamp))) return c.json({ error: "Unknown item" }, 404);
+        const body = (await c.req.json().catch(() => null)) as { addedAccounts?: unknown } | null;
+        if (body?.addedAccounts === true) await items.patch(id, { newAccounts: false }, stamp);
         c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
         return c.json({ ok: true });
       }),

@@ -15,24 +15,26 @@ export const usePlaidConnect = () => {
   const [detail, setDetail] = useState("");
   const inFlight = useRef(false);
 
-  const connect = async (kind: "banking" | "investments", itemId?: string) => {
+  const connect = async (kind: "banking" | "investments", itemId?: string, addAccounts = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setDetail("");
     try {
       await run(async () => {
-        const { linkToken } = await requestLinkToken(itemId, kind).catch((e) => {
+        const { linkToken } = await requestLinkToken(itemId, kind, addAccounts).catch((e) => {
           setDetail(e instanceof ApiError ? (e.detail ?? "") : "");
           throw e;
         });
-        stashLink(sessionStorage, itemId ? { token: linkToken, itemId } : { token: linkToken });
+        const pending = itemId ? { token: linkToken, itemId } : { token: linkToken };
+        stashLink(sessionStorage, addAccounts ? { ...pending, addAccounts } : pending);
         await openPlaidLink(linkToken, {
           onSuccess: (result) =>
             run(async () => {
-              await finishLink(result, itemId);
+              await finishLink(result, itemId, addAccounts);
               await refresh();
-              toast.show(itemId ? "Signed in" : `Added ${result.institutionName || "bank"}`);
+              const added = `Added ${result.institutionName || "bank"}`;
+              toast.show(addAccounts ? "Accounts updated" : itemId ? "Signed in" : added);
             }),
         });
       });
