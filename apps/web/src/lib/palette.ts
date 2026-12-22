@@ -94,6 +94,10 @@ const pageEntries = (): Entry[] => [
     },
     "sankey income",
   ),
+  entry(
+    { kind: "page", label: "Bills and paychecks", hint: "Page", href: "#/budget/schedule" },
+    "recurring subscriptions schedule",
+  ),
 ];
 
 const PAGES = pageEntries();

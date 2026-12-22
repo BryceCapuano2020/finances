@@ -2505,7 +2505,8 @@ div.stale {
     .segmented button,
     button.chip,
     .btn.ghost,
-    .btn.icon-only
+    .btn.icon-only,
+    .sched-pencil
   ) {
     min-height: 44px;
     min-width: 44px;

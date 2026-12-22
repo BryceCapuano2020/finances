@@ -43,6 +43,7 @@ export const ROOMS: Record<RoomId, Room> = {
 export const hasPages = (room: Room): boolean => room.pages.length > 1;
 
 const CHILDREN: Record<string, string> = {
+  "/budget/schedule": "/budget",
   "/settings/connections/review": "/settings/connections",
   "/settings/connections/duplicates": "/settings/connections",
 };
@@ -145,10 +146,14 @@ const redirectOf = (raw: string): string | null => {
   return target ?? (path === raw ? null : path);
 };
 
+const CHILD_TITLES: Record<string, string> = { "/budget/schedule": "Bills and paychecks" };
+
 export const pageTitle = (path: string, objectName?: string): string => {
   const room = roomOf(path);
   const page = room?.pages.find((p) => p.path === parentPage(path));
   if (!room || !page) return "Ingot";
+  const child = CHILD_TITLES[path];
+  if (child) return `${child} | ${room.label} | Ingot`;
   if (objectName) return `${objectName} | ${room.label} | Ingot`;
   return hasPages(room) ? `${page.label} | ${room.label} | Ingot` : `${room.label} | Ingot`;
 };

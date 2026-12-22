@@ -1,0 +1,173 @@
+import type { ProposedEdit, ScheduleInput, ScheduleRow, ScheduleRows } from "@finances/core";
+import { CheckCheck, Plus } from "lucide-react";
+import { useRef } from "react";
+import { errorMessage } from "../../api.ts";
+import { Button } from "../../components/Button.tsx";
+import { useToast } from "../../components/Toast.tsx";
+import { PageHead } from "../../components/ui.tsx";
+import { useData } from "../../data.tsx";
+import { useEditorParam } from "../../hooks/useEditorParam.ts";
+import { type ScheduleWrite, useSchedule } from "../../hooks/useSchedule.ts";
+import { endedText } from "../../lib/scheduleText.ts";
+import { EntryPanel } from "./EntryPanel.tsx";
+import { EntryRow, type RowActions } from "./EntryRow.tsx";
+import "./schedule.css";
+
+const NEW = "new";
+const MOST_PAYEES = 20;
+
+const GROUPS = [
+  ["paychecks", "Paychecks"],
+  ["bills", "Bills"],
+  ["subscriptions", "Subscriptions"],
+] as const;
+
+const acceptedFields = ({ entry }: ScheduleRow, edit: ProposedEdit): ScheduleInput | null => {
+  if (edit.reason === "amount") return { amountCents: edit.amountCents };
+  if (edit.reason === "payee") return { payees: [...entry.payees, edit.payee].slice(-MOST_PAYEES) };
+  return null;
+};
+
+const offeredValue = (edit: ProposedEdit) => {
+  if (edit.reason === "amount") return edit.amountCents;
+  return edit.reason === "ended" ? edit.endsOn : edit.payee;
+};
+
+const rowsOf = (rows: ScheduleRows) => GROUPS.flatMap(([key]) => rows[key]);
+
+export const Schedule = () => {
+  const { view, status, busy, write, refocus, retry } = useSchedule();
+  const toast = useToast();
+  const { today } = useData();
+  const { editing, edit, leave } = useEditorParam("entry");
+  const rows = view?.rows;
+  const all = rows ? rowsOf(rows) : [];
+  const open = all.find((r) => r.entry.id === editing) ?? null;
+  const panel = editing === NEW || open;
+  const current = useRef({ editing, leave });
+  current.current = { editing, leave };
+  const close = (id: string | null) => {
+    if (current.current.editing !== id) return;
+    current.current.leave();
+    refocus(id ?? undefined);
+  };
+
+  const act = async (work: Parameters<ScheduleWrite>[0], done: string, id?: string) => {
+    try {
+      await write(work, done);
+    } catch (e) {
+      toast.show(errorMessage(e));
+      await retry();
+    }
+    refocus(id);
+  };
+
+  const actions: RowActions = {
+    busy,
+    onOpen: edit,
+    onConfirm: ({ entry, title }) =>
+      void act(
+        (c) => c.decide([{ id: entry.id, decision: "confirm" }]),
+        `Confirmed ${title}`,
+        entry.id,
+      ),
+    onEnd: ({ entry, title }) =>
+      void act(
+        (c) => c.decide([{ id: entry.id, decision: "end" }]),
+        endedText(title, entry, today),
+        entry.id,
+      ),
+    onDismiss: ({ entry, title }, offer) =>
+      void act(
+        (c) =>
+          c.decide([
+            {
+              id: entry.id,
+              decision: "dismiss-edit",
+              reason: offer.reason,
+              value: offeredValue(offer),
+            },
+          ]),
+        `Dismissed ${title}`,
+        entry.id,
+      ),
+    onAccept: (row, offer) => {
+      const { id } = row.entry;
+      const fields = acceptedFields(row, offer);
+      void act(
+        (c) =>
+          fields
+            ? c.edit(id, fields)
+            : c.decide([
+                {
+                  id,
+                  decision: "end",
+                  ...(offer.reason === "ended" && { endsOn: offer.endsOn }),
+                },
+              ]),
+        `Updated ${row.title}`,
+        id,
+      );
+    },
+  };
+
+  const confirmIds = rows?.confirmIds ?? [];
+
+  return (
+    <div className="sched">
+      <PageHead stable title="Bills and paychecks">
+        {confirmIds.length ? (
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void act(
+                (c) => c.decide(confirmIds.map((id) => ({ id, decision: "confirm" }))),
+                `Confirmed ${confirmIds.length}`,
+              )
+            }
+          >
+            <CheckCheck size={14} strokeWidth={2} aria-hidden="true" />
+            Confirm all {confirmIds.length}
+          </Button>
+        ) : null}
+        <Button variant="primary" onClick={() => edit(NEW)}>
+          <Plus size={14} strokeWidth={2} aria-hidden="true" />
+          Add
+        </Button>
+      </PageHead>
+      {status === "failed" ? (
+        <div className="empty" role="alert">
+          <h2>Can't load</h2>
+          <Button variant="primary" onClick={() => void retry()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+      {status === "loading" ? <div className="list-hold" aria-hidden="true" /> : null}
+      {rows
+        ? GROUPS.map(([key, label]) =>
+            rows[key].length ? (
+              <section key={key} className="sched-group" aria-label={label}>
+                <h2>{label}</h2>
+                <ul>
+                  {rows[key].map((row) => (
+                    <EntryRow key={row.entry.id} row={row} actions={actions} />
+                  ))}
+                </ul>
+              </section>
+            ) : null,
+          )
+        : null}
+      {panel ? (
+        <EntryPanel
+          key={editing}
+          row={open}
+          write={write}
+          busy={busy}
+          onClose={() => close(editing)}
+          onSaved={() => close(editing)}
+        />
+      ) : null}
+    </div>
+  );
+};

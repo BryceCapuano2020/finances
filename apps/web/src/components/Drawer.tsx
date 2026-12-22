@@ -23,11 +23,13 @@ const movesRows = (e: React.KeyboardEvent): boolean =>
 export const Drawer = ({
   label,
   landmark = false,
+  dialog = false,
   onClose,
   children,
 }: {
   label: string;
   landmark?: boolean;
+  dialog?: boolean;
   onClose: (byMouse?: boolean) => void;
   children: ReactNode;
 }) => {
@@ -99,6 +101,7 @@ export const Drawer = ({
         ref={attach}
         className="drawer"
         data-tx-editor
+        {...(dialog ? { role: "dialog" } : {})}
         {...(modal && !landmark ? { role: "dialog", "aria-modal": true } : {})}
         aria-label={label}
         tabIndex={-1}

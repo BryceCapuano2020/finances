@@ -1,4 +1,5 @@
 import { type BillCard, type BillCardRow, type IsoMonth, monthOf } from "@finances/core";
+import { ChevronRight } from "lucide-react";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
@@ -65,9 +66,15 @@ export const FixedChecklist = ({
     <Card
       title="Bills"
       aside={
-        <span className="num muted small">
-          {formatDollars(card.paidCents)} of {formatDollars(card.totalCents)} paid
-        </span>
+        <>
+          <span className="num muted small">
+            {formatDollars(card.paidCents)} of {formatDollars(card.totalCents)} paid
+          </span>
+          <a className="btn ghost" href="#/budget/schedule">
+            Bills and paychecks
+            <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
+          </a>
+        </>
       }
       flush
     >
