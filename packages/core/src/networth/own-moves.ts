@@ -1,6 +1,7 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
 import type {
   Account,
+  Cents,
   DatedBalance,
   IsoDate,
   NetWorthPoint,
@@ -82,6 +83,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
   const balanceRows = (id: string): Reading[] =>
     (recorded.get(id) ?? []).map((b) => ({ date: b.date, cents: b.balanceCents }));
+  const copyEnds = new Map(copies.map((a) => [a.id, a.closedOn]));
   const countedRows = new Map(
     copies.map((a) => [a.id, balanceRows(a.id).filter((r) => !a.closedOn || r.date < a.closedOn)]),
   );
@@ -101,16 +103,41 @@ export const ownMoves = <P extends NetWorthPoint>(
     if (!first || first.date > leg.date) return true;
     return first.date === leg.date && !readEarly(rowsOf(leg.accountId), undefined, first, next);
   };
+  const posted = (chain: string[], after: IsoDate, to: IsoDate): Cents =>
+    chain
+      .flatMap((id) => rowsOf(id).all)
+      .reduce((sum, row) => (row.date > after && row.date <= to ? sum + row.cents : sum), 0);
+  const readsTrue = (leg: TransferLeg): boolean => {
+    const chain = chainOf(leg);
+    const [first, next] = chain
+      .flatMap((id) => (countedRows.has(id) ? [] : balanceRows(id)))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (!first || first.date < switched) return false;
+    const copy = chain.find((id) => countedRows.has(id));
+    const [from, to] = copy ? [countedRows.get(copy)?.at(-1), first] : [first, next];
+    if (!copy && first.date > switched) return true;
+    if (copy && (copyEnds.get(copy) !== switched || first.date !== switched)) return false;
+    return !!from && !!to && to.cents - from.cents === posted(chain, from.date, to.date);
+  };
+  const copied = (leg: TransferLeg): boolean => chainOf(leg).some((id) => countedRows.has(id));
+  const touches = ({ out, into }: OwnTransfer): boolean =>
+    out.date <= switched && into.date >= switched;
+  const tellable =
+    listed && transfers.filter(touches).every((t) => readsTrue(t.out) && readsTrue(t.into));
   const unlisted = (leg: ShownLeg): ShownLeg => ({ ...leg, shown: "", since: switched });
   const moves = transfers.flatMap((t): ShownTransfer[] => {
     const settled = t.out.date <= switched && t.into.date <= switched;
     const toNew = listed && inHistory(t.out) && unseen(t.into);
     const fromNew = listed && inHistory(t.into) && unseen(t.out);
-    if (settled && !toNew && !fromNew) return [];
+    const crossing = tellable && touches(t) && t.out.date < t.into.date;
+    const leftBehind = crossing && (t.out.date === switched || !copied(t.out));
+    const landed =
+      crossing && t.into.date === switched && inHistory(t.out) && copied(t.out) && copied(t.into);
+    if (settled && !toNew && !fromNew && !landed) return [];
     const [out, into] = [shown(t.out), shown(t.into)];
     if (!out || !into) return [];
-    if (!settled) return [{ out, into }];
-    return [toNew ? { out, into: unlisted(into) } : { out: unlisted(out), into }];
+    if (!settled) return [{ out: leftBehind ? unlisted(out) : out, into }];
+    return [toNew || landed ? { out, into: unlisted(into) } : { out: unlisted(out), into }];
   });
   const removed = accounts
     .filter((a) => a.disconnected && !replaced.has(a.id))
