@@ -161,6 +161,7 @@ export const Budget = () => {
     view,
     editing,
     readOnly: closed,
+    unbudgeted: plan.unbudgeted === true,
     onPlanned: savePlanned,
     onTurnOff: toggle,
   };
@@ -168,7 +169,7 @@ export const Budget = () => {
     const section = sectionOf(key);
     if (!section) return null;
     if (byPlan)
-      return key === "unplanned"
+      return key === "unplanned" || section.unbudgeted
         ? formatNet(section.spentCents)
         : `${formatNet(section.spentCents)} of ${formatDollars(section.plannedCents)} planned`;
     return key === "non_monthly" ? formatNet(section.spentCents) : null;
@@ -224,6 +225,7 @@ export const Budget = () => {
           closed={closed}
           billsLeftCents={bills.leftCents}
           days={daysLeft(month, today)}
+          unbudgeted={plan.unbudgeted === true}
         />
         {third ? (
           <p className="callout split">

@@ -90,7 +90,7 @@ describe("a month with no budget lines", () => {
     const fixed = planView(snapshot, "2027-01", { today: day(15) }).sections.find(
       (s) => s.key === "fixed",
     );
-    expect(fixed?.rows[0]).toMatchObject({ planCents: 45000, editPlanCents: 45000 });
+    expect(fixed?.rows[0]).toMatchObject({ planCents: 0, editPlanCents: 45000 });
     expect(view.totalCents).toBe(view.leftCents);
   });
 });
