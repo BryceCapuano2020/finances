@@ -77,7 +77,7 @@ test("Turn off keeps a row in place, shown off, until Done", async ({ page }) =>
   await flip(page, "Groceries");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
-  await expect(page.locator("section.card", { hasText: "Turned off" })).toContainText("Groceries");
+  await expect(page.getByRole("region", { name: "Turned off" })).toContainText("Groceries");
 });
 
 test("Save budget returns focus to the first plan cell", async ({ page }) => {
