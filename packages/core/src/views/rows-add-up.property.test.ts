@@ -4,6 +4,9 @@ import { breakdownView } from "../budget/hero.ts";
 import { yearView } from "../budget/year.ts";
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Snapshot } from "../domain.ts";
+import { cashFlow } from "../flows/cash-flow.ts";
+import { netTransactions } from "../flows/net.ts";
+import { withoutPostedPending } from "../flows/pending.ts";
 import { netWorthView } from "../networth/view.ts";
 import { type Generated, holds, snapshotArb } from "../testkit/snapshot.ts";
 import { billsView } from "./bills.ts";
@@ -310,6 +313,47 @@ describe("rows add up: Plan and Breakdown", () => {
           const id = row.id === UNCATEGORIZED_ROW ? "" : row.id;
           const slice = slices.get(id);
           if (slice !== undefined) same(row.spentCents, slice);
+        }
+      },
+      RUNS,
+    );
+  });
+});
+
+describe("rows add up: a category's rows", () => {
+  it("its ledger rows, whoever was paid, add up to its figure on every screen", () => {
+    holds(
+      snapshotArb,
+      ({ snapshot, month, today }) => {
+        const exact = { whole: false };
+        const [from, to] = [`${month}-01`, monthEnd(month)];
+        const ledger = withoutPostedPending(netTransactions(snapshot)).filter(
+          (t) => monthOf(t.date) === month,
+        );
+        const groups = categoryGroupsView(snapshot, rowsIn(snapshot, month), exact);
+        const slices = breakdownView(snapshot, from, to, exact).slices.flatMap(
+          (s) => s.inside ?? [s],
+        );
+        const flow = cashFlow(snapshot, from, to).nodes;
+        const budget = planView(snapshot, month, { today, ...exact }).sections.flatMap(
+          (s) => s.rows,
+        );
+        for (const { id, kind } of snapshot.categories) {
+          if (kind !== "expense") continue;
+          const rows = ledger.filter((t) => t.categoryId === id);
+          const spent = 0 - sumCents(rows.map((t) => t.amountCents));
+          same(
+            groups.find((g) => g.categoryId === id)?.rows.some((r) => r.shownCents !== null)
+              ? groups.find((g) => g.categoryId === id)?.cents
+              : 0,
+            spent,
+          );
+          const node = flow.find((n) => n.categoryId === id);
+          same(node ? (node.kind === "netIn" ? -node.valueCents : node.valueCents) : 0, spent);
+          const slice = slices.find((s) => s.categoryId === id);
+          if (slice) same(slice.cents, spent);
+          const row = budget.find((r) => r.id === id);
+          if (row && !row.hidden) same(row.spentCents, spent);
         }
       },
       RUNS,
