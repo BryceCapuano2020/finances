@@ -3,7 +3,7 @@ import { ledger, spend } from "../budget/fixtures.ts";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { periodOf } from "../period/period.ts";
 import { billsView } from "./bills.ts";
-import { overviewStrip, reviewBadge } from "./overview.ts";
+import { overviewStrip } from "./overview.ts";
 
 const TODAY = "2026-12-12";
 const month = periodOf("month", TODAY);
@@ -154,7 +154,5 @@ describe("overviewStrip review count", () => {
     expect(label(1)).toBe("1");
     expect(label(99)).toBe("99");
     expect(label(100)).toBe("99+");
-    expect(reviewBadge(0)).toBeNull();
-    expect(reviewBadge(7)).toBe("7");
   });
 });

@@ -42,10 +42,6 @@ export interface OverviewStrip {
   reviewLabel: string | null;
 }
 
-/** The sidebar badge text: the count, capped at 99+, or null when nothing waits. */
-export const reviewBadge = (count: number): string | null =>
-  count === 0 ? null : count > REVIEW_CAP ? `${REVIEW_CAP}+` : String(count);
-
 const dayLabel = (date: IsoDate): string =>
   `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
 
@@ -116,6 +112,6 @@ export const overviewStrip = (
     flexible: monthly ? flexibleBlock(snapshot, period, today, whole) : null,
     bills: monthly && !past ? billsBlock(snapshot, period, today, whole) : null,
     reviewCount: count,
-    reviewLabel: reviewBadge(count),
+    reviewLabel: count === 0 ? null : count > REVIEW_CAP ? `${REVIEW_CAP}+` : String(count),
   };
 };

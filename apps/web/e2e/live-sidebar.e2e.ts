@@ -20,23 +20,20 @@ test.describe("live sidebar", () => {
         name: new RegExp(`^${room.label}`),
       });
       await expect(link.locator(".room-figure, .figure-visual, .room-month")).toHaveCount(0);
-      // Review carries its count as a badge; every other row is plain.
-      const extra = (await link.innerText()).replace(room.label, "").trim();
-      if (room.label === "Review") expect(extra).toMatch(/^\d*\+?$/);
-      else expect(extra).toBe("");
+      expect((await link.innerText()).replace(room.label, "").trim()).toBe("");
       await link.click();
       expect(await hash(page)).toBe(room.hash);
       await expect(link).toHaveAttribute("aria-current", /^(page|true)$/);
     });
   }
 
-  test("Review shows the count while items wait", async ({ page }) => {
+  test("Review shows a dot while items wait and no number", async ({ page }) => {
     await openDemo(page, "/spending");
     const link = page
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: /^Review/ });
     await expect(link.locator(".room-dot")).toBeVisible();
-    await expect(link.locator(".room-dot")).toHaveText(/^\d+\+?$/);
+    await expect(link).not.toHaveText(/\d/);
   });
 
   test("Review has no dot at zero ", async ({ page }) => {
@@ -83,12 +80,12 @@ test.describe("live tabs", () => {
     });
   }
 
-  test("Review tab shows the count while items wait", async ({ page }) => {
+  test("Review tab shows a dot while items wait", async ({ page }) => {
     await openDemo(page, "/spending");
     const link = page.getByRole("navigation", { name: "Tabs" }).getByRole("link", {
       name: /^Review/,
     });
     await expect(link.locator(".room-dot")).toBeVisible();
-    await expect(link.locator(".room-dot")).toHaveText(/^\d+\+?$/);
+    await expect(link).not.toHaveText(/\d/);
   });
 });

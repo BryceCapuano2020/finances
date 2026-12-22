@@ -4266,26 +4266,19 @@ main:focus {
 }
 .room-dot {
   animation: fade-in var(--dur) var(--ease) both;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
   margin-left: auto;
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--accent);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
 }
 .tabbar a {
   position: relative;
 }
 .tabbar .room-dot {
   position: absolute;
-  top: 4px;
-  left: calc(50% + 4px);
+  top: 10px;
+  left: calc(50% + 8px);
   margin: 0;
 }
 .nav-foot {

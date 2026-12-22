@@ -325,7 +325,7 @@ test.describe("strip rules", () => {
     await expect(page.getByRole("button", { name: "Customize" })).toHaveCount(0);
   });
 
-  test("Review is reached from the sidebar badge, not the strip", async ({ page }) => {
+  test("Review is reached from the sidebar, not the strip", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/spending");
     await expect(page.locator(".ov-strip").getByRole("link")).toHaveCount(0);

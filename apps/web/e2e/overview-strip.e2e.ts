@@ -86,10 +86,11 @@ for (const width of [1440, 390]) {
       await expect(strip(page).locator(".chip")).toHaveCount(0);
     });
 
-    test("the review count shows in the sidebar or tab bar", async ({ page }) => {
+    test("Review shows a dot and no number in the sidebar or tab bar", async ({ page }) => {
       await openDemo(page, "/spending");
       const nav = page.getByRole("navigation", { name: width < 700 ? "Tabs" : "Main" });
-      await expect(nav.locator(".room-dot")).toHaveText(/^\d+\+?$/);
+      await expect(nav.locator(".room-dot")).toBeVisible();
+      await expect(nav.getByRole("link", { name: /^Review/ })).not.toHaveText(/\d/);
     });
 
     test("over the plan says over, fills the bar and turns it red", async ({ page }) => {

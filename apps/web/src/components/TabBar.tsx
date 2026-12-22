@@ -2,13 +2,7 @@ import { roomOf } from "../lib/hashRoute.ts";
 import { roomIcon, TAB_ROOMS, useRoomHref } from "./nav.ts";
 import { ReviewDot } from "./ReviewDot.tsx";
 
-export const TabBar = ({
-  route,
-  reviewWaiting,
-}: {
-  route: string;
-  reviewWaiting: string | null;
-}) => {
+export const TabBar = ({ route, reviewWaiting }: { route: string; reviewWaiting: boolean }) => {
   const current = roomOf(route)?.id;
   const roomHref = useRoomHref();
   return (
@@ -23,7 +17,7 @@ export const TabBar = ({
           >
             <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
             <span>{room.label}</span>
-            {room.id === "review" && reviewWaiting ? <ReviewDot label={reviewWaiting} /> : null}
+            {room.id === "review" && reviewWaiting ? <ReviewDot /> : null}
           </a>
         );
       })}
