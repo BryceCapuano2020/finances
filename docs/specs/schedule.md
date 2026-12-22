@@ -118,7 +118,7 @@ Routes, camelCase, under the same prefix as `/recurring`:
 
 - `EntryInput`: `kind`, `name`, `amountCents` and `cadence` and `anchor` are required to create. `payees` defaults to the name. `categoryId`, `accountId`, `endsOn` default to null and `amountVaries` to false. `state` and `strength` are never accepted.
 - `amountCents` is not zero, positive for a paycheck and negative for a bill or subscription. A wrong sign is refused, not flipped.
-- `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to today.
+- `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to the later of today and the first date.
 - Creating or editing an entry makes it `confirmed`. Confirming an ended entry clears `endsOn`. Delete works on any state. Deleting a suggestion lets sync suggest it again, and dismissing it does not.
 - One call is one change with one undo. If any item is invalid or unknown, nothing is written. At most 100 items.
 - Adding an entry removes any suggestion of the same kind that shares a normalized payee, in the same change. Undo brings the suggestion back. So nothing counts twice between syncs.
@@ -142,6 +142,9 @@ An entry stores the edits the owner turned down, in `dismissed_edits_json`, migr
 - `Decision` gains `{ id, decision: "dismiss-edit", reason, value }`, on the route and in `decide_schedule_entry` with snake_case names. It changes nothing else on the entry and does not confirm a suggestion.
 - One Undo brings the edit back. Accepting an edit goes through the same routes as before, and accepting a new name sends all `payees`, old ones included.
 - `edits` in `get_schedule` and `GET /schedule` never list a dismissed one.
+
+### Merges follow the schedule
+Merging two accounts or two categories moves `accountId` and `categoryId` on schedule entries, in the same change and the same Undo as the merge. A limited connection still can't move an entry of a hidden account.
 
 ## The screen
 `Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.
