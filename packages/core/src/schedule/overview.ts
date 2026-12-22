@@ -43,6 +43,17 @@ export const entryStatuses = (
   const from = range?.from ?? addDays(today, -YEAR_AND_A_BIT);
   const to = range?.to ?? addDays(today, YEAR_AND_A_BIT);
   const dues = settle(entries, transactions, from, to, today);
+  return statusesFrom(entries, dues, today, range);
+};
+
+export const statusesFrom = (
+  entries: ScheduleEntry[],
+  dues: Due[],
+  today: IsoDate,
+  range?: DateRange,
+): Map<string, EntryStatus> => {
+  const from = range?.from ?? addDays(today, -YEAR_AND_A_BIT);
+  const to = range?.to ?? addDays(today, YEAR_AND_A_BIT);
   const statuses = new Map<string, EntryStatus>();
   for (const entry of entries) {
     const own = dues.filter((d) => d.entryId === entry.id);

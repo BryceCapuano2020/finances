@@ -35,14 +35,25 @@ export { mergeStreams } from "./recurring/merge.ts";
 export * from "./review/index.ts";
 export {
   beforeNextPaycheck,
+  type CadenceChoice,
+  cadenceChoices,
+  cadenceFrom,
+  cadenceName,
+  choiceOf,
   type DateRange,
   type DismissedEdit,
   entryStatuses,
+  type MonthDay,
   type ProposedEdit,
   proposeEdits,
   rangeProblem,
   type ScheduleEntry,
+  type ScheduleRow,
+  type ScheduleRows,
+  type ScheduleView,
   scheduleView,
+  secondDayOf,
+  signedFor,
   yearlyEntryCents,
 } from "./schedule/index.ts";
 export * from "./splits/amount-change.ts";
