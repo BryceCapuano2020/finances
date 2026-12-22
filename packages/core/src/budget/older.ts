@@ -1,6 +1,7 @@
 import { monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { postingEvidence } from "../flows/never-posted.ts";
 import { isSpending } from "./older-range.ts";
 import { countedSpending } from "./spend.ts";
 
@@ -43,10 +44,13 @@ export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
   // A range that starts inside a month gets that month's total too, for rollover.
   const partial = from.endsWith("-01") ? [] : [monthOf(from)];
   const months = [...new Set([...older.map(monthOf), ...partial])].sort();
-  const corrections = correctionsFor(full, { ...full, transactions });
+  const evidence = postingEvidence(full, from);
+  const held = evidence.length ? { evidence } : {};
+  const corrections = correctionsFor(full, { ...full, transactions, ...held });
   return {
     ...full,
     transactions,
+    ...held,
     older: {
       before: from,
       firstDate,

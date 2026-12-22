@@ -21,6 +21,7 @@ import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
 import { monthEnd } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 import type { PlanEdit } from "./cell-edit.ts";
 import { cellLabels } from "./cell-labels.ts";
 import { planEdits } from "./plan-edits.ts";
@@ -491,7 +492,9 @@ const planBuilder = (
   const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
   const kept = new Set(rest.transactions);
   const moved = new Set(
-    snapshot.transactions.filter((t) => !kept.has(t)).map((t) => t.categoryId ?? ""),
+    pinUnposted(snapshot)
+      .transactions.filter((t) => !kept.has(t))
+      .map((t) => t.categoryId ?? ""),
   );
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;

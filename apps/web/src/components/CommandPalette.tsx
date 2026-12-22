@@ -1,5 +1,7 @@
+import { neverPostedIds } from "@finances/core";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
+import { coreSnapshot } from "../lib/merchant.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { ghostCompletion, type PaletteItem, paletteKey, paletteResults } from "../lib/palette.ts";
 import { useLayer } from "./useLayer.ts";
@@ -16,6 +18,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
     transactions: snapshot?.transactions ?? [],
     accounts: snapshot?.accounts ?? [],
     categories: snapshot?.categories ?? [],
+    ...(snapshot ? { neverPosted: neverPostedIds(coreSnapshot(snapshot)) } : {}),
   });
   const index = Math.min(active, Math.max(0, results.length - 1));
 
@@ -109,7 +112,10 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               onMouseMove={() => setActive(i)}
               onClick={() => go(r)}
             >
-              <span>{r.label}</span>
+              <span>
+                {r.label}
+                {r.tag ? <span className="tag quiet">{r.tag}</span> : null}
+              </span>
               <span className="muted small">
                 {r.hint}
                 {r.amount ? (

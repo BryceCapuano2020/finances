@@ -4,10 +4,12 @@ import {
   type IsoDate,
   isBankId,
   type MatchableRow,
+  neverPostedIds,
   type PairConfidence,
   pairRows,
 } from "@finances/core";
 import type { DuplicateRow, LedgerDuplicates } from "../db/ledger-duplicates.ts";
+import type { LedgerReads } from "../db/ledger-read.ts";
 
 interface Pairing {
   keep: DuplicateRow;
@@ -32,6 +34,11 @@ interface Scope {
   to?: IsoDate | undefined;
   window: number;
 }
+
+export type DuplicateReads = LedgerDuplicates & Pick<LedgerReads, "snapshot">;
+
+export const neverPostedRows = async (ledger: DuplicateReads) =>
+  neverPostedIds(await ledger.snapshot("0000-01-01", "9999-12-31"));
 
 const byId = (rows: DuplicateRow[]) => new Map(rows.map((r) => [r.id, r]));
 
@@ -72,13 +79,14 @@ const pairAccounts = async (ledger: LedgerDuplicates, scope: Scope, other: strin
   };
 };
 
-const pairSources = async (ledger: LedgerDuplicates, scope: Scope) => {
+const pairSources = async (ledger: DuplicateReads, scope: Scope) => {
   const rows = await ledger.duplicateRows([scope.account]);
   const matches = duplicateMatches(
     rows,
     await ledger.mergedImports(),
     await ledger.importedRanges(),
     scope.window,
+    await neverPostedRows(ledger),
   ).flatMap((m) => m.found);
   const rowOf = byId(rows);
   const pairs = matches.map(({ pair, sure }): Pairing => {
@@ -100,7 +108,7 @@ const pairSources = async (ledger: LedgerDuplicates, scope: Scope) => {
   };
 };
 
-export const findPairs = async (ledger: LedgerDuplicates, scope: Scope): Promise<Pairs> => {
+export const findPairs = async (ledger: DuplicateReads, scope: Scope): Promise<Pairs> => {
   const found = scope.other
     ? await pairAccounts(ledger, scope, scope.other)
     : await pairSources(ledger, scope);

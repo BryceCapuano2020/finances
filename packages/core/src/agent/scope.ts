@@ -1,13 +1,16 @@
 import type { Snapshot } from "../domain.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 
 export const scopeSnapshot = (
   snapshot: Snapshot,
   allows: (accountId: string) => boolean,
 ): Snapshot => {
-  const transactions = snapshot.transactions.filter((t) => allows(t.accountId));
+  const judged = pinUnposted(snapshot);
+  const transactions = judged.transactions.filter((t) => allows(t.accountId));
   const kept = new Set(transactions.map((t) => t.id));
   return {
-    ...snapshot,
+    ...judged,
+    ...(judged.evidence ? { evidence: judged.evidence.filter((t) => allows(t.accountId)) } : {}),
     accounts: snapshot.accounts.filter((a) => allows(a.id)),
     transactions,
     ...(snapshot.older

@@ -34,7 +34,7 @@ import {
   queryToParams,
   withGrouping,
 } from "../lib/hashRoute.ts";
-import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
+import { coreSnapshot, displayName, neverPosted, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import type { Entry } from "../lib/renderedPrefix.ts";
@@ -172,6 +172,7 @@ export const Transactions = () => {
   );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
+  const unposted = new Set(transactions.filter((t) => neverPosted(snapshot, t)).map((t) => t.id));
   const reviewQueueIds = reviewIdsOf(snapshot);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
@@ -384,6 +385,7 @@ export const Transactions = () => {
     tagNames,
     nets,
     transfers,
+    neverPosted: unposted,
     reviewIds: reviewQueueIds,
     categories,
     selectedId: holds({ items }, cursorId) ? cursorId : null,

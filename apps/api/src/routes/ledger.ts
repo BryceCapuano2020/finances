@@ -76,15 +76,14 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const accountIds = query.accountIds?.length
       ? withMergedAccounts(await ledger.accounts(), query.accountIds)
       : query.accountIds;
-    return c.json(
-      await ledger.transactions({
-        ...query,
-        ...(accountIds ? { accountIds } : {}),
-        limit,
-        offset,
-        ...(before ? { before } : {}),
-      }),
-    );
+    const rows = await ledger.transactions({
+      ...query,
+      ...(accountIds ? { accountIds } : {}),
+      limit,
+      offset,
+      ...(before ? { before } : {}),
+    });
+    return c.json(rows);
   });
 
   const refusal = (outcome: { code: string; message: string }) =>

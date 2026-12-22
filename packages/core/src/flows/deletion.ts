@@ -1,8 +1,9 @@
 import type { Snapshot, Transaction } from "../domain.ts";
 
 type Links = Pick<Snapshot, "transferPairs" | "paybackLinks">;
+type Rows = readonly { id: string }[];
 
-export const withoutTransactions = <S extends Links & { transactions: readonly { id: string }[] }>(
+export const withoutTransactions = <S extends Links & { transactions: Rows; evidence?: Rows }>(
   snapshot: S,
   ids: ReadonlySet<string>,
 ): S => {
@@ -10,6 +11,7 @@ export const withoutTransactions = <S extends Links & { transactions: readonly {
   return {
     ...snapshot,
     transactions: snapshot.transactions.filter((t) => !ids.has(t.id)),
+    ...(snapshot.evidence ? { evidence: snapshot.evidence.filter((t) => !ids.has(t.id)) } : {}),
     transferPairs: snapshot.transferPairs?.filter((p) => !ids.has(p.outId) && !ids.has(p.inId)),
     paybackLinks: snapshot.paybackLinks?.filter(
       (l) => !ids.has(l.chargeId) && !ids.has(l.paybackId),

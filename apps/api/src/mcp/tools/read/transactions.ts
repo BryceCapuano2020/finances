@@ -2,6 +2,7 @@ import {
   historyStart,
   invalidInput,
   listedSpentCents,
+  neverPostedIds,
   type PaybackLink,
   pageLimit,
   paginate,
@@ -107,6 +108,7 @@ const pairsOf = (snapshot: Snapshot, id: string) => {
 
 const toRow = (snapshot: Snapshot, detailed: boolean) => {
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+  const unposted = neverPostedIds(snapshot);
   return (t: Transaction) => ({
     id: t.id,
     date: t.date,
@@ -122,6 +124,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     ...pairsOf(snapshot, t.id),
     // A split or excluded charge does not count as its row reads, so both always show.
     ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
+    ...(unposted.has(t.id) ? { count_as_spending: false } : {}),
     ...(t.splits
       ? {
           splits: t.splits.map((l) => ({

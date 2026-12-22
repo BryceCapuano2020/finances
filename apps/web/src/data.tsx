@@ -2,6 +2,7 @@ import {
   type Account,
   addDays,
   type Snapshot as CoreSnapshot,
+  editWithEvidence,
   historyStart,
   type Insight,
   type NetWorthBandPoint,
@@ -375,7 +376,7 @@ export const DataProvider = ({
   const editSnapshot = useCallback(
     (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>) =>
       edit(
-        (d) => ({ ...d, snapshot: change(d.snapshot) }),
+        (d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, change) }),
         () => inBackground(send),
       ),
     [edit],
