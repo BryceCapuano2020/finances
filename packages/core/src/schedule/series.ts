@@ -1,7 +1,7 @@
-import { daysBetween } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
+import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
 import { oneAfterAnother } from "./payers.ts";
 
@@ -134,20 +134,18 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
 
 const renamedInto = (old: Transaction[], next: Transaction[]): boolean => {
   const [last, first] = [old.at(-1) as Transaction, next[0] as Transaction];
-  const gap = daysBetween(last.date, first.date);
   const size = (rows: Transaction[]) => median(rows.map((t) => t.amountCents));
   const day = (t: Transaction) => Number(t.date.slice(8));
   const apart = Math.abs(day(last) - day(first));
-  return (
-    gap > 0 &&
-    gap <= RENAME_GAP_DAYS &&
+  const samePlace =
     last.categoryId !== null &&
     last.categoryId === first.categoryId &&
     last.accountId === first.accountId &&
     Math.sign(last.amountCents) === Math.sign(first.amountCents) &&
-    within(size(next), size(old), RENAME_PERCENT) &&
-    Math.min(apart, 31 - apart) <= RENAME_DAY_SPREAD
-  );
+    Math.min(apart, 31 - apart) <= RENAME_DAY_SPREAD;
+  if (!samePlace) return false;
+  const gap = daysApart(last.date, first.date);
+  return gap > 0 && gap <= RENAME_GAP_DAYS && within(size(next), size(old), RENAME_PERCENT);
 };
 
 /** Rows sorted by date, grouped by direction and by payer: its name, its bank text or a rename. */

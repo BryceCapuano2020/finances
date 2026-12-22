@@ -41,8 +41,16 @@ const isBankHoliday = (date: IsoDate): boolean => {
 
 const isBusinessDay = (date: IsoDate): boolean => weekday(date) % 6 !== 0 && !isBankHoliday(date);
 
+const MOST_REMEMBERED = 20_000;
+const remembered = new Map<string, IsoDate>();
+
 export const businessDayNear = (date: IsoDate, step: 1 | -1): IsoDate => {
+  const key = `${date}|${step}`;
+  const known = remembered.get(key);
+  if (known !== undefined) return known;
   let day = date;
   while (!isBusinessDay(day)) day = addDays(day, step);
+  if (remembered.size >= MOST_REMEMBERED) remembered.clear();
+  remembered.set(key, day);
   return day;
 };

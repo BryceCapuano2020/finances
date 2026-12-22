@@ -1,7 +1,8 @@
-import { addDays, addMonths, daysBetween, monthOf } from "../dates.ts";
+import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate } from "../domain.ts";
 import { median } from "./amounts.ts";
 import { cycleDays, dueDates } from "./cadence.ts";
+import { daysApart } from "./days.ts";
 import { offBy, shapes, tolerance } from "./fit.ts";
 import type { Cadence } from "./types.ts";
 
@@ -43,7 +44,7 @@ const onFirst = (c: Cadence) => c.every === "month" && c.interval === 1 && c.day
 const onLastDay = (c: Cadence) => c.every === "month" && c.interval === 1 && c.day === "last";
 
 const worthTrying = (dates: IsoDate[]) => {
-  const gap = median(dates.slice(1).map((d, i) => daysBetween(dates[i] as IsoDate, d)));
+  const gap = median(dates.slice(1).map((d, i) => daysApart(dates[i] as IsoDate, d)));
   const days = dates.map((d) => Number(d.slice(8)));
   const near = (day: number) =>
     days.some((d) => Math.min(Math.abs(d - day), 31 - Math.abs(d - day)) <= NEAR_DAYS);
@@ -65,12 +66,12 @@ const match = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate) => {
   let index = 0;
   let last = first;
   for (const date of dates) {
-    while (index < dues.length && daysBetween(dues[index] as IsoDate, date) > slack) index++;
+    while (index < dues.length && daysApart(dues[index] as IsoDate, date) > slack) index++;
     const due = dues[index];
     if (!due || offBy(date, due) > slack) continue;
     hits.push(index++);
     const weekday = cadence.every === "week" ? EXACT_WEEKDAY_WEIGHT : 0;
-    off += offBy(date, due) + Math.abs(daysBetween(date, due)) * weekday;
+    off += offBy(date, due) + Math.abs(daysApart(date, due)) * weekday;
     last = due;
   }
   const missed = hits.length ? (hits.at(-1) ?? 0) - (hits[0] ?? 0) + 1 - hits.length : 0;
@@ -107,6 +108,6 @@ export const rhythmOf = (dates: IsoDate[], income: boolean): Rhythm | null => {
 };
 
 export const aMonthApart = (first: IsoDate, second: IsoDate): boolean => {
-  const gap = daysBetween(first, second);
+  const gap = daysApart(first, second);
   return gap >= MONTH_GAP[0] && gap <= MONTH_GAP[1];
 };

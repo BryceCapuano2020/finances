@@ -130,13 +130,16 @@ const clockwork = (series: Series) => {
   return cents.length === CHARGES_TO_TRUST_WEEKS && new Set(cents).size === 1;
 };
 
+const isSparse = (series: Series) =>
+  series.days.length <= new Set(series.days.map((d) => d.date.slice(0, 7))).size + 1;
+
+const couldBePlain = (series: Series) => isSparse(series) || clockwork(series);
+
 const plainlyRegular = (series: Series, fit: Rhythm, steady: boolean) => {
-  const months = new Set(series.days.map((d) => d.date.slice(0, 7))).size;
   const all = fit.matched === fit.dates;
   if (fit.cadence.every === "week") return all && clockwork(series);
-  const sparse = series.days.length <= months + 1;
   const clean = all || (fit.dates - fit.matched === 1 && fit.matched > 3);
-  return steady && sparse && clean && isMonthly(fit.cadence);
+  return steady && isSparse(series) && clean && isMonthly(fit.cadence);
 };
 
 const afterAnEarlyPayment = (series: Series, fit: Rhythm, cents: number): IsoDate => {
@@ -151,6 +154,7 @@ const afterAnEarlyPayment = (series: Series, fit: Rhythm, cents: number): IsoDat
 
 const regular = (series: Series, traits: Traits, today: IsoDate): Found | null => {
   const income = traits.money === "pay";
+  if (traits.money === "other" && !couldBePlain(series)) return null;
   const days = usualDays(series, income);
   const every = rhythmOf(
     series.days.map((d) => d.date),
