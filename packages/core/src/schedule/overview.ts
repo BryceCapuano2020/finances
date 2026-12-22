@@ -23,8 +23,10 @@ export interface EntryStatus {
   status: Due["status"] | null;
 }
 
-/** Without a range: the latest due date while it is unpaid, then the next one still to pay. */
+/** The oldest late date, else the latest due date while it is unpaid, else the next one to pay. */
 const pick = (dues: Due[], today: IsoDate, range?: DateRange): Due | undefined => {
+  const late = dues.find((d) => d.status === "late");
+  if (late) return late;
   if (range) return dues.find((d) => d.status !== "paid") ?? dues[0];
   const latest = dues.filter((d) => d.dueOn <= today).at(-1);
   if (latest && latest.status !== "paid") return latest;
