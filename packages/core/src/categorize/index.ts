@@ -1,7 +1,7 @@
 import type { Category, Rule, Snapshot, Transaction } from "../domain.ts";
 import { asSource } from "../merchant/source.ts";
 import { matchesRule } from "./match.ts";
-import { defaultCategoryName } from "./plaid-categories.ts";
+import { defaultCategoryName, namesOfDefault } from "./plaid-categories.ts";
 
 export { analyzeRules, type RuleStats } from "./analyze.ts";
 export { isExpense, isTransfer } from "./category-kind.ts";
@@ -12,13 +12,21 @@ export { amountBetween, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criter
 export { categoryRuleId } from "./source.ts";
 
 /** A renamed category keeps its default, so its first name wins over another's current name. */
-const defaultCategoryId = (categories: Category[], name: string): string | undefined => {
+const categoryIdByName = (categories: Category[], name: string): string | undefined => {
   const wanted = name.toLowerCase();
-  const enabled = categories.filter((c) => !c.disabled);
   const found =
-    enabled.find((c) => c.defaultName?.toLowerCase() === wanted) ??
-    enabled.find((c) => c.name.toLowerCase() === wanted);
+    categories.find((c) => c.defaultName?.toLowerCase() === wanted) ??
+    categories.find((c) => c.name.toLowerCase() === wanted);
   return found?.id;
+};
+
+const defaultCategoryId = (categories: Category[], name: string): string | undefined => {
+  const enabled = categories.filter((c) => !c.disabled);
+  for (const known of namesOfDefault(name)) {
+    const id = categoryIdByName(enabled, known);
+    if (id) return id;
+  }
+  return undefined;
 };
 
 const mapProviderCategory = (categories: Category[], t: Transaction): string | null => {

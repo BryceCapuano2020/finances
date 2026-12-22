@@ -298,6 +298,29 @@ describe("bank defaults after a rename", () => {
     );
   });
 
+  it.each([
+    ["FOOD_AND_DRINK_RESTAURANT", "Restaurants & Bars"],
+    ["PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS", "Fitness"],
+  ])("files %s under Monarch's %s, renamed or not", (providerCategory, monarch) => {
+    const charge = tx({ id: "c", providerCategory });
+    const filed = (over: { name: string; defaultName?: string }) =>
+      categorize(
+        withSnapshot({ categories: [category({ id: "m", ...over })], transactions: [charge] }),
+      )[0]?.categoryId;
+    expect(filed({ name: monarch })).toBe("m");
+    expect(filed({ name: "Mine", defaultName: monarch })).toBe("m");
+  });
+
+  it("prefers the app's own name over Monarch's when both exist", () => {
+    const meal = tx({ id: "c", providerCategory: "FOOD_AND_DRINK_RESTAURANT" });
+    const both = [
+      category({ id: "monarch", name: "Restaurants & Bars" }),
+      category({ id: "own", name: "Restaurants" }),
+    ];
+    const [changed] = categorize(withSnapshot({ categories: both, transactions: [meal] }));
+    expect(changed?.categoryId).toBe("own");
+  });
+
   it("prefers the renamed default over a newer category with its old name", () => {
     const renamed = category({ id: "pay", name: "Salary", defaultName: "Paychecks" });
     expect(filedUnder(category({ id: "new", name: "Paychecks" }), renamed)).toBe("pay");

@@ -94,3 +94,15 @@ export const defaultCategoryName = (code: string): string | undefined => {
   const primary = primaryOf(code);
   return DETAILED[code] ?? (primary ? PRIMARY[primary] : undefined);
 };
+
+// Imported categories keep Monarch's names. These are the ones that differ from ours.
+const MONARCH: Record<string, string> = {
+  Restaurants: "Restaurants & Bars",
+  Gym: "Fitness",
+};
+
+/** The names a default can go by, ours first. */
+export const namesOfDefault = (name: string): string[] => {
+  const monarch = MONARCH[name];
+  return monarch ? [name, monarch] : [name];
+};
