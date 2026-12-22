@@ -35,3 +35,32 @@ test("opening a row stays under 150 ms at 4x CPU", { tag: "@timing" }, async ({ 
   console.log("row open ms", measured.map(Math.round), "median", Math.round(median(measured)));
   expect(median(measured)).toBeLessThan(BUDGET_MS);
 });
+
+test("the first open after a load stays under 150 ms at 4x CPU", { tag: "@timing" }, async ({
+  browser,
+}) => {
+  const times: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const page = await browser.newPage();
+    await openDemo(page, "/spending/transactions");
+    await page.locator(".tx-block").first().waitFor();
+    await page.evaluate(() => new Promise<void>((d) => requestIdleCallback(() => d())));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    times.push(
+      await page.evaluate(async () => {
+        const el = document.querySelector<HTMLElement>("[data-tx-open]");
+        if (!el) throw new Error("no row to open");
+        const t0 = performance.now();
+        el.click();
+        while (!document.querySelector(".drawer"))
+          await new Promise((r) => requestAnimationFrame(r));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return performance.now() - t0;
+      }),
+    );
+    await page.close();
+  }
+  console.log("first row open ms", times.map(Math.round), "median", Math.round(median(times)));
+  expect(median(times)).toBeLessThan(BUDGET_MS);
+});
