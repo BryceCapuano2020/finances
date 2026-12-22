@@ -118,6 +118,44 @@ describe("schedule tools", () => {
       expect(await f.call(name, args, SOME)).toMatchObject(notAllowed);
   });
 
+  it("dismisses a new name, leaves it out of the list and undoes", async () => {
+    const f = await scheduleFixture();
+    await f.history("2029-10-01");
+    await f.add({ ...POWER, anchor: "2029-10-05" });
+    const id = (await f.stored())[0]?.id as string;
+    expect((await read(f)).edits).toMatchObject([{ entry_id: id, reason: "ended" }]);
+    const ended = { id, decision: "dismiss-edit", reason: "ended", value: "2029-10-05" };
+    const named = { id, decision: "dismiss-edit", reason: "payee", value: "Power Co." };
+    const first = await done(f, "decide_schedule_entry", { decisions: [named] });
+    await done(f, "decide_schedule_entry", { decisions: [ended] });
+    expect((await read(f)).edits).toEqual([]);
+    expect((await read(f)).entries[0].dismissed_edits).toEqual([
+      { reason: "payee", value: "power" },
+      { reason: "ended", value: "2029-10-05" },
+    ]);
+    expect(first.change_id).toBeTruthy();
+  });
+
+  it("brings a dismissed edit back with one undo", async () => {
+    const f = await scheduleFixture();
+    await f.history("2029-10-01");
+    await f.add({ ...POWER, anchor: "2029-10-05" });
+    const id = (await f.stored())[0]?.id as string;
+    const ended = { id, decision: "dismiss-edit", reason: "ended", value: "2029-10-05" };
+    const change = await done(f, "decide_schedule_entry", { decisions: [ended] });
+    await done(f, "undo_change", { change_id: change.change_id });
+    expect((await read(f)).edits).toMatchObject([{ reason: "ended" }]);
+  });
+
+  it("refuses to dismiss an edit for a hidden account", async () => {
+    const f = await scheduleFixture();
+    await f.add({ ...POWER, accountId: "a2" });
+    const id = (await f.stored())[0]?.id as string;
+    const decisions = [{ id, decision: "dismiss-edit", reason: "amount", value: -1 }];
+    expect(await f.call("decide_schedule_entry", { decisions }, SOME)).toMatchObject(notAllowed);
+    expect(await f.stored()).toMatchObject([{ dismissedEdits: [] }]);
+  });
+
   it("lets a limited connection see and undo its own one-field edit", async () => {
     const f = await scheduleFixture();
     await f.add({ ...POWER, accountId: "a1" });

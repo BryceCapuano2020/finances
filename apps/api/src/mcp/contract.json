@@ -7173,6 +7173,7 @@
                 "ends_on",
                 "state",
                 "strength",
+                "dismissed_edits",
                 "next_due",
                 "status",
                 "yearly_cents",
@@ -7251,6 +7252,10 @@
                       "type": "null"
                     }
                   ]
+                },
+                "dismissed_edits": {
+                  "type": "array",
+                  "items": {}
                 },
                 "next_due": {
                   "anyOf": [
@@ -11104,12 +11109,20 @@
                 },
                 "decision": {
                   "type": "string",
-                  "enum": ["confirm", "dismiss", "end"]
+                  "enum": ["confirm", "dismiss", "end", "dismiss-edit"]
                 },
                 "ends_on": {
                   "type": "string",
                   "format": "date",
                   "description": "Only with end. Defaults to the later of today and the first date"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": ["amount", "ended", "payee"],
+                  "description": "Only with dismiss-edit, from the offered edit"
+                },
+                "value": {
+                  "description": "Only with dismiss-edit. The offered amount in cents, end date or payee name, to match reason"
                 }
               }
             },

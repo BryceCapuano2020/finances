@@ -34,6 +34,7 @@ const entryRow = s.obj({
   ends_on: s.nullable(s.date()),
   state,
   strength: s.nullable(s.oneOf(["strong", "weak"])),
+  dismissed_edits: s.arr(s.json()),
   next_due: s.nullable(s.date()),
   status: s.nullable(status),
   yearly_cents: s.cents(),
@@ -78,7 +79,7 @@ const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
 export const getSchedule = readTool({
   name: "get_schedule",
   title: "Bills, paychecks and subscriptions",
-  description: `The stored list of bills, paychecks and subscriptions: how often, next date, status, yearly cost, offered edits, and what is still due before the next paycheck. Negative amounts are money out. Filter by kind, state or dates when the list is large. suggested true means the owner has not confirmed the entry, so say its figures are suggested and not confirmed. Accept an offered edit with save_schedule_entry, or an end with decide_schedule_entry. ${THIRD_PARTY_TEXT}`,
+  description: `The stored list of bills, paychecks and subscriptions: how often, next date, status, yearly cost, offered edits, and what is still due before the next paycheck. Negative amounts are money out. Filter by kind, state or dates when the list is large. suggested true means the owner has not confirmed the entry, so say its figures are suggested and not confirmed. Accept an offered edit with save_schedule_entry, or an end with decide_schedule_entry. Turn one down with decide_schedule_entry and dismiss-edit. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     kind: s.opt(kind),
     state: s.opt(state),
@@ -140,6 +141,7 @@ export const getSchedule = readTool({
         ends_on: e.endsOn,
         state: e.state,
         strength: e.strength,
+        dismissed_edits: e.dismissedEdits.map((edit) => ({ ...edit })),
         next_due: nextDue,
         status,
         yearly_cents: yearlyEntryCents(e),

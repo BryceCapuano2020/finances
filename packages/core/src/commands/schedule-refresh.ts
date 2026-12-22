@@ -9,8 +9,10 @@ export interface ScheduleRefresh {
   remove: string[];
 }
 
-const same = (a: ScheduleEntry, b: ScheduleEntry) =>
-  JSON.stringify(scheduleRecord(a, "")) === JSON.stringify(scheduleRecord(b, ""));
+const synced = (e: ScheduleEntry) =>
+  JSON.stringify(scheduleRecord({ ...e, dismissedEdits: [] }, ""));
+
+const same = (a: ScheduleEntry, b: ScheduleEntry) => synced(a) === synced(b);
 
 /** Bank text can be longer, and hold one payee under many store numbers. */
 const savable = (entry: ScheduleEntry): ScheduleEntry => ({

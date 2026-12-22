@@ -1,5 +1,12 @@
 import type { Arg, Args } from "../objects/args.ts";
-import { type Cadence, normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
+import type { Property } from "../objects/define.ts";
+import { propertyError } from "../objects/validate.ts";
+import {
+  type Cadence,
+  type DismissedEdit,
+  normalizePayee,
+  type ScheduleEntry,
+} from "../schedule/index.ts";
 
 export const MAX_SCHEDULE_ITEMS = 100;
 export const MAX_NAME = 100;
@@ -34,7 +41,9 @@ export const scheduleInputArgs = {
   endsOn: { kind: "date", nullable: true, optional: true },
 } as const satisfies Record<string, Arg>;
 
-export type ScheduleInput = Partial<Omit<ScheduleEntry, "id" | "state" | "strength">>;
+export type ScheduleInput = Partial<
+  Omit<ScheduleEntry, "id" | "state" | "strength" | "dismissedEdits">
+>;
 
 export const listArg = (fields: Args) =>
   ({ kind: "list", of: { kind: "object", fields }, maxItems: MAX_SCHEDULE_ITEMS }) as const;
@@ -77,6 +86,18 @@ export const parseCadence = (value: unknown): Cadence | null => {
 };
 
 const usable = (payee: string) => normalizePayee(payee) !== "";
+
+export const EDIT_REASONS = ["amount", "ended", "payee"] as const;
+
+export const dismissedEdit = (reason: unknown, value: unknown): DismissedEdit | null => {
+  if (reason === "amount")
+    return Number.isSafeInteger(value) && value !== 0 ? { reason, value: value as number } : null;
+  if (typeof value !== "string") return null;
+  if (reason === "ended")
+    return propertyError("value", { kind: "date" } as Property, value) ? null : { reason, value };
+  const known = reason === "payee" && value.length <= MAX_PAYEE && usable(value);
+  return known ? { reason: "payee", value: normalizePayee(value) } : null;
+};
 
 /** What the argument types cannot say. */
 export const inputProblem = (input: Record<string, unknown>): string | null => {
