@@ -137,6 +137,12 @@ MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` 
 
 `setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime.
 
+### Dismissing a proposed edit
+An entry stores the edits the owner turned down, in `dismissed_edits_json`, migration `0120`: `{ reason, value }`, where `value` is the `amountCents`, the `endsOn` or the normalized `payee`. `proposeEdits` leaves out an edit with the same reason and value. A different new price, a later end or another name is still offered.
+- `Decision` gains `{ id, decision: "dismiss-edit", reason, value }`, on the route and in `decide_schedule_entry` with snake_case names. It changes nothing else on the entry and does not confirm a suggestion.
+- One Undo brings the edit back. Accepting an edit goes through the same routes as before, and accepting a new name sends all `payees`, old ones included.
+- `edits` in `get_schedule` and `GET /schedule` never list a dismissed one.
+
 ## The screen
 `Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.
 
