@@ -55,7 +55,9 @@ export const alignBands = (
 const splitStart = (accounts: Account[]): IsoDate =>
   accounts
     .filter((a) => isImportedTotal(a) && !a.hidden)
-    .reduce((latest, a) => ((a.closedOn ?? "") > latest ? (a.closedOn ?? "") : latest), "");
+    .map((a) => a.closedOn ?? "")
+    .sort()
+    .at(-1) ?? "";
 
 export interface WealthDay {
   date: IsoDate;

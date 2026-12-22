@@ -15,7 +15,7 @@ const series = netWorthSeries({ accounts, balances, transactions: [] }, "2000-01
 });
 
 // Accounts begin after today, so no visible day has a split.
-const before = (ago: number, cents: number) => ({
+const early = (ago: number, cents: number) => ({
   date: addDays(DEMO_TODAY, -ago),
   cashCents: 0,
   investmentsCents: 0,
@@ -62,7 +62,7 @@ export const defineImportedTotalsTests = () => {
       });
 
       test("shows only net worth when the range is all before the split", async ({ page }) => {
-        await open(page, [before(30, 1_700_000), before(0, 2_500_000)], notStarted, "3M");
+        await open(page, [early(30, 1_700_000), early(0, 2_500_000)], notStarted, "3M");
         const c = card(page);
         await expect(c.locator("[data-band]")).toHaveCount(0);
         await expect(c.locator(".wealth-legend li")).toHaveText(["Net worth"]);
