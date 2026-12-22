@@ -5,7 +5,7 @@ import {
   SETTLES_PERCENT,
   within,
 } from "../schedule/index.ts";
-import { dismissedEdit, type ScheduleInput } from "./schedule-input.ts";
+import type { ScheduleInput } from "./schedule-input.ts";
 
 export type ScheduleEdit = { [K in keyof ScheduleInput]?: ScheduleInput[K] | undefined } & {
   addPayees?: string[] | undefined;
@@ -59,7 +59,8 @@ export const decided = (
   today: string,
 ): ScheduleEntry => {
   if (decision === "dismiss-edit") {
-    const edit = dismissedEdit(reason, value) as DismissedEdit;
+    const kept = reason === "payee" ? normalizePayee(String(value)) : value;
+    const edit = { reason, value: kept } as DismissedEdit;
     const same = (old: DismissedEdit) => old.reason === edit.reason && old.value === edit.value;
     const others = entry.dismissedEdits.filter((old) => !same(old));
     return { ...entry, dismissedEdits: [...others, edit] };

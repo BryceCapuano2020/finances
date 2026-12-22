@@ -1,6 +1,6 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
-import type { DismissedEdit, ScheduleEntry } from "../schedule/index.ts";
+import type { ScheduleEntry } from "../schedule/index.ts";
 import { type Decision, decided, replaces, withFields } from "./schedule-apply.ts";
 import {
   dismissedEdit,

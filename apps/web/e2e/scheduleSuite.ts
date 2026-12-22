@@ -537,6 +537,65 @@ export const defineScheduleTests = (engine: string) => {
       await expect.poll(() => small(".drawer button, .drawer input")).toEqual([]);
     });
 
+    test("Budget, the calendar and this screen agree on every row", async ({ page }) => {
+      const { categories } = demoSnapshot();
+      await openDemo(page, ROUTE);
+      await expect(page.locator(".sched-item")).toHaveCount(SEED.length);
+      const rows = [];
+      for (const entry of SEED) {
+        const row = rowOf(page, entry.name);
+        rows.push({
+          entry,
+          category: categories.find((c) => c.id === entry.categoryId)?.name,
+          amount: (await row.locator(".sched-amount").innerText()).replace("about ", ""),
+          date: await row.locator(".sched-date").innerText(),
+          ended: (await row.locator(".sched-status").getByText("Ended").count()) > 0,
+        });
+      }
+      const counted = rows.filter((r) => !r.ended && r.entry.strength !== "weak");
+      const bills = counted.filter((r) => r.entry.kind !== "paycheck");
+      const uncounted = rows.filter((r) => !counted.includes(r));
+
+      await openDemo(page, "/spending");
+      const days = page.locator(".calendar .cal-day");
+      await expect(days.first()).toBeVisible();
+      const labels = await days.evaluateAll((all) =>
+        all.map((el) => el.getAttribute("aria-label") ?? ""),
+      );
+      for (const { entry, category, amount } of bills) {
+        const day = Number(entry.anchor.slice(8));
+        const label = labels.find((l) => Number.parseInt(l, 10) === day) ?? "";
+        const named = label.includes(entry.name) || label.includes(category ?? entry.name);
+        expect(named, `${entry.name} on ${label}`).toBe(true);
+        if (day > Number(DEMO_TODAY.slice(8))) expect(label).toContain(`${amount} due`);
+      }
+      for (const { entry } of uncounted)
+        expect(labels.filter((label) => label.includes(entry.name))).toEqual([]);
+
+      await openDemo(page, "/budget");
+      const card = page.locator("tr.plan-bill");
+      await expect(card.first()).toBeVisible();
+      const dollars = (text: string) => Number(text.replace(/[^0-9.]/g, ""));
+      for (const category of new Set(bills.map((r) => r.category ?? r.entry.name))) {
+        const own = bills.filter((r) => (r.category ?? r.entry.name) === category);
+        const name = category === "Insurance" ? "Shield Insurance" : category;
+        const line = card
+          .filter({ has: page.locator("th", { hasText: name }) })
+          .filter({ has: page.locator("td.muted", { hasText: /[0-9]/ }) });
+        await expect(line).toHaveCount(1);
+        const total = own.reduce((sum, r) => sum + dollars(r.amount), 0);
+        await expect(line.locator('[data-label="Amount"]')).toContainText(
+          `$${total.toLocaleString("en-US")}`,
+        );
+        const paid = (await line.getByText("Paid", { exact: true }).count()) > 0;
+        expect(paid, name).toBe(own.every((r) => r.date.startsWith("Jan ")));
+      }
+      for (const { entry } of uncounted)
+        await expect(card.filter({ hasText: entry.name })).toHaveCount(0);
+      const pay = rows.find((r) => r.entry.kind === "paycheck");
+      await expect(page.locator("main")).toContainText(`${pay?.amount.slice(1)} to savings`);
+    });
+
     test("an empty list shows Add and nothing else", async ({ page }) => {
       await openMessy(page, []);
       await expect(button(page, "Add")).toBeVisible();
