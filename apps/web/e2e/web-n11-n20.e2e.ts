@@ -60,7 +60,8 @@ test.describe("web bugs N11 to N20", () => {
 
   test("N19: a plan cell edit shows Plan saved with Undo", async ({ page }) => {
     await openDemo(page, "/budget");
-    const cell = page.locator('button[aria-label^="Edit plan for "]').first();
+    // An unpaid bill, so its cell shows the plan. A paid one shows what was paid.
+    const cell = page.getByRole("button", { name: "Edit plan for Streaming" });
     const label = (await cell.getAttribute("aria-label")) ?? "";
     const before = (await cell.innerText()).trim();
     await cell.click();
@@ -77,7 +78,7 @@ test.describe("web bugs N11 to N20", () => {
     test(`N20: a large plan amount fits its cell at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openDemo(page, "/budget");
-      const cell = page.locator('button[aria-label^="Edit plan for "]').first();
+      const cell = page.getByRole("button", { name: "Edit plan for Streaming" });
       const label = (await cell.getAttribute("aria-label")) ?? "";
       await cell.click();
       await page.getByLabel(label.replace("Edit plan for", "Plan for")).fill("500450");
