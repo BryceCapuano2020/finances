@@ -452,7 +452,7 @@ export const Panel = ({
               ]
             : []),
         ]}
-        end={
+        rowEnd={
           <button
             type="button"
             className="btn ghost panel-delete"

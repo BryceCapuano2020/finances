@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { action } from "../../telemetry/action.ts";
 import { CheckMark } from "./CheckMark.tsx";
 
@@ -8,9 +8,10 @@ export interface Toggle {
   set: (on: boolean) => unknown;
 }
 
-export const PanelToggles = ({ toggles, end }: { toggles: Toggle[]; end: ReactNode }) => (
+export const PanelToggles = ({ toggles, rowEnd }: { toggles: Toggle[]; rowEnd: ReactNode }) => (
   <div className="panel-toggles">
-    {toggles.map(({ label, on, set }) => (
+    {toggles.flatMap(({ label, on, set }, index) => [
+      index === 2 ? <Fragment key="row-end">{rowEnd}</Fragment> : null,
       <button
         key={label}
         type="button"
@@ -21,8 +22,8 @@ export const PanelToggles = ({ toggles, end }: { toggles: Toggle[]; end: ReactNo
       >
         <CheckMark on={on} />
         {label}
-      </button>
-    ))}
-    {end}
+      </button>,
+    ])}
+    {toggles.length > 2 ? null : rowEnd}
   </div>
 );

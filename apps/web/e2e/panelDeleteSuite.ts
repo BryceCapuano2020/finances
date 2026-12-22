@@ -200,6 +200,8 @@ export const definePanelDeleteTests = () => {
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 667 },
+    { width: 375, height: 667 },
+    { width: 360, height: 667 },
   ]) {
     test(`Delete ends the Reviewed row at ${viewport.width}x${viewport.height}`, async ({
       page,
@@ -216,6 +218,18 @@ export const definePanelDeleteTests = () => {
         .toBeLessThan(2);
     });
   }
+
+  test("Delete stays on the Reviewed row when Recurring wraps", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await openDemo(page, LIST);
+    await open(page, "t530");
+    const top = async (name: string) =>
+      (await drawer(page).getByRole("button", { name }).boundingBox())?.y ?? 0;
+    await expect
+      .poll(async () => Math.abs((await top("Delete")) - (await top("Reviewed"))))
+      .toBeLessThan(10);
+    expect(await top("Recurring")).toBeGreaterThan(await top("Delete"));
+  });
 
   test.describe("short phone sheet", () => {
     test.use({ viewport: { width: 390, height: 667 }, hasTouch: true });
