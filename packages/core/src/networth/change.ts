@@ -1,9 +1,15 @@
+import { isImportedTotalId } from "../accounts/imported.ts";
 import type { Cents, NetWorthPoint } from "../domain.ts";
 
 export interface NotChange {
   cents: Cents;
   leftOut: Set<string>;
 }
+
+const splitOf = (point: NetWorthPoint | undefined): Record<string, Cents> | null => {
+  const split = point?.accountCents;
+  return split && !Object.keys(split).some(isImportedTotalId) ? split : null;
+};
 
 export const notChange = (
   points: NetWorthPoint[],
@@ -12,8 +18,8 @@ export const notChange = (
 ): NotChange => {
   const result: NotChange = { cents: 0, leftOut: new Set() };
   for (let i = 1; i < points.length; i++) {
-    const before = points[i - 1]?.accountCents;
-    const after = points[i]?.accountCents;
+    const before = splitOf(points[i - 1]);
+    const after = splitOf(points[i]);
     if (!before || !after) continue;
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const from = before[id];
