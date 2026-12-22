@@ -1,8 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { lazyPart, loadFailures, RETRY_AFTER_MS } from "./lazyPart.tsx";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-const reload = vi.hoisted(() => vi.fn());
-vi.mock("../lib/reload.ts", () => ({ reloadForNewBuild: reload }));
+const reload = vi.fn();
+vi.doMock("../lib/reload.ts", () => ({ reloadForNewBuild: reload }));
+vi.resetModules();
+const { loadFailures, lazyPart, RETRY_AFTER_MS } = await import("./lazyPart.tsx");
+
+afterAll(() => {
+  vi.doUnmock("../lib/reload.ts");
+  vi.resetModules();
+});
 
 const gone = () => Promise.reject(new TypeError("gone"));
 
