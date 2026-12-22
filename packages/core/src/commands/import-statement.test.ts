@@ -42,6 +42,29 @@ describe("statement lines the bank feed already brought", () => {
   });
 });
 
+describe("statement lines a person removed", () => {
+  it("skips one line for each removed row", () => {
+    expect(freshRows([line(2), line(2)], [], [line(2)])).toEqual([line(2)]);
+    expect(freshRows([line(2), line(2)], [], [line(2), line(2)])).toEqual([]);
+  });
+
+  it("needs the same day, amount and a similar description", () => {
+    const others = [line(3), line(2, -5_001), line(2, -5_000, "Juniper Cafe")];
+    expect(freshRows([line(2)], [], others)).toEqual([line(2)]);
+  });
+
+  it("lets an exact description claim its row before a looser one", () => {
+    const kept = { id: "monarch:1", ...line(2, -5_000, "Juniper Cafe") };
+    const gone = line(2, -5_000, "Juniper SQ 4417");
+    expect(freshRows([gone, line(2, -5_000, "Cafe Ann")], [kept], [gone])).toEqual([]);
+  });
+
+  // The bank row is the removed row's other copy, so both answer for one charge.
+  it("does not let a removed row and its bank copy hold two lines", () => {
+    expect(freshRows([line(2), line(4)], [feed(2)], [line(2)])).toEqual([line(4)]);
+  });
+});
+
 const statement = (patch: Record<string, unknown> = {}) => ({
   account: "a1",
   start: "2030-10-01",
@@ -51,6 +74,7 @@ const statement = (patch: Record<string, unknown> = {}) => ({
   rows: [{ date: "2030-10-09", amount_cents: -300_000, description: "Rent" }],
   import_id: "import:1",
   existing: [],
+  removed: [],
   newest_statement_end: null,
   typed_balance_date: null,
   ...patch,

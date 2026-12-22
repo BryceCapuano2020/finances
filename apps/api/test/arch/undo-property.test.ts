@@ -337,6 +337,7 @@ const WRITES: Record<string, Write> = {
       ],
       import_id: `import:${int(rng, 1, 99)}`,
       existing: [],
+      removed: [],
       newest_statement_end: null,
       typed_balance_date: null,
     }),

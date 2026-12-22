@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { makeTransaction } from "../../../../test/builders.ts";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
 import { changeLog } from "../../../db/changes/capture.ts";
 import { byKey } from "../../../db/changes/index.ts";
@@ -204,5 +205,100 @@ describe("import_statement", () => {
     expect((await f.call("import_statement", month("2025-01-31", 6_000, 5_000))).ok).toBe(true);
     expect((await f.call("import_statement", month("2025-02-28", 5_000, 4_000))).ok).toBe(true);
     expect(await balanceOf(f, "a3")).toBe(4_000);
+  });
+
+  // Every run builds new ids, so only the stored content says a line was removed.
+  describe("a line whose row was merged away or deleted", () => {
+    const line = { date: "2030-01-05", amount_cents: -700, description: "SQ 4417 XK" };
+    const one = { ...statement, closing_cents: 9_300, rows: [line] };
+    const two = { ...statement, closing_cents: 8_600, rows: [line, line] };
+    const added = async (input: typeof statement) => {
+      const f = await writeFixture();
+      await f.ledger.upsertTransactions([
+        makeTransaction({
+          id: "monarch:k",
+          accountId: "a3",
+          date: line.date,
+          amountCents: line.amount_cents,
+          merchant: "Juniper Cafe",
+          rawDescription: "Juniper Cafe",
+        }),
+      ]);
+      expect((await f.call("import_statement", input)).ok).toBe(true);
+      const { results } = await f.db
+        .prepare("SELECT id FROM transactions WHERE id LIKE 'import:%' ORDER BY id")
+        .all<{ id: string }>();
+      return { f, ids: results.map((r) => r.id) };
+    };
+    const rows = (f: { db: D1Database }) =>
+      count(f.db, "SELECT COUNT(*) AS n FROM transactions WHERE id LIKE 'import:%'");
+    const remove = {
+      merged: {
+        tool: "merge_transactions",
+        args: (id: string | undefined) => ({ pairs: [{ keep_id: "monarch:k", remove_id: id }] }),
+      },
+      deleted: {
+        tool: "delete_transactions",
+        args: (id: string | undefined) => ({ ids: [id] }),
+      },
+    };
+
+    it.each(["merged", "deleted"] as const)("stays gone once %s, until undo", async (how) => {
+      const { f, ids } = await added(one);
+      const done = await f.call(remove[how].tool, remove[how].args(ids[0]));
+      expect(await f.call("import_statement", one)).toMatchObject({
+        ok: true,
+        value: { summary: "No new rows, 1 row removed earlier" },
+      });
+      expect(await rows(f)).toBe(0);
+      const change_id = done.ok ? done.value.change_id : null;
+      expect((await f.call("undo_change", { change_id })).ok).toBe(true);
+      expect(await count(f.db, "SELECT COUNT(*) AS n FROM removed_bank_rows")).toBe(0);
+      // The row is back; delete it by hand from the table to show the line imports again.
+      await f.db.prepare("DELETE FROM transactions WHERE id LIKE 'import:%'").run();
+      expect((await f.call("import_statement", one)).ok).toBe(true);
+      expect(await rows(f)).toBe(1);
+    });
+
+    it("counts two equal charges on one day as two", async () => {
+      const { f, ids } = await added(two);
+      expect(ids).toHaveLength(2);
+      await f.call("delete_transactions", { ids: [ids[0]] });
+      expect((await f.call("import_statement", two)).ok).toBe(true);
+      expect(await rows(f)).toBe(1);
+      const three = { ...two, closing_cents: 7_900, rows: [line, line, line] };
+      expect(await f.call("import_statement", three)).toMatchObject({
+        value: { summary: "Added 1 row, skipped 1 already in the ledger, 1 removed earlier" },
+      });
+      expect(await rows(f)).toBe(2);
+    });
+
+    it("leaves other accounts alone", async () => {
+      const { f, ids } = await added(one);
+      await f.call("delete_transactions", { ids });
+      expect((await f.call("import_statement", { ...one, account: "a4" })).ok).toBe(true);
+      expect(await rows(f)).toBe(1);
+    });
+
+    it.each(["", "Juniper ".repeat(80)])(
+      "still imports after removing a row named %j",
+      async (name) => {
+        const { f, ids } = await added(one);
+        await f.db
+          .prepare("UPDATE transactions SET raw_description = ? WHERE id = ?")
+          .bind(name, ids[0])
+          .run();
+        await f.call("delete_transactions", { ids });
+        expect(await f.call("import_statement", one)).toMatchObject({ ok: true });
+      },
+    );
+
+    it("still names a month with no lines", async () => {
+      const f = await writeFixture();
+      const quiet = { ...statement, closing_cents: statement.opening_cents, rows: [] };
+      expect(await f.call("import_statement", quiet)).toMatchObject({
+        value: { summary: "No new rows, 0 rows already in the ledger" },
+      });
+    });
   });
 });
