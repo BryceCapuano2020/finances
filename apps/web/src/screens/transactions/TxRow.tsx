@@ -1,4 +1,4 @@
-import { type Category, isExcluded, type NetCost } from "@finances/core";
+import { type Category, isExcluded, isPersonTransfer, type NetCost } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
@@ -48,14 +48,15 @@ export const TxRow = memo(
     onClosePicker: () => void;
   }) => {
     const excluded = isExcluded(tx);
-    // Core gives a figure for every row that counts toward its heading. A row without one does not.
+    // Core gives a figure to spending that counts toward its heading. Income has none but stays green.
     const uncounted = shownCents === undefined;
+    const muted = excluded || isPersonTransfer(tx);
     const amount = txAmount(
       tx,
       category,
       isTransfer,
       shownAsNet ? undefined : shownCents,
-      excluded || uncounted,
+      muted,
     );
     const counted = uncounted ? "none" : shownAsNet ? "net" : "amount";
     const { title } = useRowTitle(tx);
