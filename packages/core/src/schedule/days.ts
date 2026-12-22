@@ -6,7 +6,7 @@ const remembered = new Map<IsoDate, number>();
 
 export const daysApart = (from: IsoDate, to: IsoDate): number => dayOf(to) - dayOf(from);
 
-const dayOf = (date: IsoDate): number => {
+export const dayOf = (date: IsoDate): number => {
   const known = remembered.get(date);
   if (known !== undefined) return known;
   if (remembered.size >= MOST_REMEMBERED) remembered.clear();

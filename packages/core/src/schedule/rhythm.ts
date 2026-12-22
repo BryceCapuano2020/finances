@@ -4,7 +4,7 @@ import { median } from "./amounts.ts";
 import { cycleDays, dueDates } from "./cadence.ts";
 import { daysApart } from "./days.ts";
 import { offBy, shapes, tolerance } from "./fit.ts";
-import type { Cadence } from "./types.ts";
+import type { Cadence, MonthDay } from "./types.ts";
 
 const RECENT_DATES = 8;
 const MONTH_GAP = [25, 36] as const;
@@ -39,27 +39,34 @@ export const missedSince = (
 };
 
 const NEAR_DAYS = 5;
+const FARTHEST_MATCH_DAYS = 8;
 
 const onFirst = (c: Cadence) => c.every === "month" && c.interval === 1 && c.day === 1;
 const onLastDay = (c: Cadence) => c.every === "month" && c.interval === 1 && c.day === "last";
 
-const worthTrying = (dates: IsoDate[]) => {
+const worthTrying = (dates: IsoDate[], strays: number) => {
   const gap = median(dates.slice(1).map((d, i) => daysApart(dates[i] as IsoDate, d)));
   const days = dates.map((d) => Number(d.slice(8)));
-  const near = (day: number) =>
-    days.some((d) => Math.min(Math.abs(d - day), 31 - Math.abs(d - day)) <= NEAR_DAYS);
+  const dayIn = (day: MonthDay) => (day === "last" ? 31 : day);
+  const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 31 - Math.abs(a - b));
+  const enoughNear = (wanted: MonthDay[]) =>
+    days.filter((d) => wanted.some((w) => apart(d, dayIn(w)) <= FARTHEST_MATCH_DAYS)).length >=
+    days.length - strays;
   return ({ cadence }: { cadence: Cadence }) => {
     const cycle = cycleDays(cadence);
     if (gap < cycle * 0.5 || gap > cycle * 1.6) return false;
-    return cadence.every !== "month" || near(cadence.day === "last" ? 31 : cadence.day);
+    if (cadence.every === "half-month") return enoughNear(cadence.days);
+    if (cadence.every !== "month") return true;
+    const near = days.some((d) => apart(d, dayIn(cadence.day)) <= NEAR_DAYS);
+    return near && enoughNear([cadence.day]);
   };
 };
 
 const isLong = (cadence: Cadence) => cadence.every === "month" && cadence.interval >= 3;
 
-const match = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate) => {
+const match = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate, span: [IsoDate, IsoDate]) => {
   const first = dates[0] as IsoDate;
-  const dues = datesOf(cadence, anchor, addDays(first, -4), addDays(dates.at(-1) as IsoDate, 4));
+  const dues = datesOf(cadence, anchor, ...span);
   const slack = tolerance(cadence);
   const hits: number[] = [];
   let off = 0;
@@ -83,12 +90,16 @@ export const rhythmOf = (dates: IsoDate[], income: boolean): Rhythm | null => {
   const count = recent.length;
   if (count < 2) return null;
   const strays = Math.floor((count + 1) / 5);
+  const span: [IsoDate, IsoDate] = [
+    addDays(recent[0] as IsoDate, -4),
+    addDays(recent.at(-1) as IsoDate, 4),
+  ];
   let best: (Rhythm & { cost: number }) | null = null;
   let monthEndFit: (Rhythm & { cost: number }) | null = null;
-  for (const { cadence, anchor } of shapes(recent).filter(worthTrying(recent))) {
+  for (const { cadence, anchor } of shapes(recent).filter(worthTrying(recent, strays))) {
     const least = isLong(cadence) ? 2 : 3;
     if (count < least) continue;
-    const { matched, missed, off, last } = match(recent, cadence, anchor);
+    const { matched, missed, off, last } = match(recent, cadence, anchor, span);
     const extras = count - matched;
     if (matched < least || extras > strays || missed > (isLong(cadence) ? 0 : strays + 1)) continue;
     if (cadence.every === "half-month" && !income && (extras || missed)) continue;

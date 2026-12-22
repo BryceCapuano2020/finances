@@ -29,6 +29,7 @@ interface ScheduleEntry {
   accountId: string | null;
   amountCents: number;
   amountVaries: boolean;
+  amountFrom: IsoDate | null;
   cadence: Cadence;
   anchor: IsoDate;
   endsOn: IsoDate | null;
@@ -68,11 +69,11 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. This does not apply to a payee that also charges for other things, meaning one with a payment in the last 3 cycles that settled no due date. There, a $60 order never pays a $15 membership. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
 - A payment exactly halfway between two due dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
-- A paycheck expects the regular amount. A payment from the entry's own payee within 3 days of the date settles it from half the expected pay up, so a raise or a short check never shows late and a small reimbursement settles nothing. The new amount is offered as an edit. Further from the date, a deposit more than 25 percent off never settles it. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
+- A paycheck expects the regular amount. Before its date has passed, only a payment from the entry's own payee within 25 percent of it settles the date early. A payment on the date, or within 3 days of a date that has passed, settles it from half the expected pay up, so a raise or a short check never stays late and a small reimbursement settles nothing. A new amount is offered as an edit. A bonus never moves the next payday. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
 - A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
 - A missed date counts as late only while no later date of the same entry has been paid. Rent missed in March clears once April is paid. Two unpaid months in a row still show the older one. This holds for the status, `next_due` in any range, Bills still to pay and the count of missed dates.
-- A part-paid date followed by a paid one is paid when another date paid the same amount. So accepting a new price owes nothing for the old months.
+- `amountFrom` is the date the amount applies from. Empty means always, and new and carried entries are empty. Changing the amount sets it to today. Accepting an offered amount sets it to the edit's `since`. A date before it, or one paid entirely before it, is paid by any payment from the payee near the date. From it on, the 25 percent rule applies. Undo restores it.
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
 
 ## Figures
@@ -83,7 +84,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 ## Suggestions
 Precision first. A person should agree with at least 9 of 10 suggestions.
 
-- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts, with one charge of overlap at most. A second name that takes over the same amount on the same day is one payer.
+- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most), they never use different categories, and the joined dates around the change still make one rhythm. Text that fails either of the first two for any pair of names belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.
@@ -125,7 +126,7 @@ Table `schedule_entries`: `id`, `kind`, `name`, `payees_json`, `category_id`, `a
 
 Ids: an entry added by hand is `manual:<uuid>`. A suggestion's id is derived from its kind and first normalized payee, so the next sync finds the same row and never adds a second.
 
-Sync, after transactions are stored: insert new suggestions, refresh or remove rows still `suggested`, and touch nothing `confirmed` or `dismissed`. Its writes are logged as sync and are not undoable, like other sync writes.
+Sync, after transactions are stored: insert new suggestions, refresh or remove rows still `suggested`, and touch nothing `confirmed` or `dismissed`. Its writes are logged as sync and are not undoable, like other sync writes. A suggestion is written only if the owner's entries have not changed since sync read them. Otherwise sync reads again.
 
 Routes, camelCase, under the same prefix as `/recurring`:
 
@@ -142,7 +143,7 @@ Routes, camelCase, under the same prefix as `/recurring`:
 - `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to the later of today and `anchor`.
 - Creating or editing an entry makes it `confirmed`. Confirming an ended entry clears `endsOn`. Delete works on any state. Deleting a suggestion lets sync suggest it again, and dismissing it does not.
 - One call is one change with one undo. If any item is invalid or unknown, nothing is written. At most 100 items.
-- Adding an entry removes any suggestion of the same kind that shares a normalized payee, in the same change. Undo brings the suggestion back. So nothing counts twice between syncs.
+- Adding an entry removes any suggestion that shares a normalized payee and has the same kind, or the same sign and an amount within 25 percent, in the same change. Undo brings the suggestion back. So nothing counts twice between syncs.
 - Undoing a delete after sync has suggested the same id again is refused as `stale`.
 - `endsOn` before `anchor` answers 400.
 - Bad input answers 400 with a message naming the field. An unknown id answers 404.
@@ -156,7 +157,7 @@ MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` 
 - A `schedule:` change belongs to its entry's account, both before and after the change, even when only one field changed. `list_changes`, session and group undo and single undo all follow it, so a connection never reads or undoes an edit to an entry in an account it may not use. The account rules from #971 read only the logged row, so for `schedule:` rows the store looks the entry up, or the last logged whole row when it was deleted. A limited connection still sees and can undo its own one-field edits. An entry with no account is open to every connection.
 - `yearly_cents` carries the sign of `amount_cents`.
 
-`setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime.
+`setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime. The carry remembers which entries each old switch made. A later flip of that switch changes those entries and never adds a second.
 
 ## The screen
 `Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.

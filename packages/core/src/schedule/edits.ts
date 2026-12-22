@@ -68,9 +68,16 @@ const renameFinder = (
   return (entry: ScheduleEntry): Transaction | undefined => {
     const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
     if (rowsNamed(knownPayees(entry.payees)).some((t) => t.date >= quietSince)) return undefined;
+    const named = new Map<string, boolean>();
+    const sharesName = (merchant: string) => {
+      const known = named.get(merchant);
+      if (known !== undefined) return known;
+      const shares = entry.payees.some((payee) => sharesMainWords(payee, merchant));
+      named.set(merchant, shares);
+      return shares;
+    };
     const namesake = (t: Transaction) =>
-      entry.payees.some((payee) => sharesMainWords(payee, t.merchant)) &&
-      within(t.amountCents, entry.amountCents, SETTLES_PERCENT);
+      within(t.amountCents, entry.amountCents, SETTLES_PERCENT) && sharesName(t.merchant);
     const lookalike = (t: Transaction) =>
       (entry.accountId === null || t.accountId === entry.accountId) &&
       (entry.categoryId === null || t.categoryId === entry.categoryId) &&

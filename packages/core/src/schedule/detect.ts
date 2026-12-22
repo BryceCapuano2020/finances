@@ -166,7 +166,7 @@ const regular = (series: Series, traits: Traits, today: IsoDate): Found | null =
       days.map((d) => d.date),
       income,
     );
-  const fit = every ?? usual();
+  const fit = every ?? (days.length === series.days.length ? null : usual());
   if (!fit) return null;
   const last = (every ? series.days : days).at(-1)?.date as IsoDate;
   if (missedSince(fit.cadence, fit.next, last, today) > MOST_MISSED) return null;
@@ -346,13 +346,12 @@ const billsOfOnePayer = (series: Series, traits: Traits, today: IsoDate): Found[
   }
   const lastOf = (part: Series) => part.days.at(-1)?.date ?? "";
   const [newest] = [...amounts].sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
-  const trimmed = () =>
-    itsOwnCharges(series)
-      .map((own) => regular(own, traits, today))
-      .find((own) => own !== null && !own.entry.amountVaries) ??
-    itsOwnCharges(series)
-      .map((own) => regular(own, traits, today))
-      .find((own) => own !== null);
+  const trimmed = () => {
+    const own = itsOwnCharges(series)
+      .map((charges) => regular(charges, traits, today))
+      .filter((one) => one !== null);
+    return own.find((one) => !one.entry.amountVaries) ?? own[0];
+  };
   const whole = regular(series, traits, today);
   const one =
     gaveUpItsPrice(series, today) ??

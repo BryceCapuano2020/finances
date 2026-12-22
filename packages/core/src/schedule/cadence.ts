@@ -1,17 +1,11 @@
-import { addDays, addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
-import type { IsoDate, IsoMonth } from "../domain.ts";
+import { addDays, daysBetween, monthLength } from "../dates.ts";
+import type { IsoDate } from "../domain.ts";
 import type { Cadence, MonthDay, ScheduleEntry } from "./types.ts";
 
 const MONTH_DAYS = 30.44;
 const LONG_WINDOW = 20;
 
-const dayIn = (month: IsoMonth, day: MonthDay): IsoDate => {
-  const last = Number(monthEnd(month).slice(8));
-  const at = day === "last" ? last : Math.min(day, last);
-  return `${month}-${String(at).padStart(2, "0")}`;
-};
-
-const monthIndex = (date: IsoDate) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+const monthIndex = (date: IsoDate) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 
 const weeklyDates = (anchor: IsoDate, step: number, from: IsoDate, to: IsoDate): IsoDate[] => {
   const dates: IsoDate[] = [];
@@ -22,6 +16,8 @@ const weeklyDates = (anchor: IsoDate, step: number, from: IsoDate, to: IsoDate):
   return dates;
 };
 
+const twoDigits = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
 const monthlyDates = (
   anchor: IsoDate,
   interval: number,
@@ -30,10 +26,18 @@ const monthlyDates = (
   to: IsoDate,
 ): IsoDate[] => {
   const dates: IsoDate[] = [];
-  for (let month = monthOf(from); month <= monthOf(to); month = addMonths(month, 1)) {
-    if ((monthIndex(month) - monthIndex(anchor)) % interval !== 0) continue;
-    for (const date of days.map((day) => dayIn(month, day)).sort()) {
-      if (date >= from && date <= to && !dates.includes(date)) dates.push(date);
+  const offset = monthIndex(anchor);
+  const last = monthIndex(to);
+  for (let index = monthIndex(from); index <= last; index++) {
+    if ((index - offset) % interval !== 0) continue;
+    const year = Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    const end = monthLength(year, month);
+    const prefix = `${year}-${twoDigits(month)}-`;
+    const inMonth = days.map((day) => (day === "last" ? end : Math.min(day, end)));
+    for (const day of inMonth.sort((a, b) => a - b)) {
+      const date = prefix + twoDigits(day);
+      if (date >= from && date <= to && dates.at(-1) !== date) dates.push(date);
     }
   }
   return dates;

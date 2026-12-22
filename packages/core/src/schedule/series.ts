@@ -3,7 +3,7 @@ import { sourceMerchantOf } from "../merchant/source.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
-import { groupedWhere, tookOver } from "./payers.ts";
+import { tookOver } from "./payers.ts";
 import { rhythmOf } from "./rhythm.ts";
 
 export const STEADY_PERCENT = 10;
@@ -70,8 +70,20 @@ export const amountClusters = (series: Series): Series[] => {
   return clusters.map((rows) => seriesOf(series.payee, rows));
 };
 
+const MOST_REMEMBERED = 20_000;
+const remembered = new Map<string, string>();
+
 export const bankText = (t: Transaction): string => {
-  const words = t.rawDescription
+  const known = remembered.get(t.rawDescription);
+  if (known !== undefined) return known;
+  if (remembered.size >= MOST_REMEMBERED) remembered.clear();
+  const text = textIn(t.rawDescription);
+  remembered.set(t.rawDescription, text);
+  return text;
+};
+
+const textIn = (description: string): string => {
+  const words = description
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w && !/\d/.test(w) && !BANK_WORDS.has(w));
@@ -115,8 +127,9 @@ export const ownBankTexts = (rows: Transaction[]): Map<string, Sharing> => {
     const inTurn: Sharing = [...names].sort(([, a], [, b]) =>
       (a[0]?.date ?? "").localeCompare(b[0]?.date ?? ""),
     );
-    const alone = groupedWhere(inTurn, tookOver).length === 1;
-    if (alone && categories.size <= 1) owned.set(text, inTurn);
+    const alone = () =>
+      inTurn.every(([, a], i) => inTurn.slice(i + 1).every(([, b]) => tookOver(a, b)));
+    if (categories.size <= 1 && alone()) owned.set(text, inTurn);
   }
   return owned;
 };
