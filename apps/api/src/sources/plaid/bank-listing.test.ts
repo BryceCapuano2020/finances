@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { fakePlaid, plaidEnv, plaidLedger, seedItem } from "../../../test/plaid/fake.ts";
+import {
+  fakePlaid,
+  plaidEnv,
+  plaidError,
+  plaidLedger,
+  seedItem,
+} from "../../../test/plaid/fake.ts";
 import { accountsResponse } from "../../../test/plaid/fixtures.ts";
 import { ledgerEditRoutes } from "../../routes/ledger-edit.ts";
 import { plaidSource } from "./source.ts";
@@ -12,15 +18,15 @@ const world = async () => {
   const db = testD1();
   const items = await seedItem(db);
   const { ledger } = plaidLedger(db);
-  const sync = async (day: string, accounts = accountsResponse.accounts) => {
+  const sync = async (day: string, accounts = accountsResponse.accounts, broken = {}) => {
     const now = new Date(`2030-11-${day}T12:00:00Z`);
     await items.requestSync("item-1", now.toISOString());
-    const fake = fakePlaid({ "/accounts/get": { ...accountsResponse, accounts } });
+    const fake = fakePlaid({ "/accounts/get": { ...accountsResponse, accounts }, ...broken });
     const result = await plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => now }).sync(
       ledger,
       "2030-10-01",
     );
-    expect(result.ok).toBe(true);
+    expect(result.ok).toBe(Object.keys(broken).length === 0);
   };
   const account = async () => (await ledger.accounts()).find((a) => a.id === ID);
   return { db, ledger, sync, account };
@@ -52,4 +58,27 @@ it("closes a marked account on request, and undo reopens it", async () => {
   expect((await account())?.closedOn).toBeDefined();
   await ledger.undoChange(changeId, false);
   expect((await account())?.closedOn).toBeUndefined();
+});
+
+it("dates the mark from the last answer that listed it, not the last whole sync", async () => {
+  const { db, sync, account } = await world();
+  await sync("01");
+  await sync("20", accountsResponse.accounts, {
+    "/transactions/sync": plaidError("INTERNAL_SERVER_ERROR", 500),
+  });
+  await sync("25", rest);
+  expect((await account())?.bankLastReportedOn).toBe("2030-11-20");
+
+  // Undoing what set the mark loses no knowledge of when the bank last listed it.
+  await db.prepare("UPDATE accounts SET bank_last_reported_on = NULL").run();
+  await sync("27", rest);
+  expect((await account())?.bankLastReportedOn).toBe("2030-11-20");
+});
+
+it("takes the last change the bank made when no listing day is stored", async () => {
+  const { db, sync, account } = await world();
+  await sync("01");
+  await db.prepare("DELETE FROM plaid_account_listings").run();
+  await sync("25", rest);
+  expect((await account())?.bankLastReportedOn).toBe("2030-11-01");
 });

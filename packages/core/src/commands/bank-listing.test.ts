@@ -4,6 +4,7 @@ import type { Account } from "../domain.ts";
 import { netWorthView } from "../networth/view.ts";
 import type { BankAccount } from "../sync/types.ts";
 import { closeAccount } from "./close-account.ts";
+import { keepByStatement } from "./keep-by-statement.ts";
 import { syncAccounts } from "./sync-accounts.ts";
 
 const NOW = "2030-12-10T08:00:00Z";
@@ -127,5 +128,15 @@ describe("net worth with an account the bank no longer lists", () => {
     expect(view.currentCents).toBe(2_100_000);
     expect(view.changeCents).toBe(800_000);
     expect(view.leftOut).toBe("Change leaves out 1 account last updated Dec 1");
+  });
+});
+
+describe("keeping a marked account by statement", () => {
+  it("drops the mark, since no sync can clear it after that", () => {
+    const row = stored({ bank_last_reported_on: "2030-12-04" });
+    const planned = keepByStatement.plan([row], { account: "a1", feed_ended: true }, NOW);
+    expect(planned).toMatchObject({
+      plan: { ops: [{ values: { source: "manual", bank_last_reported_on: null } }] },
+    });
   });
 });

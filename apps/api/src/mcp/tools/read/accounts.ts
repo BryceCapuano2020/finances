@@ -66,6 +66,7 @@ export const listAccounts = readTool({
     const checks = await bankChecks(ctx);
     // A bank account's time is its own connection's, not the last run's across all banks.
     const lastSyncOf = (a: (typeof shown)[number]) => {
+      if (a.bankLastReportedOn) return a.bankLastReportedOn;
       const connection = itemFor(a, checks);
       if (connection) return connection.lastSyncedAt;
       const run = syncs.get(a.source);

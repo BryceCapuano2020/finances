@@ -113,6 +113,19 @@ const syncInvestments = async (
   counts.flows += flows ?? 0;
 };
 
+// An account with no stored listing day was last known listed when the bank last changed it.
+const missingFrom = async (ctx: Context, itemId: string, listed: { id: string }[]) => {
+  const present = new Set(listed.map((a) => a.id));
+  const gone = (await ctx.items.listings(itemId)).filter((l) => !present.has(l.id));
+  if (!gone.length) return [];
+  const changed = new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.updatedAt]));
+  return gone.flatMap(({ id, listedOn }) => {
+    const at = changed.get(id);
+    const day = listedOn ?? (at && todayIso(new Date(at), ctx.timeZone));
+    return day ? [{ id, last_reported_on: day }] : [];
+  });
+};
+
 const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
   const counts = empty();
   const notes: string[] = [];
@@ -126,11 +139,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
     const details = accountDetailsById(fetched.accounts);
     await storeRawAccounts(ctx.db, fetched.accounts, stamp);
-    const listed = new Set(mapped.map((a) => a.id));
-    const lastReported = todayIso(new Date(item.lastSyncedAt ?? stamp), ctx.timeZone);
-    const unreported = (await ctx.items.accountIds(item.itemId))
-      .filter((id) => !listed.has(id))
-      .map((id) => ({ id, last_reported_on: lastReported }));
+    const unreported = await missingFrom(ctx, item.itemId, mapped);
     committed(
       syncAccounts.name,
       await ctx.ledger.run(
@@ -142,6 +151,10 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     await ctx.items.linkAccounts(
       item.itemId,
       mapped.map((a) => a.id),
+    );
+    await ctx.items.markListed(
+      mapped.map((a) => a.id),
+      todayIso(ctx.now, ctx.timeZone),
     );
     counts.accounts += mapped.length;
 

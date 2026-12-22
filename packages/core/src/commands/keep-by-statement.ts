@@ -26,7 +26,16 @@ export const keepByStatement: Command<KeepByStatement> = {
       ok: true,
       plan: {
         ops: [
-          { kind: "update", table: "accounts", key: { id: account }, values: { source: "manual" } },
+          {
+            kind: "update",
+            table: "accounts",
+            key: { id: account },
+            // No sync reads it again, so none could clear the mark.
+            values: {
+              source: "manual",
+              ...(current.bank_last_reported_on ? { bank_last_reported_on: null } : {}),
+            },
+          },
         ],
       },
     };
