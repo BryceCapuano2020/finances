@@ -118,7 +118,7 @@ Routes, camelCase, under the same prefix as `/recurring`:
 
 - `EntryInput`: `kind`, `name`, `amountCents` and `cadence` and `anchor` are required to create. `payees` defaults to the name. `categoryId`, `accountId`, `endsOn` default to null and `amountVaries` to false. `state` and `strength` are never accepted.
 - `amountCents` is not zero, positive for a paycheck and negative for a bill or subscription. A wrong sign is refused, not flipped.
-- `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to today.
+- `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to the later of today and `anchor`.
 - Creating or editing an entry makes it `confirmed`. Confirming an ended entry clears `endsOn`. Delete works on any state. Deleting a suggestion lets sync suggest it again, and dismissing it does not.
 - One call is one change with one undo. If any item is invalid or unknown, nothing is written. At most 100 items.
 - Adding an entry removes any suggestion of the same kind that shares a normalized payee, in the same change. Undo brings the suggestion back. So nothing counts twice between syncs.
