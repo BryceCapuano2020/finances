@@ -398,14 +398,21 @@ export const Transactions = () => {
   });
 
   const pendingNav = useRef<{ id: string; focus: boolean } | null>(null);
+  // The row last moved to with j or k, and how many rows were drawn then. Rows that draw after it
+  // can push it out of view, so it is scrolled to once more when the count changes (#930).
+  const settledNav = useRef<{ id: string; focus: boolean; rows: number } | null>(null);
+  const reveal = (id: string, focus: boolean) => {
+    const target = document.querySelector(`[data-tx-id="${id}"]`);
+    if (!target) return false;
+    target.scrollIntoView({ block: "nearest" });
+    if (focus) target.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
+    return true;
+  };
   const finishNav = () => {
     const pending = pendingNav.current;
-    const target = pending && document.querySelector(`[data-tx-id="${pending.id}"]`);
-    if (!pending || !target) return;
+    if (!pending || !reveal(pending.id, pending.focus)) return;
     pendingNav.current = null;
-    target.scrollIntoView({ block: "nearest" });
-    if (pending.focus)
-      target.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
+    settledNav.current = { ...pending, rows: rendered.rows };
   };
 
   const openedId = opened?.id;
@@ -437,6 +444,14 @@ export const Transactions = () => {
   });
 
   useEffect(finishNav);
+
+  const drawnRows = rendered.rows;
+  useEffect(() => {
+    const settled = settledNav.current;
+    if (!settled || settled.rows === drawnRows) return;
+    settledNav.current = null;
+    if (settled.id === cursorId) reveal(settled.id, settled.focus);
+  });
 
   // A layout effect, so the keys work as soon as the rows are on screen, not after a later flush.
   useLayoutEffect(() => {
