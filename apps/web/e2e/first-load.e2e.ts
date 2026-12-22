@@ -15,6 +15,7 @@ test.setTimeout(240_000);
 const RUNS = 7;
 const TOLERANCE = 1.5;
 const EARLY_ROWS_PHONE_MS = 3_500;
+const HEADROOM = 0.8;
 
 const BUDGET_MS: Record<Room, { desktopCold: number; desktopWarm: number; phoneCold: number }> = {
   spending: { desktopCold: 260, desktopWarm: 245, phoneCold: 3_480 },
@@ -74,3 +75,26 @@ test("transactions on a phone reads its rows beside the snapshot", { tag: "@timi
   const ms = await medianMs(browser, baseURL ?? "", "transactions", coldLoad, PHONE);
   expect(ms, `phone cold ${Math.round(ms)} ms`).toBeLessThanOrEqual(EARLY_ROWS_PHONE_MS);
 });
+
+for (const [room, row] of [
+  ["spending", "phoneCold"],
+  ["transactions", "phoneCold"],
+  ["wealth", "phoneCold"],
+  ["transactions", "desktopCold"],
+  ["wealth", "desktopWarm"],
+] as const) {
+  test(`${room} ${row} keeps a fifth of its first load budget free`, { tag: "@timing" }, async ({
+    browser,
+    baseURL,
+  }) => {
+    const ms = await medianMs(
+      browser,
+      baseURL ?? "",
+      room,
+      row === "desktopWarm" ? warmLoad : coldLoad,
+      row === "phoneCold" ? PHONE : DESKTOP,
+    );
+    const limit = BUDGET_MS[room][row] * HEADROOM;
+    expect(ms, `${Math.round(ms)} ms of ${limit}`).toBeLessThanOrEqual(limit);
+  });
+}

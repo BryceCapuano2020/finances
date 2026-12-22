@@ -3,7 +3,6 @@ import {
   addDays,
   type Snapshot as CoreSnapshot,
   editWithEvidence,
-  historyStart,
   type Insight,
   type NetWorthBandPoint,
   type SavedFilter,
@@ -25,11 +24,12 @@ import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { delayedCommit } from "./lib/delayedCommit.ts";
+import { firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
-import { netWorthByAccountPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
+import { readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
 import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
@@ -136,7 +136,6 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
   };
 };
 
-const ALL_HISTORY_FROM = "2000-01-01";
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const CLOCK_TICK_MS = 60_000;
 
@@ -160,15 +159,14 @@ const fetchSavedFilters = (): Promise<SavedFilter[] | null> =>
   optional<SavedFilter[] | null>(getJson<SavedFilter[]>("/api/saved-filters"), null);
 
 const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise<Loaded> => {
-  const today = todayIso(new Date(), TIME_ZONE);
-  const historyFrom = historyStart(today);
-  const range = `from=${historyFrom}&to=${today}`;
+  const reads = firstReads(new Date(), TIME_ZONE, backfill);
+  const { today, historyFrom } = reads;
   const [snapshot, insights, syncs, netWorth, banks] = await Promise.all([
-    getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
-    getJson<Insight[]>("/api/insights"),
-    getJson<SyncStatus>("/api/sync-status"),
-    getJson<NetWorthBandPoint[]>(netWorthByAccountPath(ALL_HISTORY_FROM, today, backfill)),
-    getJson<{ items: PlaidItem[] }>("/api/plaid/items").then(
+    getJson<CoreSnapshot>(reads.snapshot).then(brandSnapshot),
+    getJson<Insight[]>(reads.insights),
+    getJson<SyncStatus>(reads.syncs),
+    getJson<NetWorthBandPoint[]>(reads.netWorth),
+    getJson<{ items: PlaidItem[] }>(reads.banks).then(
       (r) => ({ items: r.items, failed: false }),
       (e: unknown) => {
         if (shouldReloadPage(e, false)) throw e;
@@ -431,9 +429,7 @@ export const DataProvider = ({
       try {
         const netWorth = demo
           ? (await import("./fixtures.ts")).demoNetWorthByAccount(on)
-          : await getJson<NetWorthBandPoint[]>(
-              netWorthByAccountPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
-            );
+          : await getJson<NetWorthBandPoint[]>(firstReads(new Date(), TIME_ZONE, on).netWorth);
         if (!netWorthRequests.isLatest(token)) return;
         shownBackfill.current = on;
         update((d) => ({ ...d, netWorth }));
