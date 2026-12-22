@@ -11,6 +11,9 @@ const ROOMS: Record<string, LazyPart<object>> = {
   ),
   "/review": lazyPart(() => import("./screens/review/Review.tsx").then((m) => m.Review)),
   "/budget": lazyPart(() => import("./screens/Budget.tsx").then((m) => m.Budget)),
+  "/budget/schedule": lazyPart(() =>
+    import("./screens/schedule/Schedule.tsx").then((m) => m.Schedule),
+  ),
   "/wealth": lazyPart(() => import("./screens/Accounts.tsx").then((m) => m.Accounts)),
   "/settings/categories": lazyPart(() =>
     import("./screens/Categories.tsx").then((m) => m.Categories),

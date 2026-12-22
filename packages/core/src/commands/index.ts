@@ -56,6 +56,13 @@ export {
   type SaveSchedule,
   saveScheduleEntry,
 } from "./schedule.ts";
+export {
+  type Decision,
+  decided,
+  replaces,
+  type ScheduleEdit,
+  withFields,
+} from "./schedule-apply.ts";
 export { MAX_SCHEDULE_ITEMS, type ScheduleInput, scheduleInputArgs } from "./schedule-input.ts";
 export {
   type Carried,
