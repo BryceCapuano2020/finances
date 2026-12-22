@@ -31,6 +31,7 @@ import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/mer
 import { mergedInto } from "../../lib/mergedCategories.ts";
 import { merchantLogos } from "../../lib/objectData.ts";
 import { overLabel } from "../../lib/planView.ts";
+import { reviewIdsOf } from "../../lib/reviewCount.ts";
 import { readLocation, replace, setParams, useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
@@ -280,6 +281,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
                 tagNames={tagNames}
                 nets={NO_NETS}
                 transfers={NO_IDS}
+                reviewIds={reviewIdsOf(snapshot)}
                 categories={snapshot.categories}
                 selectedId={openTx}
                 leaving={NO_IDS}

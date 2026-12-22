@@ -19,6 +19,7 @@ export const TxRow = memo(
     tagNames,
     net,
     isTransfer,
+    inReview,
     shownCents,
     shownAsNet = false,
     selected,
@@ -36,6 +37,7 @@ export const TxRow = memo(
     tagNames: ReadonlyMap<string, string>;
     net: NetCost | null;
     isTransfer: boolean;
+    inReview: boolean;
     shownCents?: number | undefined;
     shownAsNet?: boolean;
     selected: boolean;
@@ -61,7 +63,7 @@ export const TxRow = memo(
     const { title } = useRowTitle(tx);
     return (
       <div
-        className={`tx-block ${selected ? "sel" : ""} ${tx.reviewed ? "" : "unreviewed"} ${tx.pending ? "pending" : ""} ${leaving ? "leaving" : ""}`}
+        className={`tx-block ${selected ? "sel" : ""} ${inReview ? "unreviewed" : ""} ${tx.pending ? "pending" : ""} ${leaving ? "leaving" : ""}`}
         data-tx-id={tx.id}
         data-merchant={merchantId(tx)}
         data-counted={counted}

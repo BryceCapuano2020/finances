@@ -12,6 +12,8 @@ export interface RowsProps {
   tagNames: ReadonlyMap<string, string>;
   nets: ReadonlyMap<string, NetCost | null>;
   transfers: ReadonlySet<string>;
+  /** The rows in the Review list. Only these get a dot. */
+  reviewIds: ReadonlySet<string>;
   categories: Category[];
   selectedId: string | null;
   leaving: ReadonlySet<string>;
@@ -31,6 +33,7 @@ export const TxRows = ({
   tagNames,
   nets,
   transfers,
+  reviewIds,
   categories,
   selectedId,
   leaving,
@@ -54,6 +57,7 @@ export const TxRows = ({
         tagNames={tagNames}
         net={nets.get(t.id) ?? null}
         isTransfer={transfers.has(t.id)}
+        inReview={reviewIds.has(t.id)}
         shownCents={shown.get(t.id)}
         shownAsNet={partial.has(t.id)}
         selected={t.id === selectedId}
