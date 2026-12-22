@@ -24,6 +24,8 @@ export interface NetWorthView {
   changeCents: Cents;
   startDate: IsoDate;
   leftOut: string | null;
+  /** No accounts and no money in any range, so there is no change to show. */
+  empty: boolean;
 }
 
 export interface NetWorthOptions extends ViewOptions {
@@ -107,6 +109,7 @@ export const netWorthView = (
     currentCents,
     changeCents: currentCents - startCents,
     startDate: first?.date ?? today,
+    empty: accounts.length === 0 && all.every((p) => p.cents === 0),
     leftOut: leftOutLine(
       stale.filter((a) => excluded.leftOut.has(a.id)),
       lastCheck,
