@@ -40,6 +40,8 @@ export interface Category {
   rollover: boolean;
   emoji: string;
   disabled: boolean;
+  /** The name before the first rename. Bank defaults find a category by it. */
+  defaultName?: string;
 }
 
 export interface Transaction {

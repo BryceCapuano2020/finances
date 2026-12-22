@@ -52,7 +52,7 @@ const actionFields: Fields<RuleActions> = {
   hide: optional(isBoolean),
 };
 
-const categoryFields: Fields<Omit<Category, "id">> = {
+const categoryFields: Fields<Omit<Category, "id" | "defaultName">> = {
   name: isName,
   group: isName,
   kind: oneOf<CategoryKind>("income", "expense", "transfer"),

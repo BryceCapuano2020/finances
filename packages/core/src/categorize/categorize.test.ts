@@ -286,3 +286,25 @@ describe("applyRule", () => {
     expect(applyRule(snapshot, cafe)).toEqual([]);
   });
 });
+
+describe("bank defaults after a rename", () => {
+  const wages = tx({ id: "w", amountCents: 300000, providerCategory: "INCOME_WAGES" });
+  const filedUnder = (...all: ReturnType<typeof category>[]) =>
+    categorize(withSnapshot({ categories: all, transactions: [wages] }))[0]?.categoryId;
+
+  it("still files a paycheck under a renamed Paychecks", () => {
+    expect(filedUnder(category({ id: "pay", name: "Salary", defaultName: "Paychecks" }))).toBe(
+      "pay",
+    );
+  });
+
+  it("prefers the renamed default over a newer category with its old name", () => {
+    const renamed = category({ id: "pay", name: "Salary", defaultName: "Paychecks" });
+    expect(filedUnder(category({ id: "new", name: "Paychecks" }), renamed)).toBe("pay");
+  });
+
+  it("falls back to the name when the renamed default is turned off", () => {
+    const off = category({ id: "pay", name: "Salary", defaultName: "Paychecks", disabled: true });
+    expect(filedUnder(off, category({ id: "new", name: "Paychecks" }))).toBe("new");
+  });
+});

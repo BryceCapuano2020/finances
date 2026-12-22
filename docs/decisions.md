@@ -124,6 +124,7 @@ The owner's answers up to 2026-12-21, in order. New ones go in `decisions/`, one
 - Transactions day headers use the same rule as Overview and the heatmap.
 - Amount filters ignore sign. A separate In/Out filter sets direction.
 - A category's Type can change after creation. A Security deposit transfer category is seeded. No Budget type explainer.
+- 2026-12-21: bank defaults find a category by the name it had before its first rename, so renaming Paychecks changes nothing. A trigger keeps that name in `category_default_names` (migration 0612). Renames made before the migration are not recovered.
 - Not built: naming the usual months, dropping outlier months, marking smoothed days, net-negative breakdown rows, showing all categories.
 
 ## Product direction (2026-12-13)

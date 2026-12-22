@@ -26,8 +26,11 @@ export interface LedgerEdits {
     plannedCents: number,
   ): Promise<BudgetLine | null>;
   deleteBudgetLine(month: IsoMonth, categoryId: string): Promise<boolean>;
-  createCategory(input: Omit<Category, "id">): Promise<Category>;
-  updateCategory(id: string, patch: Partial<Omit<Category, "id">>): Promise<Category | null>;
+  createCategory(input: Omit<Category, "id" | "defaultName">): Promise<Category>;
+  updateCategory(
+    id: string,
+    patch: Partial<Omit<Category, "id" | "defaultName">>,
+  ): Promise<Category | null>;
   createRule(input: Omit<Rule, "id">): Promise<Rule>;
   updateRule(id: string, patch: Partial<Omit<Rule, "id">>): Promise<Rule | null>;
   deleteRule(id: string): Promise<boolean>;

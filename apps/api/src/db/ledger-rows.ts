@@ -53,6 +53,7 @@ export interface CategoryRow {
   rollover: number;
   emoji: string;
   disabled: number;
+  default_name?: string | null;
 }
 
 export interface TransactionRow {
@@ -156,6 +157,7 @@ export const toCategory = (r: CategoryRow): Category => ({
   rollover: r.rollover === 1,
   emoji: r.emoji,
   disabled: r.disabled === 1,
+  ...(r.default_name ? { defaultName: r.default_name } : {}),
 });
 
 export const toTransaction = (r: TransactionRow): Transaction => {

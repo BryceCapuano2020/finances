@@ -11,13 +11,20 @@ export { DEFAULT_CATEGORY_NAMES } from "./plaid-categories.ts";
 export { amountBetween, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
 export { categoryRuleId } from "./source.ts";
 
-const categoryIdByName = (categories: Category[], name: string): string | undefined =>
-  categories.find((c) => !c.disabled && c.name.toLowerCase() === name.toLowerCase())?.id;
+/** A renamed category keeps its default, so its first name wins over another's current name. */
+const defaultCategoryId = (categories: Category[], name: string): string | undefined => {
+  const wanted = name.toLowerCase();
+  const enabled = categories.filter((c) => !c.disabled);
+  const found =
+    enabled.find((c) => c.defaultName?.toLowerCase() === wanted) ??
+    enabled.find((c) => c.name.toLowerCase() === wanted);
+  return found?.id;
+};
 
 const mapProviderCategory = (categories: Category[], t: Transaction): string | null => {
   if (t.categoryId !== null || !t.providerCategory) return t.categoryId;
   const name = defaultCategoryName(t.providerCategory);
-  return (name && categoryIdByName(categories, name)) || null;
+  return (name && defaultCategoryId(categories, name)) || null;
 };
 
 const firstAction = <K extends keyof Rule["actions"]>(
