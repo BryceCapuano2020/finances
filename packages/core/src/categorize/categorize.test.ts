@@ -286,3 +286,48 @@ describe("applyRule", () => {
     expect(applyRule(snapshot, cafe)).toEqual([]);
   });
 });
+
+describe("bank defaults after a rename", () => {
+  const wages = tx({ id: "w", amountCents: 300000, providerCategory: "INCOME_WAGES" });
+  const filedUnder = (...all: ReturnType<typeof category>[]) =>
+    categorize(withSnapshot({ categories: all, transactions: [wages] }))[0]?.categoryId;
+
+  it("still files a paycheck under a renamed Paychecks", () => {
+    expect(filedUnder(category({ id: "pay", name: "Salary", defaultName: "Paychecks" }))).toBe(
+      "pay",
+    );
+  });
+
+  it.each([
+    ["FOOD_AND_DRINK_RESTAURANT", "Restaurants & Bars"],
+    ["PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS", "Fitness"],
+  ])("files %s under Monarch's %s, renamed or not", (providerCategory, monarch) => {
+    const charge = tx({ id: "c", providerCategory });
+    const filed = (over: { name: string; defaultName?: string }) =>
+      categorize(
+        withSnapshot({ categories: [category({ id: "m", ...over })], transactions: [charge] }),
+      )[0]?.categoryId;
+    expect(filed({ name: monarch })).toBe("m");
+    expect(filed({ name: "Mine", defaultName: monarch })).toBe("m");
+  });
+
+  it("prefers the app's own name over Monarch's when both exist", () => {
+    const meal = tx({ id: "c", providerCategory: "FOOD_AND_DRINK_RESTAURANT" });
+    const both = [
+      category({ id: "monarch", name: "Restaurants & Bars" }),
+      category({ id: "own", name: "Restaurants" }),
+    ];
+    const [changed] = categorize(withSnapshot({ categories: both, transactions: [meal] }));
+    expect(changed?.categoryId).toBe("own");
+  });
+
+  it("prefers the renamed default over a newer category with its old name", () => {
+    const renamed = category({ id: "pay", name: "Salary", defaultName: "Paychecks" });
+    expect(filedUnder(category({ id: "new", name: "Paychecks" }), renamed)).toBe("pay");
+  });
+
+  it("falls back to the name when the renamed default is turned off", () => {
+    const off = category({ id: "pay", name: "Salary", defaultName: "Paychecks", disabled: true });
+    expect(filedUnder(off, category({ id: "new", name: "Paychecks" }))).toBe("new");
+  });
+});

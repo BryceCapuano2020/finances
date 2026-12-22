@@ -41,6 +41,7 @@ export interface Category {
   rollover: boolean;
   emoji: string;
   disabled: boolean;
+  defaultName?: string;
 }
 
 export interface Transaction {

@@ -127,7 +127,12 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     return row ?? null;
   };
 
-  const allCategories = () => all(toCategory, "SELECT * FROM categories ORDER BY id");
+  const allCategories = () =>
+    all(
+      toCategory,
+      `SELECT c.*, d.name AS default_name FROM categories c
+       LEFT JOIN category_default_names d ON d.category_id = c.id ORDER BY c.id`,
+    );
 
   return {
     accounts,
