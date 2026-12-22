@@ -25,19 +25,16 @@ export const nextDue = (dueDate: IsoDate, today: IsoDate): IsoDate => {
   return due;
 };
 
-/** How early a premium may be billed, and how much of the target it must cover. */
-const EARLY_DAYS = 31;
-const PAID_SHARE = 0.75;
+const EARLY_DAYS = 7;
 
-/** The next date to save for. A charge near the target just before a date pays that one. */
+/** The next date to save for. A charge up to 7 days before a date pays that one. */
 const openDue = (snapshot: Snapshot, fund: SinkingFund, today: IsoDate): IsoDate => {
   const due = nextDue(fund.dueDate, today);
   const from = addDays(due, -EARLY_DAYS);
   const charged = expenseTransactions(snapshot).filter(
     (t) => t.categoryId === fund.categoryId && t.date >= from && t.date <= today,
   );
-  const paid = fund.targetCents > 0 && spentCents(charged) >= fund.targetCents * PAID_SHARE;
-  return paid ? shiftYears(due, 1) : due;
+  return spentCents(charged) > 0 ? shiftYears(due, 1) : due;
 };
 
 const monthsBetween = (from: IsoDate, to: IsoDate): number =>
