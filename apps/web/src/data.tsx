@@ -112,7 +112,9 @@ const writeDemoEdits = (data: Loaded) => {
 const demoData = (f: typeof import("./fixtures.ts")) => {
   const mode = new URLSearchParams(window.location.search).get("demo");
   if (mode === "net-in") return f.netInDemoSnapshot();
-  return mode === "examples" ? f.withExamples(f.demoSnapshot()) : f.demoSnapshot();
+  const demo = mode === "examples" ? f.withExamples(f.demoSnapshot()) : f.demoSnapshot();
+  return mode === "no-plan" ? { ...demo, budget: [] } : demo;
+};
 };
 
 const loadDemo = async (backfill: boolean): Promise<Loaded> => {

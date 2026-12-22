@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
+import { flexibleCents, flexibleRowSums, goTo, openDemo, openUnplanned } from "./helpers.ts";
 
 const JAN = "/budget?p=month:2027-01-01";
 const NOV = "/budget?p=month:2026-11-01";
@@ -43,7 +43,7 @@ test("a planned fixed category with no recurring stream still has a Bills row", 
 });
 
 test("typing one plan into an empty month hides nothing", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   const all = page.locator("section.card tbody tr.plan-row");
   const before = await all.count();
@@ -81,7 +81,7 @@ test("the Flexible tile and card come from the same rows, also when turned off",
 });
 
 test("a $0 plan on a row with no spend keeps the row and the focus", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   await row(page, "Unplanned", "Groceries")
     .getByRole("button", { name: "Set plan for Groceries" })
@@ -108,7 +108,7 @@ test("every bill row links to its transactions", async ({ page }) => {
 });
 
 test("an unplanned row keeps one line and the common row height", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   const heights = await group(page, "Unplanned")
     .locator("tbody tr")
@@ -158,7 +158,7 @@ test("a month with no average or no days yet shows no comparison chip", async ({
 });
 
 test("the suggested budget draft shows whole dollars", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await page.locator(":focus").blur();
   const values = await page

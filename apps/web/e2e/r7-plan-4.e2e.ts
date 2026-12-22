@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { flexibleRowSums, goTo, openDemo } from "./helpers.ts";
+import { flexibleRowSums, goTo, openDemo, openUnplanned } from "./helpers.ts";
 
 const JAN = "/budget?p=month:2027-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
@@ -82,7 +82,7 @@ test("Turn off keeps a row in place, shown off, until Done", async ({ page }) =>
 });
 
 test("Save budget returns focus to the first plan cell", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await page.getByRole("button", { name: "Save budget" }).click();
@@ -95,7 +95,7 @@ test("Save budget returns focus to the first plan cell", async ({ page }) => {
 });
 
 test("Save budget returns focus to a plan cell in the average view too", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await page.getByRole("button", { name: "Save budget" }).click();
   await expect(page.getByText("Suggested budget")).toHaveCount(0);
@@ -103,7 +103,7 @@ test("Save budget returns focus to a plan cell in the average view too", async (
 });
 
 test("Suggest a budget hides once any plan exists", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
   await row(page, "Unplanned", "Restaurants")

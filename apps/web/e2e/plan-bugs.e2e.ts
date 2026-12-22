@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openUnplanned } from "./helpers.ts";
 
 const JAN = "/budget?p=month:2027-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
@@ -14,7 +14,7 @@ const planCell = (page: Page, category: string) =>
 test("Suggest a budget and Save leave Bills paid at or above zero and Gas matching Bills", async ({
   page,
 }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   const suggestedGas = await page.getByLabel("Budget for Gas & electric suggestion").inputValue();
   await page.getByRole("button", { name: "Save budget" }).click();
@@ -25,7 +25,7 @@ test("Suggest a budget and Save leave Bills paid at or above zero and Gas matchi
 });
 
 test("Non-monthly hides Insurance in a month it is not due", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await view(page, "Against plan");
   await expect(group(page, "Non-monthly").getByText("Insurance")).toHaveCount(0);
 });
@@ -77,7 +77,7 @@ test("clearing a plan offers Undo", async ({ page }) => {
 test("Suggest a budget keeps focus on a control and shows the error in a cell", async ({
   page,
 }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await expect(page.locator(":focus")).toHaveAttribute("aria-label", /suggestion/);
   const cell = page.locator("input[aria-label$=' suggestion']").first();
