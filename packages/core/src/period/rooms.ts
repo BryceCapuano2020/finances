@@ -2,6 +2,7 @@ import type { Shade } from "../budget/calendar.ts";
 import { flexBudget, heroFigures } from "../budget/hero.ts";
 import { monthOf } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
+import { currentNetWorth } from "../networth/current.ts";
 import { reviewQueue } from "../review/queue.ts";
 import { trailingDays } from "./strip.ts";
 
@@ -33,9 +34,7 @@ export const roomFigures = (snapshot: Snapshot, today: IsoDate): RoomFigures => 
     review: { count: reviewQueue(snapshot).length, doneFraction: doneFraction(snapshot, today) },
     plan: { flexLeftCents: flex.leftCents, usedFraction: flex.usedFraction },
     wealth: {
-      netWorthCents: snapshot.accounts
-        .filter((a) => !a.closedOn)
-        .reduce((sum, a) => sum + a.balanceCents, 0),
+      netWorthCents: currentNetWorth(snapshot.accounts),
     },
   };
 };

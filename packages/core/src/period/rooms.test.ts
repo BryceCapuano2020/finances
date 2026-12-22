@@ -80,4 +80,15 @@ describe("roomFigures", () => {
     expect(figures.wealth.netWorthCents).toBe(50_000);
     expect(roomFigures(ledger({}), TODAY).wealth).toEqual({ netWorthCents: 0 });
   });
+
+  it("leaves hidden and closed accounts out of net worth", () => {
+    const snapshot = ledger({
+      accounts: [
+        account({ id: "cash", balanceCents: 500_000 }),
+        account({ id: "loan", type: "loan", balanceCents: -2_000_000, hidden: true }),
+        account({ id: "old", balanceCents: 7_000, closedOn: "2026-11-01" }),
+      ],
+    });
+    expect(roomFigures(snapshot, TODAY).wealth.netWorthCents).toBe(500_000);
+  });
 });
