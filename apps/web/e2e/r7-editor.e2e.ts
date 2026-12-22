@@ -116,6 +116,19 @@ test.describe("editor and the list", () => {
     await expect(page).not.toHaveURL(/tx=/);
   });
 
+  test("opening a row keeps the list wrapper's display, so no row is laid out again", async ({
+    page,
+  }) => {
+    await page.goto("/?demo#/spending/transactions");
+    await page.locator(".tx-block").first().waitFor();
+    const wrapper = page.locator("main .card", { has: page.locator(".tx-block") }).locator("..");
+    const display = () => wrapper.evaluate((el) => getComputedStyle(el).display);
+    const closed = await display();
+    await page.locator("[data-tx-open]").first().click();
+    await expect(drawer(page)).toBeVisible();
+    expect(await display()).toBe(closed);
+  });
+
   test("below 1100 the editor floats over the list and Escape closes it", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/?demo#/spending/transactions");

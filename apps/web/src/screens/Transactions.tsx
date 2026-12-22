@@ -52,10 +52,9 @@ import { CategorySection } from "./transactions/CategorySection.tsx";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
-import { MerchantTip } from "./transactions/MerchantTip.tsx";
+import { TipCard } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
-import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
@@ -78,7 +77,6 @@ export const Transactions = () => {
   const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
   const toast = useToast();
-  const tip = useMerchantTip();
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -542,8 +540,7 @@ export const Transactions = () => {
       />
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
-        <div className="card" inert={listLags} {...tip.handlers}>
+        <TipCard inert={listLags}>
           {blocks.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
           ) : null}
@@ -571,7 +568,6 @@ export const Transactions = () => {
               />,
             ];
           })}
-          {tip.spot ? <MerchantTip spot={tip.spot} /> : null}
           {rendered.all ? null : <GrowSentinel key={rendered.rows} onNear={rendered.grow} />}
           {!done && rendered.all && transactions.length > 0 ? (
             <div className="pad">
@@ -580,7 +576,7 @@ export const Transactions = () => {
               </button>
             </div>
           ) : null}
-        </div>
+        </TipCard>
         {opened ? (
           <Panel
             tx={opened}

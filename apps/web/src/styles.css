@@ -1798,12 +1798,6 @@ button.chip[aria-pressed="true"] {
 
 /* drawer */
 @media (min-width: 901px) {
-  .with-panel {
-    display: grid;
-  }
-  .with-panel > * {
-    grid-area: 1 / 1;
-  }
   .with-panel .drawer-scrim {
     display: none;
   }
