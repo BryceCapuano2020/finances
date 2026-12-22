@@ -4,7 +4,8 @@ import { billCardRows } from "../budget/bills.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, stream, tx } from "../insights/testkit.ts";
 import { holds } from "../testkit/snapshot.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const today = "2026-12-15";

@@ -3,7 +3,8 @@ import { ledger, spend } from "../budget/fixtures.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { category, stream } from "../insights/testkit.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const today = "2026-12-15";
@@ -59,8 +60,8 @@ describe("a month with no budget lines", () => {
   it("still heads the Bills card with paid out of the bills due", () => {
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
-      paidCents: 5000,
-      totalCents: 105000,
+      paidCents: 5500,
+      totalCents: 105500,
     });
   });
 

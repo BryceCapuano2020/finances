@@ -5,7 +5,8 @@ import { flexBudget } from "../budget/hero.ts";
 import type { Category, Snapshot } from "../domain.ts";
 import { dueDates, settle } from "../schedule/index.ts";
 import { entry, monthly, row } from "../testkit/schedule.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billCard, billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { type PlanOptions, planView } from "./plan.ts";
 
 const TODAY = "2030-03-30";
@@ -245,5 +246,71 @@ describe("the Plan sections", () => {
         expect(flexBudget(snapshot, MONTH).planCents).toBe(flexible?.planCents ?? 0);
       }),
     );
+  });
+
+  it.each([
+    { whole: false, budgeted: true },
+    { whole: true, budgeted: true },
+    { whole: false, budgeted: false },
+    { whole: true, budgeted: false },
+  ])("adds the Bills card rows up to its header (%o)", ({ whole, budgeted }) => {
+    fc.assert(
+      fc.property(household, (found) => {
+        const snapshot = budgeted ? found : { ...found, budget: [] };
+        const options = { whole, today: TODAY, showUnused: false };
+        const fixed = planView(snapshot, MONTH, options).sections.find((s) => s.key === "fixed");
+        const view = billsView(snapshot, MONTH, TODAY, { whole });
+        const card = billCard(fixed, view);
+        expect(sum(card.rows.map((r) => r.amountCents))).toBe(card.totalCents);
+        expect(sum(card.rows.map((r) => r.paidCents))).toBe(card.paidCents);
+        if (budgeted) expect(card.totalCents).toBe(fixed?.plannedCents ?? 0);
+        for (const r of card.rows) {
+          expect(r.paidCents).toBeLessThanOrEqual(r.amountCents);
+          if (whole) expect(Math.abs(r.amountCents % 100) + Math.abs(r.paidCents % 100)).toBe(0);
+        }
+      }),
+      { numRuns: 600 },
+    );
+  });
+
+  it("gives the plan above a category's bills a row of its own", () => {
+    const water = entry({
+      name: "Water Co",
+      amountCents: -8_800,
+      anchor: "2030-03-20",
+      categoryId: "fixedA",
+      cadence: monthly(20),
+    });
+    const home = (transactions: Snapshot["transactions"]): Snapshot => ({
+      asOf: TODAY,
+      accounts: [],
+      categories: CATEGORIES,
+      transactions,
+      budget: [{ month: MONTH, categoryId: "fixedA", plannedCents: 62_200, rolloverCents: 0 }],
+      recurring: [],
+      schedule: [water],
+      rules: [],
+      holdings: [],
+    });
+    const cardOf = (snapshot: Snapshot) => {
+      const fixed = planView(snapshot, MONTH, { ...exact, showUnused: false }).sections.find(
+        (s) => s.key === "fixed",
+      );
+      const view = billsView(snapshot, MONTH, TODAY, { whole: false });
+      return { view, card: billCard(fixed, view) };
+    };
+    const figures = (snapshot: Snapshot) =>
+      cardOf(snapshot).card.rows.map((r) => [r.kind, r.amountCents, r.paidCents]);
+    expect(figures(home([]))).toEqual([
+      ["bill", 8_800, 0],
+      ["rest", 53_400, 0],
+    ]);
+    const paid = row("2030-03-20", -8_800, "Water Co", { categoryId: "fixedA" });
+    const loose = row("2030-03-15", -60_000, "Corner Shop", { categoryId: "fixedA" });
+    expect(figures(home([paid, loose]))).toEqual([
+      ["bill", 8_800, 8_800],
+      ["rest", 53_400, 53_400],
+    ]);
+    expect(cardOf(home([])).view.leftCents).toBe(8_800);
   });
 });

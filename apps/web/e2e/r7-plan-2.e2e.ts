@@ -19,7 +19,8 @@ const leftTotal = async (page: Page) => {
   const rows = group(page, "Bills").locator("tbody tr");
   let total = 0;
   for (let i = 0; i < (await rows.count()); i++) {
-    if ((await rows.nth(i).locator(".bill-paid").count()) === 0)
+    const own = rows.nth(i).locator('.bill-paid, button[aria-label$=" beyond bills"]');
+    if ((await own.count()) === 0)
       total += cents(await rows.nth(i).locator("td:nth-child(4)").innerText());
   }
   return total;
@@ -180,4 +181,22 @@ test("a hidden category leaves the Plan rows and keeps the Plan tiles", async ({
   await view(page, "Against plan");
   expect(await tile(page, "Spent").innerText()).toBe(before);
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
+});
+
+test("the plan above a bill has its own row, and editing it moves the header only", async ({
+  page,
+}) => {
+  await openDemo(page, "/budget");
+  const bills = page.locator("section.card", { hasText: "Bills" }).first();
+  const left = await tileValue(page, "Bills left");
+  const own = bills.getByRole("button", { name: "Edit plan for Gas & electric beyond bills" });
+  await expect(own).toHaveText("$13");
+  await own.click();
+  const input = bills.getByRole("textbox", { name: "Plan for Gas & electric beyond bills" });
+  await expect(input).toHaveValue("100");
+  await input.fill("150");
+  await input.press("Enter");
+  await expect(own).toHaveText("$63");
+  await expect(bills).toContainText("of $2,801 paid");
+  expect(await tileValue(page, "Bills left")).toBe(left);
 });

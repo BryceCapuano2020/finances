@@ -3,7 +3,9 @@ import { billMarks, withEntries } from "../budget/bill-marks.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
 import { billView } from "./bill.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
+import { planRowView } from "./plan.ts";
 
 const day = (n: number) => `2026-12-${String(n).padStart(2, "0")}`;
 
@@ -124,7 +126,7 @@ describe("bills the owner marks", () => {
 
   it("adds marked bills to the Bills card's paid and total figures", () => {
     const view = billsView(marked(), "2026-12", day(15), { whole: false });
-    expect(billsCardFigures({ spentCents: 100000, plannedCents: 150000 }, view)).toEqual({
+    expect(billsCardFigures(section([150000, 100000]), view)).toEqual({
       paidCents: 100000,
       totalCents: 159000,
     });
@@ -137,18 +139,15 @@ describe("bills the owner marks", () => {
     ["unpaid", 0, 10000, 0],
   ])("keeps paid within total when a Fixed category is %s", (_, spentCents, plannedCents, paid) => {
     const view = billsView(marked(), "2026-12", day(15), { whole: false });
-    const figures = billsCardFigures({ spentCents, plannedCents }, view);
+    const figures = billsCardFigures(section([plannedCents, spentCents]), view);
     expect(figures.paidCents).toBeLessThanOrEqual(figures.totalCents);
     expect(figures).toEqual({ paidCents: paid, totalCents: plannedCents + 9000 });
   });
 
   it("counts overspend per category, so an unpaid bill still shows as left", () => {
     const view = billsView(marked(), "2026-12", day(15), { whole: false });
-    const rows = [
-      { spentCents: 120000, planCents: 100000 },
-      { spentCents: 0, planCents: 10000 },
-    ];
-    expect(billsCardFigures({ spentCents: 120000, plannedCents: 110000, rows }, view)).toEqual({
+    const fixed = section([100000, 120000], [10000, 0]);
+    expect(billsCardFigures(fixed, view)).toEqual({
       paidCents: 100000,
       totalCents: 119000,
     });
@@ -169,6 +168,20 @@ describe("bills the owner marks", () => {
     expect(view).toMatchObject({ name: "Metro Pass", payee: "Metro Pass", marked: true });
     expect(view?.streamIds).toEqual(["metro|transit"]);
   });
+});
+
+const section = (...lines: [planCents: number, spentCents: number][]) => ({
+  unlisted: { plannedCents: 9000, spentCents: 0 },
+  rows: lines.map(([planCents, spentCents], i) =>
+    planRowView({
+      id: `c${i}`,
+      name: `c${i}`,
+      planCents,
+      rolloverCents: 0,
+      spentCents,
+      whole: false,
+    }),
+  ),
 });
 
 describe("billMarks", () => {

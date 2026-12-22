@@ -58,7 +58,7 @@ export const billsView = (
     const shown = counted[i] ?? 0;
     const paid = r.paidCents !== null;
     const expected = shownCents(r.expectedCents, whole);
-    const covered = paid ? Math.min(shown, expected) : shownCents(r.coveredCents, whole);
+    const covered = paid ? shown : shownCents(r.coveredCents, whole);
     return {
       id: r.id,
       categoryId: r.categoryId,
@@ -86,58 +86,5 @@ export const billsView = (
     paidCents,
     leftCents: left,
     totalCents: paidCents + left,
-  };
-};
-
-interface FixedRow {
-  id?: string;
-  spentCents: number;
-  planCents: number;
-  rolloverCents?: number;
-  unbilledCents?: number;
-}
-
-interface FixedFigures {
-  spentCents: number;
-  plannedCents: number;
-  rows?: FixedRow[];
-  unbudgeted?: true;
-  isBillsTotal?: true;
-}
-
-export const billsCardFigures = (
-  fixed: FixedFigures | undefined,
-  view: BillsView,
-): { paidCents: number; totalCents: number } => {
-  // A bill counts what its payments cover of it, also when the charge moved to another category.
-  // A category with no bill counts its spending up to its plan and rollover, or all of it unplanned.
-  const bills = new Map(view.rows.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
-  const rows = fixed?.rows ?? [
-    { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
-  ];
-  const capOf = (r: FixedRow) => Math.max(0, r.planCents + (r.rolloverCents ?? 0));
-  const ownOf = (r: FixedRow) => r.unbilledCents ?? r.spentCents;
-  const unplanned = sum(
-    (fixed?.rows ?? [])
-      .filter((r) => capOf(r) === 0 && !bills.has(r.id ?? ""))
-      .map((r) => Math.max(0, ownOf(r))),
-  );
-  const paid = rows.map((r) => {
-    const bill = bills.get(r.id ?? "");
-    if (bill) return bill.coveredCents;
-    return Math.min(ownOf(r), capOf(r));
-  });
-  // With no plan, the card counts the bills themselves.
-  if (fixed?.unbudgeted)
-    return { paidCents: view.paidCents + unplanned, totalCents: view.totalCents + unplanned };
-  const totalCents = fixed?.isBillsTotal
-    ? fixed.plannedCents
-    : (fixed?.plannedCents ?? 0) + unplanned + view.markedCents;
-  return {
-    paidCents: Math.min(
-      totalCents,
-      sum(paid) + (fixed?.isBillsTotal ? 0 : unplanned) + view.markedPaidCents,
-    ),
-    totalCents,
   };
 };

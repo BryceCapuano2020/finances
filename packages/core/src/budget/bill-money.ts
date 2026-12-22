@@ -24,12 +24,8 @@ const takenByBills = (snapshot: Snapshot): Map<string, number> => {
   );
   for (const due of dues) {
     if (due.kind === "paycheck" || fixed(due.entry.categoryId)) continue;
-    let left = Math.min(due.paidCents, due.expectedCents);
-    for (const payment of due.payments) {
-      const cents = Math.min(left, -payment.cents);
-      left -= cents;
-      taken.set(payment.transactionId, (taken.get(payment.transactionId) ?? 0) + cents);
-    }
+    for (const payment of due.payments)
+      taken.set(payment.transactionId, (taken.get(payment.transactionId) ?? 0) - payment.cents);
   }
   return taken;
 };

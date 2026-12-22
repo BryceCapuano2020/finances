@@ -18,6 +18,7 @@ export interface BillRow {
   planCents: number;
   lineCents: number;
   expectedCents: number;
+  scheduledCents: number;
   coveredCents: number;
   paidCents: number | null;
   late: boolean;
@@ -80,7 +81,8 @@ const rowFrom = (
     planCents: paidCents ?? sum(dues.map(unpaidCents)),
     lineCents: line ?? expectedCents,
     expectedCents,
-    coveredCents: sum(dues.map((d) => Math.min(d.paidCents, d.expectedCents))),
+    scheduledCents: sum(dues.map((d) => Math.abs(d.entry.amountCents))),
+    coveredCents: sum(dues.map((d) => d.paidCents)),
     paidCents,
     late: unpaid.some((d) => d.status === "late"),
     entries: [...new Map(dues.map((d) => [d.entryId, d.entry])).values()].map((e) => ({

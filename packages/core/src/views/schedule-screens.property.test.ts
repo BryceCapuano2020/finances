@@ -14,7 +14,8 @@ import {
 } from "../schedule/index.ts";
 import { entry, monthly, row } from "../testkit/schedule.ts";
 import { billView } from "./bill.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 import { calendarView } from "./spending.ts";
 

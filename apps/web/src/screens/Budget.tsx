@@ -1,7 +1,7 @@
 import {
   addDays,
   autoBudget,
-  billsCardFigures,
+  billCard,
   billsScheduled,
   billsView,
   budgetFor,
@@ -144,7 +144,7 @@ export const Budget = () => {
     rowsOf(key).filter(
       (r) => notHeld(r) && (key === "flexible" || key === "unplanned" || !idle(r)),
     );
-  const fixedRows = rowsOf("fixed").filter(notHeld);
+  const card = billCard(sectionOf("fixed"), bills);
   const shownIds = new Set(
     (["fixed", "flexible", "non_monthly", "unplanned"] as const).flatMap((k) =>
       rowsOf(k)
@@ -258,9 +258,7 @@ export const Budget = () => {
         ) : null}
         {group("flexible")}
         <FixedChecklist
-          figures={billsCardFigures(sectionOf("fixed"), bills)}
-          rows={fixedRows}
-          bills={bills.rows}
+          card={{ ...card, rows: card.rows.filter((r) => !held?.includes(r.categoryId)) }}
           month={month}
           readOnly={closed}
           editing={editing}

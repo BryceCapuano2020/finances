@@ -14,7 +14,7 @@ import { linesLessBills } from "../budget/plan-lines.ts";
 import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
 import { monthEnd } from "../dates.ts";
-import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
+import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
 import { apportionShown, differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 export const UNCATEGORIZED_ROW = "uncategorized";
@@ -39,6 +39,7 @@ export interface PlanRowView {
   avgToDateCents?: number;
   vsAvgCents?: number;
   unbilledCents?: number;
+  aboveBills?: true;
 }
 
 export interface AvgBar {
@@ -344,6 +345,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
         ...(r.view.hidden ? { hidden: true as const } : {}),
         ...(r.view.billed ? { billed: true as const } : {}),
         ...(r.view.unbilledCents === undefined ? {} : { unbilledCents: r.view.unbilledCents }),
+        ...(r.view.aboveBills ? { aboveBills: true as const } : {}),
       };
     });
     return {
@@ -409,8 +411,14 @@ const ungraded = (view: PlanView): PlanView => ({
   top: { ...view.top, plannedCents: 0, leftCents: 0 },
 });
 
-const fixedPlanCents = (bill: BillRow): number =>
-  bill.paidCents === null ? Math.max(bill.lineCents, billTotalCents(bill)) : billTotalCents(bill);
+const spentOutsideBills = (counted: Transaction[], bills: BillRow[]): Map<string, number> => {
+  const paying = new Set(bills.flatMap((b) => b.payments.map((p) => p.id)));
+  const loose = new Map<string, number>();
+  for (const t of counted)
+    if (!paying.has(t.id))
+      loose.set(t.categoryId ?? "", (loose.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+  return loose;
+};
 
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
@@ -449,6 +457,7 @@ const planBuilder = (
   const lines = linesLessBills(snapshot, month, marked);
   const unplannedMonth = lines.size === 0;
   const billedPlan = sum(marked.map(billTotalCents));
+  const loose = spentOutsideBills(counted, [...billList, ...marked]);
   const kept = new Set(rest.transactions);
   const moved = new Set(
     snapshot.transactions.filter((t) => !kept.has(t)).map((t) => t.categoryId ?? ""),
@@ -471,11 +480,16 @@ const planBuilder = (
         !line?.plannedCents &&
         !line?.rolloverCents &&
         (spent.get(c.id) ?? 0) !== billed;
+      const planned = line?.plannedCents ?? 0;
+      const billsCents = bill ? billTotalCents(bill) : 0;
+      const rest = bill ? Math.max(0, planned - Math.max(billsCents, bill.scheduledCents)) : 0;
       const row = exactRow(
         c.id,
         c.name,
-        bill ? fixedPlanCents(bill) : (line?.plannedCents ?? 0),
-        bill ? 0 : (line?.rolloverCents ?? 0),
+        bill ? billsCents + rest : planned,
+        bill
+          ? 0
+          : Math.max(line?.rolloverCents ?? 0, c.variability === "fixed" ? -planned : -Infinity),
         (spent.get(c.id) ?? 0) - (outside ? billed : 0),
         whole,
         averageFor(c.id),
@@ -486,16 +500,17 @@ const planBuilder = (
         row.view.billed = true;
       }
       if (bill) row.view.editPlanCents = bill.lineCents;
+      if (rest > 0) row.view.aboveBills = true;
       if (outside) billedFromUnplanned += billed;
       if (whole && !moved.has(c.id) && !(outside && billed))
         row.sharedSpentCents = shared.get(c.id) ?? 0;
-      if (billed && !outside)
-        row.view.unbilledCents = shownCents((spent.get(c.id) ?? 0) - billed, whole);
+      if (c.variability === "fixed")
+        row.view.unbilledCents = shownCents(loose.get(c.id) ?? 0, whole);
       const used = row.capCents !== 0 || row.spentCents !== 0 || row.view.billed === true;
       const key = sectionOf(c);
       const idle = key === "non_monthly" && !used && !keep?.has(c.id);
-      const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
-      if (showUnused || keep?.has(c.id) || used) put(loose || outside ? "unplanned" : key, row);
+      const unlined = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
+      if (showUnused || keep?.has(c.id) || used) put(unlined || outside ? "unplanned" : key, row);
     }
     const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;
     const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);

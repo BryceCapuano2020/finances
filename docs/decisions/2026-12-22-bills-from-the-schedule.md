@@ -10,4 +10,6 @@
 - Spending never raises Planned. In a month with a budget, spending in a fixed category with no plan and no bill goes to Unplanned, where Planned is zero. It lowers Left.
 - A month with no budget at all keeps its sections. Fixed categories stay under Fixed. Only the bill rule applies there.
 - In a month with a budget, the Bills header holds only bills. Those are the stored entries due in the month, and a fixed category's plan line when it is larger than its bills.
+- The Bills rows add up to the header. A plan above a category's bills gets its own row, named after the category, after the dated rows. It has no date and no status. It is not a bill, so Bills left, the calendar and search leave it out. Unplanned charges in that category fill it first. Editing it edits the category's plan line.
+- A paid bill counts what was paid, in its row and in the header.
 - Replaces: main added that spending to the Bills header and kept the category on the Bills card. The new rule wins.

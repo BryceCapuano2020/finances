@@ -377,7 +377,7 @@ test("Bills left counts only unpaid Bills card rows, and the projection counts e
   expect(overview.trim()).toBe(billsLeft());
   await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
-  const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
+  const gas = billsCard(page).locator("tbody tr", { hasText: /Gas & electric.*Dec 9/ });
   await expect(gas).not.toContainText("$13");
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
