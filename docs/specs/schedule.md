@@ -1,0 +1,101 @@
+# Schedule: bills, paychecks and subscriptions
+
+Owner, 2026-12-21, on the previewed screen: "yes build it. should be modular and mcp editable".
+
+This replaces guessing with a stored list. The owner confirms each entry once. Detection only suggests. It changes the 2026-12-12 decision "Recurring: Detected in core from transactions".
+
+## The rules
+1. An entry says who, how much, how often and when next. The owner, the web app and the MCP tools can add, edit, end or delete one. Sync can only add suggestions. It never changes or removes an entry the owner confirmed or edited.
+2. One payment settles one due date. A payment is never used twice, and an entry never takes a payment meant for another.
+3. Every figure about bills, paychecks and subscriptions comes from this module. No other file guesses a cadence, a due date or a next paycheck.
+4. A strong suggestion counts in figures and is marked as suggested until it is confirmed or dismissed. A weak one only shows on the list. So nothing disappears before the owner has looked at the list.
+5. Money is integer cents, dates are ISO days in the owner's time zone, and the module is pure.
+
+## The module: `packages/core/src/schedule/`
+Only `index.ts` is imported from outside. A boundary test enforces that, and that the module imports nothing from budget, flows, insights or views.
+
+```ts
+type Cadence =
+  | { every: "week"; interval: 1 | 2 | 4 }
+  | { every: "month"; interval: 1 | 2 | 3 | 6 | 12; day: number | "last" }
+  | { every: "half-month"; days: [number | "last", number | "last"] };
+
+interface ScheduleEntry {
+  id: string;
+  kind: "paycheck" | "bill" | "subscription";
+  name: string;
+  payees: string[];
+  categoryId: string | null;
+  accountId: string | null;
+  amountCents: number;
+  amountVaries: boolean;
+  cadence: Cadence;
+  anchor: IsoDate;
+  endsOn: IsoDate | null;
+  state: "suggested" | "confirmed" | "dismissed";
+  strength: "strong" | "weak" | null;
+}
+
+interface Due {
+  entryId: string;
+  dueOn: IsoDate;
+  expectedCents: number;
+  paidCents: number;
+  status: "paid" | "part-paid" | "due" | "late" | "skipped";
+  payments: { transactionId: string; cents: number }[];
+}
+
+dueDates(entry, from, to): IsoDate[]
+settle(entries, transactions, from, to, today): Due[]
+suggest(transactions, entries, today): ScheduleEntry[]
+nextPaycheck(dues, today): Due | null
+unpaid(dues, from, to): Due[]
+```
+Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, each with its tests.
+
+## Settling payments
+- Candidates have the entry's sign and match one of its payees, or its category when it is the only entry in that category. Payees compare without case, punctuation, processor prefixes, store numbers or legal endings. A renamed merchant matches by its original name.
+- A payment goes to the nearest unpaid due date from 20 days before to 20 days after, for monthly or longer cadences, and half a cycle for shorter ones. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
+- Two entries that share a payee split the payments by amount first, then by date.
+- Parts add up. Two halves pay a bill, and one half is `part-paid`. A roommate's payback does not make a paid bill unpaid: settling uses the full charge, and spending uses the net.
+- `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it, and a price change is suggested as an edit.
+- A paycheck expects the regular amount. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
+- A paycheck due today that has not posted stays expected for 3 days.
+- A pay or due date on a weekend or bank holiday may arrive up to 3 days either side.
+- Late means past due with nothing paid. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
+
+## Suggestions
+- From the last 13 months of counted transactions: at least 3 payments for monthly or shorter, 2 for quarterly or longer, on a steady cadence. Quarterly and yearly are found.
+- Strong means steady amounts, or a known bill or income category, and the last payment within 1.5 cycles.
+- Never suggest what the owner dismissed, ended or already has under another payee name. Offer a new name as an edit to the existing entry.
+- Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.
+
+## Storage and editing
+- D1 table `schedule_entries`, next free migration number in the Ledger range, tracked by the change log.
+- Commands in `packages/core/src/commands`: `saveScheduleEntry` (create or edit), `decideScheduleEntry` (confirm, dismiss, end) and `deleteScheduleEntry`. The web routes and the MCP tools call the same commands. Every change records who made it and can be undone from Activity and through MCP.
+- MCP, following the existing preview and confirm flow:
+  - `get_schedule`: entries with state, next date, status, yearly cost, and what is due before the next paycheck. Filters: kind, state, date range.
+  - `save_schedule_entry`, `decide_schedule_entry`, `delete_schedule_entry`. Several entries in one call, so an assistant can confirm the whole list.
+  - `get_recurring` and the bill switch keep answering from the new module for one release, and say what replaces them.
+  - Tool text says when a figure is suggested and not confirmed.
+  - A test proves that everything the screen can do, a tool can do.
+
+## The screen
+`Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.
+
+## What moves and what goes
+Budget's Bills card, Bills still to pay, the calendar, projected cash flow, third paycheck, payday insights, stale subscriptions and the MCP plan all read this module. Then delete `recurring/`, `budget/bill-schedule.ts`, `budget/bill-match.ts`, `flows/paychecks.ts`, and the separate projections in `budget/third-paycheck.ts` and `insights/budget-paydays.ts`. A search test fails if a cadence is guessed anywhere else.
+
+## Pull requests, in order
+1. `core`: the module, with no callers. Turn the bill and paycheck `it.fails` cases on the `swarm/*` branches into normal tests here. Check each expected value against this spec first, and list any that disagree.
+2. `store`: table, commands, routes, change log, MCP tools. After 1.
+3. `screen`: the web screen on the routes. After 2. A draft with screenshots for the lead.
+4. `figures`: move every caller, then delete the old code. After 1 and 2. Show each demo figure before and after in the PR, and explain every change.
+5. `move`: carry existing decisions and streams over, once, safe to run twice. With 4.
+
+Each is under about 500 lines where it can be, and each keeps main releasable.
+
+## Done when
+- The same unpaid bills and next paycheck show on Budget, the calendar, Cash flow, the Overview and through MCP, proven by one property test over generated households.
+- Every rule above has a named test.
+- An assistant can read, add, edit, confirm, end, delete and undo entries.
