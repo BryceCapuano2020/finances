@@ -205,3 +205,20 @@ describe("a Zelle line with a reference after the name", () => {
     expect(credit && paybackMatch(snapshot, credit)?.chargeId).toBe("dinner");
   });
 });
+
+describe("a Zelle line with bank wording", () => {
+  const described = (rawDescription: string) =>
+    personFor(tx({ id: "z", amountCents: 4_000, rawDescription }), "Test Bank");
+
+  it.each(["REF", "Conf", "ID"])("drops %s before a bare number", (label) => {
+    expect(described(`ZELLE FROM JAMIE EXAMPLE ${label} 123456789`)).toBe("Jamie Example");
+  });
+
+  it.each([
+    "ZELLE INSTANT PMT 1234567890",
+    "ZELLE DIRECT DEPOSIT 123456789",
+    "Zelle Money Received Ref# 8812",
+  ])("finds no person in %s", (raw) => {
+    expect(described(raw)).toBeNull();
+  });
+});

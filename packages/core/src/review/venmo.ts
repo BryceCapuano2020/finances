@@ -11,7 +11,7 @@ export const titleCase = (word: string): string =>
 
 // Banks append ACH details, references and dates to a line. None of it is a name.
 const ACH = /(?:web|ppd|ccd|tel)\s+id\b|(?:des|indn|co\s+id)\s*:/;
-const REFERENCE = /(?:conf(?:irmation)?|ref(?:erence)?)\s*(?:#|:|no\b|number\b)/;
+const REFERENCE = /(?:conf(?:irmation)?|ref(?:erence)?|id)\s*(?:#|:|no\b|number\b|(?=\d))/;
 const DATE = /on\s+\d{1,2}\/\d{1,2}\b/;
 const NUMBER = /#?\d{6,}\s*$/;
 const TRAILER = new RegExp(
