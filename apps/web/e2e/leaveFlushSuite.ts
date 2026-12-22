@@ -65,6 +65,15 @@ const answer = (path: string) => {
   return fakeGet(path);
 };
 
+// Safari keeps a left page in its back cache and can show it again as it was. Playwright has no
+// back cache, so the two events it would fire are dispatched by hand.
+const leaveAndComeBack = (page: Page) =>
+  page.evaluate(() => {
+    for (const type of ["pagehide", "pageshow"]) {
+      window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+    }
+  });
+
 const LEAVES: Record<string, (page: Page, url: string) => Promise<unknown>> = {
   reload: (page) => page.reload(),
   "navigation away": (page, url) => page.goto(`${url}/?demo#/budget`),
@@ -89,6 +98,21 @@ export const defineLeaveFlushTests = (browser: string) => {
       });
     }
 
+    test(`${browser}: ${name} has no Undo when the page comes back`, async ({ page }) => {
+      const app = await serveApp(answer);
+      const sent = () => app.writes.filter((w) => w.startsWith(write));
+      try {
+        await page.goto(`${app.url}/#${route}`);
+        await stage(page);
+        await expect(page.locator(".toast").getByRole("button", { name: "Undo" })).toBeVisible();
+        await leaveAndComeBack(page);
+        await expect.poll(() => sent().length).toBe(1);
+        await expect(page.locator(".toast")).toHaveCount(0);
+      } finally {
+        app.close();
+      }
+    });
+
     test(`${browser}: ${name} is not sent on reload after Undo`, async ({ page }) => {
       const app = await serveApp(answer);
       try {
@@ -103,4 +127,21 @@ export const defineLeaveFlushTests = (browser: string) => {
       }
     });
   }
+
+  // Its write is already saved, so Undo still has something to do after the page comes back.
+  test(`${browser}: a saved change keeps its Undo when the page comes back`, async ({ page }) => {
+    const app = await serveApp(answer);
+    try {
+      await page.goto(`${app.url}/#/settings/display`);
+      await page.locator(".pref-list .switch").first().click();
+      const undo = page.locator(".toast").getByRole("button", { name: "Undo" });
+      await expect(undo).toBeVisible();
+      await leaveAndComeBack(page);
+      const saved = app.writes.length;
+      await undo.click();
+      await expect.poll(() => app.writes.length).toBe(saved + 1);
+    } finally {
+      app.close();
+    }
+  });
 };

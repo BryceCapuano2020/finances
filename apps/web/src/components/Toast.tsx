@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushDelayedCommits } from "../lib/delayedCommit.ts";
 import { exitMs } from "../lib/motion.ts";
 import { restoreFocus } from "../lib/restoreFocus.ts";
 import { codeFromMessage } from "../telemetry/errors.ts";
@@ -92,6 +93,17 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     },
     [],
   );
+
+  // Leaving sends what waits for this Undo, so a page restored from the back cache must not offer it.
+  useEffect(() => {
+    const onLeave = () => {
+      flushDelayedCommits();
+      const current = live.current;
+      if (current?.action?.onExpire) dismiss(current.id);
+    };
+    window.addEventListener("pagehide", onLeave);
+    return () => window.removeEventListener("pagehide", onLeave);
+  }, [dismiss]);
 
   const show = useCallback(
     (message: string, action?: ToastAction) => {
