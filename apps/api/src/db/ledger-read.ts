@@ -6,6 +6,7 @@ import {
   type IsoDate,
   type LedgerReader,
   type LedgerStore,
+  mayNeverPost,
   type NetWorthBandPoint,
   netWorthSeries,
   type PricePoint,
@@ -228,7 +229,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         holdings,
         transferPairs,
         paybackLinks,
-        mergedKeepIds,
         tagRows,
         storedSettings,
         view,
@@ -252,12 +252,14 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
           toPaybackLink,
           "SELECT * FROM payback_links WHERE dismissed = 0 AND confirmed = 1 ORDER BY id",
         ),
-        all((r: { kept_id: string }) => r.kept_id, "SELECT kept_id FROM merged_imports"),
         tags(),
         readBudgetSettings(),
         readView(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
+      const mergedKeepIds = transactions.some(mayNeverPost)
+        ? await all((r: { kept_id: string }) => r.kept_id, "SELECT kept_id FROM merged_imports")
+        : [];
       const full = {
         asOf: to,
         accounts: accountRows,
