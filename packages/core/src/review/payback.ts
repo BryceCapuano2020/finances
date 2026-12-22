@@ -1,7 +1,7 @@
 import { dayNumber } from "../dates.ts";
 import type { Account, Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { perSnapshot } from "../flows/memo.ts";
-import { venmoRow, withoutTrailer } from "./venmo.ts";
+import { titleCase, venmoRow, withoutTrailer } from "./venmo.ts";
 
 export interface PaybackMatch {
   chargeId: string;
@@ -37,6 +37,7 @@ const PERSON_APP = /\b(venmo|zelle|cash ?app)\b/i;
 const PERSON_NAME = /^[a-z][a-z'.-]+( [a-z][a-z'.-]+){1,2}$/i;
 const MEAL = /\b(dinner|lunch|brunch|breakfast|drinks|pizza|food|coffee)\b/i;
 const FOOD_CATEGORY = /restaurant|dining|food|coffee/i;
+const BANK_WORDS = /\b(pmt|deposit|received|money|instant|direct)\b/i;
 const APP_WORDS = new Set(["venmo", "zelle", "payment", "from", "cash", "app", "transfer"]);
 
 export const personFor = (tx: Transaction, institution: string): string | null => {
@@ -46,7 +47,8 @@ export const personFor = (tx: Transaction, institution: string): string | null =
     const words = withoutTrailer(tx.rawDescription)
       .split(/\s+/)
       .filter((w) => !APP_WORDS.has(w.toLowerCase()));
-    return PERSON_NAME.test(words.join(" ")) ? words.join(" ") : null;
+    const name = words.map((w) => (w === w.toUpperCase() ? titleCase(w) : w)).join(" ");
+    return PERSON_NAME.test(name) && !BANK_WORDS.test(name) ? name : null;
   }
   if (!/^TRANSFER_IN_/.test(tx.providerCategory ?? "")) return null;
   const name = tx.counterparty ?? tx.merchant;

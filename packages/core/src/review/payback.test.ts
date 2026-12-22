@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dining, ledger } from "../budget/fixtures.ts";
 import { netTransactions } from "../flows/net.ts";
-import { account, category, tx } from "../insights/testkit.ts";
-import { paybackMatch, paybackNet } from "./payback.ts";
+import { account, category, tx, withSnapshot } from "../insights/testkit.ts";
+import { paybackMatch, paybackNet, personFor } from "./payback.ts";
 import { reviewQueue } from "./queue.ts";
 
 const venmo = account({ id: "v", institution: "Venmo" });
@@ -163,5 +163,62 @@ describe("paybackNet", () => {
     const net = paybackNet(list[0] as ReturnType<typeof tx>, links("p"), rows(...list));
     const folded = netTransactions(s).find((t) => t.id === "c");
     expect(folded?.amountCents).toBe(-(net?.netCents ?? 0));
+  });
+});
+
+describe("a Zelle line with a reference after the name", () => {
+  const described = (rawDescription: string) =>
+    personFor(tx({ id: "z", amountCents: 4_000, rawDescription }), "Test Bank");
+
+  it.each([
+    "Zelle payment from JAMIE EXAMPLE 21234567890",
+    "Zelle payment from JAMIE EXAMPLE Conf# ab12cd34e",
+    "Zelle payment from JAMIE EXAMPLE Confirmation: ab12cd34e",
+    "ZELLE FROM JAMIE EXAMPLE ON 12/07 REF # WF0000",
+    "Zelle payment from Jamie Example Ref No. 4411",
+  ])("reads the name in %s", (raw) => {
+    expect(described(raw)).toBe("Jamie Example");
+  });
+
+  it("reads a Venmo name before a confirmation number", () => {
+    expect(described("VENMO PAYMENT RILEY CHEN Conf# ab12cd34e")).toBe("Riley Chen");
+  });
+
+  it("finds no person in a reference alone", () => {
+    expect(described("Zelle payment from 21234567890")).toBeNull();
+  });
+
+  it("suggests the payback", () => {
+    const snapshot = withSnapshot({
+      categories: [category({ id: "dining", name: "Restaurants" })],
+      transactions: [
+        tx({ id: "dinner", date: "2026-12-01", amountCents: -12_000, categoryId: "dining" }),
+        tx({
+          id: "back",
+          date: "2026-12-03",
+          amountCents: 4_000,
+          rawDescription: "Zelle payment from JAMIE EXAMPLE 21234567890",
+        }),
+      ],
+    });
+    const credit = snapshot.transactions[1];
+    expect(credit && paybackMatch(snapshot, credit)?.chargeId).toBe("dinner");
+  });
+});
+
+describe("a Zelle line with bank wording", () => {
+  const described = (rawDescription: string) =>
+    personFor(tx({ id: "z", amountCents: 4_000, rawDescription }), "Test Bank");
+
+  it.each(["REF", "Conf", "ID"])("drops %s before a bare number", (label) => {
+    expect(described(`ZELLE FROM JAMIE EXAMPLE ${label} 123456789`)).toBe("Jamie Example");
+  });
+
+  it.each([
+    "ZELLE INSTANT PMT 1234567890",
+    "ZELLE DIRECT DEPOSIT 123456789",
+    "Zelle Money Received Ref# 8812",
+  ])("finds no person in %s", (raw) => {
+    expect(described(raw)).toBeNull();
   });
 });
