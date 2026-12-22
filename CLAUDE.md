@@ -44,6 +44,16 @@ Speed to merge:
 - Time budgets live only in tests tagged `@timing`, which the default run skips. Wait on a condition, never sleep.
 - Gate files (scripts, config, `package.json` scripts) go in their own PR, never in a product PR.
 
+Big changes:
+
+- A change over about 400 lines, or one that moves a figure to a new source, lands as separate PRs: prepare, switch, clean up. The size is a warning and never blocks a PR.
+- Prepare adds code that nothing uses yet. Its body has the line `Step: prepare`. It changes no figure, and any changed figure is a FAIL.
+- Switch moves the figure on every screen at once, in the smallest PR that can do it.
+- Clean up deletes the old code. Open its issue when the switch PR opens, so the old path does not stay.
+- Other work builds on the prepare PRs. It does not wait for the switch.
+- A PR that changes a figure on purpose names it in its body, for example `Figures: networth.change, budget.total`. The names are networth.current, networth.change, networth.chart, budget.total, budget.rows, bills.total, bills.rows, cashflow.total, cashflow.expected-income, cashflow.rows, cashflow.year, categories.month, categories.year, overview.spending, schedule.carried, schedule.entries, pages.category and pages.merchant. Write names only, never amounts.
+- Open a PR as ready, with the `needs-lead` label while it has to wait, so GitHub tests every push. Read that run before asking for a verdict. A PR whose run is red or missing gets no PASS.
+
 App speed:
 
 - A change to list rendering, Review or first load runs the matching `@timing` tests before and after with `E2E_TIMING=1`, and puts both numbers in the PR.
