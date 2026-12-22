@@ -64,6 +64,8 @@ export interface ChangeRow {
   label?: string;
   date?: string;
   amountCents?: number;
+  /** A schedule row's account before and after the change, which a one-field row does not hold. */
+  accountIds?: (string | null)[];
 }
 
 export interface SyncCounts {

@@ -10,6 +10,7 @@ import {
   runDetectors,
   type Snapshot,
   type Source,
+  scheduleRefresh,
   type Transaction,
   toRecurringStream,
 } from "@finances/core";
@@ -79,4 +80,6 @@ export const runSync = async (
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
   await store.saveInsights(runDetectors({ ...current, transferPairs }));
+  const entries = await store.scheduleEntries();
+  await store.refreshSchedule(scheduleRefresh({ ...current, transferPairs }, entries, today));
 };

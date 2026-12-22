@@ -1,0 +1,32 @@
+import { type ChangeRecord, type ScheduleEntry, scheduleEntryOf } from "@finances/core";
+
+export interface ScheduleReads {
+  scheduleEntries(): Promise<ScheduleEntry[]>;
+  /** The entry's account now, or when it was deleted. */
+  scheduleAccount(id: string): Promise<string | null>;
+}
+
+export const scheduleReads = (db: D1Database): ScheduleReads => ({
+  async scheduleEntries() {
+    const found = await db
+      .prepare("SELECT * FROM schedule_entries ORDER BY name, id")
+      .all<ChangeRecord>();
+    return found.results.map(scheduleEntryOf);
+  },
+  async scheduleAccount(id) {
+    const current = await db
+      .prepare("SELECT account_id FROM schedule_entries WHERE id = ?")
+      .bind(id)
+      .first<{ account_id: string | null }>();
+    if (current) return current.account_id;
+    const deleted = await db
+      .prepare(
+        `SELECT json_extract(before_json, '$.account_id') AS account_id FROM change_rows
+         WHERE tbl = 'schedule_entries' AND key_json = json_array(?) AND after_json IS NULL
+         ORDER BY rowid DESC LIMIT 1`,
+      )
+      .bind(id)
+      .first<{ account_id: string | null }>();
+    return deleted?.account_id ?? null;
+  },
+});

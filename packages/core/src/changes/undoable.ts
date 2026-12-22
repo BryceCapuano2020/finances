@@ -13,4 +13,6 @@ const LIVE: ChangeEntity[] = [
 ];
 
 export const isUndoable = (batch: ChangeBatch): boolean =>
-  !batch.counts && !(batch.rows.length > 0 && batch.rows.every((r) => !LIVE.includes(r.entity)));
+  !batch.counts &&
+  batch.actor.kind !== "sync" &&
+  !(batch.rows.length > 0 && batch.rows.every((r) => !LIVE.includes(r.entity)));
