@@ -32,6 +32,7 @@ jobs:
   e2e:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -46,5 +47,4 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e -w @finances/web -- --project=chromium --shard=${{ matrix.shard }}/4 --retries=1
