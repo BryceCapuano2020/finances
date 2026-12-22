@@ -402,3 +402,33 @@ it("treats a null body like an empty body on link-token and sync", async () => {
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ status: "done", ok: true });
 });
+
+it("asks the bank's account picker when adding accounts to a linked bank", async () => {
+  const { fake, routes, env } = setup();
+  await linked(routes, env);
+  const update = async (body: Record<string, unknown>) => {
+    const req = post("/link-token", { itemId: "item-1", ...body });
+    await routes.request(req.path, req.init, env);
+    return fake.seen.findLast((s) => s.path === "/link/token/create")?.body;
+  };
+  expect(await update({ addAccounts: true })).toMatchObject({
+    update: { account_selection_enabled: true },
+  });
+  expect(await update({})).not.toHaveProperty("update");
+});
+
+it("clears the new accounts flag once they are added, and keeps it on a plain sign-in", async () => {
+  const { db, routes, env, exec } = setup();
+  await linked(routes, env);
+  const flag = () => db.prepare("SELECT new_accounts FROM plaid_items").first("new_accounts");
+  await db.prepare("UPDATE plaid_items SET new_accounts = 1").run();
+  const repaired = async (body?: unknown) => {
+    const req = post("/items/item-1/repaired", body);
+    await routes.request(req.path, req.init, env, exec.ctx);
+    await exec.done();
+  };
+  await repaired();
+  expect(await flag()).toBe(1);
+  await repaired({ addedAccounts: true });
+  expect(await flag()).toBe(0);
+});
