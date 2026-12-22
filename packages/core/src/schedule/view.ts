@@ -1,7 +1,7 @@
 import { daysBetween } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
-import { proposeEdits } from "./edits.ts";
-import { settle } from "./settle.ts";
+import { editsFrom } from "./edits.ts";
+import { settler } from "./settle.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 export interface DateRange {
@@ -27,8 +27,11 @@ export const scheduleView = (
   transactions: Transaction[],
   { from, to }: DateRange,
   today: IsoDate,
-) => ({
-  entries,
-  dues: settle(entries, transactions, from, to, today),
-  edits: proposeEdits(entries, transactions, today),
-});
+) => {
+  const dues = settler(entries, transactions, today);
+  return {
+    entries,
+    dues: dues(from, to),
+    edits: editsFrom(entries, transactions, today, dues),
+  };
+};
