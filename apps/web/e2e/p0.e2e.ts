@@ -10,7 +10,9 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
   await expect(charge).toContainText("Paid back $45");
   const day = page.locator("section", { has: charge });
   const header = await settledText(day.locator(".day-head .num"));
-  await expect(day.locator(".tx-main .num").first()).toBeVisible();
+  // A day off screen skips rendering its rows, and WebKit then reads their innerText as empty.
+  await day.locator(".day-head").scrollIntoViewIfNeeded();
+  await expect(day.locator(".tx-main .num").first()).toHaveText(/\d/, { useInnerText: true });
   const amounts = await day.locator(".tx-main .num").allInnerTexts();
   const cents = (t: string) =>
     Math.round(Number(t.replace(/[^0-9.]/g, "")) * 100) * (t.startsWith("+") ? -1 : 1);
