@@ -19,6 +19,7 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks || true",
     "deploy": "bash scripts/deploy.sh",
+    "migration-effect": "node scripts/migration-effect.ts",
     "speed-report": "node scripts/speed-report.ts"
   },
   "devDependencies": {

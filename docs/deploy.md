@@ -14,10 +14,10 @@ The script does these steps in order.
 
 1. Refuses unless the working tree is clean and HEAD is `origin/main`.
 2. Runs `npm ci` and `npm run check` on the pinned Node version.
-3. Lists the migrations not yet applied and waits for a typed `yes`. `--yes` skips the prompt.
+3. Lists the migrations not yet applied, says what a failed deploy would roll back, and waits for a typed `yes`. `--yes` skips the prompt.
 4. Records a D1 restore point and appends it with the sha and UTC time to `deploy-log.txt` in the git common dir.
 5. Applies migrations, builds the web app and runs `wrangler deploy`.
-6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands and exits 1.
+6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands, logs them with the reason and exits 1.
 7. Tags the commit `deploy-<UTC yyyymmdd-HHMM>-<shortsha>` and pushes only that tag.
 
 `npm run deploy -- --dry-run` runs steps 1 and 2 and prints the remote commands without running any of them. Pull requests get preview versions.
@@ -28,13 +28,24 @@ A migration must work with the previous Worker, because the old code serves traf
 
 ## Rollback
 
+`scripts/migration-effect.ts` reads the pending migrations and decides. The owner approved this on 2026-12-21.
+
+- When they only add tables, columns, indexes or triggers that fill a table from the same release, only the Worker goes back. The database keeps everything written since.
+- When one changes or removes existing data, or the script does not recognize a statement, both go back. Restoring loses writes made after the restore point.
+- When the live version predates the commit in `reader_fix`, or no deploy tag names it, both go back too. That version answers 500 on Activity and undo once the change log has rows for a table it does not know.
+
+A failed deploy prints the commands for its case. The Worker always goes back:
+
 ```bash
 cd apps/api
 npx wrangler rollback
-npx wrangler d1 time-travel restore finances --bookmark=<bookmark>
 ```
 
-The first command returns the Worker to the previous version. The second restores the database to the restore point the deploy printed and logged. Restoring loses writes made after that point.
+The database goes back only when the output says `worker and database`:
+
+```bash
+npx wrangler d1 time-travel restore finances --bookmark=<bookmark>
+```
 
 ## Access
 
