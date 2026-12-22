@@ -20,6 +20,7 @@ const snapshot = ledger({
 });
 const withBill = ledger({
   ...snapshot,
+  transactions: [spend("s1", "2026-12-02", 3000)],
   budget: [
     line({ categoryId: "dining", plannedCents: 10_000 }),
     line({ categoryId: "rent", plannedCents: 150_000 }),
