@@ -85,7 +85,7 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
   name: "save_schedule_entry",
   title: "Save schedule entries",
   description:
-    "Adds or edits entries. Give id to edit. A new one needs kind, name, amount_cents, cadence, anchor. amount_cents: paychecks positive, else negative. payees replaces the list, add_payees adds. For an offered amount set amount_from to its since. Saves as confirmed.",
+    "Adds or edits entries. Give id to edit. A new one needs kind, name, amount_cents, cadence, anchor. amount_cents: paychecks positive, else negative. payees replaces the list, add_payees adds. For an offered amount set amount_from to since. Saves as confirmed.",
   input: {
     entries: list({
       id: { kind: "id", optional: true },
