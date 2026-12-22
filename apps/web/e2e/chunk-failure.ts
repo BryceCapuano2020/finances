@@ -140,6 +140,74 @@ export const chunkFailureTests = () => {
     expect(documents).toHaveLength(3);
   });
 
+  const SLOW = {
+    panel: {
+      hash: "#/spending?categoryPage=groceries",
+      chunk: /\/assets\/ObjectView-[^/]+\.js$/,
+      early: (page: Page) => page.locator(".hero-number").first(),
+    },
+    room: {
+      hash: "#/spending",
+      chunk: ROOMS[0].chunk,
+      early: (page: Page) => page.getByRole("img", { name: "Items waiting" }),
+    },
+  };
+  for (const [name, slow] of Object.entries(SLOW))
+    test(`a slow ${name} file does not hold back what is already there`, async ({ page }) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const documents = await open(page, slow.hash, slow.chunk, 80, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+      await expect(slow.early(page)).toBeVisible();
+      release();
+      await expect(page.locator(".hero-number").first()).toContainText(/\S/);
+      expect(documents).toHaveLength(1);
+    });
+
+  test("a room file that never answers does not hold the other rooms", async ({ page }) => {
+    await open(page, "#/spending", ROOMS[0].chunk, 80, () => new Promise(() => {}));
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Wealth" })
+      .click();
+    await expect(page.locator(ROOMS[1].figure).first()).toContainText(/\S/);
+  });
+
+  test("a style sheet that failed in the background is there when the room opens", async ({
+    page,
+  }) => {
+    let asked = 0;
+    const sheet = /\/assets\/Schedule-[^/]+\.css$/;
+    const documents = await open(page, "#/spending", sheet, 80, (route) => {
+      asked += 1;
+      return asked === 1 ? route.abort() : route.continue();
+    });
+    await page.waitForLoadState("networkidle", { timeout: 10_000 });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      window.location.hash = "#/budget/schedule";
+    });
+    await expect(page.locator("main h1")).toContainText(/\S/);
+    await expect
+      .poll(() =>
+        page
+          .evaluate(() =>
+            [...document.styleSheets].some(
+              (s) => s.href?.includes("/assets/Schedule-") && s.cssRules.length > 0,
+            ),
+          )
+          .catch(() => false),
+      )
+      .toBe(true);
+    expect(asked).toBe(2);
+    expect(documents).toHaveLength(1);
+  });
+
   test("a panel that cannot load reloads once", async ({ page }) => {
     const documents = await open(
       page,

@@ -235,6 +235,7 @@ export const DataProvider = ({
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
   const savedFilterReads = useRef(createLatest()).current;
+  const loads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
     current.current = data;
@@ -258,13 +259,17 @@ export const DataProvider = ({
     savedFilterReads.next(); // a read started before this reload must not land on the new data
     current.current = null;
     setState({ status: "loading" });
-    const shown = loadOpened(readLocation()).then(
-      () => true,
-      () => false,
-    );
-    Promise.all([takeLoad(), shown]).then(
-      ([data, opened]) => {
-        if (opened) sessionStorage.removeItem(RELOAD_KEY);
+    const load = loads.next();
+    const opened = loadOpened(readLocation());
+    opened.catch(() => undefined);
+    takeLoad().then(
+      (data) => {
+        opened.then(
+          () => {
+            if (loads.isLatest(load)) sessionStorage.removeItem(RELOAD_KEY);
+          },
+          () => undefined,
+        );
         pristine.current = data;
         shownBackfill.current = data.backfill;
         commit(data);
@@ -276,7 +281,7 @@ export const DataProvider = ({
         }
       },
     );
-  }, [commit, syncSavedFilters, savedFilterReads]);
+  }, [commit, syncSavedFilters, savedFilterReads, loads]);
 
   useEffect(reload, [reload]);
 
