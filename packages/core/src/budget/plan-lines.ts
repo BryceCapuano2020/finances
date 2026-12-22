@@ -8,16 +8,22 @@ export const linesLessBills = (
   bills: BillRow[],
 ): Map<string, BudgetLine> => {
   const lines = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l]));
+  const flexible = new Set(
+    snapshot.categories
+      .filter((c) => (c.variability ?? "flexible") === "flexible")
+      .map((c) => c.id),
+  );
   for (const bill of bills) {
     const line = lines.get(bill.categoryId);
     if (!line) continue;
-    const total = billTotalCents(bill);
-    const planned = Math.min(total, Math.max(0, line.plannedCents));
-    const rolled = Math.min(total - planned, Math.max(0, line.rolloverCents));
+    const rollover = flexible.has(bill.categoryId) ? 0 : line.rolloverCents;
+    const room = Math.max(0, line.plannedCents + rollover);
+    const taken = Math.min(billTotalCents(bill), room);
+    const planned = Math.min(taken, Math.max(0, line.plannedCents));
     lines.set(bill.categoryId, {
       ...line,
       plannedCents: line.plannedCents - planned,
-      rolloverCents: line.rolloverCents - rolled,
+      rolloverCents: line.rolloverCents - (taken - planned),
     });
   }
   return lines;

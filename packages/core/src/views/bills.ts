@@ -102,7 +102,7 @@ interface FixedFigures {
   plannedCents: number;
   rows?: FixedRow[];
   unbudgeted?: true;
-  holdsMarkedBills?: true;
+  isBillsTotal?: true;
 }
 
 export const billsCardFigures = (
@@ -130,9 +130,11 @@ export const billsCardFigures = (
   // With no plan, the card counts the bills themselves.
   if (fixed?.unbudgeted)
     return { paidCents: view.paidCents + unplanned, totalCents: view.totalCents + unplanned };
+  const totalCents = fixed?.isBillsTotal
+    ? fixed.plannedCents
+    : (fixed?.plannedCents ?? 0) + unplanned + view.markedCents;
   return {
-    paidCents: sum(paid) + unplanned + view.markedPaidCents,
-    totalCents:
-      (fixed?.plannedCents ?? 0) + unplanned + (fixed?.holdsMarkedBills ? 0 : view.markedCents),
+    paidCents: Math.min(totalCents, sum(paid) + unplanned + view.markedPaidCents),
+    totalCents,
   };
 };

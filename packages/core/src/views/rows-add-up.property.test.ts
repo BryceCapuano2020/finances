@@ -304,10 +304,13 @@ describe("rows add up: Budget groups", () => {
         const view = planView(snapshot, month, { today });
         for (const s of view.sections) {
           // Flexible is the sum of planned amounts. Rollover stays on each category row.
-          const room = (r: { planCents: number; rolloverCents: number }) =>
-            s.key === "flexible" ? r.planCents : r.planCents + r.rolloverCents;
-          expect(sumCents(s.rows.map(room))).toBe(s.plannedCents);
-          expect(sumCents(s.rows.map((r) => r.spentCents))).toBe(s.spentCents);
+          const room = (r: { planCents: number; rolloverCents: number }) => {
+            if (s.key === "unplanned") return 0;
+            return s.key === "flexible" ? r.planCents : r.planCents + r.rolloverCents;
+          };
+          const outside = s.unlisted ?? { plannedCents: 0, spentCents: 0 };
+          expect(sumCents(s.rows.map(room)) + outside.plannedCents).toBe(s.plannedCents);
+          expect(sumCents(s.rows.map((r) => r.spentCents)) + outside.spentCents).toBe(s.spentCents);
           expect(s.leftCents).toBe(view.unbudgeted ? 0 : s.plannedCents - s.spentCents);
           const ids = s.rows.map((r) => r.id);
           expect(new Set(ids).size).toBe(ids.length);

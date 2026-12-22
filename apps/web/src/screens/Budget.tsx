@@ -139,7 +139,7 @@ export const Budget = () => {
     scheduled.has(r.id) && r.planCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>
     variability.get(r.id) === "non_monthly" && unusedYearly(r);
-  const idle = (r: PlanRow) => idleScheduled(r) || neverUsedYearly(r);
+  const idle = (r: PlanRow) => !r.billed && (idleScheduled(r) || neverUsedYearly(r));
   const groupRows = (key: SectionKey) =>
     rowsOf(key).filter(
       (r) => notHeld(r) && (key === "flexible" || key === "unplanned" || !idle(r)),
