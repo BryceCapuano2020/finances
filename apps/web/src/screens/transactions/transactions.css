@@ -66,8 +66,11 @@
   flex-wrap: wrap;
   column-gap: var(--s3);
 }
+.panel-toggles > .check-btn,
 .panel-toggles > .panel-delete {
   align-self: center;
+}
+.panel-toggles > .panel-delete {
   margin-left: auto;
   padding-inline: var(--s2);
 }
