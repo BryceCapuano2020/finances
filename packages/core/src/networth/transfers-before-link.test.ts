@@ -123,6 +123,53 @@ describe("net worth change for money sent before the import switch to an account
     expect(change({ ...home, accounts, balances, moves: [earlier] })).toBe(0);
   });
 
+  const early = "2030-09-15";
+
+  for (const direction of ["to savings", "from savings"] as const)
+    it(`is 0 ${direction} when savings was linked before the money moved`, () => {
+      const home = household(direction);
+      const [was, is] = direction === "to savings" ? [0, 300_000] : [300_000, 0];
+      const balances = [
+        ...home.balances.filter((b) => b.accountId !== "savings"),
+        ...daily("savings", early, TODAY, (d) => (d < SENT ? was : is)),
+      ];
+      expect(change({ ...home, balances })).toBe(0);
+    });
+
+  it("is 0 when savings was linked the day the money arrived, read before it", () => {
+    const home = household("to savings");
+    const balances = [
+      ...home.balances.filter((b) => b.accountId !== "savings"),
+      ...daily("savings", SENT, TODAY, (d) => (d === SENT ? 0 : 300_000)),
+    ];
+    expect(change({ ...home, balances })).toBe(0);
+  });
+
+  it("is 0 when savings was linked after the money arrived but before the switch", () => {
+    const home = household("to savings", { linked: "2030-10-20" });
+    expect(change(home)).toBe(0);
+  });
+
+  const unseen: [string, string, (date: string) => boolean][] = [
+    ["its balances end before the send", SENT, (d) => d <= "2030-10-10"],
+    ["it was read only before the send", SENT, (d) => d === START || d === "2030-10-01"],
+    ["its last reading was taken before the money left", "2030-10-30", (d) => d <= "2030-10-30"],
+  ];
+  for (const [name, date, kept] of unseen)
+    it(`is 0 when the sending copy never showed the money leaving: ${name}`, () => {
+      const home = household("to savings", { date });
+      const copy = daily("monarch:checking", START, addDays(SWITCH, -1), () => 1_000_000);
+      const other = account("monarch:brk", 0, { closedOn: SWITCH, replacedById: "brk" });
+      const balances = [
+        ...home.balances.filter((b) => b.accountId !== "monarch:checking"),
+        ...copy.filter((b) => kept(b.date)),
+        ...daily(other.id, START, addDays(SWITCH, -1), () => 0),
+        ...daily("brk", SWITCH, TODAY, () => 0),
+      ];
+      const accounts = [...home.accounts, other, account("brk", 0)];
+      expect(change({ ...home, accounts, balances })).toBe(0);
+    });
+
   it("is 0 for a range that starts after the money was sent", () => {
     expect(change(household("to savings", { range: "1M" }))).toBe(0);
   });

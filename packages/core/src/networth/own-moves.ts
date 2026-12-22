@@ -1,6 +1,7 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
 import type {
   Account,
+  DatedBalance,
   IsoDate,
   NetWorthPoint,
   OwnTransfer,
@@ -50,6 +51,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   accounts: Account[],
   transfers: OwnTransfer[],
   transactions: Transaction[],
+  recorded: ReadonlyMap<string, DatedBalance[]>,
   carried: (id: string, date: IsoDate) => boolean,
   switched: IsoDate,
 ): P[] => {
@@ -80,22 +82,31 @@ export const ownMoves = <P extends NetWorthPoint>(
   );
   const copyIds = new Set(copies.map((a) => a.id));
   const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
+  const balanceRows = (id: string): Reading[] =>
+    (recorded.get(id) ?? []).map((b) => ({ date: b.date, cents: b.balanceCents }));
   // The copy's own balances moved with the leg. Else the handover already leaves it out.
   const inHistory = (leg: TransferLeg): boolean =>
     chainOf(leg).some((id) => {
-      const own = (copyIds.has(id) && held.get(id)) || [];
+      const own = copyIds.has(id) ? balanceRows(id) : [];
       const i = own.findIndex((r) => r.date >= leg.date);
       const [prior, at] = [own[i - 1], own[i]];
       if (!prior || !at) return false;
       const last = i === own.length - 1 && at.date === leg.date;
       return !(last && readEarly(rowsOf(leg.accountId), prior, at, undefined));
     });
-  const neverHeld = (leg: TransferLeg): boolean => !chainOf(leg).some((id) => copyIds.has(id));
+  // No copy, and no balance that already saw the leg.
+  const unseen = (leg: TransferLeg): boolean => {
+    const chain = chainOf(leg);
+    if (chain.some((id) => copyIds.has(id))) return false;
+    const [first, next] = chain.flatMap(balanceRows).sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (!first || first.date > leg.date) return true;
+    return first.date === leg.date && !readEarly(rowsOf(leg.accountId), undefined, first, next);
+  };
   const unlisted = (leg: ShownLeg): ShownLeg => ({ ...leg, shown: "", since: switched });
   const moves = transfers.flatMap((t): ShownTransfer[] => {
     const settled = t.out.date <= switched && t.into.date <= switched;
-    const toNew = listed && inHistory(t.out) && neverHeld(t.into);
-    const fromNew = listed && inHistory(t.into) && neverHeld(t.out);
+    const toNew = listed && inHistory(t.out) && unseen(t.into);
+    const fromNew = listed && inHistory(t.into) && unseen(t.out);
     if (settled && !toNew && !fromNew) return [];
     const [out, into] = [shown(t.out), shown(t.into)];
     if (!out || !into) return [];
