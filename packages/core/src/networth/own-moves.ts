@@ -76,28 +76,27 @@ export const ownMoves = <P extends NetWorthPoint>(
     return { accountId: holder, date: leg.date, cents: leg.cents, shown: day, since };
   };
   const copies = accounts.filter((a) => a.source === "monarch");
-  // Only imported copies that all match a linked account show which accounts the history held.
   const listed = copies.every(
     (a) => !isImportedTotalId(a.id) && (a.closedOn !== switched || replaced.has(a.id)),
   );
-  const copyIds = new Set(copies.map((a) => a.id));
   const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
   const balanceRows = (id: string): Reading[] =>
     (recorded.get(id) ?? []).map((b) => ({ date: b.date, cents: b.balanceCents }));
-  // The copy's own balances moved with the leg. Else the handover already leaves it out.
+  const countedRows = new Map(
+    copies.map((a) => [a.id, balanceRows(a.id).filter((r) => !a.closedOn || r.date < a.closedOn)]),
+  );
   const inHistory = (leg: TransferLeg): boolean =>
     chainOf(leg).some((id) => {
-      const own = copyIds.has(id) ? balanceRows(id) : [];
+      const own = countedRows.get(id) ?? [];
       const i = own.findIndex((r) => r.date >= leg.date);
       const [prior, at] = [own[i - 1], own[i]];
       if (!prior || !at) return false;
       const last = i === own.length - 1 && at.date === leg.date;
       return !(last && readEarly(rowsOf(leg.accountId), prior, at, undefined));
     });
-  // No copy, and no balance that already saw the leg.
   const unseen = (leg: TransferLeg): boolean => {
     const chain = chainOf(leg);
-    if (chain.some((id) => copyIds.has(id))) return false;
+    if (chain.some((id) => countedRows.has(id))) return false;
     const [first, next] = chain.flatMap(balanceRows).sort((a, b) => (a.date < b.date ? -1 : 1));
     if (!first || first.date > leg.date) return true;
     return first.date === leg.date && !readEarly(rowsOf(leg.accountId), undefined, first, next);

@@ -196,3 +196,63 @@ describe("net worth change for money sent before the import switch to an account
     expect(change({ ...home, accounts, balances })).toBe(-300_000);
   });
 });
+
+describe("net worth change for money moved around the switch day", () => {
+  const OLDER = "2030-09-20";
+  const dayBefore = addDays(SWITCH, -1);
+
+  const moved = (
+    direction: "to savings" | "from savings",
+    date: string,
+    copyEnds: string,
+    type: Account["type"],
+    older: boolean,
+    backfill: boolean,
+  ) => {
+    const sign = direction === "to savings" ? -1 : 1;
+    const dates = older ? [OLDER, date] : [date];
+    const checking = (d: string) => 1_000_000 + sign * 300_000 * dates.filter((m) => m <= d).length;
+    const savings = 600_000 - sign * 300_000 * dates.length;
+    const accounts = [
+      account("monarch:checking", checking(copyEnds), {
+        type,
+        closedOn: SWITCH,
+        replacedById: "checking",
+      }),
+      account("checking", checking(TODAY), { type }),
+      account("savings", savings, { type }),
+    ];
+    const balances = [
+      ...daily("monarch:checking", START, copyEnds, checking),
+      ...daily("checking", SWITCH, TODAY, checking),
+      ...daily("savings", LINKED, TODAY, () => savings),
+    ];
+    const moves = dates.map((d) =>
+      direction === "to savings" ? sent("checking", "savings", d) : sent("savings", "checking", d),
+    );
+    return { accounts, balances, moves, range: "ALL" as const, backfill };
+  };
+
+  for (const direction of ["to savings", "from savings"] as const)
+    for (const date of [dayBefore, SWITCH])
+      for (const copyEnds of [dayBefore, SWITCH])
+        for (const type of ["cash", "investment"] as const)
+          for (const older of [false, true])
+            for (const backfill of [true, false])
+              it(`is 0 ${direction} on ${date}, copy ends ${copyEnds} (${type}, older move ${older}, backfill ${backfill})`, () => {
+                const home = moved(direction, date, copyEnds, type, older, backfill);
+                expect(change(home)).toBe(0);
+              });
+
+  for (const direction of ["to savings", "from savings"] as const)
+    for (const backfill of [true, false])
+      it(`is 0 ${direction} when only the switch day row shows the move (backfill ${backfill})`, () => {
+        const home = moved(direction, dayBefore, SWITCH, "cash", false, backfill);
+        const balances = home.balances.map((b) =>
+          b.accountId === "monarch:checking" && b.date === dayBefore
+            ? { ...b, balanceCents: 1_000_000 }
+            : b,
+        );
+        expect(change({ ...home, balances })).toBe(0);
+      });
+});

@@ -23,7 +23,10 @@ const moveArb = fc.record({
   from: fc.nat(3),
   to: fc.nat(3),
   cents: fc.integer({ min: 1, max: 50_000 }),
-  sent: fc.integer({ min: 0, max: LAST }),
+  sent: fc.oneof(
+    fc.integer({ min: 0, max: LAST }),
+    fc.integer({ min: SWITCH - 3, max: SWITCH + 3 }),
+  ),
   travel: fc.integer({ min: 0, max: 3 }),
   spent: fc.tuple(chargeArb, chargeArb),
 });
@@ -54,7 +57,8 @@ describe("own money moves across a switch from imported history", () => {
         fc.array(accountArb, { minLength: 2, maxLength: 4 }),
         fc.array(moveArb, { maxLength: 6 }),
         fc.boolean(),
-        (shape, rows, moves, backfill) => {
+        fc.boolean(),
+        (shape, rows, moves, backfill, copiesReadSwitchDay) => {
           const switched = shape === "linked only" ? 0 : SWITCH;
           const household = rows.map((r, i) => ({
             ...r,
@@ -65,7 +69,8 @@ describe("own money moves across a switch from imported history", () => {
             const [from, to] = [household[m.from], household[m.to]];
             if (!from || !to || from === to) return [];
             const later = from.join > switched || to.join > switched;
-            const earliest = later ? switched + 1 : Math.min(switched, 1);
+            const afterSwitch = later && shape !== "matched copies";
+            const earliest = afterSwitch ? switched + 1 : Math.min(switched, 1);
             const sent = Math.max(m.sent, earliest);
             const arrived = Math.min(LAST, sent + m.travel);
             const inTransit = sent <= switched && arrived >= switched && sent < arrived;
@@ -102,7 +107,7 @@ describe("own money moves across a switch from imported history", () => {
               closedOn: day(switched),
             });
             history.push(
-              ...days(0, switched).map((n) => ({
+              ...days(0, copiesReadSwitchDay ? switched + 1 : switched).map((n) => ({
                 accountId: id,
                 date: day(n),
                 balanceCents: cents(n),
