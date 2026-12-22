@@ -35,13 +35,14 @@ describe("cash flow", () => {
       fc.tuple(snapshotArb, fc.boolean()),
       ([{ snapshot, month, today }, whole]) => {
         const views = cashFlowViews(snapshot, `${month}-01`, monthEnd(month), today, { whole });
-        for (const [mode, { headline, nodes }] of Object.entries(views)) {
-          expect(headline.savedLabel).toBe(headline.savedCents < 0 ? "From savings" : "Saved");
-          expect(headline.savedAmountCents).toBe(Math.abs(headline.savedCents));
+        for (const mode of ["soFar", "projected"] as const) {
+          const { headline, saved, nodes } = views[mode];
+          expect(saved.label).toBe(headline.savedCents < 0 ? "From savings" : "Saved");
+          expect(saved.amountCents).toBe(Math.abs(headline.savedCents));
           const row = nodes.find((n) => n.kind === "fromSavings");
           if (!row) continue;
           const shown = mode === "projected" ? row.valueCents : row.landedCents;
-          expect(shown).toBe(headline.savedAmountCents);
+          expect(shown).toBe(saved.amountCents);
         }
       },
       200,

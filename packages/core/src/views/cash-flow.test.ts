@@ -476,17 +476,21 @@ describe("cashFlowViews a loss", () => {
   const views = cashFlowViews(short, "2026-12-01", "2026-12-31", "2026-12-15");
 
   it("is named From savings and shows the plain amount", () => {
-    for (const { headline } of [views.soFar, views.projected]) {
-      expect(headline.savedLabel).toBe("From savings");
-      expect(headline.savedAmountCents).toBe(-headline.savedCents);
-      expect(headline.savedAmountCents).toBeGreaterThan(0);
+    for (const { headline, saved } of [views.soFar, views.projected]) {
+      expect(saved.label).toBe("From savings");
+      expect(saved.amountCents).toBe(-headline.savedCents);
+      expect(saved.amountCents).toBeGreaterThan(0);
     }
-    expect(views.soFar.headline.savedAmountCents).toBe(50_000);
+    expect(views.soFar.saved.amountCents).toBe(50_000);
   });
 
   it("is named Saved when money is left", () => {
-    const { headline } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
-    expect(headline.savedLabel).toBe("Saved");
-    expect(headline.savedAmountCents).toBe(headline.savedCents);
+    const { headline, saved } = cashFlowViews(
+      snapshot,
+      "2026-12-01",
+      "2026-12-31",
+      "2026-12-15",
+    ).soFar;
+    expect(saved).toEqual({ label: "Saved", amountCents: headline.savedCents });
   });
 });

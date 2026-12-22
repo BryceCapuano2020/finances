@@ -44,6 +44,13 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const figures = flowShown(mode);
   const { headline } = mode;
   const landed = headline.ratePercent !== null;
+  const loss = headline.savedCents < 0;
+  const savedTone = !landed ? "muted" : loss ? "" : "pos";
+  const savedFigure = !landed
+    ? "-"
+    : loss
+      ? formatDollars(mode.saved.amountCents)
+      : signed(headline.savedCents);
   const avgLabel = avgLabelOf(period.kind);
   const empty = flow.nodes.length === 0;
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
@@ -107,13 +114,9 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
       <Strip
         lead={
           <>
-            <div className="label">Saved</div>
+            <div className="label">{landed ? mode.saved.label : "Saved"}</div>
             <div className="hero-line">
-              <h2
-                className={`hero-number num ${landed ? (headline.savedCents >= 0 ? "pos" : "neg") : "muted"}`}
-              >
-                {landed ? signed(headline.savedCents) : "-"}
-              </h2>
+              <h2 className={`hero-number num ${savedTone}`}>{savedFigure}</h2>
             </div>
           </>
         }
