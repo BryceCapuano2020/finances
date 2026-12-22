@@ -153,7 +153,9 @@ test.describe("wealth timeline at 1440", () => {
     await expect(tip).toHaveCount(0);
   });
 
-  test("y axis labels come from core and include $0 with a minus only below it", async ({ page }) => {
+  test("y axis labels come from core and include $0 with a minus only below it", async ({
+    page,
+  }) => {
     await openDemo(page, "/wealth");
     const timeline = wealthTimeline(demoNetWorth(true), demoSnapshot().accounts, DEMO_TODAY, "1Y");
     const svg = card(page).locator(".hchart svg");
