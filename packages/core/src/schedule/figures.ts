@@ -21,7 +21,7 @@ export const nextPaycheck = (dues: Due[], today: IsoDate): Due | null => {
 
 /** Bills and subscriptions still to pay. */
 export const unpaid = (dues: Due[], from: IsoDate, to: IsoDate): Due[] =>
-  dues.filter((d) => isBill(d) && d.status !== "paid" && inRange(d, from, to));
+  dues.filter((d) => isBill(d) && d.status !== "paid" && !d.cleared && inRange(d, from, to));
 
 /** The Bills header. Paid counts each bill up to its expected amount, so it is part of the total. */
 export const billTotals = (dues: Due[], from: IsoDate, to: IsoDate) => {
@@ -30,6 +30,6 @@ export const billTotals = (dues: Due[], from: IsoDate, to: IsoDate) => {
   return {
     totalCents: sum((d) => d.expectedCents),
     paidCents: sum((d) => Math.min(d.paidCents, d.expectedCents)),
-    leftCents: sum(unpaidCents),
+    leftCents: sum((d) => (d.cleared ? 0 : unpaidCents(d))),
   };
 };

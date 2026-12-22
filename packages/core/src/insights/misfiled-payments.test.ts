@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scheduleFrom } from "../testkit/schedule.ts";
 import { misfiledPayments } from "./misfiled-payments.ts";
 import { account, category, emptySnapshot, stream, tx, withSnapshot } from "./testkit.ts";
 
@@ -35,11 +36,22 @@ describe("misfiledPayments", () => {
 
   it("flags a recurring stream", () => {
     const snapshot = base();
-    snapshot.recurring = [
+    snapshot.schedule = scheduleFrom([
       stream({ id: "s1", merchant: "CHASE", amountCents: -60000, categoryId: "fees" }),
-    ];
+    ]);
     expect(misfiledPayments(snapshot)[0]?.key).toBe("data_hygiene:misfiled_payment:stream:s1");
   });
+
+  it.each([{ state: "suggested" as const, strength: "weak" as const }, { endsOn: "2000-01-01" }])(
+    "leaves out an entry that counts in no figure (%o)",
+    (over) => {
+      const snapshot = base();
+      snapshot.schedule = scheduleFrom([
+        stream({ id: "s1", merchant: "CHASE", amountCents: -60000, categoryId: "fees" }),
+      ]).map((e) => ({ ...e, ...over }));
+      expect(misfiledPayments(snapshot)).toEqual([]);
+    },
+  );
 
   it("does not flag exactly $500", () => {
     const snapshot = base();

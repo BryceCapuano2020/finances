@@ -1,19 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Snapshot, sourceKey, type Transaction } from "./merchant.ts";
-import {
-  applyTxPatch,
-  renameRows,
-  sameMerchantIds,
-  setStreamRejected,
-  withLines,
-} from "./transactionPatch.ts";
+import { applyTxPatch, renameRows, sameMerchantIds, withLines } from "./transactionPatch.ts";
 
 const tx = (id: string, merchant: string): Transaction =>
   ({ id, merchant: asMerchant(merchant), categoryId: null }) as unknown as Transaction;
 
 const snapshot = {
   transactions: [tx("t1", "SQ CAFE"), tx("t2", "SQ CAFE"), tx("t3", "Gym")],
-  recurring: [{ id: "s1" }, { id: "s2" }],
 } as unknown as Snapshot;
 
 describe("transaction patches", () => {
@@ -38,12 +31,6 @@ describe("transaction patches", () => {
       "Cafe",
       "Gym",
     ]);
-  });
-
-  it("marks one stream rejected or back on", () => {
-    const off = setStreamRejected(snapshot, "s1", true);
-    expect(off.recurring).toEqual([{ id: "s1", rejected: true }, { id: "s2" }]);
-    expect(setStreamRejected(off, "s1", false).recurring).toEqual([{ id: "s1" }, { id: "s2" }]);
   });
 });
 

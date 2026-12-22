@@ -4,7 +4,8 @@ import { billCardRows } from "../budget/bills.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, stream, tx } from "../insights/testkit.ts";
 import { holds } from "../testkit/snapshot.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const today = "2026-12-15";
@@ -63,7 +64,7 @@ describe("the Bills card", () => {
       (setup) => {
         const snapshot = arrange(setup);
         const bills = billCardRows(snapshot, month, today);
-        const payments = bills.flatMap((b) => (b.paidBy ? [b.paidBy.id] : []));
+        const payments = bills.flatMap((b) => b.payments.map((p) => p.id));
         const paying = new Set(payments);
         fc.pre(paying.size === payments.length);
         const owned = new Set(bills.filter((b) => !b.marked).map((b) => b.categoryId));

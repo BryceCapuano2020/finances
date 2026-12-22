@@ -21,7 +21,7 @@ describe("core dispatch", () => {
 
   test("sends sets as arrays and maps as objects", () => {
     const snapshot = demoSnapshot();
-    expect(run("core.unplannedFixedIds", [snapshot, "2026-12"])).toBeInstanceOf(Array);
+    expect(run("core.billIds", [snapshot])).toBeInstanceOf(Array);
     expect(Array.isArray(run("core.otherByDay", [snapshot, "2026-12"]))).toBe(false);
     expect(run("core.otherByDay", [snapshot, "2026-12"])).toBeTypeOf("object");
   });

@@ -1,19 +1,38 @@
 import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
-import { billedElsewhere, billRows, markedBillRows } from "../budget/bills.ts";
+import { withoutBillMoney } from "../budget/bill-money.ts";
+import {
+  type BillRow,
+  billedElsewhere,
+  billRows,
+  carriedBillRows,
+  markedBillRows,
+} from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { breakdownView } from "../budget/hero.ts";
 import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
-import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
+import {
+  billClaims,
+  claimedCents,
+  flexibleIds,
+  lineRoomCents,
+  linesLessBills,
+} from "../budget/plan-lines.ts";
+import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
 import { monthEnd } from "../dates.ts";
-import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
+import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
+import type { PlanEdit } from "./cell-edit.ts";
+import { cellLabels } from "./cell-labels.ts";
+import { planEdits } from "./plan-edits.ts";
 import { apportionShown, differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 export const UNCATEGORIZED_ROW = "uncategorized";
 export const TURNED_OFF_ROW = "turned_off";
+const OUTSIDE_ROWS = "outside_rows";
 
 export interface PlanRowView {
   id: string;
+  exactCents?: number;
   name: string;
   planCents: number;
   rolloverCents: number;
@@ -25,10 +44,13 @@ export interface PlanRowView {
   bar: PlanFigure | null;
   avgBar: AvgBar | null;
   hidden?: true;
+  billed?: true;
   avgMonthCents?: number;
   avgToDateCents?: number;
   vsAvgCents?: number;
   unbilledCents?: number;
+  label?: string;
+  edit?: PlanEdit;
 }
 
 export interface AvgBar {
@@ -46,8 +68,14 @@ export interface FlexibleTile extends SectionAverages {
   vsAvgCents: number;
 }
 
+export interface Unlisted {
+  plannedCents: number;
+  spentCents: number;
+}
+
 export interface PlanSectionView {
   key: SectionKey;
+  exactPlannedCents?: number;
   label: string;
   rows: PlanRowView[];
   plannedCents: number;
@@ -55,6 +83,8 @@ export interface PlanSectionView {
   leftCents: number;
   avg?: SectionAverages;
   unbudgeted?: true;
+  isBillsTotal?: true;
+  unlisted?: Unlisted;
 }
 
 export interface PlanTop {
@@ -208,8 +238,10 @@ const exactRow = (
 const sumExact = (rows: Exact[], pick: (r: Exact) => number): number => sum(rows.map(pick));
 
 // The Flexible header is the sum of planned amounts. A category's rollover stays on its own row.
-const roomOf = (key: SectionKey): ((r: Exact) => number) =>
-  key === "flexible" ? (r) => r.planCents : (r) => r.capCents;
+const roomOf = (key: SectionKey): ((r: Exact) => number) => {
+  if (key === "unplanned") return () => 0;
+  return key === "flexible" ? (r) => r.planCents : (r) => r.capCents;
+};
 
 /**
  * Shown totals for sections of one figure. Flexible keeps its own rounding, so it equals the
@@ -240,7 +272,9 @@ const sectionTotals = (
 };
 
 interface SettledSection {
+  exactPlannedCents?: number;
   rows: PlanRowView[];
+  unlisted?: Unlisted;
   plannedCents: number;
   spentCents: number;
   avgMonthCents: number;
@@ -259,6 +293,9 @@ const spentRows = (rows: Exact[], whole: boolean): number[] => {
   let next = 0;
   return rows.map((r) => r.sharedSpentCents ?? apportioned[next++] ?? 0);
 };
+
+const unlistedOf = (row: PlanRowView | undefined): { unlisted?: Unlisted } =>
+  row ? { unlisted: { plannedCents: row.planCents, spentCents: row.spentCents } } : {};
 
 const interleaved = (a: number[], b: number[]): number[] => a.flatMap((x, i) => [x, b[i] ?? 0]);
 
@@ -288,7 +325,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
         : apportionShown(
             rows.flatMap((r) => [r.planCents, r.rolloverCents]),
             whole,
-            planned[g],
+            keys[g] === "unplanned" ? undefined : planned[g],
           );
     const out = spentRows(rows, whole);
     const spentTotal = sum(out);
@@ -316,15 +353,21 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
       });
       return {
         ...view,
+        ...(keys[g] === "fixed" ? { exactCents: Math.max(0, r.capCents) } : {}),
         unplanned: r.view.unplanned,
         editPlanCents: r.view.editPlanCents,
         ...(r.view.hidden ? { hidden: true as const } : {}),
+        ...(r.view.billed ? { billed: true as const } : {}),
         ...(r.view.unbilledCents === undefined ? {} : { unbilledCents: r.view.unbilledCents }),
+        ...(r.view.label === undefined ? {} : { label: r.view.label }),
+        ...(r.view.edit === undefined ? {} : { edit: r.view.edit }),
       };
     });
     return {
-      rows: views,
+      rows: views.filter((view) => view.id !== OUTSIDE_ROWS),
+      ...unlistedOf(views.find((view) => view.id === OUTSIDE_ROWS)),
       plannedCents: planned[g] ?? 0,
+      ...(keys[g] === "fixed" ? { exactPlannedCents: sumExact(rows, roomOf("fixed")) } : {}),
       spentCents: spentTotal,
       avgMonthCents: avgMonth[g] ?? 0,
       avgToDateCents: avgToDate[g] ?? 0,
@@ -370,6 +413,7 @@ const ungraded = (view: PlanView): PlanView => ({
     unbudgeted: true,
     plannedCents: 0,
     leftCents: 0,
+    ...(s.unlisted ? { unlisted: { ...s.unlisted, plannedCents: 0 } } : {}),
     rows: s.rows.map((r) => ({
       ...r,
       planCents: 0,
@@ -383,6 +427,27 @@ const ungraded = (view: PlanView): PlanView => ({
   top: { ...view.top, plannedCents: 0, leftCents: 0 },
 });
 
+const spentOutsideBills = (counted: Transaction[], bills: BillRow[]): Map<string, number> => {
+  const paying = new Set(bills.flatMap((b) => b.payments.map((p) => p.id)));
+  const loose = new Map<string, number>();
+  for (const t of counted)
+    if (!paying.has(t.id))
+      loose.set(t.categoryId ?? "", (loose.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+  return loose;
+};
+
+const markedPlanCents = (snapshot: Snapshot, month: IsoMonth, marked: BillRow[]): number => {
+  const lines = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l]));
+  const flexible = flexibleIds(snapshot);
+  return sum(
+    [...billClaims(marked)].map(([categoryId, claim]) => {
+      const line = lines.get(categoryId);
+      const room = line ? lineRoomCents(line, flexible.has(categoryId)) : 0;
+      return Math.max(claim.scheduledCents, Math.min(claimedCents(claim), room));
+    }),
+  );
+};
+
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
 const planBuilder = (
@@ -390,7 +455,9 @@ const planBuilder = (
   month: IsoMonth,
   { whole = true, keep, averages = false, today = snapshot.asOf, historyFrom }: PlanOptions = {},
 ): ((showUnused: boolean) => PlanView) => {
-  const counted = countedSpending(snapshot, month, true);
+  const rest = withoutBillMoney(snapshot);
+  const counted = countedSpending(rest, month, true);
+  const billedSpent = spentCents(countedSpending(snapshot, month, true)) - spentCents(counted);
   const known = new Set(snapshot.categories.map((c) => c.id));
   const spent = new Map<string, number>();
   for (const t of counted) {
@@ -401,10 +468,9 @@ const planBuilder = (
   if (whole)
     for (const slice of breakdownView(snapshot, `${month}-01`, monthEnd(month)).slices)
       for (const part of slice.inside ?? [slice]) shared.set(part.categoryId ?? "", part.cents);
-  const lines = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l]));
   const off = new Set(snapshot.budgetSettings?.offCategoryIds);
   const avgOf = new Map<string, CategoryAverage>(
-    averages ? categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a]) : [],
+    averages ? categoryAverages(rest, month, today).map((a) => [a.categoryId, a]) : [],
   );
   const averageFor = (id: string, key = id): Average | undefined =>
     averages ? { ...NO_AVERAGE, ...avgOf.get(key) } : undefined;
@@ -413,43 +479,77 @@ const planBuilder = (
   const fixedIds = new Set(
     snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
   );
-  const taken = billedElsewhere([
-    ...billList.filter((b) => fixedIds.has(b.categoryId)),
-    ...markedBillRows(snapshot, month, today),
-  ]);
+  const marked = markedBillRows(snapshot, month, today);
+  const carried = carriedBillRows(snapshot, month, today);
+  const taken = billedElsewhere([...billList.filter((b) => fixedIds.has(b.categoryId)), ...marked]);
+  const own = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
+  const lines = linesLessBills(snapshot, month, marked);
+  const unplannedMonth = lines.size === 0;
+  const billedPlan = markedPlanCents(snapshot, month, marked);
+  const editOf = planEdits(snapshot, month, billClaims(marked));
+  const labels = cellLabels(snapshot.categories);
+  const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
+  const kept = new Set(rest.transactions);
+  const moved = new Set(
+    snapshot.transactions.filter((t) => !kept.has(t)).map((t) => t.categoryId ?? ""),
+  );
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
   return (showUnused) => {
+    let billedFromUnplanned = 0;
     const exactRows = new Map<SectionKey, Exact[]>();
     const put = (key: SectionKey, row: Exact) =>
       exactRows.set(key, [...(exactRows.get(key) ?? []), row]);
     for (const c of snapshot.categories.filter((cat) => isBudgeted(cat) && !off.has(cat.id))) {
       const line = lines.get(c.id);
       const bill = c.variability === "fixed" ? bills.get(c.id) : undefined;
+      const billed = c.variability === "fixed" ? (taken.get(c.id) ?? 0) : 0;
+      const outside =
+        !unplannedMonth &&
+        c.variability === "fixed" &&
+        !bill &&
+        !line?.plannedCents &&
+        !line?.rolloverCents &&
+        (spent.get(c.id) ?? 0) !== billed;
+      const planned = line?.plannedCents ?? 0;
+      const billsCents = bill ? Math.max(planned, bill.scheduledCents) : planned;
       const row = exactRow(
         c.id,
         c.name,
-        bill ? (bill.paidCents ?? bill.planCents) : (line?.plannedCents ?? 0),
-        bill ? 0 : (line?.rolloverCents ?? 0),
-        spent.get(c.id) ?? 0,
+        billsCents,
+        bill
+          ? 0
+          : Math.max(line?.rolloverCents ?? 0, c.variability === "fixed" ? -planned : -Infinity),
+        (spent.get(c.id) ?? 0) - (outside ? billed : 0),
         whole,
         averageFor(c.id),
       );
+      const billedAway = c.variability !== "fixed" && line && line.plannedCents !== own.get(c.id);
+      if (billedAway) {
+        row.view.editPlanCents = own.get(c.id) ?? 0;
+        row.view.billed = true;
+      }
       if (bill) row.view.editPlanCents = bill.lineCents;
-      if (whole) row.sharedSpentCents = shared.get(c.id) ?? 0;
-      const billed = c.variability === "fixed" ? (taken.get(c.id) ?? 0) : 0;
-      if (billed) row.view.unbilledCents = shownCents((spent.get(c.id) ?? 0) - billed, whole);
-      const used = row.capCents !== 0 || row.spentCents !== 0;
+      const edit = editOf(c, bill);
+      if (edit) row.view.edit = edit;
+      const label = labels.get(c.id);
+      if (label !== undefined && label !== c.name) row.view.label = label;
+      if (outside) billedFromUnplanned += billed;
+      if (whole && !moved.has(c.id) && !(outside && billed))
+        row.sharedSpentCents = shared.get(c.id) ?? 0;
+      if (c.variability === "fixed")
+        row.view.unbilledCents = shownCents(loose.get(c.id) ?? 0, whole);
+      const used = row.capCents !== 0 || row.spentCents !== 0 || row.view.billed === true;
       const key = sectionOf(c);
       const idle = key === "non_monthly" && !used && !keep?.has(c.id);
-      const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
-      if (showUnused || keep?.has(c.id) || used) put(loose ? "unplanned" : key, row);
+      const unlined = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
+      if (showUnused || keep?.has(c.id) || used) put(unlined || outside ? "unplanned" : key, row);
     }
     const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;
     const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);
     if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0) {
       const row = exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage);
-      if (whole) row.sharedSpentCents = shared.get("") ?? 0;
+      if (whole && !moved.has("")) row.sharedSpentCents = shared.get("") ?? 0;
       put(averages ? "flexible" : "unplanned", row);
     }
     const hiddenIds = snapshot.categories
@@ -482,6 +582,10 @@ const planBuilder = (
       put("unplanned", row);
     }
 
+    const billSpent = billedSpent + billedFromUnplanned;
+    if (billedPlan !== 0 || billSpent !== 0)
+      put("fixed", exactRow(OUTSIDE_ROWS, OUTSIDE_ROWS, billedPlan, 0, billSpent, whole));
+
     const present = SECTIONS.filter(({ key }) => (exactRows.get(key) ?? []).length > 0);
     const keys = present.map(({ key }) => key);
     const done = settled(
@@ -496,8 +600,11 @@ const planBuilder = (
         label,
         rows: s.rows,
         plannedCents: s.plannedCents,
+        ...(s.exactPlannedCents === undefined ? {} : { exactPlannedCents: s.exactPlannedCents }),
         spentCents: s.spentCents,
         leftCents: s.plannedCents - s.spentCents,
+        ...(key === "fixed" ? { isBillsTotal: true as const } : {}),
+        ...(s.unlisted ? { unlisted: s.unlisted } : {}),
         ...(averages
           ? {
               avg: {
@@ -524,7 +631,7 @@ const planBuilder = (
           }
         : {}),
     };
-    return lines.size === 0 ? ungraded(view) : view;
+    return unplannedMonth ? ungraded(view) : view;
   };
 };
 

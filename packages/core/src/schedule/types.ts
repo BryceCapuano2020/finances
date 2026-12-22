@@ -41,6 +41,7 @@ export interface Due {
   paidCents: Cents;
   status: "paid" | "part-paid" | "due" | "late";
   payments: { transactionId: string; cents: Cents }[];
+  cleared?: true;
 }
 
 export type ProposedEdit =

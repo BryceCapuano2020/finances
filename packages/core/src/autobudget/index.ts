@@ -1,8 +1,8 @@
 import { billAmountsDue, billsScheduled } from "../budget/calendar.ts";
+import { liveEntries } from "../budget/dues.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "../budget/spend.ts";
 import { median, roundTo, sum } from "../budget/stats.ts";
-import type { BudgetLine, Category, IsoMonth, RecurringStream, Snapshot } from "../domain.ts";
-import { liveStreams } from "../recurring/live.ts";
+import type { BudgetLine, Category, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, sumCents } from "../views/rounding.ts";
 
 const FLEX_MONTHS = 6;
@@ -14,14 +14,17 @@ const LARGE_STEP_CENTS = 1_000;
 const roundPlan = (cents: number): number =>
   roundTo(cents, cents < SMALL_LIMIT_CENTS ? SMALL_STEP_CENTS : LARGE_STEP_CENTS);
 
-const latestStream = (
-  streams: RecurringStream[],
+const latestAmount = (
+  snapshot: Snapshot,
+  month: IsoMonth,
   categoryId: string,
-): RecurringStream | undefined =>
-  streams
-    .filter((s) => s.categoryId === categoryId)
-    .sort((a, b) => (a.lastDate ?? "").localeCompare(b.lastDate ?? ""))
-    .pop();
+): number | undefined => {
+  const latest = liveEntries(snapshot, month)
+    .filter((e) => e.categoryId === categoryId && e.kind !== "paycheck")
+    .sort((a, b) => a.anchor.localeCompare(b.anchor))
+    .at(-1);
+  return latest && Math.abs(latest.amountCents);
+};
 
 export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => {
   const expenses = expenseTransactions(snapshot);
@@ -32,7 +35,7 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     return months.map((m) => spentCents(inMonth(own, m)));
   };
   const dues = billAmountsDue(snapshot, month, snapshot.asOf);
-  const scheduled = billsScheduled(snapshot, snapshot.asOf);
+  const scheduled = billsScheduled(snapshot, month);
   const planFor = (c: Category): number => {
     const due = dues.get(c.id);
     if (due !== undefined) return due;
@@ -42,8 +45,8 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     }
     const typical = median(monthlySpend(c.id, flexMonths));
     if (c.variability === "fixed") {
-      const stream = latestStream(liveStreams(snapshot.recurring, snapshot.asOf), c.id);
-      if (stream) return Math.abs(stream.amountCents);
+      const stored = latestAmount(snapshot, month, c.id);
+      if (stored !== undefined) return stored;
     }
     return roundPlan(typical);
   };

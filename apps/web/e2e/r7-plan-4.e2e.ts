@@ -57,20 +57,12 @@ test("Overview Against and the Plan chip name the figure they compare against", 
   );
 });
 
-test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => {
+test("a paid Rent amount is text and stays in Bills paid", async ({ page }) => {
   await openDemo(page, "/budget");
   await view(page, "Against plan");
-  const aside = group(page, "Bills").locator(".card-head .aside");
-  const before = await aside.innerText();
-  await row(page, "Bills", "Rent")
-    .getByRole("button", { name: /plan for Rent/ })
-    .click();
-  await page.keyboard.type("0");
-  await page.keyboard.press("Enter");
-  await expect(
-    row(page, "Bills", "Rent").getByRole("button", { name: /plan for Rent/ }),
-  ).toHaveText("Set");
-  expect(await aside.innerText()).toBe(before);
+  const rent = row(page, "Bills", "Rent");
+  await expect(rent.locator('[data-label="Amount"]')).toHaveText("$2,000");
+  await expect(rent.getByRole("button", { name: /plan for Rent/ })).toHaveCount(0);
 });
 
 test("Turn off keeps a row in place, shown off, until Done", async ({ page }) => {

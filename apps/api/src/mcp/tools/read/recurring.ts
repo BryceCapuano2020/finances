@@ -1,21 +1,39 @@
 import {
   billView,
-  liveStreams,
+  entryCharges,
+  entryStatuses,
   monthOf,
   pageLimit,
   paginate,
   previousAmountCents,
   readCursor,
+  type ScheduleEntry,
   arg as s,
-  yearlyCents,
+  yearlyEntryCents,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
+const CADENCES = ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "annual"] as const;
+
+const MONTHS = {
+  1: "monthly",
+  2: "monthly",
+  3: "quarterly",
+  6: "annual",
+  12: "annual",
+} as const;
+
+const cadenceName = (cadence: ScheduleEntry["cadence"]): (typeof CADENCES)[number] => {
+  if (cadence.every === "week") return cadence.interval === 1 ? "weekly" : "biweekly";
+  if (cadence.every === "month") return MONTHS[cadence.interval];
+  return cadence.every === "half-month" ? "semimonthly" : "monthly";
+};
+
 const row = s.obj({
   stream_key: s.str(),
   merchant: s.str(),
-  cadence: s.oneOf(["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "annual"]),
+  cadence: s.oneOf(CADENCES),
   amount_cents: s.cents(),
   yearly_cents: s.cents(),
   previous_amount_cents: s.opt(s.cents()),
@@ -31,41 +49,45 @@ const row = s.obj({
 export const getRecurring = readTool({
   name: "get_recurring",
   title: "Recurring charges",
-  description: `Recurring charges and income: cadence, next date, yearly cost, amount change. Negative is money out. Stopped streams are left out. Dismissed ones need include_dismissed. ${THIRD_PARTY_TEXT}`,
+  description: `Recurring charges and income. Negative is money out. Ended ones are left out. Dismissed ones need include_dismissed. Now get_schedule, with exact cadences. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ include_dismissed: s.opt(s.bool()), ...PAGING, response_format: FORMAT }),
   output: s.obj({ currency: s.str(), ...pageOf(row) }),
   async run(input, ctx) {
     const snapshot = await loadSnapshot(ctx);
-    const decisions = new Map(
-      (await ctx.ledger.recurringDecisions()).map((d) => [d.streamKey, d.decision]),
-    );
     const detailed = input.response_format === "detailed";
-    const all = liveStreams(
-      snapshot.recurring.map(({ rejected: _, ...st }) => st),
-      ctx.today,
-    )
-      .filter((st) => input.include_dismissed || decisions.get(st.id) !== "rejected")
-      .map((st) => {
-        const previous = previousAmountCents(st, snapshot.transactions);
-        const decision = decisions.get(st.id);
-        const month = monthOf(ctx.today);
-        const bill =
-          st.amountCents >= 0
-            ? null
-            : (billView(snapshot, month, ctx.today, st.id) ??
-              (st.categoryId ? billView(snapshot, month, ctx.today, st.categoryId) : null));
+    const entries = (snapshot.schedule ?? []).filter(
+      (e) =>
+        (e.endsOn === null || e.endsOn >= ctx.today) &&
+        (input.include_dismissed || e.state !== "dismissed"),
+    );
+    const statuses = entryStatuses(entries, snapshot.transactions, ctx.today);
+    const month = monthOf(ctx.today);
+    const all = entries
+      .map((entry) => {
+        const previous = previousAmountCents(entry, snapshot.transactions);
+        const bill = entry.amountCents < 0 ? billView(snapshot, month, ctx.today, entry.id) : null;
+        const decision =
+          entry.state === "suggested"
+            ? undefined
+            : entry.state === "confirmed"
+              ? ("confirmed" as const)
+              : ("rejected" as const);
         return {
-          stream_key: st.id,
-          merchant: st.merchant,
-          cadence: st.cadence,
-          amount_cents: st.amountCents,
-          yearly_cents: yearlyCents(st),
+          stream_key: entry.id,
+          merchant: entry.name,
+          cadence: cadenceName(entry.cadence),
+          amount_cents: entry.amountCents,
+          yearly_cents: yearlyEntryCents(entry, ctx.today),
           ...(previous === null ? {} : { previous_amount_cents: previous }),
-          next_date: st.nextDate,
+          next_date: statuses.get(entry.id)?.nextDue ?? null,
           ...(bill ? { bill_status: bill.status, bill_due_date: bill.dueDate } : {}),
           ...(decision ? { decision } : {}),
           ...(detailed
-            ? { last_date: st.lastDate, category_id: st.categoryId, account_id: st.accountId }
+            ? {
+                last_date: entryCharges(entry, snapshot.transactions)[0]?.date ?? null,
+                category_id: entry.categoryId,
+                account_id: entry.accountId,
+              }
             : {}),
         };
       })

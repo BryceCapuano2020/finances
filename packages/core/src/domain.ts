@@ -1,4 +1,5 @@
 import type { Preferences } from "./preferences/registry.ts";
+import type { ScheduleEntry } from "./schedule/index.ts";
 
 export type Cents = number;
 export type IsoDate = string;
@@ -265,6 +266,7 @@ export interface Snapshot {
   older?: OlderSpend;
   budget: BudgetLine[];
   recurring: RecurringStream[];
+  schedule?: ScheduleEntry[];
   rules: Rule[];
   holdings: Holding[];
   transferPairs?: TransferPair[];

@@ -20,6 +20,11 @@ export const scopeSnapshot = (
       : {}),
     holdings: snapshot.holdings.filter((h) => allows(h.accountId)),
     recurring: snapshot.recurring.filter((r) => r.accountId === null || allows(r.accountId)),
+    ...(snapshot.schedule
+      ? {
+          schedule: snapshot.schedule.filter((e) => e.accountId === null || allows(e.accountId)),
+        }
+      : {}),
     ...(snapshot.transferPairs
       ? {
           transferPairs: snapshot.transferPairs.filter(

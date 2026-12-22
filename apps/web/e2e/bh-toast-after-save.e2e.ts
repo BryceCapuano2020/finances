@@ -9,8 +9,8 @@ const TX = "t-cafe-pending";
 test("a failed plan save shows the error and no Plan saved toast", async ({ page }) => {
   await openLive(page, "/budget");
   await page.locator("main h1").first().waitFor();
-  await page.route("**/api/budget/**", (r) =>
-    r.request().method() === "PUT"
+  await page.route(/\/api\/(budget|schedule)\//, (r) =>
+    r.request().method() !== "GET"
       ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' })
       : r.fallback(),
   );

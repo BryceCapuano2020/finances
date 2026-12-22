@@ -86,7 +86,7 @@ const billsBlock = (
   const view = billsView(snapshot, month, today, { whole });
   if (view.leftCents <= 0) return null;
   const next = view.rows
-    .filter((r) => !r.paid)
+    .filter((r) => r.owedCents > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   return {
     leftCents: view.leftCents,

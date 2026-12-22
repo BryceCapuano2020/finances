@@ -14,7 +14,7 @@ import {
   type PlanRow,
   UNCATEGORIZED_ROW,
 } from "../../lib/planView.ts";
-import { PlanCell } from "./PlanCell.tsx";
+import { EditCell } from "./EditCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
@@ -66,7 +66,7 @@ const Figures = ({
   upcoming: boolean;
   view: PlanComparison;
   readOnly: boolean;
-  onPlanned: (cents: number) => unknown;
+  onPlanned: (categoryId: string, cents: number) => unknown;
 }) => {
   if ((row.hidden || row.id === UNCATEGORIZED_ROW) && view === "plan")
     return <td className="r" colSpan={2} />;
@@ -74,13 +74,15 @@ const Figures = ({
     <td />
   ) : (
     <td className="num r" data-label="Plan">
-      <PlanCell
-        name={row.name}
-        cents={row.editPlanCents}
-        shownCents={row.planCents}
-        readOnly={readOnly}
-        onSave={onPlanned}
-      />
+      {row.edit ? (
+        <EditCell
+          edit={row.edit}
+          name={row.label ?? row.name}
+          shownCents={row.planCents}
+          readOnly={readOnly}
+          onPlanned={onPlanned}
+        />
+      ) : null}
       <Rollover cents={row.rolloverCents} />
     </td>
   );
@@ -217,7 +219,7 @@ export const PlanGroup = ({
                 view={view}
                 readOnly={readOnly}
                 noPlan={noPlan}
-                onPlanned={(cents) => onPlanned(r.id, cents)}
+                onPlanned={onPlanned}
               />
               <td className="r">
                 {editing && !r.hidden && r.id !== UNCATEGORIZED_ROW ? (

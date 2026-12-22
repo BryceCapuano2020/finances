@@ -6,7 +6,6 @@ import {
   type IsoDate,
   type LedgerReader,
   type LedgerStore,
-  mergeStreams,
   type NetWorthBandPoint,
   netWorthSeries,
   type PricePoint,
@@ -71,7 +70,6 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     recurringDecisions(): Promise<RecurringDecision[]>;
-    recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<StoredBudgetSettings>;
@@ -172,12 +170,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
     recurringDecisions,
-    async recurringMarks() {
-      const decisions = await recurringDecisions();
-      const keys = (decision: RecurringDecision["decision"]) =>
-        decisions.filter((d) => d.decision === decision).map((d) => d.streamKey);
-      return { confirmed: keys("confirmed"), rejected: keys("rejected") };
-    },
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
@@ -270,7 +262,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         categories,
         transactions,
         budget,
-        recurring: mergeStreams(recurring),
+        recurring,
         rules,
         holdings,
         transferPairs,

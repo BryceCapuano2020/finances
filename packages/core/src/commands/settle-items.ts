@@ -1,3 +1,4 @@
+import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
 import type { Property } from "../objects/define.ts";
 import { preferencesObject } from "../objects/preferences.ts";
@@ -21,6 +22,30 @@ export const decideArgs: Args = {
   insight: { kind: "object", optional: true, fields: { key: { kind: "id" } } },
 };
 
+const recurringOp = (
+  entry: ChangeRecord | null,
+  { stream_key, decision }: NonNullable<Decision["recurring"]>,
+  now: string,
+): Op =>
+  entry
+    ? {
+        kind: "update",
+        table: "schedule_entries",
+        key: { id: stream_key },
+        values: {
+          state: decision === "confirmed" ? "confirmed" : "dismissed",
+          strength: null,
+          ...(decision === "confirmed" ? { ends_on: null } : {}),
+          updated_at: now,
+        },
+      }
+    : {
+        kind: "upsert",
+        table: "recurring_decisions",
+        key: { stream_key },
+        values: { decision, decided_at: now },
+      };
+
 export const decide: Command<Decision> = {
   name: "decide",
   object: "decision",
@@ -28,7 +53,10 @@ export const decide: Command<Decision> = {
   parse: (raw) => validateArgs<Decision>(decideArgs, raw),
   reads: ({ recurring, insight }) => [
     ...(recurring
-      ? [{ table: "recurring_decisions", key: { stream_key: recurring.stream_key } }]
+      ? [
+          { table: "recurring_decisions", key: { stream_key: recurring.stream_key } },
+          { table: "schedule_entries", key: { id: recurring.stream_key } },
+        ]
       : []),
     ...(insight ? [{ table: "insights", key: { key: insight.key } }] : []),
   ],
@@ -36,16 +64,7 @@ export const decide: Command<Decision> = {
     if (!recurring && !insight) return refused("invalid_input", "give recurring or insight");
     if (insight && !rows.at(-1)) return refused("not_found", "insight not found");
     const ops: Op[] = [
-      ...(recurring
-        ? [
-            {
-              kind: "upsert" as const,
-              table: "recurring_decisions",
-              key: { stream_key: recurring.stream_key },
-              values: { decision: recurring.decision, decided_at: now },
-            },
-          ]
-        : []),
+      ...(recurring ? [recurringOp(rows[1] ?? null, recurring, now)] : []),
       ...(insight
         ? [
             {

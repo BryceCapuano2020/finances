@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
-import { billsView } from "./bills.ts";
 import { planRowView, planView, planViews } from "./plan.ts";
 
 const d = (dollars: number) => dollars * 100;
@@ -211,14 +210,15 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
     expect(fixed?.rows[0]).toMatchObject({ id: "rent", planCents: d(1500), spentCents: 0 });
   });
 
-  it("keeps a fixed category with spending and no stream in Fixed", () => {
+  it("moves a fixed category with spending, no plan and no bill to Unplanned", () => {
     const view = planView(
       base([tx({ id: "g", categoryId: "gym", amountCents: -d(40), date: "2026-12-03" })]),
       "2026-12",
     );
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(fixed?.rows.map((r) => r.id)).toContain("gym");
-    expect(view.sections.find((s) => s.key === "unplanned")).toBeUndefined();
+    expect(fixed?.rows.map((r) => r.id)).not.toContain("gym");
+    const unplanned = view.sections.find((s) => s.key === "unplanned");
+    expect(unplanned?.rows.map((r) => r.id)).toContain("gym");
   });
 });
 
@@ -240,7 +240,7 @@ describe("round 5 rules", () => {
     expect(view.sections.find((s) => s.key === "flexible")?.rows.map((r) => r.id)).toEqual(["a"]);
   });
 
-  it("plans a paid bill at its paid amount and an unpaid bill at its plan", () => {
+  it("plans a paid bill at its expected amount, however much was paid", () => {
     const rent = category({ id: "rent", variability: "fixed" });
     const ins = category({ id: "ins", variability: "fixed" });
     const snapshot = ledger({
@@ -281,14 +281,14 @@ describe("round 5 rules", () => {
     const view = planView(snapshot, "2026-12", { today: "2026-12-15" });
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(fixed?.rows.find((r) => r.id === "rent")).toMatchObject({
-      planCents: d(1400),
+      planCents: d(1500),
       spentCents: d(1400),
     });
     expect(fixed?.rows.find((r) => r.id === "ins")).toMatchObject({
       planCents: d(450),
       spentCents: 0,
     });
-    expect(fixed?.plannedCents).toBe(billsView(snapshot, "2026-12", "2026-12-15").totalCents);
+    expect(fixed?.plannedCents).toBe(d(1950));
   });
 });
 

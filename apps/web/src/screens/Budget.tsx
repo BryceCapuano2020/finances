@@ -1,7 +1,8 @@
 import {
   addDays,
   autoBudget,
-  billsCardFigures,
+  billCard,
+  billsScheduled,
   billsView,
   budgetFor,
   categoryAverages,
@@ -23,6 +24,7 @@ import { Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
+import { useEditors } from "../hooks/useEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { usePreferences } from "../hooks/usePreferences.ts";
 import { turnedOff } from "../lib/budget.ts";
@@ -54,6 +56,7 @@ export const Budget = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const editors = useBudgetEditors();
+  const { setBillAmount } = useEditors();
   const [error, run] = useAction();
   const toast = useToast();
   const [picked] = usePeriod();
@@ -131,17 +134,17 @@ export const Budget = () => {
     for (const r of s.rows) if (s.key !== "unplanned") variability.set(r.id, s.key);
   const everyRow = everything.sections.flatMap((s) => s.rows.map(withGroup));
   const bills = billsView(snapshot, month, today, viewOptions());
-  const scheduled = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
+  const scheduled = billsScheduled(snapshot, month);
   const idleScheduled = (r: PlanRow) =>
     scheduled.has(r.id) && r.planCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>
     variability.get(r.id) === "non_monthly" && unusedYearly(r);
-  const idle = (r: PlanRow) => idleScheduled(r) || neverUsedYearly(r);
+  const idle = (r: PlanRow) => !r.billed && (idleScheduled(r) || neverUsedYearly(r));
   const groupRows = (key: SectionKey) =>
     rowsOf(key).filter(
       (r) => notHeld(r) && (key === "flexible" || key === "unplanned" || !idle(r)),
     );
-  const fixedRows = rowsOf("fixed").filter(notHeld);
+  const card = billCard(sectionOf("fixed"), bills);
   const shownIds = new Set(
     (["fixed", "flexible", "non_monthly", "unplanned"] as const).flatMap((k) =>
       rowsOf(k)
@@ -255,14 +258,13 @@ export const Budget = () => {
         ) : null}
         {group("flexible")}
         <FixedChecklist
-          figures={billsCardFigures(sectionOf("fixed"), bills)}
-          rows={fixedRows}
-          bills={bills.rows}
+          card={{ ...card, rows: card.rows.filter((r) => !held?.includes(r.categoryId)) }}
           month={month}
           readOnly={closed}
           editing={editing}
           off={settings.offCategoryIds}
           onPlanned={savePlanned}
+          onAmount={(entryId, cents) => run(() => setBillAmount(entryId, cents, month))}
           onTurnOff={toggle}
         />
         {group("non_monthly")}

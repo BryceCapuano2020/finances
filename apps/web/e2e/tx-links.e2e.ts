@@ -11,6 +11,8 @@ const NAMES = [
   ),
 ];
 
+const BILL_NAMES = "[data-open-bill], [data-bill-name]";
+
 const RULE_CRITERIA: Record<string, string> = { "/settings/rules": ".rule-when" };
 
 const REVEAL: Record<string, (page: Page) => Promise<void>> = {
@@ -29,7 +31,7 @@ const reveal = (page: Page, route: string) => REVEAL[route]?.(page);
 
 const strays = (page: Page, skip: string): Promise<string[]> =>
   page.evaluate(
-    ({ names, skip }) => {
+    ({ names, skip, bills }) => {
       const found: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -38,13 +40,13 @@ const strays = (page: Page, skip: string): Promise<string[]> =>
         if (!parent || parent.closest(`script, style, [data-tx-editor]${skip ? `, ${skip}` : ""}`))
           continue;
         for (const name of names) {
-          if (text.includes(name) && !parent.closest("[data-tx-open]"))
+          if (text.includes(name) && !parent.closest(`[data-tx-open], ${bills}`))
             found.push(`${name} in <${parent.tagName.toLowerCase()} class="${parent.className}">`);
         }
       }
       return found;
     },
-    { names: NAMES, skip },
+    { names: NAMES, skip, bills: BILL_NAMES },
   );
 
 for (const route of ROUTES) {

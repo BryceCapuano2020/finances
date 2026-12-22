@@ -12,7 +12,7 @@ export {
   paginate,
   readCursor,
 } from "./page.ts";
-export { previousAmountCents, yearlyCents } from "./recurring.ts";
+export { entryCharges, previousAmountCents } from "./recurring.ts";
 export {
   closestNames,
   type Named,

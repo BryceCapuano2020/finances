@@ -1,12 +1,17 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { openLive } from "./liveApi.ts";
+import { demoSnapshot } from "../src/fixtures.ts";
+import { openLive, respond } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
 
 const NEW_PLAN = "1234";
 
 const openPlan = async (page: Page, onPut: (route: Route) => unknown) => {
-  await openLive(page, "/budget");
+  const snapshot = demoSnapshot();
+  const againstPlan = { ...snapshot.preferences, planCompare: "plan" };
+  await openLive(page, "/budget", {
+    "GET /api/snapshot": respond(200, { ...snapshot, preferences: againstPlan }),
+  });
   await page.locator("main h1").waitFor();
   await page.route(
     (url) => url.pathname.startsWith("/api/budget/"),
@@ -14,7 +19,7 @@ const openPlan = async (page: Page, onPut: (route: Route) => unknown) => {
   );
 };
 
-const firstCell = (page: Page) => page.getByRole("button", { name: "Edit plan for Streaming" });
+const firstCell = (page: Page) => page.getByRole("button", { name: "Edit plan for Groceries" });
 
 const enterPlan = async (page: Page) => {
   await firstCell(page).click();

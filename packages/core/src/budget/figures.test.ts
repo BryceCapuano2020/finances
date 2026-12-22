@@ -138,25 +138,18 @@ describe("rangeAverages for a finished month", () => {
 });
 
 describe("bills due", () => {
-  it("keeps Bills left to the Bills card while the calendar lists every unpaid bill (owner decision 2026-12-15)", () => {
+  it("counts the same unpaid bills on the calendar and in Bills left", () => {
     const onCalendar = calendarMonth(snapshot, month, DEMO_TODAY)
       .filter((d) => d.inMonth)
       .flatMap((d) => d.bills.filter((b) => !b.paid))
       .reduce((total, b) => total + b.amountCents, 0);
-    expect(onCalendar).toBe(16600);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(1600);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(
-      billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents,
-    );
-  });
-
-  it("projects every bill due, fixed or not, beyond Bills left (owner decision 2026-12-15)", () => {
-    const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
+    const projected = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
-    expect(due).toBe(16600);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeLessThan(due);
+    expect([onCalendar, projected]).toEqual([46_599, 46_599]);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(46_599);
+    expect(billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents).toBe(46_599);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {

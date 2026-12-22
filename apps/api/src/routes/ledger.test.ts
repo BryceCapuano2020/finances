@@ -4,6 +4,7 @@ import {
   makeAccount,
   makeCategory,
   makeInsight,
+  makeStream,
   makeTransaction as txn,
 } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -422,6 +423,13 @@ describe("GET /snapshot", () => {
     expect(body.transactions).toHaveLength(2);
   });
 
+  it("sends no stored streams, so an old client shows no stale bill", async () => {
+    const { store, get } = await setup();
+    await store.replaceRecurring("monarch", [makeStream()]);
+    const res = await get("/snapshot?from=2026-01-01&to=2026-01-31");
+    expect(((await res.json()) as Snapshot).recurring).toEqual([]);
+  });
+
   it("rejects bad dates", async () => {
     const { get } = await setup();
     expect((await get("/snapshot?from=x&to=2026-01-31")).status).toBe(400);
@@ -615,39 +623,30 @@ describe("POST /recurring/bills", () => {
     const res = await send("POST", "/recurring/bills", { transactionId: "t1", isBill: true });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ changeId: expect.any(String) });
-    const { recurring } = await store.snapshot("2026-01-01", "2026-03-31");
-    expect(recurring).toMatchObject([
+    const schedule = await store.scheduleEntries();
+    expect(schedule).toMatchObject([
       {
-        id: "corner market|c1",
-        merchant: "Corner Market",
-        cadence: "monthly",
+        name: "Corner Market",
+        cadence: { every: "month", interval: 1, day: 10 },
         amountCents: -5_000,
         categoryId: "c1",
-        lastDate: "2026-01-10",
-        nextDate: "2026-02-10",
-        confirmed: true,
+        anchor: "2026-01-10",
+        state: "confirmed",
       },
     ]);
   });
 
-  it("records Not a bill on a bill inferred from a fixed category, and undoes it", async () => {
-    vi.useFakeTimers({ now: new Date("2026-03-20T12:00:00Z"), toFake: ["Date"] });
+  it("dismisses a category's bills, and brings them back", async () => {
     const { store, send } = await setup();
-    await store.upsertCategories([makeCategory({ id: "gym", name: "Gym", variability: "fixed" })]);
-    await store.upsertTransactions(
-      ["2026-01-03", "2026-02-03", "2026-03-03"].map((date, i) =>
-        txn({ id: `g${i}`, date, categoryId: "gym", merchant: "Iron Gym", amountCents: -4_000 }),
-      ),
-    );
-    const off = await send("POST", "/recurring/bills", { billId: "gym", isBill: false });
+    await send("POST", "/recurring/bills", { transactionId: "t1", isBill: true });
+    const states = async () => (await store.scheduleEntries()).map((e) => e.state);
+    const off = await send("POST", "/recurring/bills", { billId: "c1", isBill: false });
     expect(off.status).toBe(200);
-    const { recurring } = await store.snapshot("2026-01-01", "2026-03-31");
-    expect(recurring).toMatchObject([{ id: "inferred-gym", rejected: true }]);
-    expect((await send("POST", "/recurring/bills", { billId: "gym", isBill: true })).status).toBe(
+    expect(await states()).toEqual(["dismissed"]);
+    expect((await send("POST", "/recurring/bills", { billId: "c1", isBill: true })).status).toBe(
       200,
     );
-    expect((await store.snapshot("2026-01-01", "2026-03-31")).recurring).toEqual([]);
-    vi.useRealTimers();
+    expect(await states()).toEqual(["confirmed"]);
   });
 
   it.each([[{}], [{ transactionId: "missing", isBill: true }], [{ billId: "c1", isBill: "no" }]])(

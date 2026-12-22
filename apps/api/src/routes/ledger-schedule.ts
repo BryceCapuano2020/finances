@@ -13,6 +13,7 @@ import {
 } from "@finances/core";
 import { type Context, Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { planMoves } from "../db/plan-moves.ts";
 import { isoDate, objectList, plainObject } from "../parse.ts";
 import { badRequest } from "./ledger-respond.ts";
 
@@ -38,6 +39,11 @@ export const ledgerScheduleRoutes = (
     const status = STATUS[outcome.code as keyof typeof STATUS] ?? 400;
     return Response.json({ error: outcome.message }, { status });
   };
+
+  const amountMoves = (id: string, cents: unknown, month: unknown, day: IsoDate) =>
+    typeof month === "string" && isoDate(`${month}-01`) && Number.isInteger(cents)
+      ? planMoves(store(), [{ id, amountCents: cents as number }], month, day)
+      : [];
 
   const suggestionIds = async () =>
     (await store().scheduleEntries()).filter((e) => e.state === "suggested").map((e) => e.id);
@@ -80,8 +86,11 @@ export const ledgerScheduleRoutes = (
     const fields = await body(c);
     if (!fields || Object.keys(fields).length === 0) return badRequest("give a field to change");
     if ("id" in fields || "create" in fields) return badRequest("id cannot be changed");
-    const entry = { ...fields, id: c.req.param("id"), create: false };
-    return run(c, saveScheduleEntry, { entries: [entry], today: today(c) });
+    const { planMonth, ...changes } = fields;
+    const id = c.req.param("id");
+    const entry = { ...changes, id, create: false };
+    const lines = await amountMoves(id, changes.amountCents, planMonth, today(c));
+    return run(c, saveScheduleEntry, { entries: [entry], lines, today: today(c) });
   });
 
   app.post("/schedule/decide", async (c) =>

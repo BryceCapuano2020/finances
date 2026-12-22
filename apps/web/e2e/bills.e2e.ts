@@ -103,16 +103,17 @@ test("a charge in a Flexible category added as a bill shows on the Bills card", 
   await page.locator("[data-add-bill]").click();
   await expect(page.locator(".toast")).toContainText("Bill added");
   await goTo(page, "/budget");
-  const row = bills(page).locator("[data-marked-bill]");
+  const row = bills(page).locator("[data-marked-bill]", { hasText: "Metro Transit" });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("Metro Transit");
   const right = (cell: Locator) =>
     cell.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
       return range.getBoundingClientRect().right;
     });
-  const planned = bills(page).locator(".plan-value:not([data-length])").first();
+  const planned = bills(page)
+    .locator("tr:has(.bill-paid):not([data-marked-bill]) .plan-static")
+    .first();
   expect(await right(row.locator(".plan-static"))).toBeCloseTo(await right(planned), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
@@ -189,7 +190,7 @@ test.describe("phone tap targets at 390", () => {
     await page.locator("[data-add-bill]").click();
     await expect(page.locator(".toast")).toContainText("Bill added");
     await goTo(page, "/budget");
-    await tall(bills(page).locator("[data-marked-bill] [data-open-bill]"));
+    await tall(bills(page).getByRole("link", { name: "Metro Transit" }));
   });
 });
 
@@ -207,4 +208,17 @@ test("a bill with a cleared plan stays on Bills", async ({ page }) => {
   const row = bills(page).locator("tr", { has: page.locator('[data-open-bill="rent"]') });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Rent");
+});
+
+test("editing a bill amount saves it, and Undo restores it", async ({ page }) => {
+  await openDemo(page, "/budget");
+  const amount = bills(page)
+    .locator("tr", { has: page.locator('[data-open-bill="streaming"]') })
+    .getByRole("button", { name: "Edit plan for Streaming" });
+  await amount.click();
+  await page.getByLabel("Plan for Streaming").fill("20");
+  await page.keyboard.press("Enter");
+  await expect(amount).toHaveText("$20");
+  await page.locator(".toast-action").click();
+  await expect(amount).toHaveText("$16");
 });

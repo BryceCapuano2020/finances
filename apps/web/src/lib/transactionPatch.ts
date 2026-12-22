@@ -1,16 +1,16 @@
+import { entryFor, type IsoDate, rescaleLines, type SplitLine } from "@finances/core";
 import {
-  type IsoDate,
-  type RecurringStream,
-  rescaleLines,
-  type SplitLine,
-  streamFor,
-} from "@finances/core";
-import { coreTransaction, renamedTo, type Snapshot, type Transaction } from "./merchant.ts";
+  coreSnapshot,
+  coreTransaction,
+  renamedTo,
+  type Snapshot,
+  type Transaction,
+} from "./merchant.ts";
 
 export const editableMerchant = (tx: Transaction): string => coreTransaction(tx).merchant;
 
-export const rowStream = (streams: RecurringStream[], tx: Transaction) =>
-  streamFor(streams, coreTransaction(tx));
+export const rowEntry = (snapshot: Snapshot, tx: Transaction) =>
+  entryFor(coreSnapshot(snapshot).schedule ?? [], coreTransaction(tx));
 
 export interface TxPatch {
   categoryId?: string | null;
@@ -58,15 +58,6 @@ export const renameIn = (rows: Transaction[], ids: string[], merchant: string): 
 export const renameRows = (snapshot: Snapshot, ids: string[], merchant: string): Snapshot => ({
   ...snapshot,
   transactions: renameIn(snapshot.transactions, ids, merchant),
-});
-
-export const setStreamRejected = (snapshot: Snapshot, id: string, rejected: boolean): Snapshot => ({
-  ...snapshot,
-  recurring: snapshot.recurring.map((s) => {
-    if (s.id !== id) return s;
-    const { rejected: _, ...rest } = s;
-    return rejected ? { ...rest, rejected } : rest;
-  }),
 });
 
 export interface LinesEdit {

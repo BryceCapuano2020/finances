@@ -24,7 +24,6 @@ const fakeStore = () => {
     recordBalances: async () => {},
     replaceAutoTransferPairs: async () => {},
     replaceRecurring: async () => {},
-    recurringMarks: async () => ({ confirmed: [], rejected: [] }),
     recategorize: async () => {},
     reopenReview: async () => {},
     scheduleEntries: async () => [],
@@ -173,48 +172,6 @@ const row = (
     pending: false,
     reviewed: true,
   }) as never;
-
-it("writes detected recurring bills with the owner's marks", async () => {
-  const { store } = fakeStore();
-  const written: unknown[][] = [];
-  Object.assign(store, {
-    snapshot: async () => ({
-      ...emptySnapshot,
-      categories: [{ id: "net", name: "Internet", kind: "expense", variability: "fixed" }],
-      transactions: ["2029-10-05", "2029-11-05", "2029-12-05", "2030-01-05"].map((d, i) =>
-        row(`n${i}`, d, -5_000, "net", "Fiber Co"),
-      ),
-    }),
-    replaceRecurring: async (source: string, streams: unknown[]) => {
-      expect(source).toBe("detected");
-      written.push(streams);
-    },
-  });
-  await runSync(
-    store,
-    [],
-    "2030-01-31",
-    () => "t",
-    () => [],
-  );
-  expect(written).toHaveLength(1);
-  expect(written[0]).toHaveLength(1);
-  expect(written[0]?.[0]).toMatchObject({ merchant: "Fiber Co", cadence: "monthly" });
-
-  written.length = 0;
-  Object.assign(store, {
-    recurringMarks: async () => ({ confirmed: [], rejected: ["fiber co|net"] }),
-  });
-  await runSync(
-    store,
-    [],
-    "2030-01-31",
-    () => "t",
-    () => [],
-  );
-  expect(written[0]).toHaveLength(1);
-  expect(written[0]?.[0]).toMatchObject({ id: "fiber co|net" });
-});
 
 it("sends a refund bigger than its category's spending back to review", async () => {
   const { store } = fakeStore();

@@ -3,7 +3,8 @@ import { ledger, spend } from "../budget/fixtures.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { category, stream } from "../insights/testkit.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const today = "2026-12-15";

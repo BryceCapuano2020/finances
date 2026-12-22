@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { billRows } from "../budget/bills.ts";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
-import { billsCardFigures, billsView } from "./bills.ts";
+import { billsCardFigures } from "./bill-card.ts";
+import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const today = "2026-12-15";
@@ -85,7 +86,23 @@ describe("a fixed category with spending and no plan", () => {
     transactions: [spend("l", "2026-12-03", 25000, "loan")],
   });
 
-  it("is in the Bills card totals", () => {
+  it("is in Unplanned and off the Bills card in a month with a budget", () => {
+    const planned = {
+      ...snapshot,
+      categories: [loan, category({ id: "rent", variability: "fixed" })],
+      budget: [line({ categoryId: "rent", plannedCents: 100 })],
+    };
+    const view = planView(planned, month, { today });
+    const unplanned = view.sections.find((s) => s.key === "unplanned");
+    expect(unplanned).toMatchObject({ plannedCents: 0, spentCents: 25000 });
+    const fixed = view.sections.find((s) => s.key === "fixed");
+    expect(billsCardFigures(fixed, billsView(planned, month, today))).toEqual({
+      paidCents: 0,
+      totalCents: 100,
+    });
+  });
+
+  it("stays in Fixed and on the Bills card in a month with no budget", () => {
     const view = planView(snapshot, month, { today });
     expect(view.top.spentCents).toBe(25000);
     const fixed = view.sections.find((s) => s.key === "fixed");
@@ -174,10 +191,10 @@ describe("a bill paid by a charge filed under another fixed category", () => {
     expect(paid([])).toEqual({ paidCents: 5000, totalCents: 5000 });
   });
 
-  it("still counts that category's own charge", () => {
+  it("leaves that category's own unplanned charge off the card", () => {
     expect(paid([], [spend("o", "2026-12-03", 2500, "loan")])).toEqual({
-      paidCents: 7500,
-      totalCents: 7500,
+      paidCents: 5000,
+      totalCents: 5000,
     });
   });
 

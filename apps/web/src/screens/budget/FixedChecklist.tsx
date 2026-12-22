@@ -1,4 +1,4 @@
-import type { BillRowView, IsoMonth } from "@finances/core";
+import { type BillCard, type BillCardRow, type IsoMonth, monthOf } from "@finances/core";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
@@ -6,113 +6,123 @@ import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
-import type { PlanRow } from "../../lib/planView.ts";
 import { BillStatus } from "./BillStatus.tsx";
+import { EditCell } from "./EditCell.tsx";
 import { MarkedBillRow } from "./MarkedBillRow.tsx";
-import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
 export const FixedChecklist = ({
-  figures,
-  rows,
-  bills,
+  card,
   month,
   readOnly,
   editing,
   off,
   onPlanned,
+  onAmount,
   onTurnOff,
 }: {
-  figures: { paidCents: number; totalCents: number };
-  rows: PlanRow[];
-  bills: BillRowView[];
+  card: BillCard;
   month: IsoMonth;
   readOnly: boolean;
   editing: boolean;
   off: string[];
   onPlanned: (categoryId: string, cents: number) => unknown;
+  onAmount: (entryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
   const { snapshot } = useData();
-  const marked = bills.filter((b) => b.marked);
-  if (rows.length + marked.length === 0) return null;
-  const billOf = (id: string) => bills.find((b) => !b.marked && b.categoryId === id);
-  const dueOf = (r: PlanRow) => billOf(r.id)?.dueDate ?? "9";
-  const byDue = (a: PlanRow, b: PlanRow) =>
-    dueOf(a).localeCompare(dueOf(b)) || a.name.localeCompare(b.name);
-  const groupOf = (id: string) => snapshot.categories.find((c) => c.id === id)?.group ?? "";
+  if (card.rows.length === 0) return null;
+  const known = (id: string) => snapshot.categories.find((c) => c.id === id);
+  const groupOf = (id: string) => known(id)?.group ?? "";
+  const amountCell = ({ edit, label, amountCents, spentCents, kind }: BillCardRow) => {
+    const unplanned =
+      edit?.kind === "plan" && kind !== "bill" && edit.lineCents === 0 && spentCents !== 0;
+    if (!edit || (unplanned && readOnly))
+      return (
+        <span className="plan-static num">
+          {unplanned ? formatNet(spentCents) : formatDollars(amountCents)}
+        </span>
+      );
+    const cell = (
+      <EditCell
+        edit={edit}
+        name={label}
+        shownCents={unplanned ? 0 : amountCents}
+        readOnly={readOnly}
+        onPlanned={onPlanned}
+        onAmount={onAmount}
+      />
+    );
+    if (!unplanned) return cell;
+    return (
+      <>
+        <span className="plan-static">{formatNet(spentCents)}</span> {cell}
+      </>
+    );
+  };
   return (
     <Card
       title="Bills"
       aside={
         <span className="num muted small">
-          {formatDollars(figures.paidCents)} of {formatDollars(figures.totalCents)} paid
+          {formatDollars(card.paidCents)} of {formatDollars(card.totalCents)} paid
         </span>
       }
       flush
     >
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
-        {[...rows].sort(byDue).map((r) => {
-          const bill = billOf(r.id);
+        {card.rows.map((r) => {
+          const { bill, categoryId: id, name } = r;
+          const billMonth = bill ? monthOf(bill.dueDate) : month;
+          if (bill?.marked)
+            return (
+              <MarkedBillRow
+                key={r.key}
+                bill={bill}
+                group={groupOf(id)}
+                month={billMonth}
+                amount={amountCell(r)}
+              />
+            );
           return (
-            <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
+            <tr key={r.key} className={`plan-row plan-bill ${off.includes(id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">
                 <span className="plan-icon">
-                  <CategoryIcon name={r.name} group={r.group} size={15} />
+                  <CategoryIcon name={name} group={groupOf(id)} size={15} />
                 </span>
-                {bill ? (
-                  <BillLink className="plan-link" id={r.id} month={month}>
-                    {r.name}
+                {!known(id) && !bill ? (
+                  name
+                ) : bill ? (
+                  <BillLink className="plan-link" id={id} month={billMonth}>
+                    {name}
                   </BillLink>
                 ) : (
-                  <CategoryLink className="plan-link" id={r.id} month={month}>
-                    {r.name}
+                  <CategoryLink className="plan-link" id={id} month={month}>
+                    {name}
                   </CategoryLink>
                 )}
               </th>
               <td />
               <td className="num r muted">{bill ? shortDate(bill.dueDate) : null}</td>
               <td className="num r" data-label="Amount">
-                {!bill && r.planCents === 0 && r.spentCents !== 0 ? (
-                  <>
-                    <span className="plan-static">{formatNet(r.spentCents)}</span>{" "}
-                    {readOnly ? null : (
-                      <PlanCell
-                        name={r.name}
-                        cents={r.editPlanCents}
-                        onSave={(cents) => onPlanned(r.id, cents)}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <PlanCell
-                    name={r.name}
-                    cents={r.editPlanCents}
-                    shownCents={bill ? bill.shownCents : r.planCents}
-                    readOnly={readOnly}
-                    onSave={(cents) => onPlanned(r.id, cents)}
-                  />
-                )}
+                {amountCell(r)}
               </td>
               <td className="r">
                 <BillStatus bill={bill} />
               </td>
               <td className="r">
-                {editing ? (
+                {editing && !bill?.carried ? (
                   <Switch
-                    label={`Include ${r.name}`}
-                    checked={!off.includes(r.id)}
-                    onChange={() => onTurnOff(r.id)}
+                    label={`Include ${name}`}
+                    checked={!off.includes(id)}
+                    onChange={() => onTurnOff(id)}
                   />
                 ) : null}
               </td>
             </tr>
           );
         })}
-        {marked.map((b) => (
-          <MarkedBillRow key={b.id} bill={b} group={groupOf(b.categoryId)} month={month} />
-        ))}
       </PlanTable>
     </Card>
   );

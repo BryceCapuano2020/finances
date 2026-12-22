@@ -30,27 +30,29 @@ const turnOff = async (page: Page, category: string) => {
   await page.getByRole("button", { name: "Done", exact: true }).click();
 };
 
-test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
+test("a $0 on a bill is refused and keeps it in Bills", async ({ page }) => {
   await openDemo(page, "/budget");
   await view(page, "Against plan");
-  await setPlan(page, "Bills", "Rent", "0");
-  await expect(row(page, "Bills", "Rent")).toHaveCount(1);
-  await expect(row(page, "Flexible", "Rent")).toHaveCount(0);
-  await expect(row(page, "Unplanned", "Rent")).toHaveCount(0);
+  await setPlan(page, "Bills", "Streaming", "0");
+  await expect(row(page, "Bills", "Streaming")).toHaveCount(1);
+  await expect(row(page, "Flexible", "Streaming")).toHaveCount(0);
+  await expect(row(page, "Unplanned", "Streaming")).toHaveCount(0);
   await view(page, "Against avg month");
   expect((await flexibleRowSums(page)).spent).toBe(
     flexibleCents(await tileValue(page, "Flexible")),
   );
 });
 
-test("a $0 plan on Gym keeps the row and the focus, and Bills left leaves quarterly Insurance out (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
+test("a $0 on a bill keeps the row and its amount, and Bills left counts quarterly Insurance in its month (owner decision 2026-12-21)", async ({
   page,
 }) => {
   await openDemo(page, "/budget");
-  await setPlan(page, "Bills", "Gym", "0");
-  const gym = row(page, "Bills", "Gym");
-  await expect(gym).toHaveCount(1);
-  await expect(gym.getByRole("button", { name: "Set plan for Gym" })).toBeFocused();
+  await setPlan(page, "Bills", "Streaming", "0");
+  const bill = row(page, "Bills", "Streaming");
+  await expect(bill).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveText("Invalid");
+  await page.keyboard.press("Escape");
+  await expect(bill.getByRole("button", { name: "Edit plan for Streaming" })).toHaveText("$16");
   expect(cents(await tileValue(page, "Bills left"))).toBe(
     billsView(demoSnapshot(), "2026-12", DEMO_TODAY).leftCents,
   );

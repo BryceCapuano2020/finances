@@ -113,9 +113,10 @@ test.describe("numbers agree", () => {
       );
     const spentSum = sum(pairs.map((p) => dollars(p[0] ?? "0")));
     const planSum = sum(pairs.map((p) => (p.length > 1 ? dollars(p[1] ?? "0") : 0)));
-    expect(await tile("Planned")).toBe(planSum);
+    const unusedByBills = 13;
+    expect(await tile("Planned")).toBe(planSum + unusedByBills);
     expect(await tile("Spent")).toBe(spentSum);
-    expect(await tile("Left")).toBe(planSum - spentSum);
+    expect(await tile("Left")).toBe(planSum + unusedByBills - spentSum);
   });
 
   for (const mode of ["So far", "Projected"]) {
@@ -143,7 +144,7 @@ test.describe("numbers agree", () => {
       expect(sum(value("Paycheck"))).toBe(income);
       expect(Math.abs(value("Saved")[0] ?? 0)).toBe(Math.abs(saved));
       expect(income - spent).toBe(saved);
-      expect(rate).toBeCloseTo(Math.round((saved / income) * 1000) / 10, 0);
+      expect(rate).toBe(Math.round((saved / income) * 100));
       expect(rows.filter((r) => r[0] === "Money in" && dollars(r[1] ?? "0") === income)).toEqual(
         [],
       );
@@ -211,7 +212,7 @@ test.describe("numbers agree", () => {
     await expect(page.getByLabel("Plan for Streaming")).toHaveValue("20");
   });
 
-  test("7: a payment far over the plan leaves the bill unpaid and counts as spending", async ({
+  test("7: a payment far over the amount pays the bill and shows the full charge", async ({
     page,
   }) => {
     await live(page, "/budget", (s) => ({
@@ -222,8 +223,8 @@ test.describe("numbers agree", () => {
       ),
     }));
     const gym = planRow(page, "Bills", "Gym");
-    await expect(gym.locator(".bill-paid")).toHaveCount(0);
-    await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$130");
+    await expect(gym.locator(".bill-paid")).toHaveCount(1);
+    await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$450");
   });
 
   test("8: each row shows its own rounded amount and the day total is their sum", async ({

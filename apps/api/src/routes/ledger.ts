@@ -8,6 +8,7 @@ import {
 } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
 import { skippedNote, skipSplitCategories } from "../db/split-category-skip.ts";
 import type { Env } from "../env.ts";
 import { withMergedAccounts } from "../merged-accounts.ts";
@@ -175,7 +176,10 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.get("/snapshot", async (c) => {
     const range = parseRange(c.req.query("from"), c.req.query("to"), MAX_SNAPSHOT_DAYS);
     if (!range) return bad("from and to must be YYYY-MM-DD, at most 731 days apart");
-    return c.json(await store().snapshot(range.from, range.to));
+    return c.json({
+      ...(await scheduledSnapshot(store(), range.from, range.to)),
+      recurring: [],
+    });
   });
 
   app.get("/net-worth", async (c) => {

@@ -47,16 +47,7 @@ describe("recurring decisions", () => {
   });
 });
 
-describe("recurring marks and detected streams", () => {
-  it("splits decisions into confirmed and rejected key sets", async () => {
-    const ledger = await setup();
-    expect(await ledger.recurringMarks()).toEqual({ confirmed: [], rejected: [] });
-    await ledger.setRecurringDecision("b", "confirmed");
-    await ledger.setRecurringDecision("a", "confirmed");
-    await ledger.setRecurringDecision("c", "rejected");
-    expect(await ledger.recurringMarks()).toEqual({ confirmed: ["a", "b"], rejected: ["c"] });
-  });
-
+describe("detected streams", () => {
   it("stores detected streams and replaces them without touching other sources", async () => {
     const ledger = await setup();
     const stream = (id: string) => ({
@@ -105,25 +96,5 @@ describe("snapshot without recurring streams", () => {
   it("returns an empty recurring list", async () => {
     const ledger = await setup();
     expect((await ledger.snapshot("2026-01-01", "2026-12-31")).recurring).toEqual([]);
-  });
-});
-
-describe("duplicate streams", () => {
-  it("reach the snapshot once, keeping the bank copy", async () => {
-    const ledger = await setup();
-    const gym = {
-      merchant: "Harbor Gym",
-      cadence: "monthly" as const,
-      accountId: "a1",
-      categoryId: null,
-      lastDate: "2026-01-01",
-      nextDate: null,
-    };
-    await ledger.replaceRecurring("monarch", [{ ...gym, id: "monarch-77", amountCents: -4500 }]);
-    await ledger.replaceRecurring("detected", [
-      { ...gym, id: "harbor gym|fitness", amountCents: -4600 },
-    ]);
-    const { recurring } = await ledger.snapshot("2026-01-01", "2026-12-31");
-    expect(recurring.map((r) => r.id)).toEqual(["monarch-77"]);
   });
 });

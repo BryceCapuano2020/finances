@@ -7,6 +7,7 @@ import type {
   Snapshot,
   Transaction,
 } from "../domain.ts";
+import { scheduleFrom } from "../testkit/schedule.ts";
 
 export const emptySnapshot = (asOf = "2026-12-15"): Snapshot => ({
   asOf,
@@ -82,4 +83,5 @@ export const rule = (over: Partial<Rule> & { id: string }): Rule => ({
 export const withSnapshot = (over: Partial<Snapshot>): Snapshot => ({
   ...emptySnapshot(),
   ...over,
+  schedule: over.schedule?.length ? over.schedule : scheduleFrom(over.recurring ?? []),
 });

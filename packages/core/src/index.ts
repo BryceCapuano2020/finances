@@ -1,5 +1,7 @@
 export * from "./accounts/index.ts";
 export * from "./agent/index.ts";
+export { type BillAmount, billAmountEdit, billPlanMoves } from "./budget/bill-edit.ts";
+export { billMarks, entryFor, withEntries } from "./budget/bill-marks.ts";
 export * from "./budget/index.ts";
 export * from "./categorize/index.ts";
 export * from "./changes/display.ts";
@@ -23,15 +25,6 @@ export { MAX_TAG_NAME, normalizeTagName, tagNameProblem } from "./objects/tag.ts
 export * from "./period/index.ts";
 export type * from "./ports.ts";
 export * from "./preferences/index.ts";
-export {
-  billStreamsFor,
-  isInferred,
-  streamsToMark,
-  withBillMark,
-} from "./recurring/bill-marks.ts";
-export * from "./recurring/index.ts";
-export { liveStreams, streamFor } from "./recurring/live.ts";
-export { mergeStreams } from "./recurring/merge.ts";
 export * from "./review/index.ts";
 export {
   beforeNextPaycheck,

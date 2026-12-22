@@ -7,11 +7,13 @@ import {
   deleteScheduleArgs,
   deleteScheduleEntry,
   MAX_SCHEDULE_ITEMS,
+  monthOf,
   type SaveSchedule,
   saveScheduleEntry,
   scheduleInputArgs,
   snakeKeys,
 } from "@finances/core";
+import { planMoves } from "../../../db/plan-moves.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
@@ -122,7 +124,11 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
     const suggestionIds = stored.value
       .filter((e) => e.state === "suggested" && openTo(ctx)(e))
       .map((e) => e.id);
-    return ok({ entries: items, suggestionIds, today: ctx.today });
+    const amounts = items.flatMap(({ create, id, amountCents }) =>
+      create || amountCents === undefined ? [] : [{ id: id as string, amountCents }],
+    );
+    const lines = await planMoves(ctx.ledger, amounts, monthOf(ctx.today), ctx.today);
+    return ok({ entries: items, suggestionIds, lines, today: ctx.today });
   },
   summary: ({ entries }) => `Saved ${counted(entries.length, "schedule item")}`,
 });

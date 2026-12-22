@@ -1,18 +1,20 @@
 import type { BillRowView, IsoMonth } from "@finances/core";
+import type { ReactNode } from "react";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
 import { BillStatus } from "./BillStatus.tsx";
 
 export const MarkedBillRow = ({
   bill,
   group,
   month,
+  amount,
 }: {
   bill: BillRowView;
   group: string;
   month: IsoMonth;
+  amount: ReactNode;
 }) => (
   <tr className="plan-row plan-bill" data-marked-bill={bill.id}>
     <th scope="row" className="plan-name">
@@ -26,7 +28,7 @@ export const MarkedBillRow = ({
     <td />
     <td className="num r muted">{shortDate(bill.dueDate)}</td>
     <td className="num r" data-label="Amount">
-      <span className="plan-static">{formatDollars(bill.shownCents)}</span>
+      {amount}
     </td>
     <td className="r">
       <BillStatus bill={bill} />

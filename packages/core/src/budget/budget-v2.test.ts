@@ -252,7 +252,18 @@ describe("thirdPaycheck", () => {
     "2026-10-30",
     "2026-11-13",
   ];
-  const snapshot = ledger({ transactions: paydays.map((d) => income(d, d, 250000)) });
+  const snapshot = ledger({
+    transactions: paydays.map((d) => income(d, d, 250000)),
+    recurring: [
+      stream({
+        id: "pay",
+        merchant: "Employer",
+        cadence: "biweekly",
+        amountCents: 250000,
+        nextDate: "2026-11-27",
+      }),
+    ],
+  });
 
   it("routes the extra paycheck in a 3 payday month", () => {
     expect(thirdPaycheck(snapshot, "2026-10")).toEqual({
@@ -261,14 +272,9 @@ describe("thirdPaycheck", () => {
     });
   });
 
-  it("returns null for a normal month and for irregular income", () => {
+  it("returns null for a normal month and with no stored paycheck", () => {
     expect(thirdPaycheck(snapshot, "2026-11")).toBeNull();
-    const irregular = ledger({
-      transactions: ["2026-09-01", "2026-09-20", "2026-10-02", "2026-11-01"].map((d) =>
-        income(d, d, 100),
-      ),
-    });
-    expect(thirdPaycheck(irregular, "2026-10")).toBeNull();
+    expect(thirdPaycheck({ ...snapshot, schedule: [] }, "2026-10")).toBeNull();
   });
 });
 
@@ -299,18 +305,6 @@ describe("autoBudget", () => {
     ).toBe(4500);
   });
 
-  it("ignores a stale recurring stream for a fixed plan", () => {
-    const stale = ledger({
-      transactions: monthly("rent", HALF_YEAR, [150000, 150000, 150000, 150000, 150000, 150000]),
-      recurring: [
-        stream({ id: "old", categoryId: "rent", amountCents: -99000, lastDate: "2026-01-01" }),
-      ],
-    });
-    expect(autoBudget(stale, "2026-12").find((l) => l.categoryId === "rent")?.plannedCents).toBe(
-      150000,
-    );
-  });
-
   it("uses the latest recurring amount for fixed, else the median", () => {
     expect(planned("rent")).toBe(155000);
   });
@@ -321,6 +315,9 @@ describe("autoBudget", () => {
         ...["2026-09-09", "2026-10-09", "2026-11-09"].map((date, i) =>
           spend(`gas-${date}`, date, 9100 + i * 100, "rent"),
         ),
+      ],
+      recurring: [
+        stream({ id: "gas", categoryId: "rent", amountCents: -9200, nextDate: "2026-12-09" }),
       ],
     });
     expect(autoBudget(bills, "2026-12").find((l) => l.categoryId === "rent")?.plannedCents).toBe(

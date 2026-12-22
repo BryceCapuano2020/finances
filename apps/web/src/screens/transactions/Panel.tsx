@@ -32,7 +32,7 @@ import {
   categoryUndo,
   editableMerchant,
   type LinesEdit,
-  rowStream,
+  rowEntry,
   type TxPatch,
 } from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
@@ -123,9 +123,9 @@ export const Panel = ({
   const category = categories.find((c) => c.id === tx.categoryId);
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
-  const stream = rowStream(snapshot.recurring, tx);
+  const stream = rowEntry(snapshot, tx);
   const canAddBill =
-    tx.amountCents < 0 && category?.kind === "expense" && (!stream || stream.rejected === true);
+    tx.amountCents < 0 && category?.kind === "expense" && (!stream || stream.state === "dismissed");
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
@@ -446,7 +446,7 @@ export const Panel = ({
             ? [
                 {
                   label: "Recurring",
-                  on: !stream.rejected,
+                  on: stream.state !== "dismissed",
                   set: (on: boolean) => onSetRecurring(stream.id, on).catch(fail),
                 },
               ]

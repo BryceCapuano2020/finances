@@ -324,9 +324,9 @@
     "projected": {
       "headline": {
         "incomeCents": 960000,
-        "spentCents": 368200,
-        "savedCents": 591800,
-        "ratePercent": 62
+        "spentCents": 398200,
+        "savedCents": 561800,
+        "ratePercent": 59
       },
       "expectedIncomeCents": 640000,
       "nodes": [
@@ -381,6 +381,16 @@
           "changeCents": 17400
         },
         {
+          "id": "group:Transport",
+          "valueCents": 46100,
+          "projectedCents": 46600,
+          "landedCents": 46100,
+          "usualCents": 900,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 43600
+        },
+        {
           "id": "group:Lifestyle",
           "valueCents": 26200,
           "projectedCents": 17700,
@@ -389,16 +399,6 @@
           "avgCents": 25900,
           "compareCents": 25900,
           "changeCents": 300
-        },
-        {
-          "id": "group:Transport",
-          "valueCents": 16100,
-          "projectedCents": 16600,
-          "landedCents": 16100,
-          "usualCents": 900,
-          "avgCents": 2500,
-          "compareCents": 2500,
-          "changeCents": 13600
         },
         {
           "id": "group:Health",
@@ -432,9 +432,9 @@
         },
         {
           "id": "saved",
-          "valueCents": 591800,
+          "valueCents": 561800,
           "projectedCents": 0,
-          "landedCents": 591800,
+          "landedCents": 561800,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -501,24 +501,14 @@
           "changeCents": 200
         },
         {
-          "id": "cat:shopping",
-          "valueCents": 26200,
-          "projectedCents": 17700,
-          "landedCents": 26200,
-          "usualCents": 8200,
-          "avgCents": 25900,
-          "compareCents": 25900,
-          "changeCents": 300
-        },
-        {
           "id": "cat:insurance",
-          "valueCents": 15000,
-          "projectedCents": 15000,
-          "landedCents": 15000,
+          "valueCents": 45000,
+          "projectedCents": 45000,
+          "landedCents": 45000,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
-          "changeCents": 15000
+          "changeCents": 45000
         },
         {
           "id": "cat:transit",
@@ -529,6 +519,16 @@
           "avgCents": 2500,
           "compareCents": 2500,
           "changeCents": -1400
+        },
+        {
+          "id": "cat:shopping",
+          "valueCents": 26200,
+          "projectedCents": 17700,
+          "landedCents": 26200,
+          "usualCents": 8200,
+          "avgCents": 25900,
+          "compareCents": 25900,
+          "changeCents": 300
         },
         {
           "id": "cat:gym",
@@ -562,9 +562,9 @@
         },
         {
           "id": "sum:spent",
-          "valueCents": 368200,
-          "projectedCents": 90900,
-          "landedCents": 368200,
+          "valueCents": 398200,
+          "projectedCents": 120900,
+          "landedCents": 398200,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -598,15 +598,15 @@
         },
         {
           "source": "hub",
-          "target": "group:Lifestyle",
-          "shownCents": 26200,
-          "sharePercent": 3
+          "target": "group:Transport",
+          "shownCents": 46100,
+          "sharePercent": 5
         },
         {
           "source": "hub",
-          "target": "group:Transport",
-          "shownCents": 16100,
-          "sharePercent": 2
+          "target": "group:Lifestyle",
+          "shownCents": 26200,
+          "sharePercent": 3
         },
         {
           "source": "hub",
@@ -629,8 +629,8 @@
         {
           "source": "hub",
           "target": "saved",
-          "shownCents": 591800,
-          "sharePercent": 62
+          "shownCents": 561800,
+          "sharePercent": 59
         },
         {
           "source": "group:Housing",
@@ -669,22 +669,22 @@
           "sharePercent": 1
         },
         {
-          "source": "group:Lifestyle",
-          "target": "cat:shopping",
-          "shownCents": 26200,
-          "sharePercent": 3
-        },
-        {
           "source": "group:Transport",
           "target": "cat:insurance",
-          "shownCents": 15000,
-          "sharePercent": 2
+          "shownCents": 45000,
+          "sharePercent": 5
         },
         {
           "source": "group:Transport",
           "target": "cat:transit",
           "shownCents": 1100,
           "sharePercent": 0
+        },
+        {
+          "source": "group:Lifestyle",
+          "target": "cat:shopping",
+          "shownCents": 26200,
+          "sharePercent": 3
         },
         {
           "source": "group:Health",

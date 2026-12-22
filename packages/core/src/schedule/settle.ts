@@ -9,7 +9,7 @@ import type { Due, ScheduleEntry } from "./types.ts";
 
 const MARGIN_DAYS = 40;
 
-const counts = (entry: ScheduleEntry): boolean =>
+export const isCounted = (entry: ScheduleEntry): boolean =>
   entry.state === "confirmed" || (entry.state === "suggested" && entry.strength === "strong");
 
 const keyOf = (entryId: string, dueOn: IsoDate) => `${entryId}|${dueOn}`;
@@ -78,19 +78,23 @@ const dueOf = (
   };
 };
 
-const stillOwed = (dues: Due[]): Due[] => {
+const stillOwed = (dues: Due[], keepCleared: boolean): Due[] => {
   const paidThrough = dues.findLast((d) => d.status === "paid")?.dueOn ?? "";
-  return dues.filter((d) => d.status !== "late" || d.dueOn > paidThrough);
+  return dues.flatMap((d) => {
+    const short = d.status === "part-paid" && d.kind !== "paycheck";
+    if ((d.status !== "late" && !short) || d.dueOn > paidThrough) return [d];
+    return keepCleared || short ? [{ ...d, cleared: true as const }] : [];
+  });
 };
 
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
-  const counted = entries.filter(counts);
+  const counted = entries.filter(isCounted);
   const rows = transactions
     .filter((t) => !t.pending && t.amountCents !== 0 && t.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   // The whole history settles together, so the range asked for never changes an answer.
   const settled = assign(counted, rows, today, dueCalendar(rows, today));
-  return (from: IsoDate, to: IsoDate): Due[] => {
+  return (from: IsoDate, to: IsoDate, keepCleared = false): Due[] => {
     const first = rows[0]?.date ?? from;
     const start = addDays(first < from ? first : from, -MARGIN_DAYS);
     const end = addDays(today > to ? today : to, MARGIN_DAYS);
@@ -102,6 +106,7 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
             const payments = [...(slot?.payments ?? [])];
             return dueOf(entry, dueOn, payments, today, slot?.paidOn ?? []);
           }),
+          keepCleared,
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
           // Before the anchor only what was paid is history; nothing was owed.

@@ -12,6 +12,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var transactions: [Transaction]
     public var budget: [BudgetLine]
     public var recurring: [RecurringStream]
+    public var schedule: [ScheduleEntry]?
     public var rules: [Rule]
     public var holdings: [Holding]
     public var transferPairs: [TransferPair]?

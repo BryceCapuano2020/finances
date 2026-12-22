@@ -1,3 +1,5 @@
+import { liveEntries } from "../budget/dues.ts";
+import { monthOf } from "../dates.ts";
 import type { Account, Detector, Insight, Snapshot } from "../domain.ts";
 import { formatDollars } from "../money.ts";
 
@@ -25,7 +27,11 @@ interface Candidate {
 
 const candidates = (snapshot: Snapshot): Candidate[] => [
   ...snapshot.transactions.map((t) => ({ ...t, keyPart: `tx:${t.id}` })),
-  ...snapshot.recurring.map((s) => ({ ...s, keyPart: `stream:${s.id}` })),
+  ...liveEntries(snapshot, monthOf(snapshot.asOf)).map((e) => ({
+    ...e,
+    merchant: e.name,
+    keyPart: `stream:${e.id}`,
+  })),
 ];
 
 export const misfiledPayments: Detector = (snapshot) => {

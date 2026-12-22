@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { entry, monthly } from "../testkit/schedule.ts";
 import { paydayMonths } from "./budget-paydays.ts";
-import { category, emptySnapshot, tx, withSnapshot } from "./testkit.ts";
+import { emptySnapshot, withSnapshot } from "./testkit.ts";
 
-const pay = (date: string, id: string, merchant = "Acme Payroll") =>
-  tx({ id, date, amountCents: 250000, merchant, categoryId: "pay" });
-
-const payChecks = (dates: string[]) => dates.map((date, i) => pay(date, `p${i}`));
-
-const snapshotWith = (dates: string[]) =>
-  withSnapshot({
-    categories: [category({ id: "pay", kind: "income" })],
-    transactions: payChecks(dates),
+const everyTwoWeeks = (anchor: string) =>
+  entry({
+    name: "Acme Payroll",
+    amountCents: 250000,
+    anchor,
+    categoryId: "pay",
+    cadence: { every: "week", interval: 2 },
   });
+
+const snapshotWith = (anchor: string) => withSnapshot({ schedule: [everyTwoWeeks(anchor)] });
 
 describe("paydayMonths", () => {
   it("returns nothing for an empty snapshot", () => {
@@ -19,8 +20,7 @@ describe("paydayMonths", () => {
   });
 
   it("flags the current month when it has three paydays", () => {
-    const snapshot = snapshotWith(["2026-11-03", "2026-11-17", "2026-12-01", "2026-12-15"]);
-    const [insight] = paydayMonths(snapshot);
+    const [insight] = paydayMonths(snapshotWith("2026-12-01"));
     expect(insight?.key).toBe("budget_drift:paydays:2026-12");
     expect(insight?.severity).toBe("info");
     expect(insight?.label).toBe("Paydays in December 2026");
@@ -34,31 +34,16 @@ describe("paydayMonths", () => {
   });
 
   it("looks one month ahead", () => {
-    const snapshot = snapshotWith(["2026-11-07", "2026-11-21", "2026-12-05", "2026-12-19"]);
-    const keys = paydayMonths(snapshot).map((i) => i.key);
+    const keys = paydayMonths(snapshotWith("2026-12-05")).map((i) => i.key);
     expect(keys).toEqual(["budget_drift:paydays:2027-01"]);
   });
 
   it("does not flag months with two paydays", () => {
-    const snapshot = snapshotWith(["2026-10-02", "2026-10-16", "2026-10-30", "2026-11-13"]);
-    snapshot.transactions.push(pay("2026-11-27", "x1"), pay("2026-12-11", "x2"));
-    expect(paydayMonths(snapshot)).toEqual([]);
+    expect(paydayMonths(snapshotWith("2026-12-11"))).toEqual([]);
   });
 
-  it("ignores irregular income", () => {
-    const snapshot = snapshotWith(["2026-10-02", "2026-10-20", "2026-11-13", "2026-12-04"]);
-    expect(paydayMonths(snapshot)).toEqual([]);
-  });
-
-  it("needs at least four paychecks to call it biweekly", () => {
-    const snapshot = snapshotWith(["2026-11-13", "2026-11-27", "2026-12-11"]);
-    snapshot.transactions = snapshot.transactions.slice(0, 3);
-    expect(paydayMonths(snapshot)).toEqual([]);
-  });
-
-  it("ignores payments outside income categories", () => {
-    const snapshot = snapshotWith(["2026-10-30", "2026-11-13", "2026-11-27", "2026-12-11"]);
-    snapshot.categories = [category({ id: "pay", kind: "expense" })];
-    expect(paydayMonths(snapshot)).toEqual([]);
+  it("ignores a paycheck that is not every two weeks", () => {
+    const salaried = { ...everyTwoWeeks("2026-12-01"), cadence: monthly(1) };
+    expect(paydayMonths(withSnapshot({ schedule: [salaried] }))).toEqual([]);
   });
 });

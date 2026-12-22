@@ -33,9 +33,9 @@ export interface EntryStatus {
 const pick = (dues: Due[], today: IsoDate, range?: DateRange): Due | undefined => {
   const late = dues.find((d) => d.status === "late");
   if (late) return late;
-  if (range) return dues.find((d) => d.status !== "paid") ?? dues[0];
+  if (range) return dues.find((d) => d.status !== "paid" && !d.cleared) ?? dues[0];
   const latest = dues.filter((d) => d.dueOn <= today).at(-1);
-  if (latest && latest.status !== "paid") return latest;
+  if (latest && latest.status !== "paid" && !latest.cleared) return latest;
   return dues.find((d) => d.dueOn > today && d.status !== "paid");
 };
 
