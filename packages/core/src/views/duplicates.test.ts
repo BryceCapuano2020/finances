@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { MAX_MERGE_PAIRS } from "../commands/merge-transactions.ts";
+import type { DuplicatePair, Duplicates } from "../sync/duplicates.ts";
+import { duplicatesView, selectedDuplicates, withoutDuplicates } from "./duplicates.ts";
+
+const pair = (id: string, amountCents: number, date = "2030-01-10"): DuplicatePair => ({
+  keepId: `plaid:${id}`,
+  removeId: `monarch:${id}`,
+  amountCents,
+  daysApart: 0,
+  carries: [],
+  keep: { date, merchant: "Juniper" },
+  remove: { date, merchant: "Juniper" },
+});
+
+const found = (pairs: DuplicatePair[], tied: DuplicatePair[] = []): Duplicates => ({
+  groups: [{ accountId: "card", from: "2030-01-01", to: "2030-01-31", pairs, tied }],
+  totalCents: pairs.reduce((sum, p) => sum + p.amountCents, 0),
+});
+
+describe("duplicates view", () => {
+  it("adds up the amounts as each row shows them", () => {
+    const rows = found([pair("a", -140), pair("b", -140)], [pair("t", -900)]);
+    expect(duplicatesView(rows, true)).toMatchObject({ count: 2, totalCents: -200, tiedCount: 1 });
+    expect(duplicatesView(rows, false).totalCents).toBe(-280);
+  });
+
+  it("lists the newest charge first", () => {
+    const view = duplicatesView(found([pair("a", -1), pair("b", -1, "2030-01-20")]), true);
+    expect(view.sure[0]?.pairs.map((p) => p.keepId)).toEqual(["plaid:b", "plaid:a"]);
+  });
+
+  it("selects sure pairs, never tied ones, until toggled", () => {
+    const view = duplicatesView(found([pair("a", -1), pair("b", -1)], [pair("t", -1)]), true);
+    expect(selectedDuplicates(view, new Set()).map((p) => p.removeId)).toEqual([
+      "monarch:a",
+      "monarch:b",
+    ]);
+    expect(
+      selectedDuplicates(view, new Set(["monarch:a", "monarch:t"])).map((p) => p.removeId),
+    ).toEqual(["monarch:b", "monarch:t"]);
+  });
+
+  it("selects no more than one merge can take", () => {
+    const many = Array.from({ length: MAX_MERGE_PAIRS + 5 }, (_, i) => pair(`${i}`, -100));
+    expect(selectedDuplicates(duplicatesView(found(many), true), new Set())).toHaveLength(
+      MAX_MERGE_PAIRS,
+    );
+  });
+
+  it("drops merged pairs and empty accounts", () => {
+    const rows = found([pair("a", -100), pair("b", -200)]);
+    expect(withoutDuplicates(rows, new Set(["monarch:a"])).totalCents).toBe(-200);
+    expect(withoutDuplicates(rows, new Set(["monarch:a", "monarch:b"]))).toEqual({
+      groups: [],
+      totalCents: 0,
+    });
+  });
+});

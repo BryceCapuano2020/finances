@@ -3,6 +3,8 @@ import {
   type Snapshot as CoreSnapshot,
   type Transaction as CoreTransaction,
   cleanMerchant,
+  type DuplicatePair,
+  type DuplicateSide,
   venmoRow,
 } from "@finances/core";
 import { sortCategories } from "../screens/categories/model.ts";
@@ -87,3 +89,8 @@ export const displayName = (
   tx: { merchant: Merchant; rawDescription: string; notes?: string; accountId: string },
   accounts: { id: string; institution?: string }[],
 ): string => rowTitle(tx, accounts.find((a) => a.id === tx.accountId)?.institution).title;
+
+export const sideTitle = (side: DuplicateSide): string => cleanMerchant(side.merchant);
+
+export const sidesDiffer = ({ keep, remove }: DuplicatePair): boolean =>
+  keep.date !== remove.date || sideTitle(keep) !== sideTitle(remove);

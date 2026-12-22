@@ -1,0 +1,219 @@
+import type { Duplicates, Transaction } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { makeAccount, makeTransaction } from "../../test/builders.ts";
+import { testD1 } from "../../test/d1.ts";
+import { d1Ledger } from "../db/ledger.ts";
+import { ledgerRoutes } from "./ledger.ts";
+
+const row = (id: string, date: string, over: Partial<Transaction> = {}) =>
+  makeTransaction({ id, date, accountId: "card", categoryId: null, ...over });
+const bank = (id: string, date: string, over: Partial<Transaction> = {}) =>
+  row(`plaid:${id}`, date, over);
+const imported = (id: string, date: string, over: Partial<Transaction> = {}) =>
+  row(`monarch:${id}`, date, over);
+
+const edge = [
+  bank("first", "2030-01-02", { amountCents: -111 }),
+  bank("last", "2030-01-30", { amountCents: -222 }),
+  imported("first", "2030-01-02", { amountCents: -333 }),
+  imported("last", "2030-01-30", { amountCents: -444 }),
+];
+
+const setup = async (rows: Transaction[] = []) => {
+  const db = testD1();
+  const ledger = d1Ledger(db);
+  await ledger.upsertAccounts([makeAccount({ id: "card", externalId: "x", type: "credit" })]);
+  await ledger.upsertTransactions([...edge, ...rows]);
+  const app = ledgerRoutes(() => ledger);
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+  const list = async () => (await send("GET", "/duplicates")).body as Duplicates;
+  const merge = (pairs: [string, string][]) =>
+    send("POST", "/duplicates/merge", {
+      pairs: pairs.map(([keepId, removeId]) => ({ keepId, removeId })),
+    });
+  const ids = async () =>
+    (await db.prepare("SELECT id FROM transactions ORDER BY id").all<{ id: string }>()).results.map(
+      (r) => r.id,
+    );
+  const changes = async () =>
+    (await db.prepare("SELECT COUNT(*) AS n FROM change_batches").first<number>("n")) ?? 0;
+  return { db, ledger, send, list, merge, ids, changes };
+};
+
+const twice = [
+  bank("a", "2030-01-10", { amountCents: -1_234, merchant: "POS 5521" }),
+  imported("a", "2030-01-11", { amountCents: -1_234, merchant: "Juniper Cafe" }),
+  bank("b", "2030-01-20", { amountCents: -2_000, merchant: "Harbor Books" }),
+  imported("b", "2030-01-20", { amountCents: -2_000, merchant: "Harbor Books" }),
+];
+
+const both: [string, string][] = [
+  ["plaid:a", "monarch:a"],
+  ["plaid:b", "monarch:b"],
+];
+
+describe("GET /duplicates", () => {
+  it("lists bank and imported pairs by account with a total, and writes nothing", async () => {
+    const s = await setup(twice);
+    const before = await s.changes();
+    expect(await s.list()).toEqual({
+      totalCents: -3_234,
+      groups: [
+        {
+          accountId: "card",
+          from: "2030-01-02",
+          to: "2030-01-30",
+          tied: [],
+          pairs: [
+            {
+              keepId: "plaid:a",
+              removeId: "monarch:a",
+              amountCents: -1_234,
+              daysApart: 1,
+              carries: [],
+              keep: { date: "2030-01-10", merchant: "POS 5521" },
+              remove: { date: "2030-01-11", merchant: "Juniper Cafe" },
+            },
+            expect.objectContaining({ keepId: "plaid:b", removeId: "monarch:b" }),
+          ],
+        },
+      ],
+    });
+    expect(await s.changes()).toBe(before);
+  });
+
+  it("leaves out days only one source covers and rows over 4 days apart", async () => {
+    const s = await setup([
+      imported("early", "2030-01-01", { amountCents: -500 }),
+      bank("near", "2030-01-02", { amountCents: -500 }),
+      bank("late", "2030-01-30", { amountCents: -600 }),
+      imported("after", "2030-01-31", { amountCents: -600 }),
+      bank("far", "2030-01-10", { amountCents: -700 }),
+      imported("far", "2030-01-15", { amountCents: -700 }),
+    ]);
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+  });
+
+  it("lists tied pairs apart and leaves them out of the total", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -900 }),
+      imported("a", "2030-01-10", { amountCents: -900 }),
+      imported("b", "2030-01-10", { amountCents: -900 }),
+    ]);
+    const found = await s.list();
+    expect(found.groups[0]?.pairs).toEqual([]);
+    expect(found.groups[0]?.tied).toHaveLength(1);
+    expect(found.totalCents).toBe(0);
+  });
+
+  it("says when the bank category stays", async () => {
+    const s = await setup(twice);
+    await s.ledger.setOverride("plaid:a", { categoryId: "c1" });
+    await s.ledger.setOverride("monarch:a", { categoryId: "c2", notes: "lunch" });
+    const [pair] = (await s.list()).groups[0]?.pairs ?? [];
+    expect(pair?.carries).toEqual(["category_kept", "notes"]);
+  });
+});
+
+describe("POST /duplicates/merge", () => {
+  it("merges exactly the pairs given as one change with one Undo", async () => {
+    const s = await setup(twice);
+    const all = await s.ids();
+    const before = await s.changes();
+    const done = await s.merge(both);
+    expect(done.status).toBe(200);
+    expect(await s.changes()).toBe(before + 1);
+    expect(await s.ids()).toEqual(all.filter((id) => id !== "monarch:a" && id !== "monarch:b"));
+    expect((await s.send("POST", `/changes/${done.body.changeId}/undo`)).status).toBe(200);
+    expect(await s.ids()).toEqual(all);
+    expect((await s.list()).groups[0]?.pairs).toHaveLength(2);
+  });
+
+  it("finds nothing on a second run", async () => {
+    const s = await setup(twice);
+    await s.merge(both);
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+  });
+
+  it("never pairs a second imported row with a bank row that already took one", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -900 }),
+      imported("a", "2030-01-10", { amountCents: -900 }),
+      imported("b", "2030-01-12", { amountCents: -900 }),
+    ]);
+    expect((await s.merge([["plaid:a", "monarch:a"]])).status).toBe(200);
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+    expect((await s.merge([["plaid:a", "monarch:b"]])).status).toBe(409);
+  });
+
+  it("keeps the merged row gone after a later sync and import", async () => {
+    const s = await setup(twice);
+    await s.merge(both);
+    await s.ledger.upsertTransactions([...edge, ...twice]);
+    expect(await s.ids()).not.toContain("monarch:a");
+    expect(await s.ids()).not.toContain("monarch:b");
+  });
+
+  it("moves links to the kept rows and nets once", async () => {
+    const s = await setup([
+      ...twice,
+      bank("in", "2030-01-10", { amountCents: 1_234 }),
+      imported("in", "2030-01-10", { amountCents: 1_234 }),
+    ]);
+    await s.db.batch(
+      [
+        ["x", "plaid:a", "plaid:in"],
+        ["y", "monarch:a", "monarch:in"],
+      ].map(([id, out, into]) =>
+        s.db
+          .prepare("INSERT INTO transfer_pairs (id, out_id, in_id, confirmed) VALUES (?, ?, ?, 1)")
+          .bind(id, out, into),
+      ),
+    );
+    const done = await s.merge([
+      ["plaid:a", "monarch:a"],
+      ["plaid:in", "monarch:in"],
+    ]);
+    expect(done.status).toBe(200);
+    const links = await s.db.prepare("SELECT out_id, in_id FROM transfer_pairs").all();
+    expect(links.results).toEqual([{ out_id: "plaid:a", in_id: "plaid:in" }]);
+  });
+
+  it.each([
+    ["a bank row to remove", [["plaid:a", "plaid:b"]]],
+    ["an imported row to keep", [["monarch:a", "monarch:b"]]],
+    [
+      "one row in two pairs",
+      [
+        ["plaid:a", "monarch:a"],
+        ["plaid:b", "monarch:a"],
+      ],
+    ],
+    ["no pairs", []],
+  ] as [string, [string, string][]][])("refuses %s with 400", async (_, pairs) => {
+    const s = await setup(twice);
+    const all = await s.ids();
+    expect((await s.merge(pairs)).status).toBe(400);
+    expect(await s.ids()).toEqual(all);
+  });
+
+  it.each([
+    ["a row that is gone", "DELETE FROM transactions WHERE id = 'monarch:b'"],
+    ["a changed amount", "UPDATE transactions SET amount_cents = -1 WHERE id = 'monarch:b'"],
+    ["a date too far", "UPDATE transactions SET date = '2030-01-28' WHERE id = 'monarch:b'"],
+  ])("answers 409 and writes nothing for %s", async (_, sql) => {
+    const s = await setup(twice);
+    await s.db.prepare(sql).run();
+    const [all, before] = [await s.ids(), await s.changes()];
+    expect((await s.merge(both)).status).toBe(409);
+    expect(await s.ids()).toEqual(all);
+    expect(await s.changes()).toBe(before);
+  });
+});

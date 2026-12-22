@@ -4,10 +4,10 @@ import {
   isBankId,
   type MatchableRow,
   type PairConfidence,
+  pairImported,
   pairRows,
 } from "@finances/core";
-import type { DuplicateRow } from "../../db/ledger-duplicates.ts";
-import type { ToolContext } from "../contract.ts";
+import type { DuplicateRow, LedgerDuplicates } from "../db/ledger-duplicates.ts";
 
 interface Pairing {
   keep: DuplicateRow;
@@ -40,19 +40,18 @@ const keeper = (a: DuplicateRow, b: DuplicateRow, keepAccount?: string) => {
   return isBankId(b.id) && !isBankId(a.id) ? b : a;
 };
 
-export const findPairs = async (ctx: ToolContext, scope: Scope): Promise<Pairs> => {
+export const findPairs = async (ledger: LedgerDuplicates, scope: Scope): Promise<Pairs> => {
   const ids = [scope.account, ...(scope.other ? [scope.other] : [])];
-  const rows = await ctx.ledger.duplicateRows(
+  const rows = await ledger.duplicateRows(
     ids,
     scope.from ? addDays(scope.from, -scope.window) : undefined,
     scope.to ? addDays(scope.to, scope.window) : undefined,
   );
   const side = (r: DuplicateRow) => (scope.other ? r.account_id === scope.account : isBankId(r.id));
-  const found = pairRows(
-    rows.filter(side),
-    rows.filter((r) => !side(r)),
-    scope.window,
-  );
+  const [left, right] = [rows.filter(side), rows.filter((r) => !side(r))];
+  const found = scope.other
+    ? pairRows(left, right, scope.window)
+    : pairImported(left, right, await ledger.mergedRows(ids), scope.window);
   const rowOf = byId(rows);
   const inRange = (r: MatchableRow) =>
     (!scope.from || r.date >= scope.from) && (!scope.to || r.date <= scope.to);
@@ -77,19 +76,6 @@ export const findPairs = async (ctx: ToolContext, scope: Scope): Promise<Pairs> 
     tied_account: found.tied_left.filter(inRange).map(get),
   };
 };
-
-export const carriesOf = (remove: DuplicateRow, keep: DuplicateRow) => [
-  ...(remove.hand_category ? ["category"] : []),
-  ...(remove.renamed ? ["merchant"] : []),
-  ...(remove.redated ? ["date"] : []),
-  ...(remove.excluded ? ["count_as_spending"] : []),
-  ...(remove.split ? ["split"] : []),
-  ...(remove.notes ? ["notes"] : []),
-  ...(remove.tags ? ["tags"] : []),
-  ...(remove.reviewed && !keep.reviewed ? ["reviewed"] : []),
-  ...(remove.payback ? ["payback"] : []),
-  ...(remove.transfer ? ["transfer"] : []),
-];
 
 export const countsOf = (found: Pairs) => ({
   sure: found.pairs.filter((p) => p.confidence === "sure").length,

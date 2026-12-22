@@ -44,6 +44,7 @@ export const hasPages = (room: Room): boolean => room.pages.length > 1;
 
 const CHILDREN: Record<string, string> = {
   "/settings/connections/review": "/settings/connections",
+  "/settings/connections/duplicates": "/settings/connections",
 };
 
 export type ObjectTarget = { kind: "merchant" | "category" | "bill"; id: string };

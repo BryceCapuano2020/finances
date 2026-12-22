@@ -165,6 +165,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
           raw_description: t.rawDescription,
           pending: t.pending,
           hand_category: t.categoryFromUser === true,
+          hand_category_id: t.categoryFromUser ? t.categoryId : null,
           excluded: t.countAsSpending !== undefined,
           renamed: t.sourceMerchant !== undefined,
           redated: false,
@@ -175,6 +176,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
           payback: false,
           transfer: false,
         })),
+    mergedRows: async () => [],
     transactionById: async (id) => all.snapshot.transactions.find((t) => t.id === id) ?? null,
   } satisfies Partial<AgentLedger> as unknown as AgentLedger;
 };
