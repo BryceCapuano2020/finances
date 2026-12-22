@@ -6305,8 +6305,7 @@
                   "type": "boolean"
                 },
                 "never_posted": {
-                  "type": "boolean",
-                  "description": "An imported pending charge the bank never posted. It does not count."
+                  "type": "boolean"
                 },
                 "splits": {
                   "type": "array",

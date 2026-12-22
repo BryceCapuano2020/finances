@@ -73,7 +73,7 @@ export const defineNeverPostedTests = () => {
       });
 
       await row.locator(".tx-main").click();
-      const hidden = page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" });
+      const hidden = page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" });
       await expect(hidden).toHaveAttribute("aria-pressed", "true");
       await expect(
         page.locator(".drawer").getByText("Never posted", { exact: true }),

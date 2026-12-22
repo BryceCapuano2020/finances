@@ -151,6 +151,7 @@ const coverage = <R extends AccountRow>(
   rows: R[],
   merged: MergedImport[],
   ranges: ImportedRange[],
+  neverPosted: ReadonlySet<string>,
 ): Coverage<R>[] => {
   const gone = grouped(merged);
   const stated = grouped(ranges);
@@ -183,7 +184,10 @@ const coverage = <R extends AccountRow>(
         to,
         bank: free.filter((r) => holds(bank, r.date) && imported(r.date)),
         edge: free.filter((r) => !imported(r.date)),
-        imported: list.filter((r) => !isBankId(r.id) && holds(bank, r.date) && imported(r.date)),
+        imported: list.filter(
+          (r) =>
+            !isBankId(r.id) && !neverPosted.has(r.id) && holds(bank, r.date) && imported(r.date),
+        ),
         reaches,
       },
     ];
@@ -243,8 +247,9 @@ export const duplicateMatches = (
   merged: MergedImport[],
   ranges: ImportedRange[],
   window = DUPLICATE_WINDOW_DAYS,
+  neverPosted: ReadonlySet<string> = new Set(),
 ) =>
-  coverage(rows, merged, ranges).map(({ accountId, from, to, ...covered }) => ({
+  coverage(rows, merged, ranges, neverPosted).map(({ accountId, from, to, ...covered }) => ({
     accountId,
     from,
     to,
@@ -255,9 +260,11 @@ export const findDuplicatePairs = (
   rows: DuplicateRow[],
   merged: MergedImport[],
   ranges: ImportedRange[],
+  neverPosted?: ReadonlySet<string>,
 ): Duplicates => {
   const rowOf = new Map(rows.map((r) => [r.id, r]));
-  const groups = duplicateMatches(rows, merged, ranges).flatMap(({ found, ...group }) => {
+  const matches = duplicateMatches(rows, merged, ranges, DUPLICATE_WINDOW_DAYS, neverPosted);
+  const groups = matches.flatMap(({ found, ...group }) => {
     const listed = (sure: boolean) =>
       found.filter((f) => f.sure === sure).map((f) => pairOf(f.pair, rowOf));
     if (!found.length) return [];
@@ -275,9 +282,10 @@ export const staleDuplicate = (
   rows: AccountRow[],
   merged: MergedImport[],
   ranges: ImportedRange[],
+  neverPosted: ReadonlySet<string> = new Set(),
 ): DuplicateRef | undefined => {
   const byId = (list: AccountRow[]) => new Map(list.map((r) => [r.id, r]));
-  const covered = coverage(rows, merged, ranges).map((c) => ({
+  const covered = coverage(rows, merged, ranges, neverPosted).map((c) => ({
     bank: byId(c.bank),
     edge: byId(c.edge),
     imported: byId(c.imported),

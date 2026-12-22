@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Account, Snapshot, Transaction } from "../domain.ts";
+import { type ScheduleEntry, settle, suggest } from "../schedule/index.ts";
 import { countedTransactions } from "./counted.ts";
 import { neverPostedIds, pinUnposted } from "./never-posted.ts";
 
@@ -150,5 +151,45 @@ describe("what the feed and the owner can vouch for", () => {
         .filter((t) => t.categoryId === "gas")
         .reduce((sum, t) => sum - t.amountCents, 0);
     expect(spentIn(gas(pinUnposted(whole)))).toBe(spentIn(whole));
+  });
+});
+
+describe("a never posted charge and the schedule", () => {
+  const entry: ScheduleEntry = {
+    id: "gas",
+    kind: "bill",
+    name: "Gas Station",
+    payees: ["Gas Station"],
+    categoryId: "gas",
+    accountId: "plaid:chk",
+    amountCents: -10_000,
+    amountVaries: false,
+    amountFrom: null,
+    cadence: { every: "month", interval: 1, day: 3 },
+    anchor: "2030-08-03",
+    endsOn: null,
+    state: "confirmed",
+    strength: "strong",
+    dismissedEdits: [],
+  };
+  const holds = ["2030-08-03", "2030-09-03", "2030-10-03", "2030-11-03"].map((date) =>
+    hold({ id: `monarch:${date}`, date }),
+  );
+  const other = { merchant: "Grocer", rawDescription: "GROCER", categoryId: "food" };
+  const bank = [
+    row("plaid:old", 1, { ...other, date: "2030-08-01", amountCents: -100 }),
+    feed(20, -4_300, other),
+  ];
+
+  it("pays no bill", () => {
+    expect([...neverPostedIds(snapshot([...holds, ...bank]))]).toHaveLength(holds.length);
+    const dues = settle([entry], [...holds, ...bank], "2030-11-01", "2030-11-30", "2030-11-25");
+    expect(dues.map((d) => [d.status, d.payments])).toEqual([["late", []]]);
+  });
+
+  it("is not suggested as one", () => {
+    expect(suggest([...holds, ...bank], [], "2030-11-25")).toEqual([]);
+    const posted = holds.map((t) => ({ ...t, pending: false }));
+    expect(suggest([...posted, ...bank], [], "2030-11-25")).toHaveLength(1);
   });
 });

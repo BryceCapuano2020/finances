@@ -51,10 +51,7 @@ const row = s.obj({
   category_confidence: s.opt(s.str()),
   category_from_user: s.opt(s.bool()),
   count_as_spending: s.opt(s.bool()),
-  never_posted: s.describe(
-    s.opt(s.bool()),
-    "An imported pending charge the bank never posted. It does not count.",
-  ),
+  never_posted: s.opt(s.bool()),
   splits: s.opt(
     s.arr(
       s.obj({
@@ -165,7 +162,7 @@ const resolveAll = (
 export const searchTransactions = readTool({
   name: "search_transactions",
   title: "Search transactions",
-  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For a total, use spent_total_cents instead of adding rows. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
+  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For totals use spent_total_cents. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
   input,
   output: s.obj({
     currency: s.str(),

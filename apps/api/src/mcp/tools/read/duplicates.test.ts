@@ -135,3 +135,37 @@ describe("find_duplicates follows the Duplicates screen", () => {
     expect(pairs).toBeGreaterThan(100);
   }, 60_000);
 });
+
+describe("a charge that never posted", () => {
+  const seeded = async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertAccounts([
+      makeAccount({ id: "card", name: "Juniper", externalId: "x", source: "plaid" }),
+    ]);
+    const row = (id: string, n: number, amountCents: number, pending = false) =>
+      makeTransaction({
+        id,
+        accountId: "card",
+        date: day(n),
+        amountCents,
+        pending,
+        categoryId: null,
+      });
+    await f.ledger.upsertTransactions([
+      row("plaid:first", 1, -100),
+      row("monarch:hold", 3, -500, true),
+      row("plaid:other", 9, -500),
+      row("monarch:late", 12, -700),
+    ]);
+    return f;
+  };
+
+  it("is not offered as a duplicate, however wide the window", async () => {
+    const f = await seeded();
+    for (const window_days of [4, 7]) {
+      const outcome = await f.call("find_duplicates", { account: "Juniper", window_days });
+      if (!outcome.ok) throw new Error(outcome.error.message);
+      expect((outcome.value as unknown as { pairs: ToolPair[] }).pairs).toEqual([]);
+    }
+  });
+});
