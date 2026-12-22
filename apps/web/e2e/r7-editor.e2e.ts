@@ -137,7 +137,8 @@ test.describe("editor content", () => {
   }) => {
     await open(page, "t-venmo");
     await expect(drawer(page).locator("h2")).toHaveText("Riley Chen");
-    await expect(drawer(page)).not.toContainText("VENMO PAYMENT");
+    await expect(drawer(page).locator("h2")).not.toContainText("VENMO PAYMENT");
+    await expect(drawer(page).locator(".panel-source")).toContainText("VENMO PAYMENT RILEY CHEN");
     await pick(drawer(page), "Category", "Groceries");
     const offer = drawer(page).getByRole("button", { name: /^Always categorize/ });
     await expect(offer).toHaveText("Always categorize Riley Chen as Groceries");
