@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { household } from "../../../../test/household.ts";
+import { household, months, tx } from "../../../../test/household.ts";
 
 const TODAY = "2026-09-10";
 
@@ -17,9 +17,14 @@ it("reports the net worth a past range ended on, not one shifted to today", asyn
 });
 
 it("does not put today's balance in a past range for a limited connection", async () => {
-  const { ask } = await household(TODAY, { accounts: [{ id: "a1", balanceCents: 5_000_000 }] }, [
-    "a1",
-  ]);
+  const { ask } = await household(
+    TODAY,
+    {
+      accounts: [{ id: "a1", balanceCents: 5_000_000 }],
+      transactions: months("2025-01", 3).map((m) => tx(`${m}-05`, -1_000, "dining")),
+    },
+    ["a1"],
+  );
   const found = await ask("get_net_worth", { from: "2025-01-01", to: "2025-12-31" });
   expect([found.series, found.series_bands]).toEqual([[], []]);
 });
