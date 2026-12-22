@@ -64,7 +64,7 @@ export const shapes = (dates: IsoDate[]): { cadence: Cadence; anchor: IsoDate }[
     })),
   );
   const seen = new Set(dates.map((d) => Number(d.slice(8))));
-  const days = MONTH_DAY_CHOICES.filter((d) => d === "last" || d === 1 || seen.has(d));
+  const days = MONTH_DAY_CHOICES.filter((d) => d === "last" || d === 1 || d === 15 || seen.has(d));
   const halfMonthly = days.flatMap((a, i) =>
     days.slice(i + 1).map((b) => ({
       cadence: { every: "half-month", days: [a, b] } as Cadence,

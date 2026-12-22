@@ -62,12 +62,16 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 
 ## Settling payments
 - Candidates have the entry's sign and match one of its payees, or its category when it is the only entry in that category. A renamed payee is recognized from the amount, the dates and the kind, whether or not the entry has an account or a category. Payees compare without case, punctuation, processor prefixes, store numbers or legal endings. A renamed merchant matches by its original name.
-- A payment goes to the nearest unpaid due date from 20 days before to 20 days after, for monthly or longer cadences, and half a cycle for shorter ones. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
+- A paycheck goes to the nearest unpaid pay date, up to 20 days after it for monthly or longer cadences and half a cycle for shorter ones. How early it may come is under the paycheck rules below.
+- A bill or subscription payment within 7 days of a due date, early or late and the seventh day included, goes to that date. So Nov 26 pays a Dec 3 bill, and Nov 25 pays an unpaid November. For cadences under two weeks the reach is half the cycle, rounded down, and that last day is included too. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
+- Otherwise it pays the oldest unpaid past date that is less than one full cycle before it, so a payment 17 days late still pays its own month. Payments take these dates in the order they were made.
+- A past date counts as unpaid only if it was owed: it is on or after `anchor`, or the entry had a payment before it. So a first payment made early does not pay a month nobody was tracking.
+- With no such date, a payment goes to the nearest unpaid due date within 20 days, or half a cycle for shorter cadences.
 - Two entries that share a payee split the payments by amount first, then by date.
 - Parts add up. Two halves pay a bill, and one half is `part-paid`. A roommate's payback does not make a paid bill unpaid: settling uses the full charge, and spending uses the net.
 - `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it.
 - For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. This does not apply to a payee that also charges for other things, meaning one with a payment in the last 3 cycles that settled no due date. There, a $60 order never pays a $15 membership. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
-- A payment exactly halfway between two due dates pays the earlier unpaid one.
+- A paycheck exactly halfway between two pay dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
 - A paycheck expects the regular amount. Before its date has passed, only a payment from the entry's own payee within 25 percent of it settles the date early. A payment on the date, or within 3 days of a date that has passed, settles it from half the expected pay up, so a raise or a short check never stays late and a small reimbursement settles nothing. A new amount is offered as an edit. A bonus never moves the next payday. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
@@ -84,7 +88,9 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 ## Suggestions
 Precision first. A person should agree with at least 9 of 10 suggestions.
 
-- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most) and the joined dates around the change still make one rhythm. A new category at the change is allowed only when the account stays and the amount stays within 10 percent. Text that overlaps for any pair of names, or changes category without carrying on, belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
+- Cadence and amount are read as of a payer's last payment, so they never change while nothing new arrives. Today only drops a payer that went quiet and turns strong to weak.
+- A payment a cadence cannot explain counts against it more than a date with no payment. The 15th is always tried as a twice-a-month day.
+- From the last 13 months of counted transactions, counted back from the newest one. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most) and the joined dates around the change still make one rhythm. A new category at the change is allowed only when the account stays and the amount stays within 10 percent. Text that overlaps for any pair of names, or changes category without carrying on, belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.

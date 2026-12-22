@@ -53,10 +53,13 @@ export const suggestions = (
   today: IsoDate,
   categories: Category[] = [],
 ): Found[] => {
-  const start = historyStart(today);
-  const rows = transactions
-    .filter((t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0)
-    .filter((t) => t.date >= start && t.date <= today)
+  const booked = transactions.filter(
+    (t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0 && t.date <= today,
+  );
+  const newest = booked.reduce((last, t) => (t.date > last ? t.date : last), "");
+  const start = historyStart(newest || today);
+  const rows = booked
+    .filter((t) => t.date >= start)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const owned = entries.filter((e) => e.state !== "suggested" || isCarried(e));
   const billCategories = new Set(

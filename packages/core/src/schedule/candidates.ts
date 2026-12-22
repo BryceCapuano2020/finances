@@ -1,12 +1,13 @@
 import { dayNumber } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { windowDays } from "./cadence.ts";
+import { graceDays, lateDays, windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
 import type { DueCalendar, DueDay } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
 import { chargesForOtherThings } from "./other-charges.ts";
 import { knownPayees, namesOf, normalizePayee } from "./payee.ts";
+import { type Turn, turnsFor } from "./turns.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 const NEVER_ENDS = "9999-12-31";
@@ -31,6 +32,7 @@ export interface Candidate {
   rank: number;
   distance: number;
   paidAfter: boolean;
+  turn: Turn;
 }
 
 const totalOf = (parts: Transaction[]): Cents => parts.reduce((sum, t) => sum + t.amountCents, 0);
@@ -143,6 +145,8 @@ const termsOf = (
       const charges = () => rowsNamed(knownPayees(entry.payees)).filter((t) => t.amountCents < 0);
       const terms = {
         after,
+        grace: graceDays(entry.cadence),
+        late: entry.amountCents < 0 ? lateDays(entry.cadence) : 0,
         early: entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after,
         mixed: entry.amountCents < 0 && chargesForOtherThings(entry, charges(), today, calendar),
         sharedUntil: rivalsUntil(entry),
@@ -162,6 +166,7 @@ export const candidates = (
   const entriesFor = matcher(named, soleInCategory(entries));
   const terms = termsOf(entries, rows, today, calendar);
   const all: Candidate[] = [];
+  const firstPaid = new Map<ScheduleEntry, IsoDate>();
   for (const payment of paymentsOf(named, rows)) {
     const { found, byCategory } = entriesFor(payment);
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
@@ -169,19 +174,24 @@ export const candidates = (
     const paidDay = dayNumber(payment.date);
     const todayDay = dayNumber(today);
     for (const entry of found) {
-      const { after, early, mixed, sharedUntil } = terms.get(entry) as NonNullable<
-        ReturnType<typeof terms.get>
-      >;
+      const term = terms.get(entry) as NonNullable<ReturnType<typeof terms.get>>;
+      const { after, early, late, mixed, sharedUntil } = term;
       const shared = sharedUntil >= payment.date;
       const offAmount = !entry.amountVaries && !isRegular(entry, payment);
       const rank = off(entry) === closest ? 0 : 1;
-      for (const due of calendar(entry, paidDay - after, paidDay + early)) {
+      for (const due of calendar(entry, paidDay - Math.max(after, late), paidDay + early)) {
         const distance = Math.abs(paidDay - due.day);
         const arrived = paidDay >= due.day || todayDay > due.day;
         const earlier = !byCategory && atAnEarlierAmount(entry, due.dueOn, payment.date);
         if (!earlier && !fits(entry, payment, distance, { shared, mixed, arrived })) continue;
         const paidAfter = paidDay > due.day;
-        all.push({ entry, due, payment, byCategory, offAmount, shared, rank, distance, paidAfter });
+        const paidSince = firstPaid.get(entry) ?? payment.date;
+        if (paidSince === payment.date) firstPaid.set(entry, payment.date);
+        const owed = due.dueOn >= entry.anchor || paidSince <= due.dueOn;
+        const candidate = { entry, due, payment, byCategory, offAmount, shared, rank, distance };
+        for (const turn of turnsFor(term, paidDay - due.day, owed)) {
+          all.push({ ...candidate, paidAfter, turn });
+        }
       }
     }
   }

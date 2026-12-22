@@ -1,4 +1,5 @@
 import type { Candidate } from "./candidates.ts";
+import { TURNS } from "./turns.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 const DISTANCES = 1024;
@@ -18,7 +19,9 @@ export const byPreference = (all: Candidate[], entries: ScheduleEntry[]): Candid
   const equals = new Map<number, Candidate[]>();
   for (const c of all) {
     const fit = (Number(c.byCategory) * 2 + Number(c.offAmount)) * 2 + c.rank;
-    const dates = ((fit * DISTANCES + c.distance) * DAYS + c.due.day) * 2 + Number(c.paidAfter);
+    const away = c.turn === "in-order" ? 0 : c.distance;
+    const turn = fit * TURNS.length + TURNS.indexOf(c.turn);
+    const dates = ((turn * DISTANCES + away) * DAYS + c.due.day) * 2 + Number(c.paidAfter);
     const key = dates * ENTRIES + (order.get(c.entry.id) ?? 0);
     const found = equals.get(key);
     if (found) found.push(c);

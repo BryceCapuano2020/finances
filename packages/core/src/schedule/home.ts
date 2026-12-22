@@ -19,14 +19,17 @@ const isCopy = (a: Transaction, b: Transaction, carriers: Set<string>): boolean 
 
 export const withoutCopies = (rows: Transaction[], closest = 0): Transaction[] => {
   const carriers = carriersAmong(rows);
-  return rows.filter(
-    (t, i) =>
-      !rows.slice(i + 1).some((o) => {
-        const apart = daysBetween(t.date, o.date);
-        const near = apart >= closest && apart <= COPY_DAYS;
-        return near && o.amountCents === t.amountCents && isCopy(t, o, carriers);
-      }),
-  );
+  const copiedAfter = (t: Transaction, from: number): boolean => {
+    for (let i = from; i < rows.length; i++) {
+      const o = rows[i] as Transaction;
+      const apart = daysBetween(t.date, o.date);
+      if (apart > COPY_DAYS) return false;
+      if (apart >= closest && o.amountCents === t.amountCents && isCopy(t, o, carriers))
+        return true;
+    }
+    return false;
+  };
+  return rows.filter((t, i) => !copiedAfter(t, i + 1));
 };
 
 const nameOfHome = (all: Transaction[]): Transaction => {
@@ -94,15 +97,26 @@ const isBesideTheRent = (own: Transaction[], all: Transaction[][]): boolean => {
 
 const SAME_DAY_SPREAD = 5;
 
-const besideItsRent = (t: Transaction, rent: Transaction[]): boolean =>
-  rent.some((r) => {
-    const apart = Math.abs(Number(t.date.slice(8)) - Number(r.date.slice(8)));
-    return (
-      payerOf(r) === payerOf(t) &&
-      within(t.amountCents, r.amountCents, STEADY_PERCENT) &&
-      Math.min(apart, 31 - apart) <= SAME_DAY_SPREAD
-    );
-  });
+const besideItsRent = (rent: Transaction[]) => {
+  const paidTo = new Map<string, { day: number; cents: number }[]>();
+  for (const r of rent) {
+    const seen = paidTo.get(payerOf(r)) ?? [];
+    paidTo.set(payerOf(r), seen);
+    const day = Number(r.date.slice(8));
+    if (!seen.some((s) => s.day === day && s.cents === r.amountCents))
+      seen.push({ day, cents: r.amountCents });
+  }
+  return (t: Transaction): boolean => {
+    const day = Number(t.date.slice(8));
+    return (paidTo.get(payerOf(t)) ?? []).some((r) => {
+      const apart = Math.abs(day - r.day);
+      return (
+        within(t.amountCents, r.cents, STEADY_PERCENT) &&
+        Math.min(apart, 31 - apart) <= SAME_DAY_SPREAD
+      );
+    });
+  };
+};
 
 export const homeSeries = (
   rows: Transaction[],
@@ -111,7 +125,8 @@ export const homeSeries = (
   const home = (t: Transaction) =>
     t.amountCents < 0 && ONE_AT_A_TIME.test(categories.get(t.categoryId ?? "")?.name ?? "");
   const rent = rows.filter(home);
-  const paysRent = (t: Transaction) => home(t) || (t.amountCents < 0 && besideItsRent(t, rent));
+  const beside = besideItsRent(rent);
+  const paysRent = (t: Transaction) => home(t) || (t.amountCents < 0 && beside(t));
   const amounts = oneAmountEach(rows.filter(paysRent)).map((own) => withoutCopies(own));
   const homes = amounts
     .filter((own) => !isBesideTheRent(own, amounts))

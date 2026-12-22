@@ -8,7 +8,8 @@ import type { Cadence, MonthDay } from "./types.ts";
 
 const RECENT_DATES = 8;
 const MONTH_GAP = [25, 36] as const;
-const STRAY_COST = 10;
+const MISSED_COST = 10;
+const UNEXPLAINED_COST = 15;
 const GRACE_DAYS = 3;
 const LATE_IN_MONTH = 27;
 const EXACT_WEEKDAY_WEIGHT = 0.2;
@@ -103,7 +104,7 @@ export const rhythmOf = (dates: IsoDate[], income: boolean): Rhythm | null => {
     const extras = count - matched;
     if (matched < least || extras > strays || missed > (isLong(cadence) ? 0 : strays + 1)) continue;
     if (cadence.every === "half-month" && !income && (extras || missed)) continue;
-    const cost = off + (extras + missed) * STRAY_COST;
+    const cost = off + extras * UNEXPLAINED_COST + missed * MISSED_COST;
     const next = dueAfter(cadence, anchor, last);
     const tie = best && cost === best.cost && (income ? next > best.next : next < best.next);
     const fitted = { cadence, next, matched, dates: count, cost };
@@ -113,7 +114,7 @@ export const rhythmOf = (dates: IsoDate[], income: boolean): Rhythm | null => {
   if (!best) return null;
   const late = recent.filter((d) => Number(d.slice(8)) >= LATE_IN_MONTH).length * 2 >= count;
   const straddles = !income && late && onFirst(best.cadence) && monthEndFit;
-  const close = straddles && straddles.cost <= best.cost + STRAY_COST / 2;
+  const close = straddles && straddles.cost <= best.cost + MISSED_COST / 2;
   const { cost: _, ...rhythm } = close && straddles ? straddles : best;
   return rhythm;
 };

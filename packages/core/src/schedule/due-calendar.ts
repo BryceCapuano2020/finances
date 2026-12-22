@@ -8,7 +8,8 @@ export interface DueDay {
   day: number;
 }
 
-const PAD_DAYS = 40;
+const DAYS_BACK = 400;
+const DAYS_AHEAD = 40;
 
 const firstFrom = (dues: DueDay[], day: number): number => {
   let low = 0;
@@ -22,8 +23,8 @@ const firstFrom = (dues: DueDay[], day: number): number => {
 };
 
 export const dueCalendar = (rows: Transaction[], today: IsoDate) => {
-  const start = addDays(rows[0]?.date ?? today, -PAD_DAYS);
-  const end = addDays(today, PAD_DAYS);
+  const start = addDays(rows[0]?.date ?? today, -DAYS_BACK);
+  const end = addDays(today, DAYS_AHEAD);
   const known = new Map<ScheduleEntry, DueDay[]>();
   const allFor = (entry: ScheduleEntry): DueDay[] => {
     let dues = known.get(entry);
