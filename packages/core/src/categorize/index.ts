@@ -11,7 +11,6 @@ export { DEFAULT_CATEGORY_NAMES } from "./plaid-categories.ts";
 export { amountBetween, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
 export { categoryRuleId } from "./source.ts";
 
-/** A renamed category keeps its default, so its first name wins over another's current name. */
 const categoryIdByName = (categories: Category[], name: string): string | undefined => {
   const wanted = name.toLowerCase();
   const found =
