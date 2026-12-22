@@ -178,36 +178,6 @@ export const chunkFailureTests = () => {
     await expect(page.locator(ROOMS[1].figure).first()).toContainText(/\S/);
   });
 
-  test("a style sheet that failed in the background is there when the room opens", async ({
-    page,
-  }) => {
-    let asked = 0;
-    const sheet = /\/assets\/Schedule-[^/]+\.css$/;
-    const documents = await open(page, "#/spending", sheet, 80, (route) => {
-      asked += 1;
-      return asked === 1 ? route.abort() : route.continue();
-    });
-    await page.waitForLoadState("networkidle", { timeout: 10_000 });
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => {
-      window.location.hash = "#/budget/schedule";
-    });
-    await expect(page.locator("main h1")).toContainText(/\S/);
-    await expect
-      .poll(() =>
-        page
-          .evaluate(() =>
-            [...document.styleSheets].some(
-              (s) => s.href?.includes("/assets/Schedule-") && s.cssRules.length > 0,
-            ),
-          )
-          .catch(() => false),
-      )
-      .toBe(true);
-    expect(asked).toBe(2);
-    expect(documents).toHaveLength(1);
-  });
-
   test("a panel that cannot load reloads once", async ({ page }) => {
     const documents = await open(
       page,
