@@ -3,6 +3,10 @@ import type { MatchableRow } from "@finances/core";
 export interface DuplicateRow extends MatchableRow {
   account_id: string;
   hand_category: boolean;
+  excluded: boolean;
+  renamed: boolean;
+  redated: boolean;
+  split: boolean;
   notes: boolean;
   tags: boolean;
   reviewed: boolean;
@@ -24,6 +28,10 @@ interface Stored {
   raw_description: string;
   pending: number;
   hand_category: number;
+  has_exclude: number;
+  has_merchant: number;
+  has_date: number;
+  has_split: number;
   has_notes: number;
   has_tags: number;
   is_reviewed: number;
@@ -37,6 +45,10 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
       .prepare(
         `SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description, t.pending,
            COALESCE(o.category_override, 0) AS hand_category,
+           o.count_as_spending IS NOT NULL AS has_exclude,
+           o.merchant IS NOT NULL AS has_merchant,
+           o.date IS NOT NULL AS has_date,
+           EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id) AS has_split,
            COALESCE(o.notes, t.notes) <> '' AS has_notes,
            EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id) AS has_tags,
            COALESCE(o.reviewed, t.reviewed) AS is_reviewed,
@@ -60,6 +72,10 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
       raw_description: r.raw_description,
       pending: r.pending === 1,
       hand_category: r.hand_category === 1,
+      excluded: r.has_exclude === 1,
+      renamed: r.has_merchant === 1,
+      redated: r.has_date === 1,
+      split: r.has_split === 1,
       notes: r.has_notes === 1,
       tags: r.has_tags === 1,
       reviewed: r.is_reviewed === 1,

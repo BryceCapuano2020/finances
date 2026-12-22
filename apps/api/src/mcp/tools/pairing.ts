@@ -80,6 +80,10 @@ export const findPairs = async (ctx: ToolContext, scope: Scope): Promise<Pairs> 
 
 export const carriesOf = (remove: DuplicateRow, keep: DuplicateRow) => [
   ...(remove.hand_category ? ["category"] : []),
+  ...(remove.renamed ? ["merchant"] : []),
+  ...(remove.redated ? ["date"] : []),
+  ...(remove.excluded ? ["count_as_spending"] : []),
+  ...(remove.split ? ["split"] : []),
   ...(remove.notes ? ["notes"] : []),
   ...(remove.tags ? ["tags"] : []),
   ...(remove.reviewed && !keep.reviewed ? ["reviewed"] : []),
