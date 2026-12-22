@@ -1,4 +1,8 @@
 const pending = new Set<() => void>();
+let flushing = false;
+
+/** True while the commits below run because the page is being left. */
+export const isFlushing = (): boolean => flushing;
 
 export const delayedCommit = (commit: () => void) => {
   let done = false;
@@ -19,7 +23,12 @@ export const delayedCommit = (commit: () => void) => {
 };
 
 export const flushDelayedCommits = () => {
-  for (const settle of [...pending]) settle();
+  flushing = true;
+  try {
+    for (const settle of [...pending]) settle();
+  } finally {
+    flushing = false;
+  }
 };
 
 if (typeof window !== "undefined") window.addEventListener("pagehide", flushDelayedCommits);

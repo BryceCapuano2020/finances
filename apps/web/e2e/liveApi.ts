@@ -12,7 +12,7 @@ type Handler = (route: Route) => Promise<void> | void;
 
 const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
 
-const defaults = (path: string): unknown => {
+export const fakeGet = (path: string): unknown => {
   if (path === "/api/snapshot") return demoSnapshot();
   if (path === "/api/transactions") return demoSnapshot().transactions;
   if (path === "/api/sync-status") return demoSyncs();
@@ -24,7 +24,7 @@ const defaults = (path: string): unknown => {
   return {};
 };
 
-export const serve: Handler = (r) => r.fulfill(json(defaults(new URL(r.request().url()).pathname)));
+export const serve: Handler = (r) => r.fulfill(json(fakeGet(new URL(r.request().url()).pathname)));
 
 // A fake clock replaces performance.now, which then drifts from the browser's own timeline by an
 // amount that grows under load. Event timing entries use the browser's timeline, so a run that
