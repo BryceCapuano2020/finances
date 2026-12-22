@@ -1,3 +1,4 @@
+import { oauthStore } from "../../db/oauth-store.ts";
 import type { Env } from "../../env.ts";
 import { rec, str, tryParse } from "./json.ts";
 import type { FetchFn, McpAuth } from "./mcp.ts";
@@ -21,13 +22,6 @@ export interface Tokens {
   expiresAt: number | null;
 }
 
-interface Row {
-  client_json: string;
-  tokens_json: string | null;
-  pkce_verifier: string | null;
-  state: string | null;
-}
-
 const redirectUri = (env: Env) => `${env.APP_ORIGIN}/auth/monarch/callback`;
 
 const base64Url = (bytes: Uint8Array) =>
@@ -43,46 +37,39 @@ export const challengeFor = async (verifier: string) =>
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
   );
 
-export const tokenStore = (db: D1Database) => ({
-  async row(): Promise<Row | null> {
-    return db
-      .prepare(
-        "SELECT client_json, tokens_json, pkce_verifier, state FROM oauth_tokens WHERE provider = ?",
-      )
-      .bind(PROVIDER)
-      .first<Row>();
-  },
-  async client(): Promise<OAuthClient | null> {
-    const row = await this.row();
-    return row ? (tryParse(row.client_json) as OAuthClient) : null;
-  },
-  async tokens(): Promise<Tokens | null> {
-    const row = await this.row();
-    return row?.tokens_json ? (tryParse(row.tokens_json) as Tokens) : null;
-  },
-  async savePending(client: OAuthClient, verifier: string, state: string, now: string) {
-    await db
-      .prepare(
-        `INSERT INTO oauth_tokens (provider, client_json, pkce_verifier, state, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(provider) DO UPDATE SET client_json = excluded.client_json,
-           pkce_verifier = excluded.pkce_verifier, state = excluded.state,
-           updated_at = excluded.updated_at`,
-      )
-      .bind(PROVIDER, JSON.stringify(client), verifier, state, now)
-      .run();
-  },
-  async saveTokens(tokens: Tokens, now: string, clearPending = false) {
-    await db
-      .prepare(
-        `UPDATE oauth_tokens SET tokens_json = ?, updated_at = ?${
-          clearPending ? ", pkce_verifier = NULL, state = NULL" : ""
-        } WHERE provider = ?`,
-      )
-      .bind(JSON.stringify(tokens), now, PROVIDER)
-      .run();
-  },
-});
+export const tokenStore = (db: D1Database) => {
+  const store = oauthStore(db, PROVIDER);
+  return {
+    async row() {
+      return store.read();
+    },
+    async client(): Promise<OAuthClient | null> {
+      return ((await store.read())?.client as OAuthClient | undefined) ?? null;
+    },
+    async tokens(): Promise<Tokens | null> {
+      return ((await store.read())?.tokens as Tokens | null | undefined) ?? null;
+    },
+    async savePending(client: OAuthClient, verifier: string, state: string, now: string) {
+      const current = await store.read();
+      await store.write(
+        { client, tokens: current?.tokens ?? null, pkceVerifier: verifier, state },
+        now,
+      );
+    },
+    async saveTokens(tokens: Tokens, now: string, clearPending = false) {
+      const current = await store.read();
+      if (!current) return;
+      await store.write(
+        {
+          ...current,
+          tokens,
+          ...(clearPending ? { pkceVerifier: null, state: null } : {}),
+        },
+        now,
+      );
+    },
+  };
+};
 
 const failure = async (label: string, res: Response) =>
   new Error(
@@ -246,9 +233,9 @@ export const finishAuth = async (
 ): Promise<void> => {
   const store = tokenStore(db);
   const row = await store.row();
-  if (!row?.state || !row.pkce_verifier || row.state !== state)
+  if (!row?.state || !row.pkceVerifier || row.state !== state)
     throw new Error("Monarch authorization state mismatch");
-  const client = tryParse(row.client_json) as OAuthClient;
+  const client = row.client as OAuthClient;
   const tokens = await tokenRequest(
     fetchFn,
     client,
@@ -256,7 +243,7 @@ export const finishAuth = async (
       grant_type: "authorization_code",
       code,
       redirect_uri: client.redirectUri,
-      code_verifier: row.pkce_verifier,
+      code_verifier: row.pkceVerifier,
       resource: client.resource,
     },
     null,

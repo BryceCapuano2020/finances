@@ -29,7 +29,7 @@ describe("oauth", () => {
     const row = await tokenStore(db).row();
     expect(url.searchParams.get("state")).toBe(row?.state);
     expect(url.searchParams.get("code_challenge")).toBe(
-      await challengeFor(row?.pkce_verifier ?? ""),
+      await challengeFor(row?.pkceVerifier ?? ""),
     );
     const register = fake.seen.find((s) => s.url.endsWith("/register"));
     expect(JSON.parse(register?.body ?? "{}")).toMatchObject({
@@ -75,7 +75,7 @@ describe("oauth", () => {
     const exchange = fake.seen.filter((s) => s.url.endsWith("/token")).at(-1);
     const form = new URLSearchParams(exchange?.body);
     expect(form.get("code")).toBe("code-1");
-    expect(form.get("code_verifier")).toBe(pending?.pkce_verifier);
+    expect(form.get("code_verifier")).toBe(pending?.pkceVerifier);
     expect(form.get("grant_type")).toBe("authorization_code");
     expect(await tokenStore(db).tokens()).toEqual({
       accessToken: "access-2",
@@ -84,7 +84,7 @@ describe("oauth", () => {
     });
     const after = await tokenStore(db).row();
     expect(after?.state).toBeNull();
-    expect(after?.pkce_verifier).toBeNull();
+    expect(after?.pkceVerifier).toBeNull();
   });
 
   it("rejects a wrong state", async () => {
