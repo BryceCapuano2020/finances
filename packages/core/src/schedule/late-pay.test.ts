@@ -41,6 +41,16 @@ describe("pay that arrives well off its date", () => {
     expect(pays(fortnightly, ["2026-11-09"], "2026-11-10")[0]).toEqual(["2026-11-03", "paid", PAY]);
   });
 
+  it("settles the missed payday when it lands exactly halfway", () => {
+    expect(
+      pays(fortnightly, ["2026-11-10"], "2026-11-11").map(([dueOn, status]) => [dueOn, status]),
+    ).toEqual([
+      ["2026-11-03", "paid"],
+      ["2026-11-17", "due"],
+      ["2026-12-01", "due"],
+    ]);
+  });
+
   it("settles a monthly payday 22 days late", () => {
     expect(pays(onThe3rd, ["2026-11-25"], "2026-11-26")[0]).toEqual(["2026-11-03", "paid", PAY]);
   });
