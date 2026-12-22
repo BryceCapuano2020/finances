@@ -1,0 +1,50 @@
+import type { ChangeRecord } from "../changes/types.ts";
+import { type Args, validateArgs } from "../objects/args.ts";
+import type { Command, Op } from "./types.ts";
+
+interface MoveAccountRefs {
+  moves: { from: string; to: string }[];
+  rule_ids: string[];
+  filter_ids: string[];
+}
+
+export const moveAccountRefsArgs: Args = {
+  moves: {
+    kind: "list",
+    of: { kind: "object", fields: { from: { kind: "id" }, to: { kind: "id" } } },
+  },
+  rule_ids: { kind: "list", of: { kind: "id" } },
+  filter_ids: { kind: "list", of: { kind: "id" } },
+};
+
+const rowsOf = ({ rule_ids, filter_ids }: MoveAccountRefs) => [
+  ...rule_ids.map((id) => ({ table: "rules", key: { id }, column: "criteria_json" })),
+  ...filter_ids.map((id) => ({ table: "saved_filters", key: { id }, column: "query_json" })),
+];
+
+const moved = (json: string, to: Map<string, string>) => {
+  const parsed = JSON.parse(json) as { accountIds?: string[] };
+  if (!parsed.accountIds?.some((id) => to.has(id))) return null;
+  const accountIds = [...new Set(parsed.accountIds.map((id) => to.get(id) ?? id))];
+  return JSON.stringify({ ...parsed, accountIds });
+};
+
+// Linking gives an account a new id. Rules and saved filters that name the old one move with it.
+export const moveAccountRefs: Command<MoveAccountRefs> = {
+  name: "move_account_refs",
+  object: "rule",
+  destructive: false,
+  parse: (raw) => validateArgs<MoveAccountRefs>(moveAccountRefsArgs, raw),
+  reads: (input) => rowsOf(input).map(({ table, key }) => ({ table, key })),
+  accounts: (_, { moves }) => moves.flatMap((m) => [m.from, m.to]),
+
+  plan(rows: (ChangeRecord | null)[], input) {
+    const to = new Map(input.moves.map((m) => [m.from, m.to]));
+    const ops = rowsOf(input).flatMap(({ table, key, column }, i): Op[] => {
+      const json = rows[i]?.[column];
+      const next = typeof json === "string" ? moved(json, to) : null;
+      return next === null ? [] : [{ kind: "update", table, key, values: { [column]: next } }];
+    });
+    return { ok: true, plan: { ops } };
+  },
+};
