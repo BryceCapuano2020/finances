@@ -77,6 +77,7 @@ heartbeat_pid=""
 merge_id="${MERGE_HOST:-$(hostname)}-$$-$(date +%s)"
 shadow_branch=""
 shadowed_sha=""
+cloud_only_holdouts=false
 
 copy_tree() {
   cp -cR "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -R "$1" "$2"; }
@@ -486,9 +487,10 @@ check_part() {
   sed 's/^/Passed alone: /' <<<"$specs"
 }
 e2e_part() {
-  local s pids=() rc=0
+  local s pids=() rc=0 only=()
+  ! $cloud_only_holdouts || only=(e2e/holdout)
   for s in 1 2; do
-    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
+    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
     pids+=($!)
   done
   for s in "${pids[@]}"; do wait "$s" || rc=1; done
@@ -629,7 +631,7 @@ part() {
 
 run_stage() {
   set +m
-  $e2e_only || part check check_part &
+  $e2e_only || $cloud_only_holdouts || part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
   $e2e_only || part holdout unit_holdout_part &
   wait
@@ -710,8 +712,6 @@ test_batch() {
   return 1
 }
 
-# Shadow mode copies each batch to a temporary branch so the CI workflow tests it too.
-# Its result is only recorded. Nothing here may change what the lane decides.
 shadow_push() {
   shadow_branch=""
   [ -n "${MERGE_SHADOW:-}" ] && ! $dry || return 0
@@ -736,20 +736,78 @@ shadow_record() {
       echo "base: $base"
       echo "prs: $(for i in "${kept[@]}"; do printf '%s ' "${prs[$i]}"; done | sed 's/ $//')"
       echo "lane: $([ "$1" -eq 0 ] && echo pass || echo fail)"
-      echo "failed: $( (tr '\n' ' ' <"$logbase.failed") 2>/dev/null | sed 's/ $//' | grep . || echo none)"
+      echo "failed: $({ [ "$1" -eq 0 ] || tr '\n' ' ' <"$logbase.failed"; } 2>/dev/null | sed 's/ $//' | grep . || echo none)"
       echo "seconds: $2"
+      echo "decided: $3"
+      echo "cloud: $4"
     } >"$verify_dir/$file"
     git -C "$verify_dir" add "$file" && git -C "$verify_dir" commit -qm "shadow: $shadow_branch" &&
       git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q
   } >/dev/null 2>&1 || true
 }
 
+cloud_mode() {
+  local n
+  [ -n "$shadow_branch" ] || { echo local; return; }
+  [ ! -f "$verify_dir/shadow/off" ] || { echo local; return; }
+  git -C "$work" diff --no-renames --name-only "$base" HEAD | cloud_safe_files || { echo local; return; }
+  n="$(grep -lE '^decided: (cloud|audit)$' "$verify_dir"/shadow/*.txt 2>/dev/null | wc -l)"
+  if audit_due "$((n))"; then echo audit; else echo cloud; fi
+}
+
+cloud_off() {
+  echo "GitHub and the lane disagree: $1. GitHub decides nothing until shadow/off is removed." >&2
+  { echo "$1" >"$verify_dir/shadow/off" && git -C "$verify_dir" add shadow/off && git -C "$verify_dir" commit -qm "cloud merge runs off: $1" &&
+    git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 || echo "Could not push shadow/off." >&2
+}
+
+only_hidden_failed() {
+  case "$(tr '\n' ' ' <"$logbase.failed" 2>/dev/null)" in
+    "holdout ") return 0 ;;
+    "e2e ") failed_files "$logbase.e2e.log" | grep -q . && ! failed_files "$logbase.e2e.log" | grep -qv '^e2e/holdout/' ;;
+    *) return 1 ;;
+  esac
+}
+
+has_holdouts() { local i; for i in "${kept[@]}"; do [ -z "${features[$i]// /}" ] || return 0; done; return 1; }
+
+cloud_stage() {
+  local code=0 flaky
+  cloud_result=""
+  if has_holdouts; then
+    cloud_only_holdouts=true
+    test_batch || code=$?
+    cloud_only_holdouts=false
+    [ "$code" -eq 0 ] || { echo "The hidden checks failed. Running everything here."; return 1; }
+  fi
+  cloud_result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$1")"
+  [ "$cloud_result" = pass ] || { echo "GitHub's run is not a pass ($cloud_result). Running everything here."; return 1; }
+  flaky="$(cloud_flaky_tests "$(git -C "$work" rev-parse HEAD)" push)" || echo "Could not read which tests were flaky on GitHub."
+  [ -z "$flaky" ] || printf 'Flaky, fix these:\n%s\n' "$flaky"
+  echo "GitHub passed check and Playwright on this exact commit."
+}
+
 stage() {
-  local code=0 started
+  local code=0 started=$SECONDS mode result
   shadow_push || true
-  started=$SECONDS
+  mode="$(cloud_mode)"
+  if [ "$mode" = cloud ]; then
+    if cloud_stage $((started + ${CLOUD_BATCH_WAIT:-900})); then
+      shadow_record 0 $((SECONDS - started)) cloud pass || true
+      return 0
+    fi
+  fi
   test_batch || code=$?
-  shadow_record "$code" $((SECONDS - started)) || true
+  result=none
+  [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
+  case "$mode:$code:$result" in cloud:0:red*) echo "DISAGREEMENT: GitHub says $result and the full run here passes. The run here decides." ;; esac
+  shadow_record "$code" $((SECONDS - started)) "$([ "$mode" = audit ] && echo audit || echo local)" "$result" || true
+  if [ "$mode" = audit ]; then
+    case "$code:$result" in
+      0:red*) cloud_off "$shadow_branch passes here and GitHub says $result" ;;
+      [1-9]*:pass) only_hidden_failed || cloud_off "$shadow_branch fails here and passes on GitHub" ;;
+    esac
+  fi
   return "$code"
 }
 

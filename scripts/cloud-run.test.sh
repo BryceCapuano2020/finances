@@ -6,8 +6,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/cloud-run.sh
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
-from_merge hold_for_cloud
-eval "$(sed -n '/^skip()/p' "$here/merge-pr.sh")"
+from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record
+eval "$(sed -n '/^has_holdouts()/p; /^failed_files()/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fails=0
@@ -39,6 +39,14 @@ shards="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "$workflow" | tr -d ' ' | tr ',' 
 expect "the five jobs are the ones ci.yml runs" "$(printf 'check\n%s\n' "$shards")" "$(printf '%s\n' "${cloud_jobs[@]}")"
 expect "ci.yml has no other job" "$(sed -n '/^jobs:/,$p' "$workflow" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | tr '\n' ' ')" "check e2e "
 
+safe() { printf '%s\n' "$@" | cloud_safe_files && echo cloud || echo local; }
+expect "source, tests, migrations and docs may use GitHub" "$(safe packages/core/src/a.ts apps/web/src/b.tsx apps/web/e2e/c.e2e.ts apps/api/migrations/0123_x.sql docs/decisions/d.md)" cloud
+for f in .github/workflows/ci.yml scripts/merge-pr.sh package.json package-lock.json apps/web/package.json .nvmrc biome.json tsconfig.json apps/web/vite.config.ts apps/web/playwright.config.ts apps/web/e2e/playwright.config.ts apps/api/wrangler.jsonc apps/api/test/d1.ts apps/web/bundle-baseline.json docs/lanes/fixer.md packages/core/src/package.json; do
+  expect "$f runs here" "$(safe packages/core/src/a.ts "$f")" local
+done
+expect "an empty change runs here" "$(printf '' | cloud_safe_files && echo cloud || echo local)" local
+expect "the first 20 batches audit every fourth, then every tenth" "$(for n in $(seq 0 39); do ! audit_due "$n" || printf '%s ' "$n"; done)" "3 7 11 15 19 29 39 "
+
 api_jobs="$good" run_id=7
 gh() {
   case "$*" in
@@ -50,6 +58,7 @@ gh() {
 CLOUD_POLL=0.1
 status() { echo "status $2 $3" >>"$tmp/gh"; }
 cloud_failed_tests() { echo "[chromium] a.e2e.ts:1:1 > it works"; }
+cloud_flaky_tests() { :; }
 dry=false failed_prs="" verify_dir="$tmp/held"
 held() { : >"$tmp/gh"; SECONDS=0; hold_for_cloud 12 abc 1 >"$tmp/note" 2>"$tmp/err" && echo held || echo free; }
 expect "a green cloud run frees the PR" "$(held)" free
@@ -78,4 +87,67 @@ eval "$cloud_run_id_real"
 run_id=7 api_jobs="$open"
 expect "a run still open holds the PR for this round" "$(held)" held
 expect "a slow run posts nothing" "$(cat "$tmp/gh")" ""
+
+work="$tmp/work" verify_dir="$tmp/verify" base=main kept=(0) features=("") prs=(12)
+mkdir -p "$verify_dir/shadow"
+git() {
+  case "$*" in
+    *"rev-parse HEAD") echo abc ;;
+    *"--name-only"*) printf '%s\n' "$files" ;;
+  esac
+}
+shadow_push() { shadow_branch="shadow/x-$((batches += 1))"; }
+test_batch() {
+  if $cloud_only_holdouts; then ran="$ran hidden"; return "$hidden_code"; fi
+  ran="$ran full" logbase="$tmp/log"
+  printf '%s' "$lane_failed" >"$logbase.failed"
+  return "$lane_code"
+}
+fresh() { rm -rf "$verify_dir/shadow" && mkdir -p "$verify_dir/shadow"; files=packages/core/src/a.ts features=("") api_jobs="$good" run_id=7 hidden_code=0 lane_code=0 lane_failed="" batches=0; }
+go() { ran=""; SECONDS=0; CLOUD_BATCH_WAIT=1; cloud_only_holdouts=false; stage >"$tmp/out" 2>&1; echo "$? $ran" >"$tmp/result"; cat "$tmp/result"; }
+decided() { sed -n 's/^decided: //p' "$verify_dir/shadow/x-$1.txt"; }
+fresh; go >/dev/null
+expect "a green batch merges without a run here" "$(cat "$tmp/result")" "0 "
+expect "the record says GitHub decided" "$(decided 1)" cloud
+fresh; features=("polish "); go >/dev/null
+expect "hidden checks still run here" "$(cat "$tmp/result")" "0  hidden"
+fresh; features=("polish "); hidden_code=1; go >/dev/null
+expect "failed hidden checks end in the full run" "$(cat "$tmp/result")" "0  hidden full"
+for case in skipped neutral cancelled other_sha missing_job sixth red open; do
+  fresh; api_jobs="${!case}"; go >/dev/null
+  expect "a batch with a GitHub run that is $case runs in full here" "$(cat "$tmp/result")" "0  full"
+done
+fresh; run_id=""; go >/dev/null
+expect "a batch with no GitHub run runs in full here" "$(cat "$tmp/result")" "0  full"
+fresh; api_jobs="$red"; go >/dev/null
+expect "a red GitHub run that passes here is printed" "$(grep -c '^DISAGREEMENT' "$tmp/out")" 1
+fresh; api_jobs="$red" lane_code=1 lane_failed=$'e2e\n'; go >/dev/null
+expect "a planted failure does not merge" "$(cat "$tmp/result")" "1  full"
+fresh; files=$'packages/core/src/a.ts\n.github/workflows/ci.yml'; go >/dev/null
+expect "a batch that edits ci.yml runs in full here" "$(cat "$tmp/result")" "0  full"
+cloud_run_id() { return 1; }
+fresh; go >/dev/null
+expect "a batch whose GitHub run cannot be read runs in full here" "$(cat "$tmp/result")" "0  full"
+eval "$cloud_run_id_real"
+moved() (
+  unset -f git
+  repo="$tmp/moved" && work="$repo" verify_dir="$tmp/none" shadow_branch=x && git init -q -b main "$repo" && cd "$repo" || exit
+  mkdir -p "$(dirname "$1")" apps/web/src && seq 50 >"$1" && git add -A && git -c user.name=t -c user.email=t@t commit -qm one && base="$(git rev-parse HEAD)"
+  git mv "$1" apps/web/src/moved.ts && git -c user.name=t -c user.email=t@t commit -qm two && cloud_mode
+)
+expect "a script moved into the app runs here" "$(moved scripts/a.sh)" local
+expect "a workflow moved into the app runs here" "$(rm -rf "$tmp/moved"; moved .github/workflows/ci.yml)" local
+expect "a source file moved within the app may use GitHub" "$(rm -rf "$tmp/moved"; moved apps/web/src/old.ts)" cloud
+fresh; echo off >"$verify_dir/shadow/off"; go >/dev/null
+expect "GitHub decides nothing while it is switched off" "$(cat "$tmp/result")" "0  full"
+audit() { fresh; for n in 1 2 3; do echo "decided: cloud" >"$verify_dir/shadow/old-$n.txt"; done; }
+switched() { [ -f "$verify_dir/shadow/off" ] && echo off || echo on; }
+audit; go >/dev/null
+expect "the fourth batch also runs in full here" "$(cat "$tmp/result") $(decided 1) $(switched)" "0  full audit on"
+audit; api_jobs="$red"; go >/dev/null
+expect "an audit where only GitHub fails switches it off" "$(switched)" off
+audit; lane_code=1 lane_failed=$'check\n'; go >/dev/null
+expect "an audit where only the lane fails switches it off" "$(cat "$tmp/result") $(switched)" "1  full off"
+audit; lane_code=1 lane_failed=$'holdout\n'; go >/dev/null
+expect "a hidden check GitHub never runs is no disagreement" "$(switched)" on
 exit "$fails"

@@ -63,3 +63,27 @@ cloud_logs() {
 }
 
 cloud_failed_tests() { cloud_logs "$1" "$2" '.conclusion == "failure"' | perl -ne 's/\e\[[0-9;]*m//g; print "$1\n" if /^ +\d+\) (\[.*\S)/ || /^ FAIL +(.+)/' | sort -u | head -n 3; }
+
+cloud_flaky_tests() {
+  cloud_logs "$1" "$2" '.name | startswith("e2e")' |
+    perl -ne 's/\e\[[0-9;]*m//g; if (/^ +\d+ flaky/) { $on = 1; next } $on = 0 if /^ +\d+ /; print if $on && /›/'
+}
+
+cloud_safe_files() {
+  local file some=false
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    some=true
+    ! is_gate_file "$file" || return 1
+    case "$file" in
+      */package.json | */package-lock.json) return 1 ;;
+      packages/*/src/* | apps/*/src/* | apps/web/e2e/* | apps/api/migrations/* | docs/*) ;;
+      *) return 1 ;;
+    esac
+  done
+  $some
+}
+
+audit_due() {
+  if [ "$1" -lt 20 ]; then [ $(($1 % 4)) -eq 3 ]; else [ $(($1 % 10)) -eq 9 ]; fi
+}
