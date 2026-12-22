@@ -17,11 +17,9 @@ it("reports the net worth a past range ended on, not one shifted to today", asyn
 });
 
 it("does not put today's balance in a past range for a limited connection", async () => {
-  const { ask } = await household(
-    TODAY,
-    { accounts: [{ id: "a1", balanceCents: 5_000_000 }] },
-    ["a1"],
-  );
+  const { ask } = await household(TODAY, { accounts: [{ id: "a1", balanceCents: 5_000_000 }] }, [
+    "a1",
+  ]);
   const found = await ask("get_net_worth", { from: "2025-01-01", to: "2025-12-31" });
   expect([found.series, found.series_bands]).toEqual([[], []]);
 });

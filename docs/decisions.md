@@ -348,6 +348,10 @@ Match Monarch for now.
 
 - Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.
 
+## Assistant figures: past ranges (2026-12-21)
+
+- A past range answers with that range's figures: net worth is not shifted to today's balance, and portfolio value is the one on the range's last day. `get_net_worth` backfills, as Wealth does by default.
+
 ## Group by Category on Transactions (2026-12-20, issue 639, relayed by the lead)
 
 Match Monarch.

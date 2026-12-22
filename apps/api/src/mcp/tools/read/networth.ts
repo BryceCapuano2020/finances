@@ -1,7 +1,6 @@
 import {
   accountDisplayName,
   alignBands,
-  alignEnd,
   daysBetween,
   groupAccounts,
   headlineFigures,
@@ -9,6 +8,7 @@ import {
   openBandPoint,
   pageLimit,
   paginate,
+  rangeSeries,
   readCursor,
   arg as s,
 } from "@finances/core";
@@ -73,14 +73,17 @@ export const getNetWorth = readTool({
     const snapshot = await loadSnapshot(ctx);
     const open = openAccounts(snapshot.accounts);
     const current = headlineFigures(snapshot, ctx.today, historyFrom(ctx)).netWorthCents;
-    const history = ctx.connection.accountIds === "all" ? await ctx.ledger.netWorth(from, to) : [];
+    // Backfilled, as the Wealth screen shows it by default, so linking an account is not a gain.
+    const history =
+      ctx.connection.accountIds === "all"
+        ? await ctx.ledger.netWorth(from, to, { backfill: true })
+        : [];
     const points = history.map((p) => ({
       date: p.date,
       cents: p.assetsCents + p.liabilitiesCents,
     }));
-    const aligned =
-      points.length > 0 ? alignEnd(points, current) : [{ date: ctx.today, cents: current }];
-    const bands = alignBands(history, open);
+    const aligned = rangeSeries(points, to, ctx.today, current);
+    const bands = to < ctx.today ? history : alignBands(history, open);
     const bandRows = bands.length > 0 ? bands : [openBandPoint(open, ctx.today)];
     const rows = aligned.map((p, i) => ({ p, band: bandRows[i] }));
     const kept =
