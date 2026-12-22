@@ -10,17 +10,15 @@ export const tombstoneReads = (ids: string[]): RowRef[] =>
 export const tombstoned = (rows: (ChangeRecord | null)[], ids: string[]) =>
   new Set(ids.filter((_, i) => rows[i]));
 
+export const tombstone = (id: string, accountId: string): Op => ({
+  kind: "upsert",
+  table: TOMBSTONES_TABLE,
+  key: { transaction_id: id },
+  values: { account_id: accountId },
+});
+
 export const writeTombstone = (id: string, accountId: string): Op[] =>
-  isBankId(id)
-    ? [
-        {
-          kind: "upsert",
-          table: TOMBSTONES_TABLE,
-          key: { transaction_id: id },
-          values: { account_id: accountId },
-        },
-      ]
-    : [];
+  isBankId(id) ? [tombstone(id, accountId)] : [];
 
 export const clearTombstone = (id: string): Op => ({
   kind: "delete",

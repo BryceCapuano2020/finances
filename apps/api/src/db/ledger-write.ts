@@ -33,6 +33,17 @@ const changedOnUpsert = UPSERT_COLUMNS.map((c) => `transactions.${c} IS NOT excl
   " OR ",
 );
 
+const withoutRemoved = async <T extends { id: string }>(db: D1Database, rows: T[]) => {
+  const { results } = await db
+    .prepare(
+      "SELECT transaction_id FROM removed_bank_rows WHERE transaction_id IN (SELECT value FROM json_each(?))",
+    )
+    .bind(JSON.stringify(rows.map((r) => r.id)))
+    .all<{ transaction_id: string }>();
+  const removed = new Set(results.map((r) => r.transaction_id));
+  return rows.filter((r) => !removed.has(r.id));
+};
+
 export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog): LedgerWrites => {
   const counts = { added: 0, updated: 0, removed: 0 };
   const replace = (cleared: D1PreparedStatement, inserts: D1PreparedStatement[]) =>
@@ -99,7 +110,8 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
       );
     },
 
-    async upsertTransactions(rows) {
+    async upsertTransactions(incoming) {
+      const rows = await withoutRemoved(db, incoming);
       if (!rows.length) return;
       const existing = await db
         .prepare(

@@ -62,7 +62,10 @@ export const reportRows = (results: MergeResult[]): JsonValue[] =>
     keep_id: r.keep_id,
     removed_id: r.removed_id,
     carried: r.carried,
-    ...(r.conflict ? { conflict: r.conflict } : {}),
+    ...(r.conflicts.length ? { conflict: { ...r.conflicts[0] } } : {}),
+    ...(r.conflicts.length > 1
+      ? { more_conflicts: r.conflicts.slice(1).map((c) => ({ ...c })) }
+      : {}),
   }));
 
 export const mergeTransactions: Command<MergeTransactions> = {
