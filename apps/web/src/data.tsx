@@ -23,6 +23,7 @@ import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { delayedCommit } from "./lib/delayedCommit.ts";
+import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
@@ -33,6 +34,7 @@ import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker } from "./lib/writeTracker.ts";
+import { readLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
 
 export interface Loaded {
@@ -195,7 +197,12 @@ let firstLoad: Promise<Loaded> | null = null;
 /** Starts the first read before React renders, so it overlaps the room chunk and the first render. */
 export const startFirstLoad = (): void => {
   firstLoad ??= load();
-  firstLoad.catch(() => undefined);
+  firstLoad.catch(dropFirstTransactions);
+  startFirstTransactions(
+    readLocation(),
+    todayIso(new Date(), TIME_ZONE),
+    new URLSearchParams(window.location.search).has("demo"),
+  );
 };
 
 const takeLoad = (): Promise<Loaded> => {

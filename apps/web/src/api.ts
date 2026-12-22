@@ -53,12 +53,16 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
 
 const expired = () => new ApiError(401, "Access expired");
 
+let writes = 0;
+export const writesSent = (): number => writes;
+
 const request = async <T>(
   method: string,
   path: string,
   body?: unknown,
   caller?: AbortSignal,
 ): Promise<T> => {
+  if (method !== "GET") writes += 1;
   const { res, text } = await send(method, path, body, caller);
   if (res.status === 403 || res.headers.get("content-type")?.includes("text/html")) {
     reportError("access_expired", { surface: "fetch", status: res.status });
