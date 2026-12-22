@@ -84,6 +84,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - Never suggest what the owner dismissed, ended or already has under another payee name. Offer a new name as an edit to the existing entry.
 - Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.
 
+- In an `amount` edit, `since` is the date of the first payment at the new price and `amountCents` keeps its sign.
 - `suggest` returns new entries only. `proposeEdits` returns changes to existing ones: a new price from the payment that showed it, an end after 3 missed dates with `endsOn` at the last paid due date, or a new payee name. It never applies one. Accepting an edit goes through `saveScheduleEntry`, and an end goes through `decideScheduleEntry`. `get_schedule` and the screen show them beside their entry.
 
 ## Storage and editing
@@ -95,6 +96,41 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
   - `get_recurring` and the bill switch keep answering from the new module for one release, and say what replaces them.
   - Tool text says when a figure is suggested and not confirmed.
   - A test proves that everything the screen can do, a tool can do.
+
+## Contract for PR 2
+Fixed before the code, so the checks can be written first. A change here is a change to the spec.
+
+Table `schedule_entries`: `id`, `kind`, `name`, `payees_json`, `category_id`, `account_id`, `amount_cents`, `amount_varies`, `cadence_json`, `anchor`, `ends_on`, `state`, `strength`, `updated_at`. Tracked in the change log as entity `setting`, prefix `schedule:`, labelled by name.
+
+Ids: an entry added by hand is `manual:<uuid>`. A suggestion's id is derived from its kind and first normalized payee, so the next sync finds the same row and never adds a second.
+
+Sync, after transactions are stored: insert new suggestions, refresh or remove rows still `suggested`, and touch nothing `confirmed` or `dismissed`. Its writes are logged as sync and are not undoable, like other sync writes.
+
+Routes, camelCase, under the same prefix as `/recurring`:
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /schedule?from=&to=` | none | `{ entries, dues, edits }`. The range defaults to this month |
+| `POST /schedule` | `{ entries: EntryInput[] }`, no ids | `{ ids, changeId }` |
+| `PATCH /schedule/:id` | any fields of `EntryInput` | `{ changeId }` |
+| `POST /schedule/decide` | `{ decisions: Decision[] }` | `{ changeId }` |
+| `DELETE /schedule/:id` | none | `{ changeId }` |
+
+- `EntryInput`: `kind`, `name`, `amountCents` and `cadence` and `anchor` are required to create. `payees` defaults to the name. `categoryId`, `accountId`, `endsOn` default to null and `amountVaries` to false. `state` and `strength` are never accepted.
+- `amountCents` is not zero, positive for a paycheck and negative for a bill or subscription. A wrong sign is refused, not flipped.
+- `Decision`: `{ id, decision: "confirm" | "dismiss" | "end", endsOn? }`. `endsOn` is allowed only with `end` and defaults to today.
+- Creating or editing an entry makes it `confirmed`. Confirming an ended entry clears `endsOn`. Delete works on any state. Deleting a suggestion lets sync suggest it again, and dismissing it does not.
+- One call is one change with one undo. If any item is invalid or unknown, nothing is written. At most 100 items.
+- Bad input answers 400 with a message naming the field. An unknown id answers 404.
+
+MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` and change id:
+- `get_schedule`: `kind?`, `state?`, `from?`, `to?`. Returns `entries` (every field, `next_due`, `status`, `yearly_cents`, `suggested`), `edits`, and `before_next_paycheck` (`paycheck`, `unpaid`, `total_cents`). Entries tied to an account the connection may not read are left out.
+- `save_schedule_entry`: `entries`, each with the `EntryInput` fields plus an optional `id` to edit. Categories and accounts by name or id, as in `save_rule`.
+- `decide_schedule_entry`: `decisions`, as above.
+- `delete_schedule_entry`: `ids`. Marked destructive.
+- Writes need `ledger:write`. An entry tied to an account the connection may not change is refused with `account_not_allowed`.
+
+`setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime.
 
 ## The screen
 `Bills and paychecks`, opened from Budget's Bills card and from the command palette. Three groups: Paychecks, Bills, Subscriptions. Each row: logo, name, how often, amount, next date, status, and Confirm or Edit. Suggested rows come first. A row with a problem says so in a few words, such as `No charge since Nov 3`. Confirm all works on the strong suggestions. Add opens the same form as Edit. Edit fits one panel without scrolling. Works at 390 and by keyboard. No captions.
