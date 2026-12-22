@@ -324,6 +324,11 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - New bank connections never appear in Review; they wait in Settings, Connections. The Review dot reflects the review queue only. Reviewing many new connections at once is overwhelming.
 
+## Matching accounts at linking (2026-12-21, job I)
+
+- A linked account is never added as new without review while an imported account of the same type has the same last four digits. When the bank names differ, the review asks and picks nothing.
+- Short bank names such as U.S. Bank match on the whole name. An imported account with no known type can match any type when the bank and last four agree.
+
 ## Panel never scrolls the page (2026-12-16)
 
 - Opening a transaction never scrolls the page; the panel floats inside the screen and may cover rows.
@@ -375,8 +380,3 @@ Match Monarch for now.
 
 - A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
 - The Bills header counts paid per category up to its plan, so paid is a part of the total.
-
-## Matching accounts at linking (2026-12-21, job I)
-
-- A linked account is never added as new without review while an imported account of the same type has the same last four digits. When the bank names differ, the review asks and picks nothing.
-- Short bank names such as U.S. Bank match on the whole name. An imported account with no known type can match any type when the bank and last four agree.
