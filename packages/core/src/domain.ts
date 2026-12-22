@@ -20,6 +20,7 @@ export interface Account {
   balanceCents: Cents;
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
+  replacedById?: string;
   mask?: string;
   officialName?: string;
   userName?: string;
@@ -200,6 +201,7 @@ export interface NetWorthPoint {
   date: IsoDate;
   assetsCents: Cents;
   liabilitiesCents: Cents;
+  accountCents?: Record<string, Cents>;
 }
 
 export interface NetWorthBandPoint extends NetWorthPoint {

@@ -8,6 +8,7 @@ export {
   demoAccountHistory,
   demoInvestments,
   demoNetWorth,
+  demoNetWorthByAccount,
   demoSnapshot,
 } from "@finances/core";
 

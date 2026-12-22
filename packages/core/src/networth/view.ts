@@ -2,6 +2,10 @@ import { alignEnd } from "../agent/networth.ts";
 import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
+import { notChange } from "./change.ts";
+import { leftOutLine } from "./left-out.ts";
+import { replacedAccounts } from "./replaced.ts";
+import { staleAccounts } from "./stale.ts";
 
 export type NetWorthRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
 
@@ -17,6 +21,12 @@ export interface NetWorthView {
   currentCents: Cents;
   /** The shown current figure minus the shown start figure, so the three figures agree. */
   changeCents: Cents;
+  startDate: IsoDate;
+  leftOut: string | null;
+}
+
+export interface NetWorthOptions extends ViewOptions {
+  lastCheck?: (account: Account) => string;
 }
 
 const RANGE_DAYS: Partial<Record<NetWorthRange, number>> = {
@@ -64,14 +74,36 @@ export const netWorthView = (
   accounts: Account[],
   today: IsoDate,
   range: NetWorthRange,
-  { whole = true }: ViewOptions = {},
+  { whole = true, lastCheck = (a: Account) => a.updatedAt }: NetWorthOptions = {},
 ): NetWorthView => {
   const all = alignedSeries(points, accounts, today);
   const start = rangeStart(range, today);
   const series = start ? all.filter((p) => p.date >= start) : all;
   const held = heldFrom(all, series, start);
   const moved = held.length > 1;
-  const startCents = shownCents(moved ? (held[0]?.cents ?? 0) : (all.at(-1)?.cents ?? 0), whole);
+  const stale = staleAccounts(
+    accounts.filter((a) => !a.hidden),
+    today,
+    lastCheck,
+  );
+  const excluded = notChange(
+    moved ? points.slice(-held.length) : [],
+    new Set(stale.map((a) => a.id)),
+    replacedAccounts(accounts),
+  );
+  const first = moved ? held[0] : all.at(-1);
+  const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);
   const currentCents = shownCents(all.at(-1)?.cents ?? 0, whole);
-  return { series, startCents, currentCents, changeCents: currentCents - startCents };
+  return {
+    series,
+    startCents,
+    currentCents,
+    changeCents: currentCents - startCents,
+    startDate: first?.date ?? today,
+    leftOut: leftOutLine(
+      stale.filter((a) => excluded.leftOut.has(a.id)),
+      lastCheck,
+      today,
+    ),
+  };
 };
