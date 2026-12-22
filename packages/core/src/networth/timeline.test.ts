@@ -184,12 +184,12 @@ describe("alignBands", () => {
 });
 
 describe("wealthAxis", () => {
-  it("includes zero, covers the data and prints no minus", () => {
+  it("includes zero, covers the data and prints a minus only below zero", () => {
     const axis = wealthAxis(-861_500, 17_640_000);
     expect(axis.ticks.some((t) => t.cents === 0)).toBe(true);
     expect(axis.hi).toBeGreaterThanOrEqual(17_640_000);
     expect(axis.lo).toBeLessThanOrEqual(-861_500);
-    expect(axis.ticks.every((t) => !t.label.includes("-"))).toBe(true);
+    expect(axis.ticks.every((t) => t.label.startsWith("-") === t.cents < 0)).toBe(true);
     expect(axis.ticks.find((t) => t.cents === 0)?.label).toBe("$0");
   });
 

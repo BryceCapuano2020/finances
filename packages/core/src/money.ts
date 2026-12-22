@@ -45,6 +45,10 @@ export const formatAxis = (cents: number): string => {
   return `$${Math.round(dollars)}`;
 };
 
+/** An axis label for a balance, which can be below zero. Spending axes use formatAxis. */
+export const formatBalanceAxis = (cents: number): string =>
+  cents < 0 ? `-${formatAxis(cents)}` : formatAxis(cents);
+
 export const formatSigned = (cents: number, options: MoneyOptions = {}): string => {
   const text = formatDollars(cents, options);
   if (shown(cents, options.cents ?? false) === 0) return text;

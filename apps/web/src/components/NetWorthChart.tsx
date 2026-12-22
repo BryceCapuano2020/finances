@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { sinceDate } from "../lib/dates.ts";
-import { formatDollars } from "../lib/format.ts";
+import { formatBalance, formatDollars } from "../lib/format.ts";
 import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
@@ -72,7 +72,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           <div className="tile">
             <div className="label">{title}</div>
             <div className="stat-line">
-              <div className="num value">{formatDollars(view.currentCents)}</div>
+              <div className="num value">{formatBalance(view.currentCents)}</div>
               <Chip tone={change >= 0 ? "pos" : "neutral"}>
                 <span
                   role="img"

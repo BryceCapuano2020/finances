@@ -153,7 +153,9 @@ test.describe("wealth timeline at 1440", () => {
     await expect(tip).toHaveCount(0);
   });
 
-  test("y axis labels come from core and include $0 with no minus", async ({ page }) => {
+  test("y axis labels come from core and include $0 with a minus only below it", async ({
+    page,
+  }) => {
     await openDemo(page, "/wealth");
     const timeline = wealthTimeline(demoNetWorth(true), demoSnapshot().accounts, DEMO_TODAY, "1Y");
     const svg = card(page).locator(".hchart svg");
@@ -169,7 +171,8 @@ test.describe("wealth timeline at 1440", () => {
       expect(match?.text).toBe(tick.label);
     }
     expect(shown.some((s) => s.text === "$0")).toBe(true);
-    expect(shown.every((s) => !s.text.includes("-"))).toBe(true);
+    const below = timeline.axis.ticks.filter((t) => t.cents < 0).map((t) => t.label);
+    expect(shown.filter((s) => s.text.startsWith("-")).length).toBe(below.length);
   });
 
   test("end labels do not overlap or clip", async ({ page }) => {
