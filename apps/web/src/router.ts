@@ -188,18 +188,35 @@ let restoring = 0;
 let settling = false;
 let lastY = 0;
 
+// A press, wheel or key means the person has taken over: the restore must not scroll the page
+// out from under a click that is already under way.
+const TAKEOVER = ["pointerdown", "wheel", "keydown", "touchstart"] as const;
+
 const restoreScroll = (y: number): void => {
   restoring += 1;
   const token = restoring;
   const deadline = performance.now() + RESTORE_MS;
   settling = true;
   lastY = y;
-  const step = () => {
+  const stop = () => {
     if (token !== restoring) return;
+    lastY = window.scrollY;
+    cancelScrollRestore();
+  };
+  for (const type of TAKEOVER)
+    window.addEventListener(type, stop, { capture: true, once: true, passive: true });
+  const release = () => {
+    for (const type of TAKEOVER) window.removeEventListener(type, stop, { capture: true });
+  };
+  const step = () => {
+    if (token !== restoring) return release();
     window.scrollTo(0, y);
     if (Math.abs(window.scrollY - y) > 1 && performance.now() < deadline)
       requestAnimationFrame(step);
-    else settling = false;
+    else {
+      settling = false;
+      release();
+    }
   };
   step();
 };
