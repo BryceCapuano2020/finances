@@ -2,6 +2,7 @@ import type { Account } from "@finances/core";
 import { CreditCard, FileText, Landmark, Trash2, TrendingUp } from "lucide-react";
 import { Chip } from "../../components/Chip.tsx";
 import { useFocusReplacement } from "../../lib/useFocusReplacement.ts";
+import { NotListed } from "../accounts/NotListed.tsx";
 
 const iconFor = (type: Account["type"]) =>
   type === "credit" ? CreditCard : type === "investment" ? TrendingUp : Landmark;
@@ -29,6 +30,7 @@ export const AccountsPanel = ({
               <span>{a.name}</span>
               {a.mask ? <span className="px-ar-mask">{a.mask}</span> : null}
             </div>
+            <NotListed account={a} />
             {a.source === "manual" ? (
               <Chip focusRef={chip.ref(a.id)}>
                 <FileText aria-hidden="true" strokeWidth={2} />

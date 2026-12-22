@@ -6,6 +6,7 @@ import { dataAge } from "../../lib/accountData.ts";
 import { formatBalance, formatCents } from "../../lib/format.ts";
 import { sourceLabel } from "../../lib/labels.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
+import { NotListed } from "./NotListed.tsx";
 
 export interface AccountActions {
   rename(id: string, name: string | null): void;
@@ -117,6 +118,7 @@ export const AccountRow = ({
             </>
           )}
         </span>
+        <NotListed account={account} />
       </th>
       <td className="muted institution" title={account.institution}>
         {account.institution}

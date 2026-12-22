@@ -29,6 +29,7 @@ export interface PlaidItem {
   products: string[] | null;
   status: ItemStatus;
   datedByPurchase: boolean;
+  lastSyncedAt: string | null;
 }
 
 export interface PublicItem {
@@ -83,6 +84,7 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
     products: r.products ? (JSON.parse(r.products) as string[]) : null,
     status: r.status,
     datedByPurchase: r.dated_by_purchase === 1,
+    lastSyncedAt: r.last_synced_at,
   });
   const row = (itemId: string) =>
     db.prepare("SELECT * FROM plaid_items WHERE item_id = ?").bind(itemId).first<Row>();

@@ -34,5 +34,9 @@ export const needsSignIn = (account: Account, items: readonly ConnectionCheck[])
 export const banksToReconnect = (items: readonly ConnectionCheck[]): string[] =>
   items.filter(ownersToFix).map((i) => i.institutionName);
 
+/** The account's own last check, without its connection. */
+export const ownCheckAt = (account: Account): string =>
+  account.bankLastReportedOn ?? account.updatedAt;
+
 export const accountCheckAt = (account: Account, items: readonly ConnectionCheck[]): string =>
-  itemFor(account, items)?.lastSyncedAt ?? account.updatedAt;
+  account.bankLastReportedOn ?? itemFor(account, items)?.lastSyncedAt ?? account.updatedAt;

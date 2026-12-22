@@ -82,6 +82,8 @@ export interface LinkAccount {
 export interface SyncAccounts {
   item_id: string;
   accounts: BankAccount[];
+  /** Accounts of this connection that the bank's answer left out. */
+  unreported?: { id: string; last_reported_on: string }[];
 }
 
 export interface MatchableAccount {

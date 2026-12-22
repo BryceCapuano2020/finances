@@ -29,15 +29,17 @@ export const dataAge = (
   const date = checkedAt.slice(0, 10);
   const elapsed = Math.max(0, nowMs - Date.parse(checkedAt));
   const days = daysBetween(date, today);
-  const figure = !live
-    ? shortDate(date)
-    : elapsed < HOUR_MS
-      ? `${Math.max(1, Math.round(elapsed / MINUTE_MS))}m`
-      : elapsed < 24 * HOUR_MS
-        ? `${Math.round(elapsed / HOUR_MS)}h`
-        : days === 1
-          ? "Yesterday"
-          : shortDate(date);
+  // A day, not a moment: the bank's last listing has no time of day to count hours from.
+  const figure =
+    !live || account.bankLastReportedOn
+      ? shortDate(date)
+      : elapsed < HOUR_MS
+        ? `${Math.max(1, Math.round(elapsed / MINUTE_MS))}m`
+        : elapsed < 24 * HOUR_MS
+          ? `${Math.round(elapsed / HOUR_MS)}h`
+          : days === 1
+            ? "Yesterday"
+            : shortDate(date);
   return { figure, live, stale };
 };
 

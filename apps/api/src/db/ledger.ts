@@ -2,6 +2,7 @@ import {
   type Account,
   type AgentCall,
   type ChangeActor,
+  closeAccount,
   keepByStatement,
   type TransactionPatch,
   updateTransaction,
@@ -57,6 +58,7 @@ export interface OverridableLedger
     options?: Pick<RunOptions, "dryRun">,
   ): Promise<CommandOutcome>;
   keepByStatement(accountId: string): Promise<CommandOutcome>;
+  closeAccount(accountId: string, on: string): Promise<CommandOutcome>;
   feedEnded(accountId: string): Promise<boolean>;
   callClaimed(): string | null;
 }
@@ -99,6 +101,7 @@ export const d1Ledger = (
       commands.run(updateTransactions, { ids, set: defined(override) }, options),
     feedEnded: (accountId) => feedEnded(db, accountId),
     callClaimed: () => log.claimedBatch(),
+    closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,

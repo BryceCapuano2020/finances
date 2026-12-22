@@ -59,6 +59,7 @@ export const TRACKED: Tracked[] = [
       "user_name",
       "hidden",
       "closed_on",
+      "bank_last_reported_on",
       "source",
       "external_id",
       "name",

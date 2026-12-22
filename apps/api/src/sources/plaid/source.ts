@@ -126,11 +126,16 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
     const details = accountDetailsById(fetched.accounts);
     await storeRawAccounts(ctx.db, fetched.accounts, stamp);
+    const listed = new Set(mapped.map((a) => a.id));
+    const lastReported = todayIso(new Date(item.lastSyncedAt ?? stamp), ctx.timeZone);
+    const unreported = (await ctx.items.accountIds(item.itemId))
+      .filter((id) => !listed.has(id))
+      .map((id) => ({ id, last_reported_on: lastReported }));
     committed(
       syncAccounts.name,
       await ctx.ledger.run(
         syncAccounts,
-        { item_id: item.itemId, accounts: toBankAccounts(mapped, details) },
+        { item_id: item.itemId, accounts: toBankAccounts(mapped, details), unreported },
         { actor: SYNC_ACTOR },
       ),
     );

@@ -24,6 +24,11 @@ const accountFields: Args = {
 export const syncAccountsArgs: Args = {
   item_id: { kind: "id" },
   accounts: { kind: "list", of: { kind: "object", fields: accountFields } },
+  unreported: {
+    kind: "list",
+    of: { kind: "object", fields: { id: { kind: "id" }, last_reported_on: { kind: "date" } } },
+    optional: true,
+  },
 };
 
 const providerValues = ({ id: _, ...account }: BankAccount): ChangeRecord => ({
@@ -31,18 +36,35 @@ const providerValues = ({ id: _, ...account }: BankAccount): ChangeRecord => ({
   available_cents: null,
   credit_limit_cents: null,
   persistent_account_id: null,
+  bank_last_reported_on: null,
   ...account,
 });
 
 const changed = (current: ChangeRecord, next: ChangeRecord) =>
-  ACCOUNT_BANK_OWNED.some((f) => (current[f] ?? null) !== (next[f] ?? null));
+  [...ACCOUNT_BANK_OWNED, "bank_last_reported_on"].some(
+    (f) => (current[f] ?? null) !== (next[f] ?? null),
+  );
+
+// The mark keeps the first day, and an account the owner has taken off the feed gets none.
+const marks = (rows: (ChangeRecord | null)[], unreported: SyncAccounts["unreported"] = []) =>
+  unreported.flatMap(({ id, last_reported_on }, i): Op[] => {
+    const current = rows[i];
+    if (current?.source !== "plaid" || current.closed_on || current.bank_last_reported_on)
+      return [];
+    const values = { bank_last_reported_on: last_reported_on };
+    return [{ kind: "update", table: "accounts", key: { id }, values }];
+  });
 
 export const syncAccounts: Command<SyncAccounts> = {
   name: "sync_accounts",
   object: "account",
   destructive: false,
   parse: (raw) => validateArgs<SyncAccounts>(syncAccountsArgs, raw),
-  reads: (input) => input.accounts.map((a) => ({ table: "accounts", key: { id: a.id } })),
+  reads: (input) =>
+    [...input.accounts, ...(input.unreported ?? [])].map((a) => ({
+      table: "accounts",
+      key: { id: a.id },
+    })),
 
   plan(rows, input, now) {
     const ops = input.accounts.flatMap((account, i): Op[] => {
@@ -60,6 +82,7 @@ export const syncAccounts: Command<SyncAccounts> = {
         ];
       return changed(current, values) ? [{ kind: "update", table: "accounts", key, values }] : [];
     });
-    return { ok: true, plan: { ops } };
+    const marked = marks(rows.slice(input.accounts.length), input.unreported);
+    return { ok: true, plan: { ops: [...ops, ...marked] } };
   },
 };

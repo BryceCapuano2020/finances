@@ -1,0 +1,36 @@
+import { type Args, validateArgs } from "../objects/args.ts";
+import { type Command, refused } from "./types.ts";
+
+interface CloseAccount {
+  account: string;
+  on: string;
+}
+
+const closeAccountArgs: Args = {
+  account: { kind: "ref", relation: "account" },
+  on: { kind: "date" },
+};
+
+/** Closes an account the bank no longer lists, when the owner says so. */
+export const closeAccount: Command<CloseAccount> = {
+  name: "close_account",
+  object: "account",
+  destructive: false,
+  parse: (raw) => validateArgs<CloseAccount>(closeAccountArgs, raw),
+  reads: ({ account }) => [{ table: "accounts", key: { id: account } }],
+  accounts: (_, { account }) => [account],
+  plan([current], { account, on }) {
+    if (!current) return refused("not_found", "account not found");
+    if (current.closed_on) return { ok: true, plan: { ops: [] } };
+    if (!current.bank_last_reported_on)
+      return refused("invalid_input", "the bank still lists this account");
+    return {
+      ok: true,
+      plan: {
+        ops: [
+          { kind: "update", table: "accounts", key: { id: account }, values: { closed_on: on } },
+        ],
+      },
+    };
+  },
+};

@@ -1,3 +1,4 @@
+import type { IsoDate } from "@finances/core";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
 
@@ -18,4 +19,23 @@ export const keepByStatement = async (
       : Response.json({ error: outcome.message }, { status: 409 });
   const account = (await store.accounts()).find((a) => a.id === id);
   return Response.json(account);
+};
+
+export const isClose = (body: unknown): body is { closed: unknown } =>
+  typeof body === "object" && body !== null && "closed" in body;
+
+export const closeUnlisted = async (
+  store: OverridableLedger,
+  id: string,
+  body: { closed: unknown },
+  today: IsoDate,
+) => {
+  if (body.closed !== true || Object.keys(body).length !== 1)
+    return badRequest('body must be {"closed":true}');
+  const outcome = await store.closeAccount(id, today);
+  if (!outcome.ok)
+    return outcome.code === "not_found"
+      ? notFound("account")
+      : Response.json({ error: outcome.message }, { status: 409 });
+  return Response.json({ changeId: outcome.plan.changeId });
 };

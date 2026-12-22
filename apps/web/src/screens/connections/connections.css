@@ -173,6 +173,7 @@
 }
 .px-ar {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
