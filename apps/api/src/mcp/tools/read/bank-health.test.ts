@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
-import { household } from "../../../../test/household.ts";
+import { makeAccount } from "../../../../test/builders.ts";
+import { testD1 } from "../../../../test/d1.ts";
+import { testContext } from "../../../../test/mcp.ts";
+import { call } from "../../../../test/mcp-read.ts";
+import { d1Ledger } from "../../../db/ledger.ts";
 import type { PlaidPort } from "../../contract.ts";
+import { listAccounts } from "./accounts.ts";
+import { getOverview } from "./overview.ts";
 
 // One bank's login lapsed in August. A later run for the other bank succeeded today.
 const connection = (institution: string, error: string | null, lastChecked: string) => ({
@@ -24,28 +30,33 @@ const plaid = {
 } as unknown as PlaidPort;
 
 const banks = async (accountIds: "all" | string[] = "all") => {
-  const home = await household(
-    "2026-09-10",
-    {
-      accounts: [
-        { id: "old", source: "plaid", institution: "Old Bank" },
-        { id: "good", source: "plaid", institution: "Good Bank" },
-      ],
-    },
-    accountIds,
-    plaid,
+  const db = testD1();
+  const now = "2026-09-10T12:00:00Z";
+  await d1Ledger(db, () => now).upsertAccounts(
+    [
+      ["old", "Old Bank"],
+      ["good", "Good Bank"],
+    ].map(([id, institution]) =>
+      makeAccount({ id, externalId: `ext-${id}`, source: "plaid", institution }),
+    ),
   );
-  await home.db
+  await db
     .prepare(
       "INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json) VALUES ('plaid', '2026-09-10T11:00:00Z', '2026-09-10T11:00:00Z', 1, '{}')",
     )
     .run();
-  return home;
+  const { ctx } = testContext({ db, now: new Date(now), accountIds, plaid: () => plaid });
+  const ask = async (tool: typeof getOverview | typeof listAccounts) => {
+    const result = await call(tool, {}, ctx);
+    // biome-ignore lint/suspicious/noExplicitAny: each tool returns its own shape
+    return result.data as any;
+  };
+  return { ask };
 };
 
 it("says which bank needs reconnecting in the overview", async () => {
   const { ask } = await banks();
-  expect((await ask("get_overview")).sync).toEqual([
+  expect((await ask(getOverview)).sync).toEqual([
     {
       source: "plaid",
       ok: false,
@@ -58,7 +69,7 @@ it("says which bank needs reconnecting in the overview", async () => {
 
 it("gives each account its own connection's check time and error", async () => {
   const { ask } = await banks();
-  const rows = (await ask("list_accounts")).rows;
+  const rows = (await ask(listAccounts)).rows;
   expect(rows).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -74,6 +85,6 @@ it("gives each account its own connection's check time and error", async () => {
 
 it("names no bank outside a limited connection's accounts", async () => {
   const { ask } = await banks(["good"]);
-  expect((await ask("get_overview")).sync[0]).toMatchObject({ ok: true });
-  expect((await ask("get_overview")).sync[0]).not.toHaveProperty("needs_reconnect");
+  expect((await ask(getOverview)).sync[0]).toMatchObject({ ok: true });
+  expect((await ask(getOverview)).sync[0]).not.toHaveProperty("needs_reconnect");
 });
