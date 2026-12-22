@@ -227,3 +227,65 @@ describe("a charge that never posted", () => {
     expect([...(await unposted())].sort()).toEqual([...before].sort());
   });
 });
+
+describe("one figure for a never posted charge", () => {
+  const answers = async (held: boolean) => {
+    const f = await writeFixture();
+    await f.ledger.upsertAccounts([
+      makeAccount({ id: "card", name: "Juniper", externalId: "x", source: "plaid" }),
+    ]);
+    const row = (id: string, n: number, amountCents: number, pending = false) =>
+      makeTransaction({
+        id,
+        accountId: "card",
+        date: day(n),
+        amountCents,
+        pending,
+        merchant: "Harbor Fuel",
+      });
+    await f.ledger.upsertTransactions([
+      row("plaid:first", 1, -100),
+      ...(held ? [row("monarch:hold", 3, -10_000, true)] : []),
+      row("plaid:fuel", 9, -4_300),
+      row("plaid:last", 20, -700),
+    ]);
+    const value = async (tool: string, args: Record<string, unknown>) => {
+      const outcome = await f.call(tool, args);
+      if (!outcome.ok) throw new Error(outcome.error.message);
+      return outcome.value as unknown as {
+        total_cents: number;
+        calendar: unknown;
+        breakdown: unknown;
+        spent_total_cents: number;
+        rows: { id: string; count_as_spending?: boolean }[];
+      };
+    };
+    const spending = await value("get_spending", { month: "2030-01" });
+    const found = await value("search_transactions", { account: ["Juniper"] });
+    const listed = (await (
+      await ledgerRoutes(() => f.ledger).request("/transactions?account=card")
+    ).json()) as Transaction[];
+    return {
+      figures: {
+        total: spending.total_cents,
+        breakdown: spending.breakdown,
+        calendar: spending.calendar,
+        search: found.spent_total_cents,
+      },
+      rows: found.rows,
+      listed,
+    };
+  };
+
+  it("is left out of every assistant figure and tagged on its row", async () => {
+    const without = await answers(false);
+    const held = await answers(true);
+    expect(held.figures).toEqual(without.figures);
+    expect(held.rows.find((r) => r.id === "monarch:hold")?.count_as_spending).toBe(false);
+  });
+
+  it("is tagged on a row the list pages in", async () => {
+    const { listed } = await answers(true);
+    expect(listed.filter((t) => t.neverPosted).map((t) => t.id)).toEqual(["monarch:hold"]);
+  });
+});

@@ -80,6 +80,17 @@ export const neverPostedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
   );
 });
 
+export const isNeverPosted = (snapshot: Snapshot, t: Transaction): boolean =>
+  neverPostedIds(snapshot).has(t.id) ||
+  (t.neverPosted === true && t.countAsSpending === undefined && !t.splits?.length);
+
+export const tagUnposted = (rows: Transaction[], snapshot: Snapshot): Transaction[] => {
+  const never = neverPostedIds(snapshot);
+  return rows.map((t) => (never.has(t.id) ? { ...t, neverPosted: true } : t));
+};
+
+export const mayNeverPost = waiting;
+
 export const pinUnposted = (snapshot: Snapshot): Snapshot => {
   const never = neverPostedIds(snapshot);
   return {

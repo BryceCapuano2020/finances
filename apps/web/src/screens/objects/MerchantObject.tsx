@@ -2,12 +2,14 @@ import {
   type Category,
   merchantAverageCents,
   merchantMonthly,
+  merchantRows,
   merchantSpentCents,
   merchantTopCategoryId,
   merchantVersusUsual,
   merchantWeekday,
   merchantWeekdayAverageCents,
   monthOf,
+  neverPostedIds,
 } from "@finances/core";
 import { CalendarDays, TrendingUp, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -23,12 +25,7 @@ import { monthLabel, shortDate } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
-import {
-  coreSnapshot,
-  coreTransactions,
-  displayName,
-  type Transaction,
-} from "../../lib/merchant.ts";
+import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
 
 import { merchantTransactions } from "../../lib/objectData.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
@@ -47,11 +44,7 @@ const WEEKDAY_NAMES = [
   "Sunday",
 ];
 
-const monthBars = (
-  core: ReturnType<typeof coreTransactions>,
-  name: string,
-  asOf: string,
-): BarDatum[] =>
+const monthBars = (core: ReturnType<typeof merchantRows>, name: string, asOf: string): BarDatum[] =>
   merchantMonthly(core, name, asOf).map((m) => ({
     key: m.month,
     label: `${monthLabel(m.month)} ${formatDollars(m.cents)}`,
@@ -61,7 +54,7 @@ const monthBars = (
   }));
 
 const weekdayBars = (
-  core: ReturnType<typeof coreTransactions>,
+  core: ReturnType<typeof merchantRows>,
   name: string,
   asOf: string,
 ): BarDatum[] =>
@@ -82,13 +75,15 @@ const TxRowLink = ({
   category: Category | undefined;
   attr?: string;
 }) => {
-  const { allAccounts } = useData();
+  const { snapshot, allAccounts } = useData();
+  const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
   const amount = txAmount(tx, category, false);
   return (
     <a className="obj-row" href={transactionHref(tx.id)} {...{ [attr]: tx.id }}>
       <span className="obj-row-main">
         <span>{displayName(tx, allAccounts)}</span>
         <span className="muted small num">{shortDate(tx.date)}</span>
+        {neverPosted ? <span className="tag quiet">Never posted</span> : null}
       </span>
       <span className={`num ${amount.tone}`}>{amount.text}</span>
     </a>
@@ -104,7 +99,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     () => merchantTransactions(snapshot.transactions, id),
     [snapshot.transactions, id],
   );
-  const core = coreTransactions(snapshot.transactions);
+  const core = merchantRows(coreSnapshot(snapshot));
   const categories = snapshot.categories;
   const topId = merchantTopCategoryId(core, id);
   const top = categories.find((c) => c.id === topId);

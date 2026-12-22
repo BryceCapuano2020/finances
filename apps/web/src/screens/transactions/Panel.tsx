@@ -1,8 +1,8 @@
 import {
   type Category,
   deletionEffects,
+  isNeverPosted,
   type NetCost,
-  neverPostedIds,
   type SplitLine,
   type Tag,
   withSignOf,
@@ -23,7 +23,12 @@ import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
-import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
+import {
+  coreSnapshot,
+  coreTransaction,
+  displayName,
+  type Transaction,
+} from "../../lib/merchant.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import { transferIds } from "../../lib/paybacks.ts";
@@ -125,8 +130,12 @@ export const Panel = ({
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
   const stream = rowEntry(snapshot, tx);
+  const neverPosted = isNeverPosted(coreSnapshot(snapshot), coreTransaction(tx));
   const canAddBill =
-    tx.amountCents < 0 && category?.kind === "expense" && (!stream || stream.state === "dismissed");
+    !neverPosted &&
+    tx.amountCents < 0 &&
+    category?.kind === "expense" &&
+    (!stream || stream.state === "dismissed");
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
@@ -225,8 +234,6 @@ export const Panel = ({
       fail,
     );
   };
-
-  const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
 
   const toggleSpending = (hidden: boolean) => {
     const id = toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {

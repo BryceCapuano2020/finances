@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Account, Snapshot, Transaction } from "../domain.ts";
+import { merchantRows, merchantSpentCents } from "../merchant/index.ts";
 import { type ScheduleEntry, settle, suggest } from "../schedule/index.ts";
 import { countedTransactions } from "./counted.ts";
 import { neverPostedIds, pinUnposted } from "./never-posted.ts";
@@ -226,5 +227,12 @@ describe("a never posted charge and the schedule", () => {
     expect(suggest([...holds, ...bank], [], "2030-11-25")).toEqual([]);
     const posted = holds.map((t) => ({ ...t, pending: false }));
     expect(suggest([...posted, ...bank], [], "2030-11-25")).toHaveLength(1);
+  });
+});
+
+describe("a never posted charge on the merchant page", () => {
+  it("counts on no figure", () => {
+    const whole = snapshot([FIRST(), hold(), feed(5, -4_300), feed(20, -900)]);
+    expect(merchantSpentCents(merchantRows(whole), "Gas Station", "2030-11-25")).toBe(5_300);
   });
 });

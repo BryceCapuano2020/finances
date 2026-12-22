@@ -8,6 +8,7 @@ import { commandItems, type PaletteCommand } from "./paletteCommands.ts";
 import { withoutPostedTwins } from "./transactionFilters.ts";
 
 export interface PaletteItem {
+  tag?: string;
   kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
   label: string;
   hint: string;
@@ -17,6 +18,7 @@ export interface PaletteItem {
 }
 
 export interface PaletteData {
+  neverPosted?: ReadonlySet<string>;
   transactions: Transaction[];
   accounts?: Account[];
   categories?: Category[];
@@ -221,6 +223,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
         label: row.title,
         hint: longDay(t.date),
         amount: { text: formatNet(-t.amountCents), tone: t.amountCents > 0 ? "pos" : "" },
+        ...(data.neverPosted?.has(t.id) ? { tag: "Never posted" } : {}),
         href: transactionHref(t.id),
       }),
     );

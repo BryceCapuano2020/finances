@@ -69,6 +69,7 @@ export interface Transaction {
   splits?: SplitLine[];
   splitOf?: string;
   reviewed: boolean;
+  neverPosted?: boolean;
 }
 
 export interface SplitLine {

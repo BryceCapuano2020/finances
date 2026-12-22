@@ -9,14 +9,14 @@ const SIZES = [
 
 const HOLD = "monarch:hold";
 
-const withHold = () => {
+const withHold = (held = true) => {
   const base = demoSnapshot();
   const feed = base.transactions.find((t) => t.amountCents < 0 && !t.pending);
   if (!feed) throw new Error("demo has no posted charge");
   const hold = {
     ...feed,
     id: HOLD,
-    date: "2030-12-01",
+    date: "2026-12-01",
     amountCents: -10_000,
     merchant: "Harbor Fuel Hold",
     rawDescription: "HARBOR FUEL HOLD",
@@ -24,22 +24,32 @@ const withHold = () => {
     reviewed: true,
   };
   const { splits: _splits, countAsSpending: _count, ...row } = hold;
-  const bank = { ...feed, id: "plaid:later", date: "2030-12-09", merchant: "Corner Grocer" };
-  const earlier = { ...bank, id: "plaid:earlier", date: "2030-11-20" };
+  const bank = { ...feed, id: "plaid:later", date: "2026-12-09", merchant: "Corner Grocer" };
+  const earlier = { ...bank, id: "plaid:earlier", date: "2026-11-20" };
+  const fuel = {
+    ...bank,
+    id: "plaid:fuel",
+    date: "2026-12-04",
+    amountCents: -4_300,
+    merchant: "Harbor Fuel Hold",
+    rawDescription: "HARBOR FUEL",
+  };
   const snapshot = {
     ...base,
     accounts: base.accounts.map((a) =>
       a.id === feed.accountId ? { ...a, source: "plaid" as const } : a,
     ),
-    transactions: [row, bank, earlier, ...base.transactions],
+    transactions: [...(held ? [row] : []), bank, earlier, fuel, ...base.transactions].sort((a, b) =>
+      b.date.localeCompare(a.date),
+    ),
   };
   return snapshot;
 };
 
-const open = async (page: Page) => {
-  const snapshot = withHold();
+const open = async (page: Page, held = true, route = "/spending/transactions") => {
+  const snapshot = withHold(held);
   const sent: string[] = [];
-  await openLive(page, "/spending/transactions", {
+  await openLive(page, route, {
     "GET /api/snapshot": (r) => r.fulfill({ json: snapshot }),
     "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
     [`PATCH /api/transactions/${HOLD}`]: (r: Route) => {
@@ -50,7 +60,65 @@ const open = async (page: Page) => {
   return sent;
 };
 
+const tagged = (rows: ReturnType<Page["locator"]>) =>
+  expect(rows.getByText("Never posted", { exact: true })).toHaveCount(1);
+
+const figures = async (page: Page, held: boolean) => {
+  const category = withHold().transactions.find((t) => t.id === HOLD)?.categoryId ?? "";
+  const text = async (selector: string) => {
+    await expect(page.locator(selector)).toHaveCount(1);
+    await expect(page.locator(selector)).not.toHaveText("$0");
+    return (await page.locator(selector).textContent()) ?? "";
+  };
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, held, "/spending");
+  const day = page.locator('.cal-day[data-date="2026-12-01"]');
+  const calendar = (await day.locator(".cal-amt").textContent()) ?? "";
+  await day.click();
+  const dayList = await text(".day-list .total");
+  if (held) await tagged(page.locator(".day-list"));
+
+  await page.goto("/#/spending/transactions");
+  const list = await text('section[aria-label="2026-12-01"] .day-head');
+  const row = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
+  if (held) {
+    await tagged(row);
+    await row.locator(".tx-main").click();
+    await tagged(page.locator(".drawer"));
+    await expect(page.locator(".drawer").getByRole("button", { name: "Add bill" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await page.locator(".palette-input").fill("Harbor Fuel");
+    const hit = page.locator(".palette-list [role=option]", { hasText: "Tue, Dec 1" });
+    await tagged(hit);
+    await page.keyboard.press("Escape");
+  }
+
+  await page.goto(`/#/spending/merchant/${encodeURIComponent("Harbor Fuel Hold")}`);
+  const merchant = await text(".obj-page .obj-figure .value");
+  const chart = await page
+    .locator('.obj-chart-wrap [aria-label^="Dec "]')
+    .getAttribute("aria-label");
+
+  await page.goto(`/#/spending/category/${encodeURIComponent(category)}`);
+  const categoryFigure = await text(".obj-page .obj-figure .value");
+  if (held)
+    await expect(page.locator(`[data-category-transactions] [data-tx-id="${HOLD}"]`)).toHaveCount(
+      0,
+    );
+
+  return { calendar, dayList, list, merchant, chart, category: categoryFigure };
+};
+
 export const defineNeverPostedTests = () => {
+  test("a never posted charge changes no figure on any screen", async ({ page, context }) => {
+    const without = await figures(page, false);
+    const other = await context.newPage();
+    expect(await figures(other, true)).toEqual(without);
+    expect(without.merchant).toBe("$43");
+  });
+
   for (const size of SIZES)
     test(`a charge that never posted is tagged and can be included at ${size.width}`, async ({
       page,

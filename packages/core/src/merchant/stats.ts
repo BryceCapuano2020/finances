@@ -1,7 +1,7 @@
 import { vsAverageCents } from "../budget/figures.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { pinUnposted } from "../flows/never-posted.ts";
+import { neverPostedIds, pinUnposted } from "../flows/never-posted.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { sourceMerchantOf } from "./source.ts";
@@ -24,6 +24,11 @@ const ofMerchant = (transactions: Transaction[], name: string): Transaction[] =>
   transactions.filter((t) => sourceMerchantOf(t) === name);
 
 const windowStart = (asOf: IsoDate): IsoMonth => addMonths(monthOf(asOf), 1 - MERCHANT_MONTHS);
+
+export const merchantRows = (snapshot: Snapshot): Transaction[] => {
+  const never = neverPostedIds(snapshot);
+  return snapshot.transactions.filter((t) => !never.has(t.id));
+};
 
 export const merchantMonthly = (
   transactions: Transaction[],
@@ -117,7 +122,9 @@ export const merchantVersusUsual = (
   name: string,
   today: IsoDate,
 ): VersusUsual => {
-  const mine = ofMerchant(pinUnposted(snapshot).transactions, name);
+  const never = neverPostedIds(snapshot);
+  const rows = pinUnposted(snapshot).transactions.filter((t) => !never.has(t.id));
+  const mine = ofMerchant(rows, name);
   const cmp = comparePeriod(
     { ...snapshot, transactions: mine },
     periodOf("month", `${monthOf(today)}-01`),
