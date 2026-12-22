@@ -4,7 +4,6 @@ cd "$(dirname "$0")/../.."
 export WRANGLER_HIDE_BANNER=true
 mkdir -p ../web/dist
 state="$(mktemp -d)"
-port=$((20000 + RANDOM % 20000))
 log="$state/dev.log"
 cleanup() {
   [ -z "${pid:-}" ] || kill "$pid" 2>/dev/null || true
@@ -13,14 +12,22 @@ cleanup() {
 trap cleanup EXIT
 
 npx wrangler d1 migrations apply DB --local --persist-to "$state" >/dev/null
-npx wrangler dev --local --persist-to "$state" --port "$port" --ip 127.0.0.1 >"$log" 2>&1 &
-pid=$!
-
+free_port() { node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })'; }
 status() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$1" || true; }
-for _ in $(seq 1 120); do
-  [ "$(status /health)" = 200 ] && break
-  kill -0 "$pid" 2>/dev/null || { cat "$log"; exit 1; }
-  sleep 0.5
+boot() {
+  port="$(free_port)"
+  npx wrangler dev --local --persist-to "$state" --port "$port" --ip 127.0.0.1 >"$log" 2>&1 &
+  pid=$!
+  for _ in $(seq 1 120); do
+    kill -0 "$pid" 2>/dev/null || return 1
+    [ "$(status /health)" = 200 ] && return 0
+    sleep 0.5
+  done
+}
+for try in 1 2 3; do
+  boot && break
+  if [ "$try" = 3 ] || ! grep -q "Address already in use" "$log"; then cat "$log"; exit 1; fi
+  echo "smoke: port $port was taken, trying another" >&2
 done
 
 expect() {
