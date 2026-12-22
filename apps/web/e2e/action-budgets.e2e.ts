@@ -581,8 +581,10 @@ test.describe("attribution", () => {
         await open(page, "demo", scenario.route);
         await scenario.setup?.(page);
         await page.evaluate((ms) => {
+          // On window: Review handles its keys in a capture listener there and stops them, so a
+          // listener on document never sees them.
           for (const type of ["click", "keydown"])
-            document.addEventListener(
+            window.addEventListener(
               type,
               () => {
                 const until = performance.now() + ms;
@@ -592,10 +594,14 @@ test.describe("attribution", () => {
             );
         }, SLOW_EVENT_MS);
         await scenario.drive(page, 0);
+        // A route change comes from no click or key press, so nothing slows it. Every other point
+        // has to carry the slowdown, or it was recorded only because the machine happened to be slow.
+        const atLeast = name === "nav.route" ? 0 : SLOW_EVENT_MS;
         await expect
           .poll(async () => {
             await idle(page);
-            return (await demoPoints(page)).map((p) => p.action).includes(name);
+            const points = await demoPoints(page);
+            return points.some((p) => p.action === name && p.durationMs >= atLeast);
           })
           .toBe(true);
       });
