@@ -69,16 +69,16 @@ const counts = (rows: MatchableRow[]) => {
   };
 };
 
-it("bank rows dated by posting pair twins posted 4 or 5 days after purchase as likely", () => {
+it("bank rows dated by posting pair twins posted up to 4 days after purchase and leave 5 day lags unmatched", () => {
   expect(counts(bank(false))).toEqual({
-    link: { sure: 12, likely: 8, unmatched: 0, wrong: 0 },
+    link: { sure: 17, likely: 0, unmatched: 3, wrong: 0 },
     duplicates: { sure: 12, likely: 1, tied: 0, unpaired: 7, wrong: 0 },
   });
 });
 
 it("bank rows dated by purchase pair every twin with its ledger row", () => {
   expect(counts(bank(true))).toEqual({
-    link: { sure: 14, likely: 6, unmatched: 0, wrong: 0 },
+    link: { sure: 20, likely: 0, unmatched: 0, wrong: 0 },
     duplicates: { sure: 14, likely: 6, tied: 0, unpaired: 0, wrong: 0 },
   });
 });

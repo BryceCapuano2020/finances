@@ -375,3 +375,9 @@ Match Monarch for now.
 
 - A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
 - The Bills header counts paid per category up to its plan, so paid is a part of the total.
+
+## Imported charges and their bank copies (2026-12-22, #949)
+
+- Imported and bank rows pair one to one by account and exact amount, nearest date first, at most 4 days apart. The name only breaks ties between equally near rows. A paired row is sure, not likely, so connecting a bank no longer leaves both copies. The bank row stays and takes over the imported row's hand-set fields.
+- Two real charges of one amount on one day that both sources saw stay two rows. An imported row with no bank partner stays.
+- Rows already doubled are repaired on the next sync through the change log, so Undo works. Not built yet (#949).

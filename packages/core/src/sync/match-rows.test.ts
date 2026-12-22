@@ -48,15 +48,15 @@ describe("matchRows", () => {
     expect(result.unmatched_monarch).toEqual([]);
   });
 
-  it("does not pair different merchants", () => {
+  it("does not pair different merchants whose amounts differ", () => {
     const result = matchRows(
       [row("p1", "2030-03-02", -1_250, "Bus Line")],
-      [row("m1", "2030-03-02", -1_250, "Book Shop")],
+      [row("m1", "2030-03-02", -1_251, "Book Shop")],
     );
     expect(result.sure).toEqual([]);
   });
 
-  it("offers a same-day exact amount as likely when the names differ", () => {
+  it("pairs a same-day exact amount as sure when the names differ", () => {
     const result = matchRows(
       [
         row("p1", "2030-03-02", 7_410, "Warehouse Club"),
@@ -67,18 +67,83 @@ describe("matchRows", () => {
         row("m2", "2030-03-02", 7_410, "Other Friend"),
       ],
     );
-    expect(result.sure).toEqual([]);
-    expect(result.likely).toHaveLength(2);
+    expect(result.sure).toHaveLength(2);
+    expect(result.likely).toEqual([]);
     expect(result.unmatched_plaid).toEqual([]);
     expect(result.unmatched_monarch).toEqual([]);
   });
 
-  it("pairs different names a day apart as likely", () => {
+  describe("imported charge and its bank copy (issue 949)", () => {
+    it("pairs different names on the same day and the same amount as sure", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -10_000, "CPA CITATION")],
+        [row("m1", "2030-12-04", -10_000, "City Parking Agency")],
+      );
+      expect(r.sure).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+      expect(r.likely).toEqual([]);
+    });
+
+    it("pairs different names up to 4 days apart and not 5", () => {
+      const at = (day: string) =>
+        matchRows(
+          [row("p1", day, -10_000, "CPA CITATION")],
+          [row("m1", "2030-12-04", -10_000, "City Parking Agency")],
+        );
+      expect(at("2030-12-08").sure).toHaveLength(1);
+      expect(at("2030-12-09").sure).toEqual([]);
+    });
+
+    it("pairs a $5 cafe charge on three days of one week one to one by nearest date", () => {
+      const l = ["01", "03", "05"].map((d) => row(`m${d}`, `2030-12-${d}`, -500, "Cafe"));
+      const b = ["02", "04", "06"].map((d) => row(`p${d}`, `2030-12-${d}`, -500, "SQ *CF 77"));
+      const r = matchRows(b, l);
+      expect(r.sure.map((p) => `${p.monarch_id}:${p.plaid_id}`).sort()).toEqual([
+        "m01:p02",
+        "m03:p04",
+        "m05:p06",
+      ]);
+      expect([r.unmatched_plaid, r.unmatched_monarch]).toEqual([[], []]);
+    });
+
+    it("keeps two real charges of one amount on one day as two pairs", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -900, "X1"), row("p2", "2030-12-04", -900, "X2")],
+        [row("m1", "2030-12-04", -900, "Y1"), row("m2", "2030-12-04", -900, "Y2")],
+      );
+      expect(r.sure).toHaveLength(2);
+    });
+
+    it("leaves an imported row with no bank partner unmatched", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -900, "X1"), row("p9", "2030-12-20", -100, "Z")],
+        [row("m1", "2030-12-04", -900, "Y1"), row("m2", "2030-12-10", -777, "Gym")],
+      );
+      expect(r.unmatched_monarch).toEqual(["m2"]);
+    });
+
+    it("lets the name break a tie between equally near imported rows", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -900, "Blue Bottle")],
+        [row("m1", "2030-12-03", -900, "Other Shop"), row("m2", "2030-12-05", -900, "Blue Bottle")],
+      );
+      expect(r.sure).toEqual([{ plaid_id: "p1", monarch_id: "m2" }]);
+    });
+
+    it("never lets the name beat a nearer date", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -900, "Blue Bottle")],
+        [row("m1", "2030-12-04", -900, "Other Shop"), row("m2", "2030-12-06", -900, "Blue Bottle")],
+      );
+      expect(r.sure).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+    });
+  });
+
+  it("pairs different names a day apart as sure", () => {
     const result = matchRows(
       [row("p1", "2030-03-03", 7_410, "Warehouse Club")],
       [row("m1", "2030-03-02", 7_410, "Sample Friend")],
     );
-    expect(result.likely).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+    expect(result.sure).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
   });
 
   it("does not pair different names six days apart", () => {
@@ -154,7 +219,7 @@ describe("matchRows", () => {
     const bank = (...dates: string[]) =>
       dates.map((d, i) => row(`p${i + 1}`, d, -4_100, "Quay Pump 8"));
     const pairs = (r: ReturnType<typeof matchRows>) =>
-      r.likely.map((p) => `${p.monarch_id}:${p.plaid_id}`).sort();
+      [...r.sure, ...r.likely].map((p) => `${p.monarch_id}:${p.plaid_id}`).sort();
 
     it("s1 pairs each charge with its own twin", () => {
       const r = matchRows(bank("2030-05-02", "2030-05-05"), ingot);
@@ -189,7 +254,7 @@ describe("matchRows", () => {
       ];
       const b = [
         row("p1", "2030-05-02", -5_500, "Quay Pump 8"),
-        row("p2", "2030-05-07", -5_500, "Quay Pump 9"),
+        row("p2", "2030-05-06", -5_500, "Quay Pump 9"),
       ];
       const r = matchRows(b, l);
       expect(pairs(r)).toEqual(["m1:p1", "m2:p2"]);
@@ -204,9 +269,9 @@ describe("matchRows", () => {
       expect(r.history).toEqual(["p1"]);
     });
 
-    it("pairs a purchase with its posted twin five days later, under a different name", () => {
+    it("pairs a purchase with its posted twin four days later, under a different name", () => {
       const r = matchRows(
-        [row("p1", "2030-03-08", -2_000, "Quay Pump 8")],
+        [row("p1", "2030-03-07", -2_000, "Quay Pump 8")],
         [row("m1", "2030-03-03", -2_000, "Lantern Cafe")],
       );
       expect(pairs(r)).toEqual(["m1:p1"]);
