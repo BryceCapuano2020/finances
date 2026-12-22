@@ -22,7 +22,7 @@ const Accounts = ({
   return accounts.map(({ accountId, pairs }) => {
     const name = allAccounts.find((a) => a.id === accountId)?.name ?? "Account";
     return (
-      <section key={accountId} className="dup-account" aria-label={name}>
+      <section key={accountId} aria-label={name}>
         <h3>{name}</h3>
         <ul>
           {pairs.map((pair) => (
@@ -84,7 +84,7 @@ export const Duplicates = () => {
           </div>
           <Accounts accounts={view.sure} checked={checked} onToggle={toggle} />
           {view.tiedCount ? (
-            <section className="col" aria-label="Tied">
+            <section className="dup" aria-label="Tied">
               <h2>Tied</h2>
               <Accounts accounts={view.tied} checked={checked} onToggle={toggle} />
             </section>
