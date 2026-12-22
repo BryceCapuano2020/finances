@@ -9,7 +9,6 @@ const SIZES = [
 
 const HOLD = "monarch:hold";
 
-// An imported gas hold on a linked account whose feed has since run well past it.
 const withHold = () => {
   const base = demoSnapshot();
   const feed = base.transactions.find((t) => t.amountCents < 0 && !t.pending);
@@ -61,7 +60,6 @@ export const defineNeverPostedTests = () => {
       const row = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
       const tag = row.getByText("Never posted", { exact: true });
       await tag.scrollIntoViewIfNeeded();
-      // WebKit reports no intersection inside a content-visibility row, so the box is measured.
       await expect(tag).toBeVisible();
       const box = await tag.boundingBox();
       expect(box && box.x >= 0 && box.x + box.width <= size.width).toBe(true);

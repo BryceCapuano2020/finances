@@ -272,6 +272,7 @@ export interface Snapshot {
   transferPairs?: TransferPair[];
   rejectedPairIds?: string[];
   paybackLinks?: PaybackLink[];
+  mergedKeepIds?: string[];
   tags?: Tag[];
   budgetSettings?: BudgetSettings;
   bufferTargetCents?: Cents;

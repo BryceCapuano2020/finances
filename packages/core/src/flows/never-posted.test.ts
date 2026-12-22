@@ -37,20 +37,22 @@ const hold = (patch: Partial<Transaction> = {}) =>
 const feed = (day: number, cents = -4_300, patch: Partial<Transaction> = {}) =>
   row(`plaid:${day}:${cents}`, day, { amountCents: cents, ...patch });
 
-// The feed of every case below reaches back before the charge unless it says otherwise.
 const FIRST = () => row("plaid:first", 1, { amountCents: -100 });
 
 const snapshot = (transactions: Transaction[], of: Account = account()) =>
   ({
     accounts: [of],
-    categories: [{ id: "gas", name: "Gas", kind: "expense" }],
+    categories: [
+      { id: "gas", name: "Gas", kind: "expense" },
+      { id: "pay", name: "Pay", kind: "income" },
+      { id: "move", name: "Transfer", kind: "transfer" },
+    ],
     transactions,
   }) as unknown as Snapshot;
 
 const never = (rows: Transaction[], of?: Account) => [
   ...neverPostedIds(snapshot([FIRST(), ...rows], of)),
 ];
-// What counts beyond the feed's first row.
 const spent = (rows: Transaction[]) =>
   countedTransactions(snapshot([FIRST(), ...rows]), true).reduce(
     (sum, t) => sum - t.amountCents,
@@ -92,7 +94,7 @@ describe("an imported pending charge that never posted", () => {
   it.each([
     ["a bank pending row", row("plaid:p", 3, { pending: true })],
     ["a posted imported row", row("monarch:posted", 3)],
-    ["a pending deposit", hold({ amountCents: 10_000 })],
+    ["a pending deposit filed as income", hold({ amountCents: 10_000, categoryId: "pay" })],
   ])("is not %s", (_, other) => {
     expect(never([other, feed(20)])).toEqual([]);
   });
@@ -118,6 +120,34 @@ describe("an imported pending charge that never posted", () => {
         expect(spent(rows)).toBe(spent(bank) + (dropped ? 0 : 10_000));
       }),
     );
+  });
+});
+
+describe("an imported pending refund that never posted", () => {
+  const refund = (patch: Partial<Transaction> = {}) => hold({ amountCents: 10_000, ...patch });
+
+  it.each([
+    ["filed in an expense category", "gas"],
+    ["not filed", null],
+  ])("stops counting when %s", (_, categoryId) => {
+    expect(never([refund({ categoryId }), feed(20)])).toEqual(["monarch:hold"]);
+    expect(spent([refund({ categoryId }), feed(20)])).toBe(4_300);
+  });
+
+  it("still counts when the bank posts it", () => {
+    expect(never([refund(), feed(5, 10_000), feed(20)])).toEqual([]);
+  });
+
+  it("is not money moved", () => {
+    expect(never([refund({ categoryId: "move" }), feed(20)])).toEqual([]);
+  });
+
+  it.each([
+    ["a confirmed payback", { paybackLinks: [{ paybackId: "monarch:hold", confirmed: true }] }],
+    ["a confirmed transfer", { transferPairs: [{ inId: "monarch:hold", confirmed: true }] }],
+  ])("counts when the owner linked it as %s", (_, links) => {
+    const rows = [FIRST(), refund(), feed(20)];
+    expect([...neverPostedIds({ ...snapshot(rows), ...links } as Snapshot)]).toEqual([]);
   });
 });
 

@@ -226,7 +226,6 @@ export const Panel = ({
     );
   };
 
-  // Left out without the owner asking, so including it is what has to be stored.
   const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
 
   const toggleSpending = (hidden: boolean) => {

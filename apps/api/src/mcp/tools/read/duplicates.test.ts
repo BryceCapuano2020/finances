@@ -1,4 +1,9 @@
-import type { DuplicatePair, Duplicates, Transaction } from "@finances/core";
+import {
+  type DuplicatePair,
+  type Duplicates,
+  neverPostedIds,
+  type Transaction,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeTransaction } from "../../../../test/builders.ts";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
@@ -137,7 +142,7 @@ describe("find_duplicates follows the Duplicates screen", () => {
 });
 
 describe("a charge that never posted", () => {
-  const seeded = async () => {
+  const seeded = async (later = true) => {
     const f = await writeFixture();
     await f.ledger.upsertAccounts([
       makeAccount({ id: "card", name: "Juniper", externalId: "x", source: "plaid" }),
@@ -155,7 +160,7 @@ describe("a charge that never posted", () => {
       row("plaid:first", 1, -100),
       row("monarch:hold", 3, -500, true),
       row("plaid:other", 9, -500),
-      row("monarch:late", 12, -700),
+      ...(later ? [row("monarch:late", 12, -700)] : []),
     ]);
     return f;
   };
@@ -167,5 +172,58 @@ describe("a charge that never posted", () => {
       if (!outcome.ok) throw new Error(outcome.error.message);
       expect((outcome.value as unknown as { pairs: ToolPair[] }).pairs).toEqual([]);
     }
+  });
+
+  const twins = async (later: boolean) => {
+    const f = await seeded(later);
+    const row = (id: string, n: number, pending: boolean) =>
+      makeTransaction({
+        id,
+        accountId: "card",
+        date: day(n),
+        amountCents: -900,
+        pending,
+        categoryId: null,
+      });
+    await f.ledger.upsertTransactions([
+      row("monarch:a", 4, true),
+      row("monarch:b", 4, true),
+      row("plaid:posted", 5, false),
+    ]);
+    const routes = ledgerRoutes(() => f.ledger);
+    const offered = async () => (await (await routes.request("/duplicates")).json()) as Duplicates;
+    const unposted = async () =>
+      neverPostedIds(await f.ledger.snapshot("0000-01-01", "9999-12-31"));
+    return { f, routes, offered, unposted };
+  };
+
+  it.each([
+    ["inside the imported days", true],
+    ["after the last imported row", false],
+  ])("offers the twin that counts, with the charge %s", async (_, later) => {
+    const { f, offered, unposted } = await twins(later);
+    const never = await unposted();
+    const [dead, counted] = never.has("monarch:a")
+      ? ["monarch:a", "monarch:b"]
+      : ["monarch:b", "monarch:a"];
+    expect(never.has(dead)).toBe(true);
+    const groups = (await offered()).groups.flatMap((g) => [...g.pairs, ...g.tied]);
+    expect(groups.map((p) => p.removeId)).toEqual([counted]);
+    const outcome = await f.call("find_duplicates", { account: "Juniper" });
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    const tool = (outcome.value as unknown as { pairs: ToolPair[] }).pairs;
+    expect(tool.map((p) => p.remove_id)).toEqual([counted]);
+  });
+
+  it("stays never posted after the twin that counts is merged", async () => {
+    const { routes, offered, unposted } = await twins(true);
+    const before = await unposted();
+    const [pair] = (await offered()).groups.flatMap((g) => [...g.pairs, ...g.tied]);
+    const merged = await routes.request("/duplicates/merge", {
+      method: "POST",
+      body: JSON.stringify({ pairs: [{ keepId: pair?.keepId, removeId: pair?.removeId }] }),
+    });
+    expect(merged.status).toBe(200);
+    expect([...(await unposted())].sort()).toEqual([...before].sort());
   });
 });
