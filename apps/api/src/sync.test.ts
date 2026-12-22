@@ -27,6 +27,8 @@ const fakeStore = () => {
     recurringMarks: async () => ({ confirmed: [], rejected: [] }),
     recategorize: async () => {},
     reopenReview: async () => {},
+    scheduleEntries: async () => [],
+    refreshSchedule: async () => {},
   } as unknown as SyncStore;
   return { store, recorded, saved };
 };

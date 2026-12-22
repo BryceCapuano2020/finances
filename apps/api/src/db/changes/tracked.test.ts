@@ -179,6 +179,24 @@ const ROWS: Record<string, Row> = {
       next_date: "2030-02-05",
     },
   },
+  schedule_entries: {
+    key: { id: "manual:e1" },
+    values: {
+      kind: "bill",
+      name: "Fiber Co",
+      payees_json: '["Fiber Co"]',
+      category_id: null,
+      account_id: "a1",
+      amount_cents: -5_500,
+      amount_varies: 0,
+      cadence_json: '{"every":"month","interval":1,"day":5}',
+      anchor: "2030-01-05",
+      ends_on: null,
+      state: "confirmed",
+      strength: null,
+      updated_at: STAMP,
+    },
+  },
   insights: { key: { key: "k1" }, values: {}, owned: (l) => l.dismissInsight("k1") },
 };
 
