@@ -265,7 +265,6 @@ export const Budget = () => {
         />
         {group("non_monthly")}
         {sectionOf("unplanned") && !drafting ? (
-          // Against the average month this section holds only turned off spending.
           <PlanGroup
             title="Unplanned"
             rows={groupRows("unplanned")}

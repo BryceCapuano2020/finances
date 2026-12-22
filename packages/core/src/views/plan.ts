@@ -416,7 +416,6 @@ const planBuilder = (
       if (averages ? !idle || showUnused : hiddenSpent !== 0)
         put(averages ? "flexible" : "unplanned", row);
     }
-    // Turned off categories carry no plan, and their charges still count in Spent.
     const offIds = snapshot.categories
       .filter((c) => c.kind === "expense" && off.has(c.id))
       .map((c) => c.id);
