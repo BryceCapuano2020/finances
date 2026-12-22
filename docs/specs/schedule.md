@@ -45,9 +45,15 @@ interface Due {
   payments: { transactionId: string; cents: number }[];
 }
 
+type ProposedEdit =
+  | { entryId: string; reason: "amount"; amountCents: number; since: IsoDate }
+  | { entryId: string; reason: "ended"; endsOn: IsoDate }
+  | { entryId: string; reason: "payee"; payee: string };
+
 dueDates(entry, from, to): IsoDate[]
 settle(entries, transactions, from, to, today): Due[]
 suggest(transactions, entries, today): ScheduleEntry[]
+proposeEdits(entries, transactions, today): ProposedEdit[]
 nextPaycheck(dues, today): Due | null
 unpaid(dues, from, to): Due[]
 ```
@@ -59,10 +65,10 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - Two entries that share a payee split the payments by amount first, then by date.
 - Parts add up. Two halves pay a bill, and one half is `part-paid`. A roommate's payback does not make a paid bill unpaid: settling uses the full charge, and spending uses the net.
 - `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it.
-- An amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
+- For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
 - A payment exactly halfway between two due dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
-- A paycheck expects the regular amount. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
+- A paycheck expects the regular amount. A deposit more than 25 percent off never settles it, unless `amountVaries`. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
 - A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
@@ -77,6 +83,8 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - Strong means steady amounts, or a known bill or income category, and the last payment within 1.5 cycles.
 - Never suggest what the owner dismissed, ended or already has under another payee name. Offer a new name as an edit to the existing entry.
 - Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.
+
+- `suggest` returns new entries only. `proposeEdits` returns changes to existing ones: a new price from the payment that showed it, an end after 3 missed dates with `endsOn` at the last paid due date, or a new payee name. It never applies one. Accepting an edit goes through `saveScheduleEntry`, and an end goes through `decideScheduleEntry`. `get_schedule` and the screen show them beside their entry.
 
 ## Storage and editing
 - D1 table `schedule_entries`, next free migration number in the Ledger range, tracked by the change log.
