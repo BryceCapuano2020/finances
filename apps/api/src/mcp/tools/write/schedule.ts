@@ -84,7 +84,7 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
   name: "save_schedule_entry",
   title: "Save schedule entries",
   description:
-    "Adds or edits bills, paychecks and subscriptions, several in one call. Give id to edit. Without one, kind, name, amount_cents, cadence and anchor are required. amount_cents is positive for a paycheck and negative otherwise. A saved entry is confirmed.",
+    "Adds or edits bills, paychecks and subscriptions, several in one call. Give id to edit. A new one needs kind, name, amount_cents, cadence and anchor. amount_cents is positive for a paycheck, else negative. Saved entries are confirmed.",
   input: {
     entries: list({ id: { kind: "id", optional: true }, ...snakeFields(scheduleInputArgs) }),
   },
@@ -124,7 +124,7 @@ export const decideScheduleEntryTool = commandTool<
   name: "decide_schedule_entry",
   title: "Decide schedule entries",
   description:
-    "Confirms, dismisses or ends bills, paychecks and subscriptions, several in one call. Confirm clears an end date. end takes ends_on, which defaults to the later of today and the first date. dismiss-edit turns down an edit get_schedule offered: give its reason, and its amount_cents, ends_on or payee as value. It changes nothing else.",
+    "Confirms, dismisses or ends bills, paychecks and subscriptions, several in one call. Confirm clears an end date. dismiss-edit turns down an edit get_schedule offered and changes nothing else.",
   input: { decisions: list(snakeFields(decideScheduleArgs)) },
   command: decideScheduleEntry,
   async prepare({ decisions }, ctx) {
@@ -145,7 +145,7 @@ export const deleteScheduleEntryTool = commandTool<DeleteSchedule, DeleteSchedul
   name: "delete_schedule_entry",
   title: "Delete schedule entries",
   description:
-    "Deletes bills, paychecks or subscriptions. Undo restores them. Sync may suggest a deleted one again, so dismiss it to keep it away.",
+    "Deletes bills, paychecks or subscriptions. Undo restores them. Dismiss instead to stop sync suggesting one again.",
   input: deleteScheduleArgs,
   command: deleteScheduleEntry,
   async prepare(args, ctx) {
