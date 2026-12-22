@@ -49,24 +49,24 @@ const countObservers = (page: Page) =>
  * view, so this keeps the end in view. The Load older button is back, enabled, only once the
  * last step is in. Two frames then let the layout work that step queued run, so a click is
  * measured on its own.
+ *
+ * The wait runs inside the page, one check per frame. Each call from the test runner makes a
+ * traced run copy the whole list, which costs seconds once thousands of rows are mounted.
  */
 const settle = async (page: Page, rows?: number) => {
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        return page.evaluate(
-          (want) =>
-            (want === undefined || document.getElementsByClassName("tx-block").length >= want) &&
-            [...document.querySelectorAll("button")].some(
-              (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
-            ),
-          rows,
-        );
-      },
-      { timeout: 90_000 },
-    )
-    .toBe(true);
+  await page.waitForFunction(
+    (want) => {
+      window.scrollTo(0, document.body.scrollHeight);
+      return (
+        (want === undefined || document.getElementsByClassName("tx-block").length >= want) &&
+        [...document.querySelectorAll("button")].some(
+          (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
+        )
+      );
+    },
+    rows,
+    { timeout: 90_000 },
+  );
   await page.evaluate(
     () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
@@ -137,7 +137,8 @@ const loadOlder = async (page: Page, timed: boolean) => {
   await page.locator(".tx-block").first().waitFor();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
+  // A slow CPU only matters to the time budget. The other checks count work.
+  if (timed) await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
   const times: number[] = [];
   const made: number[] = [];
   const recalc: number[] = [];
@@ -172,6 +173,8 @@ const loadOlder = async (page: Page, timed: boolean) => {
     const after = await work(cdp);
     tasks.push(Math.round((after.TaskDuration - before.TaskDuration) * 1000));
     scripts.push(Math.round((after.ScriptDuration - before.ScriptDuration) * 1000));
+    made.push((await stats(page)).made);
+    if (!timed) continue;
     // Style and layout of the whole mounted list, forced the same way after every click.
     recalc.push(
       await page.evaluate(() => {
@@ -184,7 +187,6 @@ const loadOlder = async (page: Page, timed: boolean) => {
         return Math.round((performance.now() - t0) / 5);
       }),
     );
-    made.push((await stats(page)).made);
   }
   const rows = await page.locator(".tx-block").count();
   console.log(
