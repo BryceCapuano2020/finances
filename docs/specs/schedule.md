@@ -127,7 +127,7 @@ Routes, camelCase, under the same prefix as `/recurring`:
 - Bad input answers 400 with a message naming the field. An unknown id answers 404.
 
 MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` and change id:
-- `get_schedule`: `kind?`, `state?`, `from?`, `to?`. Returns `entries` (every field, `next_due`, `status`, `yearly_cents`, `suggested`), `edits`, and `before_next_paycheck` (`paycheck`, `unpaid`, `total_cents`). Entries tied to an account the connection may not read are left out.
+- `get_schedule`: `kind?`, `state?`, `from?`, `to?`. Returns `entries` (every field, `next_due` (the oldest unpaid date marked `late` when there is one, otherwise the next date), `status`, `yearly_cents`, `suggested`), `edits`, and `before_next_paycheck` (`paycheck`, `unpaid`, `total_cents`). Entries tied to an account the connection may not read are left out.
 - `save_schedule_entry`: `entries`, each with the `EntryInput` fields plus an optional `id` to edit. Categories and accounts by name or id, as in `save_rule`.
 - `decide_schedule_entry`: `decisions`, as above.
 - `delete_schedule_entry`: `ids`. Marked destructive.
