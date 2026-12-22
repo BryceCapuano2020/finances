@@ -41,19 +41,21 @@ const linkedByOwner = (snapshot: Snapshot): Set<string> =>
     ...(snapshot.transferPairs ?? []).filter((p) => p.confirmed).flatMap((p) => [p.outId, p.inId]),
   ]);
 
-const unposted = (
-  rows: Transaction[],
-  bank: Transaction[],
-  taken: ReadonlySet<string>,
-): string[] => {
+const pairsWithin = (rows: Transaction[], bank: Transaction[]) =>
+  pairRows(rows.map(matchable), bank.map(matchable), POST_DAYS).pairs;
+
+const unposted = (rows: Transaction[], account: Transaction[], taken: ReadonlySet<string>) => {
+  const bank = account.filter((t) => t.id.startsWith(BANK_ID_PREFIX));
   const dates = bank.map((t) => t.date).sort();
   const [first, last] = [dates[0], dates.at(-1)];
   if (!first || !last) return [];
   const due = rows.filter((t) => first <= t.date && addDays(t.date, POST_DAYS) <= last);
   if (!due.length) return [];
-  const free = bank.filter((t) => !taken.has(t.id));
-  const { pairs } = pairRows(due.map(matchable), free.map(matchable), POST_DAYS);
-  const paired = new Set(pairs.map((p) => p.left.id));
+  const posted = account.filter((t) => !t.pending && t.id.startsWith(IMPORTED_ID_PREFIX));
+  const open = bank.filter((t) => !taken.has(t.id));
+  const claimed = new Set(pairsWithin(posted, open).map((p) => p.right.id));
+  const free = open.filter((t) => !claimed.has(t.id));
+  const paired = new Set(pairsWithin(due, free).map((p) => p.left.id));
   return due.filter((t) => !paired.has(t.id)).map((t) => t.id);
 };
 
@@ -71,7 +73,7 @@ export const neverPostedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
     [...accounts].flatMap((id) =>
       unposted(
         candidates.filter((t) => t.accountId === id),
-        snapshot.transactions.filter((t) => t.accountId === id && t.id.startsWith(BANK_ID_PREFIX)),
+        snapshot.transactions.filter((t) => t.accountId === id),
         taken,
       ),
     ),

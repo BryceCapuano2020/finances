@@ -152,6 +152,11 @@ describe("an imported pending refund that never posted", () => {
 });
 
 describe("what the feed and the owner can vouch for", () => {
+  it("gives a bank row to the posted import before the hold", () => {
+    const copy = hold({ id: "monarch:posted", pending: false });
+    expect(never([hold(), copy, feed(5, -10_000), feed(20)])).toEqual(["monarch:hold"]);
+  });
+
   it("still counts a charge the feed starts after", () => {
     expect([...neverPostedIds(snapshot([hold(), feed(20)]))]).toEqual([]);
   });
