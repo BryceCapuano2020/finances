@@ -179,6 +179,30 @@ describe("own money moves across a switch from imported history", () => {
             { backfill, liveEnd: true, perAccount: true },
           );
           const view = netWorthView(points, accounts, TODAY, "ALL", { whole: false });
+          const counts = (c: (typeof charges)[number]) => {
+            const at = household.find((a) => a.id === c.accountId);
+            if (!at || c.date <= day(0)) return false;
+            if (at.join === switched) return shape !== "matched copies" || c.date !== day(switched);
+            const drawnBack = backfill && at.type !== "investment";
+            return c.date > day(drawnBack ? switched : at.join);
+          };
+          const spent = charges.filter(counts).reduce((sum, c) => sum + c.cents, 0);
+          // Stray copies that closed before the switch day leave as a drop, and nothing else differs.
+          // An unmatched copy still blocks the guess about an account that was never imported, for a
+          // move that is over by the switch day.
+          const guessed = transfers.some(
+            (t) =>
+              t.out.date <= day(switched) &&
+              t.into.date <= day(switched) &&
+              [t.out, t.into].some((l) => !first.some((a) => a.id === l.accountId)),
+          );
+          if (shape === "matched copies" && !guessed && unmatched.every((s) => s.closes < SWITCH)) {
+            const dropped = history
+              .filter((b) => b.accountId.startsWith("monarch:stray") && b.date === START)
+              .reduce((sum, b) => sum + b.balanceCents, 0);
+            expect(view.changeCents).toBe(spent - dropped);
+            return;
+          }
           if (unmatched.length > 0) {
             const settled = day(switched);
             // Money between two matched copies is judged from their own rows, strays or not.
@@ -201,14 +225,6 @@ describe("own money moves across a switch from imported history", () => {
             expect(view.changeCents).toBe(main.changeCents);
             return;
           }
-          const counts = (c: (typeof charges)[number]) => {
-            const at = household.find((a) => a.id === c.accountId);
-            if (!at || c.date <= day(0)) return false;
-            if (at.join === switched) return shape !== "matched copies" || c.date !== day(switched);
-            const drawnBack = backfill && at.type !== "investment";
-            return c.date > day(drawnBack ? switched : at.join);
-          };
-          const spent = charges.filter(counts).reduce((sum, c) => sum + c.cents, 0);
           expect(view.changeCents).toBe(spent);
         },
       ),
