@@ -121,6 +121,30 @@ describe("matchRows", () => {
       expect(r.unmatched_monarch).toEqual(["m2"]);
     });
 
+    it("keeps a bank row with no imported partner when an equal amount to the same payee came weeks earlier", () => {
+      const r = matchRows(
+        [row("p1", "2030-11-10", -500, "Cafe"), row("p2", "2030-12-04", -500, "Cafe")],
+        [row("m1", "2030-12-04", -500, "Cafe"), row("m0", "2030-11-01", -777, "Gym")],
+      );
+      expect(r.sure).toEqual([{ plaid_id: "p2", monarch_id: "m1" }]);
+      expect(r.likely).toEqual([]);
+      expect(r.unmatched_plaid).toEqual(["p1"]);
+    });
+
+    it("pairs one imported row with one of two equal bank rows and keeps the other", () => {
+      const r = matchRows(
+        [row("p1", "2030-12-04", -500, "Cafe"), row("p2", "2030-12-04", -500, "Cafe")],
+        [row("m1", "2030-12-04", -500, "Cafe")],
+      );
+      expect(r.sure).toHaveLength(1);
+      expect(r.likely).toEqual([]);
+      const paired = r.sure.map((p) => p.plaid_id);
+      const leftover = ["p1", "p2"].filter((id) => !paired.includes(id));
+      expect(r.unmatched_plaid).toEqual(leftover);
+      expect(r.unmatched_plaid).toHaveLength(1);
+      expect(r.unmatched_monarch).toEqual([]);
+    });
+
     it("lets the name break a tie between equally near imported rows", () => {
       const r = matchRows(
         [row("p1", "2030-12-04", -900, "Blue Bottle")],
