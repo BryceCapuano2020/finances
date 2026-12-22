@@ -1,22 +1,18 @@
 import {
+  billAmountEdit,
+  billMarks,
   type Transaction as CoreTransaction,
+  type IsoMonth,
   type PaybackLink,
   type SavedFilter,
-  streamsToMark,
   type Tag,
   type TransactionQuery,
-  withBillMark,
+  withEntries,
 } from "@finances/core";
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import { coreSnapshot, coreTransaction, type Transaction } from "../lib/merchant.ts";
-import {
-  type LinesEdit,
-  renameRows,
-  sameMerchantIds,
-  setStreamRejected,
-  withLines,
-} from "../lib/transactionPatch.ts";
+import { type LinesEdit, renameRows, sameMerchantIds, withLines } from "../lib/transactionPatch.ts";
 
 const PAGE = 500;
 
@@ -73,24 +69,43 @@ export const useEditors = () => {
       () => putJson(`/api/transactions/${id}/split`, change),
     );
 
-  const setRecurring = (streamId: string, on: boolean) =>
+  const setRecurring = (entryId: string, on: boolean) =>
     editSnapshot(
-      (s) => setStreamRejected(s, streamId, !on),
+      (s) => withEntries(s, billMarks(coreSnapshot(s).schedule ?? [], { billId: entryId }, on)),
       () =>
-        putJson(`/api/recurring/decisions/${encodeURIComponent(streamId)}`, {
-          decision: on ? "confirmed" : "rejected",
+        postJson("/api/schedule/decide", {
+          decisions: [{ id: entryId, decision: on ? "confirm" : "dismiss" }],
         }),
     );
 
   const setBill = (target: { charge?: CoreTransaction; billId?: string }, isBill: boolean) =>
     editSnapshot(
-      (s) => withBillMark(s, streamsToMark(coreSnapshot(s), today, target, isBill), isBill),
+      (s) => withEntries(s, billMarks(coreSnapshot(s).schedule ?? [], target, isBill)),
       () =>
         postJson("/api/recurring/bills", {
           ...(target.charge ? { transactionId: target.charge.id } : {}),
           ...(target.billId ? { billId: target.billId } : {}),
           isBill,
         }),
+    );
+
+  const setBillAmount = (entryId: string, cents: number, month: IsoMonth) =>
+    editSnapshot(
+      (s) => {
+        const edit = billAmountEdit(coreSnapshot(s), entryId, cents, month, today);
+        if (!edit) return s;
+        const moved = new Set(edit.lines.map((l) => `${l.month}|${l.categoryId}`));
+        const budget = s.budget.filter((l) => !moved.has(`${l.month}|${l.categoryId}`));
+        return { ...withEntries(s, [edit.entry]), budget: [...budget, ...edit.lines] };
+      },
+      () => {
+        const entry = coreSnapshot(snapshot).schedule?.find((e) => e.id === entryId);
+        const sign = Math.sign(entry?.amountCents ?? -1);
+        return patchJson(`/api/schedule/${encodeURIComponent(entryId)}`, {
+          amountCents: sign * Math.abs(cents),
+          planMonth: month,
+        });
+      },
     );
 
   const addBill = (tx: Transaction) => setBill({ charge: coreTransaction(tx) }, true);
@@ -185,6 +200,7 @@ export const useEditors = () => {
     setRecurring,
     addBill,
     setBill,
+    setBillAmount,
     editLines,
   };
 };

@@ -1,6 +1,7 @@
-import { addDays, type IsoDate, setBill, streamsToMark } from "@finances/core";
+import { addDays, billMarks, type IsoDate, setBill } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
 import { parseDecision, parseStreamKey } from "./ledger-input-daily.ts";
 import { badRequest } from "./ledger-respond.ts";
 
@@ -37,10 +38,9 @@ export const ledgerRecurringRoutes = (
     const day = today(c);
     const charge = transactionId ? await ledger.transactionById(transactionId) : null;
     if (transactionId && !charge) return badRequest("transactionId must name a charge");
-    const snapshot = await ledger.snapshot(addDays(day, -SNAPSHOT_DAYS), day);
-    const streams = streamsToMark(
-      snapshot,
-      day,
+    const snapshot = await scheduledSnapshot(ledger, addDays(day, -SNAPSHOT_DAYS), day);
+    const entries = billMarks(
+      snapshot.schedule ?? [],
       { ...(charge ? { charge } : {}), ...(billId ? { billId } : {}) },
       isBill,
     );
@@ -48,7 +48,7 @@ export const ledgerRecurringRoutes = (
       ...(transactionId ? { transaction_id: transactionId } : {}),
       ...(billId ? { bill_id: billId } : {}),
       is_bill: isBill,
-      streams,
+      entries,
     });
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : badRequest(outcome.message);
   });

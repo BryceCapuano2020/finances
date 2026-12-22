@@ -1,5 +1,9 @@
-import type { CashFlowModeView, FlowNodeView, IsoDate } from "@finances/core";
-import { liveStreams } from "@finances/core";
+import type {
+  CashFlowModeView,
+  FlowNodeView,
+  IsoDate,
+  upcomingCategoryBills,
+} from "@finances/core";
 import type { Snapshot, Transaction } from "./merchant.ts";
 
 export type { FlowLink, FlowNode } from "@finances/core";
@@ -14,26 +18,7 @@ export const flowShown = (mode: CashFlowModeView): FlowShown => ({
   incomeCents: mode.headline.incomeCents,
 });
 
-export interface UpcomingBill {
-  id: string;
-  merchant: string;
-  date: IsoDate;
-  amountCents: number;
-}
-
-export const upcomingBills = (
-  snapshot: Pick<Snapshot, "recurring">,
-  categoryId: string,
-  today: IsoDate,
-  to: IsoDate,
-): UpcomingBill[] =>
-  liveStreams(snapshot.recurring, today)
-    .filter((s) => s.categoryId === categoryId && s.amountCents < 0)
-    .flatMap((s) =>
-      s.nextDate && s.nextDate > today && s.nextDate <= to
-        ? [{ id: s.id, merchant: s.merchant, date: s.nextDate, amountCents: s.amountCents }]
-        : [],
-    );
+export type UpcomingBill = ReturnType<typeof upcomingCategoryBills>[number];
 
 export const incomeActivity = (
   snapshot: Pick<Snapshot, "transactions" | "categories">,

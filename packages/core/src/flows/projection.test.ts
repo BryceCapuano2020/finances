@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { category, stream, tx, withSnapshot } from "../insights/testkit.ts";
 import { cashFlow } from "./cash-flow.ts";
-import { upcomingPaychecks } from "./paychecks.ts";
 
 const categories = [
   category({ id: "pay", name: "Pay", group: "Income", kind: "income" }),
@@ -32,47 +31,23 @@ const paychecks = [
     date: "2030-12-02",
   }),
 ];
-const snap = (transactions: ReturnType<typeof tx>[], extra = {}) =>
-  withSnapshot({ asOf: "2030-12-10", categories, transactions, ...extra });
-const options = { today: "2030-12-10", projected: true };
-
-describe("upcomingPaychecks", () => {
-  it("steps a detected biweekly pay forward to the end of the period", () => {
-    const dates = upcomingPaychecks(snap(paychecks), "2030-12-10", "2030-12-31").map((p) => p.date);
-    expect(dates).toEqual(["2030-12-16", "2030-12-30"]);
-  });
-
-  it("needs three paychecks in a regular rhythm", () => {
-    expect(upcomingPaychecks(snap(paychecks.slice(1)), "2030-12-10", "2030-12-31")).toEqual([]);
-    const odd = [
-      paychecks[0],
-      { ...paychecks[1], date: "2030-11-25" },
-      paychecks[2],
-    ] as typeof paychecks;
-    expect(upcomingPaychecks(snap(odd), "2030-12-10", "2030-12-31")).toEqual([]);
-  });
-
-  it("stops when pay has not landed for more than two cycles", () => {
-    expect(upcomingPaychecks(snap(paychecks), "2031-02-10", "2031-02-28")).toEqual([]);
-  });
-
-  it("skips pay that a recurring stream already schedules", () => {
-    const s = snap(paychecks, {
-      recurring: [
-        stream({
-          id: "s",
-          merchant: "Acme Payroll",
-          cadence: "biweekly",
-          amountCents: 100000,
-          categoryId: "pay",
-          lastDate: "2030-12-02",
-          nextDate: "2030-12-16",
-        }),
-      ],
-    });
-    expect(upcomingPaychecks(s, "2030-12-10", "2030-12-31")).toEqual([]);
-  });
+const salary = stream({
+  id: "salary",
+  merchant: "Acme Payroll",
+  cadence: "biweekly",
+  amountCents: 100000,
+  categoryId: "pay",
+  nextDate: "2030-12-16",
 });
+const snap = (transactions: ReturnType<typeof tx>[], extra = {}) =>
+  withSnapshot({
+    asOf: "2030-12-10",
+    categories,
+    transactions,
+    recurring: transactions.some((t) => t.categoryId === "pay") ? [salary] : [],
+    ...extra,
+  });
+const options = { today: "2030-12-10", projected: true };
 
 describe("projected cash flow", () => {
   it("adds the remaining paydays to income and savings", () => {
@@ -126,12 +101,6 @@ describe("open month before payday", () => {
     tx({ id: "w", categoryId: "food", amountCents: -90000, date: "2030-12-04" }),
     tx({ id: "r", categoryId: "rent", amountCents: -120000, date: "2030-12-03" }),
   ];
-  const beforePayday = [
-    { ...paychecks[0], id: "b1", date: "2030-10-20" },
-    { ...paychecks[1], id: "b2", date: "2030-11-03" },
-    { ...paychecks[2], id: "b3", date: "2030-11-17" },
-    ...spending,
-  ] as typeof paychecks;
   const monthly = (day: string) =>
     stream({
       id: "s",
@@ -167,11 +136,6 @@ describe("open month before payday", () => {
 
   it("counts only paychecks due in the rest of the month", () => {
     expect(run({ recurring: [monthly("2031-01-05")] }).incomeCents).toBe(0);
-  });
-
-  it("detects pay from history when no stream exists", () => {
-    const flow = cashFlow(snap(beforePayday), "2030-12-01", "2030-12-31", { today: "2030-12-10" });
-    expect(flow.nodes.find((n) => n.id === "inc:pay")?.projectedCents).toBe(200000);
   });
 
   it("keeps every node in equal to its out", () => {

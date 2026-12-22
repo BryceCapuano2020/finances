@@ -1,10 +1,15 @@
-import { cashFlowViews, categoryActivity, periodContains } from "@finances/core";
+import {
+  cashFlowViews,
+  categoryActivity,
+  periodContains,
+  upcomingCategoryBills,
+} from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { type FlowNode, flowShown, incomeActivity, upcomingBills } from "../lib/cashflow.ts";
+import { type FlowNode, flowShown, incomeActivity } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
 import { formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
@@ -106,7 +111,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
         : [];
   const upcoming =
     isProjected && picked?.kind === "category" && categoryId
-      ? upcomingBills(snapshot, categoryId, today, period.end)
+      ? upcomingCategoryBills(coreSnapshot(snapshot), categoryId, today, period.end)
       : [];
 
   return (

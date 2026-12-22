@@ -7,6 +7,7 @@ import {
   type Snapshot,
   scopeSnapshot,
 } from "@finances/core";
+import { scheduledSnapshot } from "../../../db/scheduled-snapshot.ts";
 import type { ToolContext } from "../../contract.ts";
 
 export const historyFrom = (ctx: ToolContext): IsoDate => historyStart(ctx.today);
@@ -16,7 +17,7 @@ const scoped = async (ctx: ToolContext, snapshot: Promise<Snapshot>): Promise<Sn
 
 export const loadSnapshot = (ctx: ToolContext, from?: IsoDate): Promise<Snapshot> => {
   const start = historyFrom(ctx);
-  return scoped(ctx, ctx.ledger.snapshot(from && from < start ? from : start, ctx.today));
+  return scoped(ctx, scheduledSnapshot(ctx.ledger, from && from < start ? from : start, ctx.today));
 };
 
 export const loadReference = (ctx: ToolContext): Promise<Snapshot> =>

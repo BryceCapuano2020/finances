@@ -2,6 +2,7 @@ import {
   addDays,
   autoBudget,
   billsCardFigures,
+  billsScheduled,
   billsView,
   budgetFor,
   categoryAverages,
@@ -23,6 +24,7 @@ import { Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
+import { useEditors } from "../hooks/useEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { usePreferences } from "../hooks/usePreferences.ts";
 import { turnedOff } from "../lib/budget.ts";
@@ -54,6 +56,7 @@ export const Budget = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const editors = useBudgetEditors();
+  const { setBillAmount } = useEditors();
   const [error, run] = useAction();
   const toast = useToast();
   const [picked] = usePeriod();
@@ -131,7 +134,7 @@ export const Budget = () => {
     for (const r of s.rows) if (s.key !== "unplanned") variability.set(r.id, s.key);
   const everyRow = everything.sections.flatMap((s) => s.rows.map(withGroup));
   const bills = billsView(snapshot, month, today, viewOptions());
-  const scheduled = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
+  const scheduled = billsScheduled(snapshot);
   const idleScheduled = (r: PlanRow) =>
     scheduled.has(r.id) && r.planCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>
@@ -263,6 +266,7 @@ export const Budget = () => {
           editing={editing}
           off={settings.offCategoryIds}
           onPlanned={savePlanned}
+          onAmount={(entryId, cents) => run(() => setBillAmount(entryId, cents, month))}
           onTurnOff={toggle}
         />
         {group("non_monthly")}

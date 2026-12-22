@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { entryFor } from "../budget/bill-marks.ts";
 import { dueBills } from "../budget/calendar.ts";
 import { countedIn } from "../budget/spend.ts";
 import { categorize, matchesRule } from "../categorize/index.ts";
 import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
-import type { RecurringStream, Transaction } from "../domain.ts";
+import type { Transaction } from "../domain.ts";
 import * as kit from "../insights/testkit.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { merchantMonthly } from "../merchant/stats.ts";
-import { streamKey } from "../recurring/index.ts";
-import { liveStreams, streamFor } from "../recurring/live.ts";
 import { bankRow, ledgerRow, memoryStore } from "../sync/testkit.ts";
+import { entry } from "../testkit/schedule.ts";
 import { applyBankChanges } from "./apply-bank-changes.ts";
 import { backfillBankRows } from "./backfill-bank-rows.ts";
 import { recategorizeTransactions } from "./recategorize-transactions.ts";
@@ -114,7 +114,7 @@ describe("transaction field totals", () => {
 
 describe("transaction field recurring", () => {
   it("marks the stream of the row's shown merchant and category through decide", () => {
-    const key = streamKey("Corner Cafe", "dining");
+    const key = "corner cafe|dining";
     const ops = memoryStore().plan(decide, {
       recurring: { stream_key: key, decision: "confirmed" },
     });
@@ -130,30 +130,12 @@ describe("transaction field recurring", () => {
 });
 
 describe("transaction field recurring totals", () => {
-  const stream: RecurringStream = {
-    id: "s1",
-    merchant: "Corner Gym",
-    cadence: "monthly",
-    amountCents: -4_000,
-    accountId: null,
-    categoryId: "fitness",
-    lastDate: "2030-03-01",
-    nextDate: "2030-04-01",
-  };
-  const tx = { merchant: " corner  gym", categoryId: "fitness" };
+  const gym = entry({ name: "Corner Gym", amountCents: -4_000, anchor: "2030-04-01" });
+  const tx = { merchant: " corner  gym", categoryId: "fitness", amountCents: -4_000 };
 
-  it("finds the row's stream by shown merchant and category", () => {
-    expect(streamFor([stream], tx)).toBe(stream);
-    expect(streamFor([stream], { ...tx, categoryId: "dining" })).toBeUndefined();
-    expect(streamFor([{ ...stream, categoryId: null }], { ...tx, categoryId: "dining" })).toEqual({
-      ...stream,
-      categoryId: null,
-    });
-  });
-
-  it("turning recurring off drops the stream from forecasts", () => {
-    expect(liveStreams([stream], "2030-03-15")).toEqual([stream]);
-    expect(liveStreams([{ ...stream, rejected: true }], "2030-03-15")).toEqual([]);
+  it("finds the row's entry by the payee it shows", () => {
+    expect(entryFor([gym], tx)).toBe(gym);
+    expect(entryFor([gym], { ...tx, amountCents: 4_000 })).toBeUndefined();
   });
 });
 
@@ -201,18 +183,9 @@ describe("a merchant rename changes only what is shown", () => {
     expect(categorize({ ...snapshot, transactions: [tagged] })).toEqual([]);
   });
 
-  it("keeps the row in its stream and its merchant history", () => {
-    const stream = {
-      id: "s1",
-      merchant: "SQ CORNER CAFE",
-      cadence: "monthly" as const,
-      amountCents: -1_000,
-      accountId: null,
-      categoryId: null,
-      lastDate: null,
-      nextDate: null,
-    };
-    expect(streamFor([stream], renamed)).toBe(stream);
+  it("keeps the row in its entry and its merchant history", () => {
+    const cafe = entry({ name: "SQ CORNER CAFE", amountCents: -1_000, anchor: "2030-04-01" });
+    expect(entryFor([cafe], renamed)).toBe(cafe);
     expect(sourceMerchantOf(renamed)).toBe("SQ CORNER CAFE");
     const plain = kit.tx({ id: "p1", merchant: "SQ CORNER CAFE" });
     const months = merchantMonthly([renamed, plain], "SQ CORNER CAFE", "2026-12-31");
@@ -227,7 +200,9 @@ describe("recurring off leaves bill forecasts", () => {
     expect(due(demo)).toContain("streaming");
     const off = {
       ...demo,
-      recurring: demo.recurring.map((s) => (s.id === "r-streaming" ? { ...s, rejected: true } : s)),
+      schedule: (demo.schedule ?? []).map((e) =>
+        e.id === "r-streaming" ? { ...e, state: "dismissed" as const } : e,
+      ),
     };
     expect(due(off)).not.toContain("streaming");
   });

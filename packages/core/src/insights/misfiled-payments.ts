@@ -25,7 +25,9 @@ interface Candidate {
 
 const candidates = (snapshot: Snapshot): Candidate[] => [
   ...snapshot.transactions.map((t) => ({ ...t, keyPart: `tx:${t.id}` })),
-  ...snapshot.recurring.map((s) => ({ ...s, keyPart: `stream:${s.id}` })),
+  ...(snapshot.schedule ?? [])
+    .filter((e) => e.state !== "dismissed")
+    .map((e) => ({ ...e, merchant: e.name, keyPart: `stream:${e.id}` })),
 ];
 
 export const misfiledPayments: Detector = (snapshot) => {

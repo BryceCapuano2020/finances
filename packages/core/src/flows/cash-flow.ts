@@ -1,13 +1,11 @@
-import { flexibleRest } from "../budget/averages.ts";
 import { dueBills } from "../budget/calendar.ts";
-import { rangeAverages } from "../budget/figures.ts";
+import { owedPaychecks } from "../budget/dues.ts";
+import { rangeAverages, restBeyondBills } from "../budget/figures.ts";
 import { spendingRowsIn, UNCATEGORIZED } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
-import { nextOccurrence } from "../recurring/cadence.ts";
-import { liveStreams } from "../recurring/live.ts";
+import { unpaidCents } from "../schedule/index.ts";
 import { countedTransactions } from "./counted.ts";
-import { upcomingPaychecks } from "./paychecks.ts";
 
 export type FlowKind =
   | "income"
@@ -68,6 +66,21 @@ export const lastOther = (group: string): number => (group === OTHER_GROUP ? 1 :
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 
+export const upcomingCategoryBills = (
+  snapshot: Snapshot,
+  categoryId: string,
+  today: IsoDate,
+  to: IsoDate,
+) =>
+  dueBills(snapshot, today, to)
+    .filter((b) => b.categoryId === categoryId && b.date > today)
+    .map((b) => ({
+      id: `${b.categoryId}|${b.name}|${b.date}`,
+      merchant: b.name,
+      date: b.date,
+      amountCents: -b.amountCents,
+    }));
+
 const incomeRows = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
   const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
   return countedTransactions(snapshot).filter(
@@ -105,16 +118,10 @@ const addUpcomingIncome = (
   income: Map<string, Entry>,
 ) => {
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
-  for (const stream of liveStreams(snapshot.recurring, today)) {
-    const category = byId.get(stream.categoryId ?? "");
-    if (!stream.nextDate || stream.amountCents <= 0 || category?.kind === "transfer") continue;
-    for (let due = stream.nextDate; due <= to; due = nextOccurrence(due, stream.cadence)) {
-      if (due <= today) continue;
-      add(income, category, stream.amountCents, stream.amountCents);
-    }
-  }
-  for (const check of upcomingPaychecks(snapshot, today, to)) {
-    add(income, byId.get(check.categoryId ?? ""), check.cents, check.cents);
+  for (const due of owedPaychecks(snapshot, today, to)) {
+    const category = byId.get(due.entry.categoryId ?? "");
+    if (category?.kind === "transfer") continue;
+    add(income, category, unpaidCents(due), unpaidCents(due));
   }
 };
 
@@ -140,7 +147,7 @@ const addRest = (
 ) => {
   const month = monthOf(from);
   if (from !== `${month}-01` || to !== monthEnd(month) || month !== monthOf(today)) return;
-  for (const [id, rest] of flexibleRest(snapshot, month, today))
+  for (const [id, rest] of restBeyondBills(snapshot, month, today))
     add(expense, byId.get(id), rest, rest);
 };
 

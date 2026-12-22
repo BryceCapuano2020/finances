@@ -22,6 +22,7 @@ export const FixedChecklist = ({
   editing,
   off,
   onPlanned,
+  onAmount,
   onTurnOff,
 }: {
   figures: { paidCents: number; totalCents: number };
@@ -32,6 +33,7 @@ export const FixedChecklist = ({
   editing: boolean;
   off: string[];
   onPlanned: (categoryId: string, cents: number) => unknown;
+  onAmount: (entryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
   const { snapshot } = useData();
@@ -88,10 +90,14 @@ export const FixedChecklist = ({
                 ) : (
                   <PlanCell
                     name={r.name}
-                    cents={r.editPlanCents}
+                    cents={bill?.entry ? bill.entry.amountCents : r.editPlanCents}
                     shownCents={bill ? bill.shownCents : r.planCents}
                     readOnly={readOnly}
-                    onSave={(cents) => onPlanned(r.id, cents)}
+                    onSave={(cents) =>
+                      bill?.entry && cents > 0
+                        ? onAmount(bill.entry.id, cents)
+                        : onPlanned(r.id, cents)
+                    }
                   />
                 )}
               </td>

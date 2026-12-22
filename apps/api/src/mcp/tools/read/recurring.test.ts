@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, liveStreams, yearlyCents } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, it } from "vitest";
 import { call, readContext } from "../../../../test/mcp-read.ts";
 import { getRecurring } from "./recurring.ts";
@@ -14,22 +14,27 @@ type Stream = {
 };
 const streams = (data: Record<string, unknown>) => data.rows as Stream[];
 
-it("lists the live streams the app lists, without dismissed ones", async () => {
+it("lists the stored entries the app lists, without dismissed ones", async () => {
   const { data } = await call(getRecurring, {});
-  const live = liveStreams(demoSnapshot().recurring, DEMO_TODAY).filter((s) => s.id !== "r-gym");
-  expect(new Set(streams(data).map((s) => s.stream_key))).toEqual(new Set(live.map((s) => s.id)));
+  const stored = demoSnapshot().schedule ?? [];
+  const live = stored.filter((e) => e.state !== "dismissed");
+  expect(new Set(streams(data).map((s) => s.stream_key))).toEqual(new Set(live.map((e) => e.id)));
   const rent = streams(data).find((s) => s.stream_key === "r-rent");
   expect(rent).toMatchObject({
     merchant: "Maple Property Mgmt",
     amount_cents: -200_000,
-    yearly_cents: yearlyCents({ cadence: "monthly", amountCents: -200_000 }),
+    yearly_cents: -2_400_000,
     next_date: "2027-01-01",
   });
   expect(validateOutput(getRecurring, data)).toBeNull();
 });
 
-it("includes dismissed streams with their decision when asked", async () => {
-  const { data } = await call(getRecurring, { include_dismissed: true });
+it("includes dismissed entries with their decision when asked", async () => {
+  const snapshot = demoSnapshot();
+  snapshot.schedule = (snapshot.schedule ?? []).map((e) =>
+    e.id === "r-gym" ? { ...e, state: "dismissed" as const } : e,
+  );
+  const { data } = await call(getRecurring, { include_dismissed: true }, readContext({ snapshot }));
   expect(streams(data).find((s) => s.stream_key === "r-gym")).toMatchObject({
     decision: "rejected",
   });
@@ -49,18 +54,19 @@ it("gives a bill's status and due date, as the bill detail does", async () => {
   expect(validateOutput(getRecurring, data)).toBeNull();
 });
 
-it("gives a status and due date for a bill marked by hand, found by its stream", async () => {
+it("gives a status and due date for a bill in no fixed category, found by its entry", async () => {
   const snapshot = demoSnapshot();
-  snapshot.recurring.push({
+  const [first] = snapshot.schedule ?? [];
+  snapshot.schedule?.push({
+    ...(first as NonNullable<typeof first>),
     id: "r-marked-club",
-    merchant: "Synthetic Club",
-    cadence: "monthly",
+    name: "Synthetic Club",
+    payees: ["Synthetic Club"],
     amountCents: -4_000,
-    accountId: null,
+    anchor: `${DEMO_TODAY.slice(0, 7)}-28`,
+    cadence: { every: "month", interval: 1, day: 28 },
     categoryId: null,
-    lastDate: null,
-    nextDate: `${DEMO_TODAY.slice(0, 7)}-28`,
-    confirmed: true,
+    accountId: null,
   });
   const { data } = await call(getRecurring, {}, readContext({ snapshot }));
   const club = streams(data).find((s) => s.stream_key === "r-marked-club") as Record<

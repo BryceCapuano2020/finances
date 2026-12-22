@@ -1,8 +1,8 @@
 import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
-import { cashFlowViews, cashFlow as coreCashFlow } from "@finances/core";
+import { cashFlowViews, cashFlow as coreCashFlow, upcomingCategoryBills } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { incomeActivity, upcomingBills } from "./cashflow.ts";
-import { brandSnapshot } from "./merchant.ts";
+import { incomeActivity } from "./cashflow.ts";
+import { brandSnapshot, coreSnapshot } from "./merchant.ts";
 
 const snapshotOf = (
   categories: Category[],
@@ -229,15 +229,21 @@ describe("cash flow views before income lands", () => {
     tx("rent", -120000, "2030-12-03"),
     tx("food", -30000, "2030-12-04"),
   ];
-  const stream = {
+  const paycheck = {
     id: "s",
-    merchant: "Employer",
-    cadence: "monthly" as const,
-    amountCents: 900000,
-    accountId: null,
+    kind: "paycheck" as const,
+    name: "Employer",
+    payees: ["Employer"],
     categoryId: "pay",
-    lastDate: "2030-11-15",
-    nextDate: "2030-12-15",
+    accountId: null,
+    amountCents: 900000,
+    amountVaries: false,
+    cadence: { every: "month" as const, interval: 1 as const, day: 15 },
+    anchor: "2030-12-15",
+    endsOn: null,
+    state: "confirmed" as const,
+    strength: null,
+    dismissedEdits: [],
   };
   const views = (snapshot: Snapshot) =>
     cashFlowViews(snapshot, "2030-12-01", "2030-12-31", "2030-12-10");
@@ -253,7 +259,7 @@ describe("cash flow views before income lands", () => {
   it("keeps a paycheck that does not cover spending out of So far and puts it in Projected", () => {
     const { soFar, projected } = views({
       ...snapshotOf(categories, midMonth, "2030-12-10"),
-      recurring: [stream],
+      schedule: [paycheck],
     });
     expect(soFar.headline.incomeCents).toBe(0);
     expect(soFar.nodes.find((n) => n.id === "inc:pay")).toBeUndefined();
@@ -284,20 +290,31 @@ describe("panel rows without spending", () => {
     expect(incomeActivity(snap, "inc:Uncategorized", "2030-12-01", "2030-12-31")).toHaveLength(1);
   });
   it("lists the bills still due in the period", () => {
-    const recurring = [
-      {
-        id: "s",
-        merchant: "Fastlane Internet",
-        cadence: "monthly",
-        amountCents: -5500,
-        accountId: "a",
-        categoryId: "rent",
-        lastDate: "2030-11-19",
-        nextDate: "2030-12-19",
-      },
-    ] as Snapshot["recurring"];
-    const due = upcomingBills({ recurring }, "rent", "2030-12-10", "2030-12-31");
+    const rent = {
+      ...snap,
+      categories: [{ ...cat("rent", "Home", "expense"), variability: "fixed" as const }],
+      schedule: [
+        {
+          id: "s",
+          kind: "bill" as const,
+          name: "Fastlane Internet",
+          payees: ["Fastlane Internet"],
+          categoryId: "rent",
+          accountId: "a",
+          amountCents: -5500,
+          amountVaries: false,
+          cadence: { every: "month" as const, interval: 1 as const, day: 19 },
+          anchor: "2030-12-19",
+          endsOn: null,
+          state: "confirmed" as const,
+          strength: null,
+          dismissedEdits: [],
+        },
+      ],
+    };
+    const core = coreSnapshot(rent);
+    const due = upcomingCategoryBills(core, "rent", "2030-12-10", "2030-12-31");
     expect(due.map((b) => b.merchant)).toEqual(["Fastlane Internet"]);
-    expect(upcomingBills({ recurring }, "food", "2030-12-10", "2030-12-31")).toEqual([]);
+    expect(upcomingCategoryBills(core, "food", "2030-12-10", "2030-12-31")).toEqual([]);
   });
 });

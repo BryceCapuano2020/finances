@@ -2,8 +2,9 @@ import type { Snapshot } from "../domain.ts";
 import { demoAccounts } from "./accounts.ts";
 import { demoBudget } from "./budget.ts";
 import { demoCategories } from "./categories.ts";
-import { demoRecurring } from "./recurring.ts";
+
 import { demoRules } from "./rules.ts";
+import { demoSchedule } from "./schedule.ts";
 import { DEMO_TODAY } from "./today.ts";
 import { demoTransactions, demoTransfers } from "./transactions.ts";
 
@@ -29,7 +30,8 @@ export const demoSnapshot = (): Snapshot => {
       { id: "work", name: "work" },
     ],
     budget: demoBudget(),
-    recurring: demoRecurring(),
+    recurring: [],
+    schedule: demoSchedule(),
     rules: demoRules(),
     holdings: [],
   };

@@ -19,13 +19,6 @@ export const expenseTransactions = (snapshot: Snapshot, withPending = false): Tr
   );
 };
 
-export const incomeTransactions = (snapshot: Snapshot): Transaction[] => {
-  const ids = idsOfKind(snapshot, "income");
-  return countedTransactions(snapshot).filter(
-    (t) => t.categoryId !== null && ids.has(t.categoryId),
-  );
-};
-
 export const spentCents = (transactions: Transaction[]): number =>
   0 - transactions.reduce((total, t) => total + t.amountCents, 0);
 

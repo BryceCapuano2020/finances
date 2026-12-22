@@ -1,6 +1,7 @@
 import {
   addMonths,
   type BudgetLine,
+  billMarks,
   closestNames,
   decide,
   decideArgs,
@@ -17,7 +18,6 @@ import {
   setPlanArgs,
   setPreferences,
   setPreferencesArgs,
-  streamsToMark,
   updateAccount,
   updateAccountArgs,
 } from "@finances/core";
@@ -190,14 +190,19 @@ const unknownKey = (keys: string[], key: string, what: string) =>
 export const decideTool = commandTool({
   name: "decide",
   title: "Decide",
-  description: "Keeps or dismisses a recurring charge, or dismisses an insight.",
+  description: "Keeps or dismisses a recurring charge (now decide_schedule_entry), or an insight.",
   input: decideArgs,
   command: decide,
   async prepare(args: Input<typeof decide>, ctx) {
     if (args.recurring) {
       const snapshot = await reference(ctx);
       const decided = await ctx.ledger.recurringDecisions();
-      const keys = [...snapshot.recurring.map((r) => r.id), ...decided.map((d) => d.streamKey)];
+      const entries = await ctx.ledger.scheduleEntries();
+      const keys = [
+        ...entries.filter((e) => e.accountId === null || ctx.allows(e.accountId)).map((e) => e.id),
+        ...snapshot.recurring.map((r) => r.id),
+        ...decided.map((d) => d.streamKey),
+      ];
       const missing = unknownKey(keys, args.recurring.stream_key, "recurring charge");
       if (missing) return missing;
     }
@@ -218,7 +223,7 @@ export const setBillTool = commandTool({
   name: "set_bill",
   title: "Set bill",
   description:
-    "Marks a charge's merchant as a bill (is_bill true, from transaction_id), or stops tracking a bill (is_bill false, from bill_id or transaction_id). A marked bill shows on the Bills card whatever its category type.",
+    "Now save_schedule_entry. Marks a charge's merchant as a bill (is_bill true, from transaction_id), or stops tracking one (is_bill false, from bill_id or transaction_id).",
   input: setBillArgs,
   command: setBill,
   async prepare(args: { transaction_id?: string; bill_id?: string; is_bill: boolean }, ctx) {
@@ -235,14 +240,13 @@ export const setBillTool = commandTool({
         "The charge is in an account this connection cannot change",
       );
     const snapshot = await loadSnapshot(ctx);
-    const streams = streamsToMark(
-      snapshot,
-      ctx.today,
+    const entries = billMarks(
+      snapshot.schedule ?? [],
       { ...(charge ? { charge } : {}), ...(args.bill_id ? { billId: args.bill_id } : {}) },
       args.is_bill,
     );
-    return streams.length > 0
-      ? ok({ ...args, streams })
+    return entries.length > 0
+      ? ok({ ...args, entries })
       : refuse("not_found", "No bill or recurring charge matches", {
           fix: "Use a charge in an expense category, a bill_id from get_plan or a stream_key from get_recurring",
         });

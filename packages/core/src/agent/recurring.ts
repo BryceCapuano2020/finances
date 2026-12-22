@@ -1,34 +1,27 @@
-import type { Cadence, Cents, RecurringStream, Transaction } from "../domain.ts";
+import type { Cents, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
+import { normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
 
-const PER_YEAR: Record<Cadence, number> = {
-  weekly: 52,
-  biweekly: 26,
-  semimonthly: 24,
-  monthly: 12,
-  quarterly: 4,
-  annual: 1,
-};
+type Paid = Pick<ScheduleEntry, "payees" | "accountId" | "amountCents">;
 
-export const yearlyCents = (stream: Pick<RecurringStream, "cadence" | "amountCents">): Cents =>
-  stream.amountCents * PER_YEAR[stream.cadence];
-
-const plain = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase();
-
-export const previousAmountCents = (
-  stream: RecurringStream,
-  transactions: readonly Transaction[],
-): Cents | null => {
-  const merchant = plain(stream.merchant);
-  const charges = transactions
+/** The entry's charges, newest first. */
+export const entryCharges = (entry: Paid, transactions: readonly Transaction[]): Transaction[] => {
+  const payees = new Set(entry.payees.map(normalizePayee));
+  return transactions
     .filter(
       (t) =>
-        plain(sourceMerchantOf(t)) === merchant &&
-        (stream.accountId === null || t.accountId === stream.accountId) &&
-        Math.sign(t.amountCents) === Math.sign(stream.amountCents),
+        payees.has(normalizePayee(sourceMerchantOf(t))) &&
+        (entry.accountId === null || t.accountId === entry.accountId) &&
+        Math.sign(t.amountCents) === Math.sign(entry.amountCents),
     )
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
-    .map((t) => t.amountCents);
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+};
+
+export const previousAmountCents = (
+  entry: Paid,
+  transactions: readonly Transaction[],
+): Cents | null => {
+  const charges = entryCharges(entry, transactions).map((t) => t.amountCents);
   const latest = charges[0];
   if (latest === undefined) return null;
   return charges.find((cents) => cents !== latest) ?? null;

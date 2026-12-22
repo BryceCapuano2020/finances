@@ -89,6 +89,8 @@ export interface SaveSchedule {
   /** Suggestions that an added entry may replace. */
   suggestionIds?: string[];
   today?: string;
+  /** Plan lines that move in the same change. */
+  lines?: { month: string; categoryId: string; plannedCents: number }[];
 }
 
 const saveArgs: Args = {
@@ -100,11 +102,29 @@ const saveArgs: Args = {
   }),
   suggestionIds: { kind: "refs", optional: true },
   today: { kind: "date", optional: true },
+  lines: { kind: "any", optional: true },
 };
 
 const linked = (entries: SaveItem[]) => ({
   categories: present(entries.map((e) => e.categoryId)),
   accounts: present(entries.map((e) => e.accountId)),
+});
+
+type PlanLine = NonNullable<SaveSchedule["lines"]>[number];
+
+const lineRef = ({ month, categoryId }: PlanLine): RowRef => ({
+  table: "budget_lines",
+  key: { month, category_id: categoryId },
+});
+
+const moveLine = (line: PlanLine, row: Row): Op => ({
+  kind: "upsert",
+  ...lineRef(line),
+  values: {
+    planned_cents: line.plannedCents,
+    rollover_cents: row?.rollover_cents ?? 0,
+    source: null,
+  },
 });
 
 const defined = (input: object) =>
@@ -187,13 +207,14 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
         .find(Boolean);
     return problem ? { ok: false, error: problem } : parsed;
   },
-  reads: ({ entries, suggestionIds = [] }) => {
+  reads: ({ entries, suggestionIds = [], lines = [] }) => {
     const { categories, accounts } = linked(entries);
     return [
       ...entries.map((e) => ref(e.id)),
       ...suggestionIds.map(ref),
       ...categories.map((id) => ({ table: "categories", key: { id } })),
       ...accounts.map((id) => ({ table: "accounts", key: { id } })),
+      ...lines.map(lineRef),
     ];
   },
   accounts(rows, { entries, suggestionIds = [] }) {
@@ -208,7 +229,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
       ...entries.map((e) => e.accountId),
     ]);
   },
-  plan(rows, { entries, suggestionIds = [], today }, now) {
+  plan(rows, { entries, suggestionIds = [], today, lines = [] }, now) {
     const { categories, accounts } = linked(entries);
     const at = entries.length + suggestionIds.length;
     if (categories.some((_, i) => !rows[at + i]))
@@ -234,9 +255,18 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
     const replaced = suggestionIds.filter(
       (id, i) => !named.has(id) && replaces(added, rows[entries.length + i] ?? null),
     );
+    const before = at + categories.length + accounts.length;
+    const planned = lines.map((line, i) => ({ line, row: rows[before + i] ?? null }));
     return done(
-      [...replaced.map(remove), ...ops],
-      [...replaced.map((id) => hold(id, { state: "suggested" })), ...holds],
+      [...replaced.map(remove), ...ops, ...planned.map(({ line, row }) => moveLine(line, row))],
+      [
+        ...replaced.map((id) => hold(id, { state: "suggested" })),
+        ...holds,
+        ...planned.map(({ line, row }) => ({
+          ...lineRef(line),
+          values: row && unchanged(row, ["planned_cents"]),
+        })),
+      ],
     );
   },
 };

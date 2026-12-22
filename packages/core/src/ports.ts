@@ -39,7 +39,6 @@ export interface LedgerReader {
     to: IsoDate,
     opts?: { backfill?: boolean; perAccount?: boolean },
   ): Promise<NetWorthBandPoint[]>;
-  recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
   transactions(query: {
     from: IsoDate;
     to: IsoDate;

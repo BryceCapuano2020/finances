@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { category, stream, tx } from "../insights/testkit.ts";
+import { stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
 import { billsLeftCents, billsPaid } from "./bills.ts";
 import {
@@ -85,7 +85,8 @@ describe("calendarMonth", () => {
 
   it("counts paid bills in the cell and keeps their icon", () => {
     const transactions = [spend("rent", "2026-12-01", 150000, "rent")];
-    const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
+    const recurring = [{ ...rentStream, lastDate: "2026-12-01", nextDate: "2027-01-01" }];
+    const days = calendarMonth(ledger({ transactions, recurring }), "2026-12", "2026-12-10");
     expect(day(days, "2026-12-01")).toMatchObject({
       spentCents: 150000,
       shade: 4,
@@ -120,7 +121,7 @@ describe("calendarMonth", () => {
     expect(day(days, "2026-12-14")?.bills).toEqual([]);
   });
 
-  it("repeats weekly streams through the month and skips past dates", () => {
+  it("repeats weekly bills through the month, unpaid past dates included", () => {
     const weekly = stream({
       id: "w",
       merchant: "Gym",
@@ -131,13 +132,12 @@ describe("calendarMonth", () => {
     });
     const days = calendarMonth(withStreams(weekly), "2026-12", "2026-12-10");
     const due = days.filter((d) => d.bills.length > 0).map((d) => d.date);
-    expect(due).toEqual(["2026-12-17", "2026-12-24", "2026-12-31"]);
+    expect(due).toEqual(["2026-12-03", "2026-12-10", "2026-12-17", "2026-12-24", "2026-12-31"]);
   });
 
-  it("ignores inflow streams and streams without a next date", () => {
+  it("ignores inflow streams", () => {
     const paycheck = stream({ id: "p", amountCents: 250000, nextDate: "2026-12-20" });
-    const none = stream({ id: "n", amountCents: -500, nextDate: null });
-    const days = calendarMonth(withStreams(paycheck, none), "2026-12", "2026-12-10");
+    const days = calendarMonth(withStreams(paycheck), "2026-12", "2026-12-10");
     expect(days.flatMap((d) => d.bills)).toEqual([]);
   });
 
@@ -190,30 +190,6 @@ describe("billsLeftCents", () => {
     expect(billsLeftCents(paid, "2026-12", "2026-12-13")).toBe(0);
   });
 
-  it("infers a bill when the stored stream for its category went stale", () => {
-    const stale = stream({
-      id: "s-old",
-      merchant: "Old Landlord",
-      cadence: "monthly",
-      amountCents: -150000,
-      categoryId: "rent",
-      lastDate: "2026-01-28",
-      nextDate: "2026-12-28",
-    });
-    const charge = (id: string, date: string) =>
-      tx({ id, date, amountCents: -150000, merchant: "Landlord", categoryId: "rent" });
-    const snapshot = ledger({
-      transactions: [
-        charge("a", "2026-09-01"),
-        charge("b", "2026-10-01"),
-        charge("c", "2026-11-01"),
-      ],
-      recurring: [stale],
-    });
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-13")).toBe(150000);
-    expect(billsPaid(snapshot, "2026-12", "2026-12-13")).toMatchObject({ paidCents: 0 });
-  });
-
   it("does not count a bill that was paid and only recategorized", () => {
     const before = billsLeftCents(rented("rent"), "2026-12", "2026-12-10");
     const after = billsLeftCents(rented("dining"), "2026-12", "2026-12-10");
@@ -244,18 +220,6 @@ describe("billsLeftCents", () => {
 });
 
 describe("billsPaid with a plan", () => {
-  it("counts the charge, never the plan, for a bill paid under its plan", () => {
-    const snapshot = ledger({
-      recurring: [rentStream],
-      transactions: [spend("g", "2026-12-12", 8700, "rent")],
-      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 10000, rolloverCents: 0 }],
-    });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 8700,
-      totalCents: 8700,
-    });
-  });
-
   it("never goes negative when the plan is far under the charges or the bill is due", () => {
     const snapshot = ledger({
       transactions: [spend("g", "2026-12-09", 8700, "rent")],
@@ -267,7 +231,7 @@ describe("billsPaid with a plan", () => {
     expect(totalCents).toBeGreaterThanOrEqual(paidCents);
   });
 
-  it("leaves a non monthly bill out of the bills total (owner decision 2026-12-15)", () => {
+  it("counts a quarterly bill in the month it is due (owner decision 2026-12-21)", () => {
     const snapshot = ledger({
       transactions: [
         tx({
@@ -291,7 +255,7 @@ describe("billsPaid with a plan", () => {
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 150000, rolloverCents: 0 }],
     });
     const paid = billsPaid(snapshot, "2026-12", "2026-12-10");
-    expect(paid).toEqual({ paidCents: 150000, totalCents: 150000 });
+    expect(paid).toEqual({ paidCents: 150000, totalCents: 195000 });
     expect(paid.totalCents - paid.paidCents).toBe(
       billsLeftCents(snapshot, "2026-12", "2026-12-10"),
     );
@@ -310,18 +274,6 @@ describe("billsPaid with a zero plan or a payment off the plan", () => {
       totalCents: 150000,
     });
   });
-
-  it("leaves a bill unpaid when the payment is over 25% off its plan", () => {
-    const snapshot = ledger({
-      recurring: [rentStream],
-      transactions: [spend("r", "2026-12-14", 150000, "rent")],
-      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 100000, rolloverCents: 0 }],
-    });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({
-      paidCents: 0,
-      totalCents: 100000,
-    });
-  });
 });
 
 describe("unplanned fixed spending", () => {
@@ -333,19 +285,6 @@ describe("unplanned fixed spending", () => {
     expect(calendarMonth(snapshot, "2026-12", "2026-12-10").flatMap((d) => d.bills)).toEqual([]);
     expect(billsPaid(snapshot, "2026-12", "2026-12-10").paidCents).toBe(0);
   });
-});
-
-it("ignores streams that missed two cycles", () => {
-  const stale = stream({
-    id: "s-old",
-    cadence: "monthly",
-    amountCents: -230000,
-    categoryId: "rent",
-    lastDate: "2026-01-15",
-    nextDate: "2026-12-20",
-  });
-  const days = calendarMonth(withStreams(stale), "2026-12", "2026-12-10");
-  expect(days.flatMap((d) => d.bills)).toEqual([]);
 });
 
 describe("daySpentCents", () => {
@@ -493,7 +432,7 @@ describe("bills are fixed categories and non monthly categories with a stream", 
       nextDate,
     });
 
-  it("keeps a due non monthly bill on the calendar and out of Bills left (owner decision 2026-12-15)", () => {
+  it("counts a due non monthly bill on the calendar and in Bills left (owner decision 2026-12-21)", () => {
     const snapshot = ledger({
       transactions: [
         spend("landlord", "2026-12-01", 150000, "rent"),
@@ -501,8 +440,11 @@ describe("bills are fixed categories and non monthly categories with a stream", 
       ],
       recurring: [insurance("2026-12-20")],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({ paidCents: 0, totalCents: 0 });
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(0);
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 0,
+      totalCents: 45000,
+    });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(45000);
     const days = calendarMonth(snapshot, "2026-12", "2026-12-10");
     expect(day(days, "2026-12-20")?.bills).toMatchObject([{ categoryId: "insurance" }]);
     expect(upcomingBillCents(snapshot, "2026-12", "2026-12-10").get("2026-12-20")).toBe(45000);
@@ -523,158 +465,13 @@ describe("paid bills are the charges", () => {
         spend("landlord", "2026-11-01", 200000, "rent"),
         spend("refund", "2026-11-12", -150000, "rent"),
       ],
+      recurring: [{ ...rentStream, amountCents: -200000, lastDate: "2026-11-01" }],
     });
     const days = calendarMonth(snapshot, "2026-11", "2026-12-10");
     expect(day(days, "2026-11-01")?.bills).toMatchObject([
       { categoryId: "rent", amountCents: 200000 },
     ]);
     expect(day(days, "2026-11-12")?.bills).toEqual([]);
-  });
-});
-
-describe("inferred bills", () => {
-  const history = ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) =>
-    spend(`power-${m}`, `${m}-09`, 9000 + i * 100, "rent"),
-  );
-
-  it("projects the next due date and amount of a bill with a steady cadence and no stream", () => {
-    const snapshot = ledger({ transactions: history });
-    expect(upcomingBillCents(snapshot, "2027-01", "2026-12-10").get("2027-01-09")).toBe(9300);
-    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(9300);
-  });
-
-  it("needs a steady rhythm", () => {
-    const uneven = [
-      spend("a", "2026-08-02", 9000, "rent"),
-      spend("b", "2026-09-25", 9000, "rent"),
-      spend("c", "2026-10-03", 9000, "rent"),
-    ];
-    const snapshot = ledger({ transactions: uneven });
-    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(0);
-  });
-});
-
-describe("a monthly bill whose price changed", () => {
-  const charge = (month: string, cents: number) =>
-    tx({
-      id: month,
-      date: `${month}-30`,
-      amountCents: -cents,
-      merchant: "Landlord",
-      categoryId: "rent",
-    });
-  const snapshot = ledger({
-    transactions: [
-      ...["2026-06", "2026-07", "2026-08"].map((m) => charge(m, 230000)),
-      ...["2026-09", "2026-10", "2026-11"].map((m) => charge(m, 150000)),
-    ],
-  });
-
-  it("dates a bill by its recent charges when an early one landed on another day", () => {
-    const gym = (id: string, date: string) =>
-      tx({ id, date, amountCents: -13000, merchant: "Gym", categoryId: "rent" });
-    const joined = ledger({
-      transactions: [
-        gym("jul", "2026-07-08"),
-        gym("aug", "2026-08-27"),
-        gym("sep", "2026-09-27"),
-        gym("oct", "2026-10-27"),
-        gym("nov", "2026-11-27"),
-      ],
-    });
-    expect(upcomingBillCents(joined, "2026-12", "2026-12-14").get("2026-12-27")).toBe(13000);
-  });
-
-  it("expects the amount of the last few months", () => {
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-14")).toBe(150000);
-  });
-});
-
-describe("monthly bills from split and month-end payments", () => {
-  const rent = (id: string, date: string, cents: number, merchant = "Landlord") =>
-    tx({ id, date, amountCents: -cents, merchant, categoryId: "rent" });
-  const stale = stream({
-    id: "s-old",
-    merchant: "Old Landlord",
-    cadence: "monthly",
-    amountCents: -90000,
-    categoryId: "rent",
-    lastDate: "2026-03-31",
-    nextDate: "2026-04-30",
-  });
-  const history = [
-    rent("jul", "2026-07-31", 120000),
-    rent("aug-a", "2026-08-30", 70000),
-    rent("aug-b", "2026-08-31", 50000, "Second Payee"),
-    rent("sep-a", "2026-09-30", 60000),
-    rent("sep-b", "2026-09-30", 60000),
-    rent("oct", "2026-10-31", 120000),
-    rent("oct-fee", "2026-10-12", 1500, "Late Fee"),
-    rent("nov", "2026-11-30", 120000),
-  ];
-  const snapshotWith = (...extra: ReturnType<typeof rent>[]) =>
-    ledger({ transactions: [...history, ...extra], recurring: [stale] });
-
-  it("keeps the bill in bills left near the month end", () => {
-    expect(billsLeftCents(snapshotWith(), "2026-12", "2026-12-14")).toBe(120000);
-  });
-
-  it("includes the bill in the bills paid total", () => {
-    expect(billsPaid(snapshotWith(), "2026-12", "2026-12-14")).toEqual({
-      paidCents: 0,
-      totalCents: 120000,
-    });
-  });
-
-  it("projects the bill on the last day of short and long months", () => {
-    expect(upcomingBillCents(snapshotWith(), "2026-12", "2026-12-14")).toEqual(
-      new Map([["2026-12-31", 120000]]),
-    );
-    expect(upcomingBillCents(snapshotWith(), "2027-02", "2026-12-14").get("2027-02-28")).toBe(
-      120000,
-    );
-  });
-
-  it("counts as paid once this month's payment posts", () => {
-    const snapshot = snapshotWith(rent("dec", "2026-12-31", 120000));
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
-    expect(billsPaid(snapshot, "2026-12", "2026-12-31")).toEqual({
-      paidCents: 120000,
-      totalCents: 120000,
-    });
-  });
-
-  it("does not add a split month into one payment", () => {
-    const snapshot = snapshotWith(
-      rent("dec-a", "2026-12-30", 60000),
-      rent("dec-b", "2026-12-30", 60000),
-    );
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
-  });
-
-  it("keeps a half payment due", () => {
-    const snapshot = snapshotWith(rent("dec-a", "2026-12-30", 60000));
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
-  });
-
-  it("does not count a small fee alone as paying the bill", () => {
-    const snapshot = snapshotWith(rent("dec-fee", "2026-12-05", 1500, "Late Fee"));
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-14")).toBe(120000);
-  });
-
-  it("leaves a weekly bill on the per-charge path", () => {
-    const gym = category({ id: "gym", variability: "fixed" });
-    const weekly = ["2026-11-23", "2026-11-30", "2026-12-07"].map((date) =>
-      tx({ id: `gym-${date}`, date, amountCents: -5000, categoryId: "gym" }),
-    );
-    const snapshot = ledger({ categories: [gym], transactions: weekly });
-    expect(upcomingBillCents(snapshot, "2026-12", "2026-12-10")).toEqual(
-      new Map([
-        ["2026-12-14", 5000],
-        ["2026-12-21", 5000],
-        ["2026-12-28", 5000],
-      ]),
-    );
   });
 });
 

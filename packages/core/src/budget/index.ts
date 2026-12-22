@@ -1,15 +1,13 @@
 export * from "../autobudget/index.ts";
 export * from "./averages.ts";
-export * from "./bill-match.ts";
-export { type BillDue, billDueDates, billDues } from "./bill-schedule.ts";
 export * from "./bills.ts";
 export * from "./budget-rows.ts";
 export * from "./calendar.ts";
 export * from "./category-view.ts";
 export * from "./compare-pace.ts";
 export * from "./copy-forward.ts";
+export { countedEntries, scheduleOf } from "./dues.ts";
 export * from "./figures.ts";
-export * from "./fixed-plan.ts";
 export * from "./flexible.ts";
 export * from "./for-month.ts";
 export * from "./gap-band.ts";

@@ -1,5 +1,6 @@
-import { billStreams } from "../budget/bill-schedule.ts";
 import { type BillState, billRows, billState, markedBillRows } from "../budget/bills.ts";
+import { duesIn, scheduleOf } from "../budget/dues.ts";
+import { addDays } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, type ViewOptions } from "./rounding.ts";
 
@@ -25,6 +26,7 @@ export interface BillView {
 }
 
 const RECENT = 6;
+const HISTORY_DAYS = 400;
 
 export const billView = (
   snapshot: Snapshot,
@@ -34,33 +36,30 @@ export const billView = (
   { whole = true }: ViewOptions = {},
 ): BillView | null => {
   const row = [...billRows(snapshot, month, today), ...markedBillRows(snapshot, month, today)].find(
-    (r) => r.id === id,
+    (r) => r.id === id || r.entries.some((e) => e.id === id),
   );
   if (!row) return null;
-  const merchant = row.name.toLowerCase();
-  const streams = billStreams(snapshot, today).filter((s) =>
-    row.marked ? s.id === row.id : s.categoryId === row.categoryId,
+  const ids = new Set(row.entries.map((e) => e.id));
+  const settled = new Set(
+    duesIn(snapshot, addDays(today, -HISTORY_DAYS), addDays(today, HISTORY_DAYS), today)
+      .filter((d) => ids.has(d.entryId))
+      .flatMap((d) => d.payments.map((p) => p.transactionId)),
   );
   const payments = snapshot.transactions
-    .filter(
-      (t) =>
-        t.amountCents < 0 &&
-        !t.pending &&
-        (row.marked ? t.merchant.toLowerCase() === merchant : t.categoryId === row.categoryId),
-    )
+    .filter((t) => settled.has(t.id))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, RECENT)
     .map((t) => ({ id: t.id, date: t.date, shownCents: shownCents(-t.amountCents, whole) }));
   return {
     categoryId: row.categoryId,
     name: row.name,
-    payee: streams[0]?.merchant ?? row.name,
+    payee: scheduleOf(snapshot).find((e) => ids.has(e.id))?.payees[0] ?? row.name,
     dueDate: row.dueDate,
-    status: billState(row, today),
-    shownCents: shownCents(row.paidCents ?? row.planCents, whole),
+    status: billState(row),
+    shownCents: shownCents(row.planCents, whole),
     editPlanCents: row.lineCents,
     marked: row.marked === true,
     payments,
-    streamIds: streams.map((s) => s.id),
+    streamIds: [...ids],
   };
 };

@@ -185,5 +185,6 @@ export const seedLedger = async (db: D1Database) => {
   await ledger.replaceNetWorth("plaid", netWorth());
   await ledger.recordBalances(weeklyBalances(all));
   await ledger.saveInsights(runDetectors(await ledger.snapshot(SEED_FIRST_DAY, SEED_LAST_DAY)));
+  await ledger.scheduleEntries();
   return ledger;
 };

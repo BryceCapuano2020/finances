@@ -9,7 +9,7 @@ import type { Due, ScheduleEntry } from "./types.ts";
 
 const MARGIN_DAYS = 40;
 
-const counts = (entry: ScheduleEntry): boolean =>
+export const isCounted = (entry: ScheduleEntry): boolean =>
   entry.state === "confirmed" || (entry.state === "suggested" && entry.strength === "strong");
 
 const keyOf = (entryId: string, dueOn: IsoDate) => `${entryId}|${dueOn}`;
@@ -84,7 +84,7 @@ const stillOwed = (dues: Due[]): Due[] => {
 };
 
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
-  const counted = entries.filter(counts);
+  const counted = entries.filter(isCounted);
   const rows = transactions
     .filter((t) => !t.pending && t.amountCents !== 0 && t.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));

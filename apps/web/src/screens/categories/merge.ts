@@ -18,6 +18,9 @@ export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snap
       }),
     })),
     recurring: s.recurring.map((r) => (r.categoryId === from ? { ...r, categoryId: into } : r)),
+    ...(s.schedule && {
+      schedule: s.schedule.map((e) => (e.categoryId === from ? { ...e, categoryId: into } : e)),
+    }),
     budget: mergeBudgetLines(s.budget, from, into),
     ...(s.older && { older: mergeOlderCategory(s.older, from, into) }),
     rules: s.rules.map((r) => ({
@@ -58,6 +61,7 @@ export const unmergeCategory = (
     new Set(rows.filter((r) => r.categoryId === from).map((r) => r.id));
   const txIds = idsOf(before.transactions);
   const recurringIds = idsOf(before.recurring);
+  const scheduleIds = idsOf(before.schedule ?? []);
   const fromCategory = before.categories.find((c) => c.id === from);
   const months = new Set(before.budget.filter((l) => l.categoryId === from).map((l) => l.month));
   const touched = (l: { month: string; categoryId: string }) =>
@@ -73,6 +77,7 @@ export const unmergeCategory = (
         : current.categories,
     transactions: current.transactions.map((t) => back(txIds, t)),
     recurring: current.recurring.map((r) => back(recurringIds, r)),
+    ...(current.schedule && { schedule: current.schedule.map((e) => back(scheduleIds, e)) }),
     ...(before.older && { older: before.older }),
     budget: [...current.budget.filter((l) => !touched(l)), ...before.budget.filter(touched)],
     rules: current.rules.map((r) => {

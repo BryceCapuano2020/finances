@@ -59,8 +59,8 @@ describe("a month with no budget lines", () => {
   it("still heads the Bills card with paid out of the bills due", () => {
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
-      paidCents: 5500,
-      totalCents: 105500,
+      paidCents: 5000,
+      totalCents: 105000,
     });
   });
 

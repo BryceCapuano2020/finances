@@ -17,6 +17,9 @@ export interface BillRowView {
   paidCents: number | null;
   shownCents: number;
   editPlanCents: number;
+  totalCents: number;
+  coveredCents: number;
+  entry: { id: string; amountCents: number } | null;
 }
 
 export interface BillsView {
@@ -35,7 +38,6 @@ export const billsView = (
   { whole = true }: ViewOptions = {},
 ): BillsView => {
   const rows = billCardRows(snapshot, month, today);
-  const marked = rows.filter((r) => r.marked);
   const dated = new Set(rows.map((r) => r.categoryId));
   // Planned fixed categories with no due date still count, as on the Bills card header.
   const undatedLeft = sum(
@@ -46,35 +48,44 @@ export const billsView = (
       .filter((r) => !dated.has(r.id))
       .map((r) => r.leftCents),
   );
-  // One apportioning pass over what each bill counts for, paid or planned, so every total below
+  // One apportioning pass over what each bill counts for, paid or still owed, so every total below
   // is the sum of the rows shown.
   const counted = apportionShown(
-    rows.map((r) => r.paidCents ?? r.planCents),
+    rows.map((r) => r.planCents),
     whole,
   );
-  const shownOf = (r: (typeof rows)[number]) => counted[rows.indexOf(r)] ?? 0;
-  const paidOf = (list: typeof rows) =>
-    sum(list.filter((r) => r.paidCents !== null).map((r) => shownOf(r)));
-  const left = sum(rows.filter((r) => r.paidCents === null).map((r) => shownOf(r))) + undatedLeft;
-  return {
-    markedPaidCents: paidOf(marked),
-    markedCents: sum(marked.map((r) => shownOf(r))),
-    rows: rows.map((r) => ({
+  const views = rows.map((r, i): BillRowView => {
+    const shown = counted[i] ?? 0;
+    const paid = r.paidCents !== null;
+    const expected = shownCents(r.expectedCents, whole);
+    const covered = paid ? Math.min(shown, expected) : shownCents(r.coveredCents, whole);
+    return {
       id: r.id,
       categoryId: r.categoryId,
       marked: r.marked === true,
       name: r.name,
       dueDate: r.dueDate,
-      paid: r.paidCents !== null,
-      status: billState(r, today),
-      planCents: r.paidCents === null ? shownOf(r) : shownCents(r.planCents, whole),
-      paidCents: r.paidCents === null ? null : shownOf(r),
-      shownCents: shownOf(r),
+      paid,
+      status: billState(r),
+      planCents: paid ? expected : shown,
+      paidCents: paid ? shown : null,
+      shownCents: shown,
       editPlanCents: r.lineCents,
-    })),
-    paidCents: paidOf(rows),
+      totalCents: paid ? covered : covered + shown,
+      coveredCents: covered,
+      entry: r.entries.length === 1 ? (r.entries[0] ?? null) : null,
+    };
+  });
+  const paidCents = sum(views.map((r) => r.coveredCents));
+  const left = sum(views.filter((r) => !r.paid).map((r) => r.shownCents)) + undatedLeft;
+  const own = views.filter((r) => r.marked);
+  return {
+    markedPaidCents: sum(own.map((r) => r.coveredCents)),
+    markedCents: sum(own.map((r) => r.totalCents)),
+    rows: views,
+    paidCents,
     leftCents: left,
-    totalCents: paidOf(rows) + left,
+    totalCents: paidCents + left,
   };
 };
 
@@ -97,9 +108,8 @@ export const billsCardFigures = (
   fixed: FixedFigures | undefined,
   view: BillsView,
 ): { paidCents: number; totalCents: number } => {
-  // Paid is counted per category up to its plan and rollover, so it agrees with Bills left. A bill
-  // counts its whole plan once paid and nothing before, so paid agrees with the row's status, also
-  // when the charge moved to another category. A row with neither counts all it spent in both.
+  // A bill counts what its payments cover of it, also when the charge moved to another category.
+  // A category with no bill counts its spending up to its plan and rollover, or all of it unplanned.
   const bills = new Map(view.rows.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
   const rows = fixed?.rows ?? [
     { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
@@ -113,7 +123,7 @@ export const billsCardFigures = (
   );
   const paid = rows.map((r) => {
     const bill = bills.get(r.id ?? "");
-    if (bill) return bill.paid ? r.planCents : 0;
+    if (bill) return bill.coveredCents;
     return Math.min(ownOf(r), capOf(r));
   });
   // With no plan, the card counts the bills themselves.
@@ -121,6 +131,10 @@ export const billsCardFigures = (
     return { paidCents: view.paidCents + unplanned, totalCents: view.totalCents + unplanned };
   return {
     paidCents: sum(paid) + unplanned + view.markedPaidCents,
-    totalCents: (fixed?.plannedCents ?? 0) + unplanned + view.markedCents,
+    totalCents:
+      (fixed?.plannedCents ?? 0) +
+      sum(rows.map((r) => (bills.get(r.id ?? "")?.totalCents ?? r.planCents) - r.planCents)) +
+      unplanned +
+      view.markedCents,
   };
 };

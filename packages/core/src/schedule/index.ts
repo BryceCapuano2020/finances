@@ -1,5 +1,6 @@
 export { SETTLES_PERCENT, within } from "./amounts.ts";
 export { dueDates } from "./cadence.ts";
+export { SHIFT_DAYS } from "./calendar.ts";
 export {
   billsIn,
   type History,
@@ -16,7 +17,7 @@ export {
   yearlyEntryCents,
 } from "./overview.ts";
 export { normalizePayee } from "./payee.ts";
-export { settle } from "./settle.ts";
+export { isCounted, settle, settler } from "./settle.ts";
 export { suggest, suggestions } from "./suggest.ts";
 export type {
   Cadence,

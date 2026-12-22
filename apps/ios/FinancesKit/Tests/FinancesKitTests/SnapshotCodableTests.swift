@@ -12,6 +12,24 @@ struct SnapshotCodableTests {
         #expect(try sameJSON(JSONEncoder().encode(decoded), original))
     }
 
+    @Test func roundTripsScheduleEntries() throws {
+        let raw = Data(
+            #"""
+            [{"id":"a","kind":"bill","name":"Power","payees":["Power"],"categoryId":null,
+            "accountId":null,"amountCents":-100,"amountVaries":true,
+            "cadence":{"every":"month","interval":3,"day":"last"},"anchor":"2030-01-31",
+            "endsOn":null,"state":"confirmed","strength":null,
+            "dismissedEdits":[{"reason":"amount","value":-200},{"reason":"payee","value":"P"}]},
+            {"id":"b","kind":"paycheck","name":"Pay","payees":[],"categoryId":"c",
+            "accountId":"x","amountCents":100,"amountVaries":false,
+            "cadence":{"every":"half-month","days":[1,"last"]},"anchor":"2030-01-01",
+            "endsOn":"2030-12-31","state":"suggested","strength":"weak","dismissedEdits":[]}]
+            """#.utf8
+        )
+        let decoded = try JSONDecoder().decode([ScheduleEntry].self, from: raw)
+        #expect(try sameJSON(JSONEncoder().encode(decoded), raw))
+    }
+
     @Test func keepsExplicitNulls() throws {
         let category = Category(
             id: "c", name: "Pay", group: "Income", kind: .income,

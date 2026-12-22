@@ -85,7 +85,7 @@ it("get_plan bills left counts only the unpaid Bills card rows (owner decision 2
   const bills = data.bills as { left_cents: number; rows: { paid: boolean; plan_cents: number }[] };
   const unpaid = bills.rows.filter((r) => !r.paid).reduce((sum, r) => sum + r.plan_cents, 0);
   expect(bills.left_cents).toBe(unpaid);
-  expect(bills.left_cents).toBe(1600);
+  expect(bills.left_cents).toBe(46_599);
 });
 
 it("get_spending for a month returns the breakdown and calendar day totals", async () => {

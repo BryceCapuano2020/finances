@@ -2,7 +2,7 @@ import { addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents } from "../views/rounding.ts";
 import { type CategoryAverage, categoryAverages, flexibleRest } from "./averages.ts";
-import { upcomingBillCents } from "./calendar.ts";
+import { dueBills, upcomingBillCents } from "./calendar.ts";
 import { spentInRange } from "./spend.ts";
 
 export interface RangeAverage {
@@ -11,6 +11,21 @@ export interface RangeAverage {
 }
 
 const dayOf = (date: IsoDate): number => Number(date.slice(8, 10));
+
+export const restBeyondBills = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<string, number> => {
+  const owed = new Map<string, number>();
+  for (const bill of dueBills(snapshot, today, monthEnd(month)))
+    owed.set(bill.categoryId, (owed.get(bill.categoryId) ?? 0) + bill.amountCents);
+  return new Map(
+    [...flexibleRest(snapshot, month, today)]
+      .map(([id, rest]): [string, number] => [id, rest - (owed.get(id) ?? 0)])
+      .filter(([, rest]) => rest > 0),
+  );
+};
 
 const upcomingTotal = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
   [...upcomingBillCents(snapshot, month, today).values()].reduce((sum, cents) => sum + cents, 0);
@@ -21,7 +36,7 @@ export const projectedSpendCents = (
   today: IsoDate,
 ): number | null => {
   if (month !== monthOf(today)) return null;
-  const rest = [...flexibleRest(snapshot, month, today).values()].reduce((a, b) => a + b, 0);
+  const rest = [...restBeyondBills(snapshot, month, today).values()].reduce((a, b) => a + b, 0);
   return (
     spentInRange(snapshot, `${month}-01`, monthEnd(month)) +
     upcomingTotal(snapshot, month, today) +

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { billMarks, withEntries } from "../budget/bill-marks.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
-import { billStreamsFor, streamsToMark, withBillMark } from "../recurring/bill-marks.ts";
 import { billView } from "./bill.ts";
 import { billsCardFigures, billsView } from "./bills.ts";
 
@@ -62,9 +62,9 @@ describe("billView", () => {
     expect(view).toMatchObject({ status: "paid", shownCents: 5600, dueDate: day(10) });
   });
 
-  it("shows the plan while unpaid, and the exact plan for editing", () => {
+  it("shows what is owed while unpaid, and the exact plan for editing", () => {
     const view = billView(snapshot(), "2026-12", day(5), "net", { whole: false });
-    expect(view).toMatchObject({ shownCents: 6000, editPlanCents: 6000, payee: "Fiber Co" });
+    expect(view).toMatchObject({ shownCents: 5550, editPlanCents: 6000, payee: "Fiber Co" });
   });
 
   it("lists recent payments newest first, with the stream keys to dismiss", () => {
@@ -154,9 +154,14 @@ describe("bills the owner marks", () => {
     });
   });
 
-  it("leaves out a stream that was only detected, not marked", () => {
-    const { confirmed: _, ...detected } = pass;
-    expect(billsView(marked([], [detected]), "2026-12", day(15)).rows).toEqual([]);
+  it("leaves out a weak suggestion", () => {
+    const found = marked([], [pass]);
+    const weak = found.schedule?.map((e) => ({
+      ...e,
+      state: "suggested" as const,
+      strength: "weak" as const,
+    }));
+    expect(billsView({ ...found, schedule: weak ?? [] }, "2026-12", day(15)).rows).toEqual([]);
   });
 
   it("opens the marked bill by its stream key", () => {
@@ -166,51 +171,39 @@ describe("bills the owner marks", () => {
   });
 });
 
-describe("Not a bill on an inferred bill", () => {
-  const gym = category({ id: "gym", name: "Gym", variability: "fixed" });
-  const charges = ["2026-09", "2026-10", "2026-11"].map((m) =>
-    tx({
-      id: `g-${m}`,
-      categoryId: "gym",
-      merchant: "Iron Gym",
-      amountCents: -4000,
-      date: `${m}-03`,
-    }),
-  );
-  const inferred = ledger({ asOf: day(15), categories: [gym], transactions: charges });
-
-  it("offers the inferred stream to dismiss", () => {
-    expect(billView(inferred, "2026-12", day(15), "gym")?.streamIds).toEqual(["inferred-gym"]);
-  });
-
-  it("stops inferring it once the rejection is recorded", () => {
-    const dismissed = withBillMark(
-      inferred,
-      billStreamsFor(inferred, day(15), "gym", false),
-      false,
-    );
-    expect(billsView(dismissed, "2026-12", day(15)).rows).toEqual([]);
-    const back = withBillMark(dismissed, billStreamsFor(dismissed, day(15), "gym", true), true);
-    expect(back.recurring).toEqual([]);
-    expect(billsView(back, "2026-12", day(15)).rows.map((r) => r.id)).toEqual(["gym"]);
-  });
-});
-
-describe("streamsToMark", () => {
+describe("billMarks", () => {
   const charge = tx({
     id: "c",
-    categoryId: "net",
-    merchant: "Fiber Co",
-    amountCents: -5550,
-    date: day(9),
+    date: day(3),
+    amountCents: -2000,
+    merchant: "Metro",
+    categoryId: "rent",
   });
-  it("makes a stream from a charge to add, and finds the existing one to dismiss", () => {
-    expect(streamsToMark(snapshot(), day(15), { charge }, true).map((s) => s.id)).toEqual([
-      "fiber co|net",
-    ]);
-    expect(streamsToMark(snapshot(), day(15), { charge }, false)).toEqual([]);
-    expect(streamsToMark(snapshot(), day(15), { billId: "net" }, false).map((s) => s.id)).toEqual([
-      "fiber|net",
-    ]);
+
+  it("adds a charge as a monthly bill, and dismisses it again", () => {
+    const [added] = billMarks([], { charge }, true);
+    expect(added).toMatchObject({
+      name: "Metro",
+      amountCents: -2000,
+      anchor: day(3),
+      state: "confirmed",
+      cadence: { every: "month", interval: 1, day: 3 },
+    });
+    const kept = withEntries({ schedule: [] }, [added as NonNullable<typeof added>]).schedule ?? [];
+    expect(billMarks(kept, { charge }, false)).toEqual([{ ...added, state: "dismissed" }]);
+    expect(billMarks([], { charge }, false)).toEqual([]);
+  });
+
+  it("dismisses a category's bills by its id and brings them back", () => {
+    const entries = snapshot().schedule ?? [];
+    const id = entries[0]?.categoryId ?? "";
+    const gone = billMarks(entries, { billId: id }, false);
+    expect(gone.map((e) => e.state)).toEqual(gone.map(() => "dismissed"));
+    const back = billMarks(
+      withEntries({ schedule: entries }, gone).schedule ?? [],
+      { billId: id },
+      true,
+    );
+    expect(back.map((e) => e.state)).toEqual(gone.map(() => "confirmed"));
   });
 });

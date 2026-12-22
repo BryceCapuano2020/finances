@@ -429,7 +429,9 @@ const planBuilder = (
       const row = exactRow(
         c.id,
         c.name,
-        bill ? (bill.paidCents ?? bill.planCents) : (line?.plannedCents ?? 0),
+        bill
+          ? (bill.paidCents ?? (bill.lineCents || bill.expectedCents))
+          : (line?.plannedCents ?? 0),
         bill ? 0 : (line?.rolloverCents ?? 0),
         spent.get(c.id) ?? 0,
         whole,

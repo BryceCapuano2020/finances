@@ -3,7 +3,6 @@ import {
   addMonths,
   bigRefunds,
   categorize,
-  detectRecurring,
   findTransferPairs,
   type IsoDate,
   monthOf,
@@ -12,9 +11,9 @@ import {
   type Source,
   scheduleRefresh,
   type Transaction,
-  toRecurringStream,
 } from "@finances/core";
 import type { SyncStore } from "./db/ledger-sync-state.ts";
+import { scheduledSnapshot } from "./db/scheduled-snapshot.ts";
 
 export const SKIPPED = "skipped:";
 const SYNC_LOOKBACK_DAYS = 45;
@@ -55,7 +54,7 @@ export const runSync = async (
     if (!result.error?.startsWith(SKIPPED))
       await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
-  const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
+  const snapshot = await scheduledSnapshot(store, addDays(today, -INSIGHT_WINDOW_DAYS), today);
   await store.recordBalances(
     snapshot.accounts
       .filter((a) => !a.closedOn)
@@ -73,11 +72,6 @@ export const runSync = async (
       reopened.has(t.id) ? { ...t, reviewed: false } : t,
     ),
   };
-  const marks = await store.recurringMarks();
-  await store.replaceRecurring(
-    "detected",
-    detectRecurring(current, today, marks).map(toRecurringStream),
-  );
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
   await store.saveInsights(runDetectors({ ...current, transferPairs }));

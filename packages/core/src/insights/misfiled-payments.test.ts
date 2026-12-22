@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scheduleFrom } from "../testkit/schedule.ts";
 import { misfiledPayments } from "./misfiled-payments.ts";
 import { account, category, emptySnapshot, stream, tx, withSnapshot } from "./testkit.ts";
 
@@ -35,9 +36,9 @@ describe("misfiledPayments", () => {
 
   it("flags a recurring stream", () => {
     const snapshot = base();
-    snapshot.recurring = [
+    snapshot.schedule = scheduleFrom([
       stream({ id: "s1", merchant: "CHASE", amountCents: -60000, categoryId: "fees" }),
-    ];
+    ]);
     expect(misfiledPayments(snapshot)[0]?.key).toBe("data_hygiene:misfiled_payment:stream:s1");
   });
 
