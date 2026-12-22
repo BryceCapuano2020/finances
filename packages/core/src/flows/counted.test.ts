@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tx, withSnapshot } from "../insights/testkit.ts";
-import { countedTransactions } from "./counted.ts";
+import { countedTransactions, isPersonTransfer } from "./counted.ts";
 
 describe("countedTransactions", () => {
   it("drops a pending row that a posted row replaced, on every call", () => {
@@ -27,5 +27,14 @@ describe("countedTransactions", () => {
     const s = withSnapshot({ transactions: [tx({ id: "a" }), tx({ id: "b" })] });
     countedTransactions(s).reverse();
     expect(countedTransactions(s).map((t) => t.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("isPersonTransfer", () => {
+  it("is true for a person payment and false for income and own-account moves", () => {
+    const person = tx({ amountCents: 4_000, providerCategory: "TRANSFER_IN_OTHER_TRANSFER_IN" });
+    const payroll = tx({ amountCents: 320_000, providerCategory: "INCOME_WAGES" });
+    const own = tx({ amountCents: 5_000, providerCategory: "TRANSFER_IN_ACCOUNT_TRANSFER" });
+    expect([person, payroll, own].map(isPersonTransfer)).toEqual([true, false, false]);
   });
 });
