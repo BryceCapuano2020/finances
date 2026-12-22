@@ -124,7 +124,8 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
     snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id),
   );
   const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
-  const budget = lines.reduce((sum, l) => sum + l.plannedCents + l.rolloverCents, 0);
+  // Rollover stays on each category row. The flexible plan is the sum of planned amounts.
+  const budget = lines.reduce((sum, l) => sum + l.plannedCents, 0);
   // The same function as the Flexible spent headline, so Plan left and the headline agree.
   const spent = flexibleSpentCents(snapshot, month);
   return {

@@ -86,17 +86,17 @@ describe("plan totals", () => {
     ["c", 15, 0, 22],
   ];
 
-  it("heads a section with the sum of its rows", () => {
+  it("heads a section with the sum of its planned amounts", () => {
     const section = plan(rows).sections[0];
-    expect(section).toMatchObject({ plannedCents: d(1085), spentCents: d(393) });
+    expect(section).toMatchObject({ plannedCents: d(1045), spentCents: d(393) });
   });
 
   it("sums the top figures from the sections", () => {
     const view = plan(rows);
     expect(view.top).toEqual({
-      plannedCents: d(1085),
+      plannedCents: d(1045),
       spentCents: d(393),
-      leftCents: d(692),
+      leftCents: d(652),
     });
   });
 
@@ -413,5 +413,17 @@ describe("planViews", () => {
     const one = scans((s) => planView(s, month, { ...options, showUnused: false }));
     expect(one).toBeGreaterThan(0);
     expect(scans((s) => planViews(s, month, { ...options, showUnused: false }))).toBe(one);
+  });
+});
+
+describe("the Flexible header", () => {
+  it("is the sum of planned amounts while each row keeps its own rollover", () => {
+    const view = plan([
+      ["food", 500, -700, 0],
+      ["shopping", 300, 0, 0],
+    ]);
+    const flexible = view.sections.find((s) => s.key === "flexible");
+    expect(flexible?.plannedCents).toBe(d(800));
+    expect(flexible?.rows.map((r) => r.rolloverCents)).toEqual([d(-700), 0]);
   });
 });

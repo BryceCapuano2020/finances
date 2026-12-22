@@ -95,13 +95,12 @@ test.describe("numbers agree", () => {
     await againstPlan(page);
     const flexible = page.locator('section.card[aria-label="Flexible"] tbody tr');
     const plans = await flexible.locator('td[data-label="Plan"] button').allInnerTexts();
-    const rolls = await flexible.locator('[data-label="Rollover"]').allInnerTexts();
     const spent = await flexible.locator('td[data-label="Spent"]').allInnerTexts();
     const header = await aside(page, "Flexible").innerText();
     const [x, y] = header.split(" of ").map(dollars);
-    expect(y).toBe(sum(plans.map(dollars)) + sum(rolls.map(signedDollars)));
+    expect(y).toBe(sum(plans.map(dollars)));
     expect(Math.abs((x ?? 0) - sum(spent.map(dollars)))).toBeLessThanOrEqual(spent.length / 2);
-    await expect(aside(page, "Flexible")).toHaveText("$473 of $1,535 planned");
+    await expect(aside(page, "Flexible")).toHaveText("$473 of $1,495 planned");
 
     const heads = await page.locator("section.card .card-head .aside").allInnerTexts();
     const pairs = heads.map((h) => h.split(/ of | paid| planned/).filter(Boolean));

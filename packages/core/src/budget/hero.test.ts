@@ -264,6 +264,17 @@ describe("flexBudget", () => {
     ],
   });
 
+  const withRollover = (rolloverCents: number) => ({
+    ...base,
+    categories: [
+      category({ id: "dining", variability: "flexible", rollover: true }),
+      category({ id: "fun", variability: "flexible" }),
+    ],
+    budget: [
+      line({ categoryId: "dining", plannedCents: 30000, rolloverCents }),
+      line({ categoryId: "fun", plannedCents: 10000 }),
+    ],
+  });
   it("nets an under category against an over one", () => {
     expect(flexBudget(base, "2026-12").leftCents).toBe(-5000);
   });
@@ -281,19 +292,16 @@ describe("flexBudget", () => {
     expect(budgetFor(off, "2026-12").map((l) => l.categoryId)).toEqual(["dining"]);
   });
 
-  it("adds rollover into what is left", () => {
-    const rolled = {
-      ...base,
-      categories: [
-        category({ id: "dining", variability: "flexible", rollover: true }),
-        category({ id: "fun", variability: "flexible" }),
-      ],
-      budget: [
-        line({ categoryId: "dining", plannedCents: 30000, rolloverCents: 7000 }),
-        line({ categoryId: "fun", plannedCents: 10000 }),
-      ],
-    };
-    expect(flexBudget(rolled, "2026-12").leftCents).toBe(2000);
+  it("keeps a positive rollover on the category row, not in the flexible plan", () => {
+    const rolled = withRollover(7000);
+    expect(flexBudget(rolled, "2026-12").planCents).toBe(40000);
+    expect(flexBudget(rolled, "2026-12").leftCents).toBe(-5000);
+  });
+
+  it("keeps a negative rollover on the category row, not in the flexible plan", () => {
+    const rolled = withRollover(-70000);
+    expect(flexBudget(rolled, "2026-12").planCents).toBe(40000);
+    expect(flexBudget(rolled, "2026-12").leftCents).toBe(-5000);
   });
 
   it("uses the same numbers for the used fraction", () => {
