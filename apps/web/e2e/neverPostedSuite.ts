@@ -26,12 +26,13 @@ const withHold = () => {
   };
   const { splits: _splits, countAsSpending: _count, ...row } = hold;
   const bank = { ...feed, id: "plaid:later", date: "2030-12-09", merchant: "Corner Grocer" };
+  const earlier = { ...bank, id: "plaid:earlier", date: "2030-11-20" };
   const snapshot = {
     ...base,
     accounts: base.accounts.map((a) =>
       a.id === feed.accountId ? { ...a, source: "plaid" as const } : a,
     ),
-    transactions: [row, bank, ...base.transactions],
+    transactions: [row, bank, earlier, ...base.transactions],
   };
   return snapshot;
 };
@@ -74,6 +75,9 @@ export const defineNeverPostedTests = () => {
       await row.locator(".tx-main").click();
       const hidden = page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" });
       await expect(hidden).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.locator(".drawer").getByText("Never posted", { exact: true }),
+      ).toBeVisible();
       await hidden.click();
       await expect(tag).toHaveCount(0);
       await expect(row).not.toHaveAttribute("data-counted", "none");

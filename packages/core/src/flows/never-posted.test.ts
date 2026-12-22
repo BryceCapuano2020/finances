@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Account, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "./counted.ts";
-import { neverPostedIds } from "./never-posted.ts";
+import { neverPostedIds, pinUnposted } from "./never-posted.ts";
 
 const account = (patch: Partial<Account> = {}): Account => ({
   id: "plaid:chk",
@@ -36,6 +36,9 @@ const hold = (patch: Partial<Transaction> = {}) =>
 const feed = (day: number, cents = -4_300, patch: Partial<Transaction> = {}) =>
   row(`plaid:${day}:${cents}`, day, { amountCents: cents, ...patch });
 
+// The feed of every case below reaches back before the charge unless it says otherwise.
+const FIRST = () => row("plaid:first", 1, { amountCents: -100 });
+
 const snapshot = (transactions: Transaction[], of: Account = account()) =>
   ({
     accounts: [of],
@@ -43,9 +46,15 @@ const snapshot = (transactions: Transaction[], of: Account = account()) =>
     transactions,
   }) as unknown as Snapshot;
 
-const never = (rows: Transaction[], of?: Account) => [...neverPostedIds(snapshot(rows, of))];
+const never = (rows: Transaction[], of?: Account) => [
+  ...neverPostedIds(snapshot([FIRST(), ...rows], of)),
+];
+// What counts beyond the feed's first row.
 const spent = (rows: Transaction[]) =>
-  countedTransactions(snapshot(rows), true).reduce((sum, t) => sum - t.amountCents, 0);
+  countedTransactions(snapshot([FIRST(), ...rows]), true).reduce(
+    (sum, t) => sum - t.amountCents,
+    -100,
+  );
 
 describe("an imported pending charge that never posted", () => {
   it("stops counting once the feed covers 4 days after it", () => {
@@ -108,5 +117,38 @@ describe("an imported pending charge that never posted", () => {
         expect(spent(rows)).toBe(spent(bank) + (dropped ? 0 : 10_000));
       }),
     );
+  });
+});
+
+describe("what the feed and the owner can vouch for", () => {
+  it("still counts a charge the feed starts after", () => {
+    expect([...neverPostedIds(snapshot([hold(), feed(20)]))]).toEqual([]);
+  });
+
+  it.each([
+    ["a confirmed payback", { paybackLinks: [{ chargeId: "monarch:hold", confirmed: true }] }],
+    ["a confirmed transfer", { transferPairs: [{ outId: "monarch:hold", confirmed: true }] }],
+  ])("counts a charge the owner linked as %s", (_, links) => {
+    const linked = { ...snapshot([row("plaid:first", 1), hold(), feed(20)]), ...links } as Snapshot;
+    expect([...neverPostedIds(linked)]).toEqual([]);
+  });
+
+  it("counts a charge the owner split", () => {
+    const split = hold({ splits: [{ categoryId: "gas", amountCents: -10_000 }] });
+    expect(never([row("plaid:first", 1), split, feed(20)])).toEqual([]);
+  });
+
+  it("decides the same in a part of the ledger as in the whole", () => {
+    const rows = [row("plaid:first", 1), hold(), feed(20, -900, { categoryId: "rent" })];
+    const whole = snapshot(rows);
+    const gas = (s: Snapshot) => ({
+      ...s,
+      transactions: s.transactions.filter((t) => t.categoryId === "gas"),
+    });
+    const spentIn = (s: Snapshot) =>
+      countedTransactions(s, true)
+        .filter((t) => t.categoryId === "gas")
+        .reduce((sum, t) => sum - t.amountCents, 0);
+    expect(spentIn(gas(pinUnposted(whole)))).toBe(spentIn(whole));
   });
 });

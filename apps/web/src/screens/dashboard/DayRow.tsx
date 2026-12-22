@@ -1,7 +1,8 @@
-import type { Category } from "@finances/core";
+import { type Category, neverPostedIds } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { useData } from "../../data.tsx";
 import { formatSigned } from "../../lib/format.ts";
-import type { Transaction } from "../../lib/merchant.ts";
+import { coreSnapshot, type Transaction } from "../../lib/merchant.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
@@ -33,11 +34,13 @@ export const DayRow = ({
   onOpen: (id: string) => void;
 }) => {
   const amount = rowAmount(tx, category, cents);
+  const { snapshot } = useData();
+  const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
   return (
     <li>
       <button
         type="button"
-        className={`tx-link ${tx.pending ? "pending" : ""} ${muted ? "muted-row" : ""}`}
+        className={`tx-link ${tx.pending ? "pending" : ""} ${muted || neverPosted ? "muted-row" : ""}`}
         data-tx-open
         onClick={() => onOpen(tx.id)}
       >
@@ -49,8 +52,12 @@ export const DayRow = ({
           />
         </span>
         <TxTitle tx={tx} className="grow" />
-        {tx.pending ? <span className="tag">Pending</span> : null}
-        <span className={`num ${muted ? "muted" : amount.tone}`}>{amount.text}</span>
+        {neverPosted ? (
+          <span className="tag quiet">Never posted</span>
+        ) : tx.pending ? (
+          <span className="tag">Pending</span>
+        ) : null}
+        <span className={`num ${muted || neverPosted ? "muted" : amount.tone}`}>{amount.text}</span>
       </button>
     </li>
   );

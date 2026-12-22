@@ -2,6 +2,7 @@ import {
   historyStart,
   invalidInput,
   listedSpentCents,
+  neverPostedIds,
   type PaybackLink,
   pageLimit,
   paginate,
@@ -50,6 +51,10 @@ const row = s.obj({
   category_confidence: s.opt(s.str()),
   category_from_user: s.opt(s.bool()),
   count_as_spending: s.opt(s.bool()),
+  never_posted: s.describe(
+    s.opt(s.bool()),
+    "An imported pending charge the bank never posted. It does not count.",
+  ),
   splits: s.opt(
     s.arr(
       s.obj({
@@ -107,6 +112,7 @@ const pairsOf = (snapshot: Snapshot, id: string) => {
 
 const toRow = (snapshot: Snapshot, detailed: boolean) => {
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+  const unposted = neverPostedIds(snapshot);
   return (t: Transaction) => ({
     id: t.id,
     date: t.date,
@@ -118,6 +124,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     tag_ids: t.tagIds ?? [],
     reviewed: t.reviewed,
     pending: t.pending,
+    ...(unposted.has(t.id) ? { never_posted: true } : {}),
     ...(t.notes === "" ? {} : { notes: t.notes }),
     ...pairsOf(snapshot, t.id),
     // A split or excluded charge does not count as its row reads, so both always show.

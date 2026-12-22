@@ -6304,6 +6304,10 @@
                 "count_as_spending": {
                   "type": "boolean"
                 },
+                "never_posted": {
+                  "type": "boolean",
+                  "description": "An imported pending charge the bank never posted. It does not count."
+                },
                 "splits": {
                   "type": "array",
                   "items": {

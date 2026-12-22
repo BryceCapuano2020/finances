@@ -1,6 +1,7 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { pairedIds } from "../flows/net.ts";
+import { pinUnposted } from "../flows/never-posted.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { type ScheduleEntry, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
@@ -206,11 +207,11 @@ const withoutCategories = (snapshot: Snapshot, ids: Set<string>): Snapshot => ({
 });
 
 export const withoutBills = (snapshot: Snapshot): Snapshot =>
-  withoutCategories(snapshot, billIds(snapshot));
+  withoutCategories(pinUnposted(snapshot), billIds(snapshot));
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const kept = withoutCategories(
-    withoutBillMoney(snapshot),
+    withoutBillMoney(pinUnposted(snapshot)),
     idsOf(snapshot, "fixed", "non_monthly"),
   );
   const paired = pairedIds(snapshot);

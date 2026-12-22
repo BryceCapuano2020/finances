@@ -300,7 +300,11 @@ export const Panel = ({
         </button>
       </div>
       <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
-      {tx.pending ? <span className="tag">Pending</span> : null}
+      {neverPosted ? (
+        <span className="tag quiet">Never posted</span>
+      ) : tx.pending ? (
+        <span className="tag">Pending</span>
+      ) : null}
       <PanelSource tx={tx} />
       <div className="panel-fields">
         <label className="field">
