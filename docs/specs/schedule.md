@@ -71,6 +71,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - A paycheck expects the regular amount. A deposit more than 25 percent off never settles it, unless `amountVaries`. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
 - A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
+- A missed date counts as late only while no later date of the same entry has been paid. Rent missed in March clears once April is paid. Two unpaid months in a row still show the older one. This holds for the status, `next_due`, Bills still to pay and the count of missed dates.
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
 
 ## Figures
@@ -79,8 +80,25 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - `figures.ts` owns these sums.
 
 ## Suggestions
-- From the last 13 months of counted transactions: at least 3 payments for monthly or shorter, 2 for quarterly or longer, on a steady cadence. Quarterly and yearly are found.
-- Strong means steady amounts, or a known bill or income category, and the last payment within 1.5 cycles.
+Precision first. A person should agree with at least 9 of 10 suggestions.
+
+- From the last 13 months of counted transactions. A payer is its name or its bank text. A second name that takes over the same amount on the same day is one payer.
+- Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
+- Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
+- Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code.
+- Shops and other everyday spending count only as a membership. That is the exact same amount at least 4 times on a monthly date.
+- Bills are read from the last 6 months first. The full history is used when that gives nothing, or gives a long or unknown cycle.
+- Rent is named after the person in the bank text, not the bank that sent it.
+- SUBSCR or MEMBERSHIP in the bank text, or a bank text ending in SUB, counts like a bill category.
+- Rent and mortgage are read by category and amount, whoever the bank names. An imported copy within a day counts once.
+- A rent or mortgage that stopped is dropped once another in its category has started since. Other bills in one category live side by side.
+- A bill charge repeated a day later counts once. Extra small charges beside a bill are ignored.
+- With nothing saying it is a bill, it needs a steady amount and one charge at a time, monthly or every 4 weeks. Weekly needs 8 identical amounts.
+- A cadence follows the last 8 dates and allows a miss, an extra or a shifted date. Quarterly and longer need a bill code or category.
+- One payer has one entry at its newest price. Two amounts are two entries only when both are charged in the same months.
+- Weak and on the list: two or three charges of a bill about a month apart, one insurance charge with cadence unknown and no next date, a steady subscription that turned irregular, and anything quiet for more than 1.5 cycles.
+- More than 3 missed dates drops it from the list.
+- Strong means a recent payment within 1.5 cycles and a steady amount, or a bill or income signal.
 - Never suggest what the owner dismissed, ended or already has under another payee name. Offer a new name as an edit to the existing entry.
 - Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.
 

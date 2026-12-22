@@ -323,9 +323,12 @@ const undecided = (
   const decided = new Set(sources.decisions.map((d) => d.streamKey));
   const known = () => [...sources.entries, ...sources.deleted.map((d) => d.entry), ...add];
   const owned = sources.entries.filter((e) => e.state !== "suggested" || isCarried(e));
-  const found = suggest(chargesOf(sources.snapshot), [...owned, ...add], sources.today).map(
-    savable,
-  );
+  const found = suggest(
+    chargesOf(sources.snapshot),
+    [...owned, ...add],
+    sources.today,
+    sources.snapshot.categories,
+  ).map(savable);
   for (const stream of sources.streams) {
     if (decided.has(stream.id) || stream.rejected) continue;
     const { id: key, merchant } = stream;

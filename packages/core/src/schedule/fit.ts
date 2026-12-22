@@ -11,12 +11,12 @@ export interface Fit {
 
 const MONTH_DAY_CHOICES: MonthDay[] = ["last", ...Array.from({ length: 31 }, (_, i) => i + 1)];
 
-const offBy = (paid: IsoDate, due: IsoDate): number =>
+export const offBy = (paid: IsoDate, due: IsoDate): number =>
   paid === businessDayNear(due, -1) || paid === businessDayNear(due, 1)
     ? 0
     : Math.abs(daysBetween(paid, due));
 
-const tolerance = (cadence: Cadence): number => {
+export const tolerance = (cadence: Cadence): number => {
   if (cadence.every === "month") return 4;
   return cadence.every === "week" && cadence.interval === 1 ? 2 : 3;
 };
@@ -47,7 +47,7 @@ const score = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate) => {
   return next && missed <= (isLong(cadence) ? 0 : 1) ? { total, missed, next } : null;
 };
 
-const shapes = (dates: IsoDate[]): { cadence: Cadence; anchor: IsoDate }[] => {
+export const shapes = (dates: IsoDate[]): { cadence: Cadence; anchor: IsoDate }[] => {
   const first = dates[0] as IsoDate;
   const weekly = ([1, 2, 4] as const).flatMap((interval) =>
     dates.slice(0, 3).map((anchor) => ({ cadence: { every: "week", interval } as const, anchor })),
