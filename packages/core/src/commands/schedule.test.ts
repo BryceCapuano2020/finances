@@ -22,6 +22,7 @@ const stored = (over: Record<string, unknown> = {}) =>
       endsOn: null,
       state: "confirmed",
       strength: null,
+      dismissedEdits: [],
       ...over,
     },
     NOW,
@@ -202,5 +203,54 @@ describe("deleteScheduleEntry", () => {
     expect(run(deleteScheduleEntry, { ids: ["e1", "no"] }, [state, null])).toMatchObject({
       code: "not_found",
     });
+  });
+});
+
+describe("dismissing a proposed edit", () => {
+  const decide = (fields: object, row = stored()) =>
+    run(
+      decideScheduleEntry,
+      { decisions: [{ id: "e1", decision: "dismiss-edit", ...fields }], today: TODAY },
+      [row],
+    );
+  const kept = (planned: ReturnType<typeof run>) =>
+    JSON.parse(valuesOf(planned)[0]?.dismissed_edits_json as string);
+
+  it("remembers it and changes nothing else, so a suggestion stays one", () => {
+    const row = stored({ state: "suggested", strength: "strong" });
+    const planned = decide({ reason: "amount", value: -9_900 }, row);
+    expect(kept(planned)).toEqual([{ reason: "amount", value: -9_900 }]);
+    expect(valuesOf(planned)[0]).toMatchObject({
+      state: "suggested",
+      strength: "strong",
+      ends_on: null,
+      amount_cents: -9_000,
+    });
+  });
+
+  it("adds to the ones before, once each, with the payee normalized", () => {
+    const before = stored({ dismissedEdits: [{ reason: "payee", value: "power" }] });
+    expect(kept(decide({ reason: "payee", value: "SQ *Power Co" }, before))).toEqual([
+      { reason: "payee", value: "power" },
+    ]);
+    expect(kept(decide({ reason: "ended", value: "2030-01-05" }, before))).toHaveLength(2);
+  });
+
+  it.each([
+    {},
+    { reason: "amount" },
+    { value: -9_900 },
+    { reason: "amount", value: "-9900" },
+    { reason: "amount", value: 0.5 },
+    { reason: "ended", value: "2030-02-30" },
+    { reason: "payee", value: "###" },
+    { reason: "price", value: 1 },
+  ])("refuses %j", (fields) => {
+    expect(decide(fields)).toMatchObject({ ok: false });
+  });
+
+  it("takes reason and value with no other decision", () => {
+    const fields = { decision: "confirm", reason: "amount", value: -1 };
+    expect(decide(fields)).toMatchObject({ ok: false });
   });
 });

@@ -45,5 +45,9 @@ export const scheduleFixture = async () => {
     );
     await runSync(fixture.ledger, [], "2030-02-01", () => "2030-02-01T12:00:00Z");
   };
-  return { ...fixture, send, add, stored, suggest };
+  const history = (date: string) =>
+    fixture.ledger.upsertTransactions([
+      makeTransaction({ id: `h${date}`, date, amountCents: -100, merchant: "Corner Shop" }),
+    ]);
+  return { ...fixture, send, add, stored, suggest, history };
 };

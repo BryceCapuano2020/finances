@@ -190,6 +190,7 @@ const ROWS: Record<string, Row> = {
       ends_on: null,
       state: "confirmed",
       strength: null,
+      dismissed_edits_json: "[]",
       updated_at: STAMP,
     },
   },

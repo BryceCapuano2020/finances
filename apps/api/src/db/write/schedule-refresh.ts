@@ -18,7 +18,8 @@ export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrite
   const { columns } = tracked("schedule_entries");
   const all = [...columns, "updated_at"];
   const picked = all.map((c) => `json_extract(value, '$.${c}')`).join(", ");
-  const set = all.filter((c) => c !== "id").map((c) => `${c} = excluded.${c}`);
+  const kept = new Set(["id", "dismissed_edits_json"]);
+  const set = all.filter((c) => !kept.has(c)).map((c) => `${c} = excluded.${c}`);
   return {
     async refreshSchedule({ save, remove }) {
       const ids = [...save.map((e) => e.id), ...remove];

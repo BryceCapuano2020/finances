@@ -419,6 +419,7 @@ export const TRACKED: Tracked[] = [
       "ends_on",
       "state",
       "strength",
+      "dismissed_edits_json",
     ],
     fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },
     label: nameOf("schedule_entries"),

@@ -16,6 +16,7 @@ export const scheduleRecord = (entry: ScheduleEntry, now: string): ChangeRecord 
   ends_on: entry.endsOn,
   state: entry.state,
   strength: entry.strength,
+  dismissed_edits_json: JSON.stringify(entry.dismissedEdits),
   updated_at: now,
 });
 
@@ -33,4 +34,5 @@ export const scheduleEntryOf = (row: ChangeRecord): ScheduleEntry => ({
   endsOn: row.ends_on as string | null,
   state: row.state as ScheduleEntry["state"],
   strength: row.strength as ScheduleEntry["strength"],
+  dismissedEdits: JSON.parse(row.dismissed_edits_json as string),
 });

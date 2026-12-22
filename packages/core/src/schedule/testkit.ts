@@ -43,5 +43,6 @@ export const entry = (
   endsOn: null,
   state: "confirmed",
   strength: null,
+  dismissedEdits: [],
   ...over,
 });

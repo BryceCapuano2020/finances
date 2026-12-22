@@ -124,7 +124,7 @@ export const decideScheduleEntryTool = commandTool<
   name: "decide_schedule_entry",
   title: "Decide schedule entries",
   description:
-    "Confirms, dismisses or ends bills, paychecks and subscriptions, several in one call. Confirm clears an end date. end takes ends_on, which defaults to today.",
+    "Confirms, dismisses or ends bills, paychecks and subscriptions, several in one call. Confirm clears an end date. end takes ends_on, which defaults to the later of today and the first date. dismiss-edit turns down an edit get_schedule offered: give its reason, and its amount_cents, ends_on or payee as value. It changes nothing else.",
   input: { decisions: list(snakeFields(decideScheduleArgs)) },
   command: decideScheduleEntry,
   async prepare({ decisions }, ctx) {
