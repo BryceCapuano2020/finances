@@ -5,7 +5,7 @@ import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
+import { formatDollars, formatNet } from "../../lib/format.ts";
 import type { PlanRow } from "../../lib/planView.ts";
 import { BillStatus } from "./BillStatus.tsx";
 import { MarkedBillRow } from "./MarkedBillRow.tsx";
@@ -74,13 +74,26 @@ export const FixedChecklist = ({
               <td />
               <td className="num r muted">{bill ? shortDate(bill.dueDate) : null}</td>
               <td className="num r" data-label="Amount">
-                <PlanCell
-                  name={r.name}
-                  cents={r.editPlanCents}
-                  shownCents={bill ? bill.shownCents : r.planCents}
-                  readOnly={readOnly}
-                  onSave={(cents) => onPlanned(r.id, cents)}
-                />
+                {!bill && r.planCents === 0 && r.spentCents !== 0 ? (
+                  <>
+                    <span className="plan-static">{formatNet(r.spentCents)}</span>{" "}
+                    {readOnly ? null : (
+                      <PlanCell
+                        name={r.name}
+                        cents={r.editPlanCents}
+                        onSave={(cents) => onPlanned(r.id, cents)}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <PlanCell
+                    name={r.name}
+                    cents={r.editPlanCents}
+                    shownCents={bill ? bill.shownCents : r.planCents}
+                    readOnly={readOnly}
+                    onSave={(cents) => onPlanned(r.id, cents)}
+                  />
+                )}
               </td>
               <td className="r">
                 <BillStatus bill={bill} />

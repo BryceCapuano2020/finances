@@ -10,6 +10,7 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../doma
 import { apportionShown, differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 export const UNCATEGORIZED_ROW = "uncategorized";
+export const TURNED_OFF_ROW = "turned_off";
 
 export interface PlanRowView {
   id: string;
@@ -376,13 +377,13 @@ const planBuilder = (
         c.name,
         bill ? (bill.paidCents ?? bill.planCents) : (line?.plannedCents ?? 0),
         bill ? 0 : (line?.rolloverCents ?? 0),
-        bill ? (bill.paidCents ?? 0) : (spent.get(c.id) ?? 0),
+        spent.get(c.id) ?? 0,
         whole,
         averageFor(c.id),
       );
       if (bill) row.view.editPlanCents = bill.lineCents;
-      else if (whole) row.sharedSpentCents = shared.get(c.id) ?? 0;
-      const used = row.capCents + row.spentCents !== 0;
+      if (whole) row.sharedSpentCents = shared.get(c.id) ?? 0;
+      const used = row.capCents !== 0 || row.spentCents !== 0;
       const key = sectionOf(c);
       const idle = key === "non_monthly" && !used && !keep?.has(c.id);
       const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
@@ -414,6 +415,16 @@ const planBuilder = (
       const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
       if (averages ? !idle || showUnused : hiddenSpent !== 0)
         put(averages ? "flexible" : "unplanned", row);
+    }
+    // Turned off categories carry no plan, and their charges still count in Spent.
+    const offIds = snapshot.categories
+      .filter((c) => c.kind === "expense" && off.has(c.id))
+      .map((c) => c.id);
+    const offSpent = sum(offIds.map((id) => spent.get(id) ?? 0));
+    if (offSpent !== 0) {
+      const row = exactRow(TURNED_OFF_ROW, "Turned off", 0, 0, offSpent, whole, undefined, true);
+      if (whole) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
+      put("unplanned", row);
     }
 
     const present = SECTIONS.filter(({ key }) => (exactRows.get(key) ?? []).length > 0);

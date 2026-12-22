@@ -21,7 +21,8 @@ const powerBill = stream({
 });
 
 const rows = (view: ReturnType<typeof planView>) => view.sections.flatMap((s) => s.rows);
-const rowOf = (view: ReturnType<typeof planView>, id: string) => rows(view).find((r) => r.id === id);
+const rowOf = (view: ReturnType<typeof planView>, id: string) =>
+  rows(view).find((r) => r.id === id);
 
 describe("a charge in a monthly bill's category pays the bill", () => {
   const snapshot = ledger({

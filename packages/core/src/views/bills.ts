@@ -78,10 +78,16 @@ export const billsView = (
   };
 };
 
+interface FixedRow {
+  id?: string;
+  spentCents: number;
+  planCents: number;
+}
+
 interface FixedFigures {
   spentCents: number;
   plannedCents: number;
-  rows?: Array<{ spentCents: number; planCents: number }>;
+  rows?: FixedRow[];
 }
 
 export const billsCardFigures = (
@@ -89,12 +95,22 @@ export const billsCardFigures = (
   view: BillsView,
 ): { paidCents: number; totalCents: number } => {
   // Paid is actual charges, counted per category up to its plan, so paid is always part of total
-  // and the left figure still equals the unpaid rows.
+  // and the left figure still equals the unpaid rows. A paid bill counts its whole plan, so it stays
+  // paid when its charge moves to another category. Spending with no plan and no bill is all paid.
+  const bills = new Map(view.rows.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
   const rows = fixed?.rows ?? [
     { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
   ];
+  const unplanned = sum(
+    (fixed?.rows ?? [])
+      .filter((r) => r.planCents === 0 && !bills.has(r.id ?? ""))
+      .map((r) => Math.max(0, r.spentCents)),
+  );
+  const paid = rows.map((r) =>
+    bills.get(r.id ?? "")?.paid ? r.planCents : Math.max(0, Math.min(r.spentCents, r.planCents)),
+  );
   return {
-    paidCents: sum(rows.map((r) => Math.min(r.spentCents, r.planCents))) + view.markedPaidCents,
-    totalCents: (fixed?.plannedCents ?? 0) + view.markedCents,
+    paidCents: sum(paid) + unplanned + view.markedPaidCents,
+    totalCents: (fixed?.plannedCents ?? 0) + unplanned + view.markedCents,
   };
 };

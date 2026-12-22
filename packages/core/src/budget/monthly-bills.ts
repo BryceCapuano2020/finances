@@ -35,7 +35,7 @@ const mainCharge = (charges: Transaction[]): Transaction =>
     (a, b) => cents(b) - cents(a) || a.date.localeCompare(b.date),
   )[0] as Transaction;
 
-const withoutFees = (charges: Transaction[], referenceCents: number): Transaction[] =>
+export const withoutFees = (charges: Transaction[], referenceCents: number): Transaction[] =>
   charges.filter((t) => cents(t) >= referenceCents * FEE_SHARE);
 
 const dueDateIn = (month: IsoMonth, day: number | "end"): IsoDate =>

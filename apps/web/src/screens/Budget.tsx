@@ -264,11 +264,13 @@ export const Budget = () => {
           onTurnOff={toggle}
         />
         {group("non_monthly")}
-        {byPlan && sectionOf("unplanned") && !drafting ? (
+        {sectionOf("unplanned") && !drafting ? (
+          // Against the average month this section holds only turned off spending.
           <PlanGroup
             title="Unplanned"
             rows={groupRows("unplanned")}
             aside={aside("unplanned")}
+            lumpy={!byPlan}
             quiet
             {...shared}
           />

@@ -5,7 +5,7 @@ import { countedSpending, spentCents } from "../budget/spend.ts";
 import { addDays, monthEnd } from "../dates.ts";
 import type { RecurringStream, Snapshot } from "../domain.ts";
 import { type Generated, holds, snapshotArb } from "../testkit/snapshot.ts";
-import { cashFlowView } from "./cash-flow.ts";
+import { landedHeadline } from "./cash-flow.ts";
 import { planView } from "./plan.ts";
 import { shownCents, sumCents } from "./rounding.ts";
 
@@ -85,11 +85,11 @@ describe("Budget accounts for every charge", () => {
         const exact = spentCents(countedSpending(snapshot, month, true));
         const days = calendarMonth(snapshot, month, today);
         expect(sumCents(days.map((d) => d.spentCents))).toBe(exact);
-        const flow = cashFlowView(snapshot, `${month}-01`, monthEnd(month));
+        const flow = landedHeadline(snapshot, `${month}-01`, monthEnd(month), today);
         for (const averages of [true, false]) {
           const budget = planView(snapshot, month, { averages, today }).top.spentCents;
           expect(budget).toBe(shownCents(exact));
-          expect(budget).toBe(flow.headline.spentCents);
+          expect(budget).toBe(flow.spentCents);
         }
       },
       200,

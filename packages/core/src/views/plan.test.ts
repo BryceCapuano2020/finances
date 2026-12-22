@@ -196,14 +196,14 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
   const rentPaid = (id: string, date: string) =>
     tx({ id, categoryId: "rent", merchant: "Landlord", amountCents: -d(1500), date });
 
-  it("counts a bill paid twice once, so the top matches the cards", () => {
+  it("counts both charges of a bill paid twice, so the top is the real spending", () => {
     const view = planView(
       base([rentPaid("r1", "2026-12-01"), rentPaid("r2", "2026-12-02")]),
       "2026-12",
     );
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(fixed).toMatchObject({ plannedCents: d(1500), spentCents: d(1500) });
-    expect(view.top.spentCents).toBe(d(1500));
+    expect(fixed).toMatchObject({ plannedCents: d(3000), spentCents: d(3000) });
+    expect(view.top.spentCents).toBe(d(3000));
   });
 
   it("shows a bill's plan and an unpaid bill as spent zero", () => {

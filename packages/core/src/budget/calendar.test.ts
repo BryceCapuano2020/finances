@@ -311,15 +311,15 @@ describe("billsPaid with a zero plan or a payment off the plan", () => {
     });
   });
 
-  it("leaves a bill unpaid when the payment is over 25% off its plan", () => {
+  it("pays a monthly bill with a payment far off its plan", () => {
     const snapshot = ledger({
       recurring: [rentStream],
       transactions: [spend("r", "2026-12-14", 150000, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 100000, rolloverCents: 0 }],
     });
     expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({
-      paidCents: 0,
-      totalCents: 100000,
+      paidCents: 150000,
+      totalCents: 150000,
     });
   });
 });
@@ -644,17 +644,17 @@ describe("monthly bills from split and month-end payments", () => {
     });
   });
 
-  it("does not add a split month into one payment", () => {
+  it("adds a split month into one payment", () => {
     const snapshot = snapshotWith(
       rent("dec-a", "2026-12-30", 60000),
       rent("dec-b", "2026-12-30", 60000),
     );
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
   });
 
-  it("keeps a half payment due", () => {
+  it("counts a half payment as paying the bill", () => {
     const snapshot = snapshotWith(rent("dec-a", "2026-12-30", 60000));
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
   });
 
   it("does not count a small fee alone as paying the bill", () => {
@@ -731,7 +731,7 @@ describe("a bill paid on its due date", () => {
     ["the stream's merchant", charge("2026-12-03", 6000, "Fastnet Broadband"), 0],
     ["a bank merchant name", charge("2026-12-03", 6000, "FASTNET BB 800-555"), 0],
     ["a price change", charge("2026-12-03", 7500, "FASTNET BB 800-555"), 0],
-    ["another bill in the category", charge("2026-12-01", 150000, "Landlord"), 6000],
+    ["another bill in the category", charge("2026-12-01", 150000, "Landlord"), 0],
     ["a small fee", charge("2026-12-03", 900, "FASTNET BB"), 6000],
     ["another category", charge("2026-12-03", 6000, "FASTNET BB", "dining"), 6000],
   ])("with %s", (_, payment, left) => {
