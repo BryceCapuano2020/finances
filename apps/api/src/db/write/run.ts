@@ -88,7 +88,7 @@ export const commandRunner = (
       });
     const budget = await budgetLines(db, planMonths(planned.plan.ops), openMonth());
     const ops = wholePlanOps(planned.plan.ops, budget);
-    const down = await writeDown(db, openMonth, planMonths(ops));
+    const down = writeDown(db, budget, planMonths(ops), openMonth());
     const touched = await previewOps(db, ops, down.lines);
     const checked = checkExpected(touched, options.expected ?? {});
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);

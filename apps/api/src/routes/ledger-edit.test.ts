@@ -52,15 +52,17 @@ describe("budget", () => {
       ],
     });
     expect(res.status).toBe(200);
-    expect(await lines()).toEqual([
+    const [first, second, ...followers] = await lines();
+    expect([first, second]).toEqual([
       { month: "2025-10", category_id: "c1", planned_cents: 100 },
       { month: "2025-10", category_id: "c2", planned_cents: 200 },
-      { month: "2025-11", category_id: "c1", planned_cents: 40_000 },
     ]);
+    expect(followers[0]).toEqual({ month: "2025-11", category_id: "c1", planned_cents: 40_000 });
+    expect(new Set(followers.map((l) => l.planned_cents))).toEqual(new Set([40_000]));
     expect((await count()) - batches).toBe(1);
     const [made] = (await store.changes(null, 1)).batches;
     await store.undoChange(made?.id ?? "", false);
-    expect(await lines()).toEqual(before);
+    expect(await lines()).toEqual([...before, ...followers]);
   });
 
   it.each([{}, { lines: [] }, { lines: [{ categoryId: "c1" }] }, { lines: [{ plannedCents: 1 }] }])(

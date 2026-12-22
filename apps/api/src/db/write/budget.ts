@@ -36,22 +36,29 @@ export const budgetLines = async (db: D1Database, months: IsoMonth[], openMonth:
 export const planMonths = (rows: { table: string; key: Record<string, unknown> }[]) =>
   rows.filter((r) => r.table === "budget_lines").map((r) => String(r.key.month));
 
-export const writeDown = async (db: D1Database, openMonth: OpenMonth, months: IsoMonth[]) => {
-  const open = openMonth();
-  const lines = writtenDown(await budgetLines(db, months, open), months, open);
+export const writeDown = (
+  db: D1Database,
+  budget: BudgetLine[],
+  months: IsoMonth[],
+  openMonth: IsoMonth,
+) => {
+  const lines = writtenDown(budget, months, openMonth);
   return { lines, statements: opStatements(db, lines.map(planUpsert)) };
 };
 
-export const writeDownBeforeUndo = (db: D1Database, openMonth: OpenMonth, batches: StoredRow[][]) =>
-  writeDown(
-    db,
-    openMonth,
-    batches
-      .filter((rows) => !rows.some((r) => r.tbl === "category_merges"))
-      .flat()
-      .filter((r) => r.tbl === "budget_lines")
-      .map((r) => (JSON.parse(r.key_json) as [IsoMonth])[0]),
-  );
+export const writeDownBeforeUndo = async (
+  db: D1Database,
+  openMonth: OpenMonth,
+  batches: StoredRow[][],
+) => {
+  const months = batches
+    .filter((rows) => !rows.some((r) => r.tbl === "category_merges"))
+    .flat()
+    .filter((r) => r.tbl === "budget_lines")
+    .map((r) => (JSON.parse(r.key_json) as [IsoMonth])[0]);
+  const open = openMonth();
+  return writeDown(db, await budgetLines(db, months, open), months, open);
+};
 
 export const writePlan = async (
   db: D1Database,
@@ -59,10 +66,11 @@ export const writePlan = async (
   openMonth: OpenMonth,
   planned: Op[],
 ) => {
-  const budget: BudgetLine[] = await budgetLines(db, planMonths(planned), openMonth());
+  const open = openMonth();
+  const budget = await budgetLines(db, planMonths(planned), open);
   const ops = wholePlanOps(planned, budget);
   if (!ops.length) return false;
-  const down = await writeDown(db, openMonth, planMonths(ops));
+  const down = writeDown(db, budget, planMonths(ops), open);
   await log.write(opCaptures(ops), opStatements(db, ops), { first: down.statements });
   return true;
 };
