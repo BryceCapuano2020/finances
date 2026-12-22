@@ -89,6 +89,13 @@ describe("a row given a spending or income category", () => {
   });
 });
 
+describe("a snapshot with no rules list", () => {
+  it("still pairs, so one bad field cannot take down every screen that counts", () => {
+    const s = home([flight({ categoryId: "travel" }), move()], { rules: null as never });
+    expect(paired(s)).toBe(1);
+  });
+});
+
 describe("any automatic pair", () => {
   const filedArb = fc.record({
     cents: fc.constantFrom(5000, 50000),

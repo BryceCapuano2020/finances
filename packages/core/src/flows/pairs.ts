@@ -62,10 +62,15 @@ const hasTransferSignal = (
         t.counterparty.toLowerCase() !== optionalName(accounts.get(t.accountId))),
   );
 
-const ruled = (snapshot: Snapshot, t: Transaction): boolean =>
-  categoryRuleId(snapshot.rules, t) !== null ||
-  (t.amountCents > 0 &&
-    snapshot.rules.some((r) => r.actions.paybackCategoryId === t.categoryId && matchesRule(r, t)));
+const ruled = (snapshot: Snapshot, t: Transaction): boolean => {
+  // Every screen that counts runs this, so a broken rules list must break only the Rules page.
+  const rules = snapshot.rules ?? [];
+  return (
+    categoryRuleId(rules, t) !== null ||
+    (t.amountCents > 0 &&
+      rules.some((r) => r.actions.paybackCategoryId === t.categoryId && matchesRule(r, t)))
+  );
+};
 
 // The owner or a rule said this row is spending or income, so only the owner may call it a move.
 // A split is always made by hand. A category the bank's code chose says nothing either way.
