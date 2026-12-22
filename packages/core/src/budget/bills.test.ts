@@ -74,12 +74,12 @@ describe("old bill helpers follow the bill view", () => {
     });
   });
 
-  it("counts a monthly bill as paid by a charge far off the plan or a week late", () => {
+  it("counts a bill as unpaid when the payment is over 25% off or a week late", () => {
     for (const payment of [rentPaid(449500, 2), rentPaid(150000, 14)]) {
       const due = dueBills(snapshotWith([payment]), day(15), "2026-12-31").filter(
         (b) => b.categoryId === "rent",
       );
-      expect(due).toEqual([]);
+      expect(due.length).toBeGreaterThan(0);
     }
   });
 });

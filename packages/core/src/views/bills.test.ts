@@ -121,7 +121,7 @@ describe("billsView", () => {
     expect(view.leftCents).toBe(10000);
   });
 
-  it("counts a late or oversized charge in the category as paying", () => {
+  it("leaves a late or oversized payment unpaid", () => {
     const view = billsView(
       base({ insurance: 13000 }, [
         tx({ id: "late", categoryId: "insurance", amountCents: -13000, date: day(20) }),
@@ -129,11 +129,11 @@ describe("billsView", () => {
       "2026-12",
       day(25),
     );
-    expect(view.rows.find((r) => r.categoryId === "insurance")?.paid).toBe(true);
-    expect(view.paidCents).toBe(13000);
+    expect(view.rows[0]?.paid).toBe(false);
+    expect(view.paidCents).toBe(0);
   });
 
-  it("counts both charges of a bill paid twice", () => {
+  it("counts a bill paid twice once", () => {
     const view = billsView(
       base({ rent: 150000 }, [
         tx({ id: "a", categoryId: "rent", amountCents: -150000, date: day(1) }),
@@ -142,7 +142,7 @@ describe("billsView", () => {
       "2026-12",
       day(15),
     );
-    expect(view.paidCents).toBe(300000);
+    expect(view.paidCents).toBe(150000);
   });
 });
 

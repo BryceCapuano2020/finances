@@ -94,8 +94,6 @@ export interface BillDue {
   date: IsoDate;
   streamCents: number;
   merchants: string[];
-  /** Set when a stream due in the month is not monthly. */
-  otherCadence?: true;
 }
 
 export const billDues = (
@@ -115,7 +113,6 @@ export const billDues = (
       date: known && known.date < date ? known.date : date,
       streamCents: (known?.streamCents ?? 0) + Math.abs(stream.amountCents),
       merchants: [...(known?.merchants ?? []), stream.merchant.toLowerCase()],
-      ...(known?.otherCadence || stream.cadence !== "monthly" ? { otherCadence: true } : {}),
     });
   }
   return dues;

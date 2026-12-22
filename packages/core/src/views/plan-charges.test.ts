@@ -24,7 +24,7 @@ const rows = (view: ReturnType<typeof planView>) => view.sections.flatMap((s) =>
 const rowOf = (view: ReturnType<typeof planView>, id: string) =>
   rows(view).find((r) => r.id === id);
 
-describe("a charge in a monthly bill's category pays the bill", () => {
+describe("a charge the bill matcher misses", () => {
   const snapshot = ledger({
     asOf: today,
     categories: [power],
@@ -33,35 +33,19 @@ describe("a charge in a monthly bill's category pays the bill", () => {
     transactions: [spend("p", "2026-12-09", 4000, "power")],
   });
 
-  it("counts a charge 14 days before the due date as paid and spent", () => {
-    expect(billRows(snapshot, month, today)[0]?.paidCents).toBe(4000);
-    expect(rowOf(planView(snapshot, month, { today }), "power")?.spentCents).toBe(4000);
+  it("is spent on the Budget row while the bill stays unpaid", () => {
+    expect(billRows(snapshot, month, today)[0]?.paidCents).toBeNull();
+    const view = planView(snapshot, month, { today });
+    expect(rowOf(view, "power")?.spentCents).toBe(4000);
+    expect(view.top.spentCents).toBe(4000);
   });
 
-  it("counts every charge of the month, not only the one that matches", () => {
-    const twice = {
-      ...snapshot,
-      transactions: [...snapshot.transactions, spend("q", "2026-12-10", 30000, "power")],
-    };
-    expect(billRows(twice, month, today)[0]?.paidCents).toBe(34000);
-    expect(planView(twice, month, { today }).top.spentCents).toBe(34000);
-  });
-
-  it("shows the charges paid, while the category's spent nets a refund", () => {
-    const refunded = {
-      ...snapshot,
-      transactions: [...snapshot.transactions, spend("back", "2026-12-11", -3000, "power")],
-    };
-    expect(billRows(refunded, month, today)[0]?.paidCents).toBe(4000);
-    expect(rowOf(planView(refunded, month, { today }), "power")?.spentCents).toBe(1000);
-  });
-
-  it("leaves an excluded charge out", () => {
-    const excluded = {
-      ...snapshot,
-      transactions: [{ ...spend("p", "2026-12-09", 4000, "power"), countAsSpending: false }],
-    };
-    expect(billRows(excluded, month, today)[0]?.paidCents).toBeNull();
+  it("does not count as paid in the card header while the row says unpaid", () => {
+    const fixed = planView(snapshot, month, { today }).sections.find((s) => s.key === "fixed");
+    expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
+      paidCents: 0,
+      totalCents: 5000,
+    });
   });
 });
 

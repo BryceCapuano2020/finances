@@ -202,7 +202,7 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
       "2026-12",
     );
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(fixed).toMatchObject({ plannedCents: d(3000), spentCents: d(3000) });
+    expect(fixed).toMatchObject({ plannedCents: d(1500), spentCents: d(3000) });
     expect(view.top.spentCents).toBe(d(3000));
   });
 
