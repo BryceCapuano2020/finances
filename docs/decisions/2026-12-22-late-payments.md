@@ -6,4 +6,12 @@
 - A payment within 7 days of a due date pays that date, the seventh day included. A payment on Nov 26 for a bill due Dec 3 pays December. One on Nov 25 pays an unpaid November.
 - For cadences under two weeks it is half the cycle, rounded down, and that last day is included too.
 - Only a date that was owed counts as unpaid: on or after the first date of the entry, or after its first payment.
-- A payment pays one date. Paychecks keep the nearest date, so a bonus or early pay does not move.
+- A payment pays one date.
+
+## Pay
+
+2026-12-22, lead. Issue #1068. This replaces "Paychecks keep the nearest date".
+
+- A deposit from the entry's own payer within 25 percent of the expected pay follows the rules above. A monthly pay on the 27th for the 3rd pays the next 3rd. One on the 25th pays an unpaid past 3rd.
+- A second regular deposit in one pay period is pay plus extra. It does not pay the next date early, beyond a 3 day shift.
+- A deposit further off, such as a bonus, keeps the old rule. It settles nothing before a pay date and never moves the next one.

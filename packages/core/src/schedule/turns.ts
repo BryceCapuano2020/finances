@@ -6,7 +6,6 @@ export type Turn = (typeof TURNS)[number];
 interface Reach {
   after: number;
   grace: number;
-  /** 0 for pay, which never goes back for an older date. */
   late: number;
 }
 
@@ -14,8 +13,9 @@ export const turnsFor = (
   { after, grace, late }: Reach,
   daysAfter: number,
   owed: boolean,
+  bonus: boolean,
 ): Turn[] => {
-  if (late === 0) return ["nearest"];
+  if (bonus) return daysAfter <= after ? ["nearest"] : [];
   if (Math.abs(daysAfter) <= grace) return ["on-time"];
   const inOrder = daysAfter < 0 || (owed && daysAfter <= late);
   const turns: Turn[] = inOrder ? ["in-order"] : [];

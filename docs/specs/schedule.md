@@ -62,7 +62,9 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 
 ## Settling payments
 - Candidates have the entry's sign and match one of its payees, or its category when it is the only entry in that category. A renamed payee is recognized from the amount, the dates and the kind, whether or not the entry has an account or a category. Payees compare without case, punctuation, processor prefixes, store numbers or legal endings. A renamed merchant matches by its original name.
-- A paycheck goes to the nearest unpaid pay date, up to 20 days after it for monthly or longer cadences and half a cycle for shorter ones. How early it may come is under the paycheck rules below.
+- A regular paycheck, within 25 percent of the expected pay, follows the three bill rules below. It may settle the next pay date up to 7 days early, or half a cycle for cadences under two weeks. It settles the oldest unpaid past pay date that was owed and is less than one cycle before it.
+- A second regular deposit in one pay period is extra and does not settle the next pay date early. It may still arrive 3 days early as a shifted date.
+- Pay further than 25 percent off goes to the nearest unpaid pay date, up to 20 days after it for monthly or longer cadences and half a cycle for shorter ones. How early it may come is under the paycheck rules below.
 - A bill or subscription payment within 7 days of a due date, early or late and the seventh day included, goes to that date. So Nov 26 pays a Dec 3 bill, and Nov 25 pays an unpaid November. For cadences under two weeks the reach is half the cycle, rounded down, and that last day is included too. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
 - Otherwise it pays the oldest unpaid past date that is less than one full cycle before it, so a payment 17 days late still pays its own month. Payments take these dates in the order they were made.
 - A past date counts as unpaid only if it was owed: it is on or after `anchor`, or the entry had a payment before it. So a first payment made early does not pay a month nobody was tracking.
