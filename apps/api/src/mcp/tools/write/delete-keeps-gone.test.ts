@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { makeAccount, makeTransaction } from "../../../../test/builders.ts";
+import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import type { Outcome } from "../../contract.ts";
+
+const value = <T>(outcome: Outcome<T>): T => {
+  if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`);
+  return outcome.value;
+};
+
+const history = [
+  makeTransaction({
+    id: "monarch:r",
+    accountId: "card",
+    date: "2030-01-05",
+    amountCents: -1_234,
+    merchant: "Juniper Cafe",
+    tagIds: [],
+  }),
+];
+
+const setup = async () => {
+  const f = await writeFixture();
+  await f.ledger.upsertAccounts([makeAccount({ id: "card", name: "J", externalId: "x-card" })]);
+  await f.ledger.upsertTransactions(history);
+  const count = async (table: string, column: string) =>
+    (
+      await f.db
+        .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = 'monarch:r'`)
+        .first<{ n: number }>()
+    )?.n;
+  return {
+    log: async () =>
+      (
+        value(await f.call("list_changes", {})) as unknown as {
+          rows: { summary: string; rows_count: number }[];
+        }
+      ).rows[0],
+    remove: async () => value(await f.call("delete_transactions", { ids: ["monarch:r"] })),
+    undo: async (change_id: string | null | undefined) =>
+      value(await f.call("undo_change", { change_id })),
+    importAgain: () => f.ledger.upsertTransactions(history),
+    rows: () => count("transactions", "id"),
+    tombstones: () => count("removed_bank_rows", "transaction_id"),
+  };
+};
+
+describe("deleting an imported row", () => {
+  it("stays gone when the history is imported again", async () => {
+    const t = await setup();
+    await t.remove();
+    await t.importAgain();
+    expect(await t.rows()).toBe(0);
+  });
+
+  it("counts as one row in the reply and the log", async () => {
+    const t = await setup();
+    expect((await t.remove()).rows_changed).toBe(1);
+    expect(await t.log()).toMatchObject({ rows_count: 1 });
+  });
+
+  it("comes back on undo, once", async () => {
+    const t = await setup();
+    const done = await t.remove();
+    await t.undo(done.change_id);
+    expect(await t.tombstones()).toBe(0);
+    expect(await t.rows()).toBe(1);
+    await t.importAgain();
+    expect(await t.rows()).toBe(1);
+  });
+
+  it("stays gone when deleted again after an undo", async () => {
+    const t = await setup();
+    await t.undo((await t.remove()).change_id);
+    await t.remove();
+    await t.importAgain();
+    expect(await t.rows()).toBe(0);
+    expect(await t.tombstones()).toBe(1);
+  });
+});

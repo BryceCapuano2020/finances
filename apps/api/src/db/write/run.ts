@@ -7,6 +7,7 @@ import {
   type Op,
   refused,
   type SyncCounts,
+  TOMBSTONES_TABLE,
 } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
 import {
@@ -83,7 +84,11 @@ export const commandRunner = (
     const checked = checkExpected(touched, options.expected ?? {});
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);
     const preview = touched.flatMap((t) => t.rows);
-    const records = new Set(touched.map((t) => `${t.def.entity}:${t.entityId}`));
+    const records = new Set(
+      touched
+        .filter((t) => t.def.table !== TOMBSTONES_TABLE)
+        .map((t) => `${t.def.entity}:${t.entityId}`),
+    );
     const result = {
       ops,
       preview,

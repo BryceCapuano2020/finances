@@ -1,6 +1,6 @@
 import { type Args, validateArgs } from "../objects/args.ts";
 import { linkReads, linksOf, STATE_WIDTH, stateReads, statesOf } from "../sync/carry.ts";
-import { writeTombstone } from "../sync/tombstone.ts";
+import { tombstone } from "../sync/tombstone.ts";
 import { type Command, type Op, refused } from "./types.ts";
 import { MAX_ROWS_PER_CALL, missingTransactions } from "./update-transactions.ts";
 
@@ -60,7 +60,7 @@ export const deleteTransactions: Command<TransactionsDeletion> = {
       ...dropping("transaction_tags", (id) => !!states.get(id)?.tags.length),
       ...dropping("transaction_flags", (id) => !!states.get(id)?.flag),
       ...dropping("transaction_splits", (id) => !!states.get(id)?.split),
-      ...ids.flatMap((id) => writeTombstone(id, String(states.get(id)?.row?.account_id))),
+      ...ids.map((id) => tombstone(id, String(states.get(id)?.row?.account_id))),
       ...ids.map((id): Op => ({ kind: "delete", table: "transactions", key: { id } })),
     ];
     return { ok: true, plan: { ops } };

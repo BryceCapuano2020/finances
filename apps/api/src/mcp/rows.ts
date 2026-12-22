@@ -1,7 +1,13 @@
-import { type ChangeRow, displayValue, type JsonValue, visibleRows } from "@finances/core";
+import {
+  type ChangeRow,
+  displayValue,
+  isTombstoneRow,
+  type JsonValue,
+  visibleRows,
+} from "@finances/core";
 
 export const countRecords = (rows: readonly ChangeRow[]) =>
-  new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
+  new Set(rows.filter((r) => !isTombstoneRow(r)).map((r) => `${r.entity}:${r.entityId}`)).size;
 
 export const shownRows = (rows: readonly ChangeRow[]) =>
   visibleRows(rows).map((r) => ({

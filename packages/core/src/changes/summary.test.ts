@@ -36,6 +36,22 @@ describe("changeSummary", () => {
     });
   });
 
+  it("says a deleted charge was deleted beside its tombstone", () => {
+    const whole = (entityId: string, before: JsonValue, after: JsonValue): ChangeRow => ({
+      entity: "transaction",
+      entityId,
+      field: "*",
+      before,
+      after,
+      label: "Corner Market",
+    });
+    const rows = [whole("removed:t1", null, {}), whole("t1", {}, null)];
+    expect(changeSummary(batch(rows), name)).toMatchObject({
+      what: "Corner Market",
+      to: "Deleted",
+    });
+  });
+
   it("counts items when many share one change", () => {
     const rows = [recategorized("t1", "A"), recategorized("t2", "B")];
     expect(changeSummary(batch(rows), name)).toEqual({

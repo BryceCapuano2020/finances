@@ -11,3 +11,5 @@ export const visibleRows = (rows: readonly ChangeRow[]): ChangeRow[] =>
       (!(r.entity === "transaction" && INTERNAL_TRANSACTION_FIELDS.has(r.field)) &&
         !same(r.before, r.after)),
   );
+
+export const isTombstoneRow = (r: ChangeRow) => r.entityId.startsWith("removed:");
