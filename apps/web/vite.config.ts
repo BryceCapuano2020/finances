@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: "shared", minShareCount: 2, test: /\.(js|ts|tsx)$/ }] },
+        codeSplitting: { groups: [{ name: "shared", minShareCount: 2, test: /\.(m?js|ts|tsx)$/ }] },
       },
     },
   },
