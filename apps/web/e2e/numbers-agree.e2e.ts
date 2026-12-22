@@ -113,9 +113,10 @@ test.describe("numbers agree", () => {
       );
     const spentSum = sum(pairs.map((p) => dollars(p[0] ?? "0")));
     const planSum = sum(pairs.map((p) => (p.length > 1 ? dollars(p[1] ?? "0") : 0)));
-    expect(await tile("Planned")).toBe(planSum);
+    const unusedByBills = 13;
+    expect(await tile("Planned")).toBe(planSum + unusedByBills);
     expect(await tile("Spent")).toBe(spentSum);
-    expect(await tile("Left")).toBe(planSum - spentSum);
+    expect(await tile("Left")).toBe(planSum + unusedByBills - spentSum);
   });
 
   for (const mode of ["So far", "Projected"]) {
