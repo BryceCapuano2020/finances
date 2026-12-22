@@ -21,6 +21,7 @@ export interface Account {
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
   replacedById?: string;
+  disconnected?: boolean;
   mask?: string;
   officialName?: string;
   userName?: string;
@@ -204,6 +205,29 @@ export interface NetWorthPoint {
   liabilitiesCents: Cents;
   accountCents?: Record<string, Cents>;
   backfilled?: string[];
+  transfers?: ShownTransfer[];
+  removed?: string[];
+}
+
+export interface TransferLeg {
+  accountId: string;
+  date: IsoDate;
+  cents: Cents;
+}
+
+export interface OwnTransfer {
+  out: TransferLeg;
+  into: TransferLeg;
+}
+
+export interface ShownLeg extends TransferLeg {
+  shown: IsoDate;
+  since: IsoDate;
+}
+
+export interface ShownTransfer {
+  out: ShownLeg;
+  into: ShownLeg;
 }
 
 export interface NetWorthBandPoint extends NetWorthPoint {

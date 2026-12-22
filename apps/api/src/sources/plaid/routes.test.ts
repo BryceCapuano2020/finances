@@ -9,6 +9,7 @@ import {
   plaidLedger,
 } from "../../../test/plaid/fake.ts";
 import { captureEvents } from "../../../test/telemetry.ts";
+import { d1Ledger } from "../../db/ledger.ts";
 import type { Env } from "../../env.ts";
 import { tryLock } from "./locks.ts";
 import { plaidRoutes } from "./routes.ts";
@@ -348,6 +349,15 @@ it("keeps history and investment flows when an item is removed, and closes its a
   expect(open?.n).toBe(0);
   const items = await (await routes.request("/items", {}, env)).json();
   expect(items).toEqual({ items: [] });
+  const { accounts } = await d1Ledger(db).snapshot("2000-01-01", "2030-12-31");
+  expect(accounts.length).toBeGreaterThan(0);
+  expect(accounts.every((a) => a.disconnected)).toBe(true);
+  await db
+    .prepare("INSERT INTO plaid_item_accounts (account_id, item_id) VALUES (?, 'item-1')")
+    .bind(accounts[0]?.id)
+    .run();
+  const again = await d1Ledger(db).snapshot("2000-01-01", "2030-12-31");
+  expect(again.accounts.filter((a) => !a.disconnected)).toHaveLength(1);
 });
 
 it("logs the exchange with an opaque item ref", async () => {

@@ -35,3 +35,18 @@ export const replacedAccounts = (accounts: Account[]): Set<string> =>
       })
       .map((a) => a.id),
   );
+
+export const takeovers = (accounts: Account[]): Map<string, string> =>
+  new Map(
+    accounts.flatMap((old): [string, string][] => {
+      const { closedOn, replacedById } = old;
+      if (!closedOn) return [];
+      const next = replacedById ?? accounts.find((n) => takesOver(n, old, closedOn))?.id;
+      return next ? [[old.id, next]] : [];
+    }),
+  );
+
+export const withTakenOver = (id: string, replaced: ReadonlyMap<string, string>): string[] => [
+  id,
+  ...[...replaced].flatMap(([old, next]) => (next === id ? withTakenOver(old, replaced) : [])),
+];

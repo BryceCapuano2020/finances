@@ -4,11 +4,13 @@ import type {
   DatedBalance,
   IsoDate,
   NetWorthBandPoint,
+  OwnTransfer,
   Transaction,
 } from "../domain.ts";
 
 export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
+export { onePairPerRow } from "./own-moves.ts";
 export { rangeSeries } from "./range.ts";
 export { staleAccounts } from "./stale.ts";
 export {
@@ -38,6 +40,8 @@ export {
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { upperBound } from "./bisect.ts";
+import { ownMoves } from "./own-moves.ts";
+import { rowsByAccount } from "./read-early.ts";
 import { smoothDips } from "./smooth.ts";
 import { type WealthBand, wealthBand } from "./timeline.ts";
 
@@ -45,6 +49,7 @@ export interface NetWorthInput {
   accounts: Account[];
   balances: DatedBalance[];
   transactions: Transaction[];
+  transfers?: OwnTransfer[];
 }
 
 interface Timeline {
@@ -54,6 +59,7 @@ interface Timeline {
   backfilled: boolean;
   changeDates: IsoDate[];
   valueAt: (date: IsoDate) => Cents | null;
+  carriedAt: (date: IsoDate) => boolean;
 }
 
 const byDate = (a: DatedBalance, b: DatedBalance): number =>
@@ -96,6 +102,7 @@ const buildTimeline = (
       ...(backfill ? [backfill.start, ...backfill.changeDates] : []),
     ],
     valueAt,
+    carriedAt: (date) => Boolean(backfill?.flat) && date < first.date,
   };
 };
 
@@ -104,10 +111,12 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   const switched = switchDate(input.accounts, input.balances);
   const start = from > switched ? from : switched;
   const accountsById = new Map(input.accounts.map((a) => [a.id, a]));
+  const rowsOf = rowsByAccount(input.transactions, input.transfers ?? []);
   return [...groupByAccount(input.balances)].flatMap(([accountId, known]) => {
     const account = accountsById.get(accountId);
-    const first = known[0];
-    const plan = blocked || !first ? null : planBackfill(account, first, input.transactions, start);
+    const plan = blocked
+      ? null
+      : planBackfill(account, known, rowsOf(accountId), input.transactions, start);
     const timeline = buildTimeline(accountId, account, known, plan);
     return timeline ? [timeline] : [];
   });
@@ -153,7 +162,7 @@ export const netWorthSeries = (
     .sort();
   const live = opts.liveEnd && reachesLatestBalance(input.balances, to);
   const split = (accountCents: Record<string, Cents>) => (opts.perAccount ? { accountCents } : {});
-  return dates.map((date) => {
+  const points = dates.map((date): NetWorthBandPoint => {
     if (live && date === to) {
       const open = input.accounts.filter((a) => !a.closedOn);
       const cents = Object.fromEntries(open.map((a) => [a.id, a.balanceCents]));
@@ -176,4 +185,10 @@ export const netWorthSeries = (
         : {}),
     };
   });
+  if (!opts.perAccount) return points;
+  const carried = new Map(timelines.map((t) => [t.accountId, t.carriedAt]));
+  const isCarried = (id: string, date: IsoDate) => Boolean(carried.get(id)?.(date));
+  const switched = switchDate(input.accounts, input.balances);
+  const { accounts, transactions, transfers = [] } = input;
+  return ownMoves(points, accounts, transfers, transactions, isCarried, switched);
 };

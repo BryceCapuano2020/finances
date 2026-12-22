@@ -1,10 +1,12 @@
 import type { Account, Cents, DatedBalance, IsoDate, Transaction } from "../domain.ts";
 import { upperBound } from "./bisect.ts";
+import { type Rows, readEarly } from "./read-early.ts";
 
 export interface BackfillPlan {
   start: IsoDate;
   valueAt: (date: IsoDate) => Cents;
   changeDates: IsoDate[];
+  flat?: boolean;
 }
 
 const WALKS_TRANSACTIONS = new Set<Account["type"]>(["cash", "credit"]);
@@ -20,18 +22,33 @@ export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDa
     .map((a) => a.closedOn ?? "")
     .reduce((latest, date) => (date > latest ? date : latest), "");
 
+const unheldTransfers = (
+  rows: Rows,
+  first: DatedBalance,
+  second: DatedBalance | undefined,
+): Set<Cents> => {
+  const reading = (b: DatedBalance) => ({ date: b.date, cents: b.balanceCents });
+  const early = readEarly(rows, undefined, reading(first), second && reading(second));
+  const legs = early ? rows.transfers.filter((l) => l.date === first.date) : [];
+  return new Set(legs.map((l) => l.cents));
+};
+
 export const planBackfill = (
   account: Account | undefined,
-  first: DatedBalance,
+  [first, second]: DatedBalance[],
+  moves: Rows,
   transactions: Transaction[],
   start: IsoDate,
 ): BackfillPlan | null => {
+  if (!first) return null;
   if (account?.closedOn || start >= first.date) return null;
   if (!account || !WALKS_TRANSACTIONS.has(account.type)) {
-    return { start, valueAt: () => first.balanceCents, changeDates: [] };
+    return { start, valueAt: () => first.balanceCents, changeDates: [], flat: true };
   }
-  const settled = transactions.filter(
-    (t) => t.accountId === account.id && !t.pending && t.date <= first.date,
+  const rows = transactions.filter((t) => t.accountId === account.id && !t.pending);
+  const missed = unheldTransfers(moves, first, second);
+  const settled = rows.filter(
+    (t) => t.date <= first.date && !(t.date === first.date && missed.has(t.amountCents)),
   );
   const ordered = [...settled].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const after: Cents[] = new Array(ordered.length + 1).fill(0);
