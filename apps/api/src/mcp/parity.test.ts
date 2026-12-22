@@ -11,11 +11,7 @@ const CONSENT = { exempt: "Connection and consent management is a security bound
 const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 
-const PENDING_TOOLS: string[] = [
-  "save_schedule_entry",
-  "decide_schedule_entry",
-  "delete_schedule_entry",
-];
+const PENDING_TOOLS: string[] = [];
 
 const WRITE_ROUTES: Record<string, Coverage> = {
   "PUT /api/budget/:month/:categoryId": { tool: "set_plan" },
@@ -107,5 +103,22 @@ describe("MCP parity with the web app", () => {
   it("keeps no entry for a route the app no longer serves", () => {
     const served = new Set(appRoutes());
     expect(Object.keys(WRITE_ROUTES).filter((route) => !served.has(route))).toEqual([]);
+  });
+});
+
+describe("the schedule", () => {
+  it("has a tool for every route", () => {
+    const routes = buildApp({} as Env)
+      .routes.filter((r) => r.path.startsWith("/api/schedule") && r.method !== "ALL")
+      .map((r) => `${r.method} ${r.path}`);
+    const covered: Record<string, string> = {
+      "GET /api/schedule": "get_schedule",
+      "POST /api/schedule": "save_schedule_entry",
+      "PATCH /api/schedule/:id": "save_schedule_entry",
+      "POST /api/schedule/decide": "decide_schedule_entry",
+      "DELETE /api/schedule/:id": "delete_schedule_entry",
+    };
+    expect([...new Set(routes)].sort()).toEqual(Object.keys(covered).sort());
+    expect(Object.values(covered).filter((tool) => !registered.has(tool))).toEqual([]);
   });
 });

@@ -31,6 +31,7 @@ describe("the read tools", () => {
       "get_cash_flow",
       "get_net_worth",
       "get_recurring",
+      "get_schedule",
       "get_investments",
       "get_plan",
       "get_review_queue",

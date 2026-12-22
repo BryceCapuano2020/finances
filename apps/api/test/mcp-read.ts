@@ -126,6 +126,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
     investmentFlows: async () => all.flows,
     prices: async () => all.prices,
     recurringDecisions: async () => [{ streamKey: "r-gym", decision: "rejected", decidedAt: NOW }],
+    scheduleEntries: async () => [],
     savedFilters: async () => [{ id: "sf1", name: "Big", query: { minCents: 10_000 } }],
     rules: async () => all.snapshot.rules,
     tags: async () => all.snapshot.tags ?? [],
