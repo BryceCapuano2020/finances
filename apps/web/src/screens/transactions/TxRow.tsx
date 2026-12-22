@@ -19,6 +19,7 @@ export const TxRow = memo(
     tagNames,
     net,
     isTransfer,
+    neverPosted,
     inReview,
     shownCents,
     shownAsNet = false,
@@ -37,6 +38,7 @@ export const TxRow = memo(
     tagNames: ReadonlyMap<string, string>;
     net: NetCost | null;
     isTransfer: boolean;
+    neverPosted: boolean;
     inReview: boolean;
     shownCents?: number | undefined;
     shownAsNet?: boolean;
@@ -57,7 +59,7 @@ export const TxRow = memo(
       category,
       isTransfer,
       shownAsNet ? undefined : shownCents,
-      excluded || (uncounted && category?.kind !== "income"),
+      excluded || neverPosted || (uncounted && category?.kind !== "income"),
     );
     const counted = uncounted ? "none" : shownAsNet ? "net" : "amount";
     const { title } = useRowTitle(tx);
@@ -95,7 +97,11 @@ export const TxRow = memo(
                 fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
               />
               <TxTitle tx={tx} />
-              {tx.pending ? <span className="tag">Pending</span> : null}
+              {neverPosted ? (
+                <span className="tag quiet">Never posted</span>
+              ) : tx.pending ? (
+                <span className="tag">Pending</span>
+              ) : null}
               {excluded ? <span className="tag quiet excluded">Excluded</span> : null}
               {isTransfer && category?.kind !== "transfer" ? (
                 <span className="tag quiet">Transfer</span>

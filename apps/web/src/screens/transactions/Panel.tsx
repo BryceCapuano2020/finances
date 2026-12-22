@@ -2,6 +2,7 @@ import {
   type Category,
   deletionEffects,
   type NetCost,
+  neverPostedIds,
   type SplitLine,
   type Tag,
   withSignOf,
@@ -22,7 +23,7 @@ import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
-import { displayName, type Transaction } from "../../lib/merchant.ts";
+import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import { transferIds } from "../../lib/paybacks.ts";
@@ -225,10 +226,13 @@ export const Panel = ({
     );
   };
 
+  // Left out without the owner asking, so including it is what has to be stored.
+  const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
+
   const toggleSpending = (hidden: boolean) => {
     const id = toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {
       label: "Undo",
-      run: () => onSave({ countAsSpending: hidden }).catch(fail),
+      run: () => onSave({ countAsSpending: neverPosted ? null : hidden }).catch(fail),
     });
     return onSave({ countAsSpending: !hidden }).catch((e) => {
       toast.dismiss(id);
@@ -441,7 +445,11 @@ export const Panel = ({
       <PanelToggles
         toggles={[
           { label: "Reviewed", on: tx.reviewed, set: toggleReviewed },
-          { label: "Exclude from reports", on: tx.countAsSpending === false, set: toggleSpending },
+          {
+            label: "Exclude from reports",
+            on: neverPosted || tx.countAsSpending === false,
+            set: toggleSpending,
+          },
           ...(stream
             ? [
                 {

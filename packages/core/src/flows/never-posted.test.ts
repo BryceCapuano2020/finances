@@ -31,20 +31,17 @@ const row = (id: string, day: number, patch: Partial<Transaction> = {}): Transac
   ...patch,
 });
 
-const hold = (patch: Partial<Transaction> = {}) => row("monarch:hold", 3, { pending: true, ...patch });
+const hold = (patch: Partial<Transaction> = {}) =>
+  row("monarch:hold", 3, { pending: true, ...patch });
 const feed = (day: number, cents = -4_300, patch: Partial<Transaction> = {}) =>
   row(`plaid:${day}:${cents}`, day, { amountCents: cents, ...patch });
 
-const snapshot = (transactions: Transaction[], of: Account = account()): Snapshot => ({
-  accounts: [of],
-  categories: [
-    { id: "gas", name: "Gas", group: "Auto", kind: "expense", variability: "variable" },
-  ] as Snapshot["categories"],
-  transactions,
-  budgetLines: [],
-  recurring: [],
-  rules: [],
-});
+const snapshot = (transactions: Transaction[], of: Account = account()) =>
+  ({
+    accounts: [of],
+    categories: [{ id: "gas", name: "Gas", kind: "expense" }],
+    transactions,
+  }) as unknown as Snapshot;
 
 const never = (rows: Transaction[], of?: Account) => [...neverPostedIds(snapshot(rows, of))];
 const spent = (rows: Transaction[]) =>
@@ -96,7 +93,10 @@ describe("an imported pending charge that never posted", () => {
 
   it("removes exactly itself from what counts, whatever else is there", () => {
     const others = fc.array(
-      fc.record({ day: fc.integer({ min: 1, max: 28 }), cents: fc.integer({ min: -9_999, max: -1 }) }),
+      fc.record({
+        day: fc.integer({ min: 1, max: 28 }),
+        cents: fc.integer({ min: -9_999, max: -1 }),
+      }),
       { maxLength: 8 },
     );
     fc.assert(

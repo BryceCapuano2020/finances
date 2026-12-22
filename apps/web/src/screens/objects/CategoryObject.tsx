@@ -7,6 +7,7 @@ import {
   type MerchantSpend,
   monthEnd,
   monthOf,
+  neverPostedIds,
 } from "@finances/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
@@ -281,6 +282,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
                 tagNames={tagNames}
                 nets={NO_NETS}
                 transfers={NO_IDS}
+                neverPosted={neverPostedIds(coreSnapshot(snapshot))}
                 reviewIds={reviewIdsOf(snapshot)}
                 categories={snapshot.categories}
                 selectedId={openTx}

@@ -2,6 +2,7 @@ import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { expandSplits } from "../splits/index.ts";
 import { perSnapshot } from "./memo.ts";
+import { neverPostedIds } from "./never-posted.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
 
 const AUTO_PAIR_DAYS = 3;
@@ -63,8 +64,13 @@ export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] =
     (snapshot.paybackLinks ?? []).filter((l) => l.confirmed).map((l) => l.paybackId),
   );
   const nets = (t: Transaction) => paybacks.has(t.splitOf ?? t.id) || !transfer(t);
+  const unposted = neverPostedIds(snapshot);
   const kept = snapshot.transactions.filter(
-    (t) => !paired.has(t.id) && t.countAsSpending !== false && (t.splits?.length || nets(t)),
+    (t) =>
+      !paired.has(t.id) &&
+      !unposted.has(t.id) &&
+      t.countAsSpending !== false &&
+      (t.splits?.length || nets(t)),
   );
   return foldPaybacks(snapshot, expandSplits(kept).filter(nets)).filter((t) => !transfer(t));
 });

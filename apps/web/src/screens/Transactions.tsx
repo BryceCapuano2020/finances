@@ -3,6 +3,7 @@ import {
   type Category,
   countedSpentCents,
   isIsoMonth,
+  neverPostedIds,
   paybackNet,
   type TransactionQuery,
 } from "@finances/core";
@@ -172,6 +173,7 @@ export const Transactions = () => {
   );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
+  const neverPosted = neverPostedIds(coreSnapshot(snapshot));
   const reviewQueueIds = reviewIdsOf(snapshot);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
@@ -384,6 +386,7 @@ export const Transactions = () => {
     tagNames,
     nets,
     transfers,
+    neverPosted,
     reviewIds: reviewQueueIds,
     categories,
     selectedId: holds({ items }, cursorId) ? cursorId : null,
