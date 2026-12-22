@@ -39,6 +39,8 @@ const DAY = 86_400_000;
 const dayOf = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY;
 const text = (r: MatchableRow) => `${r.merchant} ${r.raw_description}`;
 const better = (a: Best, b: Best) => a.n > b.n || (a.n === b.n && a.cost < b.cost);
+const NAME_STEP = 1;
+const DAY_STEP = 1000;
 const same = (a: Best, b: Best) => a.n === b.n && a.cost === b.cost;
 
 const components = (left: MatchableRow[], right: MatchableRow[], window: number) => {
@@ -91,7 +93,7 @@ const assign = (left: MatchableRow[], right: MatchableRow[], window: number): Be
         gap <= window
           ? {
               n: both.n + 1,
-              cost: both.cost + gap,
+              cost: both.cost + gap * DAY_STEP + (looselySame(text(l), text(r)) ? 0 : NAME_STEP),
               ways: both.ways,
               pairs: [[l, r, gap], ...both.pairs],
             }

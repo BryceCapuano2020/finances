@@ -42,7 +42,7 @@ const groupB: Purchase[] = Array.from({ length: 8 }, (_, i) => ({
   cents: -(2_000 + i * 17),
   ingotName: `Willow ${i}`,
   bankName: `TXN ${800 + i}`,
-  bankDate: plusDays(day("04", 1 + i), (i % 5) + 1),
+  bankDate: plusDays(day("04", 1 + i), (i % 4) + 1),
 }));
 const groupC: Purchase[] = Array.from({ length: 3 }, (_, i) => ({
   key: `c${i}`,
