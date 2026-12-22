@@ -90,6 +90,7 @@ export const netWorthView = (
     moved ? points.slice(-held.length) : [],
     new Set(stale.map((a) => a.id)),
     replacedAccounts(accounts),
+    new Set(accounts.filter((x) => x.source === "monarch").map((x) => x.id)),
   );
   const first = moved ? held[0] : all.at(-1);
   const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);
