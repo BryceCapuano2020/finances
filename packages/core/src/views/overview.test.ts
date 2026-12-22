@@ -1,6 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { flexibleSpentCents } from "../budget/averages.ts";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
+import { formatDollars } from "../money.ts";
 import { periodOf } from "../period/period.ts";
 import { billsView } from "./bills.ts";
 import { overviewStrip } from "./overview.ts";
@@ -112,6 +115,50 @@ describe("overviewStrip flexible block", () => {
   it("is absent for Day, Week and Year", () => {
     for (const kind of ["day", "week", "year"] as const)
       expect(overviewStrip(snapshot, periodOf(kind, TODAY), TODAY).flexible).toBeNull();
+  });
+});
+
+const figures = (planCents: number, spentCents: number, whole = true) => {
+  const data = ledger({
+    ...snapshot,
+    transactions: [spend("x", "2026-12-02", spentCents)],
+    budget: [line({ categoryId: "dining", plannedCents: planCents })],
+  });
+  const flexible = overviewStrip(data, month, TODAY, { whole }).flexible;
+  const spent = formatDollars(flexibleSpentCents(data, "2026-12"), { cents: !whole });
+  return { spent, of: flexible?.ofLabel, left: flexible?.leftLabel, over: flexible?.over };
+};
+
+const centsOf = (label: string | null | undefined): number =>
+  Math.round(Number((label ?? "").replace(/[^0-9.-]/g, "")) * 100);
+
+describe("overviewStrip figures as shown", () => {
+  it.each([
+    [50_050, 20_049, "$200", "of $501", "$301 to spend"],
+    [50_049, 20_050, "$201", "of $500", "$299 to spend"],
+    [30_040, 45_060, "$451", "of $300", "$151 over"],
+  ])("takes plan %i and spent %i from the shown figures", (plan, spent, shown, of, left) => {
+    expect(figures(plan, spent)).toMatchObject({ spent: shown, of, left });
+  });
+
+  it("says $0 to spend when the shown figures are equal but the exact ones differ", () => {
+    for (const [plan, spent] of [
+      [10_040, 10_045],
+      [10_045, 10_040],
+    ] as const)
+      expect(figures(plan, spent)).toMatchObject({ left: "$0 to spend", over: false });
+  });
+
+  it.each([true, false])("plan minus spent is the left or over figure, whole %s", (whole) => {
+    const cents = fc.integer({ min: 1, max: 5_000_000 });
+    fc.assert(
+      fc.property(cents, cents, (planCents, spentCents) => {
+        const shown = figures(planCents, spentCents, whole);
+        const gap = centsOf(shown.of) - centsOf(shown.spent);
+        expect(centsOf(shown.left) * (shown.over ? -1 : 1)).toBe(gap);
+        expect(shown.over).toBe(gap < 0);
+      }),
+    );
   });
 });
 
