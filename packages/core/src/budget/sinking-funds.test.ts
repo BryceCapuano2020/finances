@@ -63,3 +63,13 @@ describe("a sinking fund charged shortly before its date", () => {
     expect(fund("2026-12-30", [charge("2026-09-01", -120_000)])?.nextDueDate).toBe("2027-01-05");
   });
 });
+
+describe("a sinking fund with no target yet", () => {
+  it("keeps the date that was saved", () => {
+    const [empty] = sinkingFunds(withSnapshot({ asOf: "2026-12-22" }), "2026-12-22", {
+      ...settings,
+      sinkingFunds: [{ categoryId: "tax", targetCents: 0, dueDate: "2027-01-05" }],
+    });
+    expect(empty?.nextDueDate).toBe("2027-01-05");
+  });
+});

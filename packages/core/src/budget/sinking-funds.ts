@@ -36,7 +36,8 @@ const openDue = (snapshot: Snapshot, fund: SinkingFund, today: IsoDate): IsoDate
   const charged = expenseTransactions(snapshot).filter(
     (t) => t.categoryId === fund.categoryId && t.date >= from && t.date <= today,
   );
-  return spentCents(charged) >= fund.targetCents * PAID_SHARE ? shiftYears(due, 1) : due;
+  const paid = fund.targetCents > 0 && spentCents(charged) >= fund.targetCents * PAID_SHARE;
+  return paid ? shiftYears(due, 1) : due;
 };
 
 const monthsBetween = (from: IsoDate, to: IsoDate): number =>
