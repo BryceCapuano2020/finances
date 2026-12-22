@@ -103,7 +103,7 @@ The owner's answers up to 2026-12-21, in order. New ones go in `decisions/`, one
 - (2026-12-21) A pending charge is dropped only for its own posted row: same account, amount and merchant, dated that day or the next. Two bank feed rows are never matched this way, since sync removes the pending row the bank replaced.
 - Today stays in the current period. The chart dot reads the date, then "partial".
 - A big credit held out of spending shows in Review only. No Details line and nothing extra on the hero.
-- One net flex left everywhere: flex planned minus flex spent, across all flex categories. The flexible plan is the sum of planned amounts, as in Monarch. A category's rollover stays on its own row and never changes the flexible plan, the left or over figure, the chart plan line or Budget's Flexible header (#947, replaces plus rollover). It can go negative. The sidebar bar uses the same numbers.
+- One net flex left everywhere: flex planned plus rollover minus flex spent, across all flex categories. It can go negative. The sidebar bar uses the same numbers.
 - The period steps from the first month with data through next month. Next month is marked "Upcoming". A compare with no data shows "Not enough history".
 - A past month opens as a month overview with no day selected, until a day is picked. The design gets a preview first.
 - Several paybacks can fill one charge up to its amount.
