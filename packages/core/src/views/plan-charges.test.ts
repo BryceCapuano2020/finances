@@ -110,3 +110,38 @@ describe("a turned off category", () => {
     expect(view.top.spentCents).toBe(1200);
   });
 });
+
+const card = (snapshot: ReturnType<typeof ledger>) => {
+  const fixed = planView(snapshot, month, { today }).sections.find((s) => s.key === "fixed");
+  return billsCardFigures(fixed, billsView(snapshot, month, today));
+};
+
+describe("a refund in a planned fixed category", () => {
+  const snapshot = ledger({
+    asOf: today,
+    categories: [loan],
+    budget: [line({ categoryId: "loan", plannedCents: 10000 })],
+    transactions: [tx({ id: "r", categoryId: "loan", amountCents: 3000, date: "2026-12-03" })],
+  });
+
+  it("leaves the card and Bills left agreeing", () => {
+    const { paidCents, totalCents } = card(snapshot);
+    expect(totalCents - paidCents).toBe(billsView(snapshot, month, today).leftCents);
+  });
+});
+
+describe("a fixed category with rollover and no plan", () => {
+  const snapshot = ledger({
+    asOf: today,
+    categories: [category({ id: "loan", variability: "fixed", rollover: true })],
+    budget: [
+      line({ categoryId: "loan", month: "2026-11", plannedCents: 10000 }),
+      line({ categoryId: "loan", month, plannedCents: 0 }),
+    ],
+    transactions: [spend("a", "2026-11-03", 100, "loan"), spend("b", "2026-12-03", 4000, "loan")],
+  });
+
+  it("counts its spending once, against the rollover", () => {
+    expect(card(snapshot)).toEqual({ paidCents: 4000, totalCents: 9900 });
+  });
+});
