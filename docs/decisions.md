@@ -318,10 +318,6 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Goals add no value, so they are gone and the Plan room is now Budget. Savings show through Saved and Saving rate in Cash flow and the "to savings" line under Third paycheck. Sinking funds stay. Old goal rows stay frozen in D1 and old Activity entries render as text.
 
-## Rules and filters follow a linked account (2026-12-21, job I)
-
-- When linking moves an account to a new id, rules and saved filters that name the old one move with it, in the same change session, so Undo restores them.
-
 ## Undo in Activity (2026-12-16)
 
 - One Undo on a bank sync undoes the whole run, every batch, in one atomic write, and the run shows as undone.
