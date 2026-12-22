@@ -27,8 +27,43 @@ remote() {
   fi
 }
 
+reader_fix=6b05a35809a8c3bd32aa21c1d6543a0a7403fee3
+live_survives_new_rows() {
+  local live
+  live=$(git for-each-ref --sort=-creatordate --count=1 --format='%(refname)' 'refs/tags/deploy-*')
+  [ -n "$live" ] && git merge-base --is-ancestor "$reader_fix" "$live" 2>/dev/null
+}
+
+plan_rollback() {
+  local listed="$1" names files=() name rows
+  names=$(grep -oE '[0-9]{4}_[A-Za-z0-9_-]+\.sql' <<<"$listed" | sort -u || true)
+  rows=$(grep -cE '(^|[^0-9])[0-9]{4}_' <<<"$listed" || true)
+  if [ "$rows" -ne "$(grep -c . <<<"$names" || true)" ] || { [ "$rows" -eq 0 ] && ! grep -q 'No migrations to apply' <<<"$listed"; }; then
+    effect="changes: cannot read the list of migrations"
+  else
+    for name in $names; do files+=("$root/apps/api/migrations/$name"); done
+    effect=$(${node_run[@]+"${node_run[@]}"} node "$root/scripts/migration-effect.ts" ${files[@]+"${files[@]}"}) || effect="changes: the migration check failed"
+  fi
+  if [[ "$effect" == adds:* ]] && ! live_survives_new_rows; then
+    effect="changes: the live version is unknown or cannot read change log rows for new tables"
+  fi
+  case "$effect" in adds:*) undo="worker only" ;; *) undo="worker and database" ;; esac
+  echo "If this deploy fails, roll back: $undo ($effect)"
+}
+
+rollback_hint() {
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha failed, roll back: $undo ($effect)" >>"$log"
+  echo "Deploy did not finish. Roll back: $undo ($effect)" >&2
+  echo "  (cd apps/api && npx wrangler rollback)" >&2
+  if [ "$undo" = "worker only" ]; then
+    echo "  Leave the database alone. Its restore point is $bookmark." >&2
+  else
+    echo "  (cd apps/api && npx wrangler d1 time-travel restore finances --bookmark=$bookmark)" >&2
+  fi
+}
+
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
-git fetch -q origin main
+git fetch -q --tags origin main
 sha=$(git rev-parse HEAD)
 [ "$sha" = "$(git rev-parse "${DEPLOY_SHA:-origin/main}")" ] || fail "HEAD is not ${DEPLOY_SHA:-origin/main}"
 on_main "$sha" || fail "$sha is not on origin/main"
@@ -41,7 +76,9 @@ app_origin=$(grep -m1 '"APP_ORIGIN"' apps/api/wrangler.jsonc | sed -E 's/.*"APP_
 [ -n "$app_origin" ] || fail "APP_ORIGIN not found in wrangler.jsonc"
 
 echo "Migrations not yet applied:"
-remote "${wrangler[@]}" d1 migrations list DB --remote
+pending=$(remote "${wrangler[@]}" d1 migrations list DB --remote)
+echo "$pending"
+[ "$dry_run" = 1 ] || plan_rollback "$pending"
 
 if [ "$dry_run" = 0 ] && [ "$assume_yes" = 0 ]; then
   printf 'Deploy %s to %s? Type yes: ' "$short" "$app_origin" >/dev/tty
@@ -62,11 +99,6 @@ else
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha $bookmark" >>"$log"
 fi
 
-rollback_hint() {
-  echo "Deploy did not finish. Roll back with:" >&2
-  echo "  (cd apps/api && npx wrangler rollback)" >&2
-  echo "  (cd apps/api && npx wrangler d1 time-travel restore finances --bookmark=$bookmark)" >&2
-}
 [ "$dry_run" = 1 ] || trap rollback_hint EXIT
 remote "${wrangler[@]}" d1 migrations apply DB --remote
 if [ "$dry_run" = 1 ]; then
