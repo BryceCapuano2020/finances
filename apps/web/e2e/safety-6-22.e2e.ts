@@ -136,6 +136,9 @@ for (const size of SIZES) {
       await pick(editor, "Add action", "Category");
       await pick(editor, "Category", "Groceries");
       await editor.getByRole("button", { name: "Save" }).click();
+      // The row appears before the save settles, and the editor closes after it. A click in
+      // between would be undone by that close, so wait for the editor to be gone first.
+      await expect(editor).toHaveCount(0);
       await expect(page.locator("[data-rule]").first()).toContainText("statement Riley Chen");
       await page.locator("[data-rule]").first().locator(".rule-when").click();
       const reopened = page.getByRole("complementary", { name: "Edit rule" });
