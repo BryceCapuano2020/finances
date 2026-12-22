@@ -352,6 +352,10 @@ Match Monarch for now.
 - Panel section titles use the small label style.
 - A pending charge added as a bill stays a bill through the sync.
 
+## Assistant figures: usual and savings rate (2026-12-21)
+
+- An assistant tool gives the figure its screen gives, from the same core function. `get_overview` compares with usual by today, as the Overview chip does, and `get_plan` has no savings rate while Cash flow has none.
+
 ## Undo shortcut (2026-12-20, relayed by the lead, #569)
 
 - Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.

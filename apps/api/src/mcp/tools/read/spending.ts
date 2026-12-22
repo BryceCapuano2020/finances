@@ -3,6 +3,7 @@ import {
   breakdownView,
   calendarView,
   daysBetween,
+  historyStart,
   invalidInput,
   monthEnd,
   pageLimit,
@@ -95,7 +96,8 @@ export const getSpending = readTool({
         from: "2030-01-01",
         to: "2030-12-31",
       });
-    const snapshot = await loadSnapshot(ctx, from);
+    // The usual for `from` is made of the months before it, so those load too.
+    const snapshot = await loadSnapshot(ctx, historyStart(from));
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
