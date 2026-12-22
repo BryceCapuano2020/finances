@@ -50,7 +50,7 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
  * An entry gone quiet while another name pays its amount, on its date, from its account. A name
  * another listed entry answers to is taken, and a name that keeps paying beats a one-off.
  */
-export const renameFinder = (
+const renameFinder = (
   rows: Transaction[],
   today: IsoDate,
   entries: ScheduleEntry[],
