@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Browser, expect, test } from "@playwright/test";
 import {
   coldLoad,
   DESKTOP,
@@ -14,6 +14,7 @@ test.setTimeout(240_000);
 
 const RUNS = 7;
 const TOLERANCE = 1.5;
+const EARLY_ROWS_PHONE_MS = 3_500;
 
 const BUDGET_MS: Record<Room, { desktopCold: number; desktopWarm: number; phoneCold: number }> = {
   spending: { desktopCold: 260, desktopWarm: 245, phoneCold: 3_480 },
@@ -21,36 +22,55 @@ const BUDGET_MS: Record<Room, { desktopCold: number; desktopWarm: number; phoneC
   wealth: { desktopCold: 200, desktopWarm: 185, phoneCold: 3_270 },
 };
 
+// Load on this machine stretches wall time. Each load is divided by how much slower a fixed
+// CPU spin or blank page load ran than when idle, measured right before and right after that load. Never below 1.
+// A busy machine only stretches the divisor. It never fails the test by itself.
+const medianMs = async (
+  browser: Browser,
+  baseURL: string,
+  room: Room,
+  load: typeof coldLoad,
+  profile: typeof DESKTOP,
+) => {
+  const times: number[] = [];
+  // One reading serves as the "after" of a load and the "before" of the next, so a busy
+  // machine pays for RUNS + 1 readings instead of 2 x RUNS.
+  let before = await machineSlowdown(browser);
+  for (let i = 0; i < RUNS; i++) {
+    const ms = await load(browser, profile, browser.browserType().name(), baseURL, room);
+    const after = await machineSlowdown(browser);
+    times.push(ms / Math.max(before, after));
+    before = after;
+  }
+  return median(times);
+};
+
 for (const room of Object.keys(BUDGET_MS) as Room[]) {
   test(`${room} shows its first figure within the first load budgets`, { tag: "@timing" }, async ({
     browser,
     baseURL,
   }) => {
-    const url = baseURL ?? "";
-    // Load on this machine stretches wall time. Each load is divided by how much slower a fixed
-    // CPU spin or blank page load ran than when idle, measured right before and right after that load. Never below 1.
-    // A busy machine only stretches the divisor. It never fails the test by itself.
+    const budget = BUDGET_MS[room];
     const check = async (
       label: string,
       load: typeof coldLoad,
       profile: typeof DESKTOP,
       budgetMs: number,
-    ) => {
-      const times: number[] = [];
-      // One reading serves as the "after" of a load and the "before" of the next, so a busy
-      // machine pays for RUNS + 1 readings instead of 2 x RUNS.
-      let before = await machineSlowdown(browser);
-      for (let i = 0; i < RUNS; i++) {
-        const ms = await load(browser, profile, browser.browserType().name(), url, room);
-        const after = await machineSlowdown(browser);
-        times.push(ms / Math.max(before, after));
-        before = after;
-      }
-      expect(median(times), label).toBeLessThanOrEqual(budgetMs * TOLERANCE);
-    };
-    const budget = BUDGET_MS[room];
+    ) =>
+      expect(
+        await medianMs(browser, baseURL ?? "", room, load, profile),
+        label,
+      ).toBeLessThanOrEqual(budgetMs * TOLERANCE);
     await check("desktop cold", coldLoad, DESKTOP, budget.desktopCold);
     await check("desktop warm", warmLoad, DESKTOP, budget.desktopWarm);
     await check("phone cold", coldLoad, PHONE, budget.phoneCold);
   });
 }
+
+test("transactions on a phone reads its rows beside the snapshot", { tag: "@timing" }, async ({
+  browser,
+  baseURL,
+}) => {
+  const ms = await medianMs(browser, baseURL ?? "", "transactions", coldLoad, PHONE);
+  expect(ms, `phone cold ${Math.round(ms)} ms`).toBeLessThanOrEqual(EARLY_ROWS_PHONE_MS);
+});

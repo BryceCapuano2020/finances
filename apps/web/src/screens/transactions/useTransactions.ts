@@ -4,6 +4,7 @@ import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
+import { PAGE_SIZE, takeFirstTransactions, transactionsPath } from "../../lib/firstTransactions.ts";
 import { type ListEdit, useListEdits } from "../../lib/listEdits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { onlyTextNarrowed } from "../../lib/searchRefine.ts";
@@ -17,9 +18,6 @@ import {
   withLines,
 } from "../../lib/transactionPatch.ts";
 import { inBackground } from "../../telemetry/index.ts";
-
-const PAGE_SIZE = 500;
-const FROM = "2000-01-01";
 
 export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth | null) => {
   const { snapshot, demo, today, patchTransaction } = useData();
@@ -39,12 +37,9 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
 
   const fetchPage = useCallback(
     (after?: Transaction, signal?: AbortSignal) => {
-      const p = new URLSearchParams(key);
-      if (!p.has("from")) p.set("from", FROM);
-      if (!p.has("to")) p.set("to", today);
-      p.set("limit", String(PAGE_SIZE));
-      if (after) p.set("before", `${after.date}|${after.id}`);
-      return getJson<Transaction[]>(`/api/transactions?${p}`, signal);
+      const path = transactionsPath(key, today, after);
+      const early = after ? null : takeFirstTransactions(path);
+      return early ?? getJson<Transaction[]>(path, signal);
     },
     [key, today],
   );
