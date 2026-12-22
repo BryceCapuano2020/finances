@@ -4,6 +4,7 @@ import {
   billsView,
   monthEnd,
   monthOf,
+  monthSavingsRate,
   planView,
   arg as s,
   savingsProgress,
@@ -146,7 +147,7 @@ export const getPlan = readTool({
         target_cents: saving.targetCents,
         saved_cents: saving.savedCents,
         income_cents: saving.incomeCents,
-        rate: saving.rate,
+        rate: monthSavingsRate(snapshot, month, ctx.today),
       },
       sinking_funds: sinkingFunds(snapshot, ctx.today, settings).map((f) => ({
         category_id: f.categoryId,

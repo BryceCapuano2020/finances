@@ -1,8 +1,8 @@
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { includedFlexible } from "../budget/flexible.ts";
 import { addDays } from "../dates.ts";
+import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { cashFlowViews } from "../views/cash-flow.ts";
