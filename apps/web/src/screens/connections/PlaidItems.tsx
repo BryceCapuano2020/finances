@@ -142,7 +142,16 @@ export const PlaidItems = ({
                     accounts={accounts}
                     onKeep={keepByStatement}
                     onRemove={() => remove(item)}
-                    onAdd={unavailable ? undefined : () => connect("banking", item.itemId, true)}
+                    // A link still being made holds its own list of accounts, so none join it.
+                    add={
+                      item.status === "live"
+                        ? {
+                            run: () => !unavailable && connect("banking", item.itemId, true),
+                            unavailable,
+                            title: demo ? DEMO_HINT : undefined,
+                          }
+                        : undefined
+                    }
                   />
                 }
                 onToggle={() => toggle(item.itemId)}

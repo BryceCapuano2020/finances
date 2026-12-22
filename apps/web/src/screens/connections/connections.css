@@ -204,6 +204,10 @@
   color: inherit;
   margin-right: auto;
 }
+.px-ar-foot .px-link.add[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
 .px-ar-foot .px-link:not(.add) {
   color: var(--neg);
 }

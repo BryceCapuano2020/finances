@@ -11,12 +11,13 @@ export const AccountsPanel = ({
   accounts,
   onKeep,
   onRemove,
-  onAdd,
+  add,
 }: {
   accounts: Account[];
   onKeep: (account: Account) => void;
   onRemove: () => void;
-  onAdd: (() => void) | undefined;
+  /** Absent while the bank is still being linked. */
+  add: { run: () => void; unavailable: boolean; title: string | undefined } | undefined;
 }) => {
   const chip = useFocusReplacement<string>();
   return (
@@ -55,10 +56,18 @@ export const AccountsPanel = ({
         );
       })}
       <div className="px-ar-foot">
-        <button type="button" className="px-link add" aria-disabled={!onAdd} onClick={onAdd}>
-          <Plus aria-hidden="true" strokeWidth={2} />
-          Add account
-        </button>
+        {add ? (
+          <button
+            type="button"
+            className="px-link add"
+            aria-disabled={add.unavailable}
+            title={add.title}
+            onClick={add.run}
+          >
+            <Plus aria-hidden="true" strokeWidth={2} />
+            Add account
+          </button>
+        ) : null}
         <button type="button" className="px-link" onClick={onRemove}>
           <Trash2 aria-hidden="true" strokeWidth={2} />
           Remove bank
