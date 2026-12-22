@@ -160,6 +160,10 @@ export const demoInvestments = (
             twr: seriesReturn(benchmarkSeries, from, to),
           },
     contributions: { inCents: deposited, outCents: 0, netCents: deposited },
-    availability: { balances: true, flows: true, prices: scenario !== "no-prices" },
+    availability: {
+      balances: true,
+      flows: scenario !== "no-flows",
+      prices: scenario !== "no-prices",
+    },
   };
 };

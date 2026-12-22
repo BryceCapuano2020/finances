@@ -230,6 +230,12 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - Hiding a debt raises net worth. That is correct.
 - Rows shown under Hidden stay out of the card Total and appear dimmed. A card with only hidden rows has no Total.
 
+## Investment figures and sparklines (2026-12-21)
+
+- Return, SPY return and net contributions show only when deposits are known and every included investment account was checked in the last 3 days. Otherwise a deposit could read as a return.
+- Performance names its range by the first day it really covers.
+- An account sparkline draws nothing for a day without a balance.
+
 ## Round 8 decisions (2026-12-14)
 
 - Removes inside the toast window merge into one Undo. Nothing is deleted until the Undo expires. A removed row keeps its space while the pointer stays on the list.
