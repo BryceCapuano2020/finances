@@ -75,7 +75,7 @@ const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
   id !== null && group.items.some((t) => t.id === id);
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, allAccounts } = useData();
+  const { snapshot, savedFilters, allAccounts, hiddenIds } = useData();
   const { categories } = snapshot;
   const toast = useToast();
   const tip = useMerchantTip();
@@ -434,7 +434,7 @@ export const Transactions = () => {
   }, [openedId]);
 
   useEffect(() => {
-    if (openId && !openedId && done && !loading) {
+    if (openId && !openedId && done && !loading && !hiddenIds.has(openId)) {
       toast.show("Transaction not found");
       setOpenId(null);
     }
@@ -598,6 +598,10 @@ export const Transactions = () => {
             onAddBill={editors.addBill}
             onEditLines={(change) => editLines(opened.id, change)}
             onToggleReviewed={(reviewed) => toggleReviewed(opened.id, reviewed)}
+            onDeleting={() => {
+              const next = neighborId(visibleIds, opened.id, 1);
+              setCursorId(next === opened.id ? neighborId(visibleIds, opened.id, -1) : next);
+            }}
             onClose={(byMouse) => {
               if (byMouse) setCursorId(null);
               setOpenId(null);

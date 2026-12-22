@@ -1,4 +1,4 @@
-import type { Transaction } from "@finances/core";
+import { type Snapshot, type Transaction, withoutTransactions } from "@finances/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   makeAccount,
@@ -199,6 +199,37 @@ describe("DELETE /transactions", () => {
     expect(await store.transactionById("t2")).not.toBeNull();
     expect((await send("DELETE", "/transactions", { ids: ["nope"] })).status).toBe(404);
     expect((await send("DELETE", "/transactions", {})).status).toBe(400);
+  });
+});
+
+describe("DELETE /transactions from the charge panel", () => {
+  const range = "from=2026-01-01&to=2026-12-31";
+
+  it("Undo brings the row back with its category, notes, tags, split and links", async () => {
+    const { store, get, send } = await setup();
+    const tag = (await (await send("POST", "/tags", { name: "trip" })).json()) as { id: string };
+    await send("PATCH", "/transactions/t2", { categoryId: "c2", notes: "mine" });
+    await send("PUT", "/transactions/t2/tags", { tagIds: [tag.id] });
+    await send("PUT", "/transactions/t2/split", {
+      lines: [{ categoryId: "c1", amountCents: -100 }, { categoryId: "c2" }],
+    });
+    await store.createPaybackLink("t1", "t2");
+    const before = await (await get(`/snapshot?${range}`)).json();
+    const res = await send("DELETE", "/transactions", { ids: ["t2"], unlink: true });
+    const { changeId } = (await res.json()) as { changeId: string };
+    await send("POST", `/changes/${changeId}/undo`);
+    expect(await (await get(`/snapshot?${range}`)).json()).toEqual(before);
+  });
+
+  it("leaves the rows the panel showed while the Undo toast was up", async () => {
+    const { store, get, send } = await setup();
+    await store.createPaybackLink("t1", "t2");
+    const read = async () => (await (await get(`/snapshot?${range}`)).json()) as Snapshot;
+    const shown = withoutTransactions(await read(), new Set(["t1"]));
+    await send("DELETE", "/transactions", { ids: ["t1"], unlink: true });
+    const after = await read();
+    expect(after.transactions).toEqual(shown.transactions);
+    expect(after.paybackLinks ?? []).toEqual(shown.paybackLinks);
   });
 });
 

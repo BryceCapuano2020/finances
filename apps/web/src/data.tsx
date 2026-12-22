@@ -7,6 +7,7 @@ import {
   type NetWorthBandPoint,
   type SavedFilter,
   todayIso,
+  withoutTransactions,
 } from "@finances/core";
 import {
   createContext,
@@ -67,6 +68,9 @@ export interface Data extends Loaded, Loading {
    * transition. A screen that picks its start once on mount reads this, not `snapshot`.
    */
   latestTransactions(): Transactions;
+  /** Rows deleted on screen whose Undo is still open. `snapshot` already leaves them out. */
+  hiddenIds: ReadonlySet<string>;
+  setHidden(id: string, hide: boolean): void;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
   editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
@@ -386,6 +390,15 @@ export const DataProvider = ({
     [demo, editSnapshot],
   );
 
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set());
+  const setHidden = useCallback((id: string, hide: boolean) => {
+    setHiddenIds((held) => {
+      const next = new Set(held);
+      if (hide) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const latestTransactions = useCallback(
     (): Transactions => current.current?.snapshot.transactions ?? [],
     [],
@@ -430,8 +443,8 @@ export const DataProvider = ({
 
   const rawSnapshot = state.status === "ready" ? state.data.snapshot : null;
   const presented = useMemo(
-    () => (rawSnapshot ? presentAccounts(rawSnapshot) : null),
-    [rawSnapshot],
+    () => (rawSnapshot ? presentAccounts(withoutTransactions(rawSnapshot, hiddenIds)) : null),
+    [rawSnapshot, hiddenIds],
   );
   if (state.status === "loading") return <>{loading}</>;
   if (state.status === "error") return <>{failed(state.message, reload)}</>;
@@ -445,6 +458,8 @@ export const DataProvider = ({
         refreshing,
         patchTransaction,
         latestTransactions,
+        hiddenIds,
+        setHidden,
         dismissInsight,
         edit,
         editSnapshot,

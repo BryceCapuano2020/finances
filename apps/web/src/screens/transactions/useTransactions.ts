@@ -20,7 +20,7 @@ import {
 import { inBackground } from "../../telemetry/index.ts";
 
 export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth | null) => {
-  const { snapshot, demo, today, patchTransaction } = useData();
+  const { snapshot, demo, today, patchTransaction, hiddenIds } = useData();
   const editors = useEditors();
   const [live, setLive] = useState<Transaction[]>([]);
   const [done, setDone] = useState(demo);
@@ -46,14 +46,21 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
 
   const onListEdits = useCallback((edits: ListEdit[]) => {
     const byId = new Map(edits.map((e) => [e.id, e.patch]));
+    const gone = new Set(edits.filter((e) => e.removed).map((e) => e.id));
     setLive((list) =>
-      list.map((t) => {
-        const change = byId.get(t.id);
-        return change ? patchRow(t, change) : t;
-      }),
+      list
+        .filter((t) => !gone.has(t.id))
+        .map((t) => {
+          const change = byId.get(t.id);
+          return change ? patchRow(t, change) : t;
+        }),
     );
   }, []);
   useListEdits(onListEdits);
+  const shownLive = useMemo(
+    () => (hiddenIds.size ? live.filter((t) => !hiddenIds.has(t.id)) : live),
+    [live, hiddenIds],
+  );
 
   useEffect(() => {
     if (local) return;
@@ -137,7 +144,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   };
 
   return {
-    transactions: countedMonth ? counted : demo ? snapshot.transactions : live,
+    transactions: countedMonth ? counted : demo ? snapshot.transactions : shownLive,
     done: local || done,
     loading,
     error,

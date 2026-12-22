@@ -9,6 +9,8 @@ interface Removal {
   commit: () => void;
   /** Brings the row back. */
   restore: () => void;
+  /** Where focus lands after Undo. */
+  focus?: string;
 }
 
 /**
@@ -27,6 +29,7 @@ export const undoBatch = (message: (labels: string[]) => string) => {
     replacing = true;
     toast.show(message(open.map((o) => o.removal.label)), {
       label: "Undo",
+      ...(removal.focus ? { focus: removal.focus } : {}),
       onExpire: () => {
         if (replacing) return;
         const closed = open;

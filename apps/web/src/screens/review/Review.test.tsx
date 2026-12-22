@@ -38,6 +38,8 @@ const dataWith = (snapshot: ReturnType<typeof demoSnapshot>): Data =>
     snapshot,
     allAccounts: snapshot.accounts,
     latestTransactions: () => snapshot.transactions,
+    hiddenIds: new Set<string>(),
+    setHidden: () => {},
     insights: demoInsights(),
     demo: true,
     today: DEMO_TODAY,

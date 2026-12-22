@@ -6,6 +6,8 @@ const EVENT = "transactions-edited";
 export interface ListEdit {
   id: string;
   patch: TxPatch;
+  /** A delete was saved: a list holding its own copy drops the row. */
+  removed?: boolean;
 }
 
 export const announceListEdits = (edits: ListEdit[]): void => {

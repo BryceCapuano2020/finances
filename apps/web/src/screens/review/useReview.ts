@@ -87,8 +87,21 @@ export const useReview = () => {
     committed.current = null;
   });
 
+  // A deleted row loses its card. Undo puts it back in the queue, so `returned` adds it again.
+  const present = useMemo(
+    () => new Set(snapshot.transactions.map((t) => t.id)),
+    [snapshot.transactions],
+  );
+  const stays = (i: ReviewItem) => present.has(i.transaction.id);
+  const kept = items.filter(stays);
   const back = returned(items, fresh);
-  if (back.length > 0) {
+  if (kept.length < items.length) {
+    setItems(kept);
+    if (cursor !== null)
+      setCursor(
+        kept.length ? Math.min(items.slice(0, cursor).filter(stays).length, kept.length - 1) : null,
+      );
+  } else if (back.length > 0) {
     const merged = withReturned(items, back);
     setItems(merged);
     if (cursor === null)
