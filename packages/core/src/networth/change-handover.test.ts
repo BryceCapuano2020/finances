@@ -26,9 +26,14 @@ const between = (from: string, to: string): string[] =>
 const daily = (accountId: string, from: string, to: string, cents: (i: number) => number) =>
   between(from, to).map((date, i): DatedBalance => ({ accountId, date, balanceCents: cents(i) }));
 
-const viewOf = (accounts: Account[], balances: DatedBalance[], range: NetWorthRange) => {
+const viewOf = (
+  accounts: Account[],
+  balances: DatedBalance[],
+  range: NetWorthRange,
+  backfill = false,
+) => {
   const points = netWorthSeries({ accounts, balances, transactions: [] }, START, TODAY, {
-    backfill: false,
+    backfill,
     liveEnd: true,
     perAccount: true,
   });
@@ -90,4 +95,39 @@ describe("net worth change when imported accounts hand over to linked ones", () 
     );
     expect(split.changeCents).toBe(200_000 - 700_000);
   });
+
+  for (const backfill of [true, false])
+    it(`leaves out a new account connected days after imported totals end (backfill ${backfill})`, () => {
+      const day = addDays(TODAY, -45);
+      const accounts = [
+        account("monarch:history-assets", 8_000_000, { type: "other", closedOn: day }),
+        account("plaid:main", 8_200_000),
+        account("plaid:new", 800_000),
+      ];
+      const balances = [
+        ...daily("monarch:history-assets", START, day, () => 8_000_000),
+        ...daily("plaid:main", day, TODAY, (i) => 8_000_000 + (i === 45 ? 200_000 : 0)),
+        ...daily("plaid:new", addDays(day, 4), TODAY, () => 800_000),
+      ];
+      expect(viewOf(accounts, balances, "ALL", backfill).split.changeCents).toBe(200_000);
+    });
+
+  for (const backfill of [true, false])
+    it(`does not count a copy that closes after the handover twice (backfill ${backfill})`, () => {
+      const day = addDays(TODAY, -45);
+      const closed = addDays(day, 4);
+      const accounts = [
+        account("monarch:history-assets", 8_000_000, { type: "other", closedOn: day }),
+        account("monarch:copy", 3_000_000, { closedOn: closed, replacedById: "plaid:late" }),
+        account("plaid:main", 5_200_000),
+        account("plaid:late", 3_000_000),
+      ];
+      const balances = [
+        ...daily("monarch:history-assets", START, day, () => 8_000_000),
+        ...daily("plaid:main", day, TODAY, (i) => 5_000_000 + (i === 45 ? 200_000 : 0)),
+        ...daily("monarch:copy", day, addDays(closed, -1), () => 3_000_000),
+        ...daily("plaid:late", closed, TODAY, () => 3_000_000),
+      ];
+      expect(viewOf(accounts, balances, "ALL", backfill).split.changeCents).toBe(200_000);
+    });
 });
