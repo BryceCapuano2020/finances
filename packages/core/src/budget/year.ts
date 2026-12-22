@@ -61,12 +61,16 @@ const priorYearCovered = (snapshot: Snapshot, year: number, historyFrom?: IsoDat
   );
 };
 
+// Other holds different categories each year, so open it and compare category by category.
+const categoriesIn = (slices: BreakdownSlice[]): BreakdownSlice[] =>
+  slices.flatMap((s) => s.inside ?? [s]);
+
 const changesOf = (now: BreakdownSlice[], before: BreakdownSlice[]): YearChange[] => {
   if (before.length === 0) return [];
-  const prior = new Map(before.map((s) => [s.name, s.cents]));
-  return now
+  const prior = new Map(categoriesIn(before).map((s) => [s.categoryId, s.cents]));
+  return categoriesIn(now)
     .map((s) => {
-      const deltaCents = s.cents - (prior.get(s.name) ?? 0);
+      const deltaCents = s.cents - (prior.get(s.categoryId) ?? 0);
       return {
         name: s.name,
         cents: s.cents,
