@@ -42,21 +42,39 @@ const traceTasks = async (page: Page) => {
 const nodes = (page: Page) => page.evaluate(() => document.getElementsByTagName("*").length);
 const rows = (page: Page) => page.locator(".tx-block").count();
 // Resolves once the page is at rest: fonts loaded, no route hold or leaving ghost left, and
-// three idle slices of at least 40 ms in a row with a frame painted between them. Every
-// condition is checked again after each frame, because a font can start loading, or a hold
-// can begin, after an earlier check. It waits on the page's own state, not on a fixed time,
-// so a loaded machine only makes it take longer.
+// three frames in a row in which the DOM did not change. Every condition is checked again
+// after each frame, because a font can start loading, or a hold can begin, after an earlier
+// check. It waits on the page's own state and never on a span of idle time, which a loaded
+// machine may never offer, so load only makes it take longer.
 const settled = (page: Page) =>
   page.evaluate(async () => {
-    const idleSlice = () =>
-      new Promise<number>((done) => requestIdleCallback((d) => done(d.timeRemaining())));
+    let changed = false;
+    const watch = new MutationObserver(() => {
+      changed = true;
+    });
+    watch.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
     const resting = () =>
       document.fonts.status === "loaded" &&
       !document.querySelector("[data-hold], .route-ghost, .leaving");
-    for (let calm = 0; calm < 3; ) {
-      await document.fonts.ready;
-      await new Promise((done) => requestAnimationFrame(done));
-      calm = (await idleSlice()) >= 40 && resting() ? calm + 1 : 0;
+    try {
+      for (let calm = 0; calm < 3; ) {
+        await document.fonts.ready;
+        await frame();
+        // Mutation records are delivered as a microtask, so let one run before reading the flag.
+        await Promise.resolve();
+        // Read and clear in one step, so a change between two frames is never dropped.
+        const was = changed;
+        changed = false;
+        calm = !was && resting() ? calm + 1 : 0;
+      }
+    } finally {
+      watch.disconnect();
     }
   });
 
