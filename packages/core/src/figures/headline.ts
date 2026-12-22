@@ -9,7 +9,10 @@ import { cashFlowViews, landedHeadline } from "../views/cash-flow.ts";
 
 export interface HeadlineFigures {
   spentCents: number;
+  /** Usual by today, which the drift is against. */
   usualCents: number;
+  /** Usual for the whole month, the Avg month line. */
+  usualMonthCents: number;
   driftCents: number;
   projectedCents: number | null;
   billsPaidCents: number;
@@ -39,6 +42,7 @@ export const headlineFigures = (
     spentCents: flexible.spentCents,
     // Usual by today, not the whole month, as the Overview chip compares.
     usualCents: flexible.referenceToDateCents,
+    usualMonthCents: flexible.referenceTotalCents,
     driftCents: flexible.deltaCents,
     projectedCents: projectedFlexibleCents(snapshot, month, today, "usual", historyFrom),
     billsPaidCents: billsPaid(snapshot, month, today).paidCents,

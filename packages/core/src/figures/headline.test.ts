@@ -7,6 +7,7 @@ test("pins the headline figures of the demo month", () => {
   expect(headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365))).toEqual({
     spentCents: 57_065,
     usualCents: 30_932,
+    usualMonthCents: 105_279,
     driftCents: 26_133,
     projectedCents: 131_412,
     billsPaidCents: 227_206,
