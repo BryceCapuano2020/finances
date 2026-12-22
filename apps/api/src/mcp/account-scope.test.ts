@@ -1,6 +1,8 @@
 import type { ChangeBatch, ChangeRow } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { call, fakeLedger, readContext } from "../../test/mcp-read.ts";
+import { TRACKED } from "../db/changes/tracked.ts";
+import { ruleOf } from "./account-rules.ts";
 import { accountScope } from "./account-scope.ts";
 import { listChanges } from "./tools/read/changes.ts";
 import { undoChangeTool } from "./tools/write/undo.ts";
@@ -89,5 +91,90 @@ describe("a connection scoped to account A", () => {
       const outcome = await undoChangeTool.plan({ change_id: "b1" }, ctx);
       expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
     });
+  });
+});
+
+describe("a connection limited to a1, row by row", () => {
+  const batch = (rows: ChangeRow[]) => batchOf("b1", rows);
+  const limited = (rows: ChangeRow[]) => {
+    const ctx = scopedContext([batch(rows)]);
+    return {
+      ctx,
+      scope: accountScope({
+        ...ctx,
+        allows: (id: string) => id === "A" || id === "plaid:a",
+      } as never),
+    };
+  };
+  const raw = (account: string): ChangeRow => ({
+    entity: "connection",
+    entityId: "plaid_raw_transaction:t9",
+    field: "*",
+    before: {
+      transaction_id: "t9",
+      json: JSON.stringify({
+        account_id: account.toLowerCase(),
+        amount: 987.65,
+        name: "Hidden Shop",
+      }),
+    },
+    after: null,
+  });
+  const field = (entity: string, entityId: string, f: string, after: string): ChangeRow => ({
+    entity: entity as never,
+    entityId,
+    field: f,
+    before: null,
+    after,
+  });
+  const cases: [string, ChangeRow, boolean][] = [
+    ["raw bank transaction of B", raw("B"), false],
+    ["raw bank transaction of A", raw("A"), true],
+    [
+      "raw bank account of B, one field",
+      field("connection", "plaid_raw_account:B", "json", "{}"),
+      false,
+    ],
+    [
+      "item account of B, one field",
+      field("connection", "plaid_item_account:B", "item_id", "i"),
+      false,
+    ],
+    ["stream, one field", field("setting", "recurring_stream:s1", "category_id", "c"), false],
+    [
+      "stream of B, whole row",
+      {
+        entity: "setting",
+        entityId: "recurring_stream:s1",
+        field: "*",
+        before: null,
+        after: { id: "s1", account_id: "B" },
+      },
+      false,
+    ],
+    ["holding of A, one field", field("account", "holding:A|VTI", "quantity", "3"), true],
+    ["holding of B, one field", field("account", "holding:B|VTI", "quantity", "3"), false],
+    ["category rename", field("category", "c1", "name", "x"), true],
+  ];
+  it.each(cases)("%s", async (_, row, allowed) => {
+    const { scope } = limited([row]);
+    expect(await scope.allows(row)).toBe(allowed);
+  });
+
+  it("hides a raw row from list_changes and refuses its undo", async () => {
+    const ctx = scopedContext([batchOf("b1", [raw("B")])]);
+    const { data } = await call(listChanges, { response_format: "detailed" }, ctx);
+    expect(JSON.stringify(data)).not.toContain("Hidden Shop");
+    const outcome = await undoChangeTool.plan({ change_id: "b1" }, ctx);
+    expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("shows everything to a connection with all accounts", async () => {
+    const ctx = readContext({}, { connection: { id: "k", accountIds: "all" } } as never);
+    expect(await accountScope(ctx).allows(raw("B"))).toBe(true);
+  });
+
+  it("states a rule for every tracked table", () => {
+    for (const t of TRACKED) expect(ruleOf(t.entity, `${t.prefix ?? ""}x`), t.table).toBeDefined();
   });
 });

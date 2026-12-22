@@ -1,9 +1,11 @@
 import type { ChangeRow, JsonValue } from "@finances/core";
+import { ruleOf } from "./account-rules.ts";
 import type { ToolContext } from "./contract.ts";
 
 const OUTSIDE = "outside";
+// Same value as PLAID_PREFIX in sources/plaid. MCP code may not import sources.
+const PLAID_PREFIX = "plaid:";
 const LINKED = ["out_id", "in_id", "charge_id", "payback_id"];
-const LINK_ENTITIES = ["transfer_link", "payback_link"];
 
 const isRecord = (v: JsonValue): v is Record<string, JsonValue> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -13,6 +15,22 @@ const values = (row: ChangeRow, fields: string[]) =>
     .filter(isRecord)
     .flatMap((r) => fields.map((f) => r[f]))
     .filter((v): v is string => typeof v === "string");
+
+// The bank JSON sits in a `json` column, as text or as an object. A one-field change holds it alone.
+const rawAccounts = (row: ChangeRow): string[] =>
+  [row.before, row.after].flatMap((v) => {
+    const raw = isRecord(v) ? v.json : row.field === "json" ? v : undefined;
+    let parsed: JsonValue | undefined = raw;
+    if (typeof raw === "string") {
+      try {
+        parsed = JSON.parse(raw) as JsonValue;
+      } catch {
+        return [];
+      }
+    }
+    const id = parsed !== undefined && isRecord(parsed) ? parsed.account_id : undefined;
+    return typeof id === "string" ? [`${PLAID_PREFIX}${id}`] : [];
+  });
 
 export const accountScope = (ctx: ToolContext) => {
   const cache = new Map<string, Promise<string>>();
@@ -24,24 +42,42 @@ export const accountScope = (ctx: ToolContext) => {
       );
     return cache.get(id) as Promise<string>;
   };
+  // Accounts a row belongs to. An empty list means the row has none to find, so it is hidden.
   const accountsOf = async (row: ChangeRow): Promise<string[]> => {
-    const direct = values(row, ["account_id"]);
-    if (direct.length) return direct;
-    if (row.entity === "account")
-      return [row.entityId.replace(/^(balance|statement|plaid_link):/, "").split("|")[0] as string];
-    const link = LINK_ENTITIES.includes(row.entity);
-    if (row.entity !== "transaction" && !link) return [];
-    const ids = link ? values(row, LINKED) : [row.entityId];
-    return ids.length ? Promise.all(ids.map(accountOfTransaction)) : [OUTSIDE];
+    const found = ruleOf(row.entity, row.entityId);
+    if (!found || found.rule === "none") return [];
+    const id = row.entityId.slice(found.prefix.length);
+    switch (found.rule) {
+      case "key":
+        return [id.split("|")[0] as string];
+      case "column":
+        return values(row, ["account_id"]);
+      case "raw-json":
+        return rawAccounts(row);
+      case "links": {
+        const ids = values(row, LINKED);
+        return ids.length ? Promise.all(ids.map(accountOfTransaction)) : [];
+      }
+      case "id": {
+        const direct = values(row, ["account_id"]);
+        return direct.length ? direct : [await accountOfTransaction(id)];
+      }
+    }
+  };
+  const allowsRow = async (row: ChangeRow) => {
+    const found = ruleOf(row.entity, row.entityId);
+    if (found?.rule === "none") return true;
+    const accounts = await accountsOf(row);
+    return accounts.length > 0 && accounts.every((id) => ctx.allows(id));
   };
   return {
     async allows(row: ChangeRow) {
       if (ctx.connection.accountIds === "all") return true;
-      return (await accountsOf(row)).every((id) => ctx.allows(id));
+      return allowsRow(row);
     },
     async visible(rows: readonly ChangeRow[]) {
       if (ctx.connection.accountIds === "all") return [...rows];
-      const kept = await Promise.all(rows.map((r) => this.allows(r)));
+      const kept = await Promise.all(rows.map((r) => allowsRow(r)));
       return rows.filter((_, i) => kept[i]);
     },
   };
