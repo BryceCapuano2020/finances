@@ -305,6 +305,7 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - Recurring shows in the transaction panel only for a row that matches an existing stream. Turning it off rejects the stream.
 - The split button in the transaction panel is an icon only.
 - A merchant rename changes only the displayed name. Rules, streams, merchant pages and duplicate matching use the original name.
+- 2026-12-21: bank trailer text (WEB ID, PPD ID, CCD ID, TEL ID, DES, INDN, CO ID) is never read as a person. A line with no name left gets no person rule or person title.
 
 ## Numbers agree (2026-12-15)
 

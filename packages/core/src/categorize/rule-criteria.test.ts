@@ -80,3 +80,10 @@ describe("amountBetween", () => {
     expect(amountBetween(5_000, 1_000)).toBeNull();
   });
 });
+
+describe("ruleCriteriaFor on an ACH line", () => {
+  it("offers no person rule when only trailer text is left", () => {
+    const rawDescription = "VENMO PAYMENT 1000000000 WEB ID: 2000000000";
+    expect(ruleCriteriaFor({ rawDescription, amountCents: -4000 })).toBeNull();
+  });
+});

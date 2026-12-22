@@ -76,3 +76,18 @@ describe("venmoRow", () => {
     ).toBeNull();
   });
 });
+
+describe("bank trailer text", () => {
+  it.each([
+    "VENMO PAYMENT 1000000000 WEB ID: 2000000000",
+    "VENMO CASHOUT PPD ID: 2000000000",
+    "VENMO PAYMENT CCD ID 2000000000",
+    "VENMO DES:PAYMENT ID:1000000000 INDN:ALEX DOE CO ID:2000000000 WEB",
+  ])("is never read as a person in %s", (raw) => {
+    expect(venmoPerson(raw)).toBeNull();
+  });
+
+  it("leaves the name in front of it", () => {
+    expect(venmoPerson("VENMO PAYMENT RILEY CHEN WEB ID: 2000000000")).toBe("Riley Chen");
+  });
+});
