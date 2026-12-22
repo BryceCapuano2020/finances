@@ -11,3 +11,4 @@
 - The panel offers no "Add bill" on it. Such a row never pays or makes a bill.
 - If the owner includes, splits or links it by hand, it counts.
 - Replaces, for imported pending rows only: "A pending charge is dropped only for its own posted row" and "An imported row with no bank partner stays" in `../decisions.md`.
+- 2026-12-22, the owner approved the quiet "Never posted" tag as pictured.
