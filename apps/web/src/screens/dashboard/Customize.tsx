@@ -108,12 +108,13 @@ export const Customize = ({
         type="button"
         className="customize-button"
         data-focus="customize"
+        aria-label="Customize"
+        title="Customize"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}
       >
         <SlidersHorizontal size={16} aria-hidden="true" />
-        Customize
       </button>
       {open ? (
         <div className="customize-popover" role="dialog" aria-label="Customize chart">

@@ -19,8 +19,7 @@ test("Bills left on Plan matches Overview in every month", async ({ page }) => {
     await openDemo(page, plan);
     const onPlan = await tile(page, "Bills left").locator(".value").innerText();
     await openDemo(page, spending);
-    const stats = await page.locator(".hero-stats").innerText();
-    const onOverview = stats.match(/Bills left\s*(\$[\d,]+)/)?.[1];
+    const onOverview = await page.locator(".strip-bills .value").innerText();
     expect(onPlan).toBe(onOverview);
   }
 });

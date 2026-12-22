@@ -37,29 +37,27 @@ for (const width of [1440, 375]) {
     }) => {
       await page.goto("/?demo#/spending?cmp=lastYear");
       await hero(page).locator(".hero-number").waitFor();
-      await expect(hero(page).locator(".compare-chip")).toContainText("versus avg month");
+      await expect(hero(page).locator(".spend-end").first()).toHaveText(/^Avg month/);
       await hero(page).getByRole("button", { name: "Customize" }).click();
       await expect(page.getByRole("radio", { name: "Same month last year" })).toBeDisabled();
       await expect(page.getByRole("radio", { name: "Previous month" })).toBeEnabled();
     });
 
-    test("the figure stays modest and the chip names the comparison", async ({ page }) => {
+    test("the figure stays modest and the strip has no compare chip", async ({ page }) => {
       await openDemo(page, "/spending");
       const size = await hero(page)
         .locator(".hero-number")
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
       expect(size).toBe(17);
-      await expect(hero(page).locator(".compare-chip")).toHaveText(
-        /^(Up|Down) \$[\d,]+ versus avg month by today\$[\d,]+$/,
-      );
+      await expect(hero(page).locator(".compare-chip")).toHaveCount(0);
     });
 
     test("the choice survives a period change", async ({ page }) => {
       await openDemo(page, "/spending");
       await choose(page, "Previous month");
-      await expect(hero(page).locator(".compare-chip")).toContainText("versus Nov");
+      await expect(hero(page).locator(".spend-end").first()).toHaveText(/^Nov/);
       await page.getByRole("button", { name: "Previous period" }).click();
-      await expect(hero(page).locator(".compare-chip")).toContainText("versus Oct");
+      await expect(hero(page).locator(".spend-end").first()).toHaveText(/^Oct/);
     });
   });
 }
@@ -69,6 +67,6 @@ test("week period hides the month figures and names the week", async ({ page }) 
   await page.getByRole("button", { name: "Week", exact: true }).click();
   await choose(page, "Previous week");
   await expect(hero(page)).not.toContainText("Flex left");
-  await expect(hero(page)).not.toContainText("Days left");
-  await expect(hero(page)).not.toContainText("Bills left");
+  await expect(hero(page)).not.toContainText("days to go");
+  await expect(hero(page)).not.toContainText("Bills still to pay");
 });

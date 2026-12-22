@@ -55,11 +55,12 @@ test("December reads one projected, average and by-today figure on every screen,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
   const overviewAvg = await endLabel(page, "Avg month");
-  const overviewChip = ((await page.locator(".compare-chip").textContent()) ?? "")
-    .match(/\$([\d,]+)/)?.[1]
-    ?.replace(/,/g, "");
   expect(overviewAvg).toBe("$1,053");
   const overviewSpent = dollars(await page.locator(".hero-number").innerText());
+  // The gap shows in the Against view now that the strip has no chip.
+  await page.getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  const overviewChip = (await page.locator(".hero-number").innerText()).replace(/[^0-9]/g, "");
   const overviewByToday = overviewSpent - Number(overviewChip);
 
   await goTo(page, `/budget?p=${DEC}`);
@@ -331,10 +332,7 @@ test("the insurance bill is on the calendar, in Non-monthly on Plan and in the p
   await expect(page.locator('[data-date="2026-12-20"]')).toContainText(
     formatDollars(due?.futureBillCents ?? 0),
   );
-  const overviewLeft = await page
-    .locator(".hero-fig", { hasText: "Bills left" })
-    .locator(".value")
-    .innerText();
+  const overviewLeft = await page.locator(".strip-bills .value").innerText();
   await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(overviewLeft);
   await expect(
@@ -375,10 +373,7 @@ test("Bills left counts only unpaid Bills card rows, and the projection counts e
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
-  const overview = await page
-    .locator(".hero-fig", { hasText: "Bills left" })
-    .locator(".value")
-    .innerText();
+  const overview = await page.locator(".strip-bills .value").innerText();
   expect(overview.trim()).toBe(billsLeft());
   await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
@@ -403,9 +398,7 @@ test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2
   await expect(page.getByText("Category saved")).toBeVisible();
   await page.keyboard.press("Escape");
   await goTo(page, `/spending?p=${DEC}`);
-  await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
-    billsLeft(),
-  );
+  await expect(page.locator(".strip-bills .value")).toHaveText(billsLeft());
   await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");

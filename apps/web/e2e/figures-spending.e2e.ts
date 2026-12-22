@@ -2,12 +2,12 @@ import {
   addDays,
   type BarSlice,
   breakdownView,
-  changeChip,
   comparePeriod,
   DEMO_TODAY,
   differenceCents,
   formatDollars,
   formatNet,
+  formatSigned,
   gapChart,
   gapSeries,
   heroFigures,
@@ -42,32 +42,25 @@ const scaled = (points: { x: number; y: number }[]) =>
 
 const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]');
 
-const chipAt = (index: number) =>
-  changeChip(
-    differenceCents(pace.current[index] ?? 0, pace.reference[index] ?? 0),
-    pace.reference[index] ?? 0,
+// The compare chip left the strip (2026-12-21). The same gap shows in the Against view.
+const expectGap = async (page: Page, index: number) =>
+  expect(hero(page).locator(".hero-number")).toHaveText(
+    formatSigned(differenceCents(pace.current[index] ?? 0, pace.reference[index] ?? 0)),
   );
 
-const expectChip = async (page: Page, index: number) => {
-  const want = chipAt(index);
-  expect(want).not.toBeNull();
-  const chip = hero(page).locator(".hero-line .compare-chip");
-  await expect(chip.locator("[aria-hidden='true']").last()).toHaveText(
-    formatDollars(want?.cents ?? 0),
-  );
-  await expect(chip.locator(".sr")).toContainText(want?.arrow === "down" ? "Down" : "Up");
-  if (want?.tone === "pos") await expect(chip).toHaveClass(/\bpos\b/);
-  else await expect(chip).not.toHaveClass(/\bpos\b/);
-};
-
-test("the hero chip reads core changeChip today and on a hovered day", async ({ page }) => {
+test("the Against figure reads core differenceCents today and on a hovered day", async ({
+  page,
+}) => {
   await openDemo(page, `/spending?p=month:${MONTH}-01`);
-  await expectChip(page, today);
+  await hero(page).getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await expectGap(page, today);
   const plot = hero(page).locator(".spend-plot");
   await plot.focus();
   for (const _ of [1, 2, 3]) await page.keyboard.press("ArrowLeft");
   await expect(plot).toHaveAttribute("aria-valuenow", String(today - 3));
-  await expectChip(page, today - 3);
+  await expectGap(page, today - 3);
 });
 
 test("the projection lands on core projectedCents", async ({ page }) => {
@@ -170,14 +163,13 @@ test("a category that nets money in draws no bar", async ({ page }) => {
   await expectBars(page, slices);
 });
 
-test("Plan minus Flexible spent equals Plan left on the hero", async ({ page }) => {
+test("Plan minus Flexible spent equals the to spend line on the hero", async ({ page }) => {
   await openDemo(page, "/spending");
   const card = hero(page);
   const dollars = (text: string) => Number(text.replace(/[^0-9]/g, ""));
   const plan = dollars(await card.locator("span.spend-end.plan").innerText());
   const spent = dollars(await card.locator("h2.hero-number").innerText());
-  const left = card.locator(".hero-stats .hero-fig", {
-    has: page.getByText("Plan left", { exact: true }),
-  });
-  await expect(left.locator(".value")).toHaveText(formatDollars((plan - spent) * 100));
+  await expect(card.locator(".strip-flex .strip-sub span").first()).toHaveText(
+    `${formatDollars((plan - spent) * 100)} to spend`,
+  );
 });

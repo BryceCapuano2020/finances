@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
 
 /** The headline and the figures beside it, shared by Overview and Cash flow. */
-export const Strip = ({ lead, children }: { lead: ReactNode; children: ReactNode }) => (
-  <div className="hero-top">
+export const Strip = ({
+  lead,
+  children,
+  className = "",
+}: {
+  lead: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) => (
+  <div className={`hero-top ${className}`}>
     <div className="hero-lead">{lead}</div>
     <div className="hero-stats">{children}</div>
   </div>

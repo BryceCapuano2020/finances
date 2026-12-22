@@ -22,27 +22,25 @@ test.describe("breakdown follows the period", () => {
 });
 
 test.describe("chart states", () => {
-  test("upcoming month shows bills left only, no empty chip, no today rule", async ({ page }) => {
+  test("upcoming month shows bills only, no empty chip, no today rule", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2027-01-01");
     await expect(chip(page)).toHaveCount(0);
     await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
-      "Bills left",
-      "Net worth",
-      "To review",
+      "Bills still to pay",
     ]);
-    await expect(hero(page).getByText("Days left")).toHaveCount(0);
+    await expect(hero(page).getByText("days to go")).toHaveCount(0);
     await expect(hero(page).locator(".spend-today")).toHaveCount(0);
     await expect(hero(page).locator(".spend-dot")).toHaveCount(0);
   });
-  test("the current month has no Flex left tile", async ({ page }) => {
+  test("the current month has one Bills block and no Flex left tile", async ({ page }) => {
     await openDemo(page, "/spending");
-    await expect(hero(page).locator(".hero-stats .hero-fig")).toHaveCount(5);
+    await expect(hero(page).locator(".hero-stats .hero-fig")).toHaveCount(1);
     await expect(hero(page)).not.toContainText("Flex left");
   });
-  test("past month shows no left, days or Net worth tiles", async ({ page }) => {
+  test("past month shows no bills, days or Net worth", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2026-10-01");
-    await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText(["To review"]);
-    await expect(chip(page)).toBeVisible();
+    await expect(hero(page).locator(".hero-stats .hero-fig")).toHaveCount(0);
+    await expect(hero(page).locator(".hero-number")).toBeVisible();
   });
   test("an empty week has x ticks", async ({ page }) => {
     await openDemo(page, "/spending?p=week:2027-01-27");
@@ -89,12 +87,12 @@ test.describe("chart keys", () => {
     expect(await plot(page).getAttribute("aria-valuenow")).toBe("8");
     expect(Number(end)).toBeGreaterThan(20);
   });
-  test("the chip follows the hovered day", async ({ page }) => {
+  test("the headline figure follows the hovered day", async ({ page }) => {
     await openDemo(page, "/spending");
-    const before = await chip(page).innerText();
+    const before = await hero(page).locator(".hero-number").innerText();
     await plot(page).focus();
     await page.keyboard.press("Home");
-    await expect(chip(page)).not.toHaveText(before);
+    await expect(hero(page).locator(".hero-number")).not.toHaveText(before);
   });
   test("customize keeps Tab inside and Escape closes it", async ({ page }) => {
     await openDemo(page, "/spending");
@@ -110,12 +108,14 @@ test.describe("chart keys", () => {
   });
 });
 
-test.describe("chip tone and glyph", () => {
-  test("a gap from the average is never red and has a named direction", async ({ page }) => {
+test.describe("Against tone", () => {
+  test("a gap from the average is never red, and the strip has no chip", async ({ page }) => {
     await openDemo(page, "/spending");
-    await expect(chip(page)).not.toHaveClass(/neg/);
-    await expect(chip(page).locator("svg")).toBeVisible();
-    await expect(chip(page)).toHaveText(/^(Up|Down) \$/);
+    await expect(chip(page)).toHaveCount(0);
+    await hero(page).getByRole("button", { name: "Customize" }).click();
+    await page.getByRole("radio", { name: "Difference only", exact: true }).check();
+    await expect(hero(page).locator(".hero-number")).not.toHaveClass(/neg/);
+    await expect(hero(page).locator(".hero-number")).toHaveText(/^[+-]?\$/);
   });
   test("the title stays put when Upcoming appears", async ({ page }) => {
     await openDemo(page, "/spending");
@@ -139,10 +139,7 @@ test.describe("first month of history", () => {
 test.describe("overview round 7 follow-ups", () => {
   test("an upcoming month with no plan shows the bills due, not $0", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2027-01-01");
-    const left = await hero(page)
-      .locator(".hero-stats .hero-fig", { hasText: "Bills left" })
-      .locator(".value")
-      .innerText();
+    const left = await hero(page).locator(".strip-bills .value").innerText();
     expect(left).toMatch(/^\$[1-9][\d,]{3,}$/);
     const due = await page.locator(".cal-bill").count();
     expect(due).toBeGreaterThan(0);
