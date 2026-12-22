@@ -20,7 +20,7 @@ import { formatDollars, formatNet, viewOptions } from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
-import { setParams, useLocation } from "../../router.ts";
+import { readLocation, setParams, useParam } from "../../router.ts";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
 import { type DayData, DayList, dayHolds } from "./DayList.tsx";
 import { Recent } from "./Recent.tsx";
@@ -103,11 +103,10 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
     addDays(lastDate, i + 1),
   );
   const days = [...spill(before), ...monthDays, ...spill(after)];
-  const { params } = useLocation();
-  const dayParam = params.get("day");
+  const dayParam = useParam("day");
   const selected = monthly ? (monthDays.find((d) => d.date === dayParam)?.date ?? null) : null;
   const setSelected = (date: IsoDate | null) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(readLocation().params);
     if (date) next.set("day", date);
     else next.delete("day");
     setParams(next, "replace");

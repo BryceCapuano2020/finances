@@ -179,6 +179,17 @@ const serverSnapshot = (): Location => readLocation();
 export const useLocation = (): Location =>
   useSyncExternalStore(subscribeLocation, snapshot, serverSnapshot);
 
+/**
+ * One query parameter. The component re-renders only when this parameter changes, so opening a
+ * drawer (which sets other parameters) does not re-render a screen that reads only its period.
+ */
+export const useParam = (name: string): string | null =>
+  useSyncExternalStore(
+    subscribeLocation,
+    () => snapshot().params.get(name),
+    () => readLocation().params.get(name),
+  );
+
 export const useRoute = (): string => useLocation().path;
 
 const SAVED_KEY = "idx";
