@@ -30,6 +30,7 @@ import {
 import { txAmount } from "../../lib/txAmount.ts";
 import { sortCategories } from "../categories/model.ts";
 import { DateField } from "./DateField.tsx";
+import { PanelSource } from "./PanelSource.tsx";
 import { PanelToggles } from "./PanelToggles.tsx";
 import { RenameOffer } from "./RenameOffer.tsx";
 import { RuleOffer } from "./RuleOffer.tsx";
@@ -274,6 +275,7 @@ export const Panel = ({
       </div>
       <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
       {tx.pending ? <span className="tag">Pending</span> : null}
+      <PanelSource tx={tx} />
       <div className="panel-fields">
         <label className="field">
           Merchant
