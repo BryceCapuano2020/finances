@@ -145,3 +145,87 @@ describe("a fixed category with rollover and no plan", () => {
     expect(card(snapshot)).toEqual({ paidCents: 4000, totalCents: 9900 });
   });
 });
+
+describe("a bill paid by a charge filed under another fixed category", () => {
+  const water = category({ id: "water", variability: "fixed" });
+  const paying = tx({
+    id: "m",
+    categoryId: "loan",
+    merchant: "Power Co",
+    amountCents: -5000,
+    date: "2026-12-09",
+  });
+  const paid = (
+    budget: ReturnType<typeof line>[],
+    others: ReturnType<typeof tx>[] = [],
+    categories = [power, loan],
+  ) =>
+    card(
+      ledger({
+        asOf: today,
+        categories,
+        budget: [line({ categoryId: "power", plannedCents: 5000 }), ...budget],
+        recurring: [{ ...powerBill, nextDate: "2026-12-10" }],
+        transactions: [paying, ...others],
+      }),
+    );
+
+  it("counts the charge once when that category has no plan", () => {
+    expect(paid([])).toEqual({ paidCents: 5000, totalCents: 5000 });
+  });
+
+  it("still counts that category's own charge", () => {
+    expect(paid([], [spend("o", "2026-12-03", 2500, "loan")])).toEqual({
+      paidCents: 7500,
+      totalCents: 7500,
+    });
+  });
+
+  it("counts it once beside an unpaid plan", () => {
+    const beside = paid(
+      [line({ categoryId: "water", plannedCents: 3000 })],
+      [],
+      [power, loan, water],
+    );
+    expect(beside).toEqual({ paidCents: 5000, totalCents: 8000 });
+  });
+
+  it("does not count it against that category's own plan", () => {
+    expect(paid([line({ categoryId: "loan", plannedCents: 10000 })])).toEqual({
+      paidCents: 5000,
+      totalCents: 15000,
+    });
+  });
+});
+
+describe("a marked bill paid by a charge in a fixed category", () => {
+  const gym = category({ id: "gym", variability: "flexible" });
+  const snapshot = ledger({
+    asOf: today,
+    categories: [loan, gym],
+    recurring: [
+      stream({
+        id: "g",
+        categoryId: "gym",
+        merchant: "Gym Co",
+        amountCents: -4000,
+        lastDate: "2026-11-10",
+        nextDate: "2026-12-10",
+        confirmed: true,
+      }),
+    ],
+    transactions: [
+      tx({
+        id: "p",
+        categoryId: "loan",
+        merchant: "Gym Co",
+        amountCents: -4000,
+        date: "2026-12-09",
+      }),
+    ],
+  });
+
+  it("counts the charge once", () => {
+    expect(card(snapshot)).toEqual({ paidCents: 4000, totalCents: 4000 });
+  });
+});
