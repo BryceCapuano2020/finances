@@ -52,7 +52,7 @@ export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left (paid_cents and left_cents are from the bill rows, card_paid_cents of card_total_cents is the Bills card header), savings target against saved, and sinking funds. Exact cents. Month defaults to now.",
+    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left (card_* are the Bills card header), savings target against saved, and sinking funds. A section can exceed its lines by unlisted money: Bills from non-fixed categories. Exact cents. Month defaults to now.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),

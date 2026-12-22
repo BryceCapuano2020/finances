@@ -134,7 +134,10 @@ export const billsCardFigures = (
     ? fixed.plannedCents
     : (fixed?.plannedCents ?? 0) + unplanned + view.markedCents;
   return {
-    paidCents: Math.min(totalCents, sum(paid) + unplanned + view.markedPaidCents),
+    paidCents: Math.min(
+      totalCents,
+      sum(paid) + (fixed?.isBillsTotal ? 0 : unplanned) + view.markedPaidCents,
+    ),
     totalCents,
   };
 };

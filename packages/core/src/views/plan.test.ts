@@ -211,14 +211,15 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
     expect(fixed?.rows[0]).toMatchObject({ id: "rent", planCents: d(1500), spentCents: 0 });
   });
 
-  it("keeps a fixed category with spending and no stream in Fixed", () => {
+  it("moves a fixed category with spending, no plan and no bill to Unplanned", () => {
     const view = planView(
       base([tx({ id: "g", categoryId: "gym", amountCents: -d(40), date: "2026-12-03" })]),
       "2026-12",
     );
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(fixed?.rows.map((r) => r.id)).toContain("gym");
-    expect(view.sections.find((s) => s.key === "unplanned")).toBeUndefined();
+    expect(fixed?.rows.map((r) => r.id)).not.toContain("gym");
+    const unplanned = view.sections.find((s) => s.key === "unplanned");
+    expect(unplanned?.rows.map((r) => r.id)).toContain("gym");
   });
 });
 

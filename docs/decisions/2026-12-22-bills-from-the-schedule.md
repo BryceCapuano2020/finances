@@ -7,3 +7,6 @@
 - Replaces: the 2026-12-15 Bills card rule in `../decisions.md`, which counted fixed categories only.
 - A payment settles a bill by the schedule's rules. Replaces the older match of a charge within 25% of the amount and a week of the due date.
 - Planned equals the sum of the section headers. A bill outside the fixed categories counts in Bills in the month it is due. Its category leaves that same money out of Planned and Spent for that month. Flexible spending leaves it out too.
+- Spending never raises Planned. Spending in a fixed category with no plan and no bill goes to Unplanned, where Planned is zero. It lowers Left.
+- The Bills header holds only bills. Those are the stored entries due in the month, and a fixed category's plan line when it is larger than its bills.
+- Replaces: main added that spending to the Bills header and kept the category on the Bills card. The new rule wins.

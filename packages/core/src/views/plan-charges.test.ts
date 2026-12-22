@@ -85,13 +85,15 @@ describe("a fixed category with spending and no plan", () => {
     transactions: [spend("l", "2026-12-03", 25000, "loan")],
   });
 
-  it("is in the Bills card totals", () => {
+  it("is in Unplanned and off the Bills card", () => {
     const view = planView(snapshot, month, { today });
     expect(view.top.spentCents).toBe(25000);
+    const unplanned = view.sections.find((s) => s.key === "unplanned");
+    expect(unplanned).toMatchObject({ plannedCents: 0, spentCents: 25000 });
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
-      paidCents: 25000,
-      totalCents: 25000,
+      paidCents: 0,
+      totalCents: 0,
     });
   });
 });
@@ -174,10 +176,10 @@ describe("a bill paid by a charge filed under another fixed category", () => {
     expect(paid([])).toEqual({ paidCents: 5000, totalCents: 5000 });
   });
 
-  it("still counts that category's own charge", () => {
+  it("leaves that category's own unplanned charge off the card", () => {
     expect(paid([], [spend("o", "2026-12-03", 2500, "loan")])).toEqual({
-      paidCents: 7500,
-      totalCents: 7500,
+      paidCents: 5000,
+      totalCents: 5000,
     });
   });
 

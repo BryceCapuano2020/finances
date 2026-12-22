@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { includedFlexible } from "../budget/flexible.ts";
 import { flexBudget } from "../budget/hero.ts";
 import type { Category, Snapshot } from "../domain.ts";
-import { dueDates } from "../schedule/index.ts";
+import { dueDates, settle } from "../schedule/index.ts";
 import { entry, monthly, row } from "../testkit/schedule.ts";
 import { billsCardFigures, billsView } from "./bills.ts";
-import { planView } from "./plan.ts";
+import { type PlanOptions, planView } from "./plan.ts";
 
 const TODAY = "2030-03-30";
 const MONTH = "2030-03";
@@ -117,6 +117,48 @@ describe("the Plan sections", () => {
         expect(top.spentCents).toBe(sum(sections.map((s) => s.spentCents)));
         expect(top.leftCents).toBe(top.plannedCents - top.spentCents);
         if (fixed) expect(card.paidCents).toBeLessThanOrEqual(card.totalCents);
+      }),
+      { numRuns: 600 },
+    );
+  });
+
+  const charge = fc.record({
+    categoryId: fc.constantFrom(...IDS, "gone", null),
+    cents: money(-20_000, 60_000).filter((cents) => cents !== 0),
+    merchant: fc.constantFrom("Corner Shop", "Payee a", "Payee b"),
+    day: fc.integer({ min: 1, max: 28 }),
+  });
+
+  const paymentsOf = (snapshot: Snapshot) =>
+    settle(snapshot.schedule ?? [], snapshot.transactions, "2030-01-01", TODAY, TODAY);
+
+  const planned = (snapshot: Snapshot, options: PlanOptions) => {
+    const { sections, top } = planView(snapshot, MONTH, options);
+    const by = Object.fromEntries(sections.map((s) => [s.key, s.plannedCents]));
+    const section = (key: string) => by[key] ?? 0;
+    return ["fixed", "flexible", "non_monthly", "unplanned"].map(section).concat(top.plannedCents);
+  };
+
+  it.each([
+    { whole: false, averages: false },
+    { whole: true, averages: false },
+    { whole: false, averages: true },
+    { whole: true, averages: true },
+  ])("never changes Planned for a charge that settles no bill (%o)", (options) => {
+    fc.assert(
+      fc.property(household, charge, (snapshot, extra) => {
+        const added = row(
+          `${MONTH}-${String(extra.day).padStart(2, "0")}`,
+          -extra.cents,
+          extra.merchant,
+          { id: "extra", categoryId: extra.categoryId },
+        );
+        const after = { ...snapshot, transactions: [...snapshot.transactions, added] };
+        fc.pre(JSON.stringify(paymentsOf(after)) === JSON.stringify(paymentsOf(snapshot)));
+        for (const showUnused of [false, true]) {
+          const view = { ...options, today: TODAY, showUnused };
+          expect(planned(after, view)).toEqual(planned(snapshot, view));
+        }
       }),
       { numRuns: 600 },
     );
