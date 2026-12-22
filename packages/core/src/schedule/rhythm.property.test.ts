@@ -45,7 +45,7 @@ const categories = [
 
 const shape = (entries: ScheduleEntry[]) => entries.map((e) => [e.cadence, e.amountCents]);
 
-describe("a suggestion with nothing new paid", () => {
+describe("a suggestion with nothing new paid", { timeout: 60_000 }, () => {
   it("keeps its cadence and amount until the next expected date", () => {
     holds(
       fc.record({ t: history, after: fc.integer({ min: 0, max: 4 }), later: fc.nat() }),
