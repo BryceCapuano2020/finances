@@ -76,8 +76,6 @@ describe("own money moves across a switch from imported history", () => {
             const earliest = afterSwitch ? switched + 1 : Math.min(switched, 1);
             const sent = Math.max(m.sent, earliest);
             const arrived = Math.min(LAST, sent + m.travel);
-            const inTransit = sent <= switched && arrived >= switched && sent < arrived;
-            if (shape === "matched copies" && inTransit) return [];
             const out = { accountId: from.id, date: day(sent), cents: -m.cents };
             const into = { accountId: to.id, date: day(arrived), cents: m.cents };
             return [{ out, into, spent: m.spent }];
@@ -183,12 +181,18 @@ describe("own money moves across a switch from imported history", () => {
           const view = netWorthView(points, accounts, TODAY, "ALL", { whole: false });
           if (unmatched.length > 0) {
             const settled = day(switched);
+            // Money between two matched copies is judged from their own rows, strays or not.
+            const copied = (id: string) =>
+              shape === "matched copies" && first.some((a) => id.endsWith(a.id));
             const asMain = points.map((p) => ({
               ...p,
               ...(p.transfers
                 ? {
                     transfers: p.transfers.filter(
-                      (t) => t.out.date > settled || t.into.date > settled,
+                      (t) =>
+                        t.out.date > settled ||
+                        t.into.date > settled ||
+                        (copied(t.out.accountId) && copied(t.into.accountId)),
                     ),
                   }
                 : {}),

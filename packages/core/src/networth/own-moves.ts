@@ -94,23 +94,46 @@ export const ownMoves = <P extends NetWorthPoint>(
       const last = i === own.length - 1 && at.date === leg.date;
       return !(last && readEarly(rowsOf(leg.accountId), prior, at, undefined));
     });
-  const unseen = (leg: TransferLeg): boolean => {
-    const chain = chainOf(leg);
-    if (chain.some((id) => countedRows.has(id))) return false;
-    const [first, next] = chain.flatMap(balanceRows).sort((a, b) => (a.date < b.date ? -1 : 1));
+  /** True when none of these accounts had a balance from before the money moved. */
+  const startsAfter = (leg: TransferLeg, ids: string[]): boolean => {
+    const [first, next] = ids.flatMap(balanceRows).sort((a, b) => (a.date < b.date ? -1 : 1));
     if (!first || first.date > leg.date) return true;
     return first.date === leg.date && !readEarly(rowsOf(leg.accountId), undefined, first, next);
   };
-  const unlisted = (leg: ShownLeg): ShownLeg => ({ ...leg, shown: "", since: switched });
+  // Copies with linked successors and no plain handover: the jump to the linked balance on the
+  // switch day is left out of the change, and with it any money it already holds.
+  const absorbs = copies.every(
+    (a) =>
+      !isImportedTotalId(a.id) &&
+      (a.closedOn !== switched || replaced.has(a.id) || !recorded.has(a.id)),
+  );
+  /** Whether the change holds this leg's money moving. Null when the data cannot tell. */
+  const visible = (leg: TransferLeg, underWay: boolean): boolean | null => {
+    if (leg.date > switched) return true;
+    const chain = chainOf(leg);
+    const linked = chain.filter((id) => !countedRows.has(id));
+    if (linked.length < chain.length)
+      return !absorbs || inHistory(leg) || !startsAfter(leg, linked);
+    if (!startsAfter(leg, chain)) return true;
+    const joinedLater = (recorded.get(leg.accountId)?.[0]?.date ?? "") > switched;
+    if (listed || (underWay && joinedLater)) return false;
+    return null;
+  };
+  const unlisted = (leg: ShownLeg): ShownLeg => ({
+    ...leg,
+    shown: "",
+    since: leg.since > switched ? leg.since : switched,
+  });
   const moves = transfers.flatMap((t): ShownTransfer[] => {
     const settled = t.out.date <= switched && t.into.date <= switched;
-    const toNew = listed && inHistory(t.out) && unseen(t.into);
-    const fromNew = listed && inHistory(t.into) && unseen(t.out);
-    if (settled && !toNew && !fromNew) return [];
+    const [left, arrived] = [visible(t.out, !settled), visible(t.into, !settled)];
+    // Money that left and arrived by the switch day matters only when one end alone shows it.
+    if (settled && (!absorbs || left === null || arrived === null || left === arrived)) return [];
     const [out, into] = [shown(t.out), shown(t.into)];
     if (!out || !into) return [];
-    if (!settled) return [{ out, into }];
-    return [toNew ? { out, into: unlisted(into) } : { out: unlisted(out), into }];
+    return [
+      { out: left === false ? unlisted(out) : out, into: arrived === false ? unlisted(into) : into },
+    ];
   });
   const removed = accounts
     .filter((a) => a.disconnected && !replaced.has(a.id))
