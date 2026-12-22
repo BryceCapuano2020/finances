@@ -44,42 +44,36 @@ export const editPlan = (
 export const withPlanLines = (budget: BudgetLine[], lines: BudgetLine[]): BudgetLine[] =>
   lines.reduce((all, l) => editPlan(all, l.month, [l]), budget);
 
-const planKey = (lines: BudgetLine[]): string =>
-  lines
-    .map((l) => `${l.categoryId}:${l.plannedCents}`)
-    .sort()
-    .join();
-
-export const keptPlan = (
-  before: BudgetLine[],
-  after: BudgetLine[],
-  edited: IsoMonth[],
+export const writtenDown = (
+  budget: BudgetLine[],
+  months: IsoMonth[],
   openMonth: IsoMonth,
 ): BudgetLine[] => {
-  const skip = new Set(edited);
-  const kept: BudgetLine[] = [];
-  let working = after;
-  const first = before.reduce((m, l) => (l.month < m ? l.month : m), openMonth);
-  for (let m = first; m <= openMonth; m = addMonths(m, 1)) {
-    const shown = monthLines(before, m);
-    if (skip.has(m) || !shown.length || planKey(shown) === planKey(monthLines(working, m)))
-      continue;
-    working = [...working.filter((l) => l.month !== m), ...shown];
-    kept.push(...shown);
-  }
-  return kept;
+  const stored = [...new Set(budget.map((l) => l.month))].sort();
+  const down: BudgetLine[] = [];
+  const follows = (month: IsoMonth) => {
+    const source = stored.findLast((m) => m < month);
+    if (!source || stored.includes(month)) return;
+    if (
+      months.includes(month) ||
+      (month <= openMonth && months.some((m) => source <= m && m < month))
+    )
+      down.push(...monthLines(budget, month));
+  };
+  const last = [openMonth, ...months].sort().at(-1) as IsoMonth;
+  for (let m = stored[0] ?? last; m <= last; m = addMonths(m, 1)) follows(m);
+  return down;
 };
 
-const keeping = (
-  before: BudgetLine[],
-  after: BudgetLine[],
-  edited: IsoMonth[],
+export const changePlanLines = (
+  budget: BudgetLine[],
+  lines: BudgetLine[],
   openMonth: IsoMonth,
 ): BudgetLine[] => {
-  if (after === before) return before;
-  const kept = keptPlan(before, after, edited, openMonth);
-  const months = new Set(kept.map((l) => l.month));
-  return [...after.filter((l) => !months.has(l.month)), ...kept];
+  const months = lines.map((l) => l.month);
+  const kept = [...budget, ...writtenDown(budget, months, openMonth)];
+  const next = withPlanLines(kept, lines);
+  return next === kept ? budget : next;
 };
 
 export const changePlan = (
@@ -87,16 +81,8 @@ export const changePlan = (
   month: IsoMonth,
   changes: LineChange[],
   openMonth: IsoMonth,
-): BudgetLine[] => keeping(budget, editPlan(budget, month, changes), [month], openMonth);
-
-export const changePlanLines = (
-  budget: BudgetLine[],
-  lines: BudgetLine[],
-  openMonth: IsoMonth,
-): BudgetLine[] =>
-  keeping(
-    budget,
-    withPlanLines(budget, lines),
-    lines.map((l) => l.month),
-    openMonth,
-  );
+): BudgetLine[] => {
+  const kept = [...budget, ...writtenDown(budget, [month], openMonth)];
+  const next = editPlan(kept, month, changes);
+  return next === kept ? budget : next;
+};

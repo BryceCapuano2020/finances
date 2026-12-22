@@ -7,9 +7,11 @@
 - A plan written to a month before the first planned month becomes the first plan. Later months without lines follow it.
 - Copy last month is gone from the Plan screen, since a month already shows the earlier plan. This replaces that part of the empty month line in `decisions.md`. `set_plan` keeps `copy_last_month`.
 - The plan is derived when read. Reading never writes.
-- The first edit of such a month writes its whole plan and the edit as one change, with one undo.
+- Before such a month is changed, the amounts it shows are written down as its own lines, in the same atomic write. Nothing visible changes, and this is not part of the change or its log.
+- Before a month changes, each started month that follows it is written down the same way. Undo and redo do both of these too.
+- The change is then an ordinary change. It logs only lines whose amount changed, and undo takes back only those.
+- After undoing a first edit, the month shows the same amounts as before but keeps its own plan. It no longer follows a later change to the earlier month. This is given up on purpose.
+- A refused change or undo writes nothing down.
 - Removing the last line stores it as zero, so the earlier plan does not come back.
-- A change to a month that a started month follows first writes that following month down as it was shown, in the same change. Undo takes both back.
-- Undoing a change keeps what the other started months showed.
 - Months that have not started follow the newest plan.
 - Merging a category renames its lines in every month, and writes nothing extra.

@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
-import { keptThroughUndo, type OpenMonth } from "../write/budget.ts";
+import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
 import {
   changeBatch,
@@ -104,7 +104,7 @@ export const undoGroup = async (
     to: parseRecord(r.before_json),
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
-  const kept = await keptThroughUndo(db, fresh, openMonth);
+  const down = await writeDownBeforeUndo(db, openMonth, batchRows);
   await log.write(
     [
       ...tables.map((t) =>
@@ -113,18 +113,16 @@ export const undoGroup = async (
           fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
         ),
       ),
-      ...kept.captures,
     ],
     [
       ...restoreStatements(db, restores),
-      ...kept.statements,
       db
         .prepare(
           "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
         )
         .bind(undoId, JSON.stringify(ids)),
     ],
-    { undoes: newest.id, id: undoId },
+    { undoes: newest.id, id: undoId, first: down.statements },
   );
   const made = await changeBatch(db, undoId);
   return made ? { kind: "done", batch: made, skipped } : { kind: "undone" };

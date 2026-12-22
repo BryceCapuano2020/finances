@@ -12,7 +12,7 @@ import {
   wholePlanOps,
 } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
-import { budgetLines, type OpenMonth, openMonthOf, planMonths } from "./budget.ts";
+import { budgetLines, type OpenMonth, openMonthOf, planMonths, writeDown } from "./budget.ts";
 import {
   checkExpected,
   type Expected,
@@ -77,7 +77,7 @@ export const commandRunner = (
     const parsed = command.parse(raw);
     if (!parsed.ok) return refused("invalid_input", parsed.error);
     const refs = command.reads(parsed.value);
-    const read = await budgetLines(db, planMonths(refs));
+    const read = await budgetLines(db, planMonths(refs), openMonth());
     const rows = shownPlanRows(refs, await readRows(db, refs), read);
     const planned = command.plan(rows, parsed.value, now());
     if (!planned.ok) return planned;
@@ -86,9 +86,10 @@ export const commandRunner = (
       return refused("account_not_allowed", "this connection cannot change that account", {
         account_ids: blocked,
       });
-    const budget = await budgetLines(db, planMonths(planned.plan.ops));
-    const ops = wholePlanOps(planned.plan.ops, budget, openMonth());
-    const touched = await previewOps(db, ops);
+    const budget = await budgetLines(db, planMonths(planned.plan.ops), openMonth());
+    const ops = wholePlanOps(planned.plan.ops, budget);
+    const down = await writeDown(db, openMonth, planMonths(ops));
+    const touched = await previewOps(db, ops, down.lines);
     const checked = checkExpected(touched, options.expected ?? {});
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);
     const preview = touched.flatMap((t) => t.rows);
@@ -111,8 +112,9 @@ export const commandRunner = (
     try {
       if (changeId === null) await db.batch(guards);
       else
-        await log.write(opCaptures(ops), [...guards, ...opStatements(db, ops)], {
+        await log.write(opCaptures(ops), opStatements(db, ops), {
           id: changeId,
+          first: [...down.statements, ...guards],
           ...(options.actor ? { actor: options.actor } : {}),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
           ...(options.connectionId ? { connectionId: options.connectionId } : {}),

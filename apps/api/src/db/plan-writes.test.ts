@@ -30,7 +30,7 @@ const setup = async () => {
   const batches = async () =>
     (await db.prepare("SELECT id FROM change_batches").all<{ id: string }>()).results.length;
   const shown = async (m: string) =>
-    monthLines(await budgetLines(db, [m]), m)
+    monthLines(await budgetLines(db, [m], clock.date.slice(0, 7)), m)
       .map((l) => [l.categoryId, l.plannedCents])
       .sort();
   const last = async () =>
@@ -43,7 +43,7 @@ const setup = async () => {
 };
 
 describe("the first edit of a month without a plan", () => {
-  it("writes the derived plan and the edit as one change that one undo removes", async () => {
+  it("logs only the edit, and its undo leaves the written-down plan", async () => {
     const { db, store, month, batches } = await setup();
     const before = await batches();
     await store.setBudgetLine("2026-12", "c2", 900);
@@ -56,7 +56,10 @@ describe("the first edit of a month without a plan", () => {
       .prepare("SELECT id FROM change_batches ORDER BY seq DESC LIMIT 1")
       .first<{ id: string }>()) as { id: string };
     await store.undoChange(id, false);
-    expect(await month("2026-12")).toEqual([]);
+    expect(await month("2026-12")).toEqual([
+      ["c1", 40_000],
+      ["c2", 500],
+    ]);
   });
 
   it("removes a derived line, and keeps the last one as zero", async () => {
@@ -109,15 +112,16 @@ const storedMonths = async (db: D1Database) =>
   ).results.map((r) => r.month);
 
 describe("a change to a month that a started month follows", () => {
-  it("writes the follower down as it was shown, and one undo takes both back", async () => {
+  it("writes the follower down as it was shown, and undo leaves it", async () => {
     const { db, store, shown, last } = await setup();
     await store.setBudgetLine("2026-10", "c1", 100);
     expect(await shown("2026-11")).toEqual(OCTOBER);
     expect(await shown("2026-12")).toEqual(OCTOBER);
-    expect(await storedMonths(db)).toEqual(["2026-10", "2026-11"]);
+    expect(await storedMonths(db)).toEqual(["2026-10", "2026-11", "2026-12"]);
     await store.undoChange(await last(), false);
-    expect(await storedMonths(db)).toEqual(["2026-10"]);
+    expect(await storedMonths(db)).toEqual(["2026-10", "2026-11", "2026-12"]);
     expect(await shown("2026-10")).toEqual(OCTOBER);
+    expect(await shown("2026-11")).toEqual(OCTOBER);
   });
 
   it("leaves a month that has not started following the newest plan", async () => {
@@ -142,7 +146,7 @@ describe("a change to a month that a started month follows", () => {
     expect(outcome.ok).toBe(true);
     expect(await shown("2026-11")).toEqual(OCTOBER);
     await store.undoChange(await last(), false);
-    expect(await storedMonths(db)).toEqual(["2026-10"]);
+    expect(await storedMonths(db)).toEqual(["2026-10", "2026-11", "2026-12"]);
     expect(await shown("2026-10")).toEqual(OCTOBER);
   });
 

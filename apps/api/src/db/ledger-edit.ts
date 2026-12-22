@@ -4,6 +4,7 @@ import {
   type Category,
   camelKeys,
   type IsoMonth,
+  monthLines,
   type Rule,
   ruleActionsArgs,
 } from "@finances/core";
@@ -19,7 +20,7 @@ import {
   toCategory,
   toRule,
 } from "./ledger-rows.ts";
-import { type OpenMonth, writePlan } from "./write/budget.ts";
+import { budgetLines, type OpenMonth, writePlan } from "./write/budget.ts";
 
 export interface AccountPatch {
   userName?: string | null;
@@ -107,7 +108,9 @@ export const ledgerEdits = (
         month,
         categoryId,
       );
-      return row && toBudgetLine(row);
+      if (row) return toBudgetLine(row);
+      const shown = monthLines(await budgetLines(db, [month], openMonth()), month);
+      return shown.find((l) => l.categoryId === categoryId) ?? null;
     },
 
     deleteBudgetLine: (month, categoryId) =>

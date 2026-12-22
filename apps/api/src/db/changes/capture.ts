@@ -63,6 +63,7 @@ interface WriteOptions {
   sessionId?: string;
   connectionId?: string;
   counts?: SyncCounts;
+  first?: D1PreparedStatement[];
 }
 
 export interface ChangeLog {
@@ -163,6 +164,7 @@ export const changeLog = (
     return [
       ...claimCall(id),
       open(id, who, options),
+      ...(options.first ?? []),
       ...captures.map((c) => before(db, id, c)),
       ...statements,
       ...tables.map((t) => after(db, id, t)),
@@ -180,7 +182,8 @@ export const changeLog = (
   return {
     async write(captures, statements, options = {}) {
       const results = await db.batch(logged(captures, statements, options));
-      return results.slice(1 + captures.length, 1 + captures.length + statements.length);
+      const from = 1 + (options.first?.length ?? 0) + captures.length;
+      return results.slice(from, from + statements.length);
     },
     logged,
 

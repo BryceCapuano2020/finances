@@ -1,4 +1,5 @@
 import {
+  type BudgetLine,
   type ChangeRecord,
   type ChangeRow,
   fieldRows,
@@ -57,7 +58,22 @@ const snapshots = async (db: D1Database, def: Tracked, keys: JsonValue[][]) => {
 const nameOf = (record: ChangeRecord | null) =>
   typeof record?.name === "string" ? record.name : null;
 
-export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> => {
+const lineRecord = (l: BudgetLine): ChangeRecord => ({
+  month: l.month,
+  category_id: l.categoryId,
+  planned_cents: l.plannedCents,
+  rollover_cents: l.rolloverCents,
+  source: null,
+});
+
+export const previewOps = async (
+  db: D1Database,
+  ops: Op[],
+  down: BudgetLine[] = [],
+): Promise<Touched[]> => {
+  const written = new Map(
+    down.map((l) => [JSON.stringify([l.month, l.categoryId]), lineRecord(l)]),
+  );
   const touched = new Map<string, Touched>();
   for (const op of ops) {
     const def = tracked(op.table);
@@ -83,7 +99,8 @@ export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> 
       group.map((t) => t.key),
     );
     group.forEach((t, i) => {
-      t.before = found[i]?.record ?? null;
+      const unstored = table === "budget_lines" ? written.get(JSON.stringify(t.key)) : undefined;
+      t.before = found[i]?.record ?? unstored ?? null;
       t.after = t.before;
       t.label = found[i]?.label ?? null;
     });
