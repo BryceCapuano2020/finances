@@ -164,3 +164,22 @@ describe("merchantWeekdayAverageCents", () => {
     );
   });
 });
+
+describe("merchantVersusUsual after a rename", () => {
+  const rows = ["2026-09", "2026-10", "2026-11", "2026-12"].flatMap((month) =>
+    ["05", "12"].map((day) =>
+      tx(`${month}-${day}`, `${month}-${day}`, -5000, {
+        merchant: "Corner Cafe",
+        sourceMerchant: "SQ CRNR",
+      }),
+    ),
+  );
+
+  it("compares the renamed charges, asked for by the original name", () => {
+    const snapshot = { ...demoSnapshot(), transactions: rows };
+    expect(merchantVersusUsual(snapshot, "SQ CRNR", "2026-12-21")).toMatchObject({
+      gapCents: 0,
+      usualMonthCents: 10000,
+    });
+  });
+});
