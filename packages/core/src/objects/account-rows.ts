@@ -1,22 +1,43 @@
 import type { Account, Holding, Transaction } from "../domain.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
-import { takeovers, withTakenOver } from "../networth/replaced.ts";
+import { takeovers } from "../networth/replaced.ts";
 import { looselySame } from "../sync/words.ts";
 import { accountFilterIds, accountFilterOptions } from "../views/accounts.ts";
 
 type Rows<T> = { accounts: Account[]; transactions: T[] };
 
-export const accountRowIds = (snapshot: Rows<Transaction>, accountId: string): string[] => {
-  const replaced = takeovers(snapshot.accounts);
-  const lead = replaced.get(accountId) ?? accountId;
-  const byId = new Map(snapshot.accounts.map((a) => [a.id, a]));
-  const sameBank = (a?: Account, b?: Account) =>
-    a?.institution === b?.institution ||
-    (a?.source !== b?.source && looselySame(a?.institution ?? "", b?.institution ?? ""));
-  const copies = accountFilterIds(accountFilterOptions(snapshot), lead).filter((id) =>
-    sameBank(byId.get(lead), byId.get(id)),
+const copiesOf = (accounts: Account[], account: Account): Account[] => {
+  const only = (mine: Account, theirs: Account) =>
+    accounts.every(
+      (a) =>
+        a.source !== mine.source ||
+        a.institution === mine.institution ||
+        !looselySame(a.institution, theirs.institution),
+    );
+  return accounts.filter(
+    (other) =>
+      other.institution === account.institution ||
+      (other.source !== account.source &&
+        looselySame(other.institution, account.institution) &&
+        only(other, account) &&
+        only(account, other)),
   );
-  return [...new Set(copies.flatMap((id) => withTakenOver(id, replaced)))].sort();
+};
+
+export const accountRowIds = (snapshot: Rows<Transaction>, accountId: string): string[] => {
+  const byId = new Map(snapshot.accounts.map((a) => [a.id, a]));
+  const options = accountFilterOptions(snapshot, [...byId.keys()]);
+  const links = [...takeovers(snapshot.accounts)];
+  const found = new Set([accountId]);
+  for (const id of found) {
+    const account = byId.get(id);
+    if (!account) continue;
+    const named = accountFilterIds(options, id).flatMap((other) => byId.get(other) ?? []);
+    const linked = links.flatMap(([old, next]) => (old === id ? [next] : next === id ? [old] : []));
+    for (const next of [...copiesOf(named, account).map((a) => a.id), ...linked])
+      if (byId.has(next)) found.add(next);
+  }
+  return [...found].sort();
 };
 
 export const accountTransactions = <T extends Transaction>(

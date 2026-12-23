@@ -91,6 +91,80 @@ describe("accountTransactions", () => {
     expect(accountRowIds(snapshot, "bank")).toEqual(["bank", "imp"]);
   });
 
+  it("gives the same rows from every account in a chain of two replacements", () => {
+    const closed = (id: string, more: Partial<Account>): Account =>
+      card(id, { closedOn: "2030-03-01", ...more });
+    const snapshot = {
+      accounts: [
+        closed("a", { source: "monarch", name: "First Card", replacedById: "b" }),
+        closed("b", { name: "Second Card", replacedById: "c" }),
+        card("c", { name: "Third Card" }),
+      ],
+      transactions: [
+        row("one", "a", "2030-01-05"),
+        row("two", "b", "2030-02-05"),
+        row("three", "c", "2030-04-05"),
+      ],
+    };
+    for (const id of ["a", "b", "c"]) {
+      expect(accountRowIds(snapshot, id)).toEqual(["a", "b", "c"]);
+      expect(ids(accountTransactions(snapshot, id))).toEqual(["three", "two", "one"]);
+    }
+  });
+
+  it("finds an older import when the copies that replaced it have no rows", () => {
+    const old = card("old", {
+      source: "monarch",
+      name: "Older Card",
+      closedOn: "2030-03-01",
+      replacedById: "m",
+    });
+    const snapshot = {
+      accounts: [old, card("m", { source: "monarch" }), card("p")],
+      transactions: [row("left", "old", "2030-01-05")],
+    };
+    for (const id of ["old", "m", "p"])
+      expect(accountRowIds(snapshot, id)).toEqual(["m", "old", "p"]);
+  });
+
+  it("finds a copy of an account in the middle of a chain", () => {
+    const closed = { closedOn: "2030-03-01" };
+    const snapshot = {
+      accounts: [
+        card("a", { ...closed, source: "monarch", name: "First Card", replacedById: "b" }),
+        card("b", { ...closed, name: "Second Card", replacedById: "c" }),
+        card("b2", { source: "monarch", name: "Second Card" }),
+        card("c", { name: "Third Card" }),
+      ],
+      transactions: [row("copy", "b2", "2030-02-05")],
+    };
+    for (const id of ["a", "b", "b2", "c"])
+      expect(accountRowIds(snapshot, id)).toEqual(["a", "b", "b2", "c"]);
+  });
+
+  it("ends on accounts that replace each other", () => {
+    const snapshot = {
+      accounts: [
+        card("m", { source: "monarch", closedOn: "2030-06-01", replacedById: "p" }),
+        card("p", { closedOn: "2030-03-01" }),
+      ],
+      transactions: [],
+    };
+    for (const id of ["m", "p"]) expect(accountRowIds(snapshot, id)).toEqual(["m", "p"]);
+  });
+
+  it("does not join two banks through a copy whose bank name fits both", () => {
+    const snapshot = {
+      accounts: [
+        card("a"),
+        card("b", { institution: "Other Bank" }),
+        card("m", { source: "monarch", institution: "The Bank" }),
+      ],
+      transactions: [],
+    };
+    for (const id of ["a", "b", "m"]) expect(accountRowIds(snapshot, id)).toEqual([id]);
+  });
+
   it("does not mix two banks whose cards share a name and last four digits", () => {
     const snapshot = {
       accounts: [card("a"), card("b", { institution: "Other Bank" })],
