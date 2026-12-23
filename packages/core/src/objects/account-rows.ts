@@ -11,10 +11,7 @@ export const accountTransactions = <T extends Transaction>(
   return (withoutPostedPending(mine) as T[]).sort((a, b) => b.date.localeCompare(a.date));
 };
 
-export const accountHoldings = (
-  snapshot: { holdings: Holding[] },
-  accountId: string,
-): Holding[] =>
+export const accountHoldings = (snapshot: { holdings: Holding[] }, accountId: string): Holding[] =>
   snapshot.holdings
     .filter((h) => h.accountId === accountId)
     .sort((a, b) => b.valueCents - a.valueCents || a.symbol.localeCompare(b.symbol));
