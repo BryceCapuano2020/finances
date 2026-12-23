@@ -7,7 +7,11 @@ type AccountRule =
   | "column" // the whole row has an account_id column
   | "raw-json" // the whole row holds the bank JSON, which has account_id
   | "links" // the row links two or more transactions
-  | "entry"; // a schedule entry: its account then and now. One with no account is open to all
+  | "entry" // a schedule entry: its account then and now. One with no account is open to all
+  | "rule" // a rule: every account it names, and it must name some
+  | "filter" // a saved filter: every account it names
+  | "stream" // the row id ends in the account of a recurring charge
+  | "whole"; // worked out over every account
 
 interface Entry {
   entity: string;
@@ -28,7 +32,7 @@ const ACCOUNT_RULES: Entry[] = [
   e("category", "", "none"), // categories, category_merges
   e("setting", "tag:", "none"),
   e("goal", "", "none"),
-  e("rule", "", "none"),
+  e("rule", "", "rule"),
   e("transaction", "", "id"), // transactions, overrides, tags, flags, splits
   e("transaction", "removed:", "id"),
   e("transaction", "removed:merged:", "id"),
@@ -39,13 +43,13 @@ const ACCOUNT_RULES: Entry[] = [
   e("connection", "plaid_item_account:", "key"),
   e("connection", "plaid_raw_account:", "key"),
   e("connection", "plaid_raw_transaction:", "raw-json"),
-  e("setting", "saved_filter:", "none"),
+  e("setting", "saved_filter:", "filter"),
   e("setting", "budget_settings:", "none"),
   e("setting", "view_settings:", "none"),
   e("setting", "preference:", "none"),
-  e("setting", "recurring:", "none"),
+  e("setting", "recurring:", "stream"),
   e("setting", "recurring_stream:", "column"),
-  e("setting", "insight:", "none"),
+  e("setting", "insight:", "whole"),
   e("setting", "schedule:", "entry"),
 ];
 

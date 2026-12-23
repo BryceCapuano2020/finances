@@ -10,7 +10,8 @@ import {
   sourceMerchantOf,
   type TransactionState,
 } from "@finances/core";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
+import { HOUSEHOLD_RULE, limited, staysInside } from "../../limited.ts";
 import { commandTool } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, resolveMany } from "./refs.ts";
@@ -88,6 +89,14 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
     const drafted = draftOf(snapshot, args.criteria, args.actions);
     if (!drafted.ok) return drafted;
     const { criteria, actions } = drafted.value;
+    const edited = snapshot.rules.find((r) => r.id === args.id);
+    const moved = limited(ctx) && args.position !== undefined;
+    if (
+      moved ||
+      !staysInside(ctx, criteria.accountIds) ||
+      (args.id && !staysInside(ctx, edited?.criteria.accountIds))
+    )
+      return fail(HOUSEHOLD_RULE);
     const id = args.id ?? `manual:${crypto.randomUUID()}`;
     const rule: Rule = { id, criteria, actions };
     const rules = snapshot.rules.some((r) => r.id === id)

@@ -1,5 +1,6 @@
 import { saveSavedFilter, saveSavedFilterArgs } from "@finances/core";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
+import { HOUSEHOLD_RULE, reachesOutside, visibleFilters } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { accountsOf, nameTaken, reference, resolveMany } from "./refs.ts";
 
@@ -23,14 +24,15 @@ export const saveSavedFilterTool = commandTool({
   command: saveSavedFilter,
   example: { name: "Big dinners", query: { category: ["Dining"], min_cents: 5000 } },
   async prepare({ query, ...args }: FilterArgs, ctx) {
-    const named = args.name;
-    const taken = nameTaken(await ctx.ledger.savedFilters(), named, args.id);
+    const filters = await ctx.ledger.savedFilters();
+    const held = filters.find((f) => f.id === args.id)?.query;
+    if (reachesOutside(ctx, held?.accountIds)) return fail(HOUSEHOLD_RULE);
+    const taken = nameTaken(visibleFilters(ctx, filters), args.name, args.id);
     if (taken) return refuse("invalid_input", `A saved filter named ${taken.name} exists`);
     const id = args.id ?? `manual:${crypto.randomUUID()}`;
     if (!query) return ok({ ...args, id, create: !args.id });
     const { account = [], category = [], tag = [], ...rest } = query;
     const ref = await reference(ctx);
-    const held = (await ctx.ledger.savedFilters()).find((f) => f.id === args.id)?.query;
     const [accounts, categories, tags] = [
       resolveMany(keeping(accountsOf(ref), held?.accountIds), account, "account"),
       resolveMany(keeping(ref.categories, held?.categoryIds), category, "category"),

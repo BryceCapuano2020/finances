@@ -276,7 +276,7 @@ describe("update_account with closed", () => {
       (await f.call("update_account", args, grant)) as { error?: { code: string } };
     expect((await code({ account: "Nowhere", closed: true })).error?.code).toBe("not_found");
     expect((await code(close, READ_ONLY)).error?.code).toBe("insufficient_scope");
-    expect((await code(close, SOME)).error?.code).toBe("account_not_allowed");
+    expect((await code(close, SOME)).error?.code).toBe("not_found");
     expect((await code({ account: "Card", closed: "true" })).error?.code).toBe("invalid_input");
     expect(await f.dump()).toEqual(start);
   });

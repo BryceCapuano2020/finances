@@ -138,9 +138,13 @@ describe("schedule tools", () => {
       ["save_schedule_entry", { entries: [{ id: theirs, name: "x" }] }],
       ["decide_schedule_entry", { decisions: [{ id: theirs, decision: "dismiss" }] }],
       ["delete_schedule_entry", { ids: [theirs] }],
-      ["save_schedule_entry", { entries: [{ ...WATER, account_id: "a2" }] }],
     ] as const)
       expect(await f.call(name, args, SOME)).toMatchObject(notAllowed);
+    const elsewhere = { entries: [{ ...WATER, account_id: "a2" }] };
+    expect(await f.call("save_schedule_entry", elsewhere, SOME)).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
   });
 
   it("dismisses a new name, leaves it out of the list and undoes", async () => {
