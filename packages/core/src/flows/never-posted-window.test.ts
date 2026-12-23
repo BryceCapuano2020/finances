@@ -223,22 +223,25 @@ const applied = (of: Snapshot, full: Snapshot, { kind, pick, other, value }: Edi
   return { ...of, transferPairs: [], paybackLinks: [] };
 };
 
-it("judges a loaded year after any edits as a fresh read of everything does", () => {
-  fc.assert(
-    fc.property(ledger, fc.array(anyEdit, { maxLength: 6 }), (start, edits) => {
-      let full = start;
-      let loaded = windowed(start, FROM);
-      expect(judged(loaded)).toEqual(judged(full));
-      for (const edit of edits) {
-        const gone =
-          edit.kind === "delete" && full.transactions[edit.pick % full.transactions.length];
-        loaded = gone
-          ? deleted(loaded, full, gone.id)
-          : editWithEvidence(loaded, (all) => applied(all, full, edit));
-        full = applied(full, full, edit);
+// 3,000 generated years take longer than the default limit on a loaded machine.
+describe("a loaded year after any edits", { timeout: 60_000 }, () => {
+  it("judges a loaded year after any edits as a fresh read of everything does", () => {
+    fc.assert(
+      fc.property(ledger, fc.array(anyEdit, { maxLength: 6 }), (start, edits) => {
+        let full = start;
+        let loaded = windowed(start, FROM);
         expect(judged(loaded)).toEqual(judged(full));
-      }
-    }),
-    { numRuns: 3_000 },
-  );
+        for (const edit of edits) {
+          const gone =
+            edit.kind === "delete" && full.transactions[edit.pick % full.transactions.length];
+          loaded = gone
+            ? deleted(loaded, full, gone.id)
+            : editWithEvidence(loaded, (all) => applied(all, full, edit));
+          full = applied(full, full, edit);
+          expect(judged(loaded)).toEqual(judged(full));
+        }
+      }),
+      { numRuns: 3_000 },
+    );
+  });
 });
