@@ -111,6 +111,16 @@ const redate = async (page: Page, date: string) => {
   await drawer.locator('input[type="date"]').press("Enter");
 };
 
+// The notice can only follow the answer, so wait for that before looking for it: the time the
+// app takes to send the save is not part of what these tests judge.
+const redateRefused = async (page: Page, date: string) => {
+  const refused = page.waitForResponse(
+    (r) => r.request().method() === "PATCH" && r.status() === 500,
+  );
+  await redate(page, date);
+  await refused;
+};
+
 for (const older of [false, true]) {
   test(`a refused date change says so${older ? " with older history" : ""}`, async ({ page }) => {
     const base = demoSnapshot();
@@ -124,7 +134,7 @@ for (const older of [false, true]) {
       "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
       [`PATCH /api/transactions/${row.id}`]: respond(500, { error: "No" }),
     });
-    await redate(page, "2025-06-10");
+    await redateRefused(page, "2025-06-10");
     await expect(page.getByText("Could not save", { exact: false })).toBeVisible();
   });
 }
@@ -146,6 +156,10 @@ test("a date change refused after the panel closed still says so", async ({ page
 
 test("a refused date change does not wait for the read after it", async ({ page }) => {
   let reads = 0;
+  let readGivenUp = false;
+  page.on("requestfailed", (r) => {
+    if (r.url().includes("/api/snapshot")) readGivenUp = true;
+  });
   await openLive(page, "/spending/transactions?tx=t-sam", {
     "GET /api/snapshot": async (r) => {
       reads += 1;
@@ -153,8 +167,12 @@ test("a refused date change does not wait for the read after it", async ({ page 
     },
     "PATCH /api/transactions/t-sam": respond(500, { error: "No" }),
   });
-  await redate(page, "2025-06-10");
-  await expect(page.getByText("Could not save", { exact: false })).toBeVisible({ timeout: 3_000 });
+  await redateRefused(page, "2025-06-10");
+  await expect(page.getByText("Could not save", { exact: false })).toBeVisible();
+  // The second read never answers. The app gives a request up in the end, so a notice that had
+  // waited for the read could only show after that.
+  await expect.poll(() => reads).toBe(2);
+  expect(readGivenUp).toBe(false);
 });
 
 test("a merge refused while another read starts still goes back", async ({ page }) => {
