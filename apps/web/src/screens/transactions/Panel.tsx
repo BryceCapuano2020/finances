@@ -188,7 +188,9 @@ export const Panel = ({
     const patch = draftPatch();
     if (Object.keys(patch).length)
       send(patch).catch((e) =>
-        toast.refuse(goneText(e) ?? "Could not save the changes. Reopen the transaction and retry."),
+        toast.refuse(
+          goneText(e) ?? "Could not save the changes. Reopen the transaction and retry.",
+        ),
       );
   };
   useEffect(() => () => flush.current(), []);

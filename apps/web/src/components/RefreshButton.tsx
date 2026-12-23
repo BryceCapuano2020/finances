@@ -13,7 +13,7 @@ export const RefreshButton = ({ variant = "ghost" }: { variant?: "ghost" | "seco
   const toast = useToast();
   const phase = useSyncExternalStore(bankSync.subscribe, bankSync.phase, bankSync.phase);
   const blocked = demo || phase !== "idle";
-  const steps = { takeIn, failed: (e: unknown) => toast.show(errorMessage(e)) };
+  const steps = { takeIn, failed: (e: unknown) => toast.refuse(errorMessage(e)) };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow once per read that reports a sync
   useEffect(() => {
