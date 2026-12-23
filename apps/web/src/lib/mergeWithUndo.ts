@@ -13,7 +13,7 @@ type Named = { id: string; name: string };
  * Returns the toast id.
  */
 export const mergeWithUndo = (
-  { snapshot, demo, editSnapshot, refresh }: Data,
+  { snapshot, demo, editSnapshot }: Data,
   toast: ToastApi,
   from: Named,
   into: Named,
@@ -21,28 +21,28 @@ export const mergeWithUndo = (
 ): number => {
   const before = snapshot;
   recordMerge(from.id, into.id);
-  editSnapshot(
-    (s) => mergeCategoryInto(s, from.id, into.id),
-    () => Promise.resolve(),
-    false,
-  );
+  let settle: (sent: unknown) => void = () => {};
+  const sent = new Promise<unknown>((resolve) => {
+    settle = resolve;
+  });
   const pending = delayedCommit(() => {
     if (demo) return;
-    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).catch(async (e) => {
-      toast.show(errorMessage(e));
-      await refresh().catch(() => {});
-    });
+    settle(postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }));
   });
+  editSnapshot(
+    (s) => mergeCategoryInto(s, from.id, into.id),
+    () => sent,
+  ).catch((e) => toast.show(errorMessage(e)));
   return toast.show(label, {
     label: "Undo",
     onExpire: pending.settle,
     run: () => {
       pending.cancel();
+      settle(null);
       forgetMerge(from.id);
       editSnapshot(
         (s) => unmergeCategory(s, before, from.id, into.id),
         () => Promise.resolve(),
-        false,
       );
     },
   });

@@ -64,8 +64,6 @@ export interface Loaded {
   nowMs: number;
 }
 
-type Stale = false | ((before: Snapshot) => boolean);
-
 interface Loading {
   refreshing: boolean;
 }
@@ -85,14 +83,11 @@ export interface Data extends Loaded, Loading {
   setHidden(id: string, hide: boolean): void;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
-  /**
-   * `stale` says the edit needs rows the loaded snapshot lacks, so it is read again once saved.
-   * `false` marks a change shown ahead of a write made elsewhere, which must not be read over.
-   */
+  /** `stale` says the edit needs rows the loaded snapshot lacks, so it is read again once saved. */
   editSnapshot(
     change: (s: Snapshot) => Snapshot,
     send: () => Promise<unknown>,
-    stale?: Stale,
+    stale?: (before: Snapshot) => boolean,
   ): Promise<void>;
   refresh(): Promise<void>;
   setBackfill(on: boolean): Promise<void>;
@@ -397,18 +392,17 @@ export const DataProvider = ({
   );
 
   const edit = useCallback(
-    async (change: (d: Loaded) => Loaded, send: () => Promise<unknown>, stale?: Stale) => {
+    async (
+      change: (d: Loaded) => Loaded,
+      send: () => Promise<unknown>,
+      stale?: (before: Snapshot) => boolean,
+    ) => {
       const before = current.current;
-      const wanted =
-        !!before && (editNeedsReread(before.snapshot) || (!!stale && stale(before.snapshot)));
+      const wanted = !!before && (editNeedsReread(before.snapshot) || !!stale?.(before.snapshot));
       update(change);
       const after = current.current;
       const reread =
-        wanted ||
-        (stale !== false &&
-          !!before &&
-          !!after &&
-          editCrossesOlder(before.snapshot, after.snapshot));
+        wanted || (!!before && !!after && editCrossesOlder(before.snapshot, after.snapshot));
       if (demo) return;
       tracker.start();
       let failure: { error: unknown } | null = null;
@@ -431,7 +425,11 @@ export const DataProvider = ({
   );
 
   const editSnapshot = useCallback(
-    (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>, stale?: Stale) =>
+    (
+      change: (s: Snapshot) => Snapshot,
+      send: () => Promise<unknown>,
+      stale?: (before: Snapshot) => boolean,
+    ) =>
       edit(
         (d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, change) }),
         () => inBackground(send),

@@ -1,4 +1,4 @@
-import { editMovesOlderTotals, isSplit, movedCopy } from "@finances/core";
+import { isSplit, movedCopy } from "@finances/core";
 import { useContext } from "react";
 import { errorMessage, patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
@@ -51,11 +51,13 @@ const runner = (data: Data, toast: ToastApi) => {
         const t = before.get(id);
         return t ? [{ id, patch: categoryUndo(t) }] : [];
       });
-    const patch = (change: (t: Transaction) => Transaction) =>
+    const patch = (
+      change: (t: Transaction) => Transaction,
+      send: () => Promise<unknown> = () => Promise.resolve(),
+    ) =>
       editSnapshot(
         (s) => ({ ...s, transactions: s.transactions.map((t) => (movable(t) ? change(t) : t)) }),
-        () => Promise.resolve(),
-        false,
+        send,
       );
     const done = (changeIds: string[], skipped: number) => {
       const message = skipped
@@ -71,22 +73,21 @@ const runner = (data: Data, toast: ToastApi) => {
         },
       });
     };
-    patch((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    const saved = patch(
+      (t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }),
+      async () => {
+        const r = await moveInChunks(c.ids, c.categoryId);
+        done(r.changeIds, r.skipped);
+      },
+    );
     announceListEdits(
       moved.map((id) => ({ id, patch: { categoryId: c.categoryId, categoryFromUser: true } })),
     );
     if (demo) return done([], splitIds.size);
-    moveInChunks(c.ids, c.categoryId)
-      .then(async (r) => {
-        done(r.changeIds, r.skipped);
-        const set = { categoryId: c.categoryId };
-        if (moved.some((id) => editMovesOlderTotals(snapshot, id, set))) await refresh();
-      })
-      .catch(async (e) => {
-        toast.show(errorMessage(e));
-        announceListEdits(restore());
-        await refresh();
-      });
+    saved.catch((e) => {
+      toast.show(errorMessage(e));
+      announceListEdits(restore());
+    });
   };
 
   // Toast success only once the server has said yes; otherwise report the error.

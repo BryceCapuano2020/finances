@@ -173,3 +173,100 @@ test("a palette refile of tied rows is read again once it is saved", async ({ pa
   answer();
   await expect.poll(() => order.slice(opened)).toEqual(["saved", "read"]);
 });
+
+const gate = () => {
+  let open = () => {};
+  const passed = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open, passed };
+};
+
+const otherRow = () => {
+  const row = demoSnapshot().transactions.find(
+    (t) => t.merchant !== "Corner Market" && t.amountCents < 0 && !t.pending && !t.splits,
+  );
+  if (!row) throw new Error("demo has no other posted charge");
+  return row;
+};
+
+const redateInPanel = async (page: Page, id: string) => {
+  await page.locator(`.tx-block[data-tx-id="${id}"] .tx-main`).click();
+  const drawer = page.locator(".drawer:not(.leaving)");
+  await drawer.getByRole("button", { name: /^Date / }).click();
+  const sent = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${id}`));
+  await drawer.locator('input[type="date"]').fill("2025-06-10");
+  await drawer.locator('input[type="date"]').press("Enter");
+  await sent;
+};
+
+const heldWrites = [
+  ["merge", "merge restaurants into groceries", "POST /api/categories/restaurants/merge"],
+  ["palette refile", "recategorize corner market to restaurants", "PATCH /api/transactions"],
+] as const;
+
+for (const [name, command, write] of heldWrites) {
+  test(`another edit does not read over an unsaved ${name}`, async ({ page }) => {
+    const snapshot = tiedYear();
+    const row = otherRow();
+    const order: string[] = [];
+    const answer = gate();
+    await openLive(page, "/spending/transactions", {
+      "GET /api/snapshot": (r) => {
+        order.push("read");
+        return r.fulfill({ json: snapshot });
+      },
+      "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
+      [`PATCH /api/transactions/${row.id}`]: (r) => r.fulfill({ json: {} }),
+      [write]: async (r) => {
+        await answer.passed;
+        order.push("saved");
+        await r.fulfill({ json: { changeId: "c1", skipped: [] } });
+      },
+    });
+    await runPalette(page, command);
+    const opened = order.length;
+    await redateInPanel(page, row.id);
+    await page.clock.runFor(12_000);
+    answer.open();
+    await expect.poll(() => order.slice(opened)).toEqual(["saved", "read"]);
+  });
+}
+
+test("a saved refile stays when the read after it fails", async ({ page }) => {
+  const snapshot = tiedYear();
+  let reads = 0;
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads === 1 ? { json: snapshot } : { status: 500, json: {} });
+    },
+    "PATCH /api/transactions": (r) => r.fulfill({ json: { changeId: "c1", skipped: [] } }),
+  });
+  await runPalette(page, "recategorize corner market to restaurants");
+  await expect.poll(() => reads).toBeGreaterThan(1);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible();
+});
+
+test("a save made while a refile is read back is read too", async ({ page }) => {
+  const snapshot = tiedYear();
+  let reads = 0;
+  const answer = gate();
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": async (r) => {
+      reads += 1;
+      if (reads === 2) await answer.passed;
+      await r.fulfill({ json: snapshot });
+    },
+    "PATCH /api/transactions": (r) => r.fulfill({ json: { changeId: "c1", skipped: [] } }),
+    "PATCH /api/categories/restaurants": (r) => r.fulfill({ json: {} }),
+  });
+  await runPalette(page, "recategorize corner market to restaurants");
+  await expect.poll(() => reads).toBe(2);
+  const hidden = page.waitForResponse((r) => r.url().endsWith("/api/categories/restaurants"));
+  await runPalette(page, "hide restaurants");
+  await hidden;
+  answer.open();
+  await expect.poll(() => reads).toBe(3);
+});
