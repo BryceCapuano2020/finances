@@ -13396,6 +13396,9 @@
                 }
               }
             }
+          },
+          "syncing": {
+            "type": "boolean"
           }
         }
       }

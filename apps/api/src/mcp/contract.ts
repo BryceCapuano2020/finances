@@ -113,6 +113,7 @@ interface UndoneRun {
 
 export interface PlaidPort {
   connections(): Promise<Outcome<ConnectionView[]>>;
+  syncing(): Promise<boolean>;
   sync(connectionId: string | null): Promise<Outcome<SyncOutcome>>;
   run(runId: string, dropEdits?: number): Promise<Outcome<RunView>>;
   undoRun(runId: string, dropEdits?: number): Promise<Outcome<UndoneRun>>;

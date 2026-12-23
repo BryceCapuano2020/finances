@@ -72,6 +72,8 @@ export const getOverview = readTool({
         ? checks
         : checks.filter((c) => granted.some((a) => itemFor(a, [c])));
     const lapsed = banksToReconnect(banks);
+    const limited = ctx.connection.accountIds !== "all";
+    const failing = limited && banks.some((c) => c.error);
     const hoursSince = (at: string) =>
       Math.max(0, Math.round((Date.parse(ctx.now) - Date.parse(at)) / MS_PER_HOUR));
     return {
@@ -94,14 +96,17 @@ export const getOverview = readTool({
         }),
       ),
       sync: runs.flatMap((run) => {
-        if (!run) return [];
-        const bankRun = run.source === "plaid";
-        const ran = run.ok ? run.finishedAt : null;
+        const bankRun = run?.source === "plaid";
+        const hidden =
+          limited && !(bankRun ? banks.length : granted.some((a) => a.source === run?.source));
+        if (!run || hidden) return [];
+        const good = limited && bankRun ? !failing : run.ok;
+        const ran = run.ok && !(limited && bankRun) ? run.finishedAt : null;
         const at = (bankRun ? latestCheckAt(banks) : null) ?? ran;
         return [
           {
             source: run.source,
-            ok: run.ok && !(bankRun && lapsed.length > 0),
+            ok: good && !(bankRun && lapsed.length > 0),
             last_ok_at: at,
             age_hours: at === null ? null : hoursSince(at),
             ...(bankRun && lapsed.length > 0 ? { needs_reconnect: lapsed } : {}),

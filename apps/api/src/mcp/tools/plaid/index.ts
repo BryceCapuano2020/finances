@@ -64,19 +64,24 @@ const connectionRow = s.obj({
   matching: s.bool(),
 });
 
-const listConnections = defineTool<Record<string, never>, { rows: ConnectionView[] }>({
+const listConnections = defineTool<
+  Record<string, never>,
+  { rows: ConnectionView[]; syncing?: boolean }
+>({
   name: "list_connections",
   title: "List connections",
   description:
-    "Bank connections: status, history ready, last check, error, accounts waiting for a match, a running match and newest run_id for undo_sync_run. No tokens.",
+    "Bank connections: status, history ready, last check, error, accounts waiting for a match, a running match and newest run_id for undo_sync_run. syncing true while a sync runs. No tokens.",
   input: {},
-  output: s.obj({ rows: s.arr(connectionRow) }).fields,
+  output: s.obj({ rows: s.arr(connectionRow), syncing: s.opt(s.bool()) }).fields,
   annotations: hints(true, true),
   async run(_input, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
     const listed = await plaid.value.connections();
-    return listed.ok ? ok({ rows: listed.value }) : listed;
+    if (!listed.ok) return listed;
+    const syncing = await plaid.value.syncing();
+    return ok({ rows: listed.value, ...(syncing && { syncing }) });
   },
 });
 
