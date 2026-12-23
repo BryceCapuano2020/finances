@@ -14,6 +14,8 @@ import type { CommandOutcome } from "../../db/write/run.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
+import { heldSessionPrefix, matchingSession, sessionAccounts, waitingAccounts } from "./held.ts";
+import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
@@ -36,7 +38,13 @@ export interface ConfirmDeps {
   ledger?: OverridableLedger;
 }
 
-type Command = "sync_accounts" | "link_account" | "adopt_history" | "move_account_refs" | "finish";
+type Command =
+  | "sync_accounts"
+  | "link_account"
+  | "adopt_history"
+  | "move_account_refs"
+  | "rollback"
+  | "finish";
 
 interface Step {
   command: Command;
@@ -179,10 +187,12 @@ const planSteps = async (
   deps: ConfirmDeps,
   item: PlaidItem,
   body: Confirmation,
+  only?: Set<string>,
 ): Promise<{ ok: false; error: string } | { ok: true; steps: Step[] }> => {
-  if (await leftover(deps.db, item.itemId))
+  if (!only && (await leftover(deps.db, item.itemId)))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
+  if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
@@ -275,6 +285,50 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   return { ok: true as const };
 };
 
+const claimHeld = async (db: D1Database, itemId: string, accounts: string[], steps: Step[]) => {
+  const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
+  const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE plaid_held_accounts SET session_id = ?
+         WHERE account_id IN (SELECT value FROM json_each(?)) AND matched_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM plaid_link_steps WHERE item_id = ?)`,
+      )
+      .bind(session, JSON.stringify(accounts), itemId),
+    ...steps.map((step, seq) =>
+      db
+        .prepare(
+          `INSERT INTO plaid_link_steps (item_id, seq, command, input_json, session_id)
+           SELECT ?, ?, ?, ?, ? WHERE ${claimed}`,
+        )
+        .bind(itemId, seq, step.command, JSON.stringify(step.input), session, session),
+    ),
+    db.prepare("UPDATE plaid_items SET link_error = NULL WHERE item_id = ?").bind(itemId),
+  ]);
+};
+
+/** Matches the waiting accounts the body names, at a bank that stays live. */
+export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
+  const waiting = await waitingAccounts(deps.db, item.itemId);
+  const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
+  const join = async () => {
+    const running = await matchingSession(deps.db, item.itemId);
+    if (!running) return null;
+    const claimed = await sessionAccounts(deps.db, running);
+    return [...named].every((id) => claimed.includes(id))
+      ? { ok: true as const }
+      : { ok: false as const, error: "Linking is running" };
+  };
+  const joined = await join();
+  if (joined) return joined;
+  if (!named.size) return { ok: false as const, error: "Nothing is waiting" };
+  const planned = await planSteps(deps, item, body, named);
+  if (!planned.ok) return (await join()) ?? planned;
+  await claimHeld(deps.db, item.itemId, [...named], planned.steps);
+  return (await join()) ?? { ok: true as const };
+};
+
 export const linkState = async (db: D1Database, itemId: string): Promise<LinkState | null> => {
   const row = await db
     .prepare(
@@ -285,9 +339,14 @@ export const linkState = async (db: D1Database, itemId: string): Promise<LinkSta
     )
     .bind(itemId)
     .first<{ status: string; link_error: string | null; total: number; done: number }>();
-  return row
-    ? { status: row.status, done: row.done, total: row.total, error: row.link_error }
-    : null;
+  if (!row) return null;
+  const matching = row.status !== "preview" && row.total > 0;
+  return {
+    status: matching ? "linking" : row.status,
+    done: row.done,
+    total: row.total,
+    error: row.link_error,
+  };
 };
 
 const nextStep = (db: D1Database, itemId: string) =>
@@ -345,18 +404,24 @@ const refusal = (command: string, outcome: CommandOutcome) =>
 export const advanceLink = async (
   deps: ConfirmDeps,
   item: PlaidItem,
+  session: string,
   until: number,
-  rollback: (message: string) => Promise<void>,
+  rollback: (message: string | null) => Promise<void>,
 ) => {
   const stamp = deps.now.toISOString();
   const ledger = deps.ledger ?? syncLedger(deps.db, () => stamp);
-  const options = itemRun(item, linkSession(item.itemId));
+  const options = itemRun(item, session);
   try {
     await setError(deps.db, item.itemId, null);
     for (let step = await nextStep(deps.db, item.itemId); step; ) {
       const input: unknown = JSON.parse(step.input_json);
+      if (step.command === "rollback") {
+        await rollback((input as { error: string | null }).error);
+        return "failed" as const;
+      }
       if (step.command === "finish") {
-        await finishLink(deps, ledger, item, input as Finish, stamp);
+        if (item.status === "linking") await finishLink(deps, ledger, item, input as Finish, stamp);
+        else await finishHeld(deps, ledger, item, input as Finish, session, stamp);
         emitFor(deps.db, "link.confirm.step", {
           step: "finish",
           rows: step.seq + 1,

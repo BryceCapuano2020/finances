@@ -2,6 +2,8 @@ import type { ChangeRow } from "@finances/core";
 import { byKey, capture } from "../../db/changes/index.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
+import { heldSessionPrefix, matchingSession } from "./held.ts";
+import { undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
 import { advanceLink, type ConfirmDeps, linkSession } from "./link-confirm.ts";
 import { tryLock, unlock } from "./locks.ts";
@@ -25,8 +27,15 @@ export const undoLink = async (
 ) => {
   const runs = syncRuns(db);
   const known = await runs.all(itemId);
+  const matches = await db
+    .prepare(
+      `SELECT session_id AS id FROM change_batches WHERE substr(session_id, 1, length(?1)) = ?1
+       GROUP BY session_id ORDER BY MAX(seq) DESC`,
+    )
+    .bind(heldSessionPrefix(itemId))
+    .all<{ id: string }>();
   const outcome = await d1Ledger(db, () => stamp).undoSession(
-    [...known.map((run) => run.id), linkSession(itemId)],
+    [...known.map((run) => run.id), ...matches.results.map((m) => m.id), linkSession(itemId)],
     {
       allowSync: true,
       alsoWhenStale: true,
@@ -95,8 +104,13 @@ export const driveLink = (
 ) =>
   withLinkLock(deps.db, itemId, deps.now, async () => {
     const item = await deps.items.get(itemId);
-    if (item?.status !== "linking") return item?.status ?? null;
-    return advanceLink(deps, item, until, async (message) => {
-      await undoLink(deps.db, itemId, deps.now.toISOString(), message);
+    if (!item || item.status === "preview") return item?.status ?? null;
+    const first = item.status === "linking";
+    const session = first ? linkSession(itemId) : await matchingSession(deps.db, itemId);
+    if (!session) return item.status;
+    return advanceLink(deps, item, session, until, async (message) => {
+      const stamp = deps.now.toISOString();
+      if (first) await undoLink(deps.db, itemId, stamp, message);
+      else await undoHeld(deps.db, itemId, session, stamp, message);
     });
   });

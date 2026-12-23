@@ -210,8 +210,15 @@ const summary =
     tieOut,
   });
 
-export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem, now: Date) => {
+export const reviewLink = async (
+  api: PlaidApi,
+  db: D1Database,
+  item: PlaidItem,
+  now: Date,
+  only?: Set<string>,
+) => {
   const fetched = await fetchItem(api, item, now);
+  if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
   const linked = await linkedMonarch(
     db,
     fetched.accounts.map((a) => a.id),

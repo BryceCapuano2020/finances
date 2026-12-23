@@ -1,6 +1,7 @@
 import { type AccountType, headlineFigures } from "@finances/core";
-import { d1Ledger } from "../../src/db/ledger.ts";
+import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import { plaidConfig } from "../../src/sources/plaid/client.ts";
+import { type Confirmation, startHeldLink } from "../../src/sources/plaid/link-confirm.ts";
 import type { PlaidAccount, PlaidTransaction } from "../../src/sources/plaid/map.ts";
 import { plaidRoutes } from "../../src/sources/plaid/routes.ts";
 import { runPlaidSync } from "../../src/sources/plaid/source.ts";
@@ -41,6 +42,8 @@ export const arrival = (key: string, over: Partial<Arrival> = {}): Arrival => ({
   ...over,
 });
 
+const owed = (a: Arrival) => a.type === "credit" || a.type === "loan";
+
 const dayOf = (day: number) => `2030-11-${String(day).padStart(2, "0")}`;
 
 const bankAccount = (a: Arrival): PlaidAccount =>
@@ -65,7 +68,7 @@ export const bankRows = (a: Arrival): PlaidTransaction[] =>
 
 const EXISTING = arrival("chk", { mask: "1111", balanceCents: 100_000, charges: [] });
 
-export const heldWorld = async (arrivals: Arrival[]) => {
+export const heldWorld = async (arrivals: Arrival[], later: PlaidTransaction[] = []) => {
   const db = testD1();
   const ledger = d1Ledger(db, () => NOW.toISOString());
   const items = await seedItem(db);
@@ -86,7 +89,7 @@ export const heldWorld = async (arrivals: Arrival[]) => {
         name: `Old ${a.key} (...${a.mask})`,
         institution: "Test Bank",
         type: a.type,
-        balanceCents: a.balanceCents,
+        balanceCents: owed(a) ? -a.balanceCents : a.balanceCents,
       }),
     ),
   ]);
@@ -123,7 +126,7 @@ export const heldWorld = async (arrivals: Arrival[]) => {
   const fake = fakePlaid({
     "/accounts/get": () => ({ accounts: listed.map(bankAccount) }),
     "/transactions/sync": (body: Record<string, unknown>) =>
-      page(body.cursor === "c1" ? [] : listed.flatMap(bankRows)),
+      page(body.cursor === "c1" ? later : [...listed.flatMap(bankRows), ...later]),
     "/investments/holdings/get": {
       holdings: invested.map((a) => ({
         account_id: a.key,
@@ -204,5 +207,34 @@ export const heldWorld = async (arrivals: Arrival[]) => {
       .filter((v) => v === `plaid:${key}` || v.startsWith(`plaid:${key}-`));
   const held = () => column("SELECT account_id AS v FROM plaid_held_accounts");
 
-  return { db, ledger, items, env, deps, sync, send, figures, column, everywhere, held };
+  const linkDeps = (over?: OverridableLedger) => ({
+    api: config.api,
+    db,
+    items,
+    now: NOW,
+    timeZone: undefined,
+    ...(over && { ledger: over }),
+  });
+  const claim = async (body: Confirmation) => {
+    const item = await items.get("item-1");
+    if (!item) throw new Error("no item");
+    const claimed = await startHeldLink(linkDeps(), item, body);
+    if (!claimed.ok) throw new Error(claimed.error);
+  };
+
+  return {
+    db,
+    ledger,
+    items,
+    env,
+    deps,
+    sync,
+    send,
+    figures,
+    column,
+    everywhere,
+    held,
+    linkDeps,
+    claim,
+  };
 };

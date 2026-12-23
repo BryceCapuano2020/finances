@@ -1,5 +1,6 @@
 import type { ChangeRow } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
+import { undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
 import { undoLink, withLinkLock } from "./link-drive.ts";
 import { tryLock, unlock } from "./locks.ts";
@@ -10,9 +11,19 @@ const LINK_PREFIX = "link:";
 export type UndoResult =
   | { kind: "done"; skipped: ChangeRow[]; batchId: string | null }
   | { kind: "nothing_restored"; skipped: ChangeRow[] }
-  | { kind: "unknown_item" | "unknown_run" | "undone" | "not_newest" | "sync_running" | "linking" };
+  | {
+      kind:
+        | "unknown_item"
+        | "unknown_run"
+        | "undone"
+        | "not_newest"
+        | "sync_running"
+        | "linking"
+        | "added_by_hand";
+    };
 
-const undoLinkSession = async (db: D1Database, itemId: string, now: Date) => {
+const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<UndoResult> => {
+  const [, itemId = "", held] = id.split(":");
   const found = await db
     .prepare("SELECT 1 FROM plaid_items WHERE item_id = ?")
     .bind(itemId)
@@ -20,12 +31,12 @@ const undoLinkSession = async (db: D1Database, itemId: string, now: Date) => {
   if (!found) return { kind: "unknown_item" } as const;
   if (!(await tryLock(db, now))) return { kind: "sync_running" } as const;
   try {
-    const skipped = await withLinkLock(db, itemId, now, () =>
-      undoLink(db, itemId, now.toISOString()),
+    const skipped = await withLinkLock(db, itemId, now, async () =>
+      held ? undoHeld(db, itemId, id, now.toISOString()) : undoLink(db, itemId, now.toISOString()),
     );
-    return skipped
-      ? ({ kind: "done", skipped, batchId: null } as const)
-      : ({ kind: "linking" } as const);
+    if (skipped === "unknown") return { kind: "unknown_run" };
+    if (skipped === "added_by_hand" || skipped === "linking") return { kind: skipped };
+    return skipped ? { kind: "done", skipped, batchId: null } : { kind: "linking" };
   } finally {
     await unlock(db);
   }
@@ -38,7 +49,7 @@ export const undoRun = async (
   id: string,
   now: Date,
 ): Promise<UndoResult> => {
-  if (id.startsWith(LINK_PREFIX)) return undoLinkSession(db, id.slice(LINK_PREFIX.length), now);
+  if (id.startsWith(LINK_PREFIX)) return undoLinkSession(db, id, now);
   const runs = syncRuns(db);
   const run = await runs.get(id);
   if (!run) return { kind: "unknown_run" };

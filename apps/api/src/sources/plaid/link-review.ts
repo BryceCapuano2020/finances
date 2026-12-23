@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import type { Env } from "../../env.ts";
 import type { PlaidConfig, PlaidDeps } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
-import { plaidItems } from "./items.ts";
+import { matchingSession } from "./held.ts";
+import { heldActions, linkDeps } from "./held-actions.ts";
+import { type PlaidItem, plaidItems } from "./items.ts";
 import { type Confirmation, linkSession, linkState, startLink } from "./link-confirm.ts";
 import { driveLink } from "./link-drive.ts";
 import { reviewLink } from "./link-preview.ts";
@@ -22,18 +24,10 @@ const isConfirmation = (body: unknown): body is Confirmation => {
   );
 };
 
-const confirmDeps = (env: Env, deps: PlaidDeps, { api, vault }: PlaidConfig) => ({
-  api,
-  db: env.DB,
-  items: plaidItems(env.DB, vault),
-  now: clock(deps),
-  timeZone: env.APP_TIME_ZONE,
-});
-
 const runLink = async (env: Env, deps: PlaidDeps, config: PlaidConfig, itemId: string) => {
-  const linkDeps = confirmDeps(env, deps, config);
-  if ((await driveLink(linkDeps, itemId)) !== "live") return;
-  await linkDeps.items.requestSync(itemId, linkDeps.now.toISOString());
+  const at = linkDeps(env, deps, config);
+  if ((await driveLink(at, itemId)) !== "live") return;
+  await at.items.requestSync(itemId, at.now.toISOString());
   await runPlaidSync(env, deps);
 };
 
@@ -48,14 +42,29 @@ export const skipReview = async (
   itemId: string,
 ) => {
   const item = await plaidItems(env.DB, config.vault).get(itemId);
-  if (item && (await startIfNothingToMatch(confirmDeps(env, deps, config), item)))
+  if (item && (await startIfNothingToMatch(linkDeps(env, deps, config), item)))
     await runLink(env, deps, config, itemId);
 };
 
+const latestSession = async (db: D1Database, itemId: string) =>
+  (await matchingSession(db, itemId)) ??
+  (
+    await db
+      .prepare(
+        `SELECT session_id AS id FROM plaid_held_accounts
+         WHERE item_id = ? AND matched_at IS NOT NULL ORDER BY matched_at DESC LIMIT 1`,
+      )
+      .bind(itemId)
+      .first<{ id: string }>()
+  )?.id ??
+  linkSession(itemId);
+
 const stateOf = async (c: Ctx, itemId: string) => ({
   ...(await linkState(c.env.DB, itemId)),
-  linkSession: linkSession(itemId),
+  linkSession: await latestSession(c.env.DB, itemId),
 });
+
+const atLiveBank = (item: PlaidItem) => item.status === "live" || item.status === "paused";
 
 export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
@@ -64,7 +73,9 @@ export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
       handle(deps, async (c, { api, vault }) => {
         const item = await plaidItems(c.env.DB, vault).get(c.req.param("id") ?? "");
         if (!item) return c.json({ error: "Unknown item" }, 404);
-        return c.json(await reviewLink(api, c.env.DB, item, clock(deps)));
+        if (!atLiveBank(item)) return c.json(await reviewLink(api, c.env.DB, item, clock(deps)));
+        const held = await heldActions(c.env, deps).preview(item.itemId);
+        return held.ok ? c.json(held.preview) : c.json({ error: held.error }, held.status);
       }),
     )
     .get(
@@ -80,14 +91,14 @@ export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/items/:id/confirm",
       handle(deps, async (c, config) => {
-        const linkDeps = confirmDeps(c.env, deps, config);
-        const item = await linkDeps.items.get(c.req.param("id") ?? "");
+        const at = linkDeps(c.env, deps, config);
+        const item = await at.items.get(c.req.param("id") ?? "");
         if (!item) return c.json({ error: "Unknown item" }, 404);
-        if (item.status !== "preview" && item.status !== "linking")
-          return c.json({ error: "Item is already linked" }, 409);
         const body: unknown = await c.req.json().catch(() => null);
         if (!isConfirmation(body)) return c.json({ error: "matches is required" }, 400);
-        const started = await startLink(linkDeps, item, body);
+        const started = atLiveBank(item)
+          ? await heldActions(c.env, deps).confirm(item.itemId, body)
+          : await startLink(at, item, body);
         if (!started.ok) return c.json({ error: started.error }, 409);
         kickLink(c, deps, config, item.itemId);
         return c.json(await stateOf(c, item.itemId), 202);
