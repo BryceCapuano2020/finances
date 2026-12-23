@@ -21,7 +21,13 @@ export class NetworkError extends TypeError {
 
 export const REQUEST_TIMEOUT_MS = 20_000;
 
-const send = async (method: string, path: string, body?: unknown, caller?: AbortSignal) => {
+const send = async (
+  method: string,
+  path: string,
+  body?: unknown,
+  caller?: AbortSignal,
+  headOnly = false,
+) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const stop = () => controller.abort();
@@ -37,10 +43,13 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
       // WebKit drops a request from a page that is unloading unless it is kept alive. Only then,
       // because the browser refuses a large body on a kept-alive request.
       keepalive: isFlushing(),
+      ...(headOnly ? { redirect: "manual" as const } : {}),
     };
     const early = takeEarly(method, path, controller.signal);
     const res = await (early ? early.catch(() => fetch(path, init)) : fetch(path, init));
-    const text = await res.text();
+    const unread = headOnly && res.ok && !isSignIn(res);
+    const text = unread ? "" : await res.text();
+    if (unread) controller.abort();
     finishRequest(res);
     return { res, text };
   } catch (e) {
@@ -60,18 +69,13 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
 
 const expired = () => new ApiError(401, "Access expired");
 
-let writes = 0;
-export const writesSent = (): number => writes;
+const isSignIn = (res: Response) =>
+  res.type === "opaqueredirect" ||
+  res.status === 403 ||
+  Boolean(res.headers.get("content-type")?.includes("text/html"));
 
-const request = async <T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  caller?: AbortSignal,
-): Promise<T> => {
-  if (method !== "GET") writes += 1;
-  const { res, text } = await send(method, path, body, caller);
-  if (res.status === 403 || res.headers.get("content-type")?.includes("text/html")) {
+const refuse = (method: string, path: string, res: Response, text: string) => {
+  if (isSignIn(res)) {
     reportError("access_expired", { surface: "fetch", status: res.status });
     throw expired();
   }
@@ -86,7 +90,26 @@ const request = async <T>(
     })();
     throw new ApiError(res.status, body.error ?? `${method} ${path} ${res.status}`, body.message);
   }
+};
+
+let writes = 0;
+export const writesSent = (): number => writes;
+
+const request = async <T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  caller?: AbortSignal,
+): Promise<T> => {
+  if (method !== "GET") writes += 1;
+  const { res, text } = await send(method, path, body, caller);
+  refuse(method, path, res, text);
   return (text ? JSON.parse(text) : undefined) as T;
+};
+
+export const checkDownload = async (path: string): Promise<void> => {
+  const { res, text } = await send("GET", path, undefined, undefined, true);
+  refuse("GET", path, res, text);
 };
 
 export const getJson = <T>(path: string, caller?: AbortSignal): Promise<T> =>
