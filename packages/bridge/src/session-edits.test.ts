@@ -241,3 +241,18 @@ describe("when a save fails", () => {
     ]);
   });
 });
+
+test("split lines shown in whole dollars add up to the shown amount", () => {
+  const splits = [
+    { categoryId: "c1", amountCents: -138 },
+    { categoryId: "c2", amountCents: -137 },
+  ];
+  open(
+    household({
+      categories,
+      transactions: [row("t1", { amountCents: -275, splits, categoryId: null })],
+    }),
+  );
+  const shown = view("transaction", { id: "t1" }).splits;
+  expect(shown.map((l: { amount: string }) => l.amount)).toEqual(["$2", "$1"]);
+});

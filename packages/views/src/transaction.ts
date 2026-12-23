@@ -1,5 +1,8 @@
 import {
   accountDisplayName,
+  accountLead,
+  accountRowName,
+  apportionShown,
   categoryRuleId,
   cleanMerchant,
   deletionEffects,
@@ -78,12 +81,18 @@ const netOf = ({ snapshot, money }: Prepared, tx: Transaction) => {
     : null;
 };
 
-const splitsOf = ({ snapshot, money }: Prepared, tx: Transaction) =>
-  (tx.splits ?? []).map((line) => ({
+const splitsOf = ({ snapshot, money }: Prepared, tx: Transaction) => {
+  const lines = tx.splits ?? [];
+  const shown = apportionShown(
+    lines.map((l) => l.amountCents),
+    money.whole,
+  );
+  return lines.map((line, i) => ({
     category: categoryOf(snapshot, line.categoryId)?.name ?? "Uncategorized",
     categoryId: line.categoryId,
-    amount: signedBy(line.amountCents, money.formatCents),
+    amount: signedBy(shown[i] ?? line.amountCents, money.formatCents),
   }));
+};
 
 const ruleOf = ({ snapshot }: Prepared, tx: Transaction) => {
   const id = tx.splits?.length ? undefined : categoryRuleId(snapshot.rules, tx);
@@ -104,7 +113,8 @@ export const transaction: View = (context, params: Params = {}) => {
   if (!tx) return { id, missing: "Transaction not found" };
   const category = categoryOf(snapshot, tx.categoryId);
   const amount = txAmount(money, tx, category, transferIds(snapshot.transferPairs).has(tx.id));
-  const account = view.accounts.find((a) => a.id === tx.accountId);
+  const lead = accountLead(view.accounts, tx.accountId);
+  const account = view.accounts.find((a) => a.id === lead);
   const unposted = isNeverPosted(snapshot, tx);
   const stream = entryFor(snapshot.schedule ?? [], tx);
   const name = titles(view.accounts)(tx);
@@ -119,7 +129,7 @@ export const transaction: View = (context, params: Params = {}) => {
     amount: { text: amount.text, tone: toneName(amount.tone) },
     badge: unposted ? "Never posted" : tx.pending ? "Pending" : null,
     source: [
-      ...(account ? [{ label: "Account", value: accountDisplayName(account) }] : []),
+      ...(account ? [{ label: "Account", value: accountRowName(account) }] : []),
       ...(tx.rawDescription ? [{ label: "Bank text", value: tx.rawDescription }] : []),
     ],
     merchant: tx.merchant,
