@@ -97,15 +97,15 @@ export const merchantPageOf = (ctx: ToolContext, snapshot: Snapshot, asked: stri
   return {
     merchant: id,
     category_id: merchantTopCategoryId(rows, id),
-    spent_cents: merchantSpentCents(rows, id, ctx.today),
-    average_cents: merchantAverageCents(rows, id, ctx.today),
-    weekday_average_cents: merchantWeekdayAverageCents(rows, id, ctx.today),
+    spent_cents: merchantSpentCents(snapshot, id, ctx.today),
+    average_cents: merchantAverageCents(snapshot, id, ctx.today),
+    weekday_average_cents: merchantWeekdayAverageCents(snapshot, id, ctx.today),
     usual_to_date_cents: usual.complete ? usual.usualToDateCents : null,
     gap_cents: usual.complete ? usual.gapCents : null,
-    months: merchantMonthly(rows, id, ctx.today).map((m) => ({
+    months: merchantMonthly(snapshot, id, ctx.today).map((m) => ({
       month: m.month,
       spent_cents: m.cents,
     })),
-    weekdays_from_monday_cents: merchantWeekday(rows, id, ctx.today).map((d) => d.cents),
+    weekdays_from_monday_cents: merchantWeekday(snapshot, id, ctx.today).map((d) => d.cents),
   };
 };

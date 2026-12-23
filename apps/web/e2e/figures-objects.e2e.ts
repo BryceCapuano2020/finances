@@ -45,8 +45,8 @@ test.describe("merchant page", () => {
       page,
     }) => {
       await openDemo(page, `/spending/merchant/${encodeURIComponent(name)}`);
-      const bars = merchantMonthly(snapshot.transactions, name, DEMO_TODAY).map((m) => m.cents);
-      const avg = merchantAverageCents(snapshot.transactions, name, DEMO_TODAY);
+      const bars = merchantMonthly(snapshot, name, DEMO_TODAY).map((m) => m.cents);
+      const avg = merchantAverageCents(snapshot, name, DEMO_TODAY);
       const projected = merchantVersusUsual(snapshot, name, DEMO_TODAY).usualMonthCents;
       const figures = monthBarFigures({ cents: bars, avgCents: avg, projectedCents: projected });
       const fills = await heights(page, ".year-fill");
@@ -65,8 +65,8 @@ test.describe("merchant page", () => {
   test("weekly rhythm uses the core weekday bars and average", async ({ page }) => {
     await openDemo(page, PAGE);
     await page.getByRole("button", { name: "Weekly rhythm" }).click();
-    const days = merchantWeekday(snapshot.transactions, MERCHANT, DEMO_TODAY).map((d) => d.cents);
-    const avg = merchantWeekdayAverageCents(snapshot.transactions, MERCHANT, DEMO_TODAY);
+    const days = merchantWeekday(snapshot, MERCHANT, DEMO_TODAY).map((d) => d.cents);
+    const avg = merchantWeekdayAverageCents(snapshot, MERCHANT, DEMO_TODAY);
     const figures = monthBarFigures({ cents: days, avgCents: avg });
     const fills = await heights(page, ".year-fill");
     days.forEach((_, i) => {
@@ -83,7 +83,7 @@ test("the object figure shows the core value at once with reduced motion", async
   const context = await browser.newContext({ reducedMotion: "reduce", timezoneId: "UTC" });
   const page = await context.newPage();
   await openDemo(page, PAGE);
-  const spent = merchantMonthly(snapshot.transactions, MERCHANT, DEMO_TODAY).at(-1)?.cents ?? 0;
+  const spent = merchantMonthly(snapshot, MERCHANT, DEMO_TODAY).at(-1)?.cents ?? 0;
   await expect(page.locator(".obj-figure .value")).toHaveText(formatDollars(spent));
   await context.close();
 });
@@ -148,7 +148,7 @@ test("the merchant tip Avg month is the merchant page average", async ({ page })
     .locator(".merchant-stack")
     .first()
     .hover();
-  const avg = merchantAverageCents(snapshot.transactions, MERCHANT, DEMO_TODAY);
+  const avg = merchantAverageCents(snapshot, MERCHANT, DEMO_TODAY);
   await expect(page.getByRole("tooltip").locator(".trend-avg .num")).toHaveText(formatDollars(avg));
 });
 

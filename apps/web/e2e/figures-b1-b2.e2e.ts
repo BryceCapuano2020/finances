@@ -26,5 +26,5 @@ test("the merchant tip Avg month equals the merchant page average", async ({ pag
   const block = page.locator('.tx-block[data-merchant="Corner Market"]').first();
   await block.locator(".merchant-stack").first().hover();
   const tip = page.getByRole("tooltip");
-  await expect(tip.locator(".trend-avg .num")).toHaveText("$442");
+  await expect(tip.locator(".trend-avg .num")).toHaveText("$438");
 });

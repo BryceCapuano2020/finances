@@ -80,7 +80,7 @@ const agree = async (made: Awaited<ReturnType<typeof setup>>, month: string) => 
   );
   expect(out.merchant_page).toMatchObject({
     category_id: merchantTopCategoryId(rows, "Zed"),
-    spent_cents: merchantSpentCents(rows, "Zed", TODAY),
+    spent_cents: merchantSpentCents(snapshot, "Zed", TODAY),
     usual_to_date_cents: usual.complete ? usual.usualToDateCents : null,
     gap_cents: usual.complete ? usual.gapCents : null,
   });
@@ -167,16 +167,18 @@ describe("the merchant page", () => {
     expect(page).toEqual({
       merchant: "Corner Shop",
       category_id: merchantTopCategoryId(rows, "Corner Shop"),
-      spent_cents: merchantSpentCents(rows, "Corner Shop", TODAY),
-      average_cents: merchantAverageCents(rows, "Corner Shop", TODAY),
-      weekday_average_cents: merchantWeekdayAverageCents(rows, "Corner Shop", TODAY),
+      spent_cents: merchantSpentCents(snapshot, "Corner Shop", TODAY),
+      average_cents: merchantAverageCents(snapshot, "Corner Shop", TODAY),
+      weekday_average_cents: merchantWeekdayAverageCents(snapshot, "Corner Shop", TODAY),
       usual_to_date_cents: usual.complete ? usual.usualToDateCents : null,
       gap_cents: usual.complete ? usual.gapCents : null,
-      months: merchantMonthly(rows, "Corner Shop", TODAY).map((m) => ({
+      months: merchantMonthly(snapshot, "Corner Shop", TODAY).map((m) => ({
         month: m.month,
         spent_cents: m.cents,
       })),
-      weekdays_from_monday_cents: merchantWeekday(rows, "Corner Shop", TODAY).map((d) => d.cents),
+      weekdays_from_monday_cents: merchantWeekday(snapshot, "Corner Shop", TODAY).map(
+        (d) => d.cents,
+      ),
     });
   });
 
