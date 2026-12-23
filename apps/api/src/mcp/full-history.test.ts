@@ -1,5 +1,6 @@
 import {
   cashFlowViews,
+  categoriesWithHistory,
   categoryAverages,
   categoryPace,
   comparePeriod,
@@ -7,7 +8,6 @@ import {
   periodOf,
   planView,
   planViews,
-  categoriesWithHistory,
   reviewQueueIn,
   type Snapshot,
   unpairedPaybacks,
