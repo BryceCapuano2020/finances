@@ -1,5 +1,5 @@
 import { isTransfer } from "../categorize/category-kind.ts";
-import type { Snapshot, Transaction } from "../domain.ts";
+import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { expandSplits } from "../splits/index.ts";
 import { perSnapshot } from "./memo.ts";
 import { neverPostedIds } from "./never-posted.ts";
@@ -28,11 +28,11 @@ const linesOf = (rows: Transaction[]): Map<string, Transaction[]> => {
   return lines;
 };
 
-const foldPaybacks = (snapshot: Snapshot, rows: Transaction[]): Transaction[] => {
+const foldPaybacks = (links: PaybackLink[], rows: Transaction[]): Transaction[] => {
   const lines = linesOf(rows);
   const amounts = new Map(rows.map((t) => [t.id, t.amountCents]));
   const left = new Map<string, number>();
-  for (const link of (snapshot.paybackLinks ?? []).filter((l) => l.confirmed)) {
+  for (const link of links) {
     const charge = lines.get(link.chargeId);
     const payback = lines.get(link.paybackId);
     if (!charge || !payback || link.chargeId === link.paybackId) continue;
@@ -54,15 +54,17 @@ const foldPaybacks = (snapshot: Snapshot, rows: Transaction[]): Transaction[] =>
     });
 };
 
-export const netRows = (snapshot: Snapshot, rows: Transaction[]): Transaction[] => {
+export const netRows = (
+  snapshot: Snapshot,
+  rows: Transaction[],
+  links: PaybackLink[],
+): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
   const transfer = (t: Transaction) => isTransfer(categories.get(t.categoryId ?? ""));
   // A linked payback reaches the fold whatever it is filed under, and any part left out of it
   // leaves afterwards with the other transfers.
-  const paybacks = new Set(
-    (snapshot.paybackLinks ?? []).filter((l) => l.confirmed).map((l) => l.paybackId),
-  );
+  const paybacks = new Set(links.map((l) => l.paybackId));
   const nets = (t: Transaction) => paybacks.has(t.splitOf ?? t.id) || !transfer(t);
   const unposted = neverPostedIds(snapshot);
   const kept = rows.filter(
@@ -72,9 +74,13 @@ export const netRows = (snapshot: Snapshot, rows: Transaction[]): Transaction[] 
       t.countAsSpending !== false &&
       (t.splits?.length || nets(t)),
   );
-  return foldPaybacks(snapshot, expandSplits(kept).filter(nets)).filter((t) => !transfer(t));
+  return foldPaybacks(links, expandSplits(kept).filter(nets)).filter((t) => !transfer(t));
 };
 
 export const netTransactions = perSnapshot((snapshot: Snapshot) =>
-  netRows(snapshot, snapshot.transactions),
+  netRows(
+    snapshot,
+    snapshot.transactions,
+    (snapshot.paybackLinks ?? []).filter((l) => l.confirmed),
+  ),
 );

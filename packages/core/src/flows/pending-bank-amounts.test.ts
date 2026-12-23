@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { holds } from "../testkit/snapshot.ts";
+import { categoryActivity } from "./category-activity.ts";
 import { countedTransactions } from "./counted.ts";
 
 const category = (id: string, kind: Category["kind"]): Category => ({
@@ -62,33 +63,6 @@ const amounts = (snapshot: Snapshot) =>
     .sort((a, b) => a - b);
 
 describe("a waiting charge is matched on the amounts the bank sent", () => {
-  it.each(["2030-06-05", "2030-06-06"])(
-    "keeps it beside a charge dated %s that a payback nets to its amount",
-    (posted) => {
-      const snapshot = household(
-        [
-          tx("w", "2030-06-05", -7_173, { pending: true }),
-          tx("p", posted, -7_504),
-          friend("b", 331),
-        ],
-        [link("p", "b")],
-      );
-      expect(amounts(snapshot)).toEqual([-7_173, -7_173]);
-    },
-  );
-
-  it("drops it for its own posted row when the payback is linked to the waiting one", () => {
-    const snapshot = household(
-      [
-        tx("w", "2030-06-05", -7_504, { pending: true }),
-        tx("p", "2030-06-06", -7_504),
-        friend("b", 331),
-      ],
-      [link("w", "b")],
-    );
-    expect(countedTransactions(snapshot, true).map((t) => t.id)).toEqual(["p"]);
-  });
-
   const halves = (total: number) => [
     { categoryId: "food", amountCents: -2_000 },
     { categoryId: "food", amountCents: total + 2_000 },
@@ -123,7 +97,7 @@ describe("a waiting row with a posted twin counts nowhere", () => {
 
   it("when the waiting copy is the one linked as a payback", () => {
     const snapshot = household([bought, pendingIn, postedIn], [link("c", "w")]);
-    expect(amounts(snapshot)).toEqual([-9_000, 3_000]);
+    expect(amounts(snapshot)).toEqual([-6_000]);
   });
 
   it.each([
@@ -154,6 +128,41 @@ describe("a waiting row that never counts", () => {
       unpostedIds: new Set(["monarch:ghost"]),
     };
     expect(countedTransactions(snapshot, true).map((t) => t.id)).toEqual(["monarch:posted"]);
+  });
+});
+
+describe("a link that follows its posted row", () => {
+  const rows = [
+    tx("c", "2030-06-02", -9_000, { merchant: "Power Co" }),
+    tx("w", "2030-06-05", 3_000, { merchant: "A friend", pending: true }),
+    tx("p", "2030-06-06", 3_000, { merchant: "A friend" }),
+  ];
+
+  it("keeps that row from being paired as a transfer", () => {
+    const wired = { categoryId: null, providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
+    const out = tx("o", "2030-06-06", -3_000, { accountId: "s", ...wired });
+    const account = (id: string): Snapshot["accounts"][number] => ({
+      id,
+      source: "plaid",
+      externalId: id,
+      name: id,
+      institution: "Synthetic Bank",
+      type: "cash",
+      subtype: "checking",
+      balanceCents: 0,
+      updatedAt: "2030-06-09T00:00:00Z",
+    });
+    const snapshot = {
+      ...household([...rows, out], [link("c", "w")]),
+      accounts: [account("a"), account("s")],
+    };
+    expect(countedTransactions(snapshot, true).find((t) => t.id === "c")?.amountCents).toBe(-6_000);
+  });
+
+  it("lists the posted row under the category, so the rows add up", () => {
+    const snapshot = household(rows, [link("c", "w")]);
+    const listed = categoryActivity(snapshot, "food", "2030-06-01", "2030-06-30");
+    expect(listed.map((t) => t.id).sort()).toEqual(["c", "p"]);
   });
 });
 

@@ -1,10 +1,8 @@
-import { isExcluded } from "../budget/spend.ts";
 import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
 import { netRows } from "./net.ts";
-import { neverPostedIds } from "./never-posted.ts";
-import { withoutPostedPending } from "./pending.ts";
+import { currentLinks, replacedRows } from "./replaced.ts";
 
 const PERSON_TRANSFER = /^TRANSFER_(IN|OUT)_/;
 const OWN_MONEY = /_ACCOUNT_TRANSFER$|_WITHDRAWAL$/;
@@ -16,12 +14,9 @@ const isPersonTransfer = (t: Transaction): boolean =>
 // transfer one, it cannot be told apart from moving money around.
 const countable = (snapshot: Snapshot): Transaction[] => {
   const filed = new Set(snapshot.categories.filter((c) => !isTransfer(c)).map((c) => c.id));
-  const unposted = neverPostedIds(snapshot);
-  const rows = snapshot.transactions.filter(
-    (t) => !t.pending || !(isExcluded(t) || unposted.has(t.id)),
-  );
-  const current = withoutPostedPending(rows, new Set(snapshot.older?.unmatched));
-  const counted = netRows(snapshot, current).filter(
+  const replaced = replacedRows(snapshot);
+  const rows = snapshot.transactions.filter((t) => !replaced.has(t));
+  const counted = netRows(snapshot, rows, currentLinks(snapshot)).filter(
     (t) => !isPersonTransfer(t) || filed.has(t.categoryId ?? ""),
   );
   const corrections = snapshot.older?.corrections;
