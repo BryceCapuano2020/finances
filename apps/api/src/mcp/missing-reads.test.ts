@@ -55,12 +55,11 @@ describe("get_overview insights", () => {
 });
 
 describe("get_overview insights for a limited connection", () => {
-  it("leaves out figures, which total every account", async () => {
+  it("leaves them out, since their titles and figures total every account", async () => {
     const { f } = await setup();
     const { ctx } = testContext({ db: f.db, now: NOW, accountIds: ["a2"] });
     const out = (await call(getOverview, {}, ctx)).data as any;
-    expect(out.insights.length).toBeGreaterThan(0);
-    for (const i of out.insights) expect(i).not.toHaveProperty("figures");
+    expect(out.insights).toEqual([]);
   });
 });
 

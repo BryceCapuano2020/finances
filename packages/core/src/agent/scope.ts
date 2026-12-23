@@ -6,12 +6,13 @@ export const scopeSnapshot = (
   snapshot: Snapshot,
   allows: (accountId: string) => boolean,
 ): Snapshot => {
-  const judged = pinUnposted(snapshot);
-  const transactions = judged.transactions.filter((t) => allows(t.accountId));
+  const transactions = snapshot.transactions.filter((t) => allows(t.accountId));
   const kept = new Set(transactions.map((t) => t.id));
-  return {
-    ...judged,
-    ...(judged.evidence ? { evidence: judged.evidence.filter((t) => allows(t.accountId)) } : {}),
+  return pinUnposted({
+    ...snapshot,
+    ...(snapshot.evidence
+      ? { evidence: snapshot.evidence.filter((t) => allows(t.accountId)) }
+      : {}),
     accounts: snapshot.accounts.filter((a) => allows(a.id)),
     transactions,
     ...(snapshot.older ? { older: olderWhere(snapshot.older, (t) => allows(t.accountId)) } : {}),
@@ -36,5 +37,5 @@ export const scopeSnapshot = (
           ),
         }
       : {}),
-  };
+  });
 };
