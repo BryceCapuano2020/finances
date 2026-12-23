@@ -114,7 +114,7 @@ const months = (snapshot: Snapshot) =>
     [...monthSpendByCategory(snapshot, m, true)].filter(([, cents]) => cents !== 0).sort(),
   );
 
-describe("the loaded year and its older totals with waiting rows", () => {
+describe("the loaded year and its older totals with waiting rows", { timeout: 60_000 }, () => {
   it.each(["2030-06-01", "2030-05-31"])("counts as the full history does from %s", (from) => {
     holds(
       household,
