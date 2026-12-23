@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fakeMonarch, MCP_URL } from "./fake.ts";
-import { connectMcp, parseSse, toolText } from "./mcp.ts";
+import { fakeMonarch, MCP_URL } from "../../../test/monarch/fake.ts";
+import { connectMcp, type FetchFn } from "./mcp.ts";
 
 const auth = (tokens: string[]) => {
   const queue = [...tokens];
@@ -14,6 +14,12 @@ const auth = (tokens: string[]) => {
     },
   };
 };
+
+// A server that answers every request with what `reply` makes for its id.
+const answering =
+  (reply: (id: number) => Response): FetchFn =>
+  async (_, init) =>
+    reply((JSON.parse(String(init?.body)) as { id: number }).id);
 
 describe("mcp client", () => {
   it("initializes, sends the session id and unwraps JSON results", async () => {
@@ -47,16 +53,22 @@ describe("mcp client", () => {
     await expect(connectMcp(MCP_URL, auth(["a", "b"]), fake.fetchFn)).rejects.toThrow("401");
   });
 
-  it("surfaces tool errors", () => {
-    expect(() => toolText({ isError: true, content: [{ type: "text", text: "bad" }] })).toThrow(
-      "bad",
-    );
+  it("surfaces tool errors", async () => {
+    const result = { isError: true, content: [{ type: "text", text: "bad" }] };
+    const server = answering((id) => Response.json({ id, result }));
+    const call = await connectMcp(MCP_URL, auth(["access-1"]), server);
+    await expect(call("GetGoals", {})).rejects.toThrow("MCP tool error: bad");
   });
 
-  it("parses multi-event SSE bodies", () => {
-    expect(parseSse('event: a\ndata: {"id":1}\n\ndata: {"id":2}\n\n')).toEqual([
-      { id: 1 },
-      { id: 2 },
-    ]);
+  it("parses multi-event SSE bodies", async () => {
+    const server = answering((id) => {
+      const note = 'event: a\ndata: {"method":"note"}';
+      const reply = `event: b\ndata: {"id":${id},"result":{"structuredContent":{"ok":true}}}`;
+      return new Response(`${note}\n\n${reply}\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      });
+    });
+    const call = await connectMcp(MCP_URL, auth(["access-1"]), server);
+    expect(await call("GetGoals", {})).toEqual({ ok: true });
   });
 });

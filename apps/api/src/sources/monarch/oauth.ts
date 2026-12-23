@@ -6,7 +6,7 @@ import type { FetchFn, McpAuth } from "./mcp.ts";
 const PROVIDER = "monarch";
 const SKEW_MS = 30_000;
 
-export interface OAuthClient {
+interface OAuthClient {
   clientId: string;
   clientSecret?: string | undefined;
   redirectUri: string;
@@ -32,12 +32,12 @@ const base64Url = (bytes: Uint8Array) =>
 
 const randomToken = (size = 32) => base64Url(crypto.getRandomValues(new Uint8Array(size)));
 
-export const challengeFor = async (verifier: string) =>
+const challengeFor = async (verifier: string) =>
   base64Url(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
   );
 
-export const tokenStore = (db: D1Database) => {
+const tokenStore = (db: D1Database) => {
   const store = oauthStore(db, PROVIDER);
   return {
     async row() {

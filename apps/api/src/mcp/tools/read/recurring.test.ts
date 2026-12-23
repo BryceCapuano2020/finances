@@ -1,8 +1,8 @@
 import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, readContext } from "../../../../test/mcp-read.ts";
 import { getRecurring } from "./recurring.ts";
-import { validateOutput } from "./testing.ts";
 
 type Stream = {
   stream_key: string;

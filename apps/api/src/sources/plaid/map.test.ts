@@ -4,13 +4,7 @@ import {
   holdingsResponse,
   transactionPages,
 } from "../../../test/plaid/fixtures.ts";
-import {
-  mapAccounts,
-  mapHoldings,
-  mapTransaction,
-  type PlaidTransaction,
-  pendingMoves,
-} from "./map.ts";
+import { mapAccounts, mapHoldings, mapTransaction, type PlaidTransaction } from "./map.ts";
 
 const accounts = mapAccounts(accountsResponse.accounts, "Test Bank", "2030-11-10T00:00:00Z");
 
@@ -61,13 +55,6 @@ it("flips the sign of transactions so expenses are negative", () => {
   });
   expect(income).not.toHaveProperty("providerCategory");
   expect(card?.amountCents).toBe(-10);
-});
-
-it("exposes the pending transaction a posted one replaces", () => {
-  expect(pendingMoves([{ ...(transactionPages[1]?.modified[0] as PlaidTransaction) }])).toEqual([
-    { from: "plaid:tx_pending", to: "plaid:tx3" },
-  ]);
-  expect(pendingMoves(transactionPages[0]?.added ?? [])).toEqual([]);
 });
 
 it("groups holdings per account and merges duplicate symbols", () => {

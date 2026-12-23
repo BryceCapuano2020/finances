@@ -18,7 +18,7 @@ const SOURCE_PREFIX = "monarch:";
 const prefixed = (id: unknown) => `${SOURCE_PREFIX}${str(id)}`;
 const prefixedOrNull = (id: unknown) => (str(id) === "" ? null : prefixed(id));
 
-export const accountType = (raw: string): AccountType => {
+const accountType = (raw: string): AccountType => {
   const t = raw.toLowerCase();
   if (/checking|savings|cash|depository|money[ _]market|certificate|\bcd\b/.test(t)) return "cash";
   if (/credit/.test(t)) return "credit";
@@ -163,7 +163,7 @@ const cadences: Record<string, Cadence> = {
   yearly: "annual",
 };
 
-export const cadenceOf = (raw: unknown): Cadence | null =>
+const cadenceOf = (raw: unknown): Cadence | null =>
   cadences[str(raw).toLowerCase().replaceAll(/[\s-]/g, "_")] ?? null;
 
 export const mapRecurring = (

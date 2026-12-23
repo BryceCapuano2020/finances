@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { breakingChanges, type ContractFile, snapshotTools } from "../../test/mcp/snapshot.ts";
 import { testWorker } from "../../test/mcp-worker.ts";
 import { TOOLS } from "./registry.ts";
-import { breakingChanges, type ContractFile, snapshotTools } from "./snapshot.ts";
 
 const file = JSON.parse(
   readFileSync(new URL("./contract.json", import.meta.url), "utf8"),

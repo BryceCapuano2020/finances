@@ -6,7 +6,7 @@ import { testD1 } from "../../test/d1.ts";
 import type { Env } from "../env.ts";
 import { buildApp } from "../index.ts";
 import { requestMetrics } from "./request-metrics.ts";
-import { noopSink } from "./sink.ts";
+import { metricsSink } from "./sink.ts";
 
 const open = () => ({ verify: async () => true });
 const same = { "sec-fetch-site": "same-origin", "cf-access-jwt-assertion": "t" };
@@ -65,7 +65,7 @@ it("answers the same body when the sink throws", async () => {
 const bare = (tracing?: object) => {
   const meter = { env: {} as Env, cost: emptyDbCost() };
   const app = new Hono<{ Bindings: Env }>()
-    .use(requestMetrics(meter, noopSink))
+    .use(requestMetrics(meter, metricsSink(undefined)))
     .use(async (c, next) => {
       await next();
       c.header("Server-Timing", "edge;dur=1");

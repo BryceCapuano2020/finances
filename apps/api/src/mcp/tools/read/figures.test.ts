@@ -11,12 +11,12 @@ import {
   planView,
 } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { listAccounts } from "./accounts.ts";
 import { getCashFlow } from "./cashflow.ts";
 import { getPlan } from "./plan.ts";
 import { getSpending } from "./spending.ts";
-import { validateOutput } from "./testing.ts";
 
 const MONTH = "2026-12";
 const snapshot = { ...demoSnapshot(), asOf: DEMO_TODAY };

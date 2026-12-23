@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { type WriteFixture, writeFixture } from "../../../../test/mcp/write-fixture.ts";
 import type { Outcome } from "../../contract.ts";
 import { getRun as getRunTool } from "../read/run.ts";
-import { validateOutput } from "../read/testing.ts";
 
 const RUN = "close-the-month-2030-12-02";
 const NAME = "Close the month";

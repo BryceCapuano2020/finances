@@ -1,8 +1,8 @@
 import { addDays, DEMO_TODAY, demoSnapshot, headlineFigures } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { getNetWorth } from "./networth.ts";
-import { validateOutput } from "./testing.ts";
 
 type Point = { date: string; net_worth_cents: number };
 const series = (data: Record<string, unknown>) => data.series as Point[];

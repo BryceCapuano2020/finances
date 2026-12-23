@@ -23,7 +23,7 @@ const monthStart = (date: IsoDate, offset: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-export const budgetWindow = (today: IsoDate) => ({
+const budgetWindow = (today: IsoDate) => ({
   months: [-1, 0, 1].map((o) => monthStart(today, o).slice(0, 7)),
   start: monthStart(today, -1),
   end: new Date(Date.parse(`${monthStart(today, 2)}T00:00:00Z`) - 86_400_000)

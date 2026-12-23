@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../../../test/builders.ts";
 import { testD1 } from "../../../../test/d1.ts";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { testContext } from "../../../../test/mcp.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { d1Ledger } from "../../../db/ledger.ts";
 import type { ConnectionInfo } from "../../contract.ts";
 import { READ_TOOLS } from "./index.ts";
-import { validateOutput } from "./testing.ts";
 
 const NOW = "2026-01-31T12:00:00Z";
 const TODAY = new Date(NOW);

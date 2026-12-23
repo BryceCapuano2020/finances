@@ -6,9 +6,9 @@ import {
   withDefaults,
 } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { getReference } from "./reference.ts";
-import { validateOutput } from "./testing.ts";
 
 it("returns every section with ids by default", async () => {
   const { data } = await call(getReference, {});

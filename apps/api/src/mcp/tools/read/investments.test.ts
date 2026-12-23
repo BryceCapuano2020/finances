@@ -1,9 +1,9 @@
 import { addDays, DEMO_TODAY, demoSnapshot, investmentPerformance } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { investmentInput } from "../../../db/investment-input.ts";
 import { getInvestments } from "./investments.ts";
-import { validateOutput } from "./testing.ts";
 
 const FROM = "2026-06-01";
 

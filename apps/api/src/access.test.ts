@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
-import { beforeAll, describe, expect, it } from "vitest";
-import { type AccessConfig, accessGuard, jwtVerifier } from "./access.ts";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
 
-const TEAM = "https://team.example.cloudflareaccess.com";
+const DOMAIN = "team.example.cloudflareaccess.com";
+const TEAM = `https://${DOMAIN}`;
 const AUD = "aud-123";
 let sign: (claims: { aud?: string; iss?: string; exp?: number }) => Promise<string>;
 let config: AccessConfig;
@@ -11,8 +12,10 @@ let config: AccessConfig;
 beforeAll(async () => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" };
-  const verify = jwtVerifier(createLocalJWKSet({ keys: [jwk] }), { audience: AUD, issuer: TEAM });
-  config = { verify };
+  vi.stubGlobal("fetch", async () => Response.json({ keys: [jwk] }));
+  const configured = accessConfig({ ACCESS_TEAM_DOMAIN: DOMAIN, ACCESS_AUD: AUD });
+  if (!configured) throw new Error("Access is not configured");
+  config = configured;
   sign = ({ aud = AUD, iss = TEAM, exp }) =>
     new SignJWT({ email: "owner@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -21,6 +24,10 @@ beforeAll(async () => {
       .setIssuedAt()
       .setExpirationTime(exp ?? "1h")
       .sign(privateKey);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 const app = (cfg: () => AccessConfig | null) => {

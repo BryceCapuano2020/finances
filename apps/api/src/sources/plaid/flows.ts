@@ -15,7 +15,7 @@ export interface PlaidInvestmentTransaction {
   subtype: string | null;
 }
 
-export interface StoredFlow extends InvestmentFlow {
+interface StoredFlow extends InvestmentFlow {
   plaidId: string;
 }
 
@@ -35,7 +35,7 @@ const flowCents = (t: PlaidInvestmentTransaction): number | null => {
   return null;
 };
 
-export const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
+const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
   const amountCents = flowCents(t);
   return amountCents === null
     ? null
@@ -47,7 +47,7 @@ export const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
       };
 };
 
-export const saveFlows = async (db: D1Database, flows: StoredFlow[]) => {
+const saveFlows = async (db: D1Database, flows: StoredFlow[]) => {
   if (flows.length === 0) return;
   await db.batch(
     flows.map((f) =>

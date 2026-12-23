@@ -1,8 +1,8 @@
 import { accountDisplayName, demoAccounts, groupAccounts } from "@finances/core";
 import { expect, it, vi } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { listAccounts } from "./accounts.ts";
-import { validateOutput } from "./testing.ts";
 
 const rows = (data: Record<string, unknown>) =>
   data.rows as {
