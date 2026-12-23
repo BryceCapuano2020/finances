@@ -48,6 +48,7 @@ struct CategoriesScreen: View {
 
     private func line(_ row: CategoryListView.Row) -> some View {
         Button { sheet = .edit(row.id) } label: { CategoryRow(row: row) }
+            .foregroundStyle(.primary)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 hideButton(row).tint(.gray)
                 if row.canMerge { mergeButton(row).tint(.indigo) }

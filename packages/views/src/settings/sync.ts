@@ -21,5 +21,9 @@ export const syncStatus: View = ({ snapshot, today }, params = {}) => {
     snapshot.accounts,
     today,
   );
-  return { text: pill.text, detail: pill.aria, alert: pill.alert };
+  const notes = pill.aria
+    .split(", ")
+    .slice(1)
+    .map((note) => note.charAt(0).toUpperCase() + note.slice(1));
+  return { text: pill.text, detail: pill.aria, alert: pill.alert, notes };
 };

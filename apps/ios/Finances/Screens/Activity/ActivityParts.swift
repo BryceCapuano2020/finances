@@ -53,30 +53,27 @@ struct ActivityChange: View {
     let after: String?
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) { parts }
-            VStack(alignment: .leading, spacing: 4) { parts }
-        }
-    }
-
-    @ViewBuilder
-    private var parts: some View {
-        if let field, !field.isEmpty {
-            Text(field)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        if let before, !before.isEmpty {
-            ActivityTag(text: before, struck: true)
-            if let after, !after.isEmpty {
-                Image(systemName: "arrow.right")
-                    .font(.caption2)
+        FlowLayout(spacing: 6) {
+            if let field, !field.isEmpty {
+                Text(field)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .accessibilityLabel("to")
+                    .padding(.vertical, 3)
             }
-        }
-        if let after, !after.isEmpty {
-            ActivityTag(text: after)
+            if let before, !before.isEmpty {
+                ActivityTag(text: before, struck: true)
+            }
+            if let after, !after.isEmpty {
+                HStack(spacing: 6) {
+                    if before?.isEmpty == false {
+                        Image(systemName: "arrow.right")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("to")
+                    }
+                    ActivityTag(text: after)
+                }
+            }
         }
     }
 }

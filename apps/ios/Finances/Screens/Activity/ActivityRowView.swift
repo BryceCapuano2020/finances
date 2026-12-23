@@ -54,7 +54,11 @@ struct ActivityRowView: View {
                 ActivityTag(text: skipped, caution: true)
             }
             if !row.details.isEmpty {
-                Label("Details", systemImage: open ? "chevron.down" : "chevron.right")
+                HStack(spacing: 4) {
+                    Text("Details")
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

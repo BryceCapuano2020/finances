@@ -2,6 +2,7 @@ public struct SyncStatusView: Codable, Sendable, Equatable {
     public var text: String
     public var detail: String
     public var alert: Bool
+    public var notes: [String]
 }
 
 public struct SyncStatusParams: Encodable, Sendable, Hashable {

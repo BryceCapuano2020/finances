@@ -19,6 +19,7 @@ struct CategoryMergeList: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
+            .foregroundStyle(.primary)
         }
         .navigationTitle("Merge into")
         .navigationBarTitleDisplayMode(.inline)

@@ -77,8 +77,17 @@ private struct SyncStatusRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Figure(label: "Last sync") {
-                Text(status.text)
-                    .foregroundStyle(status.alert ? Color.orange : Color.primary)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(status.alert ? Color.orange : Color.green)
+                        .frame(width: 8, height: 8)
+                    Text(status.text)
+                }
+            }
+            ForEach(status.notes, id: \.self) { note in
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
             }
         }
         .accessibilityElement(children: .ignore)

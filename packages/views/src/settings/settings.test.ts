@@ -61,7 +61,22 @@ describe("sync status", () => {
       text: "none",
       detail: "No linked sources",
       alert: false,
+      notes: [],
     });
+  });
+
+  it("lists the reasons behind the age so a phone can print them", () => {
+    const items = [
+      {
+        itemId: "i1",
+        institutionName: "Example Bank",
+        status: "live",
+        error: "ITEM_LOGIN_REQUIRED",
+        lastSyncedAt: "2030-01-15T11:48:00Z",
+      },
+    ];
+    const view = shown("syncStatus", { items: JSON.stringify({ items }), syncs: "{}", nowMs });
+    expect(view.notes).toEqual(["Reconnect needed"]);
   });
 
   it("reads the bank list as the server sends it", () => {
