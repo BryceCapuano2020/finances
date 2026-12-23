@@ -88,7 +88,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
         return true;
       },
       () => {
-        toast.show("Could not save. Try again.");
+        toast.refuse("Could not save. Try again.");
         return false;
       },
     );

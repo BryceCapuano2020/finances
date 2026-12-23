@@ -56,7 +56,7 @@ export const Schedule = () => {
     try {
       await write(work, done);
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
       await retry();
     }
     refocus(id);

@@ -73,7 +73,7 @@ const runner = (data: Data, toast: ToastApi) => {
       });
     };
     const failed = (e: unknown) => {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
       announceListEdits(restore());
     };
     patch(
@@ -94,7 +94,7 @@ const runner = (data: Data, toast: ToastApi) => {
 
   // Toast success only once the server has said yes; otherwise report the error.
   const saved = (save: Promise<unknown>, message: string, undo: () => Promise<unknown>) => {
-    const failed = (e: unknown) => toast.show(errorMessage(e));
+    const failed = (e: unknown) => toast.refuse(errorMessage(e));
     save.then(
       () => toast.show(message, { label: "Undo", run: () => undo().catch(failed) }),
       failed,

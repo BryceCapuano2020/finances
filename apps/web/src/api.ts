@@ -123,5 +123,7 @@ export const putJson = <T>(path: string, body: unknown): Promise<T> =>
 export const deleteJson = <T>(path: string, body?: unknown): Promise<T> =>
   request<T>("DELETE", path, body);
 
-export const errorMessage = (e: unknown): string =>
-  e instanceof Error ? e.message : "Request failed";
+export type Refusal = string & { readonly refusal: true };
+
+export const errorMessage = (e: unknown): Refusal =>
+  (e instanceof Error ? e.message : "Request failed") as Refusal;

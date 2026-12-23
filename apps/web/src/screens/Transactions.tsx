@@ -439,7 +439,7 @@ export const Transactions = () => {
 
   useEffect(() => {
     if (openId && !openedId && done && !loading && !hiddenIds.has(openId)) {
-      toast.show("Transaction not found");
+      toast.refuse("Transaction not found");
       setOpenId(null);
     }
   });

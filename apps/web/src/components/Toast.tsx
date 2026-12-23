@@ -25,16 +25,22 @@ interface ToastState {
   id: number;
   message: string;
   action?: ToastAction;
+  refusal: boolean;
 }
 
 export interface ToastApi {
-  show: (message: string, action?: ToastAction) => number;
+  show: (message: string & { readonly refusal?: never }, action?: ToastAction) => number;
+  refuse: (message: string, action?: ToastAction) => number;
   dismiss: (id: number) => void;
 }
 
 const TOAST_MS = 10_000;
 
-const Context = createContext<ToastApi>({ show: () => 0, dismiss: () => {} });
+const Context = createContext<ToastApi>({
+  show: () => 0,
+  refuse: () => 0,
+  dismiss: () => {},
+});
 
 export const useToast = (): ToastApi => useContext(Context);
 
@@ -65,19 +71,10 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const exit = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = useRef<ToastState | null>(null);
+  const waiting = useRef<ToastState[]>([]);
+  const closing = useRef((_id: number, _expired: boolean) => {});
 
-  const close = useCallback((id: number, expired: boolean) => {
-    const current = live.current;
-    if (current?.id !== id) return;
-    live.current = null;
-    clearTimeout(expiry.current);
-    setToast(null);
-    setLeaving(current);
-    exit.current = setTimeout(() => setLeaving(null), exitMs());
-    if (expired) current.action?.onExpire?.();
-  }, []);
-
-  const dismiss = useCallback((id: number) => close(id, true), [close]);
+  const dismiss = useCallback((id: number) => closing.current(id, true), []);
 
   const pause = useCallback(() => clearTimeout(expiry.current), []);
   const resume = useCallback(() => {
@@ -85,6 +82,43 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     const id = live.current?.id;
     if (id !== undefined) expiry.current = setTimeout(() => dismiss(id), TOAST_MS);
   }, [pause, dismiss]);
+
+  const present = useCallback(
+    (next: ToastState) => {
+      const previous = live.current;
+      live.current = next;
+      setToast(next);
+      clearTimeout(exit.current);
+      setLeaving(null);
+      resume();
+      previous?.action?.onExpire?.();
+    },
+    [resume],
+  );
+
+  const close = useCallback(
+    (id: number, expired: boolean) => {
+      const current = live.current;
+      const closed = current?.id === id ? current : waiting.current.find((t) => t.id === id);
+      if (!closed) return;
+      if (closed !== current) {
+        waiting.current = waiting.current.filter((t) => t !== closed);
+      } else {
+        live.current = null;
+        clearTimeout(expiry.current);
+        const next = waiting.current.shift();
+        if (next) present(next);
+        else {
+          setToast(null);
+          setLeaving(closed);
+          exit.current = setTimeout(() => setLeaving(null), exitMs());
+        }
+      }
+      if (expired) closed.action?.onExpire?.();
+    },
+    [present],
+  );
+  closing.current = close;
 
   useEffect(
     () => () => {
@@ -98,30 +132,35 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onLeave = () => {
       flushDelayedCommits();
-      const current = live.current;
-      if (current?.action?.onExpire) dismiss(current.id);
+      for (const held of [...waiting.current, live.current]) {
+        if (held?.action?.onExpire) dismiss(held.id);
+      }
     };
     window.addEventListener("pagehide", onLeave);
     return () => window.removeEventListener("pagehide", onLeave);
   }, [dismiss]);
 
-  const show = useCallback(
-    (message: string, action?: ToastAction) => {
+  const raise = useCallback(
+    (refusal: boolean, message: string, action?: ToastAction) => {
       counter += 1;
       const code = codeFromMessage(message);
       if (code !== "unknown") reportError(code, { surface: "toast" });
-      const next = { id: counter, message, ...(action && { action }) };
-      const previous = live.current;
-      live.current = next;
-      setToast(next);
-      clearTimeout(exit.current);
-      setLeaving(null);
-      resume();
-      previous?.action?.onExpire?.();
+      const next = { id: counter, message, refusal, ...(action && { action }) };
+      const shown = live.current;
+      if (!shown?.refusal || shown.message === message) present(next);
+      else {
+        const refusals = waiting.current.filter((t) => t.refusal && t.message !== message);
+        const success = waiting.current.find((t) => !t.refusal);
+        const held = success ? [success] : [];
+        waiting.current = refusal ? [...refusals, next, ...held] : [...refusals, next];
+        if (!refusal) success?.action?.onExpire?.();
+      }
       return next.id;
     },
-    [resume],
+    [present],
   );
+  const show = useCallback<ToastApi["show"]>((m, action) => raise(false, m, action), [raise]);
+  const refuse = useCallback<ToastApi["refuse"]>((m, action) => raise(true, m, action), [raise]);
 
   const card = useCallback(
     (el: HTMLDivElement | null) => {
@@ -153,7 +192,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
-      if (!undoes || e.altKey || !toast?.action || isTyping(e.target)) return;
+      if (!undoes || e.altKey || !toast?.action || toast.refusal || isTyping(e.target)) return;
       e.preventDefault();
       undo(toast);
     };
@@ -162,7 +201,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const shown = toast ?? leaving;
-  const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const api = useMemo(() => ({ show, refuse, dismiss }), [show, refuse, dismiss]);
 
   return (
     <Context.Provider value={api}>
@@ -172,7 +211,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           <div className={toast ? "toast" : "toast leaving"} ref={card}>
             <span>{shown.message}</span>
             {shown.action ? (
-              <button type="button" className="toast-action" onClick={() => undo(shown)}>
+              <button
+                key={shown.id}
+                type="button"
+                className="toast-action"
+                onClick={(e) => e.detail <= 1 && undo(shown)}
+              >
                 {shown.action.label}
               </button>
             ) : null}

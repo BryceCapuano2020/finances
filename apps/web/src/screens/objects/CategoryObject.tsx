@@ -167,7 +167,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         return true;
       })
       .catch(() => {
-        toast.show("Could not save the plan");
+        toast.refuse("Could not save the plan");
         return false;
       });
 

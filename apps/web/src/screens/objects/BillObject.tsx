@@ -52,7 +52,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
           label: "Undo",
           run: () => setBill({ billId: id }, true),
         }),
-      () => toast.show("Could not save. Try again."),
+      () => toast.refuse("Could not save. Try again."),
     );
   };
 
@@ -88,7 +88,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
               onSave={(cents) => {
                 editors
                   .savePlanned(month, bill.categoryId, cents)
-                  .catch(() => toast.show("Could not save the plan"));
+                  .catch(() => toast.refuse("Could not save the plan"));
               }}
             />
           </PropertyRow>
