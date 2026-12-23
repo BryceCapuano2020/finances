@@ -248,6 +248,26 @@ export const defineNeverPostedTests = () => {
     await expect(tag).toHaveCount(1);
   });
 
+  test("a charge paged in from an older year is tagged by the id the server sent", async ({
+    page,
+  }) => {
+    const whole = withHold();
+    const hold = whole.transactions.find((t) => t.id === HOLD);
+    const bank = whole.transactions.find((t) => t.id === "plaid:later");
+    if (!hold || !bank) throw new Error("fixture lost a row");
+    const old = { ...hold, id: "monarch:old", date: "2025-01-05", amountCents: -700 };
+    const feed = { ...bank, id: "plaid:long-ago", date: "2025-01-01" };
+    const full = { ...whole, transactions: [...whole.transactions, old, feed] };
+    const loaded = windowed(full as never, "2026-01-01", 0);
+    const held = [...loaded.transactions, ...(loaded.evidence ?? [])];
+    expect(held.map((t) => t.id)).not.toContain(old.id);
+    await openLive(page, "/spending/transactions?q=Harbor", {
+      "GET /api/snapshot": (r) => r.fulfill({ json: loaded }),
+      "GET /api/transactions": (r) => r.fulfill({ json: full.transactions }),
+    });
+    await tagged(page.locator(`.tx-block[data-tx-id="${old.id}"]`));
+  });
+
   test("a never posted charge changes no figure on any screen", async ({ page, context }) => {
     const without = await figures(page, false);
     const other = await context.newPage();
