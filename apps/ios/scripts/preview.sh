@@ -44,6 +44,13 @@ shot() {
   sleep "$settle"
   [[ " $* " != *" -txOpen "* && " $* " != *" -txFilters "* && " $* " != *" -reviewState "* ]] || sleep "$settle"
   xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
+  local tries=0
+  while [ $((tries += 1)) -le 20 ]; do
+    cp "$out" "$derived/before.png"
+    sleep 3
+    xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
+    [ "$(wc -c <"$out")" -lt 100000 ] || ! cmp -s "$out" "$derived/before.png" || break
+  done
   echo "$out"
 }
 
@@ -69,6 +76,7 @@ for spec in "$@"; do
   if [[ $installed != *"$udid"* ]]; then
     build "$udid"
     xcrun simctl install "$udid" "$app"
+    xcrun simctl status_bar "$udid" override --time 9:41
     xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
     sleep "$settle"
     installed+=" $udid"
