@@ -33,6 +33,7 @@ const scopedLedger = (ledger: AgentLedger, ids: ConnectionInfo["accountIds"]): A
       };
     },
     accounts: async () => (await ledger.accounts()).filter((a) => allows(a.id)),
+    linkedAccounts: async () => (await ledger.linkedAccounts()).filter((a) => allows(a.id)),
     transactions: async (q) => {
       const asked = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];
       const open = async () =>

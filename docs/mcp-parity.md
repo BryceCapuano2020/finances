@@ -10,7 +10,7 @@ One row is open, on purpose. Limits of the audit: actions were matched to tools 
 
 ## Connections limited to some accounts
 
-A limited connection sees only its accounts. It gets the figures a household with only those accounts would get. Naming another account reads as not found.
+A limited connection sees only its accounts. It gets the figures a household with only those accounts would get. Naming another account reads as not found. Its sync state comes from its own banks, and it gets no sync error text.
 
 It can still change settings that belong to the whole household. It can change the plan, add, rename, regroup or turn off a category, rename a tag and change preferences. These changes also change how the other accounts count. They are allowed. They edit no transaction, account or rule of another account, and Undo reverses them.
 

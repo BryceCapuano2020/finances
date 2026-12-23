@@ -116,19 +116,25 @@ export const plaidService = (
         const listed = await items.list();
         return ok(
           await Promise.all(
-            listed.map(async (i) => ({
-              id: i.itemId,
-              institution: i.institutionName,
-              status: i.status,
-              history_ready: i.historyReady,
-              last_checked: i.lastSyncedAt,
-              error: i.error ?? (await linkState(env.DB, i.itemId))?.error ?? null,
-              newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
-              consent_expires_at: i.consentExpiresAt,
-              new_accounts: i.newAccounts,
-              waiting: i.waiting === true,
-              matching: i.matching === true,
-            })),
+            listed.map(async (i) => {
+              const link = await linkState(env.DB, i.itemId);
+              return {
+                id: i.itemId,
+                institution: i.institutionName,
+                status: i.status,
+                history_ready: i.historyReady,
+                last_checked: i.lastSyncedAt,
+                error: i.error ?? link?.error ?? null,
+                ...(link?.status === "linking"
+                  ? { moving_history: { done: link.done, total: link.total } }
+                  : {}),
+                newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
+                consent_expires_at: i.consentExpiresAt,
+                new_accounts: i.newAccounts,
+                waiting: i.waiting === true,
+                matching: i.matching === true,
+              };
+            }),
           ),
         );
       }),

@@ -2,6 +2,7 @@ import {
   accountCheckAt,
   accountDisplayName,
   accountFilterOptions,
+  accountRowIds,
   groupAccounts,
   isDebt,
   itemFor,
@@ -28,6 +29,7 @@ const row = s.obj({
   hidden: s.bool(),
   closed: s.bool(),
   closed_on: s.opt(s.str()),
+  history_account_ids: s.opt(s.arr(s.str())),
   unlisted_on: s.opt(s.str()),
   last_sync_at: s.opt(s.nullable(s.str())),
   needs_reconnect: s.opt(s.bool()),
@@ -43,7 +45,7 @@ const filterEntry = s.obj({ id: s.str(), name: s.str(), account_ids: s.arr(s.str
 export const listAccounts = readTool({
   name: "list_accounts",
   title: "List accounts",
-  description: `Accounts with type, balance, source, sync state, plus Transactions filter names (filter_entries) with ids. include_hidden adds hidden and closed. ${THIRD_PARTY_TEXT}`,
+  description: `Accounts with type, balance, source, sync state, plus Transactions filter names (filter_entries) with ids. history_account_ids: pass to search_transactions account for what its page's All transactions link lists. include_hidden adds hidden and closed. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     include_hidden: s.opt(s.bool()),
     ...PAGING,
@@ -84,7 +86,13 @@ export const listAccounts = readTool({
         (a) => needsSignIn(a, checks),
       ).map((a) => a.id),
     );
+    const linked = await ctx.ledger.linkedAccounts();
+    const pageOfRows = (id: string) => {
+      const ids = accountRowIds({ accounts: linked, transactions: [] }, id);
+      return ids.length > 1 ? { history_account_ids: ids } : {};
+    };
     const rows = [...grouped.assets, ...grouped.debts].slice(offset).map((a) => ({
+      ...pageOfRows(a.id),
       id: a.id,
       name: accountDisplayName(a),
       institution: a.institution,

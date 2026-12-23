@@ -1,4 +1,4 @@
-import { headlineSpentCents, type PaybackLink } from "@finances/core";
+import { headlineSpentCents, type PaybackLink, withEdits } from "@finances/core";
 import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -60,10 +60,7 @@ export const spentPreview = (
   link?: PaybackLink,
 ): SpentPreview => {
   const spent = (s: Snapshot) => headlineSpentCents(coreSnapshot(s), today as never);
-  const after = {
-    ...snapshot,
-    paybackLinks: [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])],
-    transactions: snapshot.transactions.map((t) => (t.id === tx.id ? { ...t, ...patch } : t)),
-  } as Snapshot;
+  const links = [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])];
+  const after = withEdits(snapshot, new Map([[tx.id, patch]]), links as PaybackLink[]);
   return { from: spentNow(snapshot, spent), to: spent(after) };
 };

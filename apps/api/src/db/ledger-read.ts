@@ -58,6 +58,7 @@ import {
 export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     accounts(): Promise<Account[]>;
+    linkedAccounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
     ruleInputs(from: IsoDate, to: IsoDate): Promise<RuleInputs>;
@@ -198,6 +199,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     async categoryExists(id) {
       return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
     },
+
+    linkedAccounts: accountsWithReplacements,
 
     async netWorth(from, to, { backfill = false, perAccount = false } = {}) {
       const [accountRows, balances, transactions, transfers] = await Promise.all([

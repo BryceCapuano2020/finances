@@ -7,6 +7,7 @@ import {
   type DuplicateSide,
   isNeverPosted,
   type RowTitle,
+  renamed,
   rowTitle as titleOfRow,
 } from "@finances/core";
 import { sortCategories } from "../screens/categories/model.ts";
@@ -44,15 +45,8 @@ export const merchantKey = (merchant: Merchant): string => merchant as unknown a
 
 export const sourceKey = (tx: Transaction): string => tx.sourceMerchant ?? merchantKey(tx.merchant);
 
-export const renamedTo = (tx: Transaction, name: string): Transaction => {
-  const { sourceMerchant: _, ...rest } = tx;
-  const source = sourceKey(tx);
-  return {
-    ...rest,
-    merchant: asMerchant(name),
-    ...(name === source ? {} : { sourceMerchant: source }),
-  };
-};
+export const renamedTo = (tx: Transaction, name: string): Transaction =>
+  renamed(tx as unknown as CoreTransaction, name) as unknown as Transaction;
 
 export const initials = (name: string): string => {
   const letters = name

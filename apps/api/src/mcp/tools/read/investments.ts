@@ -14,7 +14,7 @@ import {
 import { investmentInput } from "../../../db/investment-input.ts";
 import { bankChecks } from "./banks.ts";
 import { loadReference } from "./load.ts";
-import { monthEnds } from "./networth.ts";
+import { MAX_DAY_RANGE, monthEnds } from "./networth.ts";
 import { CURRENCY, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
 const MAX_DAYS = 5 * 366;
@@ -40,8 +40,8 @@ const returns = (r: Return | null | undefined) =>
 
 const point = s.obj({ date: s.date(), value_cents: s.cents() });
 
-const linePoints = (rows: { date: string; valueCents: number }[]) =>
-  monthEnds(rows).map((p) => ({ date: p.date, value_cents: p.valueCents }));
+const linePoints = (rows: { date: string; valueCents: number }[], daily: boolean) =>
+  (daily ? rows : monthEnds(rows)).map((p) => ({ date: p.date, value_cents: p.valueCents }));
 
 export const getInvestments = readTool({
   name: "get_investments",
@@ -51,6 +51,10 @@ export const getInvestments = readTool({
   input: s.obj({
     ...YEAR_RANGE,
     series: s.describe(s.opt(s.bool()), "Add each month's last value, and SPY's"),
+    interval: s.describe(
+      s.opt(s.oneOf(["day", "month"])),
+      "day for every series point, one year at most",
+    ),
     cursor: s.opt(s.str()),
     limit: s.opt(s.int(1, 200)),
   }),
@@ -79,6 +83,13 @@ export const getInvestments = readTool({
           from: "2030-01-01",
           to: "2030-12-31",
         },
+      );
+    const daily = input.interval === "day";
+    if (daily && daysBetween(from, to) > MAX_DAY_RANGE)
+      throw invalidInput(
+        "day points are limited to one year",
+        "Use interval month, or a shorter range.",
+        { from: "2030-01-01", to: "2030-12-31", interval: "day" },
       );
     const found = await investmentInput(ctx.ledger, from, to);
     const perf = investmentPerformance(found, from, to);
@@ -117,10 +128,10 @@ export const getInvestments = readTool({
       ...(input.series && perf.benchmark && bench
         ? {
             benchmark_annualized_pct: bench.annualized_pct,
-            benchmark_series: linePoints(perf.benchmark.series),
+            benchmark_series: linePoints(perf.benchmark.series, daily),
           }
         : {}),
-      ...(input.series ? { series: linePoints(perf.series) } : {}),
+      ...(input.series ? { series: linePoints(perf.series, daily) } : {}),
       net_contributions_cents: perf.contributions.netCents,
       ...(trusted ? {} : { net_contributions_untrusted: true }),
       returns_trusted: trusted,

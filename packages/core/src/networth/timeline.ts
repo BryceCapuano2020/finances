@@ -52,7 +52,7 @@ export const alignBands = (
 };
 
 // Imported totals close on the day per-account balances begin, so earlier days have no split.
-const splitStart = (accounts: Account[]): IsoDate =>
+export const splitStart = (accounts: Account[]): IsoDate =>
   accounts
     .filter((a) => isImportedTotal(a) && !a.hidden)
     .map((a) => a.closedOn ?? "")
