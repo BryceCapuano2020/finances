@@ -1,40 +1,10 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { dump } from "../../test/changes/fixture.ts";
-import { testContext } from "../../test/mcp.ts";
+import { assistant, type Reply } from "../../test/mcp/bank.ts";
 import { arrival, NOW as HELD_NOW, heldWorld } from "../../test/plaid/held-world.ts";
 import { NOW as LINK_NOW, linkWorld, PICKS } from "../../test/plaid/link-world.ts";
-import type { Env } from "../env.ts";
-import type { PlaidDeps } from "../sources/plaid/client.ts";
 import { startLink } from "../sources/plaid/link-confirm.ts";
-import { plaidService } from "../sources/plaid/service.ts";
-import type { Scope } from "./contract.ts";
-import { limitStore } from "./limits.ts";
-import { TOOLS } from "./registry.ts";
-import { runTool } from "./run.ts";
-
-type Reply = { ok: boolean; value?: any; error?: { code: string; message: string } };
-
-const assistant = (db: D1Database, env: Env, deps: PlaidDeps, now: Date) => {
-  let n = 0;
-  return async (name: string, args: object, accountIds: "all" | string[] = "all") => {
-    const tool = TOOLS.find((t) => t.name === name);
-    if (!tool) throw new Error(`no tool ${name}`);
-    const waits: Promise<unknown>[] = [];
-    const { ctx, context } = testContext({
-      db,
-      now,
-      tool: name,
-      accountIds,
-      scopes: ["ledger:read", "ledger:write"] as Scope[],
-      plaid: (ledger) => plaidService(env, deps, ledger, (p) => waits.push(p)),
-    });
-    const limits = limitStore(db, ctx.connection.id, now, "UTC", () => `h${n++}`);
-    const out = (await runTool(tool, args as Record<string, unknown>, context, limits)) as Reply;
-    await Promise.all(waits);
-    return out;
-  };
-};
 
 const ledgerState = async (db: D1Database) => {
   const { accounts, transactions, account_balances } = await dump(db);

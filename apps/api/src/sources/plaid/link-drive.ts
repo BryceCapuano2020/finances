@@ -52,12 +52,7 @@ const linkIsLogged = async (db: D1Database, itemId: string, session: string) =>
     )
   ).length > 0;
 
-export const undoLink = async (
-  db: D1Database,
-  itemId: string,
-  stamp: string,
-  error: string | null = null,
-) => {
+const linkScope = async (db: D1Database, itemId: string) => {
   const runs = syncRuns(db);
   const known = await runs.all(itemId);
   const matches = await db
@@ -72,9 +67,29 @@ export const undoLink = async (
   const logged = await linkIsLogged(db, itemId, session);
   const since = logged ? session : (matches.results.at(-1)?.id ?? session);
   const made = JSON.stringify(await accountsMadeBy(db, itemId, JSON.stringify(sessions), logged));
-  if (await addedByHand(db, made, JSON.stringify(sessions))) return "added_by_hand" as const;
-  const edited = await editedSince(db, made, since, "link");
-  if (edited) return { edited };
+  return { runs, known, sessions, since, made };
+};
+
+const blockedBy = async (db: D1Database, scope: Awaited<ReturnType<typeof linkScope>>) => {
+  if (await addedByHand(db, scope.made, JSON.stringify(scope.sessions)))
+    return "added_by_hand" as const;
+  const edited = await editedSince(db, scope.made, scope.since, "link");
+  return edited ? { edited } : null;
+};
+
+export const linkBlocker = async (db: D1Database, itemId: string) =>
+  blockedBy(db, await linkScope(db, itemId));
+
+export const undoLink = async (
+  db: D1Database,
+  itemId: string,
+  stamp: string,
+  error: string | null = null,
+) => {
+  const scope = await linkScope(db, itemId);
+  const blocked = await blockedBy(db, scope);
+  if (blocked) return blocked;
+  const { runs, known, sessions, since, made } = scope;
   const log = changeLog(db, SYNC_ACTOR, () => stamp);
   const removed = (removals: ReturnType<typeof bankData>) =>
     log.logged(
