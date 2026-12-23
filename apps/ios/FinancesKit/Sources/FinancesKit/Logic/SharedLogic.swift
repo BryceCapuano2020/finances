@@ -122,6 +122,10 @@ public actor SharedLogic: FinanceLogic {
         try decoded(run("rereadAdd", [page]))
     }
 
+    public func putLonger(_ text: String) throws {
+        _ = try run("putLonger", [text])
+    }
+
     public func put(_ name: String, _ list: String) throws {
         _ = try run("put", [name, list])
     }

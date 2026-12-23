@@ -40,6 +40,7 @@ public final class AppStore {
     private var failure = Sync.idle
     private(set) var writes: Task<Void, Never>?
     private var loadingOlder = false
+    private var longerAt: Int?
     private var readAt: ContinuousClock.Instant?
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
@@ -182,6 +183,26 @@ public final class AppStore {
         try await logic.addOlder(params, String(decoding: data, as: UTF8.self))
         revision += 1
         return true
+    }
+
+    public func loadLonger(from: String) async {
+        guard hasData, !demo, longerAt != revision else { return }
+        let opened = session
+        await writes?.value
+        guard opened == session, longerAt != revision else { return }
+        let asked = revision
+        longerAt = asked
+        let request = ApiRequest(method: .get, path: "api/snapshot?from=\(from)&to=\(today)", body: nil)
+        let data = try? await writer.send(request)
+        guard opened == session, asked == revision else { return }
+        let text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+        do {
+            try await logic.putLonger(text)
+        } catch {
+            guard (try? await logic.putLonger("")) != nil else { return }
+        }
+        revision += 1
+        longerAt = revision
     }
 
     public func loadLists() async {

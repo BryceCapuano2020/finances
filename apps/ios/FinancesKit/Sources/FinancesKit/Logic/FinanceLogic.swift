@@ -35,6 +35,7 @@ public protocol FinanceLogic: Sendable {
     func rereadStart() async throws -> OlderPage
     func rereadAdd(_ page: String) async throws -> OlderPage
     func put(_ name: String, _ list: String) async throws
+    func putLonger(_ text: String) async throws
     func savedText() async throws -> String
     func close() async
 }

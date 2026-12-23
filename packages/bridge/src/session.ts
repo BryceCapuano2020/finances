@@ -46,6 +46,7 @@ interface Held {
   answers: Map<string, string>;
   pages: Map<string, Pages>;
   reread?: Reread;
+  longer?: { of: World; value: Snapshot | "failed" };
 }
 
 let held: Held | null = null;
@@ -107,6 +108,17 @@ export const put = (name: string, json: string): string =>
     return { put: true };
   });
 
+export const putLonger = (json: string): string =>
+  answer(() => {
+    const state = current();
+    const value = json
+      ? replay({ snapshot: parseSnapshot(json), older: [] }, pending(state.edits)).snapshot
+      : "failed";
+    state.longer = { of: state.shown, value };
+    state.answers.clear();
+    return { put: true };
+  });
+
 export const close = (): void => {
   held = null;
 };
@@ -120,7 +132,9 @@ export const view = (name: string, params: string): string => {
     const make = Object.hasOwn(views, name) ? views[name] : undefined;
     if (!make) throw new Error(`Unknown view: ${name}`);
     const { snapshot, older } = state.shown;
-    const made = encode(make({ snapshot, older, today: state.today }, parseInput(params)));
+    const longer = state.longer?.of === state.shown ? { longer: state.longer.value } : {};
+    const input = { ...parseInput(params), ...longer };
+    const made = encode(make({ snapshot, older, today: state.today }, input));
     state.answers.set(key, made);
     return made;
   } catch (error) {

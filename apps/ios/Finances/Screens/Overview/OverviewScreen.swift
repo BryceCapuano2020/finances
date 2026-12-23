@@ -122,6 +122,7 @@ struct OverviewScreen: View {
         if launch?.over == true, let headline = loaded?.headline { loaded?.headline = headline.stagedOver }
         view = loaded
         failed = loaded == nil && store.hasData
+        if let longer = loaded?.longer { Task { await store.loadLonger(from: longer.from) } }
         guard loaded != nil, let asked = launch, asked.section != nil || asked.point != nil || asked.tapsCategories
         else { return }
         try? await Task.sleep(for: .milliseconds(600))

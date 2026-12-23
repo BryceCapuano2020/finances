@@ -1,4 +1,4 @@
-import { historyStart } from "@finances/core";
+import { addMonths, historyStart, monthOf, type Snapshot, windowed } from "@finances/core";
 import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
@@ -8,6 +8,8 @@ import { type Household, households } from "./households.ts";
 import { attributes, element, section, tokens } from "./html.ts";
 
 let params = new Map<string, string>();
+type Longer = Snapshot | "failed" | undefined;
+let read: Longer;
 let Dashboard: typeof import("../../screens/Dashboard.tsx").Dashboard;
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
@@ -18,12 +20,27 @@ beforeAll(async () => {
     ...(await importOriginal<typeof import("../../router.ts")>()),
     useParam: (key: string) => params.get(key) ?? null,
   }));
+  vi.doMock("../../hooks/useLongerSnapshot.ts", () => ({
+    useLongerSnapshot: (wanted: boolean) => ({
+      longer: wanted && typeof read === "object" ? presentAccounts(read) : undefined,
+      loading: wanted && read === undefined,
+      failed: wanted && read === "failed",
+    }),
+  }));
   vi.doMock("../../components/Reveal.tsx", () => ({
     Reveal: ({ children }: { children: unknown }) => children,
   }));
   ({ Dashboard } = await import("../../screens/Dashboard.tsx"));
   ({ DataContext } = await import("../../data.tsx"));
   ({ setShowCents } = await import("../../lib/format.ts"));
+});
+
+afterAll(() => {
+  setShowCents(false);
+  vi.doUnmock("../../router.ts");
+  vi.doUnmock("../../hooks/useLongerSnapshot.ts");
+  vi.doUnmock("../../components/Reveal.tsx");
+  vi.resetModules();
 });
 
 type Overview = Record<string, any>;
@@ -46,10 +63,13 @@ const web = (house: Household, chosen: Record<string, string>): string => {
 };
 
 const shared = (house: Household, chosen: Record<string, string>): Overview =>
-  views.overview?.({ snapshot: house.snapshot, today: house.today }, chosen) as Overview;
+  views.overview?.(
+    { snapshot: house.snapshot, today: house.today },
+    { ...chosen, longer: read },
+  ) as Overview;
 
 const present = (...list: unknown[]): string[] =>
-  list.filter((t) => t !== null && t !== undefined && t !== "").map(String);
+  list.filter((t) => t !== null && t !== undefined && String(t).trim() !== "").map(String);
 
 const row = (r: Overview) => present(r.title, r.memo, ...(r.tags ?? [r.tag]), r.amount.text);
 
@@ -126,10 +146,17 @@ const check = (house: Household, chosen: Record<string, string>) => {
   expect(tokens(element(pace, /<div class="hero-top/))).toEqual(stripTokens(v));
   expect(tokens(section(html, "Breakdown"))).toEqual(breakdownTokens(v));
 
-  const chart = tokens(element(pace, /<div class="spend-chart"/));
-  for (const end of v.chart.ends)
-    expect(chart).toContain(end.name === "Plan" ? `Plan ${end.value}` : end.value);
-  for (const tick of v.chart.yTicks) expect(chart).toContain(tick.label);
+  if (v.chart.waiting) expect(pace).not.toContain('class="spend-chart"');
+  else {
+    const chart = tokens(element(pace, /<div class="spend-chart"/));
+    for (const end of v.chart.ends)
+      expect(chart).toContain(end.name === "Plan" ? `Plan ${end.value}` : end.value);
+    for (const tick of v.chart.yTicks) expect(chart).toContain(tick.label);
+    expect(chart.includes("Could not load the average")).toBe(v.chart.note !== null);
+    expect(chart.includes(v.chart.referenceName)).toBe(
+      v.chart.ends.some((end: Overview) => end.on === "reference"),
+    );
+  }
 
   const calendar = section(html, "Calendar");
   expect(attributes(calendar, "aria-label").slice(1)).toEqual(
@@ -196,6 +223,31 @@ describe("overview reads the same on web and in the shared view", () => {
     const [demo] = all as [Household];
     for (let i = 0; i < 3; i += 1) for (const chosen of choices(demo, i)) check(demo, chosen);
     check(difference(demo), {});
+  });
+
+  it("matches while a period that lacks rows loads, has loaded and has failed", () => {
+    const [demo] = all as [Household];
+    const month = monthOf(demo.today);
+    const cut = {
+      ...demo,
+      snapshot: windowed(demo.snapshot, `${addMonths(month, -3)}-01`),
+    };
+    const chosen = { p: `month:${addMonths(month, -2)}-01` };
+    const seen = [undefined, "failed" as const, demo.snapshot].map((state) => {
+      read = state;
+      check(cut, chosen);
+      check(difference(cut), chosen);
+      const flexible = shared(cut, chosen);
+      const gap = shared(difference(cut), chosen);
+      read = undefined;
+      expect(flexible.longer).not.toBeNull();
+      return [flexible.chart.reference.length > 0, flexible.chart.note !== null, gap.chart.waiting];
+    });
+    expect(seen).toEqual([
+      [false, false, true],
+      [false, true, false],
+      [true, false, false],
+    ]);
   });
 
   it("matches for 200 generated households", () => {

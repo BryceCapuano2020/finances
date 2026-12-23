@@ -1,9 +1,12 @@
-import { breakdownView, periodCompareAvailability } from "@finances/core";
+import { breakdownView, periodCompareAvailability, usualLacksRows } from "@finances/core";
+import { comparedRows } from "@finances/views/hero";
 import { heroAt, heroModel } from "@finances/views/overview/hero";
 import { memo, useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import { useData } from "../../data.tsx";
+import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { shownFormat, viewOptions } from "../../lib/format.ts";
@@ -14,16 +17,23 @@ import { Customize } from "./Customize.tsx";
 import { Strip } from "./Strip.tsx";
 import { BillsBlock, FlexibleBar } from "./StripBlocks.tsx";
 
+const CHART_HEIGHT = 244;
+
 // Takes no props, so it re-renders only for what it reads itself: a drawer opening over the
 // screen changes the location and must not rebuild every figure on the page.
 export const Hero = memo(() => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const [period] = usePeriod();
-  const available = periodCompareAvailability(snapshot, period, today, historyFrom);
-  const { chart: picked, to, setChart, setTo, error } = useSpendingChoice(available);
+  const lacking = usualLacksRows(snapshot, period);
+  const { longer, failed } = useLongerSnapshot(lacking);
+  const read = failed ? "failed" : longer && coreSnapshot(longer);
+  const compared = comparedRows(snapshot, period, today, historyFrom, read);
+  const available = periodCompareAvailability(compared.snapshot, period, today, compared.since);
+  const { chart: picked, to, wanted, setChart, setTo, error } = useSpendingChoice(available);
   const money = shownFormat();
-  const model = heroModel(snapshot, period, today, { to, picked, historyFrom, money });
+  const choice = { to, wanted, compared, picked, historyFrom, money };
+  const model = heroModel(snapshot, period, today, choice);
   const { strip, cmp, name, versus, upcoming, chart, difference } = model;
   const [hovered, setHovered] = useState<number | null>(null);
   const { hover, label: leadLabel, value: shown, moneyIn } = heroAt(money, model, hovered);
@@ -60,20 +70,26 @@ export const Hero = memo(() => {
         />
       </Strip>
       <ErrorText message={error} />
-      <PaceChart
-        current={cmp.current}
-        reference={model.reference}
-        projection={model.projection}
-        period={period}
-        hover={hover}
-        onHover={setHovered}
-        referenceName={name}
-        versus={versus}
-        label={`Spent and ${name}`}
-        chart={chart}
-        first={model.first}
-        planCents={model.planCents}
-      />
+      {model.waiting ? (
+        <PlaceSkeleton height={CHART_HEIGHT} />
+      ) : (
+        <PaceChart
+          current={cmp.current}
+          reference={model.reference}
+          projection={model.projection}
+          period={period}
+          hover={hover}
+          onHover={setHovered}
+          referenceName={name}
+          versus={versus}
+          label={`Spent and ${name}`}
+          chart={chart}
+          first={model.first}
+          planCents={model.planCents}
+          reserveCents={model.reserveCents}
+          note={model.note}
+        />
+      )}
       {period.kind === "year" ? (
         <div className="spend-lower solo">{breakdown}</div>
       ) : (
