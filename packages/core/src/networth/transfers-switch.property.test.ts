@@ -226,6 +226,20 @@ const neverMatched = (built: Built): Built => {
   };
 };
 
+type Legs = Built["transfers"][number]["out"][];
+
+// A day's neighbours tell whether its balance was late, so a transfer landing on both of two
+// late days can stay hidden.
+const lateInARow = (stale: Value<typeof staleArb>[], legs: Legs) => {
+  const lands = (of: number, on: number) =>
+    legs.some((l) => l.accountId === `a${of}` && l.date === day(on));
+  return stale.some(
+    (s) =>
+      lands(s.of, s.on) &&
+      stale.some((t) => t.of === s.of && t.on === s.on + 1 && lands(t.of, t.on)),
+  );
+};
+
 // Thousands of CPU-bound cases can outlast the default 5s on a loaded machine.
 describe("own money moves across a switch from imported history", { timeout: 60_000 }, () => {
   it("leaves only the ordinary charges in the net worth change", () => {
@@ -282,9 +296,22 @@ describe("own money moves across a switch from imported history", { timeout: 60_
           const drawn = { shape, rows, copiesReadSwitchDay, stale, strays: [] };
           const built = build({ ...drawn, moves: underWay });
           const change = changeOf(built, seriesOf(built, backfill));
-          const asMain = neverMatched(built);
-          const main = changeOf(asMain, seriesOf(asMain, backfill));
-          expect([ordinary(built, shape, backfill), main]).toContain(change);
+          const mainOf = (b: Built) => {
+            const asMain = neverMatched(b);
+            return changeOf(asMain, seriesOf(asMain, backfill));
+          };
+          const right = ordinary(built, shape, backfill);
+          const main = mainOf(built);
+          const allowed = [right, main];
+          // Where main is wrong too, a move can be put right while the hidden late balance
+          // still costs what it costs main. That must still be closer to right than main is.
+          const legs = built.transfers.flatMap((t) => [t.out, t.into]);
+          if (lateInARow(stale, legs)) {
+            const onTime = build({ ...drawn, stale: [], moves: underWay });
+            const late = right + main - mainOf(onTime);
+            if (Math.abs(late - right) < Math.abs(main - right)) allowed.push(late);
+          }
+          expect(allowed).toContain(change);
         },
       ),
       { numRuns: 6000 },
