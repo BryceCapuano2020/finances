@@ -10,7 +10,7 @@ type Fixture = Awaited<ReturnType<typeof scheduleFixture>>;
 
 const NOW = new Date("2030-02-01T12:00:00Z");
 const hidden = { ok: false, error: { code: "not_found" } };
-const notAllowed = { ok: false, error: { code: "account_not_allowed" } };
+const missing = { ok: false, error: { code: "not_found" } };
 
 const WATER = {
   kind: "bill",
@@ -139,12 +139,9 @@ describe("schedule tools", () => {
       ["decide_schedule_entry", { decisions: [{ id: theirs, decision: "dismiss" }] }],
       ["delete_schedule_entry", { ids: [theirs] }],
     ] as const)
-      expect(await f.call(name, args, SOME)).toMatchObject(notAllowed);
+      expect(await f.call(name, args, SOME)).toMatchObject(missing);
     const elsewhere = { entries: [{ ...WATER, account_id: "a2" }] };
-    expect(await f.call("save_schedule_entry", elsewhere, SOME)).toMatchObject({
-      ok: false,
-      error: { code: "not_found" },
-    });
+    expect(await f.call("save_schedule_entry", elsewhere, SOME)).toMatchObject(missing);
   });
 
   it("dismisses a new name, leaves it out of the list and undoes", async () => {
@@ -181,7 +178,7 @@ describe("schedule tools", () => {
     await f.add({ ...POWER, accountId: "a2" });
     const id = (await f.stored())[0]?.id as string;
     const decisions = [{ id, decision: "dismiss-edit", reason: "amount", value: -1 }];
-    expect(await f.call("decide_schedule_entry", { decisions }, SOME)).toMatchObject(notAllowed);
+    expect(await f.call("decide_schedule_entry", { decisions }, SOME)).toMatchObject(missing);
     expect(await f.stored()).toMatchObject([{ dismissedEdits: [] }]);
   });
 
@@ -230,7 +227,7 @@ describe("schedule tools", () => {
     expect((await f.stored()).map((e) => e.state).sort()).toEqual(["confirmed", "suggested"]);
   });
 
-  it("says nothing about a hidden entry but that it may not be changed", async () => {
+  it("answers a hidden entry as a missing one", async () => {
     const f = await scheduleFixture();
     await f.add({ ...POWER, accountId: "a2" });
     const id = (await f.stored())[0]?.id as string;
@@ -238,7 +235,7 @@ describe("schedule tools", () => {
       ["save_schedule_entry", { entries: [{ id, amount_cents: 5 }] }],
       ["decide_schedule_entry", { decisions: [{ id, decision: "end", ends_on: "2029-01-01" }] }],
     ] as const)
-      expect(await f.call(name, args, SOME)).toMatchObject(notAllowed);
+      expect(await f.call(name, args, SOME)).toMatchObject(missing);
   });
 
   it("keeps both accounts of a move, and the account of a deleted entry", async () => {

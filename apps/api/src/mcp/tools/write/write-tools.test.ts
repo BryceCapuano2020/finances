@@ -374,6 +374,12 @@ describe("write tools", () => {
         "update_account",
         "save_schedule_entry",
         "import_statement",
+        "update_transactions",
+        "split_transaction",
+        "link_transactions",
+        "decide_schedule_entry",
+        "delete_schedule_entry",
+        "merge_transactions",
       ];
       const code = unseen.includes(name) ? "not_found" : "account_not_allowed";
       expect(outcome).toMatchObject({ ok: false, error: { code } });
