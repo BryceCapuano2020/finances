@@ -199,3 +199,45 @@ describe("the assistant", () => {
     });
   });
 });
+
+const pair = (table: string, a: string, b: string) =>
+  `INSERT INTO ${table} (id, ${a}, ${b}, confirmed, dismissed) VALUES ('p', 'new', 't1', 1, 0)`;
+
+describe("a link the database would drop on its own", () => {
+  it.each([
+    [
+      "tags",
+      "a tagged charge",
+      "INSERT INTO transaction_tags (transaction_id, tag_id) VALUES ('t1', 'new')",
+    ],
+    [
+      "transactions",
+      "its tags",
+      "INSERT INTO tags (id, name) VALUES ('g', 'g'); INSERT INTO transaction_tags (transaction_id, tag_id) VALUES ('new', 'g')",
+    ],
+    ["transactions", "a transfer pair", pair("transfer_pairs", "out_id", "in_id")],
+    ["transactions", "a payback link", pair("payback_links", "charge_id", "payback_id")],
+  ] as const)("stops the undo of %s that would drop %s", async (table, _, link) => {
+    const t = await seeded();
+    const made = await t.create(table);
+    for (const sql of link.split("; ")) await t.db.prepare(sql).run();
+    const before = await dump(t.db);
+    expect(await t.post(`/changes/${made}/undo`)).toMatchObject({ status: 409, error: DEPENDS });
+    expect(await dump(t.db)).toEqual(before);
+  });
+
+  it.each(["tags", "transactions"] as const)(
+    "lets a group undo take the tagging back together with the %s",
+    async (removed) => {
+      const t = await seeded();
+      if (removed === "transactions") await t.db.prepare(TARGETS.tags).run();
+      else await t.db.prepare(charge("new")).run();
+      const made = await t.create(removed);
+      await t.store.setTransactionTags("new", ["new"]);
+      const tagged = (await t.store.changes(null, 1)).batches[0]?.id as string;
+      expect(await t.post("/changes/group/undo", { ids: [made, tagged] })).toMatchObject({
+        status: 200,
+      });
+    },
+  );
+});

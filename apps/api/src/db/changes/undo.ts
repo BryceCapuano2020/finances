@@ -215,8 +215,9 @@ export const undoChange = async (
   const undoId = crypto.randomUUID();
   const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh], plan.fresh);
   const guards = await undoGuards(db, [id], plan.fresh);
-  const statements = options.allowSync ? [] : linkGuards(db, plan.fresh);
-  const extra = { first: [...guards, ...down.statements], captures: [], statements };
+  const links = linkGuards(db, options.allowSync ? [] : plan.fresh);
+  const first = [...guards, ...links.before, ...down.statements];
+  const extra = { first, captures: [], statements: links.after };
   const result = await guardedUndo(db, [id], guards, () =>
     db.batch(undoStatements(db, log, plan, undoId, extra)),
   );
