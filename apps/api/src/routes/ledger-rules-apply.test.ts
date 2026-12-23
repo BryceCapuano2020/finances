@@ -103,3 +103,23 @@ it("refuses a restore that would name a category merged away since", async () =>
   });
   expect(await rows()).toEqual(before);
 });
+
+const state = { id: "t1", merchant: "Corner Cafe", categoryId: "c1" };
+
+it.each([
+  ["a 100000 character merchant", [{ ...state, merchant: "M".repeat(100_000) }]],
+  ["a tag id that does not exist", [{ ...state, tagIds: ["nope"] }]],
+  ["5000 rows", Array.from({ length: 5000 }, () => state)],
+])("refuses a restore with %s and writes nothing", async (_, rows) => {
+  const { send, rows: stored } = await setup();
+  const before = await stored();
+  expect((await send("POST", "/rules/restore", { rows })).status).toBe(400);
+  expect(await stored()).toEqual(before);
+});
+
+it("restores a long bank merchant and a tag that exists", async () => {
+  const { store, send } = await setup();
+  const tag = await store.createTag("Trip");
+  const rows = [{ ...state, merchant: "M".repeat(500), tagIds: [tag.id] }];
+  expect((await send("POST", "/rules/restore", { rows })).status).toBe(200);
+});
