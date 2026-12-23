@@ -7,6 +7,7 @@ export * from "./categorize/index.ts";
 export * from "./changes/display.ts";
 export * from "./changes/index.ts";
 export * from "./chart.ts";
+export * from "./checks/index.ts";
 export * from "./commands/index.ts";
 export * from "./dates.ts";
 export * from "./demo/index.ts";
