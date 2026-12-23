@@ -4,7 +4,7 @@ Rule: every action the owner can take in the app, and every figure shown, is pos
 
 Out of scope: linking and removing a bank (including discarding a first link), consent of assistants, operator data.
 
-Parity is not complete. The open rows are below. This table was read from the code on 2026-12-23 and was not run screen by screen. A row marked B or C arrives with that pull request. Remove the mark when it merges.
+Parity is not complete. The open rows are below. This table was read from the code on 2026-12-23 and was not run screen by screen. A row marked C arrives with that pull request. Remove the mark when it merges.
 
 ## Open
 
@@ -41,29 +41,29 @@ Not gaps, because the app cannot do them either: setting a budget buffer, and ne
 | Overview | Month flexible spent, usual, drift, projected, review count, sync health | `get_overview` |
 | Overview | Past months and years, breakdown, calendar spending | `get_spending` |
 | Overview | Bills to pay and next bill, recent transactions | `get_plan`, `get_schedule`, `search_transactions` |
-| Overview | Insights and dismiss | `get_overview`, `decide`. Insight figures B |
+| Overview | Insights and dismiss | `get_overview`, `decide` |
 | Overview | Chart and compare choice | `set_preferences` |
-| Cash flow | Income, spent, saved, rate, projected | `get_cash_flow`. Period rows B |
+| Cash flow | Income, spent, saved, rate, projected | `get_cash_flow` |
 | Transactions | Search, filters, totals | `search_transactions` |
 | Transactions | Edit one or many, split, link, delete | `update_transactions`, `split_transaction`, `link_transactions`, `delete_transactions` |
 | Transactions | Recurring, add bill, always categorize, saved filters | `decide`, `set_bill`, `save_rule`, `save_saved_filter`, `delete_item` |
-| Review | Queue, suggestions, confirm, pick, exclude, undo | `get_review_queue`, `update_transactions`, `undo_change`. Current category B |
+| Review | Queue, suggestions, confirm, pick, exclude, undo | `get_review_queue`, `update_transactions`, `undo_change` |
 | Budget | Lines, sections, totals, rollover, savings, sinking funds | `get_plan` |
-| Budget | Averages, suggested amounts, third paycheck | `get_plan` B |
-| Budget | Set plan, turn off, funds, copy, bill amount | `set_plan`, `save_schedule_entry`. Settings without a month B |
+| Budget | Averages, suggested amounts, third paycheck | `get_plan` |
+| Budget | Set plan, turn off, funds, copy, bill amount | `set_plan`, `save_schedule_entry` |
 | Bills and paychecks | List, due dates, status, offers, add, edit, decide, delete | `get_schedule`, `save_schedule_entry`, `decide_schedule_entry`, `delete_schedule_entry` |
 | Wealth | Net worth, change, series, groups, account history, include before connected | `get_net_worth`, `set_preferences` |
 | Wealth | Balances, rename, hide, close, keep by statement | `list_accounts`, `update_account` |
-| Wealth | Value, returns, holdings | `get_investments`. Chart series B |
+| Wealth | Value, returns, holdings | `get_investments` |
 | Category and merchant pages | Figures, months, weekdays, top merchants | `get_spending` |
 | Category pages | Edit, merge, delete, history | `save_category`, `merge_categories`, `list_changes` |
 | Categories and Rules | Add, edit, hide, merge, apply, reorder, delete | `save_category`, `save_tag`, `save_rule`, `apply_rules`, `reorder_rules`, `delete_item` |
-| Rules | Match counts and unused | `get_reference` B |
+| Rules | Match counts and unused | `get_reference` |
 | Connections | Status, last check, errors, sync, resume, repaired | `list_connections`, `sync_now`, `resume_connection`, `mark_repaired` |
-| Connections | Consent expiry and new accounts | `list_connections` B |
-| Connections | Duplicates and merge | `find_duplicates`, `merge_transactions`. Across accounts B |
+| Connections | Consent expiry and new accounts | `list_connections` |
+| Connections | Duplicates and merge | `find_duplicates`, `merge_transactions` |
 | Connections | Match bank accounts to history | `get_bank_matches`, `decide_bank_matches` C |
-| Activity | List, filters, rows, undo and redo | `list_changes`, `undo_change`, `undo_sync_run`. Object filter and every row B |
+| Activity | List, filters, rows, undo and redo | `list_changes`, `undo_change`, `undo_sync_run` |
 | Data | Download everything, download transactions | `export_data` C. Assistant connections and usage are left out |
 | Display | Preferences | `set_preferences` |
 | Search and keyboard | Same actions as the screens | The tools above |

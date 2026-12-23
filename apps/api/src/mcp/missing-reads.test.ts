@@ -54,6 +54,16 @@ describe("get_overview insights", () => {
   });
 });
 
+describe("get_overview insights for a limited connection", () => {
+  it("leaves out figures, which total every account", async () => {
+    const { f } = await setup();
+    const { ctx } = testContext({ db: f.db, now: NOW, accountIds: ["a2"] });
+    const out = (await call(getOverview, {}, ctx)).data as any;
+    expect(out.insights.length).toBeGreaterThan(0);
+    for (const i of out.insights) expect(i).not.toHaveProperty("figures");
+  });
+});
+
 describe("get_review_queue", () => {
   it("gives the category a row has now", async () => {
     const { f, read } = await setup();
@@ -106,15 +116,35 @@ describe("get_plan", () => {
   });
 
   it("gives the suggested amounts the Budget page offers", async () => {
-    const { read, screen } = await paid();
-    const snapshot = await screen();
-    const typed = snapshot.budget.filter((l) => l.month === "2030-02");
-    const expected = suggestBudget(typed, autoBudget(snapshot, "2030-02"));
+    const { f, read, screen } = await paid();
+    await f.db.prepare("DELETE FROM budget_lines").run();
+    const expected = suggestBudget([], autoBudget(await screen(), "2030-04"));
     expect(expected.length).toBeGreaterThan(0);
-    const out = await read(getPlan, { month: "2030-02", response_format: "detailed" });
+    const out = await read(getPlan, { month: "2030-04", response_format: "detailed" });
     expect(out.suggested).toEqual(
       expected.map((l) => ({ category_id: l.categoryId, planned_cents: l.plannedCents })),
     );
+  });
+
+  it("offers none for a month whose only lines are turned off", async () => {
+    const { f, read } = await paid();
+    await f.db.prepare("DELETE FROM budget_lines").run();
+    await f.call("set_plan", {
+      month: "2030-04",
+      lines: [{ category: "c1", planned_cents: 500 }],
+      off_category_ids: ["c1"],
+    });
+    const out = await read(getPlan, { month: "2030-04", response_format: "detailed" });
+    expect(out.suggested).toBeUndefined();
+  });
+
+  it("offers none for a closed month or one with a plan", async () => {
+    const { f, read } = await paid();
+    await f.call("set_plan", { month: "2030-04", lines: [{ category: "c1", planned_cents: 500 }] });
+    for (const month of ["2030-01", "2030-04"])
+      expect(
+        (await read(getPlan, { month, response_format: "detailed" })).suggested,
+      ).toBeUndefined();
   });
 });
 

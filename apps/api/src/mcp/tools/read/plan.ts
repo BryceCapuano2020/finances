@@ -121,11 +121,16 @@ export const getPlan = readTool({
     const stored = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
     const saving = savingsProgress(snapshot, month, settings);
     const third = month < monthOf(ctx.today) ? null : thirdPaycheck(snapshot, month);
+    const unplanned =
+      month >= monthOf(ctx.today) &&
+      !budgetFor(snapshot, month).length &&
+      !monthLines(snapshot.budget, month).length;
     const suggested =
-      input.response_format === "detailed"
-        ? suggestBudget(monthLines(snapshot.budget, month), autoBudget(snapshot, month)).map(
-            (l) => ({ category_id: l.categoryId, planned_cents: l.plannedCents }),
-          )
+      unplanned && input.response_format === "detailed"
+        ? suggestBudget([], autoBudget(snapshot, month)).map((l) => ({
+            category_id: l.categoryId,
+            planned_cents: l.plannedCents,
+          }))
         : undefined;
     const averages =
       input.response_format === "detailed"

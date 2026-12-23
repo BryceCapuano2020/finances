@@ -9,7 +9,7 @@ import {
   snakeKeys,
   type TransactionQuery,
 } from "@finances/core";
-import { loadPageSnapshot, loadReference } from "./load.ts";
+import { loadReference, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
@@ -107,7 +107,7 @@ export const getReference = readTool({
     const used =
       detailed && rules.length && ctx.connection.accountIds === "all"
         ? new Map(
-            analyzeRules(rules, (await loadPageSnapshot(ctx)).transactions).map((u) => [
+            analyzeRules(rules, (await loadSnapshot(ctx)).transactions).map((u) => [
               u.id,
               { matches: u.matchIds.length, unused: u.unused },
             ]),

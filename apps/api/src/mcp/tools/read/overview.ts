@@ -88,7 +88,9 @@ export const getOverview = readTool({
       insights: (await ctx.ledger.insights()).map((i) => ({
         key: i.key,
         title: i.title,
-        ...(i.figures.length ? { figures: i.figures as never } : {}),
+        ...(ctx.connection.accountIds === "all" && i.figures.length
+          ? { figures: i.figures as never }
+          : {}),
         ...(detailed ? { detail: i.detail, severity: i.severity, kind: i.kind } : {}),
       })),
       sync: runs.flatMap((run) => {

@@ -18,7 +18,6 @@ const CONSENT = "Consent of assistants stays with the owner";
 const OPERATOR = "Operator data is never served to assistants";
 const SERVER = "The server sets it";
 
-const GAP_HISTORY = "Gap: list_changes cannot filter by one object yet";
 const GAP_REVIEW = "Gap: no matching review tool yet";
 const GAP_EXPORT = "Gap: no export tool yet";
 
@@ -228,8 +227,7 @@ const ROUTES: Record<string, Coverage> = {
   "GET /api/sync-status": { tool: "get_overview" },
   "GET /api/changes": {
     tool: "list_changes",
-    as: { before: "cursor" },
-    not: { object: GAP_HISTORY, id: GAP_HISTORY },
+    as: { before: "cursor", id: "object_id" },
   },
   "POST /api/changes/:id/undo": { tool: "undo_change", as: { dryRun: "dry_run" } },
   "POST /api/changes/group/undo": { tool: "undo_change", as: { ids: "change_ids" } },
