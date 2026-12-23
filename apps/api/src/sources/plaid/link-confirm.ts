@@ -14,7 +14,13 @@ import type { CommandOutcome } from "../../db/write/run.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
-import { heldSessionPrefix, matchingSession, sessionAccounts, waitingAccounts } from "./held.ts";
+import {
+  allMatched,
+  heldSessionPrefix,
+  matchingSession,
+  sessionAccounts,
+  waitingAccounts,
+} from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
@@ -330,9 +336,13 @@ const claimHeld = async (db: D1Database, itemId: string, accounts: string[], ste
 export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
   const waiting = await waitingAccounts(deps.db, item.itemId);
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
+  // A first press may still be running, or may have finished while this one was on its way.
   const join = async () => {
     const running = await matchingSession(deps.db, item.itemId);
-    if (!running) return null;
+    if (!running)
+      return (await allMatched(deps.db, item.itemId, Object.keys(body.matches)))
+        ? { ok: true as const }
+        : null;
     const claimed = await sessionAccounts(deps.db, running);
     return [...named].every((id) => claimed.includes(id))
       ? { ok: true as const }
