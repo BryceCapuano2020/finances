@@ -31,7 +31,7 @@ import { delayedCommit } from "./lib/delayedCommit.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
-import { withHeld } from "./lib/heldChanges.ts";
+import { captureHeld } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import {
@@ -337,6 +337,7 @@ export const DataProvider = ({
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
+    const withHeld = captureHeld();
     const fresh = await loadLive(current.current?.savedFilters ?? []);
     if (!refreshes.isLatest(token)) return null;
     return { ...fresh, snapshot: editWithEvidence(fresh.snapshot, withHeld) };

@@ -246,13 +246,12 @@ test("a failed save is put back while a merge waits to be sent", async ({ page }
   await expect(toggle).toBeChecked({ timeout: 3_000 });
 });
 
-test("undoing a merge reads older history again", async ({ page }) => {
-  const older = { before: "2020-01-01", firstDate: "2019-01-01", totals: [] };
+test("undoing a merge reads again", async ({ page }) => {
   let reads = 0;
   await openLive(page, "/settings/categories", {
     "GET /api/snapshot": (r) => {
       reads += 1;
-      return r.fulfill({ json: { ...demoSnapshot(), older } });
+      return r.fulfill({ json: demoSnapshot() });
     },
   });
   await page.locator("main h1").waitFor();
@@ -260,6 +259,48 @@ test("undoing a merge reads older history again", async ({ page }) => {
   const opened = reads;
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => reads).toBe(opened + 1);
+});
+
+test("a read sent before a merge was saved does not bring the merged category back", async ({
+  page,
+}) => {
+  let reads = 0;
+  const answer = gate();
+  await openLive(page, "/wealth", {
+    "GET /api/snapshot": async (r) => {
+      reads += 1;
+      if (reads === 2) await answer.passed;
+      await r.fulfill({ json: demoSnapshot() });
+    },
+    "PATCH /api/preferences": respond(500, { error: "Could not save" }),
+    "POST /api/categories/restaurants/merge": (r) => r.fulfill({ json: {} }),
+  });
+  await runPalette(page, "merge restaurants into groceries");
+  const toggle = page.getByRole("switch", { name: /Include accounts before they connected/ });
+  await toggle.setChecked(false, { force: true });
+  await expect.poll(() => reads).toBe(2);
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/categories/restaurants/merge"));
+  await page.clock.runFor(12_000);
+  await saved;
+  const read = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+  answer.open();
+  await read;
+  await runPalette(page, "categories");
+  await expect(page.locator("main")).toContainText("Groceries");
+  await expect(page.locator("main").getByText("Restaurants")).toHaveCount(0);
+});
+
+test("a failed refile is reported before the read that follows it", async ({ page }) => {
+  let reads = 0;
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": async (r) => {
+      reads += 1;
+      if (reads === 1) await r.fulfill({ json: demoSnapshot() });
+    },
+    "PATCH /api/transactions": respond(500, { error: "Could not move" }),
+  });
+  await runPalette(page, "recategorize corner market to restaurants");
+  await expect(page.getByText("Could not move")).toBeVisible({ timeout: 3_000 });
 });
 
 test("two failed saves are both put back when their reads overlap", async ({ page }) => {

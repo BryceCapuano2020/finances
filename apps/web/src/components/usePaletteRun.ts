@@ -73,21 +73,24 @@ const runner = (data: Data, toast: ToastApi) => {
         },
       });
     };
-    const saved = patch(
+    const failed = (e: unknown) => {
+      toast.show(errorMessage(e));
+      announceListEdits(restore());
+    };
+    patch(
       (t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }),
       async () => {
-        const r = await moveInChunks(c.ids, c.categoryId);
+        const r = await moveInChunks(c.ids, c.categoryId).catch((e) => {
+          failed(e);
+          throw e;
+        });
         done(r.changeIds, r.skipped);
       },
-    );
+    ).catch(() => {});
     announceListEdits(
       moved.map((id) => ({ id, patch: { categoryId: c.categoryId, categoryFromUser: true } })),
     );
-    if (demo) return done([], splitIds.size);
-    saved.catch((e) => {
-      toast.show(errorMessage(e));
-      announceListEdits(restore());
-    });
+    if (demo) done([], splitIds.size);
   };
 
   // Toast success only once the server has said yes; otherwise report the error.

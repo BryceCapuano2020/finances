@@ -25,11 +25,11 @@ export const mergeWithUndo = (
   recordMerge(from.id, into.id);
   const merged = (s: Snapshot) => mergeCategoryInto(s, from.id, into.id);
   editSnapshot(merged, () => Promise.resolve());
-  const release = holdOverReads(merged);
+  const held = holdOverReads(merged);
   const pending = delayedCommit(() => {
     if (demo) return;
-    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(release, async (e) => {
-      release();
+    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, async (e) => {
+      held.drop();
       toast.show(errorMessage(e));
       await refresh().catch(() => {});
     });
@@ -39,12 +39,12 @@ export const mergeWithUndo = (
     onExpire: pending.settle,
     run: () => {
       pending.cancel();
-      release();
+      held.drop();
       forgetMerge(from.id);
       editSnapshot(
         (s) => unmergeCategory(s, before, from.id, into.id),
         () => Promise.resolve(),
-        (s) => !!s.older,
+        () => true,
       );
     },
   });

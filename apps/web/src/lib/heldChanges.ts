@@ -1,14 +1,35 @@
 import type { Snapshot } from "./merchant.ts";
 
-const held = new Set<(s: Snapshot) => Snapshot>();
+interface Held {
+  change: (s: Snapshot) => Snapshot;
+  dropped: boolean;
+}
 
-/** Keeps a change the server has not been sent on top of every read, until released. */
+const held = new Set<Held>();
+
+/**
+ * A change the server has not been sent yet. `sent` keeps it on reads already under way, which may
+ * not hold it, and `drop` takes it off every read.
+ */
 export const holdOverReads = (change: (s: Snapshot) => Snapshot) => {
-  held.add(change);
-  return (): void => {
-    held.delete(change);
+  const entry: Held = { change, dropped: false };
+  held.add(entry);
+  return {
+    sent: (): void => {
+      held.delete(entry);
+    },
+    drop: (): void => {
+      entry.dropped = true;
+      held.delete(entry);
+    },
   };
 };
 
-export const withHeld = (snapshot: Snapshot): Snapshot =>
-  [...held].reduce((s, change) => change(s), snapshot);
+/** Call as a read starts; apply the result to what it returns. */
+export const captureHeld = () => {
+  const early = [...held];
+  return (snapshot: Snapshot): Snapshot =>
+    [...new Set([...early, ...held])]
+      .filter((entry) => !entry.dropped)
+      .reduce((s, entry) => entry.change(s), snapshot);
+};
