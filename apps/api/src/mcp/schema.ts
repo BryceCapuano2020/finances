@@ -9,6 +9,9 @@ type Json = Record<string, unknown>;
 
 const PAIR_REPORTS = new Set(["merge_transactions", "merge_accounts"]);
 
+const SKIPPABLE = new Set(["properties", "required"]);
+const isEmpty = (v: unknown) => typeof v === "object" && v !== null && Object.keys(v).length === 0;
+
 const compact = (schema: unknown): unknown => {
   if (Array.isArray(schema)) return schema.map(compact);
   if (typeof schema !== "object" || schema === null) return schema;
@@ -18,21 +21,20 @@ const compact = (schema: unknown): unknown => {
     if (!("enum" in value) && !("const" in value))
       return compact({ ...rest, ...value, type: [value.type, "null"] });
   }
-  return Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, compact(v)]));
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([k, v]) => !(SKIPPABLE.has(k) && isEmpty(v)))
+      .map(([k, v]) => [k, compact(v)]),
+  );
 };
+
+const anyRow = { kind: "list", of: { kind: "object", fields: {} } } as const;
 
 export const servedOutput = (tool: ToolDef): Json => {
   if (!isWrite(tool)) return compact(outputSchema(tool.output)) as Json;
-  const full = outputSchema(WRITE_RESULT) as Json & { properties: Record<string, Json> };
-  const { report, ...properties } = full.properties;
-  return compact({
-    ...full,
-    properties: {
-      ...properties,
-      rows: { ...properties.rows, items: { type: "object" } },
-      ...(PAIR_REPORTS.has(tool.name) ? { report } : {}),
-    },
-  }) as Json;
+  const { report, rows: _, ...shared } = WRITE_RESULT;
+  const paired = PAIR_REPORTS.has(tool.name) ? { report } : {};
+  return compact(outputSchema({ ...shared, rows: anyRow, ...paired })) as Json;
 };
 
 export const servedAnnotations = ({ idempotentHint, ...hints }: ToolDef["annotations"]) =>
