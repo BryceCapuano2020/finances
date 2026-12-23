@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/cloud-run.sh
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
-from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land
+from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land part failed_tests audit_evidence audits_without_evidence
 eval "$(sed -n '/^has_holdouts()/p; /^failed_files()/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -163,6 +163,37 @@ expect "a browser failure seen before the limit still counts" "$(cat "$tmp/resul
 printf '  1) [chromium] › e2e/a.e2e.ts:1:1 › a\n  1 flaky\n  9 passed (1m)\n' >"$tmp/log.e2e1.log"; audit; lane_code=1; go >/dev/null
 expect "a flaky test in a finished half does not" "$(cat "$tmp/result")" "0  full"
 rm -f "$tmp"/log.*
+for part in check holdout; do
+  audit; lane_code=1; echo ' FAIL  src/a.test.ts > a' >"$tmp/log.$part.log"; go >/dev/null
+  expect "a unit failure seen before the limit in $part still counts" "$(cat "$tmp/result")" "1  full"
+  rm -f "$tmp"/log.*
+done
+audit; lane_code=1; printf ' FAIL  src/a.test.ts > a\nPassed alone: apps/api src/a.test.ts\n' >"$tmp/log.check.log"; go >/dev/null
+expect "a unit test that then passed alone does not" "$(cat "$tmp/result")" "0  full"
+rm -f "$tmp"/log.*
+set -m; (logbase="$tmp/lint"; part check false) >/dev/null 2>&1 & wait $! 2>/dev/null; set +m
+expect "a check that dies in lint or types is a failure" "$(logbase="$tmp/lint"; cat "$logbase.failed"; ran_out && echo "out of time")" check
+evidence() { sed -n 's/^audit: //p' "$verify_dir/shadow/x-$1.txt"; }
+seen() { local n=0 line; for line in "$@"; do n=$((n + 1)); printf 'decided: audit\naudit: %s\n' "$line" >"$verify_dir/shadow/old-$n.txt"; done; }
+audit; go >/dev/null
+expect "a finished audit that agrees says so" "$(evidence 1)" agrees
+audit; lane_code=1 api_jobs="$red" lane_failed=$'check\n'; go >/dev/null
+expect "failing on both sides agrees" "$(evidence 1)" agrees
+audit; lane_code=1; go >/dev/null
+expect "an audit out of time is no evidence" "$(evidence 1)" "no evidence (1 of 2)"
+audit; api_jobs="$open"; go >/dev/null
+expect "an audit GitHub has not finished is no evidence" "$(evidence 1)" "no evidence (1 of 2)"
+fresh; seen "no evidence (1 of 2)"; go >/dev/null
+expect "the batch after an audit without evidence is an audit" "$(cat "$tmp/result") $(evidence 1)" "0  full agrees"
+go >/dev/null
+expect "and then GitHub decides again" "$(cat "$tmp/result")" "0 "
+two=("no evidence (1 of 2)" "no evidence (2 of 2)")
+fresh; seen agrees "no evidence (1 of 2)"; lane_code=1; go >/dev/null
+expect "the second one in a row is counted" "$(evidence 1)" "no evidence (2 of 2)"
+fresh; seen "${two[@]}"; lane_code=1; go >/dev/null
+expect "after two GitHub decides nothing" "$(cat "$tmp/result") $(evidence 1)" "1  full no evidence (paused)"
+fresh; seen agrees "${two[@]}"; go >/dev/null; go >/dev/null
+expect "one finished audit that agrees ends the pause" "$(evidence 1) $(cat "$tmp/result")" "agrees 0 "
 slow_pr() (
   logbase="$tmp/slow" heads=(abcdef012345) prs=(12) features=("") failed_prs="" dry=false stage_limit=1200
   rm -f "$logbase".*; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"
@@ -175,7 +206,7 @@ slow_pr() (
   report_fail() { echo "verdict FAIL" >>"$tmp/said"; }
   gh() {
     case "$*" in
-      *--paginate*) cat "$tmp/comments" ;;
+      *--paginate*) cat "$tmp/comments" && [ -z "${unreadable:-}" ] ;;
       *"labels[]=needs-lead"*) echo "label" >>"$tmp/said" ;;
       *body=*) echo "comment" >>"$tmp/said"; sed -n 's/.*body=//p' <<<"$*" >>"$tmp/comments" ;;
     esac
@@ -186,4 +217,5 @@ slow_pr() (
 expect "a PR out of time keeps its PASS and is told once" "$(slow_pr)" "status error comment 12"
 expect "a second time at the same commit goes to the lead" "$(slow_pr)" "status error label comment 12"
 expect "a PR that fails a test still gets a FAIL" "$(slow_pr check)" "status failure verdict FAIL 12"
+expect "a PR whose comments cannot be read gets no second comment" "$(unreadable=1; slow_pr)" "status error 12"
 exit "$fails"

@@ -227,6 +227,8 @@ Rebase onto main, fix with a failing test first, and run these files before push
 ran_out() {
   local log
   [ ! -s "$logbase.failed" ] || return 1
+  grep -q '^Passed alone: ' "$logbase.check.log" 2>/dev/null || [ -z "$(failed_tests "$logbase.check.log")" ] || return 1
+  [ -z "$(failed_tests "$logbase.holdout.log")" ] || return 1
   for log in "$logbase.e2e1.log" "$logbase.e2e2.log"; do
     if grep -qE '^ +[0-9]+ passed' "$log" 2>/dev/null && ! grep -qE '^ +[0-9]+ failed' "$log"; then continue; fi
     ! perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" 2>/dev/null | grep -qE '^ +[0-9]+\) \[' || return 1
@@ -234,10 +236,11 @@ ran_out() {
 }
 
 out_of_time() {
-  local pr="$1" head="$2" note
+  local pr="$1" head="$2" note said
   note="Out of time at ${head:0:7}:"
   ! $dry || return 0
-  if gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "$note"; then
+  said="$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null)" || { echo "Could not read the comments on #$pr." >&2; return 0; }
+  if grep -qF "$note" <<<"$said"; then
     gh api -X POST "repos/{owner}/{repo}/issues/$pr/labels" -f 'labels[]=needs-lead' >/dev/null 2>&1 || true
     note="Needs lead: out of time twice at ${head:0:7}."
   fi
@@ -760,10 +763,25 @@ shadow_record() {
       echo "seconds: $2"
       echo "decided: $3"
       echo "cloud: $4"
+      [ -z "${5:-}" ] || echo "audit: $5"
     } >"$verify_dir/$file"
     git -C "$verify_dir" add "$file" && git -C "$verify_dir" commit -qm "shadow: $shadow_branch" &&
       git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q
   } >/dev/null 2>&1 || true
+}
+
+audits_without_evidence() {
+  { cat "$verify_dir"/shadow/*.txt 2>/dev/null || true; } | awk '/^audit: no evidence/ { n++; next } /^audit: / { n = 0 } END { print n + 0 }'
+}
+
+audit_evidence() {
+  case "$1:$2" in
+    0:pass) echo agrees; return ;;
+    0:red*) echo disagrees; return ;;
+    [1-9]*:red*) ran_out || { echo agrees; return; } ;;
+    [1-9]*:pass) ran_out || { only_hidden_failed && echo agrees || echo disagrees; return; } ;;
+  esac
+  if [ "$3" = paused ]; then echo "no evidence (paused)"; else echo "no evidence ($(($(audits_without_evidence) + 1)) of 2)"; fi
 }
 
 cloud_mode() {
@@ -771,6 +789,7 @@ cloud_mode() {
   [ -n "$shadow_branch" ] || { echo local; return; }
   [ ! -f "$verify_dir/shadow/off" ] || { echo local; return; }
   git -C "$work" diff --no-renames --name-only "$base" HEAD | cloud_safe_files || { echo local; return; }
+  case "$(audits_without_evidence)" in 0) ;; 1) echo audit; return ;; *) echo paused; return ;; esac
   n="$(grep -lE '^decided: (cloud|audit)$' "$verify_dir"/shadow/*.txt 2>/dev/null | wc -l)"
   if audit_due "$((n))"; then echo audit; else echo cloud; fi
 }
@@ -808,7 +827,7 @@ cloud_stage() {
 }
 
 stage() {
-  local code=0 started=$SECONDS mode result
+  local code=0 started=$SECONDS mode result audit="" by=local
   shadow_push || true
   mode="$(cloud_mode)"
   if [ "$mode" = cloud ]; then
@@ -820,21 +839,18 @@ stage() {
   test_batch || code=$?
   result=none
   [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
-  if [ "$code" -ne 0 ] && [ "$mode" != local ] && [ "$result" = pass ] && ran_out; then
-    echo "The full run here ran out of time and no test failed. GitHub passed this commit."
-    if cloud_stage "$SECONDS"; then
-      shadow_record 0 $((SECONDS - started)) cloud pass || true
+  case "$mode" in
+    audit | paused) audit="$(audit_evidence "$code" "$result" "$mode")"; by=audit; echo "Audit of GitHub's run: $audit." ;;
+    cloud) case "$code:$result" in 0:red*) echo "DISAGREEMENT: GitHub says $result and the full run here passes. The run here decides." ;; esac ;;
+  esac
+  case "$mode:$code:$result" in audit:[1-9]*:pass | cloud:[1-9]*:pass)
+    if ran_out && echo "The full run here ran out of time and no test failed. GitHub passed this commit." && cloud_stage "$SECONDS"; then
+      shadow_record 0 $((SECONDS - started)) cloud pass "$audit" || true
       return 0
-    fi
-  fi
-  case "$mode:$code:$result" in cloud:0:red*) echo "DISAGREEMENT: GitHub says $result and the full run here passes. The run here decides." ;; esac
-  shadow_record "$code" $((SECONDS - started)) "$([ "$mode" = audit ] && echo audit || echo local)" "$result" || true
-  if [ "$mode" = audit ]; then
-    case "$code:$result" in
-      0:red*) cloud_off "$shadow_branch passes here and GitHub says $result" ;;
-      [1-9]*:pass) ran_out || only_hidden_failed || cloud_off "$shadow_branch fails here and passes on GitHub" ;;
-    esac
-  fi
+    fi ;;
+  esac
+  shadow_record "$code" $((SECONDS - started)) "$by" "$result" "$audit" || true
+  [ "$audit" != disagrees ] || cloud_off "$shadow_branch $([ "$code" -eq 0 ] && echo passes || echo fails) here and GitHub says $result"
   return "$code"
 }
 
