@@ -18,16 +18,17 @@ const manual = {
     }),
 };
 
+// Opened by its link, not a click: the row starts below the fold in a day box WebKit skips
+// drawing, so scrolling to it and clicking depends on when that box and the fonts are laid out.
+const gym = demoSnapshot().transactions.find(
+  (t) => t.accountId === "card1" && t.merchant === "Ironworks Gym",
+);
+
 const openAmount = async (page: Page, sent: unknown[]) => {
   page.on("request", (r) => {
     if (r.method() !== "GET" && r.url().includes("/api/")) sent.push(r.postDataJSON());
   });
-  await openLive(page, "/spending/transactions", manual);
-  await page
-    .locator(".tx-block", { hasText: "Ironworks Gym" })
-    .first()
-    .locator("[data-tx-open]")
-    .click();
+  await openLive(page, `/spending/transactions?tx=${gym?.id}`, manual);
   return page.locator(".drawer").getByLabel("Amount");
 };
 
