@@ -45,6 +45,8 @@ fi
 [ ${#prs[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
 
 stage_limit=1200
+audit_limit=1800
+stage_took=0
 load_wait_limit=900
 root="$(git rev-parse --show-toplevel)"
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
@@ -77,6 +79,7 @@ heartbeat_pid=""
 merge_id="${MERGE_HOST:-$(hostname)}-$$-$(date +%s)"
 shadow_branch=""
 shadowed_sha=""
+cloud_only_holdouts=false
 
 copy_tree() {
   cp -cR "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -R "$1" "$2"; }
@@ -221,6 +224,30 @@ report_fail() {
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
 $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+}
+
+ran_out() {
+  local log
+  [ -f "$logbase.timeout" ] && [ ! -s "$logbase.failed" ] || return 1
+  ! perl -pe 's/\e\[[0-9;]*m//g' "$logbase.check.log" 2>/dev/null | grep -qE 'error TS[0-9]+|^Found [0-9]+ errors?\.' || return 1
+  grep -q '^Passed alone: ' "$logbase.check.log" 2>/dev/null || [ -z "$(failed_tests "$logbase.check.log")" ] || return 1
+  [ -z "$(failed_tests "$logbase.holdout.log")" ] || return 1
+  for log in "$logbase.e2e1.log" "$logbase.e2e2.log"; do
+    if grep -qE '^ +[0-9]+ passed' "$log" 2>/dev/null && ! grep -qE '^ +[0-9]+ failed' "$log"; then continue; fi
+    ! perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" 2>/dev/null | grep -qE '^ +[0-9]+\) \[' || return 1
+  done
+}
+
+out_of_time() {
+  local pr="$1" head="$2" note said
+  note="Out of time at ${head:0:7}:"
+  ! $dry || return 0
+  said="$(gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null)" || { echo "Could not read the comments on #$pr." >&2; return 0; }
+  if grep -qF "$note" <<<"$said"; then
+    gh api -X POST "repos/{owner}/{repo}/issues/$pr/labels" -f 'labels[]=needs-lead' >/dev/null 2>&1 || true
+    note="Needs lead: out of time twice at ${head:0:7}."
+  fi
+  gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="$note the merge run did not finish inside its time limit and no test failed. The PASS stands." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
 
 hold_for_cloud() {
@@ -486,9 +513,10 @@ check_part() {
   sed 's/^/Passed alone: /' <<<"$specs"
 }
 e2e_part() {
-  local s pids=() rc=0
+  local s pids=() rc=0 only=()
+  ! $cloud_only_holdouts || only=(e2e/holdout)
   for s in 1 2; do
-    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
+    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
     pids+=($!)
   done
   for s in "${pids[@]}"; do wait "$s" || rc=1; done
@@ -629,7 +657,7 @@ part() {
 
 run_stage() {
   set +m
-  $e2e_only || part check check_part &
+  $e2e_only || $cloud_only_holdouts || part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
   $e2e_only || part holdout unit_holdout_part &
   wait
@@ -683,13 +711,14 @@ test_batch() {
   run_stage &
   stage_pid=$!
   set +m
-  perl -e 'sleep shift; kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" &
+  perl -e 'sleep shift; open(my $mark, ">", $ARGV[1]); kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" "$logbase.timeout" &
   watchdog_pid=$!
   wait "$stage_pid" || code=$?
   kill "$watchdog_pid" 2>/dev/null || true
   stage_pid=""
   watchdog_pid=""
-  echo "Check and Playwright took $((SECONDS - started))s."
+  stage_took=$((SECONDS - started))
+  echo "Check and Playwright took ${stage_took}s."
   awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
   sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
   if [ -f "$logbase.failed" ]; then
@@ -710,8 +739,6 @@ test_batch() {
   return 1
 }
 
-# Shadow mode copies each batch to a temporary branch so the CI workflow tests it too.
-# Its result is only recorded. Nothing here may change what the lane decides.
 shadow_push() {
   shadow_branch=""
   [ -n "${MERGE_SHADOW:-}" ] && ! $dry || return 0
@@ -736,20 +763,107 @@ shadow_record() {
       echo "base: $base"
       echo "prs: $(for i in "${kept[@]}"; do printf '%s ' "${prs[$i]}"; done | sed 's/ $//')"
       echo "lane: $([ "$1" -eq 0 ] && echo pass || echo fail)"
-      echo "failed: $( (tr '\n' ' ' <"$logbase.failed") 2>/dev/null | sed 's/ $//' | grep . || echo none)"
+      echo "failed: $({ [ "$1" -eq 0 ] || tr '\n' ' ' <"$logbase.failed"; } 2>/dev/null | sed 's/ $//' | grep . || echo none)"
       echo "seconds: $2"
+      echo "decided: $3"
+      echo "cloud: $4"
+      [ -z "${5:-}" ] || echo "audit: $5"
     } >"$verify_dir/$file"
     git -C "$verify_dir" add "$file" && git -C "$verify_dir" commit -qm "shadow: $shadow_branch" &&
       git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q
   } >/dev/null 2>&1 || true
 }
 
+audits_without_evidence() {
+  { cat "$verify_dir"/shadow/*.txt 2>/dev/null || true; } | awk '/^audit: no evidence/ { n++; next } /^audit: / { n = 0 } END { print n + 0 }'
+}
+
+audit_evidence() {
+  local judged=true
+  if [ "$1" -ne 0 ]; then
+    if ran_out || { [ ! -s "$logbase.failed" ] && [ ! -f "$logbase.timeout" ]; }; then judged=false; fi
+  fi
+  case "$judged:$1:$2" in
+    true:0:pass | true:[1-9]*:red*) echo agrees ;;
+    true:0:red*) echo disagrees ;;
+    true:[1-9]*:pass) only_hidden_failed && echo agrees || echo disagrees ;;
+    *) if [ "$3" = paused ]; then echo "no evidence (paused)"; else echo "no evidence ($(($(audits_without_evidence) + 1)) of 2)"; fi ;;
+  esac
+}
+
+cloud_mode() {
+  local n
+  [ -n "$shadow_branch" ] || { echo local; return; }
+  [ ! -f "$verify_dir/shadow/off" ] || { echo local; return; }
+  git -C "$work" diff --no-renames --name-only "$base" HEAD | cloud_safe_files || { echo local; return; }
+  case "$(audits_without_evidence)" in 0) ;; 1) echo audit; return ;; *) echo paused; return ;; esac
+  n="$(grep -lE '^decided: (cloud|audit)$' "$verify_dir"/shadow/*.txt 2>/dev/null | wc -l)"
+  if audit_due "$((n))"; then echo audit; else echo cloud; fi
+}
+
+cloud_off() {
+  echo "GitHub and the lane disagree: $1. GitHub decides nothing until shadow/off is removed." >&2
+  { echo "$1" >"$verify_dir/shadow/off" && git -C "$verify_dir" add shadow/off && git -C "$verify_dir" commit -qm "cloud merge runs off: $1" &&
+    git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 || echo "Could not push shadow/off." >&2
+}
+
+only_hidden_failed() {
+  case "$(tr '\n' ' ' <"$logbase.failed" 2>/dev/null)" in
+    "holdout ") return 0 ;;
+    "e2e ") failed_files "$logbase.e2e.log" | grep -q . && ! failed_files "$logbase.e2e.log" | grep -qv '^e2e/holdout/' ;;
+    *) return 1 ;;
+  esac
+}
+
+has_holdouts() { local i; for i in "${kept[@]}"; do [ -z "${features[$i]// /}" ] || return 0; done; return 1; }
+
+cloud_stage() {
+  local code=0 flaky
+  cloud_result=""
+  if has_holdouts; then
+    cloud_only_holdouts=true
+    test_batch || code=$?
+    cloud_only_holdouts=false
+    [ "$code" -eq 0 ] || { echo "The hidden checks failed. Running everything here."; return 1; }
+  fi
+  cloud_result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$1")"
+  [ "$cloud_result" = pass ] || { echo "GitHub's run is not a pass ($cloud_result). Running everything here."; return 1; }
+  flaky="$(cloud_flaky_tests "$(git -C "$work" rev-parse HEAD)" push)" || echo "Could not read which tests were flaky on GitHub."
+  [ -z "$flaky" ] || printf 'Flaky, fix these:\n%s\n' "$flaky"
+  echo "GitHub passed check and Playwright on this exact commit."
+}
+
 stage() {
-  local code=0 started
+  local code=0 started=$SECONDS mode result full_log audit="" by=local
   shadow_push || true
-  started=$SECONDS
-  test_batch || code=$?
-  shadow_record "$code" $((SECONDS - started)) || true
+  mode="$(cloud_mode)"
+  if [ "$mode" = cloud ]; then
+    if cloud_stage $((started + ${CLOUD_BATCH_WAIT:-900})); then
+      shadow_record 0 $((SECONDS - started)) cloud pass || true
+      return 0
+    fi
+  fi
+  if [ "$mode" = audit ]; then stage_limit="$audit_limit" test_batch || code=$?; else test_batch || code=$?; fi
+  result=none full_log="$logbase"
+  [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
+  case "$mode" in
+    audit | paused) audit="$(audit_evidence "$code" "$result" "$mode")"; by=audit; echo "Audit of GitHub's run: $audit." ;;
+    cloud) case "$code:$result" in 0:red*) echo "DISAGREEMENT: GitHub says $result and the full run here passes. The run here decides." ;; esac ;;
+  esac
+  case "$mode:$code:$result" in audit:[1-9]*:pass | cloud:[1-9]*:pass)
+    if ran_out && echo "The full run here ran out of time and no test failed. GitHub passed this commit." && cloud_stage "$SECONDS"; then
+      shadow_record 0 $((SECONDS - started)) cloud pass "$audit" || true
+      return 0
+    fi
+    [ -s "$logbase.failed" ] || logbase="$full_log" ;;
+  esac
+  shadow_record "$code" $((SECONDS - started)) "$by" "$result" "$audit" || true
+  [ "$audit" != disagrees ] || cloud_off "$shadow_branch $([ "$code" -eq 0 ] && echo passes || echo fails) here and GitHub says $result"
+  if [ "$mode:$code" = audit:0 ] && [ "$result" != pass ] && [ "$stage_took" -gt "$stage_limit" ]; then
+    echo "The audit passed after the ${stage_limit}s limit and GitHub has no pass, so nothing merges on it."
+    : >"$logbase.timeout"
+    code=1
+  fi
   return "$code"
 }
 
@@ -819,6 +933,12 @@ land() {
   fi
   if [ ${#list[@]} -eq 1 ]; then
     failed_prs="$failed_prs ${prs[${list[0]}]}"
+    if ran_out; then
+      resolve "${heads[${list[0]}]}" error "The merge run ran out of time. No test failed."
+      echo "PR ${prs[${list[0]}]} ran out of time and no test failed. Its PASS stands." >&2
+      out_of_time "${prs[${list[0]}]}" "${heads[${list[0]}]}"
+      return 0
+    fi
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
     report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"

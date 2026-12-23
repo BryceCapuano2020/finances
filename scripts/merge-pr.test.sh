@@ -291,6 +291,8 @@ shadow_run() (
   git() { echo "git $*" >>"$box/calls"; case "$*" in *"push -q origin HEAD:refs"*) return "${PUSH_RC:-0}" ;; *rev-parse*) echo abc123 ;; *verify*push*) return "${RECORD_RC:-0}" ;; esac; }
   install() { echo install >>"$box/calls"; }
   test_batch() { [ -z "${FAILS:-}" ] || echo "$FAILS" >"$logbase.failed"; return "${STAGE_RC:-0}"; }
+  cloud_mode() { echo local; }
+  cloud_settled() { echo none; }
   code=0
   for _ in $(seq "${ROUNDS:-1}"); do stage >/dev/null || code=$?; done
   [ "${1:-}" != order ] || { sed -n 's/^install$/install/p; s/.*HEAD:refs.*/push/p' "$box/calls" | tr '\n' ' ' | sed 's/ $//'; return; }
@@ -305,7 +307,7 @@ expect "a refused record does not change the lane's answer" "$(MERGE_SHADOW=1 RE
 expect "packages are installed before the push, since the pre-push check needs them" "$(MERGE_SHADOW=1 shadow_run order)" "install push"
 expect "a dry run pushes nothing" "$(MERGE_SHADOW=1 DRY=true shadow_run | head -1)" "rc=0 pushed=0"
 expect "a retry of the same batch is not recorded twice" "$(MERGE_SHADOW=1 ROUNDS=2 shadow_run | head -1)" "rc=0 pushed=1"
-expect "only the shadow wrapper tests a batch" "$(grep -cE '(^|[ (])test_batch( |$)' "$here/merge-pr.sh")" 1
+expect "only the shadow wrapper tests a batch" "$(sed '/^stage()/,/^}/d; /^cloud_stage()/,/^}/d' "$here/merge-pr.sh" | grep -cE '(^|[ (])test_batch( |$)')" 0
 ready_rounds() (
   unset MERGE_PR_STATE
   box="$(mktemp -d)" && mkdir "$box/bin"
