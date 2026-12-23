@@ -61,11 +61,15 @@ expect /health 200
 expect /api/snapshot 401
 expect /api/nothing-here 401
 expect_served /assets/app-1a2b.js '200|text/javascript*|public, max-age=31536000, immutable'
-for missing in /assets/app-gone.js /assets/app-gone.css /assets/font-gone.woff2 /assets/ /assets/deeper/gone.js; do
+for missing in /assets/app-gone.js /assets/app-gone.css /assets/font-gone.woff2 /assets/ /assets/deeper/gone.js //assets/gone.js /%61ssets/gone.js; do
   expect_served "$missing" '404|text/plain*|no-store'
 done
 for page in / /wealth /connect/abc /oauth-return /api /assets; do
   expect_served "$page" '200|text/html*|*'
+done
+for spelling in //api/snapshot /api%2Fsnapshot /%61pi/snapshot; do
+  got="$(curl -s -o /dev/null -w '%{http_code}|%header{location}' "http://127.0.0.1:$port$spelling?a=1")"
+  [ "$got" = "307|/api/snapshot?a=1" ] || fail "$spelling returned $got, expected a redirect to the Worker route"
 done
 curl -sI "http://127.0.0.1:$port/connect/abc" | grep -qi '^content-security-policy:' || fail "the app page lost its security headers"
 echo "smoke: worker boots on workerd with every migration applied to local D1, and missing assets are 404"
