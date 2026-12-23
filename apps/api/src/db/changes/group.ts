@@ -105,6 +105,11 @@ export const undoGroup = async (
       rows: fresh.flatMap(toChangeRows).map((r) => ({ ...r, before: r.after, after: r.before })),
       skipped,
     };
+  const skippedKeys = new Set(changed.filter(stale).map(rowKey));
+  const restored = ids.filter((id) => {
+    const rows = batchRows[found.findIndex((b) => b.id === id)] ?? [];
+    return !rows.length || !rows.every((r) => skippedKeys.has(rowKey(r)));
+  });
   const undoId = crypto.randomUUID();
   const restores: Restore[] = fresh.map((r) => ({
     table: r.tbl,
@@ -132,12 +137,17 @@ export const undoGroup = async (
           .prepare(
             "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
           )
-          .bind(undoId, JSON.stringify(ids)),
+          .bind(undoId, JSON.stringify(restored)),
+        db
+          .prepare(
+            "UPDATE change_batches SET undone_by = NULL WHERE undone_by IN (SELECT value FROM json_each(?))",
+          )
+          .bind(JSON.stringify(restored)),
         ...links.after,
       ],
       { undoes: newest.id, id: undoId, first: [...guards, ...links.before, ...down.statements] },
     );
-  const result = await guardedUndo(db, ids, guards, write);
+  const result = await guardedUndo(db, restored, guards, write);
   if (result === "raced" || result === "depends")
     return stopped(result, fresh.flatMap(toChangeRows));
   const made = await changeBatch(db, undoId);
