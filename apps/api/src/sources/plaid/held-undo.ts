@@ -1,6 +1,6 @@
 import { changeLog } from "../../db/changes/capture.ts";
 import { d1Ledger } from "../../db/ledger.ts";
-import { bankAccounts, bankData } from "../../db/write/bank-removal.ts";
+import { bankAccounts, bankData, bankRowIds, nameDropped } from "../../db/write/bank-removal.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
 import { matchingSession, sessionAccounts } from "./held.ts";
 import { addedByHand, editedSince, guardEdits } from "./undo-blockers.ts";
@@ -8,11 +8,13 @@ import { SYNC_ACTOR } from "./writes.ts";
 
 const IN_IDS = "IN (SELECT value FROM json_each(?1))";
 
-/** What the person changed by hand since the match, in words, or null. */
-export const editedSinceMatch = async (db: D1Database, session: string) =>
-  editedSince(db, JSON.stringify(await sessionAccounts(db, session)), session, "match");
+/** What the person changed by hand since the match, or null. */
+export const editedSinceMatch = async (db: D1Database, session: string, drop = 0) => {
+  const accounts = JSON.stringify(await sessionAccounts(db, session));
+  return (await editedSince(db, accounts, session, "match", drop)).blocked;
+};
 
-export const heldBlocker = async (db: D1Database, itemId: string, session: string) => {
+export const heldBlocker = async (db: D1Database, itemId: string, session: string, drop = 0) => {
   const accounts = await sessionAccounts(db, session);
   if (!accounts.length) return "unknown" as const;
   const running = await matchingSession(db, itemId);
@@ -20,8 +22,8 @@ export const heldBlocker = async (db: D1Database, itemId: string, session: strin
   if (await addedByHand(db, JSON.stringify(accounts), JSON.stringify([session])))
     return "added_by_hand" as const;
   if (running) return null;
-  const edited = await editedSinceMatch(db, session);
-  return edited ? { edited } : null;
+  const blocked = await editedSinceMatch(db, session, drop);
+  return blocked ? { blocked } : null;
 };
 
 const holdAgain = (db: D1Database, itemId: string, ids: string, error: string | null) => [
@@ -58,6 +60,7 @@ export const undoHeld = async (
   session: string,
   stamp: string,
   error: string | null = null,
+  drop = 0,
 ) => {
   const accounts = await sessionAccounts(db, session);
   if (!accounts.length) return "unknown" as const;
@@ -66,8 +69,9 @@ export const undoHeld = async (
   if (running && running !== session) return "linking" as const;
   if (await addedByHand(db, ids, JSON.stringify([session]))) return "added_by_hand" as const;
   if (running) await rememberRollback(db, itemId, session, error);
-  const edited = await editedSinceMatch(db, session);
-  if (edited) return { edited };
+  const { blocked, dropped } = await editedSince(db, ids, session, "match", drop);
+  if (blocked) return { blocked };
+  const rowIds = await bankRowIds(db, ids);
   const log = changeLog(db, SYNC_ACTOR, () => stamp);
   const logged = (removals: ReturnType<typeof bankData>) =>
     log.logged(
@@ -79,19 +83,22 @@ export const undoHeld = async (
     const undone = await d1Ledger(db, () => stamp).undoSession(session, {
       allowSync: true,
       alsoWhenStale: true,
-      first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, ids, session)],
+      first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, ids, session, drop)],
       also: [
-        ...logged(bankData(db, ids)),
+        ...logged(bankData(db, ids, rowIds)),
         ...logged(bankAccounts(db, ids)),
+        ...nameDropped(db, dropped),
         ...holdAgain(db, itemId, ids, error),
       ],
     });
-    return undone.kind === "done"
-      ? undone.skipped.filter((r) => !r.entityId.includes(PLAID_PREFIX))
-      : [];
+    const skipped =
+      undone.kind === "done"
+        ? undone.skipped.filter((r) => !r.entityId.includes(PLAID_PREFIX))
+        : [];
+    return { skipped, dropped };
   } catch (e) {
-    const late = await editedSinceMatch(db, session);
-    if (late) return { edited: late };
+    const late = await editedSince(db, ids, session, "match", drop);
+    if (late.blocked) return { blocked: late.blocked };
     throw e;
   }
 };

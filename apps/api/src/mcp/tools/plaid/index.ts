@@ -174,16 +174,25 @@ const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
   },
 });
 
-const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
+const undoSyncRunTool = defineWriteTool<
+  { run_id: string; drop_edits?: number },
+  { runId: string; drop?: number | undefined }
+>({
   name: "undo_sync_run",
   title: "Undo sync run",
   description:
-    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts a link or account match session from list_changes, like link:<connection id>. Dry run shows counts. Rows edited since are skipped.",
+    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts a link or account match session from list_changes, like link:<connection id>. Dry run shows counts. Rows edited since are skipped. drop_edits throws edits away: pass it only after the person was told the number and said yes.",
   input: {
     run_id: {
       kind: "text",
       maxLength: 220,
       description: "run_id from sync_now or list_connections",
+    },
+    drop_edits: {
+      kind: "integer",
+      min: 1,
+      optional: true,
+      description: "The count from the refusal, after the person said yes",
     },
   },
   annotations: hints(false, false),
@@ -191,11 +200,11 @@ const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
   async plan(args, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
-    const run = await plaid.value.run(args.run_id);
+    const run = await plaid.value.run(args.run_id, args.drop_edits);
     if (!run.ok) return run;
     const { counts, institution, connection_id: id } = run.value;
     return ok({
-      ops: args.run_id,
+      ops: { runId: args.run_id, drop: args.drop_edits },
       preview: connectionRows(
         [{ id, institution }],
         run.value.link ? "link" : "sync_run",
@@ -208,17 +217,17 @@ const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
         : `Undid sync of ${institution}: ${counted(counts.transactions ?? 0, "transaction")}, ${counts.removed ?? 0} removed. Connection paused`,
     });
   },
-  async apply(runId, ctx) {
+  async apply({ runId, drop }, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
-    const done = await plaid.value.undoRun(runId);
+    const done = await plaid.value.undoRun(runId, drop);
     if (!done.ok) return done;
-    return ok({
-      changeId: done.value.change_id,
-      ...(done.value.skipped
-        ? { summary: `Undone, skipped ${counted(done.value.skipped, "row")} edited since` }
-        : {}),
-    });
+    const { change_id: changeId, dropped, skipped } = done.value;
+    const notes = [
+      ...(dropped ? [`dropped ${counted(dropped, "edit")}`] : []),
+      ...(skipped ? [`skipped ${counted(skipped, "row")} edited since`] : []),
+    ];
+    return ok({ changeId, ...(notes.length && { summary: `Undone, ${notes.join(", ")}` }) });
   },
 });
 

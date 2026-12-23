@@ -66,7 +66,9 @@ const refusedUndo = (result: Exclude<UndoResult, { kind: "done" | "nothing_resto
     ? fail({
         code: "conflict",
         message: result.message,
-        fix: "Undo those edits with undo_change, then undo",
+        fix: result.droppable
+          ? `Undo those edits with undo_change. Only after the person is told that ${result.edits} would be lost and says yes, pass drop_edits ${result.edits}`
+          : "Undo those edits with undo_change, then undo",
       })
     : REFUSALS[result.kind]();
 
@@ -134,7 +136,7 @@ export const plaidService = (
           fix: "Use resume_connection if it is paused, or ask the owner to finish linking",
         });
       }),
-    run: (runId) =>
+    run: (runId, dropEdits) =>
       use<RunView>(async ({ vault }) => {
         const runs = syncRuns(env.DB);
         const items = plaidItems(env.DB, vault);
@@ -143,7 +145,7 @@ export const plaidService = (
         if (runId.startsWith("link:")) {
           const item = await itemOf(runId.split(":")[1] ?? "");
           if (!item) return REFUSALS.unknown_item();
-          const refused = await linkUndoRefusal(env.DB, runId, clock());
+          const refused = await linkUndoRefusal(env.DB, runId, clock(), dropEdits);
           if (refused) return refusedUndo(refused);
           return ok({
             run_id: runId,
@@ -166,9 +168,16 @@ export const plaidService = (
           link: false,
         });
       }),
-    undoRun: (runId) =>
+    undoRun: (runId, dropEdits) =>
       use(async ({ vault }) => {
-        const result = await undoRun(env.DB, plaidItems(env.DB, vault), ledger, runId, clock());
+        const result = await undoRun(
+          env.DB,
+          plaidItems(env.DB, vault),
+          ledger,
+          runId,
+          clock(),
+          dropEdits,
+        );
         if (result.kind === "nothing_restored")
           return fail({
             code: "stale",
@@ -176,7 +185,11 @@ export const plaidService = (
             fix: "The run and cursor were left as they were",
           });
         return result.kind === "done"
-          ? ok({ skipped: result.skipped.length, change_id: result.batchId })
+          ? ok({
+              skipped: result.skipped.length,
+              change_id: result.batchId,
+              ...(result.dropped && { dropped: result.dropped }),
+            })
           : refusedUndo(result);
       }),
     resume: (id) =>

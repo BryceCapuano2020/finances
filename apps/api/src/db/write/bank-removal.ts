@@ -23,19 +23,37 @@ const removal = (db: D1Database, table: string, key: string, where: string, ids:
   };
 };
 
+/** Read before an undo takes the rows away, so what hangs off them can still be found. */
+export const bankRowIds = async (db: D1Database, ids: string) => {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM transactions WHERE account_id IN (SELECT value FROM json_each(?1))
+         AND id LIKE '${PLAID_PREFIX}%'
+       UNION ${PAST_BANK_ROWS("?1")}
+       UNION SELECT transaction_id FROM kept_pending_edits
+         WHERE account_id IN (SELECT value FROM json_each(?1))
+       UNION SELECT transaction_id FROM removed_bank_rows
+         WHERE account_id IN (SELECT value FROM json_each(?1))`,
+    )
+    .bind(ids)
+    .all<{ id: string }>();
+  return JSON.stringify(results.map((r) => r.id));
+};
+
 /** Everything the bank wrote on these accounts, children first. */
-export const bankData = (db: D1Database, ids: string) => {
-  const ofRows = `transaction_id IN (${BANK_ROWS})`;
-  const ends = (a: string, b: string) => `${a} IN (${BANK_ROWS}) OR ${b} IN (${BANK_ROWS})`;
+export const bankData = (db: D1Database, ids: string, rowIds: string) => {
+  const ofRows = `transaction_id ${ANY_OF}`;
+  const ends = (a: string, b: string) => `${a} ${ANY_OF} OR ${b} ${ANY_OF}`;
   const owned = `account_id ${ANY_OF}`;
   return [
     ...["transaction_overrides", "transaction_splits", "transaction_flags", "transaction_tags"].map(
-      (t) => removal(db, t, "DISTINCT transaction_id AS k0", ofRows, ids),
+      (t) => removal(db, t, "DISTINCT transaction_id AS k0", ofRows, rowIds),
     ),
-    removal(db, "transfer_pairs", "id AS k0", ends("out_id", "in_id"), ids),
-    removal(db, "payback_links", "id AS k0", ends("charge_id", "payback_id"), ids),
+    removal(db, "transfer_pairs", "id AS k0", ends("out_id", "in_id"), rowIds),
+    removal(db, "payback_links", "id AS k0", ends("charge_id", "payback_id"), rowIds),
     removal(db, "transactions", "id AS k0", `id IN (${BANK_ROWS})`, ids),
     removal(db, "schedule_entries", "id AS k0", `${owned} AND state = 'suggested'`, ids),
+    removal(db, "removed_bank_rows", "transaction_id AS k0", owned, ids),
     removal(db, "kept_pending_edits", "transaction_id AS k0", owned, ids),
     removal(db, "account_balances", "account_id AS k0, date AS k1", owned, ids),
     removal(db, "holdings", "account_id AS k0, symbol AS k1", owned, ids),
@@ -47,6 +65,17 @@ export const bankAccounts = (db: D1Database, ids: string) => [
   removal(db, LINKS_TABLE, "plaid_account_id AS k0", `plaid_account_id ${ANY_OF}`, ids),
   removal(db, "accounts", "id AS k0", `id ${ANY_OF}`, ids),
 ];
+
+export const nameDropped = (db: D1Database, dropped: number) =>
+  dropped
+    ? [
+        db
+          .prepare(
+            "UPDATE change_batches SET summary = ? WHERE seq = (SELECT MAX(seq) FROM change_batches WHERE undoes IS NOT NULL)",
+          )
+          .bind(`Dropped ${dropped === 1 ? "1 edit" : `${dropped} edits`}`),
+      ]
+    : [];
 
 export const refuseWhere = (db: D1Database, query: string, ...params: string[]) =>
   db.prepare(`INSERT INTO write_guards (ok) SELECT 0 WHERE EXISTS (${query})`).bind(...params);
