@@ -52,8 +52,11 @@ const EDITS = `WITH here AS (
   ), named AS (
     SELECT s.tbl, s.id FROM since s, json_each(?1) a
       WHERE instr(s.after_json, '"' || a.value)
+        AND json_remove(COALESCE(s.before_json, '{}'), '$.position', '$.updated_at')
+          <> json_remove(s.after_json, '$.position', '$.updated_at')
   ), moved_bills AS (
-    SELECT json_extract(r.key_json, '$[0]') AS id FROM change_batches b
+    SELECT json_extract(r.key_json, '$[0]') AS id,
+      json_extract(r.after_json, '$.account_id') AS given FROM change_batches b
       JOIN change_rows r ON r.batch_id = b.id
       WHERE (b.session_id = ?2 OR b.session_id LIKE ?2 || ':%') AND r.tbl = 'schedule_entries'
         AND json_extract(r.before_json, '$.account_id') NOT IN (SELECT value FROM json_each(?1))
@@ -78,7 +81,8 @@ const EDITS = `WITH here AS (
       SELECT 1 FROM json_each(query_json, '$.accountIds') WHERE value ${IN_IDS})
   UNION SELECT id, 'Bill ' || name, '' FROM schedule_entries
     WHERE id IN (SELECT id FROM named WHERE tbl = 'schedule_entries') AND account_id ${IN_IDS}
-      AND id NOT IN (SELECT id FROM moved_bills)
+      AND NOT EXISTS (SELECT 1 FROM moved_bills m
+        WHERE m.id = schedule_entries.id AND m.given = schedule_entries.account_id)
 `;
 
 const ONCE_EACH = `SELECT id, MAX(name) AS name, MAX(date) AS date FROM (${EDITS})
