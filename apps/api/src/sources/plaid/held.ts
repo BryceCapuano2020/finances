@@ -101,7 +101,7 @@ export const accountsAdded = async (
     .prepare("UPDATE plaid_held_accounts SET dismissed_at = NULL WHERE item_id = ?")
     .bind(itemId)
     .run();
-  const before = await knownAccounts(db);
+  const before = new Set([...(await knownAccounts(db)), ...(await heldAccounts(db, itemId))]);
   return fetchAccounts(api, item, now)
     .then(async (listed) => {
       await holdNewTwins(db, itemId, listed, now.toISOString());

@@ -404,7 +404,7 @@ describe("mark_repaired", () => {
     };
     expect(rowsOf(out, "added")).toEqual(["Account new", "Account fresh"]);
     expect(rowsOf(out, "waiting_for_match")).toEqual(review.accounts.map((a) => a.name));
-    expect(out.value.summary).toContain("2 accounts added, 1 waiting for a match");
+    expect(out.value.summary).toContain("2 accounts new at the bank, 1 waiting for a match");
   });
 
   it("lists what still waits when no accounts were added", async () => {
@@ -415,6 +415,33 @@ describe("mark_repaired", () => {
     expect(await w.db.prepare("SELECT new_accounts FROM plaid_items").first()).toEqual({
       new_accounts: 0,
     });
+  });
+
+  it("waits for nothing once the accounts were discarded", async () => {
+    const { world: w, call } = await held();
+    await w.send("/items/item-1/discard", {});
+    const out = await call("mark_repaired", { connection: "item-1" });
+    expect(rowsOf(out, "waiting_for_match")).toEqual([]);
+  });
+
+  it.each([
+    ["the network fails", () => Promise.reject(new TypeError("fetch failed"))],
+    ["the bank is down", async () => new Response("{}", { status: 500 })],
+  ])("still answers when %s", async (_, fetch) => {
+    const { world: w } = await held();
+    const call = assistant(w.db, w.env, { ...w.deps, fetch }, HELD_NOW);
+    const out = await call("mark_repaired", added);
+    expect(out.ok).toBe(true);
+    expect(rowsOf(out, "waiting_for_match")).toHaveLength(2);
+    expect(out.value.summary).toContain("account list could not be read");
+    expect(out.value.summary).not.toContain("new at the bank");
+  });
+
+  it("does not count an account as added twice", async () => {
+    const { call } = await held();
+    const out = await call("mark_repaired", added);
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(rowsOf(out, "waiting_for_match")).toHaveLength(2);
   });
 
   it("asks the bank nothing on a dry run", async () => {

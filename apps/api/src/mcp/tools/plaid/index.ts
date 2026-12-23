@@ -307,7 +307,9 @@ const markRepairedTool = defineWriteTool<
     const done = await plaid.value.markRepaired(ops.connection, ops.addedAccounts);
     if (!done.ok) return done;
     const { added, waiting } = done.value;
-    const read = waiting.length ? await plaid.value.bankMatches(ops.connection) : null;
+    const read = waiting.length
+      ? await plaid.value.bankMatches(ops.connection).catch(() => null)
+      : null;
     const names = new Map([
       ...(await accountNamesById(ctx)),
       ...(added ?? []).map((a) => [a.id, a.name] as const),
@@ -316,8 +318,10 @@ const markRepairedTool = defineWriteTool<
     const found =
       added === null
         ? "the bank's account list could not be read"
-        : `${counted(added.length, "account")} added`;
+        : `${counted(added.length, "account")} new at the bank`;
     const report = ops.addedAccounts ? [found] : [];
+    if (added !== null && waiting.some((id) => !names.has(id)))
+      report.push("the bank's account list could not be read, so some show as ids");
     if (waiting.length) report.push(`${waiting.length} waiting for a match, see get_bank_matches`);
     return ok({
       changeId: null,
