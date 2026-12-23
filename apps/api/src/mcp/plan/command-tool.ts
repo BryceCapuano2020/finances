@@ -119,7 +119,7 @@ export const commandTool = <A, Input>(
     },
     limits: spec.limits ?? "counted",
     ...(spec.previewRequired ? { previewRequired: true } : {}),
-    async plan(raw, ctx) {
+    async plan(raw, ctx, dryRun) {
       if (!ctx.connection.scopes.includes("ledger:write"))
         return refuse("insufficient_scope", `${spec.name} needs the ledger:write scope`);
       const parsed = validateArgs<A & { expected?: Expected }>(input, raw);
@@ -134,7 +134,7 @@ export const commandTool = <A, Input>(
       const { preview, count, report } = outcome.plan;
       const lines = [
         ...(report?.slice(0, spec.reportLimit ?? report.length) ?? []),
-        ...((await spec.effects?.(prepared.value, ctx)) ?? []),
+        ...((dryRun && (await spec.effects?.(prepared.value, ctx))) || []),
       ];
       return ok({
         ops: call,

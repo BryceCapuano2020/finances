@@ -244,7 +244,7 @@ export interface WriteToolDef<I, Ops> extends ToolBase {
   scope: "ledger:write";
   limits: "counted" | "exempt";
   previewRequired?: boolean;
-  plan(input: I, ctx: ToolContext): Promise<Outcome<WritePlan<Ops>>>;
+  plan(input: I, ctx: ToolContext, dryRun?: boolean): Promise<Outcome<WritePlan<Ops>>>;
   apply(ops: Ops, ctx: ToolContext): Promise<Outcome<Applied>>;
 }
 
