@@ -326,17 +326,49 @@ interface Decision {
   picks: MatchPicks | null;
 }
 
+const accountNamesById = async (ctx: ToolContext) =>
+  new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.name]));
+
 interface Decided {
   id: string;
   name: string;
   after: string;
 }
 
+const resumable = async (
+  stored: Record<string, string | null>,
+  picks: MatchPicks,
+  ctx: ToolContext,
+): Promise<Outcome<Decided[]>> => {
+  const asked = picks.matches ?? {};
+  const same =
+    Object.keys(asked).every((key) => Object.hasOwn(stored, key)) &&
+    Object.entries(stored).every(([key, pick]) => (asked[key] ?? null) === pick);
+  if (!same)
+    return fail({
+      code: "conflict",
+      message: `A match is already running with other picks: ${JSON.stringify(stored)}`,
+      fix: "Confirm again with those picks to finish it",
+    });
+  const names = await accountNamesById(ctx);
+  return ok(
+    Object.entries(stored).map(([account, pick]) => ({
+      id: account,
+      name: names.get(account) ?? account,
+      after: pick ?? "new account",
+    })),
+  );
+};
+
 const confirmable = async (
   plaid: PlaidPort,
   id: string,
   picks: MatchPicks,
+  ctx: ToolContext,
 ): Promise<Outcome<Decided[]>> => {
+  const running = await plaid.runningMatches(id);
+  if (!running.ok) return running;
+  if (Object.keys(running.value).length) return resumable(running.value, picks, ctx);
   const read = await plaid.bankMatches(id);
   if (!read.ok) return read;
   const known = new Set(read.value.accounts.map((a) => a.plaidAccount));
@@ -368,7 +400,7 @@ const discardable = async (
 ): Promise<Outcome<Decided[]>> => {
   const waiting = await plaid.discardableMatches(id);
   if (!waiting.ok) return waiting;
-  const names = new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.name]));
+  const names = await accountNamesById(ctx);
   return ok(
     waiting.value.map((account) => ({
       id: account,
@@ -418,7 +450,7 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
       ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
     } as MatchPicks;
     const listed = confirm
-      ? await confirmable(plaid.value, args.connection, picks)
+      ? await confirmable(plaid.value, args.connection, picks, ctx)
       : await discardable(plaid.value, args.connection, ctx);
     if (!listed.ok) return listed;
     const accounts = listed.value;

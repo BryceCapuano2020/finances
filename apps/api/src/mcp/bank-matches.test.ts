@@ -273,3 +273,63 @@ describe("a discard while a match runs", () => {
       ).toMatchObject({ ok: false });
   });
 });
+
+describe("a match that is already running", () => {
+  const stalled = async () => {
+    const made = await held();
+    await made.world.claim({ matches: ONE });
+    return made;
+  };
+
+  it.each([
+    ["no history", { "plaid:new": null }],
+    ["another account", { "plaid:new": "monarch:too" }],
+    ["nothing named", {}],
+  ])("refuses other picks than the stored ones: %s", async (_, matches) => {
+    const { world, call } = await stalled();
+    const before = await ledgerState(world.db);
+    for (const dry_run of [true, false]) {
+      const out = await call("decide_bank_matches", { ...snake(matches), dry_run });
+      expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(out.error?.message).toContain("monarch:new");
+    }
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+
+  it.each([
+    ["nothing named", {}],
+    ["swapped", { "plaid:acc_chk": null, "plaid:acc_sav": "monarch:m1" }],
+  ])("refuses other picks on a stalled first link: %s", async (_, matches) => {
+    const { world, call } = await first();
+    const item = await world.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(world.deps(), item, PICKS);
+    const out = await call("decide_bank_matches", snake(matches));
+    expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await status(world.db)).toBe("linking");
+  });
+
+  it("finishes a match that stopped at its last step", async () => {
+    const made = await held();
+    let pages = 0;
+    const failing = async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/transactions/sync") && ++pages === 4)
+        return new Response(JSON.stringify({ error_code: "INTERNAL_SERVER_ERROR" }), {
+          status: 500,
+        });
+      return (made.world.deps.fetch as typeof fetch)(input, init);
+    };
+    const broken = assistant(
+      made.world.db,
+      made.world.env,
+      { ...made.world.deps, fetch: failing as typeof fetch },
+      HELD_NOW,
+    );
+    await broken("decide_bank_matches", snake(ONE)).catch(() => null);
+    const left = "SELECT COUNT(*) AS n FROM plaid_link_steps";
+    expect((await made.world.db.prepare(left).first<{ n: number }>())?.n).toBeGreaterThan(0);
+    const out = await made.call("decide_bank_matches", snake(ONE));
+    expect(out).toMatchObject({ ok: true });
+    expect((await made.world.db.prepare(left).first<{ n: number }>())?.n).toBe(0);
+  });
+});

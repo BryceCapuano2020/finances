@@ -11,7 +11,7 @@ import {
 import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
-import { linkRefusal, linkState } from "./link-confirm.ts";
+import { linkRefusal, linkState, runningPicks } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { repairItem, resumeItem, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
@@ -200,6 +200,7 @@ export const plaidService = (
         waitUntil(runLink(env, deps, config, id));
         return ok(null);
       }),
+    runningMatches: (id) => onItem(id, async () => ok(await runningPicks(env.DB, id))),
     discardableMatches: (id) =>
       onItem(id, async () => {
         const found = await heldActions(env, deps).discardable(id);
