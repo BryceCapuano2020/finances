@@ -1,8 +1,6 @@
-import type { AccountType } from "@finances/core";
 import { addDays, groupAccounts, isDebt, isImportedTotal } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { patchJson } from "../api.ts";
 import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
@@ -12,22 +10,17 @@ import { useData } from "../data.tsx";
 import { SPARK_DAYS, useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
-import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
+import type { AccountPatch } from "../lib/accountEdits.ts";
 import { formatBalance, formatCents, rowShown, totalShown } from "../lib/format.ts";
-import { accountCheckAt, itemFor, needsSignIn } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
+import { ACCOUNT_TYPES } from "./accounts/types.ts";
+import { useAccountChecks, useSaveAccount } from "./accounts/useAccounts.ts";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
-const TYPES: { type: AccountType; label: string }[] = [
-  { type: "cash", label: "Cash" },
-  { type: "investment", label: "Investments" },
-  { type: "credit", label: "Credit cards" },
-  { type: "loan", label: "Loans" },
-  { type: "other", label: "Other" },
-];
-
 export const Accounts = () => {
-  const { allAccounts, editSnapshot, today, nowMs, plaidItems } = useData();
+  const { allAccounts, today } = useData();
+  const checks = useAccountChecks();
+  const saveAccount = useSaveAccount();
   const { rows: history } = useAccountHistory();
   const toast = useToast();
   const [error, run] = useAction();
@@ -60,13 +53,7 @@ export const Accounts = () => {
     (next ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
   }, [allAccounts]);
 
-  const save = (id: string, patch: AccountPatch) =>
-    run(() =>
-      editSnapshot(
-        (s) => ({ ...s, accounts: patchAccount(s.accounts, id, patch) }),
-        () => patchJson(`/api/accounts/${id}`, patch),
-      ),
-    );
+  const save = (id: string, patch: AccountPatch) => run(() => saveAccount(id, patch));
 
   const actions: AccountActions = {
     rename: (id, userName) => save(id, { userName }),
@@ -85,11 +72,7 @@ export const Accounts = () => {
       }
       save(id, { hidden });
     },
-    today,
-    nowMs,
-    checkedAt: (a) => accountCheckAt(a, plaidItems),
-    needsSignIn: (a) => needsSignIn(a, plaidItems),
-    linkedOn: (a) => itemFor(a, plaidItems)?.createdAt.slice(0, 10),
+    ...checks,
   };
 
   return (
@@ -115,7 +98,7 @@ export const Accounts = () => {
       <ErrorText message={error} />
       <NetWorthChart />
       <InvestmentSection full />
-      {TYPES.map(({ type, label }) => {
+      {ACCOUNT_TYPES.map(({ type, label }) => {
         const ofType = real.filter((a) => a.type === type);
         const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
         const list = [...grouped.assets, ...grouped.debts];
