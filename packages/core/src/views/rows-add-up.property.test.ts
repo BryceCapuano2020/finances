@@ -5,8 +5,7 @@ import { yearView } from "../budget/year.ts";
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Snapshot } from "../domain.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
-import { netTransactions } from "../flows/net.ts";
-import { withoutPostedPending } from "../flows/pending.ts";
+import { countedTransactions } from "../flows/counted.ts";
 import { netWorthView } from "../networth/view.ts";
 import { type Generated, holds, snapshotArb } from "../testkit/snapshot.ts";
 import { billsView } from "./bills.ts";
@@ -355,9 +354,7 @@ describe("rows add up: a category's rows", () => {
       ({ snapshot, month, today }) => {
         const exact = { whole: false };
         const [from, to] = [`${month}-01`, monthEnd(month)];
-        const ledger = withoutPostedPending(netTransactions(snapshot)).filter(
-          (t) => monthOf(t.date) === month,
-        );
+        const ledger = countedTransactions(snapshot, true).filter((t) => monthOf(t.date) === month);
         const groups = categoryGroupsView(snapshot, rowsIn(snapshot, month), exact);
         const slices = breakdownView(snapshot, from, to, exact).slices.flatMap(
           (s) => s.inside ?? [s],

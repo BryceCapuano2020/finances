@@ -10,13 +10,27 @@ const OWN_MONEY = /_ACCOUNT_TRANSFER$|_WITHDRAWAL$/;
 const isPersonTransfer = (t: Transaction): boolean =>
   PERSON_TRANSFER.test(t.providerCategory ?? "") && !OWN_MONEY.test(t.providerCategory ?? "");
 
+const replacedPending = (
+  snapshot: Snapshot,
+  netted: Transaction[],
+  alone: ReadonlySet<string>,
+): Set<string> => {
+  const ids = new Set(netted.map((t) => t.splitOf ?? t.id));
+  const bank = snapshot.transactions.filter((t) => ids.has(t.id));
+  const kept = new Set(withoutPostedPending(bank, alone));
+  return new Set(bank.filter((t) => !kept.has(t)).map((t) => t.id));
+};
+
 // Money between people counts only once it is filed as spending or income. With no category, or a
 // transfer one, it cannot be told apart from moving money around.
 const countable = (snapshot: Snapshot): Transaction[] => {
   const filed = new Set(snapshot.categories.filter((c) => !isTransfer(c)).map((c) => c.id));
   const alone = new Set(snapshot.older?.unmatched);
-  const counted = withoutPostedPending(netTransactions(snapshot), alone).filter(
-    (t) => !isPersonTransfer(t) || filed.has(t.categoryId ?? ""),
+  const netted = netTransactions(snapshot);
+  const replaced = replacedPending(snapshot, netted, alone);
+  const counted = netted.filter(
+    (t) =>
+      !replaced.has(t.splitOf ?? t.id) && (!isPersonTransfer(t) || filed.has(t.categoryId ?? "")),
   );
   const corrections = snapshot.older?.corrections;
   if (!corrections) return counted;
