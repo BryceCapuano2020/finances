@@ -11,7 +11,7 @@ The web app loads one raw `Snapshot` from `/api/snapshot` and computes every fig
 - The bundle and `packages/bridge/golden/*.json` are generated, never committed. Run `npm run build:bridge -w @finances/bridge` and `UPDATE_GOLDEN=1 npm test -w @finances/bridge` before an iOS build.
 - Swift tests decode every golden file and run it through the real bundle, so the Swift `Codable` types cannot drift from the TypeScript ones. The bridge tests run in `npm test`. Nothing runs the Swift tests or builds the app on a pull request since #891. Step 1 below brings that back on GitHub.
 - Money stays integer cents. Formatting goes through core so both apps print the same text.
-- Pure view logic that lives in `apps/web/src/lib` moves to `packages/views`. Web and iOS both import it from there. 80 of the 94 files have no browser code today.
+- Pure view logic that lives in `apps/web/src/lib` moves to `packages/views`. Web and iOS both import it from there. 80 of the 94 files have no browser code today. It holds layout and wording only. Every figure stays in `packages/core`, and the test that forbids money math in `apps/web` covers `packages/views` from its first commit.
 - The snapshot is sent to the runtime once and stays there. A screen asks for its view and gets display text back, so the whole snapshot is not encoded again on every call.
 
 ## Layout
@@ -54,7 +54,7 @@ Push, widgets and sign-in for a second user come after parity.
 
 ### 1. Ground, one builder
 
-1. GitHub runs the iOS checks on a macOS machine: the bridge build and goldens, `swift test`, an app build and one screenshot per screen. It runs when a pull request touches `apps/ios`, `packages/core`, `packages/views` or `packages/bridge`, and it must be green to merge. The Linux merge run and the cloud verifiers cannot build iOS, so they read this result.
+1. GitHub runs the iOS checks on a macOS machine: the bridge build and goldens, `swift test`, an app build and one screenshot per screen. It runs when a pull request touches `apps/ios`, `packages/core`, `packages/views` or `packages/bridge`, and an iOS change needs it green to merge. If the Mac job is slower than a normal merge run, about 7 minutes, a web change does not wait for it: a red run opens an issue instead. The Linux merge run and the cloud verifiers cannot build iOS, so they read this result.
 2. Bring back the branch `ios/app-frame`: tabs, shared views, the write path with Undo and `scripts/preview.sh`. Remove Goals, rename Plan to Budget. It conflicts with main in one file, `SnapshotStore.swift`.
 3. Keep the snapshot in the runtime, then measure on a real iPhone with a full year of data. The bar is a screen change under 300 ms and an edit shown under 100 ms. If it misses, core gets faster before more screens are built.
 4. Move the pure files from `apps/web/src/lib` to `packages/views`, with no change on web.
