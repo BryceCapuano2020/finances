@@ -35,12 +35,15 @@ private struct AnyParams: Encodable, Sendable {
         case text(String)
         case number(Int)
         case period(Period)
+        case flag(Bool)
         case query(TransactionsQuery)
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let text = try? container.decode(String.self) {
                 self = .text(text)
+            } else if let flag = try? container.decode(Bool.self) {
+                self = .flag(flag)
             } else if let number = try? container.decode(Int.self) {
                 self = .number(number)
             } else if let period = try? container.decode(Period.self) {
@@ -56,6 +59,7 @@ private struct AnyParams: Encodable, Sendable {
             case .text(let text): try container.encode(text)
             case .number(let number): try container.encode(number)
             case .period(let period): try container.encode(period)
+            case .flag(let flag): try container.encode(flag)
             case .query(let query): try container.encode(query)
             }
         }

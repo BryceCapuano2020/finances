@@ -1,4 +1,5 @@
 import type { TransactionQuery } from "@finances/core";
+import { accountMakers } from "./account-edits.ts";
 import { addBillChange, recurringChange } from "./bills.ts";
 import { budgetMakers } from "./budget-edits.ts";
 import type { Change } from "./change.ts";
@@ -38,6 +39,7 @@ const patch = ({ world, today }: Making, input: Input): Change => {
 export const makers: Record<string, (making: Making, input: Input) => Change> = {
   ...budgetMakers,
   ...scheduleMakers,
+  ...accountMakers,
   patch,
   delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>

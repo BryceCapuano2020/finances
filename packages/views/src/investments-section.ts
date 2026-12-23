@@ -1,0 +1,112 @@
+import {
+  type Account,
+  addDays,
+  daysBetween,
+  formatAxis,
+  portfolioValue,
+  returnsShown,
+  valueAxis,
+} from "@finances/core";
+import type { Sources } from "./account-sources.ts";
+import { dateInputLabel, sinceDate } from "./dates.ts";
+import type { MoneyFormat } from "./format.ts";
+import {
+  hasHistory,
+  INVESTMENT_RANGES,
+  type InvestmentRange,
+  investmentFrom,
+  percentLabel,
+  performanceVisible,
+  type SeriesPoint,
+  toSeries,
+} from "./investments.ts";
+import { axisDate, tickIndexes } from "./wealth-chart.ts";
+
+const aYear = (ratio: number | null | undefined): string | null =>
+  ratio === null || ratio === undefined ? null : `${percentLabel(ratio)} a year`;
+
+const tile = (label: string, value: string, sub: string | null = null) => ({ label, value, sub });
+
+const chartOf = (
+  money: MoneyFormat,
+  portfolio: SeriesPoint[],
+  benchmark: SeriesPoint[],
+  compared: boolean,
+) => {
+  const all = [...portfolio, ...benchmark].sort((a, b) => a.date.localeCompare(b.date));
+  const first = all[0]?.date ?? "";
+  const span = daysBetween(first, all.at(-1)?.date ?? first);
+  const axis = valueAxis(all.map((p) => p.cents));
+  const point = (p: SeriesPoint) => ({ day: daysBetween(first, p.date), cents: p.cents });
+  const reference = new Map(benchmark.map((p) => [p.date, p.cents]));
+  return {
+    label: compared ? "Portfolio value against SPY with the same contributions" : "Portfolio value",
+    points: portfolio.map(point),
+    reference: benchmark.map(point),
+    legend: benchmark.length > 0 ? ["Portfolio", "SPY with the same contributions"] : ["Portfolio"],
+    tips: portfolio.map((p) => {
+      const against = reference.get(p.date);
+      return {
+        date: dateInputLabel(p.date),
+        value: money.formatDollars(p.cents),
+        reference: against === undefined ? null : money.formatDollars(against),
+      };
+    }),
+    low: axis.lo,
+    high: axis.hi,
+    yTicks: axis.ticks.map((cents) => ({ cents, label: formatAxis(cents) })),
+    xTicks: [...new Set(tickIndexes(span + 1))].map((day) => ({
+      day,
+      label: axisDate(addDays(first, day), span),
+    })),
+  };
+};
+
+export const investmentsSection = (
+  money: MoneyFormat,
+  accounts: Account[],
+  today: string,
+  range: InvestmentRange,
+  feed: Sources,
+  lastCheck: (account: Account) => string,
+) => {
+  const from = investmentFrom(range, today, feed.netWorth?.[0]?.date);
+  const data = feed.investments(from);
+  const held = portfolioValue(accounts);
+  const error = feed.investmentsError;
+  if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
+  const history = hasHistory(data?.series);
+  const trusted = returnsShown(data?.availability?.flows ?? false, accounts, today, lastCheck);
+  const compared = trusted ? data?.benchmark : null;
+  const c = data?.contributions;
+  const firstDay = data?.series?.[0]?.date;
+  return {
+    since: history && firstDay ? `since ${sinceDate(firstDay, today)}` : null,
+    ranges:
+      history || range !== INVESTMENT_RANGES[0]
+        ? INVESTMENT_RANGES.map((value) => ({ value, selected: value === range }))
+        : [],
+    error,
+    tiles: [
+      tile("Portfolio value", data ? money.formatDollars(held) : "-"),
+      ...(history && trusted
+        ? [
+            tile("Return", percentLabel(data?.twr?.total), aYear(data?.twr?.annualized)),
+            ...(compared
+              ? [
+                  tile(
+                    "SPY return",
+                    percentLabel(compared.twr.total),
+                    aYear(compared.twr.annualized),
+                  ),
+                ]
+              : []),
+          ]
+        : []),
+      ...(trusted ? [tile("Net contributions", c ? money.formatSigned(c.netCents) : "-")] : []),
+    ],
+    chart: history
+      ? chartOf(money, toSeries(data?.series), toSeries(compared?.series), Boolean(compared))
+      : null,
+  };
+};

@@ -1,10 +1,7 @@
 import { MAX_ACCOUNT_NAME } from "@finances/core";
 import { useState } from "react";
 
-export const renamedTo = (draft: string, name: string): string | null | undefined => {
-  const trimmed = draft.trim();
-  return trimmed === name ? undefined : trimmed || null;
-};
+export { renamedTo } from "@finances/views/account-edits";
 
 export const RenameField = ({
   value,

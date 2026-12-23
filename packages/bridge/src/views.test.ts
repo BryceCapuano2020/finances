@@ -30,8 +30,8 @@ describe("names", () => {
       }),
     );
     expect(view("transaction", { id: "t1" }).source[0].value).toBe("Joint");
-    const names = view("wealth").groups.flatMap((g: { accounts: { name: string }[] }) =>
-      g.accounts.map((a) => a.name),
+    const names = view("wealth").groups.flatMap((g: { rows: { name: string }[] }) =>
+      g.rows.map((a) => a.name),
     );
     expect(names).toEqual(["Joint", "Cash Card 0000"]);
   });
@@ -46,7 +46,7 @@ describe("cents", () => {
   const amounts = () => [
     list()[0]?.amount.text,
     view("transaction", { id: "t2" }).amount.text,
-    view("wealth").netWorth,
+    view("wealth").netWorth.value,
     view("account", { id: "a1" }).account.balance,
     view("budget", { month: "2030-01" }).flexible.rows[0].cell.text,
   ];
@@ -111,12 +111,12 @@ describe("lists", () => {
         ],
       }),
     );
-    for (const name of ["wealth", "accounts"])
-      expect(
-        view(name).groups.flatMap((g: { accounts: { id: string }[] }) =>
-          g.accounts.map((a) => a.id),
-        ),
-      ).toEqual(["a1"]);
+    const ids = (name: string) =>
+      view(name).groups.flatMap((g: { rows?: { id: string }[]; accounts?: { id: string }[] }) =>
+        (g.rows ?? g.accounts ?? []).map((a) => a.id),
+      );
+    expect(ids("wealth")).toEqual(["a1"]);
+    expect(ids("accounts")).toEqual(["a1"]);
   });
 
   test("shows what a debt owes with no minus and keeps it on an overdrawn account", () => {
