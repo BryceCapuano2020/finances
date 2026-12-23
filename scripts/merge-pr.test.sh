@@ -329,4 +329,14 @@ GH
 )
 expect "--ready keeps going while the scripts on main stay the same" "$(ready_rounds notes.md)" "rc=0 rounds=3 0"
 expect "--ready stops after a round that changed the scripts on main" "$(ready_rounds scripts/merge-pr.sh)" "rc=75 rounds=1 1"
+early_exit() {
+  {
+    echo 'set -euo pipefail; stage_pid="" watchdog_pid="" heartbeat_pid="" work="" pending=" " logmain=x holding_lock=false holding_remote=false'
+    sed -n '/^cleanup()/,/^}/p' "$here/merge-pr.sh"
+    echo 'trap cleanup EXIT; exit 1'
+  } >"$tmp/early.sh"
+  bash "$tmp/early.sh" >"$tmp/early" 2>&1
+  echo "rc=$? $(cat "$tmp/early")"
+}
+expect "a run with nothing to merge cleans up before the lock code is read" "$(early_exit)" "rc=1 Local CI log: x.log"
 exit $fails
