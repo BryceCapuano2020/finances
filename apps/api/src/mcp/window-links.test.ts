@@ -1,4 +1,4 @@
-import { planView, yearView } from "@finances/core";
+import { breakdownView, planView, yearView } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { makeTransaction } from "../../test/builders.ts";
@@ -47,4 +47,17 @@ describe("a payback whose charge is older than the loaded window", () => {
     const { year_view } = await w.read(getSpending, { year: 2029 });
     expect(year_view.total_cents).toBe(view.totalCents);
   });
+
+  it("stays linked in a day's and a month's Breakdown", async () => {
+    const w = await linkedAcrossTheWindow();
+    const screen = await w.screen();
+    for (const [from, to] of [
+      ["2029-02-17", "2029-02-17"],
+      ["2029-02-01", "2029-02-28"],
+    ] as const) {
+      const { breakdown } = await w.read(getSpending, { from, to });
+      expect(breakdown.total_cents).toBe(breakdownView(screen, from, to, EXACT).totalCents);
+    }
+  });
 });
+
