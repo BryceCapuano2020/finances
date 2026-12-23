@@ -113,7 +113,7 @@ cleanup() {
     rm -rf "$work-e2e" "$work-e2e2"
   fi
   [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null; rm -rf "$verify_dir.beat-$$"; }
-  release_remote_lock
+  ! $holding_remote || release_remote_lock
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
   exit "$code"
@@ -383,7 +383,6 @@ start_heartbeat() {
   heartbeat_pid=$!
 }
 release_remote_lock() {
-  $holding_remote || return 0
   holding_remote=false
   git -C "$verify_dir" pull -q --rebase || true
   [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
