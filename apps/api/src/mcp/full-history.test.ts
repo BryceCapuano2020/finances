@@ -2,6 +2,9 @@ import {
   cashFlowViews,
   categoryAverages,
   categoryPace,
+  comparePeriod,
+  includedFlexible,
+  periodOf,
   planView,
   reviewQueueIn,
   type Snapshot,
@@ -103,6 +106,19 @@ describe("a question about the past is answered from the whole history", () => {
     expect(out.changes.map((c: any) => [c.name, c.change_cents])).toEqual(
       view.changes.map((c) => [c.name, c.deltaCents]),
     );
+  });
+
+  it.each([
+    ["month", "2029-03-10", "previous"],
+    ["year", "2029-06-01", "lastYear"],
+  ] as const)("draws the pace of the %s of %s against %s", async (kind, date, compare) => {
+    const { full, tool } = await setup();
+    const period = periodOf(kind, date);
+    const cmp = comparePeriod(includedFlexible(full), period, TODAY, compare);
+    const out = (await tool(getSpending, { pace: kind, date, compare })).pace;
+    expect(out.compare).toBe(compare);
+    expect(out.current_cents).toEqual(cmp.current);
+    expect(out.reference_cents).toEqual(cmp.reference);
   });
 
   it("averages a category page at the edge of the year from the months before", async () => {

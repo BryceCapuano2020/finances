@@ -20,7 +20,6 @@ import {
   arg as s,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
-import { historyFrom } from "./load.ts";
 
 export const PACE_KINDS = ["day", "week", "month", "year"] as const;
 export const COMPARE_TO = ["usual", "previous", "lastYear"] as const;
@@ -47,10 +46,10 @@ export const paceOf = async (
   compare: CompareTo | undefined,
 ) => {
   const period = periodOf(kind, date);
-  const since = historyFrom(ctx);
-  if (period.end < since || period.start > periodLimits(snapshot, ctx.today).last)
+  const limits = periodLimits(snapshot, ctx.today);
+  if (period.end < limits.first || period.start > limits.last)
     throw invalidInput(
-      "the pace chart covers the last 12 months up to next month",
+      "the pace chart runs from the first transaction to next month",
       "Pass a date in that range.",
       {
         pace: "month",
@@ -58,10 +57,8 @@ export const paceOf = async (
       },
     );
   const wanted = compare ?? (await ctx.ledger.preferences()).compareTo;
-  const to = periodCompareAvailability(snapshot, period, ctx.today, since)[wanted]
-    ? wanted
-    : "usual";
-  const cmp = comparePeriod(includedFlexible(snapshot), period, ctx.today, to, since);
+  const to = periodCompareAvailability(snapshot, period, ctx.today)[wanted] ? wanted : "usual";
+  const cmp = comparePeriod(includedFlexible(snapshot), period, ctx.today, to);
   const reference = cmp.referenceComplete ? cmp.reference : [];
   const last = cmp.current.length - 1;
   const month = monthOf(period.start);
@@ -70,7 +67,7 @@ export const paceOf = async (
     hero && hero.daysLeft > 0 && projectionShown(periodThrough(period, ctx.today))
       ? projectedCurve(cmp.current, reference)
       : null;
-  const end = curve ? projectedFlexibleCents(snapshot, month, ctx.today, to, since) : null;
+  const end = curve ? projectedFlexibleCents(snapshot, month, ctx.today, to) : null;
   return {
     from: period.start,
     to: period.end,
