@@ -147,7 +147,14 @@ public struct TransactionPageView: Codable, Sendable, Equatable {
 
     public struct Payback: Codable, Sendable, Equatable {
         public var label: String
+        public var choices: [Choice]?
         public var linked: Linked?
+    }
+
+    public struct Choice: Codable, Sendable, Equatable, Identifiable {
+        public var id: String
+        public var title: String
+        public var hint: String
     }
 
     public struct Net: Codable, Sendable, Equatable {

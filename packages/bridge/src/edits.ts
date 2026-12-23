@@ -1,6 +1,7 @@
 import type { Change } from "./change.ts";
 import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
+import { linkChange } from "./link.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { sampleChange } from "./sample.ts";
@@ -34,6 +35,13 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  link: ({ world, localId }, input) =>
+    linkChange(
+      world,
+      text(input, "id"),
+      input.chargeId == null ? null : text(input, "chargeId"),
+      localId,
+    ),
   payback: ({ world, localId }, input) =>
     paybackChange(
       world,

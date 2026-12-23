@@ -273,3 +273,50 @@ describe("delete", () => {
     expect(held().transactions.map((t: { id: string }) => t.id)).toEqual(["t2"]);
   });
 });
+
+describe("linking a payback from the detail sheet", () => {
+  const credit = () =>
+    open(
+      household({
+        categories,
+        transactions: [
+          row("t1", { amountCents: -4000, merchant: "Ramen" }),
+          row("t2", { date: "2030-01-11", amountCents: 1500, categoryId: null }),
+        ],
+        paybackLinks: [],
+      }),
+    );
+
+  test("offers the charges web offers", () => {
+    credit();
+    expect(view("transaction", { id: "t2" }).payback.choices).toEqual([
+      { id: "t1", title: "Ramen", hint: "Jan 10 $40" },
+    ]);
+  });
+
+  test("links at once, and undo removes the server's link", () => {
+    credit();
+    const made = edit("link", { id: "t2", chargeId: "t1" });
+    expect(made.label).toBe("Payback linked");
+    expect(sent(made)).toEqual([
+      ["POST", "api/payback-links", { chargeId: "t1", paybackId: "t2" }],
+    ]);
+    session.confirm(made.token, ['{"id":"l9"}']);
+    expect(view("transaction", { id: "t2" }).payback.linked.title).toBe("Ramen");
+    expect(sent(edit("undo", { token: made.token }))).toEqual([
+      ["DELETE", "api/payback-links/l9", null],
+    ]);
+  });
+
+  test("removes a link and can put it back", () => {
+    credit();
+    session.confirm(edit("link", { id: "t2", chargeId: "t1" }).token, ['{"id":"l9"}']);
+    const gone = edit("link", { id: "t2", chargeId: null });
+    expect(gone.label).toBe("Payback removed");
+    expect(sent(gone)).toEqual([["DELETE", "api/payback-links/l9", null]]);
+    session.confirm(gone.token, []);
+    expect(sent(edit("undo", { token: gone.token }))).toEqual([
+      ["POST", "api/payback-links", { chargeId: "t1", paybackId: "t2" }],
+    ]);
+  });
+});

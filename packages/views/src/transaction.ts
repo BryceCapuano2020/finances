@@ -18,7 +18,7 @@ import { iconFor } from "./category-icon.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { fullDate, shortDate } from "./dates.ts";
 import { moneyFormat, signedBy } from "./format.ts";
-import { paybackFor, transferIds } from "./paybacks.ts";
+import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
 import { titles, toneName } from "./row.ts";
 import { txAmount } from "./tx-amount.ts";
 
@@ -56,8 +56,17 @@ const paybackOf = (view: Prepared, tx: Transaction) => {
   const charge = chargeKind === "income" || chargeKind === "transfer" ? undefined : linked;
   const kind = categoryOf(snapshot, tx.categoryId)?.kind;
   if (tx.amountCents <= 0 || kind === "income" || kind === "transfer") return null;
+  const offered = chargesFor(snapshot.transactions, tx, snapshot.paybackLinks ?? []).filter((c) => {
+    const k = categoryOf(snapshot, c.categoryId)?.kind;
+    return k !== "income" && k !== "transfer";
+  });
   return {
     label: "Payback",
+    choices: offered.map((c) => ({
+      id: c.id,
+      title: titles(view.accounts)(c).title,
+      hint: `${shortDate(c.date)} ${money.formatCents(Math.abs(c.amountCents))}`,
+    })),
     linked: charge
       ? {
           id: charge.id,

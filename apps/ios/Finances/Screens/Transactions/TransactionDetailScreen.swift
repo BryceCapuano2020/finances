@@ -129,23 +129,14 @@ struct TransactionDetailScreen: View {
 
     @ViewBuilder
     private func links(_ view: TransactionPageView) -> some View {
-        if view.rule != nil || view.payback?.linked != nil || view.net != nil {
+        if view.rule != nil || view.payback != nil || view.net != nil {
             Section {
                 if let rule = view.rule {
                     NavigationLink(value: Destination.rule(rule.id)) {
                         LabeledField(rule.label) { Text(rule.name ?? "") }
                     }
                 }
-                if let payback = view.payback, let linked = payback.linked {
-                    LabeledField(payback.label) {
-                        HStack {
-                            Text(linked.title).lineLimit(2)
-                            Spacer()
-                            Text(linked.date).foregroundStyle(.secondary)
-                            Text(linked.amount).monospacedDigit()
-                        }
-                    }
-                }
+                if let payback = view.payback { paybackPicker(payback) }
                 if let net = view.net {
                     LabeledField(net.label) {
                         Text(net.value).font(.headline).monospacedDigit()
@@ -156,6 +147,23 @@ struct TransactionDetailScreen: View {
                 }
             }
         }
+    }
+
+    private func paybackPicker(_ payback: TransactionPageView.Payback) -> some View {
+        let chosen = Binding(get: { payback.linked?.id ?? "" }) { picked in
+            Task { try? await store.link(id, chargeId: picked.isEmpty ? nil : picked) }
+        }
+        return Picker(payback.label, selection: chosen) {
+            Text("None").tag("")
+            ForEach(payback.choices ?? []) { choice in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(choice.title).lineLimit(2)
+                    Text(choice.hint).font(.footnote).foregroundStyle(.secondary)
+                }
+                .tag(choice.id)
+            }
+        }
+        .pickerStyle(.navigationLink)
     }
 
     private func tags(_ view: TransactionPageView) -> some View {

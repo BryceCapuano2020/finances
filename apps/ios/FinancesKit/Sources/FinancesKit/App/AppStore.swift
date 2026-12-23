@@ -96,6 +96,10 @@ public final class AppStore {
         return reply?.id ?? made.id
     }
 
+    public func link(_ id: String, chargeId: String?) async throws {
+        try await edit("link", LinkInput(id: id, chargeId: chargeId))
+    }
+
     public func payback(_ id: String, chargeId: String, paybackId: String, applied: Applied? = nil) async throws {
         try await edit("payback", PaybackInput(id: id, chargeId: chargeId, paybackId: paybackId), applied: applied)
     }
@@ -363,6 +367,11 @@ private struct PaybackInput: Encodable, Sendable {
     let id: String
     let chargeId: String
     let paybackId: String
+}
+
+private struct LinkInput: Encodable, Sendable {
+    let id: String
+    let chargeId: String?
 }
 
 private struct RuleInput: Encodable, Sendable {
