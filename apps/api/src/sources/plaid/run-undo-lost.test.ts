@@ -116,7 +116,7 @@ describe("undoing a sync run", () => {
       actions: { setMerchant: "Grocer" },
     } as never);
     await world.ledger.applyRuleToExisting(null, "2030-11-10");
-    expect(await world.undo()).not.toMatchObject({ status: 409 });
+    expect(await world.undo()).not.toHaveProperty("edits");
   });
 
   it("says how many edited rows wait to come back", async () => {
