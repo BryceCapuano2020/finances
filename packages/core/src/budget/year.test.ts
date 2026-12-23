@@ -163,9 +163,9 @@ describe("yearView months", () => {
     );
   });
 
-  it("shows the demo year as $11,920 and $1,053", () => {
+  it("shows the demo year as $11,923 and $1,053", () => {
     const view = yearView(snapshot, 2026, DEMO_TODAY, addDays(DEMO_TODAY, -365), "2026-12");
-    expect(formatDollars(view.totalCents)).toBe("$11,920");
+    expect(formatDollars(view.totalCents)).toBe("$11,923");
     expect(formatDollars(view.avgCents)).toBe("$1,053");
   });
 

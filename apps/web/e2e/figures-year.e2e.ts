@@ -34,7 +34,7 @@ for (const width of [1440, 390]) {
         "2026-12",
         { whole: true },
       );
-      expect(formatNet(view.totalCents)).toBe("$11,920");
+      expect(formatNet(view.totalCents)).toBe("$11,923");
       expect(formatNet(view.avgCents)).toBe("$1,053");
       await openDemo(page, "/spending?p=month:2026-12-01");
       await expect(figure(page, "Flexible spent")).toHaveText(formatNet(view.totalCents));

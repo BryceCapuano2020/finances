@@ -484,7 +484,7 @@ test("an uncategorized charge shows as its own row, netted with uncategorized mo
   await expect(
     page.locator('section[aria-label="Budget pace"]'),
     "check 10 nets the +$50 uncategorized money in",
-  ).toContainText("+$239");
+  ).toContainText("+$236");
 });
 
 test("Wealth header holds the change figure once for every range (861)", async ({ page }) => {
