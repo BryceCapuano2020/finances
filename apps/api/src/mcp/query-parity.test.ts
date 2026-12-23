@@ -1,3 +1,4 @@
+import { accountDisplayName } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeTransaction } from "../../test/builders.ts";
 import { writeFixture } from "../../test/mcp/write-fixture.ts";
@@ -45,6 +46,36 @@ describe("update_transactions query takes the list's filters", () => {
       set: { notes: "seen" },
     });
     expect(out).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+});
+
+describe("update_transactions query selects what search lists", () => {
+  it("keeps a renamed posted row when a pending one carries the bank name", async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertTransactions([
+      makeTransaction({ id: "wait", merchant: "Zed Cafe", rawDescription: "ZED", pending: true }),
+      makeTransaction({ id: "done", merchant: "Other Bank", rawDescription: "OTHER" }),
+    ]);
+    await f.call("update_transactions", { ids: ["done"], set: { merchant: "Zed Cafe" } });
+    const query = { merchant: "Zed Cafe", reviewed: false };
+    const listed = await f.call("search_transactions", query);
+    const ids = (listed as any).value.rows.map((r: { id: string }) => r.id);
+    expect(ids).toContain("done");
+    const out = await f.call("update_transactions", { query, set: { notes: "seen" } });
+    expect(out).toMatchObject({ ok: true });
+    expect(await notes(f)).toEqual(ids.sort());
+  });
+
+  it("takes an account by the name the app shows", async () => {
+    const f = await writeFixture();
+    await f.db
+      .prepare("UPDATE accounts SET mask = '4321', name = 'Sample Bank' WHERE id = 'a1'")
+      .run();
+    const account = (await f.ledger.accounts()).find((a) => a.id === "a1");
+    const query = { account: [accountDisplayName(account as never)] };
+    expect(await f.call("search_transactions", query)).toMatchObject({ ok: true });
+    const out = await f.call("update_transactions", { query, set: { notes: "seen" } });
+    expect(out).toMatchObject({ ok: true });
   });
 });
 

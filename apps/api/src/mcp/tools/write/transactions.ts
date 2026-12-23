@@ -24,6 +24,7 @@ import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
+import { accountNames } from "../read/load.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
@@ -163,7 +164,7 @@ const matching = async (
   ref: Reference,
   q: TransactionsQuery,
 ): Promise<Outcome<string[]>> => {
-  const accounts = resolveMany(accountsOf(ref), q.account ?? [], "account");
+  const accounts = resolveMany(accountNames(ref.accounts), q.account ?? [], "account");
   const categories = resolveMany(ref.categories, q.category ?? [], "category");
   const tags = resolveMany(ref.tags ?? [], q.tag ?? [], "tag");
   if (!accounts.ok) return accounts;
@@ -188,9 +189,10 @@ const matching = async (
     ...(q.include_closed === false ? { openOnly: true } : {}),
     ...(q.unmatched === undefined ? {} : { unmatched: q.unmatched }),
   });
-  const onList = onScreen(await snapshotFor(ctx, found), found, q.direction);
+  const queued = q.reviewed === false ? found.filter(inReviewQueue) : found;
+  const onList = onScreen(await snapshotFor(ctx, queued), queued, q.direction);
   const listed = q.merchant ? ofOneMerchant(onList, q.merchant) : onList;
-  return ok((q.reviewed === false ? listed.filter(inReviewQueue) : listed).map((t) => t.id));
+  return ok(listed.map((t) => t.id));
 };
 
 const selected = async (
