@@ -115,14 +115,16 @@ export const undoSession = async (
     fresh,
   );
   const guards = plans.length ? await undoGuards(db, undoing, fresh) : [];
+  const links = linkGuards(db, options.allowSync ? [] : fresh);
   const statements = [
     ...guards,
+    ...links.before,
     ...down.statements,
     ...plans.flatMap((plan, i) =>
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
     ),
     ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
-    ...(options.allowSync ? [] : linkGuards(db, fresh)),
+    ...links.after,
   ];
   const result = statements.length
     ? await guardedUndo(db, undoing, guards, () => db.batch(statements))

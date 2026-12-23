@@ -112,6 +112,7 @@ export const undoGroup = async (
     ids,
     fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
   );
+  const links = linkGuards(db, fresh);
   const write = () =>
     log.write(
       [
@@ -129,9 +130,9 @@ export const undoGroup = async (
             "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
           )
           .bind(undoId, JSON.stringify(ids)),
-        ...linkGuards(db, fresh),
+        ...links.after,
       ],
-      { undoes: newest.id, id: undoId, first: [...guards, ...down.statements] },
+      { undoes: newest.id, id: undoId, first: [...guards, ...links.before, ...down.statements] },
     );
   const result = await guardedUndo(db, ids, guards, write);
   if (result === "raced" || result === "depends")

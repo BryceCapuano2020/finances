@@ -107,7 +107,34 @@ const atRisk = (target: string, links: Link[], rows: StoredRow[]) => {
   return [...ids].filter((id) => typeof id === "string" && id !== "");
 };
 
-export const linkGuards = (db: D1Database, rows: StoredRow[]) =>
+const CASCADES = [
+  ["transaction_tags", "tag_id", "transaction_id", "tags"],
+  ["transaction_tags", "transaction_id", "transaction_id", "transactions"],
+  ["transfer_pairs", "out_id", "id", "transactions"],
+  ["transfer_pairs", "in_id", "id", "transactions"],
+  ["payback_links", "charge_id", "id", "transactions"],
+  ["payback_links", "payback_id", "id", "transactions"],
+] as const;
+
+const keysIn = (rows: StoredRow[], table: string, removedOnly = false) =>
+  rows
+    .filter((r) => r.tbl === table && !(removedOnly && r.before_json !== null))
+    .map((r) => (JSON.parse(r.key_json) as unknown[])[0]);
+
+const cascadeGuards = (db: D1Database, rows: StoredRow[]) =>
+  CASCADES.flatMap(([table, column, key, target]) => {
+    const removed = keysIn(rows, target, true);
+    if (!removed.length) return [];
+    return db
+      .prepare(
+        `INSERT INTO write_guards (ok) SELECT 0 FROM ${table}
+         WHERE ${column} IN (SELECT value FROM json_each(?))
+           AND ${key} NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(removed), JSON.stringify(keysIn(rows, table)));
+  });
+
+const danglingGuards = (db: D1Database, rows: StoredRow[]) =>
   Object.entries(LINKS).flatMap(([target, links]) => {
     const ids = atRisk(target, links, rows);
     if (!ids.length) return [];
@@ -119,3 +146,8 @@ export const linkGuards = (db: D1Database, rows: StoredRow[]) =>
       )
       .bind(JSON.stringify(ids));
   });
+
+export const linkGuards = (db: D1Database, rows: StoredRow[]) => ({
+  before: cascadeGuards(db, rows),
+  after: danglingGuards(db, rows),
+});
