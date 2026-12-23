@@ -1,40 +1,10 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { dump } from "../../test/changes/fixture.ts";
-import { testContext } from "../../test/mcp.ts";
+import { assistant, type Reply } from "../../test/mcp/bank.ts";
 import { arrival, NOW as HELD_NOW, heldWorld } from "../../test/plaid/held-world.ts";
 import { NOW as LINK_NOW, linkWorld, PICKS } from "../../test/plaid/link-world.ts";
-import type { Env } from "../env.ts";
-import type { PlaidDeps } from "../sources/plaid/client.ts";
 import { startLink } from "../sources/plaid/link-confirm.ts";
-import { plaidService } from "../sources/plaid/service.ts";
-import type { Scope } from "./contract.ts";
-import { limitStore } from "./limits.ts";
-import { TOOLS } from "./registry.ts";
-import { runTool } from "./run.ts";
-
-type Reply = { ok: boolean; value?: any; error?: { code: string; message: string } };
-
-const assistant = (db: D1Database, env: Env, deps: PlaidDeps, now: Date) => {
-  let n = 0;
-  return async (name: string, args: object, accountIds: "all" | string[] = "all") => {
-    const tool = TOOLS.find((t) => t.name === name);
-    if (!tool) throw new Error(`no tool ${name}`);
-    const waits: Promise<unknown>[] = [];
-    const { ctx, context } = testContext({
-      db,
-      now,
-      tool: name,
-      accountIds,
-      scopes: ["ledger:read", "ledger:write"] as Scope[],
-      plaid: (ledger) => plaidService(env, deps, ledger, (p) => waits.push(p)),
-    });
-    const limits = limitStore(db, ctx.connection.id, now, "UTC", () => `h${n++}`);
-    const out = (await runTool(tool, args as Record<string, unknown>, context, limits)) as Reply;
-    await Promise.all(waits);
-    return out;
-  };
-};
 
 const ledgerState = async (db: D1Database) => {
   const { accounts, transactions, account_balances } = await dump(db);
@@ -384,5 +354,72 @@ describe("a match that is already running", () => {
     expect(out.value.rows.map((r: { label: string }) => r.label)).toEqual(
       screen.accounts.map((a) => a.name),
     );
+  });
+});
+
+describe("mark_repaired", () => {
+  const rowsOf = (out: Reply, field: string) =>
+    out.value.rows
+      .filter((r: { field: string }) => r.field === field)
+      .map((r: { after: string }) => r.after);
+  const added = { connection: "item-1", added_accounts: true };
+  const world = () => heldWorld([arrival("new"), arrival("fresh", { mask: "4444", twin: false })]);
+
+  it("answers with the added accounts and the ones waiting for a match", async () => {
+    const w = await world();
+    const call = assistant(w.db, w.env, w.deps, HELD_NOW);
+    const out = await call("mark_repaired", added);
+    const review = (await (await w.send("/items/item-1/preview")).json()) as {
+      accounts: { name: string }[];
+    };
+    expect(rowsOf(out, "added")).toEqual(["Account new", "Account fresh"]);
+    expect(rowsOf(out, "waiting_for_match")).toEqual(review.accounts.map((a) => a.name));
+    expect(out.value.summary).toContain("2 accounts new at the bank, 1 waiting for a match");
+  });
+
+  it("lists what still waits when no accounts were added", async () => {
+    const { world: w, call } = await held();
+    const out = await call("mark_repaired", { connection: "item-1" });
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(rowsOf(out, "waiting_for_match")).toEqual(["Account new", "Account too"]);
+    expect(await w.db.prepare("SELECT new_accounts FROM plaid_items").first()).toEqual({
+      new_accounts: 0,
+    });
+  });
+
+  it("waits for nothing once the accounts were discarded", async () => {
+    const { world: w, call } = await held();
+    await w.send("/items/item-1/discard", {});
+    const out = await call("mark_repaired", { connection: "item-1" });
+    expect(rowsOf(out, "waiting_for_match")).toEqual([]);
+  });
+
+  it.each([
+    ["the network fails", () => Promise.reject(new TypeError("fetch failed"))],
+    ["the bank is down", async () => new Response("{}", { status: 500 })],
+  ])("still answers when %s", async (_, fetch) => {
+    const { world: w } = await held();
+    const call = assistant(w.db, w.env, { ...w.deps, fetch }, HELD_NOW);
+    const out = await call("mark_repaired", added);
+    expect(out.ok).toBe(true);
+    expect(rowsOf(out, "waiting_for_match")).toHaveLength(2);
+    expect(out.value.summary).toContain("account list could not be read");
+    expect(out.value.summary).not.toContain("new at the bank");
+  });
+
+  it("does not count an account as added twice", async () => {
+    const { call } = await held();
+    const out = await call("mark_repaired", added);
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(rowsOf(out, "waiting_for_match")).toHaveLength(2);
+  });
+
+  it("asks the bank nothing on a dry run", async () => {
+    const w = await world();
+    const call = assistant(w.db, w.env, w.deps, HELD_NOW);
+    const before = await ledgerState(w.db);
+    const out = await call("mark_repaired", { ...added, dry_run: true });
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(await ledgerState(w.db)).toEqual(before);
   });
 });
