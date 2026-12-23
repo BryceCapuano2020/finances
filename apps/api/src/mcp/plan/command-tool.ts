@@ -78,6 +78,7 @@ interface CommandToolSpec<A, Input> {
   previewRequired?: boolean;
   rows?(input: Input, changed: number): number;
   reportLimit?: number;
+  effects?(input: Input, ctx: ToolContext): Promise<JsonValue[]>;
   chunks?(input: Input): Input[];
 }
 
@@ -131,10 +132,14 @@ export const commandTool = <A, Input>(
       const outcome = await run(call, ctx, true);
       if (!outcome.ok) return fail(toolError(outcome));
       const { preview, count, report } = outcome.plan;
+      const lines = [
+        ...(report?.slice(0, spec.reportLimit ?? report.length) ?? []),
+        ...((await spec.effects?.(prepared.value, ctx)) ?? []),
+      ];
       return ok({
         ops: call,
         preview,
-        ...(report ? { report: report.slice(0, spec.reportLimit ?? report.length) } : {}),
+        ...(report || lines.length ? { report: lines } : {}),
         rows: spec.rows ? spec.rows(prepared.value, count) : count,
         summary: spec.summary(args as A, count, prepared.value),
       });

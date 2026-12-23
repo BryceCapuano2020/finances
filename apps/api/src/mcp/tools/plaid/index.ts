@@ -62,6 +62,7 @@ const connectionRow = s.obj({
   new_accounts: s.bool(),
   waiting: s.bool(),
   matching: s.bool(),
+  moving_history: s.opt(s.obj({ done: s.int(0), total: s.int(0) })),
 });
 
 const listConnections = defineTool<

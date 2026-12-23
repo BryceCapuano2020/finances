@@ -8,6 +8,7 @@ import {
   type SourceName,
   arg as s,
 } from "@finances/core";
+import { safeError } from "../../safe-error.ts";
 import { bankChecks } from "./banks.ts";
 import { historyFrom, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -45,6 +46,7 @@ const output = s.obj({
       ok: s.bool(),
       last_ok_at: s.nullable(s.str()),
       age_hours: s.nullable(s.int(0)),
+      error: s.opt(s.str()),
       needs_reconnect: s.opt(s.arr(s.str())),
     }),
   ),
@@ -115,6 +117,9 @@ export const getOverview = readTool({
             last_ok_at: at,
             age_hours: at === null ? null : hoursSince(at),
             ...(bankRun && lapsed.length > 0 ? { needs_reconnect: lapsed } : {}),
+            ...(!bankRun && !run.ok && run.error && ctx.connection.accountIds === "all"
+              ? { error: safeError(run.error) }
+              : {}),
           },
         ];
       }),

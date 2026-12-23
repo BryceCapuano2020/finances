@@ -27,6 +27,7 @@ import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
 import { accountNames } from "../read/load.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
+import { editEffect, linkEffect } from "./spent-effect.ts";
 
 interface TransactionsSet {
   account?: string;
@@ -230,6 +231,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
     "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions, by ids, query, or updates with a set per id. Overrides and moves survive sync.",
   input: UPDATE,
   command: updateTransactions,
+  effects: editEffect,
   async prepare(args, ctx) {
     const given = [args.ids, args.query, args.updates].filter((v) => v !== undefined).length;
     if (given !== 1) return refuse("invalid_input", "Give exactly one of ids, query or updates");
@@ -317,6 +319,7 @@ export const linkTransactionsTool = commandTool<
   description: "Links or unlinks a payback to its charge, or the two sides of a transfer.",
   input: linkTransactionsArgs,
   command: linkTransactions,
+  effects: linkEffect,
   prepare: async (args, ctx) => {
     const ends = [args.charge_id, args.payback_id, args.out_id, args.in_id].filter(
       (id) => id !== undefined,
