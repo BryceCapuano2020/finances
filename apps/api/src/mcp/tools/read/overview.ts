@@ -73,7 +73,12 @@ export const getOverview = readTool({
         : checks.filter((c) => granted.some((a) => itemFor(a, [c])));
     const lapsed = banksToReconnect(banks);
     const limited = ctx.connection.accountIds !== "all";
-    const failing = limited && banks.some((c) => c.error);
+    const bankError = runs.find((run) => run?.source === "plaid" && !run.ok)?.error;
+    const named = (c: { institutionName: string }) =>
+      bankError?.split("; ").some((note) => note.startsWith(`${c.institutionName}: `)) === true;
+    const failing =
+      limited &&
+      (banks.some((c) => c.error || named(c)) || (bankError !== undefined && !checks.some(named)));
     const hoursSince = (at: string) =>
       Math.max(0, Math.round((Date.parse(ctx.now) - Date.parse(at)) / MS_PER_HOUR));
     return {

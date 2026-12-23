@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { assistant } from "../../test/mcp/bank.ts";
+import { fakePlaid, plaidError } from "../../test/plaid/fake.ts";
 import { arrival, heldWorld, NOW } from "../../test/plaid/held-world.ts";
+import { runPlaidSync } from "../sources/plaid/source.ts";
 
 const setup = async () => {
   const world = await heldWorld([arrival("new")]);
@@ -35,15 +37,25 @@ describe("a limited connection", () => {
     expect(JSON.stringify(out)).not.toContain("Test Bank");
   });
 
-  const failed = (w: Awaited<ReturnType<typeof setup>>) =>
-    w.ledger.recordSync({
+  const failed = async (
+    w: Awaited<ReturnType<typeof setup>>,
+    error = "Other Bank: ITEM_LOCKED",
+  ) => {
+    await w.db
+      .prepare(
+        `INSERT OR IGNORE INTO plaid_items (item_id, institution_name, institution_id, access_token_enc, status, created_at, updated_at)
+         SELECT 'item-2', 'Other Bank', 'ins_other', access_token_enc, 'live', created_at, updated_at FROM plaid_items`,
+      )
+      .run();
+    await w.ledger.recordSync({
       source: "plaid",
       startedAt: NOW.toISOString(),
       finishedAt: NOW.toISOString(),
       ok: false,
       counts: {},
-      error: "Other Bank: ITEM_LOCKED",
+      error,
     });
+  };
 
   it("is not told that a bank it cannot see failed to sync", async () => {
     const w = await setup();
@@ -54,10 +66,18 @@ describe("a limited connection", () => {
     expect(mine.value.sync).toMatchObject([{ source: "plaid", ok: true }]);
   });
 
-  it("is told that its own bank failed", async () => {
+  it("is told its own bank is down, though no sign-in is asked for", async () => {
     const w = await setup();
-    await failed(w);
-    await w.db.prepare("UPDATE plaid_items SET error = 'ITEM_LOCKED'").run();
+    const down = fakePlaid({ "/accounts/get": () => plaidError("INSTITUTION_DOWN") });
+    await w.items.requestSync("item-1", NOW.toISOString());
+    await runPlaidSync(w.env, { fetch: down.fetchFn, now: () => NOW });
+    const mine = await w.call("get_overview", {}, ["plaid:chk"]);
+    expect(mine.value.sync).toMatchObject([{ source: "plaid", ok: false }]);
+  });
+
+  it("is told of a failure that hit every bank", async () => {
+    const w = await setup();
+    await failed(w, "Plaid not configured");
     const mine = await w.call("get_overview", {}, ["plaid:chk"]);
     expect(mine.value.sync).toMatchObject([{ source: "plaid", ok: false }]);
   });
