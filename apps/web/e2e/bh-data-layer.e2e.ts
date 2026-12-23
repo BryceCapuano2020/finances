@@ -71,10 +71,10 @@ test("an offline preference save stays on Display, reverts and shows an error (#
 const netWorthOverride =
   (slowOff: boolean, fail = false) =>
   async (r: Route) => {
-    if (fail && new URL(r.request().url()).searchParams.get("backfill") !== "1") {
+    if (fail && new URL(r.request().url()).searchParams.get("backfill") === "0") {
       return r.fulfill({ status: 500, ...json({ error: "boom" }) });
     }
-    const on = new URL(r.request().url()).searchParams.get("backfill") === "1";
+    const on = new URL(r.request().url()).searchParams.get("backfill") !== "0";
     if (slowOff && !on) await wait(1500);
     return r.fulfill(json(demoNetWorth(on)));
   };

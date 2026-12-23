@@ -34,8 +34,9 @@ const rangeView = async (ctx: ToolContext, range: (typeof RANGES)[number]) => {
   if (ctx.connection.accountIds !== "all") return null;
   const checks = await bankChecks(ctx);
   const { accounts } = await loadSnapshot(ctx);
+  const { netWorthBackfill: backfill } = await ctx.ledger.preferences();
   return netWorthView(
-    await ctx.ledger.netWorth(FIRST_DAY, ctx.today, { backfill: true, perAccount: true }),
+    await ctx.ledger.netWorth(FIRST_DAY, ctx.today, { backfill, perAccount: true }),
     accounts,
     ctx.today,
     range,
@@ -105,11 +106,9 @@ export const getNetWorth = readTool({
     const snapshot = await loadSnapshot(ctx);
     const open = openAccounts(snapshot.accounts);
     const current = headlineFigures(snapshot, ctx.today, historyFrom(ctx)).netWorthCents;
-    // Backfilled, as the Wealth screen shows it by default, so linking an account is not a gain.
+    const { netWorthBackfill: backfill } = await ctx.ledger.preferences();
     const history =
-      ctx.connection.accountIds === "all"
-        ? await ctx.ledger.netWorth(from, to, { backfill: true })
-        : [];
+      ctx.connection.accountIds === "all" ? await ctx.ledger.netWorth(from, to, { backfill }) : [];
     const points = history.map((p) => ({
       date: p.date,
       cents: p.assetsCents + p.liabilitiesCents,

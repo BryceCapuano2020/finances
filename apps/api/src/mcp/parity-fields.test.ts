@@ -69,7 +69,7 @@ const ROUTES: Record<string, Coverage> = {
   "GET /api/net-worth": {
     tool: "get_net_worth",
     not: {
-      backfill: "Gap: the before-connected switch is not settable",
+      backfill: "Follows the netWorthBackfill preference, set with set_preferences",
       accounts: "Gap: no series per account yet",
     },
   },
@@ -238,7 +238,7 @@ const ROUTES: Record<string, Coverage> = {
 };
 
 const STORAGE: Record<string, string> = {
-  "finances-backfill": "Gap: the before-connected switch is a choice the owner makes",
+  "finances-backfill": "The old choice, moved to the netWorthBackfill preference and removed",
   "cashflow-view": "Which columns this tab shows, no figure changes",
   "cashflow:": "Opened rows and sorting on this tab",
   "finances-demo-edits": "Demo data only",
