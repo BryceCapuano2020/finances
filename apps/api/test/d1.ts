@@ -30,6 +30,9 @@ class Statement {
       meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) },
     };
   }
+  inBatch() {
+    return /^\s*SELECT/i.test(this.sql) ? this.all() : this.run();
+  }
   async raw<T>() {
     return this.db
       .prepare(this.sql)
@@ -48,7 +51,7 @@ export const testD1 = (): D1Database => {
     db.exec("BEGIN");
     try {
       const out = [];
-      for (const s of statements) out.push(await s.run());
+      for (const s of statements) out.push(await s.inBatch());
       db.exec("COMMIT");
       return out;
     } catch (e) {

@@ -1,15 +1,14 @@
-import { tablePages } from "./read.ts";
-import { userTables } from "./registry.ts";
+import { exportPages } from "./read.ts";
 
 async function* jsonChunks(db: D1Database, exportedAt: string) {
   const head = JSON.stringify({ format: "ingot-export", version: 1, exportedAt });
   yield `${head.slice(0, -1)},"tables":{`;
   let tableBreak = "";
-  for (const table of userTables()) {
+  for (const table of await exportPages(db)) {
     yield `${tableBreak}${JSON.stringify(table.name)}:[`;
     tableBreak = ",";
     let rowBreak = "";
-    for await (const rows of tablePages(db, table)) {
+    for await (const rows of table.pages) {
       yield rowBreak + rows.map((r) => JSON.stringify(r)).join(",");
       rowBreak = ",";
     }

@@ -87,6 +87,22 @@ const amounts = (csv: string) =>
     .slice(1)
     .map((line) => Number(line.split(",")[6]?.replace(".", "")));
 
+const onEveryRead = (db: D1Database, seen: (rows: number) => void): D1Database => {
+  const watch = (statement: D1PreparedStatement): D1PreparedStatement => {
+    const all = statement.all.bind(statement);
+    const bind = statement.bind.bind(statement);
+    return Object.assign(statement, {
+      bind: (...params: unknown[]) => watch(bind(...params)),
+      all: async () => {
+        const out = await all();
+        seen(out.results.length);
+        return out;
+      },
+    });
+  };
+  return { ...db, prepare: (sql: string) => watch(db.prepare(sql)) } as D1Database;
+};
+
 describe("data export routes", () => {
   it.each(["export.json", "transactions.csv"])("guards %s and never caches it", async (path) => {
     const db = testD1();
@@ -126,23 +142,9 @@ describe("data export routes", () => {
     await db.exec(`INSERT INTO transaction_overrides (transaction_id, date, updated_at)
       SELECT id, '2030-01-02', '2030' FROM transactions WHERE rowid % 7 = 0`);
     let largest = 0;
-    const watched = {
-      ...db,
-      prepare: (sql: string) => {
-        const statement = db.prepare(sql);
-        const watch = (s: D1PreparedStatement): D1PreparedStatement =>
-          ({
-            bind: (...params: unknown[]) => watch(s.bind(...params)),
-            all: async () => {
-              const out = await s.all();
-              largest = Math.max(largest, out.results.length);
-              return out;
-            },
-            first: () => s.first(),
-          }) as D1PreparedStatement;
-        return watch(statement);
-      },
-    } as D1Database;
+    const watched = onEveryRead(db, (rows) => {
+      largest = Math.max(largest, rows);
+    });
     const tables = await exportedTables(watched);
     expect(new Set(tables.transactions?.map((r) => r.id)).size).toBe(20_000);
     const csv = await (await get(watched, "transactions.csv")).text();
@@ -151,6 +153,27 @@ describe("data export routes", () => {
     expect(cents.reduce((sum, c) => sum + c, 0)).toBe(-(20_000 * 20_001) / 2);
     expect(largest).toBeLessThanOrEqual(1000);
   }, 60_000);
+
+  it("reads an export in one call, plus one per further page of a large table", async () => {
+    const callsFor = async (db: D1Database) => {
+      let calls = 0;
+      let batching = false;
+      const counted = onEveryRead(db, () => {
+        if (!batching) calls += 1;
+      });
+      const batch = async (statements: D1PreparedStatement[]) => {
+        calls += 1;
+        batching = true;
+        const out = await db.batch(statements);
+        batching = false;
+        return out;
+      };
+      const tables = await exportedTables({ ...counted, batch } as D1Database);
+      return { calls, rows: tables.transactions?.length };
+    };
+    expect(await callsFor(await plant())).toEqual({ calls: 1, rows: 1 });
+    expect(await callsFor(await seedRows(2500))).toEqual({ calls: 3, rows: 2500 });
+  });
 
   it("writes the edited merchant, date, category, notes and tags", async () => {
     const db = await seedRows(1);
@@ -167,12 +190,26 @@ describe("data export routes", () => {
     );
   });
 
+  it("dates and orders CSV rows by the edited date", async () => {
+    const db = await seedRows(1001);
+    await db.exec(`INSERT INTO transaction_overrides (transaction_id, date, updated_at)
+      VALUES ('t000003', '2031-05-06', '2030'), ('t000001', '2029-01-01', '2030')`);
+    const lines = (await (await get(db, "transactions.csv")).text()).trimEnd().split("\r\n");
+    const dates = lines.slice(1).map((line) => line.split(",")[0] ?? "");
+    expect(dates).toHaveLength(1001);
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect([dates[0], dates.at(-1)]).toEqual(["2031-05-06", "2029-01-01"]);
+    expect(lines[1]?.split(",")[6]).toBe("-0.03");
+    expect(lines.at(-1)?.split(",")[6]).toBe("-0.01");
+  });
+
   it("fails the download when a later page cannot be read", async () => {
-    const db = testD1();
+    const db = await seedRows(1001);
+    let asked = 0;
     const broken = {
       ...db,
       prepare: (sql: string) => {
-        if (sql.includes('"transactions"')) throw new Error("read failed");
+        if (sql.includes('"transactions"') && ++asked > 1) throw new Error("read failed");
         return db.prepare(sql);
       },
     } as D1Database;
