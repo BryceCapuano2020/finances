@@ -6,6 +6,7 @@ import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
+import { claimKept, handFields } from "./kept.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
 import type { SyncRuns } from "./runs.ts";
@@ -66,6 +67,10 @@ export const applyRows = async (
       removed: chunk.removed,
       pair_ids: pairIds,
       link_ids: linkIds,
+      hand: await handFields(
+        deps.db,
+        chunk.rows.filter((r) => r.pending_transaction_id).map((r) => r.id),
+      ),
     };
     changed += committed(
       applyBankChanges.name,
@@ -91,7 +96,10 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
   await storeRawTransactions(deps.db, upserts, deps.now());
-  const changed = await applyRows(deps, item, rows, removed, itemRun(item, runId));
+  const added = new Set(changes.added.map((id) => `${PLAID_PREFIX}${id}`));
+  const arriving = rows.filter((r) => added.has(r.id));
+  const applied = await applyRows(deps, item, rows, removed, itemRun(item, runId));
+  const changed = applied + (await claimKept(deps, arriving, itemRun(item, runId)));
   if (changed > 0) await applyRules(deps, runId);
   const counts = { transactions: rows.length, removed: removed.length, changed };
   if (changed === 0) await deps.runs.discard(runId);

@@ -14,6 +14,7 @@ import {
   statesOf,
 } from "../sync/carry.ts";
 import { bankChanged, bankValues, insertValues, postedValues } from "../sync/fields.ts";
+import { keepEdits, overLeft } from "../sync/kept.ts";
 import { tombstoned, tombstoneReads, writeTombstone } from "../sync/tombstone.ts";
 import type { ApplyBankChanges } from "../sync/types.ts";
 import type { Command } from "./types.ts";
@@ -24,6 +25,14 @@ export const applyBankChangesArgs: Args = {
   removed: ids,
   pair_ids: ids,
   link_ids: ids,
+  hand: {
+    kind: "list",
+    of: {
+      kind: "object",
+      fields: { id: { kind: "id" }, fields: { kind: "list", of: { kind: "text" } } },
+    },
+    optional: true,
+  },
 };
 
 const touchedIds = (input: ApplyBankChanges) => [
@@ -92,7 +101,8 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
       const pending = row.pending_transaction_id
         ? states.get(row.pending_transaction_id)
         : undefined;
-      const source = pending?.row ? pending : undefined;
+      const hand = input.hand?.find((h) => h.id === row.id)?.fields;
+      const source = pending?.row ? overLeft(pending, states.get(row.id), hand) : undefined;
       steps.insert.push({
         kind: "upsert",
         table: "transactions",
@@ -100,12 +110,19 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
         values: source?.row ? postedValues(row, source.row, source.override) : insertValues(row),
       });
       if (!source) continue;
+      if (pending?.split && !source.split)
+        steps.detach.push({
+          kind: "delete",
+          table: "transaction_splits",
+          key: { transaction_id: source.id },
+        });
       moveState(source, row.id, steps, { cents: row.amount_cents, now });
       renamed.set(source.id, row.id);
     }
     for (const id of input.removed) {
       const state = states.get(id);
       if (renamed.has(id) || !state?.row) continue;
+      if (state.row.pending === 1) steps.attach.push(keepEdits(state));
       dropState(state, steps);
       dropped.add(id);
     }

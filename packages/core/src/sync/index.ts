@@ -1,6 +1,16 @@
 export { MAX_SYNC_ROWS } from "./args.ts";
 export * from "./duplicates.ts";
 export * from "./fields.ts";
+export {
+  type Arrival,
+  type Charge,
+  claimsFor,
+  claimWindow,
+  handSet,
+  isUnset,
+  keptCategories,
+  type LoggedRow,
+} from "./kept.ts";
 export * from "./link-figures.ts";
 export { importedTwins, maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
 export { matchRows } from "./match-rows.ts";

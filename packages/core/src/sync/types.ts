@@ -53,6 +53,7 @@ export interface ApplyBankChanges {
   removed: string[];
   pair_ids: string[];
   link_ids: string[];
+  hand?: { id: string; fields: string[] }[];
 }
 
 export interface RowPair {
@@ -132,4 +133,5 @@ export const LINKS_TABLE = "plaid_account_links";
 export const FLAGS_TABLE = "transaction_flags";
 export const TOMBSTONES_TABLE = "removed_bank_rows";
 export const MERGED_TABLE = "merged_imports";
+export const KEPT_TABLE = "kept_pending_edits";
 export const BANK_ID_PREFIX = "plaid:";
