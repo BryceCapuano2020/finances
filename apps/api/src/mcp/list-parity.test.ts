@@ -49,6 +49,18 @@ describe("the transaction list, as the screen shows it", () => {
     expect(await ids({ ids: ["plaid:waiting"] })).toEqual(["plaid:waiting"]);
   });
 
+  it("lists a pending row when the search leaves its posted copy out", async () => {
+    const { f, ids } = await setup();
+    await f.call("update_transactions", { ids: ["plaid:waiting"], set: { notes: "roadtrip" } });
+    expect(await ids({ text: "roadtrip" })).toEqual(["plaid:waiting"]);
+    expect(await ids({ to: "2030-01-19", text: "Zed" })).toEqual(["plaid:waiting"]);
+    const out = await f.call("update_transactions", {
+      query: { text: "roadtrip" },
+      set: { reviewed: true },
+    });
+    expect(out.ok).toBe(true);
+  });
+
   it("edits by query only the rows it lists", async () => {
     const { f } = await setup();
     const out = await f.call("update_transactions", {
@@ -72,6 +84,8 @@ describe("the transaction list, as the screen shows it", () => {
     expect(await search({ merchant: "Corner" })).toMatchObject([
       { merchant: "Corner", source_merchant: "Zed Shop" },
     ]);
+    await f.call("update_transactions", { ids: ["annex"], set: { merchant: "Zed Shop" } });
+    expect(await ids({ merchant: "Zed Shop" })).toEqual(["shop"]);
   });
 });
 

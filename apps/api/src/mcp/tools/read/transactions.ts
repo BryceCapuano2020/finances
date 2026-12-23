@@ -150,6 +150,11 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
   });
 };
 
+const ofOneMerchant = (rows: Transaction[], name: string) => {
+  const banked = rows.filter((t) => sourceMerchantOf(t) === name);
+  return banked.length ? banked : rows.filter((t) => t.merchant === name);
+};
+
 const resolveAll = (
   refs: readonly string[] | undefined,
   named: { id: string; name: string }[],
@@ -178,10 +183,7 @@ export const searchTransactions = readTool({
       const snapshot = await snapshotFor(ctx, found);
       const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
       const named = args.merchant;
-      const matched =
-        args.ids || !named
-          ? listed
-          : listed.filter((t) => t.merchant === named || sourceMerchantOf(t) === named);
+      const matched = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const present = toRow(snapshot, format === "detailed");
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {

@@ -18,12 +18,10 @@ export const onScreen = (
   rows: Transaction[],
   direction: TransactionQuery["direction"],
 ): Transaction[] => {
-  const kept = new Set(withoutPostedPending(snapshot.transactions).map((t) => t.id));
-  const replaced = new Set(snapshot.transactions.flatMap((t) => (kept.has(t.id) ? [] : [t.id])));
   const transfers = new Set(
     snapshot.categories.flatMap((c) => (c.kind === "transfer" ? [c.id] : [])),
   );
-  return rows.filter(
-    (t) => !replaced.has(t.id) && !(direction && transfers.has(t.categoryId ?? "")),
+  return withoutPostedPending(rows).filter(
+    (t) => !(direction && transfers.has(t.categoryId ?? "")),
   );
 };
