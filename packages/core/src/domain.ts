@@ -239,9 +239,9 @@ export interface NetWorthBandPoint extends NetWorthPoint {
   otherCents: Cents;
 }
 
-/** Counted spending from before a snapshot's loaded rows. See `budget/older.ts`. */
+/** Counted money from before a snapshot's loaded rows. See `budget/older.ts`. */
 export interface OlderSpend {
-  /** The first loaded day. Every total is for spending before it. */
+  /** The first loaded day. Every total is for money before it. */
   before: IsoDate;
   firstDate: IsoDate;
   /** Loaded rows that older rows net: each row's counted amount, or null when it does not count. */
@@ -258,6 +258,8 @@ export interface OlderSpend {
     pending?: true;
     cents: Cents;
   }>;
+  days?: Array<OlderSpend["totals"][number] & { date: IsoDate }>;
+  starts?: Array<{ accountId: string; categoryId: string | null; date: IsoDate }>;
 }
 
 export interface Snapshot {

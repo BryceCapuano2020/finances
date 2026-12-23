@@ -22,6 +22,7 @@ describe("snapshot spending from before the range", () => {
     expect(snapshot.older).toEqual({
       before: "2030-06-01",
       firstDate: "2029-01-05",
+      starts: [{ accountId, categoryId, date: "2029-01-05" }],
       totals: [{ month: "2029-01", accountId, categoryId, cents: -2 * amountCents }],
     });
   });

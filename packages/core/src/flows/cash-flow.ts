@@ -2,6 +2,7 @@ import { flexibleRest } from "../budget/averages.ts";
 import { dueBills } from "../budget/calendar.ts";
 import { owedPaychecks } from "../budget/dues.ts";
 import { rangeAverages } from "../budget/figures.ts";
+import { olderIncomeIn, olderTotalsIn } from "../budget/older-range.ts";
 import { spendingRowsIn, UNCATEGORIZED } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
@@ -110,7 +111,8 @@ const add = (
 
 const sum = (entries: { cents: number }[]): number => entries.reduce((s, e) => s + e.cents, 0);
 
-const byCents = (entries: Entry[]): Entry[] => [...entries].sort((a, b) => b.cents - a.cents);
+const byCents = (entries: Entry[]): Entry[] =>
+  [...entries].sort((a, b) => b.cents - a.cents || a.id.localeCompare(b.id));
 
 const addUpcomingIncome = (
   snapshot: Snapshot,
@@ -175,6 +177,12 @@ export const cashFlow = (
   }
   for (const t of incomeRows(snapshot, from, to)) {
     add(incomeMap, byId.get(t.categoryId ?? ""), t.amountCents);
+  }
+  for (const t of olderTotalsIn(snapshot, from, to)) {
+    add(expenseMap, byId.get(t.categoryId ?? ""), t.cents);
+  }
+  for (const t of olderIncomeIn(snapshot, from, to)) {
+    add(incomeMap, byId.get(t.categoryId ?? ""), -t.cents);
   }
   const open = today !== undefined && today >= from && today < to;
   if (open && upcomingIncome) addUpcomingIncome(snapshot, today, to, incomeMap);

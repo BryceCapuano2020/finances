@@ -32,11 +32,11 @@ export const completeMonthsBefore = (
   snapshot: Snapshot,
   month: IsoMonth,
   count: number,
+  start: IsoMonth | null | undefined = firstMonth(snapshot),
 ): IsoMonth[] => {
-  const start = firstMonth(snapshot);
   const months: IsoMonth[] = [];
   for (let i = count; i >= 1; i -= 1) months.push(addMonths(month, -i));
-  return months.filter((m) => start !== null && m >= start);
+  return months.filter((m) => !!start && m >= start);
 };
 
 /** True when the owner (or a rule) hid the row from reports. */

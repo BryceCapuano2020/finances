@@ -1,3 +1,4 @@
+import { olderWhere } from "../budget/older-range.ts";
 import type { Snapshot } from "../domain.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 
@@ -13,14 +14,7 @@ export const scopeSnapshot = (
     ...(judged.evidence ? { evidence: judged.evidence.filter((t) => allows(t.accountId)) } : {}),
     accounts: snapshot.accounts.filter((a) => allows(a.id)),
     transactions,
-    ...(snapshot.older
-      ? {
-          older: {
-            ...snapshot.older,
-            totals: snapshot.older.totals.filter((t) => allows(t.accountId)),
-          },
-        }
-      : {}),
+    ...(snapshot.older ? { older: olderWhere(snapshot.older, (t) => allows(t.accountId)) } : {}),
     holdings: snapshot.holdings.filter((h) => allows(h.accountId)),
     recurring: snapshot.recurring.filter((r) => r.accountId === null || allows(r.accountId)),
     ...(snapshot.schedule

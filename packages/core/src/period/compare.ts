@@ -6,6 +6,7 @@ import {
   spendLookupByCategory,
 } from "../budget/compare-pace.ts";
 import { memoAverages, proratedAverages } from "../budget/figures.ts";
+import { olderStart } from "../budget/older-range.ts";
 import { completeMonthsBefore } from "../budget/spend.ts";
 import { median } from "../budget/stats.ts";
 import { monthEnd, monthOf } from "../dates.ts";
@@ -67,13 +68,11 @@ const referencesFor = (
   today: IsoDate,
   windowStart?: IsoDate,
 ): References => {
-  // Older totals carry a whole year against another, not a usual year's curve.
-  const older = period.kind === "year" && to !== "usual" ? snapshot.older : undefined;
+  // Older totals carry whole years. Shorter periods are drawn by day, from the loaded rows.
+  const since = period.kind === "year" ? olderStart(snapshot) : undefined;
+  const earliest = to === "usual" || !since ? since : `${monthOf(since)}-01`;
   const finished = (p: Period) =>
-    p.end <= today &&
-    (older
-      ? p.start >= `${monthOf(older.firstDate)}-01`
-      : coversFrom(snapshot, p.start, windowStart));
+    p.end <= today && (earliest ? p.start >= earliest : coversFrom(snapshot, p.start, windowStart));
   if (to === "usual") {
     const periods = Array.from({ length: USUAL_COUNT[period.kind] }, (_, i) =>
       earlier(period, i + 1),
