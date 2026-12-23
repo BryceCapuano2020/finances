@@ -93,7 +93,7 @@ const medianCurve = (curves: Cents[][], length: number): Cents[] =>
     ? []
     : Array.from({ length }, (_, i) => median(curves.map((c) => fitTo(c, length)[i] ?? 0)));
 
-const NORMAL_MONTHS = 6;
+export const NORMAL_MONTHS = 6;
 
 const usualMonth = (snapshot: Snapshot, period: Period, length: number): Cents[] => {
   const periods = completeMonthsBefore(snapshot, monthOf(period.start), NORMAL_MONTHS).map((m) =>

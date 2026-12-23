@@ -1,16 +1,20 @@
 import {
   cashFlowViews,
   categoryActivity,
+  lacksRowsSince,
+  parentId,
   periodContains,
   upcomingCategoryBills,
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { useData } from "../data.tsx";
+import { useLongerSnapshot } from "../hooks/useLongerSnapshot.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { type FlowNode, flowShown, incomeActivity } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
 import { formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
+import { transactionsHref } from "../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { periodLabel } from "../lib/periodView.ts";
 import { avgLabel as avgLabelOf, visibleFlow } from "../lib/sankeyView.ts";
@@ -99,15 +103,26 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  const rows = !picked
-    ? []
-    : picked.kind === "income"
-      ? incomeActivity(snapshot, picked.id, period.start, period.end)
-      : categoryId
-        ? brandTransactions(
-            categoryActivity(coreSnapshot(snapshot), categoryId, period.start, period.end),
-          )
-        : [];
+  const listing = picked !== undefined && (picked.kind === "income" || !!categoryId);
+  const { longer, loading, failed } = useLongerSnapshot(
+    listing && lacksRowsSince(coreSnapshot(snapshot), period.start),
+  );
+  const listed = longer ?? snapshot;
+  const rows =
+    !picked || loading || failed
+      ? []
+      : picked.kind === "income"
+        ? incomeActivity(listed, picked.id, period.start, period.end)
+        : categoryId
+          ? brandTransactions(
+              categoryActivity(coreSnapshot(listed), categoryId, period.start, period.end),
+            )
+          : [];
+  const onOpenTx = (id: string) => {
+    if (snapshot.transactions.some((t) => t.id === parentId(id))) return setOpenTx(id);
+    const date = rows.find((t) => t.id === id)?.date;
+    if (date) window.location.hash = transactionsHref(parentId(id), date);
+  };
   const upcoming =
     isProjected && picked?.kind === "category" && categoryId
       ? upcomingCategoryBills(coreSnapshot(snapshot), categoryId, today, period.end)
@@ -234,11 +249,13 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               avgCents={picked.avgCents}
               usualCents={picked.usualCents}
               rows={rows}
+              loading={loading}
+              failed={failed}
               upcoming={upcoming}
               sort={sort}
               focusOnMount={focusPanel.current}
               onSort={(next) => patch({ sort: next })}
-              onOpenTx={setOpenTx}
+              onOpenTx={onOpenTx}
               onClose={close}
             />
           ) : null}

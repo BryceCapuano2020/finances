@@ -1,6 +1,8 @@
 import { activityOrder } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { ErrorText } from "../../components/ErrorText.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -12,6 +14,8 @@ import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
 import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 
 const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
+
+const LIST_HEIGHT = 352;
 
 const visibleBottom = (): number => {
   const bar = document.querySelector<HTMLElement>(".tabbar");
@@ -36,6 +40,8 @@ export interface PanelProps {
   avgCents: number | null;
   usualCents: number | null;
   rows: Transaction[];
+  loading: boolean;
+  failed: boolean;
   upcoming: UpcomingBill[];
   sort: FlowSort;
   focusOnMount: boolean;
@@ -53,6 +59,8 @@ export const CategoryPanel = ({
   avgCents,
   usualCents,
   rows,
+  loading,
+  failed,
   upcoming,
   sort,
   focusOnMount,
@@ -101,6 +109,8 @@ export const CategoryPanel = ({
           </div>
         ) : null}
       </div>
+      {loading ? <PlaceSkeleton height={LIST_HEIGHT} /> : null}
+      {failed ? <ErrorText message="Could not load the transactions" /> : null}
       {listed ? (
         <>
           <div className="flow-tx-head">

@@ -1,4 +1,4 @@
-import { gapChart, gapSeries, type Period, paceAxis, paceChart } from "@finances/core";
+import { gapChart, gapSeries, heldAxis, type Period, paceChart } from "@finances/core";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -43,6 +43,8 @@ export const PaceChart = ({
   chart: mode,
   first,
   planCents,
+  reserveCents,
+  note,
 }: {
   current: number[];
   reference: number[];
@@ -56,6 +58,8 @@ export const PaceChart = ({
   chart: SpendingChart;
   first: number;
   planCents: number | null;
+  reserveCents: number | null;
+  note: string | null;
 }) => {
   const { today } = useData();
   const [plotRef, width] = useWidth();
@@ -69,7 +73,7 @@ export const PaceChart = ({
   const difference = mode === "difference" && reference.length > 0;
   const gap = gapSeries(current, reference, projection !== null);
   const flat = gapChart(gap.line, gap.projection, length);
-  const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
+  const axis = heldAxis([...current, ...(projection ?? [])], reference, reserveCents, planCents);
   const chart = paceChart({ current, reference, projection, axis, planCents });
   const referenceTotal = reference.at(-1) ?? 0;
   const fullLine = scaled(difference ? flat.line : chart.line);
@@ -89,6 +93,7 @@ export const PaceChart = ({
   const ends: Omit<EndLabel, "y">[] = [];
   const endYs: number[] = [];
   const plans = new Set<string>();
+  const waiting = new Set<string>();
   const addEnd = (name: string, cents: number, y: number) => {
     ends.push({ name, cents });
     endYs.push(y * PLOT_HEIGHT);
@@ -96,6 +101,10 @@ export const PaceChart = ({
   if (!difference) {
     if (referenceTotal > 0) {
       addEnd(referenceName, referenceTotal, chart.referenceLine.at(-1)?.y ?? 1);
+    } else if (reference.length === 0 && reserveCents !== null && reserveCents > 0) {
+      const to = paceChart({ current, reference: [reserveCents], projection, axis, planCents });
+      addEnd(referenceName, reserveCents, to.referenceLine[0]?.y ?? 1);
+      waiting.add(referenceName);
     }
     if (chart.projection && projectedCents !== null) {
       addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
@@ -107,11 +116,13 @@ export const PaceChart = ({
     }
   }
   const half = END_LABEL_GAP / 2;
-  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => ({
-    ...(ends[i] as Omit<EndLabel, "y">),
-    ...(plans.has(ends[i]?.name ?? "") ? { plan: true } : {}),
-    y,
-  }));
+  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half)
+    .map((y, i) => ({
+      ...(ends[i] as Omit<EndLabel, "y">),
+      ...(plans.has(ends[i]?.name ?? "") ? { plan: true } : {}),
+      y,
+    }))
+    .filter((l) => !waiting.has(l.name));
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (steppable && box.width > 0) {
@@ -253,6 +264,11 @@ export const PaceChart = ({
           </span>
         ) : null}
         <EndLabels labels={endLabels} />
+        {note ? (
+          <span className="spend-note" role="alert">
+            {note}
+          </span>
+        ) : null}
         {difference ? (
           <>
             <span className="spend-side top">More than {versus}</span>

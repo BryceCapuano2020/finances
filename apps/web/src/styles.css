@@ -3728,6 +3728,13 @@ main:focus {
   color: var(--text-3);
   pointer-events: none;
 }
+.spend-note {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  font-size: 11px;
+  color: var(--text-3);
+}
 .spend-side.top {
   top: 4px;
 }
