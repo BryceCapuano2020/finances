@@ -65,7 +65,7 @@ const VIEWS: [string, string, object][] = [
   ["transactions, all", "transactions", {}],
   ["overview", "overview", { period: PERIODS.month }],
   ["review", "review", {}],
-  ["budget", "budget", { period: PERIODS.month }],
+  ["budget", "budget", { month: "2030-12" }],
   ["wealth", "wealth", {}],
 ];
 

@@ -210,6 +210,10 @@ public final class AppStore {
         try await edit("dismissInsight", KeyInput(key: key), holds: true)
     }
 
+    public func apply(_ name: String, _ input: some Encodable & Sendable, applied: Applied? = nil) async throws {
+        try await edit(name, input, applied: applied)
+    }
+
     public func dismissUndo() {
         undoable = nil
         flush()

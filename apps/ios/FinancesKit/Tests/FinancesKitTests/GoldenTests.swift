@@ -69,6 +69,8 @@ private struct AnyParams: Encodable, Sendable {
 struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
         "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
+        "bill": BillPageView.self, "budgetSuggest": BudgetSuggestView.self, "schedule": ScheduleView.self,
+        "scheduleDraft": ScheduleForm.self,
         "categories": CategoriesView.self, "category": CategoryView.self, "firstRow": FirstRowView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
