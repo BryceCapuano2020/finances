@@ -94,7 +94,7 @@ describe("overview for a phone", () => {
     const context = { snapshot, today: DEMO_TODAY };
     const mine = (overview(context) as never as Recent).calendar.recent[0]?.rows[0];
     const list = (transactions(context) as never as Listed).groups.flatMap((g) => g.rows);
-    const { amount: _, net: __, ...same } = list.find((r) => r.id === mine?.id) ?? list[0]!;
+    const { amount: _, net: __, tags: ___, ...same } = list.find((r) => r.id === mine?.id) ?? list[0]!;
     expect(mine).toMatchObject({ ...same, net: null });
   });
 });

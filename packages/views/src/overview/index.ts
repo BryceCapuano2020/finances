@@ -68,8 +68,10 @@ const rowsOf = (view: Prepared) => {
     const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
     const amount = dayRowAmount(money, tx, category, cents);
     const quiet = muted || unposted.has(tx.id);
+    const shared = row(tx, heading);
     return {
-      ...row(tx, heading),
+      ...shared,
+      tags: shared.tags.filter((tag) => tag === "Never posted" || tag === "Pending"),
       amount: { text: amount.text, tone: quiet ? ("muted" as const) : toneName(amount.tone) },
       net: null,
     };
