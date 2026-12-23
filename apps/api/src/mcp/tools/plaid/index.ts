@@ -222,9 +222,10 @@ const undoSyncRunTool = defineWriteTool<
     if (!plaid.ok) return plaid;
     const done = await plaid.value.undoRun(runId, drop);
     if (!done.ok) return done;
-    const { change_id: changeId, dropped, skipped } = done.value;
+    const { change_id: changeId, dropped, waiting, skipped } = done.value;
     const notes = [
       ...(dropped ? [`dropped ${counted(dropped, "edit")}`] : []),
+      ...(waiting ? [`${counted(waiting, "edited row")} waiting for the next sync`] : []),
       ...(skipped ? [`skipped ${counted(skipped, "row")} edited since`] : []),
     ];
     return ok({ changeId, ...(notes.length && { summary: `Undone, ${notes.join(", ")}` }) });

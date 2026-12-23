@@ -125,23 +125,13 @@ export interface Blocked {
   droppable: boolean;
 }
 
-/**
- * What the person changed by hand since a match or a link. Passing the count they were shown drops
- * those edits, unless one of them can only be taken back by hand.
- */
-export const editedSince = async (
-  db: D1Database,
-  ids: string,
-  session: string,
-  what: "match" | "link",
-  drop = 0,
-): Promise<{ blocked: Blocked | null; dropped: number }> => {
-  const found = await rows<{ kind: "drop" | "fix"; name: string; date: string }>(
-    db,
-    ONCE_EACH,
-    ids,
-    session,
-  );
+type Found = { kind: "drop" | "fix"; name: string; date: string };
+
+const judged = (
+  found: Found[],
+  what: "match" | "link" | "sync",
+  drop: number,
+): { blocked: Blocked | null; dropped: number } => {
   const edits = found.length;
   if (!edits || (edits === drop && found.every((e) => e.kind === "drop")))
     return { blocked: null, dropped: edits };
@@ -153,12 +143,73 @@ export const editedSince = async (
   return { blocked: { message, edits, droppable }, dropped: 0 };
 };
 
-export const guardEdits = (db: D1Database, ids: string, session: string, drop: number) =>
+const guardCounted = (db: D1Database, query: string, params: string[], drop: number) =>
   refuseWhere(
     db,
-    `SELECT COUNT(*) FROM (${ONCE_EACH}) HAVING COUNT(*) > 0
-       AND (COUNT(*) <> CAST(?3 AS INTEGER) OR MAX(kind = 'fix') > 0)`,
-    ids,
-    session,
+    `SELECT COUNT(*) FROM (${query}) HAVING COUNT(*) > 0
+       AND (COUNT(*) <> CAST(?${params.length + 1} AS INTEGER) OR MAX(kind = 'fix') > 0)`,
+    ...params,
     String(drop),
   );
+
+/**
+ * What the person changed by hand since a match or a link. Passing the count they were shown drops
+ * those edits, unless one of them can only be taken back by hand.
+ */
+export const editedSince = async (
+  db: D1Database,
+  ids: string,
+  session: string,
+  what: "match" | "link",
+  drop = 0,
+) => judged(await rows<Found>(db, ONCE_EACH, ids, session), what, drop);
+
+export const guardEdits = (db: D1Database, ids: string, session: string, drop: number) =>
+  guardCounted(db, ONCE_EACH, [ids, session], drop);
+
+const byHand = (tbl: string, key: string, wrote = "1") => `EXISTS (
+  SELECT 1 FROM change_rows w JOIN change_batches b ON b.id = w.batch_id
+  WHERE w.tbl = ${tbl} AND w.key_json = json_array(${key}) AND b.undone_by IS NULL
+    AND b.undoes IS NULL AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
+    AND ${wrote})`;
+
+const PUT_TAG = `instr(w.after_json, '"' || g.tag_id || '"')
+  AND NOT instr(COALESCE(w.before_json, ''), '"' || g.tag_id || '"')`;
+
+/** Hand tags and links that would go with those rows. A link the run only moved is put back. */
+const LOST_WITH_RUN = `WITH going(id) AS (SELECT value FROM json_each(?2)), links AS (
+    SELECT 'transfer_pairs' AS tbl, id, out_id AS a, in_id AS z FROM transfer_pairs
+      WHERE confirmed = 1 AND dismissed = 0
+    UNION ALL SELECT 'payback_links', id, charge_id, payback_id FROM payback_links
+      WHERE confirmed = 1 AND dismissed = 0
+  )
+  SELECT 'drop' AS kind, t.merchant AS name, t.date FROM transactions t
+    JOIN transaction_tags g ON g.transaction_id = t.id
+    WHERE t.id IN going AND ${byHand("'transaction_tags'", "t.id", PUT_TAG)}
+  UNION ALL SELECT 'drop', t.merchant, t.date FROM links l
+    JOIN transactions t ON t.id = CASE WHEN l.a IN going THEN l.a ELSE l.z END
+    WHERE t.id IN going AND ${byHand("l.tbl", "l.id")}
+      AND NOT EXISTS (SELECT 1 FROM change_rows r JOIN change_batches b ON b.id = r.batch_id
+        WHERE b.session_id = ?1 AND r.tbl = l.tbl AND r.key_json = json_array(l.id)
+          AND r.before_json IS NOT NULL)
+  ORDER BY 3, 2`;
+
+export const lostWithRun = async (db: D1Database, run: string, going: string, drop: number) =>
+  judged(await rows<Found>(db, LOST_WITH_RUN, run, going), "sync", drop);
+
+export const guardLost = (db: D1Database, run: string, going: string, drop: number) =>
+  guardCounted(db, LOST_WITH_RUN, [run, going], drop);
+
+/** Rows going whose hand edits are stored by id, so they return with the row. */
+export const waitingAfter = async (db: D1Database, going: string) =>
+  (
+    await rows(
+      db,
+      `WITH going(id) AS (SELECT value FROM json_each(?1)) SELECT 1 FROM going WHERE
+         EXISTS (SELECT 1 FROM transaction_overrides o WHERE o.transaction_id = going.id
+           AND ${byHand("'transaction_overrides'", "going.id")})
+         OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = going.id
+           AND ${byHand("'transaction_splits'", "going.id")})`,
+      going,
+    )
+  ).length;

@@ -41,8 +41,13 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
           typeof body?.dropEdits === "number" ? body.dropEdits : 0,
         );
         if (result.kind === "done") {
-          const { skipped, dropped } = result;
-          return c.json({ ok: true, skipped, ...(dropped && { dropped }) });
+          const { skipped, dropped, waiting } = result;
+          return c.json({
+            ok: true,
+            skipped,
+            ...(dropped && { dropped }),
+            ...(waiting && { waiting }),
+          });
         }
         if (result.kind === "nothing_restored")
           return c.json(
