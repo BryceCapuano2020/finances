@@ -267,3 +267,17 @@ describe("not a bill", () => {
     expect(schedule()[0].state).toBe("confirmed");
   });
 });
+
+describe("an open form", () => {
+  test("keeps what was typed and takes the rest from a newer entry", () => {
+    const base = draft(rent.id);
+    edit("scheduleSave", { id: rent.id, draft: { ...base, amount: "1200" } });
+    const next = view("scheduleDraft", {
+      id: rent.id,
+      base,
+      draft: { ...base, name: "Flat" },
+    }).draft;
+    expect(next.name).toBe("Flat");
+    expect(next.amount).toBe("$1,200");
+  });
+});

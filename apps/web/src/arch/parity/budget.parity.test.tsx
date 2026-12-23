@@ -148,6 +148,9 @@ const check = (house: BudgetHousehold) => {
 
   expect(tables(body, "Bills")).toEqual(v.bills?.rows.map(billTokens) ?? []);
   if (v.bills) expect(tokens(section(body, "Bills"))).toContain(v.bills.paid);
+  expect(attributes(body, "data-open-bill")).toEqual(
+    v.bills?.rows.filter((r) => r.opens === "bill").map((r) => r.opensId) ?? [],
+  );
 
   expect(tables(unused, "Unused")).toEqual(v.unused?.rows.map(rowTokens) ?? []);
   expect(tokens(section(html, "Turned off")).slice(1)).toEqual(v.turnedOff.map((c) => c.name));

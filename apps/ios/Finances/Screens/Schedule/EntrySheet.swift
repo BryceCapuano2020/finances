@@ -27,7 +27,7 @@ struct EntrySheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
             }
-            .task { await fill() }
+            .task(id: store.revision) { await fill() }
         }
     }
 
@@ -102,9 +102,12 @@ struct EntrySheet: View {
     }
 
     private func fill() async {
-        guard form == nil else { return }
-        form = await store.view("scheduleDraft", ScheduleFormParams(id: entry))
-        draft = form?.draft
+        let typed = draft
+        let params = ScheduleFormParams(id: entry, base: form?.base, draft: typed)
+        let fresh: ScheduleForm? = await store.view("scheduleDraft", params)
+        guard let fresh, fresh.id == entry, draft == typed else { return }
+        form = fresh
+        draft = fresh.draft
     }
 
     private func save() {

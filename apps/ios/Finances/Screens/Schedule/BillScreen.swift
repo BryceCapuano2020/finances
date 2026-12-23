@@ -40,9 +40,7 @@ struct BillScreen: View {
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .sheet(item: $editing) { cell in
             AmountSheet(title: cell.name, start: cell.input) { text in
-                try await store.setPlan(
-                    "bill:\(id)", to: text, in: BudgetParams(month: month)
-                ) { _ in editing = nil }
+                try await store.setBillPlan(id, month: month, to: text) { _ in editing = nil }
             }
         }
     }

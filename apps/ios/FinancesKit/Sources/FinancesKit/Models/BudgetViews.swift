@@ -66,6 +66,7 @@ public struct BudgetView: Codable, Sendable, Equatable {
     public struct BillRow: Codable, Sendable, Equatable {
         public var key: String
         public var id: String
+        public var opensId: String
         public var name: String
         public var icon: String
         public var opens: String?

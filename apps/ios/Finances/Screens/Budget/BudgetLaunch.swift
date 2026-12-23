@@ -48,7 +48,7 @@ struct BudgetLaunch {
         case "schedule", "add", "late": perform(.open(.schedule))
         case "bill":
             if let bill = shown.bills?.rows.first(where: { $0.opens == "bill" }) {
-                perform(.open(.bill(id: bill.id, month: bill.month)))
+                perform(.open(.bill(id: bill.opensId, month: bill.month)))
             }
         case "suggest": perform(.suggest)
         default: break

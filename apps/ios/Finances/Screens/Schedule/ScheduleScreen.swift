@@ -75,7 +75,13 @@ struct ScheduleScreen: View {
                     .font(.caption)
                     .foregroundStyle(row.caution ? Color.orange : Color.secondary)
                 if row.canConfirm {
-                    Button("Confirm") { decide([row.id], "confirm") }
+                    Button("Confirm") {
+                        if row.needsCadence {
+                            editing = Editing(entry: row.id)
+                        } else {
+                            decide([row.id], "confirm")
+                        }
+                    }
                         .buttonStyle(.bordered)
                         .frame(minHeight: 44)
                 }

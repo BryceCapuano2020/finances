@@ -12,7 +12,7 @@ import {
 import { type IconKey, iconFor } from "./category-icon.ts";
 import { sortCategories } from "./category-order.ts";
 import { type Params, prepare, text, type View, type ViewContext } from "./context.ts";
-import { draftOf } from "./schedule-draft.ts";
+import { type Draft, draftOf, rebased } from "./schedule-draft.ts";
 import { amountText, cadenceText, dateText, editText, problemText } from "./schedule-text.ts";
 
 export type ScheduleTone = "in" | "caution" | "accent" | "muted" | null;
@@ -144,20 +144,33 @@ const DAYS = [
 
 const NONE = { value: "", label: "None" };
 
+type FormDraft = Omit<Draft, "second" | "accountId" | "categoryId"> & {
+  second: string;
+  accountId: string;
+  categoryId: string;
+};
+
+const kept = ({ base, draft }: Params, fresh: FormDraft): FormDraft =>
+  base && draft
+    ? (rebased(base as Draft, draft as Draft, fresh as unknown as Draft) as unknown as FormDraft)
+    : fresh;
+
 export const scheduleForm = ({ snapshot, today }: ViewContext, params: Params = {}) => {
   const row = scheduleRow(snapshot, today, text(params, "id"));
   const draft = draftOf(row, today);
   const accounts = snapshot.accounts.filter((a) => !a.hidden || a.id === draft.accountId);
+  const fields: FormDraft = {
+    ...draft,
+    second: String(draft.second),
+    accountId: draft.accountId ?? "",
+    categoryId: draft.categoryId ?? "",
+  };
   return {
     id: row?.entry.id ?? null,
     title: row ? "Edit" : "Add",
     today,
-    draft: {
-      ...draft,
-      second: String(draft.second),
-      accountId: draft.accountId ?? "",
-      categoryId: draft.categoryId ?? "",
-    },
+    base: fields,
+    draft: kept(params, fields),
     kinds: KINDS,
     choices: cadenceChoices.map((c) => ({ value: c, label: c })),
     days: DAYS,

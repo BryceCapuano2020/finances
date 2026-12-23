@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { entry } from "../../core/src/testkit/schedule.ts";
 import { category, household, row } from "./household.ts";
 import * as session from "./session.ts";
 
@@ -221,4 +222,48 @@ test("the compare choice is saved as web saves it, with no undo", () => {
   expect(sent(made)).toEqual([["PATCH", "api/preferences", { planCompare: "avg" }]]);
   expect(made.label).toBeNull();
   expect(view("budget", { month: MONTH }).views[0].selected).toBe(true);
+});
+
+const power = entry({
+  id: "manual:power",
+  name: "Power",
+  amountCents: -5000,
+  anchor: "2030-01-20",
+  categoryId: "p",
+  cadence: { every: "month", interval: 1, day: 20 },
+});
+const billHome = (variability: "fixed" | "flexible") =>
+  open({
+    categories: [category("p", { name: "Utilities", variability })],
+    budget: [{ month: MONTH, categoryId: "p", plannedCents: 8000, rolloverCents: 0 }],
+    schedule: [power],
+  });
+const billRow = () => view("budget", { month: MONTH }).bills.rows[0];
+const page = () => view("bill", { id: billRow().opensId, month: MONTH });
+
+describe("the bill page plan", () => {
+  test("writes the category line web writes, not the price", () => {
+    billHome("fixed");
+    expect(page().page.plan.input).toBe("80");
+    const made = edit("billPlan", { month: MONTH, id: billRow().opensId, text: "90" });
+    expect(sent(made)).toEqual([["PUT", "api/budget/2030-01/p", { plannedCents: 9000 }]]);
+    expect(made.label).toBe("Plan saved");
+    expect(page().page.plan.text).toBe("$90");
+    expect(sent(undo(made))).toEqual([["PUT", "api/budget/2030-01/p", { plannedCents: 8000 }]]);
+  });
+
+  test("changes nothing when the shown amount is saved again", () => {
+    billHome("fixed");
+    const made = edit("billPlan", { month: MONTH, id: billRow().opensId, text: "80" });
+    expect(made.requests).toEqual([]);
+    expect(made.label).toBeNull();
+  });
+});
+
+describe("a marked bill", () => {
+  test("opens its own page from the Bills card", () => {
+    billHome("flexible");
+    expect(billRow().opensId).toBe("manual:power");
+    expect(page().missing).toBeNull();
+  });
 });

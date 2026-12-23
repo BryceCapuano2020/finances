@@ -5,6 +5,12 @@ extension AppStore {
             applied: applied)
     }
 
+    public func setBillPlan(
+        _ billId: String, month: String, to text: String, applied: Applied? = nil
+    ) async throws {
+        try await apply("billPlan", BillPlanInput(id: billId, month: month, text: text), applied: applied)
+    }
+
     public func toggleBudgetLine(_ categoryId: String) async throws {
         try await apply("budgetOff", CategoryInput(id: categoryId))
     }
@@ -50,6 +56,12 @@ private struct PlanInput: Encodable, Sendable {
     let keep: [String]
     let opened: Bool
     let key: String
+    let text: String
+}
+
+private struct BillPlanInput: Encodable, Sendable {
+    let id: String
+    let month: String
     let text: String
 }
 

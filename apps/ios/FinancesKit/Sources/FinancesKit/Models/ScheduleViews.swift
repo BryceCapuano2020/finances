@@ -36,7 +36,7 @@ public struct ScheduleView: Codable, Sendable, Equatable {
     public var groups: [Group]
 }
 
-public struct ScheduleDraft: Codable, Sendable, Equatable {
+public struct ScheduleDraft: Codable, Sendable, Hashable {
     public var kind: String
     public var name: String
     public var amount: String
@@ -58,6 +58,7 @@ public struct ScheduleForm: Codable, Sendable, Equatable {
     public var id: String?
     public var title: String
     public var today: String
+    public var base: ScheduleDraft
     public var draft: ScheduleDraft
     public var kinds: [Option]
     public var choices: [Option]
@@ -71,9 +72,13 @@ public struct ScheduleForm: Codable, Sendable, Equatable {
 
 public struct ScheduleFormParams: Encodable, Sendable, Hashable {
     public var id: String?
+    public var base: ScheduleDraft?
+    public var draft: ScheduleDraft?
 
-    public init(id: String?) {
+    public init(id: String?, base: ScheduleDraft? = nil, draft: ScheduleDraft? = nil) {
         self.id = id
+        self.base = base
+        self.draft = draft
     }
 }
 

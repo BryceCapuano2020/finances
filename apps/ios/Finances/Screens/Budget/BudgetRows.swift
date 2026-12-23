@@ -189,9 +189,9 @@ struct BillLineRow: View {
     }
 
     private var destination: Destination? {
-        guard !bill.id.isEmpty else { return nil }
+        guard !bill.opensId.isEmpty else { return nil }
         return switch bill.opens {
-        case "bill": .bill(id: bill.id, month: bill.month)
+        case "bill": .bill(id: bill.opensId, month: bill.month)
         case "category": .category(bill.id)
         default: nil
         }

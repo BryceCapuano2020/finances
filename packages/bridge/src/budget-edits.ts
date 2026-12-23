@@ -113,6 +113,22 @@ const plan = ({ world, today }: Making, input: Input): Change => {
   };
 };
 
+const pagePlan = ({ world, today }: Making, input: Input): Change => {
+  const month = text(input, "month");
+  const { bill, current } = billPage({ snapshot: world.snapshot, today }, input);
+  if (!bill || bill.marked || month < current) throw new Error("No plan to change here");
+  const typed = centsOf(text(input, "text"));
+  const change = planChange(bill.editPlanCents, typed);
+  if (change === "none") return nothing();
+  const { categoryId, name } = bill;
+  const line = monthLines(world.snapshot.budget, month).find((l) => l.categoryId === categoryId);
+  const label = change === "cleared" ? `${name} plan cleared` : "Plan saved";
+  return {
+    ...planWrite(world, month, categoryId, typed, label),
+    undo: (_, now) => planWrite(now, month, categoryId, line?.plannedCents ?? null, null),
+  };
+};
+
 type Update = (settings: BudgetSettings) => BudgetSettings;
 
 const settingsWrite = (world: World, label: string | null, update: Update): Change => ({
@@ -250,6 +266,7 @@ const mark = ({ world, today }: Making, input: Input): Change => {
 
 export const budgetMakers = {
   budgetPlan: plan,
+  billPlan: pagePlan,
   budgetOff: off,
   budgetFund: fund,
   budgetSuggested: suggested,

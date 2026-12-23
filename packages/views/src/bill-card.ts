@@ -16,6 +16,7 @@ export type BillStatusKey = "paid" | "late" | "unpaid";
 export interface BudgetBillRow {
   key: string;
   id: string;
+  opensId: string;
   name: string;
   icon: IconKey;
   opens: "bill" | "category" | null;
@@ -74,6 +75,7 @@ const billRow = (r: BillCardRow, context: BillCardContext): BudgetBillRow => {
   return {
     key: r.key,
     id,
+    opensId: bill?.marked ? bill.id : id,
     name,
     icon: iconFor(snapshot.categories, name, known?.group ?? ""),
     opens: bill ? "bill" : known ? "category" : null,
