@@ -51,14 +51,13 @@ const loggedByHand = async (db: D1Database, ids: string[]) =>
     await db
       .prepare(
         `SELECT json_extract(r.key_json, '$[0]') AS id, r.tbl, r.before_json, r.after_json
-         FROM change_rows r JOIN change_batches b ON b.id = r.batch_id
+         FROM change_rows r CROSS JOIN change_batches b ON b.id = r.batch_id
          WHERE b.undone_by IS NULL AND b.undoes IS NULL
            AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
            AND r.tbl IN ('transactions', 'transaction_overrides', 'transaction_splits')
-           AND json_extract(r.key_json, '$[0]') ${IN_LIST}
-           AND b.seq > (SELECT COALESCE(MAX(a.seq), 0) FROM change_rows i JOIN change_batches a ON a.id = i.batch_id
-             WHERE i.tbl = 'transactions' AND i.before_json IS NULL
-               AND json_extract(i.key_json, '$[0]') = json_extract(r.key_json, '$[0]'))
+           AND r.key_json IN (SELECT json_array(value) FROM json_each(?))
+           AND b.seq > (SELECT COALESCE(MAX(a.seq), 0) FROM change_rows i CROSS JOIN change_batches a ON a.id = i.batch_id
+             WHERE i.tbl = 'transactions' AND i.key_json = r.key_json AND i.before_json IS NULL)
          ORDER BY b.seq`,
       )
       .bind(JSON.stringify(ids))
