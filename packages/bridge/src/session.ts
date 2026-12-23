@@ -117,8 +117,8 @@ export const edit = (name: string, input: string): string =>
     tokens = token;
     state.edits.push({ token, change, confirmed: null, replies: [], undone: false });
     show(state);
-    const { label, requests, id, reread = false } = change;
-    return { token, label, requests, id: id ?? null, reread };
+    const { label, requests, id = null, row = null, reread = false } = change;
+    return { token, label, requests, id, row, reread };
   });
 
 const parsedReply = (text: string): Reply => {

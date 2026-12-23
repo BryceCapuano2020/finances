@@ -48,6 +48,7 @@ public struct ReviewVisit: Codable, Sendable, Hashable {
     public struct Match: Codable, Sendable, Hashable {
         public var chargeId: String
         public var paybackId: String
+        public var memo: Bool?
     }
 
     public var id: String

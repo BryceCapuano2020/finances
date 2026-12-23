@@ -62,6 +62,7 @@ describe("edit", () => {
       label: "Marked reviewed",
       requests: [{ method: "PATCH", path: "api/transactions/t1", body: '{"reviewed":true}' }],
       id: null,
+      row: "t1",
       reread: false,
     });
     expect(rows()).toEqual(["t2"]);

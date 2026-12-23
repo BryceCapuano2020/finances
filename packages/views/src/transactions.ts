@@ -66,6 +66,7 @@ const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet
       reviewed: tx.reviewed,
       inReview: inReview.has(tx.id),
       pending: tx.pending,
+      excluded,
       tags: [
         ...(neverPosted ? ["Never posted"] : tx.pending ? ["Pending"] : []),
         ...(excluded ? ["Excluded"] : []),

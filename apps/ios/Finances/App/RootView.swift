@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(PeriodState.self) private var periods
     @Environment(Navigator.self) private var navigator
     @AppStorage("demo") private var demo = false
+    @State private var toReview = 0
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -17,6 +18,7 @@ struct RootView: View {
                             .destinations()
                     }
                 }
+                .badge(tab == .review ? toReview : 0)
             }
         }
         .overlay(alignment: .bottom) { UndoToast() }
@@ -25,6 +27,8 @@ struct RootView: View {
     }
 
     private func showData() async {
+        let count: ReviewCountView? = await store.view("reviewCount")
+        toReview = count?.count ?? 0
         guard store.hasData else { return }
         try? await periods.reset(today: store.today)
         await navigator.openLaunchRow(in: store)

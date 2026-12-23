@@ -48,10 +48,12 @@ Launch arguments open any screen on demo data with no taps.
 - Add `/first` to open the first row's detail, for example `spending/transactions/first`.
 - `-tab <id>` picks a tab: `spending`, `review`, `budget`, `wealth` or `settings`.
 
-`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves one screenshot per screen in `private/preview-ios/<screen>/screen.png`.
+`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves `light.png`, `dark.png` and `large.png` per screen in `private/preview-ios/<screen>/`. Add `+key=value` to a screen to pass a launch argument.
+
+Transactions reads `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` and `sample=YES`, which adds a split row and a long name to demo data. Review reads `reviewState=payback|done|undo|review`.
 
 ```bash
-apps/ios/scripts/preview.sh spending/overview spending/transactions/first settings/rules
+apps/ios/scripts/preview.sh spending/overview spending/transactions+txOpen=split+sample=YES review+reviewState=done
 ```
 
 ## Run

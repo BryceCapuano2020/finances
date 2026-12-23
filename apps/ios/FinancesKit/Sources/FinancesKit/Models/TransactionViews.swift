@@ -20,6 +20,7 @@ public struct TransactionRowData: Codable, Sendable, Equatable, Identifiable {
     public var reviewed: Bool
     public var inReview: Bool
     public var pending: Bool
+    public var excluded: Bool
     public var tags: [String]
     public var category: Amount
     public var amount: Amount

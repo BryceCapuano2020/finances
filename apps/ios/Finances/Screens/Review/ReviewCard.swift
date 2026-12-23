@@ -1,0 +1,120 @@
+import FinancesKit
+import SwiftUI
+
+enum ReviewCommand {
+    case action(ReviewView.Action)
+    case pick(ReviewView.Pick)
+    case payback(ReviewView.Match)
+    case other
+}
+
+struct ReviewCard: View {
+    let card: ReviewView.Card
+    let act: (ReviewCommand) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            if !card.chips.isEmpty {
+                FlowLayout(spacing: 6) {
+                    ForEach(card.chips, id: \.self) { Mark(text: $0) }
+                }
+            }
+            if let match = card.match { paybackButton(match) }
+            if !card.compact { categories }
+            actions
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var header: some View {
+        VStack(spacing: 6) {
+            CategoryIcon(key: card.icon, size: 52)
+            Text(card.title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            if let memo = card.memo {
+                Text(memo).font(.subheadline).foregroundStyle(.secondary)
+            }
+            SignedChip(amount: card.amount, font: .headline)
+            VStack(spacing: 2) {
+                Text(card.date)
+                Text(card.account).multilineTextAlignment(.center)
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func paybackButton(_ match: ReviewView.Match) -> some View {
+        Button {
+            act(.payback(match))
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "link")
+                Text(match.title).lineLimit(2)
+                Spacer()
+                Text(match.amount).monospacedDigit().fixedSize()
+            }
+            .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private var categories: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(card.picks, id: \.categoryId) { pick in
+                Button {
+                    act(.pick(pick))
+                } label: {
+                    HStack(spacing: 4) {
+                        if pick.selected { Image(systemName: "checkmark") }
+                        Text(pick.name)
+                    }
+                    .frame(minHeight: 30)
+                }
+                .tint(pick.selected ? .accentColor : .secondary)
+            }
+            if let current = card.current {
+                Button {} label: {
+                    Label(current, systemImage: "checkmark").frame(minHeight: 30)
+                }
+                .allowsHitTesting(false)
+            }
+            Button {
+                act(.other)
+            } label: {
+                Text("Other").frame(minHeight: 30)
+            }
+            .tint(.secondary)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            ForEach(card.actions.reversed(), id: \.type) { action in
+                if action.type == "confirm" {
+                    button(action).buttonStyle(.borderedProminent)
+                } else {
+                    button(action).buttonStyle(.bordered)
+                }
+            }
+        }
+    }
+
+    private func button(_ action: ReviewView.Action) -> some View {
+        Button {
+            act(.action(action))
+        } label: {
+            Text(action.label)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+    }
+}

@@ -9,6 +9,11 @@ public final class AppStore {
         case failed(String)
     }
 
+    public struct Undone: Equatable, Sendable {
+        public let token: Int
+        public let row: String?
+    }
+
     public struct Undo: Equatable, Sendable {
         public let token: Int
         public let label: String
@@ -20,7 +25,7 @@ public final class AppStore {
     public private(set) var demo = false
     public private(set) var sync = Sync.syncing
     public private(set) var undoable: Undo?
-    public private(set) var undone: Int?
+    public private(set) var undone: Undone?
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
@@ -116,17 +121,18 @@ public final class AppStore {
         try await edit("undo", UndoInput(token: token), offersUndo: false, undoing: token)
     }
 
-    public func loadOlder(_ query: TransactionsQuery) async throws {
-        guard hasData, !demo, !loadingOlder else { return }
+    public func loadOlder(_ query: TransactionsQuery) async throws -> Bool {
+        guard hasData, !demo, !loadingOlder else { return false }
         loadingOlder = true
         defer { loadingOlder = false }
         let opened = session
         let params = TransactionsParams(query: query)
-        guard let request = try await logic.olderRequest(params).request, opened == session else { return }
+        guard let request = try await logic.olderRequest(params).request, opened == session else { return false }
         let data = try await writer.send(ApiRequest(method: request.method, path: request.path, body: nil))
-        guard opened == session else { return }
+        guard opened == session else { return false }
         try await logic.addOlder(params, String(decoding: data, as: UTF8.self))
         revision += 1
+        return true
     }
 
     public func dismissUndo() {
@@ -161,7 +167,7 @@ public final class AppStore {
         let pending = try await logic.edit(name, input)
         guard opened == session else { return nil }
         latest = pending.token
-        if let undoing { undone = undoing }
+        if let undoing { undone = Undone(token: undoing, row: pending.row) }
         if offersUndo, let label = pending.label { undoable = Undo(token: pending.token, label: label) }
         revision += 1
         var replies: [String] = []

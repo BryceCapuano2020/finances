@@ -27,12 +27,21 @@ xcodebuild build -quiet -project "$repo/apps/ios/Finances.xcodeproj" -scheme Fin
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$derived"
 xcrun simctl install "$udid" "$app"
 
-for screen in "$@"; do
-  out=$repo/private/preview-ios/$screen
+for spec in "$@"; do
+  IFS=+ read -ra parts <<<"$spec"
+  screen=${parts[0]}
+  args=()
+  for part in "${parts[@]:1}"; do args+=("-${part%%=*}" "${part#*=}"); done
+  out=$repo/private/preview-ios/${spec//[+=]/-}
   mkdir -p "$out"
-  xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
-  xcrun simctl launch "$udid" dev.finances.app -demo YES -screen "$screen" >/dev/null
-  sleep "$settle"
-  xcrun simctl io "$udid" screenshot "$out/screen.png" >/dev/null 2>&1
-  echo "$out/screen.png"
+  for variant in light:light:large dark:dark:large large:light:extra-extra-extra-large; do
+    IFS=: read -r name appearance size <<<"$variant"
+    xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
+    xcrun simctl ui "$udid" appearance "$appearance"
+    xcrun simctl ui "$udid" content_size "$size"
+    xcrun simctl launch "$udid" dev.finances.app -demo YES -screen "$screen" ${args[@]+"${args[@]}"} >/dev/null
+    sleep "$settle"
+    xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
+    echo "$out/$name.png"
+  done
 done

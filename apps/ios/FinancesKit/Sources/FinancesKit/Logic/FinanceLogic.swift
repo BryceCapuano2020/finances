@@ -8,6 +8,7 @@ public struct PendingEdit: Decodable, Sendable, Equatable {
     public var label: String?
     public var requests: [ApiRequest]
     public var id: String?
+    public var row: String?
     public var reread: Bool
 }
 

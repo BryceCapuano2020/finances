@@ -87,7 +87,7 @@ struct EditTests {
         let older = #"[{"id":"old","accountId":"a1","date":"2025-03-02","amountCents":-900,"merchant":"Bakery","rawDescription":"BAKERY","categoryId":"c1","notes":"","pending":false,"reviewed":true}]"#
         let store = try makeStore(writer: PageWriter(older))
         await store.load(demo: false)
-        try await store.loadOlder(TransactionsQuery())
+        #expect(try await store.loadOlder(TransactionsQuery()))
         let list: TransactionsView? = await store.view("transactions", TransactionsParams())
         #expect(list?.groups.flatMap(\.rows).map(\.id) == ["t2", "t1", "old"])
     }

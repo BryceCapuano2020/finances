@@ -16,6 +16,7 @@ export interface Change {
   apply: Apply;
   requests: Request[];
   id?: string;
+  row?: string | undefined;
   reread?: boolean;
   settle?: (replies: Reply[]) => Apply;
   undo?: (replies: Reply[], world: World) => Change;

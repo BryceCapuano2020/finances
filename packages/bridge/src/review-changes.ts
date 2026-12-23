@@ -37,6 +37,7 @@ export const paybackChange = (
   const review = applyRows([{ id, set }]);
   const before = inverse(tx, set);
   return {
+    row: id,
     label: `${titleOf(world, tx)} paid back ${titleOf(world, charge)}`,
     apply: then(link(localId), review),
     requests: [request("POST", "api/payback-links", { chargeId, paybackId }), rowRequest(id, set)],
@@ -46,6 +47,7 @@ export const paybackChange = (
       const linkId = serverId(reply, localId);
       return {
         label: null,
+        row: id,
         apply: then(applyRows([{ id, set: before }]), (s) => ({
           ...s,
           paybackLinks: (s.paybackLinks ?? []).filter((l) => l.id !== linkId),
@@ -83,6 +85,7 @@ export const ruleChange = (world: World, id: string, visit: Visit[], localId: st
   const name = titleOf(world, target);
   const updated = also.length ? `. ${also.length} updated` : "";
   return {
+    row: id,
     label: `${body ? `Rule saved for ${name}` : `Confirmed ${name}`}${updated}`,
     apply: then(save(localId), review),
     requests: [
@@ -96,6 +99,7 @@ export const ruleChange = (world: World, id: string, visit: Visit[], localId: st
       const restore = applyRows(befores);
       return {
         label: null,
+        row: id,
         apply: body
           ? then(restore, (s) => ({ ...s, rules: s.rules.filter((r) => r.id !== ruleId) }))
           : restore,

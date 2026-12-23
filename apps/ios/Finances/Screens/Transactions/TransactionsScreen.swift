@@ -2,39 +2,287 @@ import FinancesKit
 import SwiftUI
 
 struct TransactionsScreen: View {
-    @Environment(PeriodState.self) private var periods
-    @State private var view: RowsView?
+    @Environment(AppStore.self) private var store
+    @State private var view: TransactionsView?
+    @State private var query = TransactionsQuery()
+    @State private var group = "day"
+    @State private var limit = TransactionsScreen.page
+    @State private var older = Older.more
+    @State private var olderPages = 0
+    @State private var collapsed: Set<String> = []
+    @State private var editMode = EditMode.inactive
+    @State private var selection: Set<String> = []
+    @State private var filtering = false
+    @State private var opened: Opened?
+    @State private var picking: Picking?
+    @State private var search = ""
+    @State private var launch = TransactionsLaunch(defaults: .standard)
+
+    static let page = 100
+
+    private enum Older { case more, done, failed }
+
+    private struct Opened: Identifiable {
+        let id: String
+        var startsAtBottom = false
+    }
+
+    private struct Picking: Identifiable {
+        let ids: [String]
+        var current: String?
+        var reviews = false
+        var id: String { ids.joined(separator: " ") }
+    }
 
     var body: some View {
-        ScreenList {
-            Section { PeriodBar() }
+        List(selection: $selection) {
+            SyncSection()
+            if let view {
+                chips(view)
+                if let empty = view.empty { EmptyLine(text: empty) }
+                ForEach(view.groups, id: \.key) { section($0, view) }
+                footer(view)
+            } else if store.hasData || store.sync == .syncing {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                EmptyLine(text: "No data yet")
+            }
+        }
+        .environment(\.editMode, $editMode)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
+        .toolbar { toolbar }
+        .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
+        .loading($view, from: "transactions", with: TransactionsParams(query: query, group: group, limit: limit))
+        .onChange(of: search) { query.text = search.isEmpty ? nil : search }
+        .onChange(of: query) {
+            limit = Self.page
+            older = .more
+            if query.text == nil { search = "" }
+        }
+        .task(id: view == nil) { await runLaunch() }
+        .sheet(isPresented: $filtering) {
+            TransactionFilterSheet(query: $query, group: $group, filters: view?.filters)
+        }
+        .sheet(item: $opened) { TransactionSheet(id: $0.id, startsAtBottom: $0.startsAtBottom) }
+        .sheet(item: $picking) { target in
+            CategoryPickerSheet(current: target.current) { category in
+                let set = RowPatch(categoryId: .some(category), reviewed: target.reviews ? true : nil)
+                Task { try? await store.patch(target.ids, set) }
+                finishSelecting()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func chips(_ view: TransactionsView) -> some View {
+        if view.toReview != nil || !view.filters.chips.isEmpty {
             Section {
-                if view?.rows.isEmpty == true { EmptyLine(text: "No transactions") }
-                ForEach(view?.rows ?? []) { row in
-                    NavigationLink(value: Destination.transaction(row.id)) {
-                        TransactionRow(row: row)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if let toReview = view.toReview, query.reviewed != false {
+                            Button(toReview) { query.reviewed = false }
+                        }
+                        ForEach(view.filters.chips, id: \.key) { chip in
+                            Button {
+                                query.remove(chip.key)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(chip.label)
+                                    Image(systemName: "xmark").font(.caption2.weight(.bold))
+                                }
+                            }
+                            .accessibilityLabel("Remove \(chip.label)")
+                        }
                     }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            .listSectionSpacing(.compact)
+        }
+    }
+
+    private func section(_ section: TransactionsView.Group, _ view: TransactionsView) -> some View {
+        let byCategory = view.grouping == "category"
+        let open = !collapsed.contains(section.key)
+        return Section {
+            if open {
+                ForEach(section.rows) { row in
+                    line(row, showsDate: byCategory)
                 }
             }
-        }
-        .loading($view, from: "transactions", with: periods.period.map(PeriodParams.init))
-    }
-}
-
-struct TransactionRow: View {
-    let row: Row
-
-    var body: some View {
-        HStack(spacing: 12) {
-            CategoryIcon(category: row.category)
-            VStack(alignment: .leading) {
-                Text(row.title)
-                Text(PeriodLabel.date(row.date, .dateTime.month(.abbreviated).day()))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        } header: {
+            Button {
+                if byCategory { collapsed.formSymmetricDifference([section.key]) }
+            } label: {
+                HStack(spacing: 6) {
+                    if byCategory {
+                        Image(systemName: open ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 14)
+                    }
+                    Text(section.title)
+                    if let count = section.count {
+                        Text(count, format: .number).foregroundStyle(.tertiary)
+                    }
+                    Spacer()
+                    if let total = section.total {
+                        Text(total.text)
+                            .monospacedDigit()
+                            .foregroundStyle(total.tone == nil ? Color.secondary : total.tone.color)
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(minHeight: byCategory ? 44 : nil)
+                .contentShape(Rectangle())
             }
-            Spacer()
-            SignedChip(amount: row.amount)
+            .buttonStyle(.plain)
+            .textCase(nil)
         }
+    }
+
+    private func line(_ row: TransactionRowData, showsDate: Bool) -> some View {
+        let split = row.category.text == "Split"
+        return Button {
+            opened = Opened(id: row.id)
+        } label: {
+            TransactionRow(row: row, showsDate: showsDate)
+                .foregroundStyle(.primary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tag(row.id)
+        .swipeActions(edge: .leading) {
+            Button(row.reviewed ? "Unreview" : "Reviewed", systemImage: row.reviewed ? "circle" : "checkmark") {
+                review([row.id], !row.reviewed)
+            }
+            .tint(.green)
+        }
+        .swipeActions(edge: .trailing) {
+            if !split {
+                Button("Category", systemImage: "square.grid.2x2") { pick(row) }
+                    .tint(.accentColor)
+            }
+        }
+        .contextMenu {
+            Button(row.reviewed ? "Mark unreviewed" : "Mark reviewed", systemImage: "checkmark.circle") {
+                review([row.id], !row.reviewed)
+            }
+            if !split {
+                Button("Category", systemImage: "square.grid.2x2") { pick(row) }
+            }
+            Button(
+                row.excluded ? "Include in reports" : "Exclude from reports",
+                systemImage: row.excluded ? "eye" : "eye.slash"
+            ) {
+                Task { try? await store.patch([row.id], RowPatch(countAsSpending: .some(row.excluded))) }
+            }
+            Button("Select", systemImage: "checklist") {
+                selection = [row.id]
+                editMode = .active
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func footer(_ view: TransactionsView) -> some View {
+        if view.more {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .id("more \(limit)")
+                .onAppear { limit += Self.page }
+        } else if !store.demo, older == .more {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .id("older \(olderPages)")
+                .task(id: olderPages) { await loadOlder() }
+        } else if older == .failed {
+            Button("Load older transactions") { older = .more }
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(editMode.isEditing ? "Done" : "Select") {
+                if editMode.isEditing { finishSelecting() } else { editMode = .active }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(
+                "Filters",
+                systemImage: view?.filters.active == true
+                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+            ) { filtering = true }
+        }
+        if editMode.isEditing {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Reviewed", systemImage: "checkmark.circle") {
+                    review(Array(selection), true)
+                    finishSelecting()
+                }
+                .disabled(selection.isEmpty)
+                Spacer()
+                Text("\(selection.count) selected").font(.footnote).foregroundStyle(.secondary).fixedSize()
+                Spacer()
+                Button("Category", systemImage: "square.grid.2x2") {
+                    picking = Picking(ids: Array(selection))
+                }
+                .disabled(selection.isEmpty)
+            }
+        }
+    }
+
+    private func pick(_ row: TransactionRowData) {
+        Task {
+            let page: TransactionPageView? = await store.view("transaction", IdParams(row.id))
+            picking = Picking(ids: [row.id], current: page?.category?.id, reviews: true)
+        }
+    }
+
+    private func review(_ ids: [String], _ reviewed: Bool) {
+        Task { try? await store.patch(ids, RowPatch(reviewed: reviewed)) }
+    }
+
+    private func finishSelecting() {
+        editMode = .inactive
+        selection = []
+    }
+
+    private func loadOlder() async {
+        do {
+            if try await store.loadOlder(query) {
+                olderPages += 1
+            } else {
+                older = .done
+            }
+        } catch {
+            if !Task.isCancelled { older = .failed }
+        }
+    }
+
+    private func runLaunch() async {
+        guard view != nil, let asked = launch else { return }
+        launch = nil
+        if asked.sample { try? await store.sample() }
+        group = asked.group ?? group
+        if let text = asked.search { search = text }
+        if asked.needsReview { query.reviewed = false }
+        if asked.undo || asked.opens != nil {
+            let shown: TransactionsView? = await store.view("transactions", TransactionsParams())
+            let rows = shown?.groups.flatMap(\.rows) ?? []
+            if asked.undo, let row = rows.first(where: { !$0.reviewed }) { review([row.id], true) }
+            if let wanted = asked.opens, let row = TransactionsLaunch.row(wanted, in: rows) {
+                opened = Opened(id: row.id, startsAtBottom: asked.atBottom)
+            }
+        }
+        filtering = asked.filters
+        if asked.selects { editMode = .active }
     }
 }

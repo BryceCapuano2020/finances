@@ -85,6 +85,7 @@ const labelFor = (world: World, rows: Transaction[], set: TxPatch, verb?: Verb):
 
 const restore = (world: World, befores: { id: string; set: TxPatch }[]): Change => ({
   label: null,
+  row: befores[0]?.id,
   apply: applyRows(befores),
   requests: befores.map((b) => rowRequest(b.id, b.set)),
   reread: befores.some((b) => needsReread(world, [b.id], b.set)),
@@ -102,6 +103,7 @@ export const patchChange = (world: World, ids: string[], set: TxPatch, verb?: Ve
   const bulk = changed.length > 1;
   return {
     label: labelFor(world, rows, set, verb),
+    row: ids[0],
     apply: applyRows(changed.map((id) => ({ id, set }))),
     requests: bulk
       ? [request("PATCH", "api/transactions", { ids: changed, set })]
