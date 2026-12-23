@@ -69,10 +69,20 @@ const editRow = s.obj({
   payee: s.opt(s.str()),
 });
 
+type EntryStatus = Exclude<ScheduleRow["status"], "ended">;
+
 const rowNotes = (row?: ScheduleRow) => ({
   problem: row?.problem ?? null,
   range: row?.range ? { low_cents: row.range.lowCents, high_cents: row.range.highCents } : null,
 });
+
+const asShown = (
+  row: ScheduleRow | undefined,
+  found: { next_due: IsoDate | null; status: EntryStatus },
+) => {
+  if (row?.status === "ended") return { next_due: null, status: "ended" as const };
+  return row?.problem ? { next_due: null, status: null } : found;
+};
 
 const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
   if (!from && !to) return undefined;
@@ -156,6 +166,7 @@ export const getSchedule = readTool({
       currency: CURRENCY,
       entries: listed.map(({ entry: e, nextDue, status }) => ({
         ...rowNotes(onScreen.get(e.id)),
+        ...asShown(onScreen.get(e.id), { next_due: nextDue, status }),
         id: e.id,
         kind: e.kind,
         name: e.name,
@@ -171,8 +182,6 @@ export const getSchedule = readTool({
         state: e.state,
         strength: e.strength,
         dismissed_edits: e.dismissedEdits.map((edit) => ({ ...edit })),
-        next_due: onScreen.get(e.id)?.status === "ended" ? null : nextDue,
-        status: onScreen.get(e.id)?.status === "ended" ? ("ended" as const) : status,
         yearly_cents: yearlyEntryCents(e, ctx.today),
         suggested: suggested(e),
       })),

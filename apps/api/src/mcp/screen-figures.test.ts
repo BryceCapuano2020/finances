@@ -1,6 +1,6 @@
 import { DEMO_TODAY, demoSnapshot, netWorthView } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { makeCategory, makeTransaction } from "../../test/builders.ts";
+import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
 import { writeFixture } from "../../test/mcp/write-fixture.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call, fakeLedger, readContext } from "../../test/mcp-read.ts";
@@ -105,5 +105,104 @@ describe("rows still to review", () => {
       dry_run: true,
     });
     expect(JSON.stringify(dry)).not.toContain('"p1"');
+  });
+});
+
+describe("net worth change on the real ledger", () => {
+  it("leaves out an account that stopped reporting, as the screen does", async () => {
+    const f = await writeFixture();
+    const stale = makeAccount({
+      id: "a5",
+      source: "plaid",
+      externalId: "x5",
+      name: "Quiet",
+      balanceCents: 70_000,
+      updatedAt: "2029-10-01T00:00:00Z",
+      bankLastReportedOn: "2029-10-01",
+    });
+    await f.ledger.upsertAccounts([stale]);
+    await f.ledger.recordBalances([
+      { accountId: "a5", date: "2029-09-01", balanceCents: 10_000 },
+      { accountId: "a5", date: "2029-12-01", balanceCents: 70_000 },
+    ]);
+    const { ctx } = testContext({ db: f.db, now: NOW });
+    const { data } = await call(getNetWorth, { range: "6M" }, ctx);
+    const points = await f.ledger.netWorth("1970-01-01", "2030-02-01", {
+      backfill: true,
+      perAccount: true,
+    });
+    const view = netWorthView(points, await f.ledger.accounts(), "2030-02-01", "6M", {
+      whole: false,
+    });
+    expect(view.leftOut).not.toBeNull();
+    expect(data.change).toMatchObject({
+      change_cents: view.changeCents,
+      left_out: view.leftOut,
+    });
+  });
+});
+
+describe("a bulk write over rows still to review", () => {
+  it("refuses more than 500 posted rows even when pending rows sort first", async () => {
+    const f = await writeFixture();
+    const rows = (n: number, prefix: string, date: string, pending: boolean) =>
+      Array.from({ length: n }, (_, i) => makeTransaction({ id: `${prefix}${i}`, date, pending }));
+    await f.ledger.upsertTransactions([
+      ...rows(510, "n", "2030-01-20", false),
+      ...rows(100, "w", "2030-01-30", true),
+    ]);
+    const out = await f.call("update_transactions", {
+      query: { reviewed: false },
+      set: { reviewed: true },
+      dry_run: true,
+    });
+    expect(out).toMatchObject({ ok: false, error: { code: "too_many_rows" } });
+  });
+});
+
+describe("a category edit", () => {
+  it("settles variability from the category it ends up as", async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertCategories([
+      makeCategory({ id: "p1", name: "Pay", kind: "income", variability: null }),
+    ]);
+    const stored = (name: string) =>
+      f.db
+        .prepare("SELECT variability, rollover FROM categories WHERE name = ?")
+        .bind(name)
+        .first();
+    await f.call("save_category", { name: "Snacks", group: "Food" });
+    expect(await stored("Snacks")).toMatchObject({ variability: "flexible" });
+    await f.call("save_category", { id: "p1", variability: "fixed", rollover: true });
+    expect(await stored("Pay")).toEqual({ variability: null, rollover: 0 });
+    await f.call("save_category", { id: "p1", kind: "expense" });
+    expect(await stored("Pay")).toMatchObject({ variability: "flexible" });
+  });
+});
+
+describe("a bill that went quiet", () => {
+  it("has no next date and no late status, as the screen shows it", async () => {
+    const f = await scheduleFixture();
+    await f.ledger.upsertTransactions(
+      ["2029-09-05", "2029-10-05", "2029-11-05"].map((date) =>
+        makeTransaction({ id: date, date, merchant: "Tide Club" }),
+      ),
+    );
+    await f.call("save_schedule_entry", {
+      entries: [
+        {
+          kind: "bill",
+          name: "Tide Club",
+          amount_cents: -1_234,
+          cadence: { every: "month", interval: 1, day: 5 },
+          anchor: "2029-09-05",
+        },
+      ],
+    });
+    const { ctx } = testContext({ db: f.db, now: NOW });
+    const { data } = await call(getSchedule, {}, ctx);
+    expect(data.entries).toMatchObject([
+      { problem: { type: "quiet" }, next_due: null, status: null },
+    ]);
   });
 });

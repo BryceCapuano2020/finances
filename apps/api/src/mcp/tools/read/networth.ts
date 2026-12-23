@@ -35,7 +35,7 @@ const rangeView = async (ctx: ToolContext, range: (typeof RANGES)[number]) => {
   const checks = await bankChecks(ctx);
   const { accounts } = await loadSnapshot(ctx);
   return netWorthView(
-    await ctx.ledger.netWorth(FIRST_DAY, ctx.today, { backfill: true }),
+    await ctx.ledger.netWorth(FIRST_DAY, ctx.today, { backfill: true, perAccount: true }),
     accounts,
     ctx.today,
     range,

@@ -117,6 +117,8 @@ const UPDATE = {
   },
 } as const satisfies Args;
 
+const EVERY_ROW = 1_000_000;
+
 const toEdit = (ref: Reference, set: TransactionsSet): Outcome<Omit<RowEdit, "id">> => {
   const category =
     typeof set.category === "string"
@@ -165,7 +167,7 @@ const matching = async (
   );
   if (accounts.value.length && !accountIds.length) return ok([]);
   const found = await ctx.ledger.transactions({
-    limit: MAX_ROWS_PER_CALL + 1,
+    limit: q.reviewed === false ? EVERY_ROW : MAX_ROWS_PER_CALL + 1,
     ...(q.text ? { text: q.text } : {}),
     ...(accountIds.length ? { accountIds } : {}),
     ...(categories.value.length ? { categoryIds: categories.value } : {}),

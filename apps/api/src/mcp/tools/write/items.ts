@@ -139,14 +139,16 @@ interface CategoryArgs {
 }
 
 const asTheAppSaves = (args: CategoryArgs, categories: Category[]) => {
+  const current = categories.find((c) => c.id === args.id);
   const group = args.group?.trim();
   const written = categories.find((c) => c.group.toLowerCase() === group?.toLowerCase())?.group;
-  const flexible = args.kind === "expense" && !args.id && args.variability === undefined;
+  const expense = (args.kind ?? current?.kind ?? "expense") === "expense";
+  const variability = args.variability === undefined ? current?.variability : args.variability;
   return {
     ...args,
     ...(group ? { group: written ?? group } : {}),
-    ...(flexible ? { variability: "flexible" as const } : {}),
-    ...(args.kind && args.kind !== "expense" ? { variability: null, rollover: false } : {}),
+    ...(expense ? {} : { variability: null, rollover: false }),
+    ...(expense && !variability ? { variability: "flexible" as const } : {}),
   };
 };
 
