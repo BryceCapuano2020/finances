@@ -97,14 +97,10 @@ export const RulesTable = (p: Props) => {
           onDragOver={(place) =>
             group.some((r) => r.id === dragId) && setOver({ id: rule.id, place })
           }
-          onDrop={() => {
-            if (
-              dragId &&
-              over?.id === rule.id &&
-              dragId !== rule.id &&
-              group.some((r) => r.id === dragId)
-            ) {
-              p.onMove(dragId, dropIndex(at(dragId), at(rule.id), over.place));
+          // The place comes from the drop itself: `over` may not have rendered yet.
+          onDrop={(place) => {
+            if (dragId && dragId !== rule.id && group.some((r) => r.id === dragId)) {
+              p.onMove(dragId, dropIndex(at(dragId), at(rule.id), place));
             }
             endDrag();
           }}
