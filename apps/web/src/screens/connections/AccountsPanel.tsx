@@ -1,5 +1,5 @@
 import type { Account } from "@finances/core";
-import { CreditCard, FileText, Landmark, Trash2, TrendingUp } from "lucide-react";
+import { CreditCard, FileText, Landmark, Plus, Trash2, TrendingUp } from "lucide-react";
 import { Chip } from "../../components/Chip.tsx";
 import { useFocusReplacement } from "../../lib/useFocusReplacement.ts";
 import { NotListed } from "../accounts/NotListed.tsx";
@@ -11,10 +11,12 @@ export const AccountsPanel = ({
   accounts,
   onKeep,
   onRemove,
+  add,
 }: {
   accounts: Account[];
   onKeep: (account: Account) => void;
   onRemove: () => void;
+  add: { run: () => void; unavailable: boolean; title: string | undefined } | undefined;
 }) => {
   const chip = useFocusReplacement<string>();
   return (
@@ -53,6 +55,18 @@ export const AccountsPanel = ({
         );
       })}
       <div className="px-ar-foot">
+        {add ? (
+          <button
+            type="button"
+            className="px-link add"
+            aria-disabled={add.unavailable}
+            title={add.title}
+            onClick={add.run}
+          >
+            <Plus aria-hidden="true" strokeWidth={2} />
+            Add account
+          </button>
+        ) : null}
         <button type="button" className="px-link" onClick={onRemove}>
           <Trash2 aria-hidden="true" strokeWidth={2} />
           Remove bank

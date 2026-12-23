@@ -4,6 +4,7 @@ import type { Env } from "../../env.ts";
 import { plainObject } from "../../parse.ts";
 import type { PlaidDeps } from "./client.ts";
 import { handle } from "./handle.ts";
+import { accountsAdded } from "./held.ts";
 import { plaidItems } from "./items.ts";
 import { repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
 import { runPlaidSync } from "./source.ts";
@@ -61,10 +62,14 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
     )
     .post(
       "/items/:id/repaired",
-      handle(deps, async (c, { vault }) => {
+      handle(deps, async (c, { api, vault }) => {
         const items = plaidItems(c.env.DB, vault);
-        if (!(await repairItem(items, c.req.param("id") ?? "", clock(deps).toISOString())))
+        const id = c.req.param("id") ?? "";
+        if (!(await repairItem(items, id, clock(deps).toISOString())))
           return c.json({ error: "Unknown item" }, 404);
+        const body = plainObject(await c.req.json().catch(() => null));
+        if (body?.addedAccounts === true)
+          await accountsAdded(api, c.env.DB, items, id, clock(deps));
         c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
         return c.json({ ok: true });
       }),

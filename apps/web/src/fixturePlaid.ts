@@ -1,4 +1,4 @@
-import type { BriefRow, LinkPreview } from "./lib/plaidReview.ts";
+import type { BriefRow, LinkPreview, ReviewAccount } from "./lib/plaidReview.ts";
 
 const row = (id: string, date: string, merchant: string, amountCents: number): BriefRow => ({
   id,
@@ -7,7 +7,21 @@ const row = (id: string, date: string, merchant: string, amountCents: number): B
   amountCents,
 });
 
-export const demoLinkPreview = (itemId: string): LinkPreview => ({
+const held = (account: ReviewAccount): ReviewAccount => ({
+  ...account,
+  name: "Example Bank Card",
+  match: { kind: "sure", plaid: account.plaidAccount, monarch: "demo-held" },
+  monarchAccount: "demo-held",
+});
+
+export const demoLinkPreview = (itemId: string): LinkPreview => {
+  const preview = everyAccount(itemId);
+  return itemId === "item1"
+    ? { ...preview, accounts: preview.accounts.slice(0, 1).map(held) }
+    : preview;
+};
+
+const everyAccount = (itemId: string): LinkPreview => ({
   itemId,
   status: "preview",
   accounts: [

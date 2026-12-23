@@ -236,5 +236,7 @@ export const heldWorld = async (arrivals: Arrival[], later: PlaidTransaction[] =
     held,
     linkDeps,
     claim,
+    listed,
+    plaidBody: (path: string) => fake.seen.findLast((x) => x.path === path)?.body,
   };
 };

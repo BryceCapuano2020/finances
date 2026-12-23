@@ -19,6 +19,8 @@ interface Row {
   new_accounts: number;
   dated_by_purchase: number;
   created_at: string;
+  waiting?: number;
+  matching?: number;
 }
 
 export interface PlaidItem {
@@ -42,6 +44,8 @@ export interface PublicItem {
   syncRequested: boolean;
   historyReady: boolean;
   newAccounts: boolean;
+  waiting?: true;
+  matching?: true;
 }
 
 export interface NewItem {
@@ -63,6 +67,8 @@ const toPublic = (r: Row): PublicItem => ({
   syncRequested: r.sync_requested_at !== null,
   historyReady: r.history_ready === 1,
   newAccounts: r.new_accounts === 1,
+  ...(r.waiting === 1 && { waiting: true }),
+  ...(r.matching === 1 && { matching: true }),
 });
 
 const PATCH_COLUMNS: Record<keyof ItemPatch, string> = {
@@ -72,7 +78,8 @@ const PATCH_COLUMNS: Record<keyof ItemPatch, string> = {
   newAccounts: "new_accounts",
 };
 
-const patchValue = (value: ItemPatch[keyof ItemPatch]) => (value === true ? 1 : value);
+const patchValue = (value: ItemPatch[keyof ItemPatch]) =>
+  typeof value === "boolean" ? Number(value) : value;
 
 export const plaidItems = (db: D1Database, vault: TokenVault) => {
   const withToken = async (r: Row): Promise<PlaidItem> => ({
@@ -100,7 +107,14 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
     },
     async list(): Promise<PublicItem[]> {
       const { results } = await db
-        .prepare("SELECT * FROM plaid_items ORDER BY created_at")
+        .prepare(
+          `SELECT i.*,
+             EXISTS (SELECT 1 FROM plaid_held_accounts h WHERE h.item_id = i.item_id
+               AND h.matched_at IS NULL AND h.dismissed_at IS NULL) AS waiting,
+             EXISTS (SELECT 1 FROM plaid_link_steps s WHERE s.item_id = i.item_id
+               AND s.session_id IS NOT NULL) AS matching
+           FROM plaid_items i ORDER BY created_at`,
+        )
         .all<Row>();
       return results.map(toPublic);
     },

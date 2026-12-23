@@ -40,6 +40,9 @@ export const useLinkReview = (itemId: string) => {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<LinkProgress>(NO_PROGRESS);
   const base = `/api/plaid/items/${encodeURIComponent(itemId)}`;
+  const held = plaidItems.some(
+    (i) => i.itemId === itemId && (i.status === "live" || i.status === "paused"),
+  );
 
   const load = useCallback(() => {
     let current = true;
@@ -88,7 +91,7 @@ export const useLinkReview = (itemId: string) => {
     const timer = setTimeout(async () => {
       const state = await getJson<LinkProgress>(`${base}/link`).catch(() => null);
       if (!state) return setProgress((p) => ({ ...p }));
-      if (state.status === "live") {
+      if (state.status === "live" && !state.error) {
         await refresh();
         setStatus("saved");
       } else if (state.status === "linking") setProgress(state);
@@ -127,6 +130,7 @@ export const useLinkReview = (itemId: string) => {
       const state = await postJson<LinkProgress>(`${base}/confirm`, confirmBody(picks, accepted));
       if (linked(state)) return;
       await refresh();
+      if (state.error) return load();
       setStatus("saved");
     } catch (e) {
       if (e instanceof ApiError && e.status === 408) linked({ ...NO_PROGRESS, status: "linking" });
@@ -157,11 +161,16 @@ export const useLinkReview = (itemId: string) => {
         (d) => ({
           ...d,
           plaidItems:
-            path === "discard"
+            path === "discard" && !held
               ? d.plaidItems.filter((i) => i.itemId !== itemId)
               : d.plaidItems.map((i) =>
                   i.itemId === itemId
-                    ? { ...i, status: "live", lastSyncedAt: new Date(nowMs).toISOString() }
+                    ? {
+                        ...i,
+                        status: "live",
+                        waiting: false,
+                        lastSyncedAt: new Date(nowMs).toISOString(),
+                      }
                     : i,
                 ),
         }),
@@ -182,6 +191,7 @@ export const useLinkReview = (itemId: string) => {
 
   return {
     status,
+    held,
     preview,
     picks,
     accepted,
