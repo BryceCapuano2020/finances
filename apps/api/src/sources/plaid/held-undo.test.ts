@@ -152,11 +152,6 @@ describe("undoing a match after later syncs", () => {
 });
 
 const EDITS: Record<string, (world: World) => Promise<unknown>> = {
-  "a rule naming the new account": (w) =>
-    w.ledger.createRule({
-      criteria: { merchant: { op: "contains", value: "Shop 2030-" }, accountIds: ["plaid:new"] },
-      actions: { setMerchant: "Grocer" },
-    }),
   "a note on a later row": (w) => w.ledger.setOverride("plaid:l1", { notes: "mine" }),
   "a note on a matched row": (w) => w.ledger.setOverride("plaid:new-t2", { notes: "mine" }),
   "a split on a later row": (w) =>
@@ -193,7 +188,19 @@ describe("an edit made after the match", () => {
     const kept = await state(world);
     const answer = await world.undo();
     expect(answer.status).toBe(409);
-    expect(answer.error).toMatch(/^Edited after the match: 1 edit, /);
+    expect(answer.error).toMatch(/^Edited after the match: 1 edit, .+ 2030-11-\d\d\./);
+    expect(await state(world)).toEqual(kept);
+  });
+
+  it("stops the undo for a rule naming the new account", async () => {
+    const world = await matched();
+    await world.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Shop 2030-" }, accountIds: ["plaid:new"] },
+      actions: { setMerchant: "Grocer" },
+    });
+    const kept = await state(world);
+    const answer = await world.undo();
+    expect(answer.error).toMatch(/^Edited after the match: 1 edit, Rule /);
     expect(await state(world)).toEqual(kept);
   });
 
