@@ -6144,6 +6144,10 @@
             },
             "description": "Bounds on the size of the amount, in cents, ignoring sign."
           },
+          "merchant": {
+            "type": "string",
+            "description": "One merchant, by its exact name."
+          },
           "direction": {
             "type": "string",
             "enum": ["in", "out"]
@@ -6265,6 +6269,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "source_merchant": {
+                  "type": "string"
                 },
                 "notes": {
                   "type": "string"
@@ -8916,6 +8923,16 @@
               },
               "reviewed": {
                 "type": "boolean"
+              },
+              "merchant": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "unmatched": {
+                "type": "boolean"
+              },
+              "include_closed": {
+                "type": "boolean"
               }
             }
           },
@@ -9499,6 +9516,16 @@
                 "format": "date"
               },
               "reviewed": {
+                "type": "boolean"
+              },
+              "merchant": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "unmatched": {
+                "type": "boolean"
+              },
+              "include_closed": {
                 "type": "boolean"
               }
             }

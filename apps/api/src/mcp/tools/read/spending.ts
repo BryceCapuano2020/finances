@@ -14,7 +14,7 @@ import {
   usualByCategory,
   usualTotals,
 } from "@finances/core";
-import { loadPageSnapshot, loadSnapshot } from "./load.ts";
+import { loadSnapshot } from "./load.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
@@ -108,7 +108,7 @@ export const getSpending = readTool({
       });
     // The usual for `from` is made of the months before it, so those load too.
     const snapshot = await loadSnapshot(ctx, historyStart(from));
-    const pages = paged ? await loadPageSnapshot(ctx) : snapshot;
+    const pages = paged ? await loadSnapshot(ctx) : snapshot;
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,

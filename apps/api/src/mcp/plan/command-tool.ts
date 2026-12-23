@@ -33,11 +33,17 @@ const FIXES: Record<CommandError["code"], string> = {
   sync_not_undoable: "Bank sync changes come back on the next sync. Edit the rows instead",
 };
 
+const RELINK_FIX = "Pass replace: true to move the payback from existing_charge_id to this charge";
+
 const SPLIT_FIX =
   "Give every line a nonzero amount with the row's sign, adding up to the amount. difference_cents is how far off they are";
 
-const fixFor = ({ code, details }: CommandError) =>
-  code === "amount_mismatch" && details && "difference_cents" in details ? SPLIT_FIX : FIXES[code];
+const fixFor = ({ code, details }: CommandError) => {
+  if (details && "existing_charge_id" in details) return RELINK_FIX;
+  return code === "amount_mismatch" && details && "difference_cents" in details
+    ? SPLIT_FIX
+    : FIXES[code];
+};
 
 const toolError = ({ code, message, details }: CommandError): ToolError => ({
   code,

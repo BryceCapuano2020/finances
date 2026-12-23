@@ -1,3 +1,4 @@
+import { MAX_ACCOUNT_NAME } from "@finances/core";
 import { useState } from "react";
 
 export const renamedTo = (draft: string, name: string): string | null | undefined => {
@@ -22,7 +23,7 @@ export const RenameField = ({
       className="cell-input account-name-input"
       aria-label={label}
       value={draft}
-      maxLength={80}
+      maxLength={MAX_ACCOUNT_NAME}
       ref={(el) => el?.focus()}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => onSave(draft, false)}

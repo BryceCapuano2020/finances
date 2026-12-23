@@ -9,6 +9,11 @@ interface FilterArgs {
   query?: Record<string, unknown> & { account?: string[]; category?: string[]; tag?: string[] };
 }
 
+const keeping = (items: { id: string; name: string }[], held: string[] = []) => [
+  ...items,
+  ...held.filter((id) => !items.some((i) => i.id === id)).map((id) => ({ id, name: id })),
+];
+
 export const saveSavedFilterTool = commandTool({
   name: "save_saved_filter",
   title: "Save filter",
@@ -25,10 +30,11 @@ export const saveSavedFilterTool = commandTool({
     if (!query) return ok({ ...args, id, create: !args.id });
     const { account = [], category = [], tag = [], ...rest } = query;
     const ref = await reference(ctx);
+    const held = (await ctx.ledger.savedFilters()).find((f) => f.id === args.id)?.query;
     const [accounts, categories, tags] = [
-      resolveMany(accountsOf(ref), account, "account"),
-      resolveMany(ref.categories, category, "category"),
-      resolveMany(ref.tags ?? [], tag, "tag"),
+      resolveMany(keeping(accountsOf(ref), held?.accountIds), account, "account"),
+      resolveMany(keeping(ref.categories, held?.categoryIds), category, "category"),
+      resolveMany(keeping(ref.tags ?? [], held?.tagIds), tag, "tag"),
     ];
     if (!accounts.ok) return accounts;
     if (!categories.ok) return categories;

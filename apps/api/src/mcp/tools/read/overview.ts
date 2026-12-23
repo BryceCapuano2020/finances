@@ -62,10 +62,14 @@ export const getOverview = readTool({
     const runs = await Promise.all(SYNCED.map((source) => ctx.ledger.lastSync(source)));
     // A run can succeed while skipping a bank whose login lapsed, so each connection is read too.
     const checks = await bankChecks(ctx);
+    const granted =
+      ctx.connection.accountIds === "all"
+        ? []
+        : (await ctx.ledger.accounts()).filter((a) => ctx.allows(a.id));
     const banks =
       ctx.connection.accountIds === "all"
         ? checks
-        : checks.filter((c) => snapshot.accounts.some((a) => itemFor(a, [c])));
+        : checks.filter((c) => granted.some((a) => itemFor(a, [c])));
     const lapsed = banksToReconnect(banks);
     const hoursSince = (at: string) =>
       Math.max(0, Math.round((Date.parse(ctx.now) - Date.parse(at)) / MS_PER_HOUR));

@@ -23,6 +23,8 @@ import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
+import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
+import { accountNames } from "../read/load.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
@@ -47,6 +49,9 @@ interface TransactionsQuery {
   from?: string;
   to?: string;
   reviewed?: boolean;
+  merchant?: string;
+  unmatched?: boolean;
+  include_closed?: boolean;
 }
 
 interface UpdateArgs {
@@ -79,6 +84,9 @@ const QUERY = {
   from: { kind: "date", optional: true },
   to: { kind: "date", optional: true },
   reviewed: { kind: "boolean", optional: true },
+  merchant: { kind: "text", maxLength: 200, optional: true },
+  unmatched: { kind: "boolean", optional: true },
+  include_closed: { kind: "boolean", optional: true },
 } as const satisfies Args;
 
 const SET = {
@@ -156,7 +164,7 @@ const matching = async (
   ref: Reference,
   q: TransactionsQuery,
 ): Promise<Outcome<string[]>> => {
-  const accounts = resolveMany(accountsOf(ref), q.account ?? [], "account");
+  const accounts = resolveMany(accountNames(ref.accounts), q.account ?? [], "account");
   const categories = resolveMany(ref.categories, q.category ?? [], "category");
   const tags = resolveMany(ref.tags ?? [], q.tag ?? [], "tag");
   if (!accounts.ok) return accounts;
@@ -167,7 +175,7 @@ const matching = async (
   );
   if (accounts.value.length && !accountIds.length) return ok([]);
   const found = await ctx.ledger.transactions({
-    limit: q.reviewed === false ? EVERY_ROW : MAX_ROWS_PER_CALL + 1,
+    limit: EVERY_ROW,
     ...(q.text ? { text: q.text } : {}),
     ...(accountIds.length ? { accountIds } : {}),
     ...(categories.value.length ? { categoryIds: categories.value } : {}),
@@ -178,8 +186,13 @@ const matching = async (
     ...(q.from ? { from: q.from } : {}),
     ...(q.to ? { to: q.to } : {}),
     ...(q.reviewed === undefined ? {} : { reviewed: q.reviewed }),
+    ...(q.include_closed === false ? { openOnly: true } : {}),
+    ...(q.unmatched === undefined ? {} : { unmatched: q.unmatched }),
   });
-  return ok((q.reviewed === false ? found.filter(inReviewQueue) : found).map((t) => t.id));
+  const queued = q.reviewed === false ? found.filter(inReviewQueue) : found;
+  const onList = onScreen(await snapshotFor(ctx, queued), queued, q.direction);
+  const listed = q.merchant ? ofOneMerchant(onList, q.merchant) : onList;
+  return ok(listed.map((t) => t.id));
 };
 
 const selected = async (

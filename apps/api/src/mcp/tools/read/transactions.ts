@@ -1,5 +1,4 @@
 import {
-  historyStart,
   inReviewQueue,
   invalidInput,
   listedSpentCents,
@@ -11,12 +10,13 @@ import {
   requireRef,
   type Snapshot,
   arg as s,
+  sourceMerchantOf,
   type Transaction,
   transactionObject,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
-import type { ToolContext } from "../../contract.ts";
-import { accountNames, loadReference, loadSnapshot } from "./load.ts";
+import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
+import { accountNames, loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const MAX_IDS = 200;
@@ -44,6 +44,7 @@ const row = s.obj({
   ...fields,
   category_id: s.nullable(s.str()),
   category_name: s.nullable(s.str()),
+  source_merchant: s.opt(s.str()),
   notes: s.opt(s.str()),
   links: s.opt(links),
   raw_description: s.opt(s.str()),
@@ -75,6 +76,7 @@ const input = s.obj({
     s.opt(s.obj({ min_cents: s.opt(s.cents()), max_cents: s.opt(s.cents()) })),
     "Bounds on the size of the amount, in cents, ignoring sign.",
   ),
+  merchant: s.describe(s.opt(s.str()), "One merchant, by its exact name."),
   direction: s.opt(s.oneOf(["in", "out"])),
   from: s.opt(s.date()),
   to: s.opt(s.date()),
@@ -115,6 +117,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     date: t.date,
     account_id: t.accountId,
     merchant: t.merchant,
+    ...(sourceMerchantOf(t) === t.merchant ? {} : { source_merchant: sourceMerchantOf(t) }),
     amount_cents: t.amountCents,
     category_id: t.categoryId,
     category_name: t.categoryId ? (names.get(t.categoryId) ?? null) : null,
@@ -147,12 +150,6 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
   });
 };
 
-// History reaches a year before the oldest match, so links and netting are found for old rows.
-const snapshotFor = (ctx: ToolContext, matched: readonly Transaction[]) => {
-  const oldest = matched.map((t) => t.date).sort()[0];
-  return oldest ? loadSnapshot(ctx, historyStart(oldest)) : loadReference(ctx);
-};
-
 const resolveAll = (
   refs: readonly string[] | undefined,
   named: { id: string; name: string }[],
@@ -177,8 +174,11 @@ export const searchTransactions = readTool({
     const query = JSON.stringify(filters);
     const offset = readCursor(cursor, query);
     const limit = pageLimit(asked);
-    const answer = async (matched: Transaction[], categoryIds?: string[]) => {
-      const snapshot = await snapshotFor(ctx, matched);
+    const answer = async (found: Transaction[], categoryIds?: string[]) => {
+      const snapshot = await snapshotFor(ctx, found);
+      const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
+      const named = args.merchant;
+      const matched = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const present = toRow(snapshot, format === "detailed");
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
