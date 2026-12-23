@@ -112,7 +112,7 @@ cleanup() {
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
     rm -rf "$work-e2e" "$work-e2e2"
   fi
-  [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null; rm -rf "$verify_dir.beat-$$"; }
+  [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null || true; rm -rf "$verify_dir.beat-$$"; }
   ! $holding_remote || release_remote_lock
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
@@ -361,7 +361,10 @@ take_remote_lock() {
 
 refresh_remote_lock() {
   $holding_remote || return 0
-  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 && write_remote_lock || echo "Could not refresh the merge lock." >&2
+  local held
+  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 &&
+    { ! held="$(cat "$(lock_file)" 2>/dev/null)" || [ "${held#* }" = "$merge_id" ]; } &&
+    write_remote_lock || echo "Could not refresh the merge lock." >&2
 }
 
 beat_clone() {
@@ -383,10 +386,15 @@ start_heartbeat() {
   heartbeat_pid=$!
 }
 release_remote_lock() {
+  local n
   holding_remote=false
-  git -C "$verify_dir" pull -q --rebase || true
-  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
-  git -C "$verify_dir" rm -q locks/merge && git -C "$verify_dir" commit -qm "merge unlock: $merge_id" && git -C "$verify_dir" push -q
+  for n in 1 2 3; do
+    git -C "$verify_dir" pull -q --rebase || true
+    [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
+    git -C "$verify_dir" rm -q locks/merge && git -C "$verify_dir" commit -qm "merge unlock: $merge_id" || return 0
+    git -C "$verify_dir" push -q && return 0
+    git -C "$verify_dir" reset -q --hard HEAD~1
+  done
 } >/dev/null 2>&1
 
 process_start() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }
@@ -429,23 +437,29 @@ if ! $dry && [ -d "$verify_dir/.git" ]; then
   start_heartbeat
 fi
 
+look_at() {
+  local now
+  why=""
+  if ! $2 || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$1]}" --jq '"\(if .merged then "merged" else .state end) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
+    why="cannot be checked, since GitHub cannot be read. Left out until the next round"
+    return 0
+  fi
+  case "$now" in
+    "open ${heads[$1]} false false") [ "$(verdict_of "${heads[$1]}")" = PASS ] || why="no longer has a PASS at ${heads[$1]}. Left out" ;;
+    "open ${heads[$1]} true "*) why="became a draft. Left out" ;;
+    "open ${heads[$1]} "*) why="got the needs-lead label. Left out" ;;
+    "open "*) why="has a new head. Left out" ;;
+    "merged "*) why="is already merged. Left out" ;;
+    *) why="is no longer open. Left out" ;;
+  esac
+  [ -z "$why" ] || $dry || [ -z "${MERGE_PR_STATE:-}" ] || : >"$MERGE_PR_STATE/changed"
+}
+
 look_again() {
-  local i now why fetched=true left=()
+  local i why fetched=true left=()
   git -C "$root" fetch -q origin main || fetched=false
   for i in "${queue[@]}"; do
-    why=""
-    if ! $fetched || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$i]}" --jq '"\(.state) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
-      why="cannot be checked, since GitHub cannot be read. Left out until the next round"
-    else
-      case "$now" in
-        "open ${heads[$i]} false false") [ "$(verdict_of "${heads[$i]}")" = PASS ] || why="no longer has a PASS at ${heads[$i]}. Left out" ;;
-        "open ${heads[$i]} true "*) why="became a draft. Left out" ;;
-        "open ${heads[$i]} "*) why="got the needs-lead label. Left out" ;;
-        "open "*) why="has a new head. Left out" ;;
-        *) why="is no longer open. Left out" ;;
-      esac
-      [ -z "$why" ] || $dry || [ -z "${MERGE_PR_STATE:-}" ] || : >"$MERGE_PR_STATE/changed"
-    fi
+    look_at "$i" "$fetched"
     if [ -n "$why" ]; then
       echo "PR ${prs[$i]} $why."
     else
@@ -499,10 +513,18 @@ install() {
     echo "Cloned node_modules from the main checkout in $((SECONDS - started))s."
   else
     find "$work" -name node_modules -type d -prune -exec rm -rf {} +
-    (cd "$work" && npm ci --no-audit --no-fund >/dev/null)
+    (cd "$work" && npm ci --no-audit --no-fund >/dev/null) || return 1
     echo "npm ci took $((SECONDS - started))s."
   fi
   installed_lock="$lockhash"
+}
+
+install_or_stop() {
+  install && return 0
+  local head
+  for head in $pending; do resolve "$head" error "The install failed. No test failed"; done
+  echo "The install failed, so this round stops. No test failed." >&2
+  exit 70
 }
 
 stack() {
@@ -734,7 +756,7 @@ test_batch() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
   [ "$attempt" -gt 1 ] || wait_for_load
-  install
+  install_or_stop
   rm -rf "$work-e2e"
   copy_tree "$work" "$work-e2e"
   add_holdouts
@@ -901,8 +923,33 @@ stage() {
   return "$code"
 }
 
+forget_tried() {
+  [ -n "${MERGE_PR_STATE:-}" ] || return 0
+  grep -vx "$1" "$MERGE_PR_STATE/tried" >"$MERGE_PR_STATE/tried.left" || true
+  mv "$MERGE_PR_STATE/tried.left" "$MERGE_PR_STATE/tried"
+}
+
 merge_kept() {
-  local i tries
+  local i tries why synced=true left=()
+  ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
+  for i in "$@"; do
+    look_at "$i" "$synced"
+    if [ -z "$why" ]; then
+      left+=("$i")
+      continue
+    fi
+    echo "PR ${prs[$i]} $why."
+    case "$why" in
+      "is already merged"*) resolve "${heads[$i]}" success "Check and Playwright passed. The PR is already merged" ;;
+      *) resolve "${heads[$i]}" error "Left out of this merge run. No test failed" ;;
+    esac
+    forget_tried "${heads[$i]}"
+  done
+  if [ ${#left[@]} -lt $# ]; then
+    [ ${#left[@]} -eq 0 ] || echo "Testing the rest again without it."
+    land ${left[@]+"${left[@]}"}
+    return 0
+  fi
   git -C "$root" fetch -q origin main
   if [ "$(git -C "$root" rev-parse origin/main)" != "$base" ]; then
     git -C "$work" -c user.name=local-ci -c user.email=local-ci@localhost merge -q --no-edit origin/main >/dev/null 2>&1 ||
@@ -1008,7 +1055,7 @@ land() {
   local rest=() blamed=false
   for i in "${list[@]}"; do
     stack "$i"
-    install
+    install_or_stop
     # shellcheck disable=SC2086
     if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
       rest+=("$i")
