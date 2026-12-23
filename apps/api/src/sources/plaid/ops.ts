@@ -1,16 +1,23 @@
 import type { ChangeRow } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
+import { nameDropped } from "../../db/write/bank-removal.ts";
 import { heldBlocker, undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
 import { linkBlocker, linkLock, undoLink, withLinkLock } from "./link-drive.ts";
 import { isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
-import type { Blocked } from "./undo-blockers.ts";
+import { type Blocked, guardLost, lostWithRun, waitingAfter } from "./undo-blockers.ts";
 
 const LINK_PREFIX = "link:";
 
 export type UndoResult =
-  | { kind: "done"; skipped: ChangeRow[]; batchId: string | null; dropped?: number }
+  | {
+      kind: "done";
+      skipped: ChangeRow[];
+      batchId: string | null;
+      dropped?: number;
+      waiting?: number;
+    }
   | { kind: "nothing_restored"; skipped: ChangeRow[] }
   | {
       kind:
@@ -104,15 +111,33 @@ export const undoRun = async (
   if (!(await tryLock(db, now))) return { kind: "sync_running" };
   try {
     const stamp = now.toISOString();
-    const outcome = await ledger.undoSession(run.id, {
+    const { blocked, dropped } = await lostWithRun(db, run.id, drop);
+    if (blocked) return { kind: "edited", ...blocked };
+    const waiting = await waitingAfter(db, run.id);
+    const undo = ledger.undoSession(run.id, {
       allowSync: true,
-      also: [items.rewound(run.itemId, run.cursorBefore, stamp), runs.undone(run.id, stamp)],
+      first: [guardLost(db, run.id, drop)],
+      also: [
+        items.rewound(run.itemId, run.cursorBefore, stamp),
+        runs.undone(run.id, stamp),
+        ...nameDropped(db, dropped),
+      ],
     });
+    let outcome: Awaited<typeof undo>;
+    try {
+      outcome = await undo;
+    } catch (e) {
+      const late = await lostWithRun(db, run.id, drop);
+      if (late.blocked) return { kind: "edited", ...late.blocked };
+      throw e;
+    }
     if (outcome.kind === "stale") return { kind: "nothing_restored", skipped: outcome.rows };
     const skipped = outcome.kind === "done" ? outcome.skipped : [];
     return {
       kind: "done",
       skipped,
+      ...(dropped && { dropped }),
+      ...(waiting && { waiting }),
       batchId: outcome.kind === "done" ? (outcome.batches[0]?.id ?? null) : null,
     };
   } finally {

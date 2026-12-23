@@ -189,6 +189,7 @@ export const plaidService = (
               skipped: result.skipped.length,
               change_id: result.batchId,
               ...(result.dropped && { dropped: result.dropped }),
+              ...(result.waiting && { waiting: result.waiting }),
             })
           : refusedUndo(result);
       }),

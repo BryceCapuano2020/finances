@@ -125,23 +125,13 @@ export interface Blocked {
   droppable: boolean;
 }
 
-/**
- * What the person changed by hand since a match or a link. Passing the count they were shown drops
- * those edits, unless one of them can only be taken back by hand.
- */
-export const editedSince = async (
-  db: D1Database,
-  ids: string,
-  session: string,
-  what: "match" | "link",
-  drop = 0,
-): Promise<{ blocked: Blocked | null; dropped: number }> => {
-  const found = await rows<{ kind: "drop" | "fix"; name: string; date: string }>(
-    db,
-    ONCE_EACH,
-    ids,
-    session,
-  );
+type Found = { kind: "drop" | "fix"; name: string; date: string };
+
+const judged = (
+  found: Found[],
+  what: "match" | "link" | "sync",
+  drop: number,
+): { blocked: Blocked | null; dropped: number } => {
   const edits = found.length;
   if (!edits || (edits === drop && found.every((e) => e.kind === "drop")))
     return { blocked: null, dropped: edits };
@@ -153,12 +143,69 @@ export const editedSince = async (
   return { blocked: { message, edits, droppable }, dropped: 0 };
 };
 
-export const guardEdits = (db: D1Database, ids: string, session: string, drop: number) =>
+const guardCounted = (db: D1Database, query: string, params: string[], drop: number) =>
   refuseWhere(
     db,
-    `SELECT COUNT(*) FROM (${ONCE_EACH}) HAVING COUNT(*) > 0
-       AND (COUNT(*) <> CAST(?3 AS INTEGER) OR MAX(kind = 'fix') > 0)`,
-    ids,
-    session,
+    `SELECT COUNT(*) FROM (${query}) HAVING COUNT(*) > 0
+       AND (COUNT(*) <> CAST(?${params.length + 1} AS INTEGER) OR MAX(kind = 'fix') > 0)`,
+    ...params,
     String(drop),
   );
+
+/**
+ * What the person changed by hand since a match or a link. Passing the count they were shown drops
+ * those edits, unless one of them can only be taken back by hand.
+ */
+export const editedSince = async (
+  db: D1Database,
+  ids: string,
+  session: string,
+  what: "match" | "link",
+  drop = 0,
+) => judged(await rows<Found>(db, ONCE_EACH, ids, session), what, drop);
+
+export const guardEdits = (db: D1Database, ids: string, session: string, drop: number) =>
+  guardCounted(db, ONCE_EACH, [ids, session], drop);
+
+const byHand = (tbl: string, key: string) => `EXISTS (
+  SELECT 1 FROM change_rows w JOIN change_batches b ON b.id = w.batch_id
+  WHERE w.tbl = '${tbl}' AND w.key_json = json_array(${key}) AND b.undone_by IS NULL
+    AND b.undoes IS NULL AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent'))`;
+
+const linkedByHand = (table: string, a: string, z: string) => `EXISTS (
+  SELECT 1 FROM ${table} l WHERE t.id IN (l.${a}, l.${z})
+    AND l.confirmed = 1 AND l.dismissed = 0 AND ${byHand(table, "l.id")})`;
+
+const MADE_BY_RUN = `SELECT json_extract(r.key_json, '$[0]') FROM change_rows r
+  JOIN change_batches b ON b.id = r.batch_id
+  WHERE b.session_id = ?1 AND b.undone_by IS NULL AND r.tbl = 'transactions'
+    AND r.before_json IS NULL`;
+
+/** Rows the run made whose hand tags or links would go with them. */
+const LOST_WITH_RUN = `SELECT 'drop' AS kind, t.merchant AS name, t.date FROM transactions t
+  WHERE t.id IN (${MADE_BY_RUN}) AND (
+    EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id
+      AND ${byHand("transaction_tags", "g.transaction_id")})
+    OR ${linkedByHand("transfer_pairs", "out_id", "in_id")}
+    OR ${linkedByHand("payback_links", "charge_id", "payback_id")})
+  ORDER BY t.date, t.merchant`;
+
+export const lostWithRun = async (db: D1Database, run: string, drop: number) =>
+  judged(await rows<Found>(db, LOST_WITH_RUN, run), "sync", drop);
+
+export const guardLost = (db: D1Database, run: string, drop: number) =>
+  guardCounted(db, LOST_WITH_RUN, [run], drop);
+
+/** Rows the run made whose hand edits are stored by id, so they return with the row. */
+export const waitingAfter = async (db: D1Database, run: string) =>
+  (
+    await rows(
+      db,
+      `SELECT 1 FROM transactions t WHERE t.id IN (${MADE_BY_RUN}) AND (
+         EXISTS (SELECT 1 FROM transaction_overrides o WHERE o.transaction_id = t.id
+           AND ${byHand("transaction_overrides", "t.id")})
+         OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id
+           AND ${byHand("transaction_splits", "t.id")}))`,
+      run,
+    )
+  ).length;

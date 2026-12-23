@@ -108,6 +108,7 @@ export interface RunView {
 interface UndoneRun {
   skipped: number;
   dropped?: number;
+  waiting?: number;
   change_id: string | null;
 }
 
