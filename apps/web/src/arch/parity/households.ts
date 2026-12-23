@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, type Snapshot } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, type Snapshot, windowed } from "@finances/core";
 import fc from "fast-check";
 import { entry } from "../../../../../packages/core/src/testkit/schedule.ts";
 import { snapshotArb } from "../../../../../packages/core/src/testkit/snapshot.ts";
@@ -24,6 +24,7 @@ const messy = fc.record({
     { maxLength: 4 },
   ),
   hidden: fc.boolean(),
+  older: fc.boolean(),
 });
 
 const toHousehold = ({
@@ -32,9 +33,10 @@ const toHousehold = ({
   venmo,
   bills,
   hidden,
+  older,
 }: typeof messy extends fc.Arbitrary<infer T> ? T : never): Household => {
   const { snapshot, today, month } = base;
-  return {
+  const household: Household = {
     today,
     month,
     snapshot: {
@@ -65,6 +67,9 @@ const toHousehold = ({
       preferences: { showCents } as never,
     },
   };
+  return older
+    ? { ...household, snapshot: windowed(household.snapshot, `${month}-01`) }
+    : household;
 };
 
 export const households = (count = 200): Household[] => [
