@@ -192,10 +192,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
-      const offered = [toast, ...waiting.current].find((t) => t?.action && !t.refusal);
-      if (!undoes || e.altKey || !offered || isTyping(e.target)) return;
+      if (!undoes || e.altKey || !toast?.action || toast.refusal || isTyping(e.target)) return;
       e.preventDefault();
-      undo(offered);
+      undo(toast);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

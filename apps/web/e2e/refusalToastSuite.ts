@@ -64,9 +64,9 @@ export const refusalToastSuite = () => {
     const { sent, toast } = await retryThenMove(page);
     await page.locator("main h1").click();
     await page.keyboard.press("Control+z");
-    await expect.poll(() => sent.order).toBe(2);
+    await page.clock.runFor(1_000);
     await expect(toast).toContainText("Past transactions not updated");
-    expect(sent.apply).toBe(1);
+    expect(sent).toEqual({ apply: 1, order: 1 });
   });
 
   for (const how of ["a double click", "Enter twice"]) {
@@ -98,10 +98,13 @@ export const refusalToastSuite = () => {
     await expect.poll(() => hidden).toEqual([true, false]);
   });
 
-  test("the undo shortcut reaches a success that is waiting", async ({ page }) => {
+  test("the undo shortcut waits for the Undo toast to show", async ({ page }) => {
     const { hidden, toast } = await refuseThenHide(page);
     await page.keyboard.press("Control+z");
+    await page.clock.runFor(10_500);
+    await expect(toast).toContainText("Travel hidden");
+    expect(hidden).toEqual([true]);
+    await page.keyboard.press("Control+z");
     await expect.poll(() => hidden).toEqual([true, false]);
-    await expect(toast).toHaveText("Merge refused");
   });
 };
