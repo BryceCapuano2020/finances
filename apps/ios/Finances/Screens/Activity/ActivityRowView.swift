@@ -10,61 +10,78 @@ struct ActivityRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
+        let large = typeSize.isAccessibilitySize
+        let layout = large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
             ActorIcon(row.actor.kind)
-            if row.details.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                let top = large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                top {
+                    heading
+                    trailing
+                }
                 summary
-            } else {
-                Button(action: toggle) { summary.contentShape(Rectangle()) }
-                    .buttonStyle(.borderless)
-                    .tint(.primary)
-                    .accessibilityValue(open ? "Expanded" : "Collapsed")
             }
-            trailing
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .multilineTextAlignment(.leading)
         .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !row.details.isEmpty { toggle() }
+        }
     }
 
-    private var summary: some View {
+    private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.title)
                 .foregroundStyle(row.undone == nil ? .primary : .secondary)
                 .lineLimit(2)
             meta
-            if let chip = row.chip {
-                ActivityTag(text: chip)
-            } else {
-                ActivityChange(field: row.field, before: row.from, after: row.to)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if let chip = row.chip {
+            ActivityTag(text: chip)
+        } else {
+            ActivityChange(field: row.field, before: row.from, after: row.to)
+        }
+        if !row.pills.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { pills }
+                VStack(alignment: .leading, spacing: 4) { pills }
             }
-            if !row.pills.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) { pills }
-                    VStack(alignment: .leading, spacing: 4) { pills }
-                }
-            }
-            if let undone = row.undone {
-                Text(undone)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.secondary)
-            }
-            if let skipped = row.skipped {
-                ActivityTag(text: skipped, caution: true)
-            }
-            if !row.details.isEmpty {
+        }
+        if let undone = row.undone {
+            Text(undone)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+        if let skipped = row.skipped {
+            ActivityTag(text: skipped, caution: true)
+        }
+        if !row.details.isEmpty {
+            Button(action: toggle) {
                 HStack(spacing: 4) {
                     Text("Details")
                     Image(systemName: open ? "chevron.down" : "chevron.right")
                         .font(.caption2.weight(.semibold))
                 }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .font(.footnote)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
+            .tint(.secondary)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .multilineTextAlignment(.leading)
     }
 
     private var meta: some View {
