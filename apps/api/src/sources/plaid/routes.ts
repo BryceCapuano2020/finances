@@ -15,6 +15,7 @@ import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { runRoutes } from "./run-routes.ts";
 import { syncRuns } from "./runs.ts";
+import { syncRunning } from "./sync-now.ts";
 
 const PRODUCTS = {
   banking: { products: ["transactions"], transactions: { days_requested: 730 } },
@@ -198,7 +199,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
               skipReview(c.env, deps, config, id),
             ).catch(() => undefined),
           );
-        return c.json({ items: listed });
+        const syncing = await syncRunning(c.env.DB, clock(deps));
+        return c.json({ items: listed, ...(syncing && { syncing }) });
       }),
     )
     .delete("/items/:id", removeItem(deps))

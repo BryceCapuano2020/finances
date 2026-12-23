@@ -46,6 +46,7 @@ import { SplitSection } from "./SplitSection.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
 import { useRowTitle } from "./TxTitle.tsx";
+import { useDraft } from "./useDraft.ts";
 
 export const Panel = ({
   tx,
@@ -89,9 +90,9 @@ export const Panel = ({
   const deleteRow = useDeleteTransaction();
   const { allAccounts, snapshot, today } = useData();
   const merchant = editableMerchant(tx);
-  const [notes, setNotes] = useState(tx.notes);
-  const [name, setName] = useState(merchant);
-  const [date, setDate] = useState(tx.date);
+  const [notes, setNotes] = useDraft(tx.notes, tx.id);
+  const [name, setName] = useDraft(merchant, tx.id);
+  const [date, setDate] = useDraft(tx.date, tx.id);
   const [renamedFrom, setRenamedFrom] = useState("");
   const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -106,9 +107,6 @@ export const Panel = ({
   if (shownId !== tx.id) {
     setShownId(tx.id);
     sent.current = {};
-    setNotes(tx.notes);
-    setName(merchant);
-    setDate(tx.date);
     setRenamedFrom("");
     setAmountText(centsToInput(Math.abs(tx.amountCents)));
     setAmountError(null);
@@ -141,12 +139,10 @@ export const Panel = ({
     };
   }, []);
   const fail = (e: unknown) => {
-    const message =
-      e instanceof ApiError && e.status === 404
-        ? "This transaction no longer exists."
-        : "Could not save. Try again.";
+    const gone = e instanceof ApiError && e.status === 404;
+    const message = gone ? "This transaction no longer exists." : "Could not save. Try again.";
     if (open.current) setError(message);
-    else toast.refuse(message);
+    if (gone || !open.current) toast.refuse(message);
   };
 
   const draftPatch = (): TxPatch => {
