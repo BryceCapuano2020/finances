@@ -286,10 +286,49 @@ export const defineRefreshTests = () => {
         await expect(notes).toHaveValue("receipt in car");
         await notes.blur();
         await expect(rowOf(page, "plaid:posted")).toBeAttached();
+        await expect(page.getByRole("button", { name: "Close details" })).toHaveCount(0);
         await expect(page.getByRole("status")).toContainText(
-          /Could not save the changes|This transaction no longer exists/,
+          "Not saved. This pending charge has posted or been removed.",
         );
         expect(bank.patches[0]).toEqual({ id: pending.id, body: { notes: "receipt in car" } });
+      });
+
+      test("a pending row that posts under an open panel says so", async ({ page }) => {
+        const pending = row("plaid:pending", "Harbor Fuel", { pending: true });
+        const bank = await openBank(page, {
+          route: "/spending/transactions",
+          rows: [pending],
+          brings: (rows) =>
+            rows.map((t) =>
+              t.id === pending.id ? { ...t, id: "plaid:posted", pending: false } : t,
+            ),
+        });
+        await press(page);
+        await openRow(page, pending.id);
+        await bank.release();
+        await expect(page.getByRole("status")).toContainText(
+          "This pending charge has posted or been removed.",
+        );
+        await expect(page.getByRole("button", { name: "Close details" })).toHaveCount(0);
+      });
+
+      test("a row that is really gone while being edited keeps the old words", async ({ page }) => {
+        const mine = row("plaid:mine", "Harbor Fuel");
+        const bank = await openBank(page, {
+          route: "/spending/transactions",
+          rows: [mine],
+          brings: (rows) => rows.filter((t) => t.id !== mine.id),
+        });
+        await press(page);
+        await openRow(page, mine.id);
+        const notes = page.getByRole("textbox", { name: "Notes" });
+        await notes.pressSequentially("receipt in car");
+        await bank.release();
+        await resting(page);
+        await notes.blur();
+        await expect(page.getByRole("status")).toContainText("This transaction no longer exists.");
+        await expect(page.getByRole("status")).not.toContainText("pending");
+        expect(bank.patches[0]).toEqual({ id: mine.id, body: { notes: "receipt in car" } });
       });
     });
   }

@@ -53,7 +53,7 @@ import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
 import { TipCard } from "./transactions/MerchantTip.tsx";
-import { Panel } from "./transactions/Panel.tsx";
+import { Panel, PENDING_GONE } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
@@ -437,9 +437,15 @@ export const Transactions = () => {
     return () => cancelAnimationFrame(frame);
   }, [openedId]);
 
+  const openedPending = useRef<string | null>(null);
+  const reportedGone = useRef<string | null>(null);
   useEffect(() => {
-    if (openId && !openedId && done && !loading && !hiddenIds.has(openId)) {
-      toast.refuse("Transaction not found");
+    if (opened?.pending) openedPending.current = opened.id;
+    if (!openId || openedId || loading || hiddenIds.has(openId)) return;
+    const replaced = openedPending.current === openId && !byId.has(openId);
+    if (replaced || done) {
+      if (reportedGone.current !== openId)
+        toast.refuse(replaced ? PENDING_GONE : "Transaction not found");
       setOpenId(null);
     }
   });
@@ -600,6 +606,9 @@ export const Transactions = () => {
             onAddBill={editors.addBill}
             onEditLines={(change) => editLines(opened.id, change)}
             onToggleReviewed={(reviewed) => toggleReviewed(opened.id, reviewed)}
+            onGone={() => {
+              reportedGone.current = opened.id;
+            }}
             onDeleting={() => {
               const next = neighborId(visibleIds, opened.id, 1);
               setCursorId(next === opened.id ? neighborId(visibleIds, opened.id, -1) : next);

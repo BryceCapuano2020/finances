@@ -48,6 +48,8 @@ import "./transactions.css";
 import { useRowTitle } from "./TxTitle.tsx";
 import { useDraft } from "./useDraft.ts";
 
+export const PENDING_GONE = "This pending charge has posted or been removed.";
+
 export const Panel = ({
   tx,
   categories,
@@ -65,6 +67,7 @@ export const Panel = ({
   onEditLines,
   onToggleReviewed,
   onDeleting,
+  onGone,
   onClose,
 }: {
   tx: Transaction;
@@ -83,6 +86,7 @@ export const Panel = ({
   onEditLines: (change: LinesEdit) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
   onDeleting?: () => void;
+  onGone?: () => void;
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
@@ -138,9 +142,14 @@ export const Panel = ({
       open.current = false;
     };
   }, []);
+  const goneText = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.status !== 404) return null;
+    onGone?.();
+    return tx.pending ? `Not saved. ${PENDING_GONE}` : "This transaction no longer exists.";
+  };
   const fail = (e: unknown) => {
-    const gone = e instanceof ApiError && e.status === 404;
-    const message = gone ? "This transaction no longer exists." : "Could not save. Try again.";
+    const gone = goneText(e);
+    const message = gone ?? "Could not save. Try again.";
     if (open.current) setError(message);
     if (gone || !open.current) toast.refuse(message);
   };
@@ -178,8 +187,8 @@ export const Panel = ({
   flush.current = () => {
     const patch = draftPatch();
     if (Object.keys(patch).length)
-      send(patch).catch(() =>
-        toast.refuse("Could not save the changes. Reopen the transaction and retry."),
+      send(patch).catch((e) =>
+        toast.refuse(goneText(e) ?? "Could not save the changes. Reopen the transaction and retry."),
       );
   };
   useEffect(() => () => flush.current(), []);
