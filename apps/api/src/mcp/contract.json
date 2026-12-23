@@ -6557,6 +6557,11 @@
             "type": "string",
             "description": "Add this merchant's page, as of today"
           },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "description": "Add that year's flexible spending"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -6682,6 +6687,51 @@
                       "type": "integer"
                     },
                     "future_bill_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "year_view": {
+            "type": "object",
+            "required": ["total_cents", "avg_month_cents", "months", "changes"],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "avg_month_cents": {
+                "type": "integer"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "spent_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "spent_cents", "change_cents"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "change_cents": {
                       "type": "integer"
                     }
                   }
@@ -8122,6 +8172,24 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "averages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["category_id", "avg_month_cents", "avg_to_date_cents"],
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "avg_month_cents": {
+                  "type": "integer"
+                },
+                "avg_to_date_cents": {
+                  "type": "integer"
+                }
+              }
             }
           },
           "sections": {

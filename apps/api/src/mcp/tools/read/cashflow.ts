@@ -9,7 +9,7 @@ import {
   arg as s,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
-import { historyFrom, loadPageSnapshot, loadSnapshot } from "./load.ts";
+import { historyFrom, loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool } from "./tool.ts";
 
 const MAX_MONTHS = 60;
@@ -66,7 +66,7 @@ const periodFigures = async (ctx: ToolContext, kind: PeriodKind, date: string) =
       from_month: "2030-01",
       to_month: "2030-12",
     });
-  const snapshot: Snapshot = await loadPageSnapshot(ctx);
+  const snapshot: Snapshot = await loadSnapshot(ctx);
   const { soFar, projected } = cashFlowViews(snapshot, start, end, ctx.today, EXACT);
   return {
     from: start,

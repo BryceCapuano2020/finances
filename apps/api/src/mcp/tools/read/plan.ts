@@ -4,6 +4,7 @@ import {
   billsCardFigures,
   billsView,
   budgetFor,
+  categoryAverages,
   monthEnd,
   monthOf,
   monthSavingsRate,
@@ -63,6 +64,11 @@ export const getPlan = readTool({
     month: s.month(),
     lines: s.arr(line),
     off_category_ids: s.arr(s.str()),
+    averages: s.opt(
+      s.arr(
+        s.obj({ category_id: s.str(), avg_month_cents: s.cents(), avg_to_date_cents: s.cents() }),
+      ),
+    ),
     sections: s.arr(section),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
     bills: s.obj({
@@ -107,7 +113,18 @@ export const getPlan = readTool({
     );
     const stored = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
     const saving = savingsProgress(snapshot, month, settings);
+    const averages =
+      input.response_format === "detailed"
+        ? categoryAverages(await loadSnapshot(ctx), month, ctx.today)
+            .filter((a) => a.avgMonthCents > 0)
+            .map((a) => ({
+              category_id: a.categoryId,
+              avg_month_cents: a.avgMonthCents,
+              avg_to_date_cents: a.avgToDateCents,
+            }))
+        : undefined;
     return {
+      ...(averages ? { averages } : {}),
       currency: CURRENCY,
       month,
       off_category_ids: settings.offCategoryIds,

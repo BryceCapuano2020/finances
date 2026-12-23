@@ -10,11 +10,14 @@ import {
   pageLimit,
   paginate,
   readCursor,
+  type Snapshot,
   arg as s,
   usualByCategory,
   usualTotals,
+  yearView,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import type { ToolContext } from "../../contract.ts";
+import { historyFrom, loadSnapshot } from "./load.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
@@ -64,6 +67,27 @@ const calendar = s.obj({
 
 const EXACT = { whole: false };
 
+const yearSection = s.obj({
+  total_cents: s.cents(),
+  avg_month_cents: s.cents(),
+  months: s.arr(s.obj({ month: s.str(), spent_cents: s.cents() })),
+  changes: s.arr(s.obj({ name: s.str(), spent_cents: s.cents(), change_cents: s.cents() })),
+});
+
+const yearSectionOf = (ctx: ToolContext, snapshot: Snapshot, year: number, month?: string) => {
+  const view = yearView(snapshot, year, ctx.today, historyFrom(ctx), month, EXACT);
+  return {
+    total_cents: view.totalCents,
+    avg_month_cents: view.avgCents,
+    months: view.months.map((m) => ({ month: m.month, spent_cents: m.cents })),
+    changes: view.changes.map((c) => ({
+      name: c.name,
+      spent_cents: c.cents,
+      change_cents: c.deltaCents,
+    })),
+  };
+};
+
 export const getSpending = readTool({
   name: "get_spending",
   title: "Spending by category",
@@ -75,6 +99,7 @@ export const getSpending = readTool({
     to: s.opt(s.date()),
     category: s.describe(s.opt(s.str()), "Add this category's page for the month"),
     merchant: s.describe(s.opt(s.str()), "Add this merchant's page, as of today"),
+    year: s.describe(s.opt(s.int(2000)), "Add that year's flexible spending"),
     ...PAGING,
     response_format: FORMAT,
   }),
@@ -86,13 +111,14 @@ export const getSpending = readTool({
     usual_total_cents: s.cents(),
     breakdown: s.opt(breakdown),
     calendar: s.opt(calendar),
+    year_view: s.opt(yearSection),
     category_page: s.opt(categoryPage),
     merchant_page: s.opt(merchantPage),
     ...pageOf(row),
   }),
   async run(input, ctx) {
-    const { category, merchant } = input;
-    const paged = category !== undefined || merchant !== undefined;
+    const { category, merchant, year } = input;
+    const paged = category !== undefined || merchant !== undefined || year !== undefined;
     const bare = input.month === undefined && input.from === undefined && input.to === undefined;
     const asked = paged && bare ? { month: monthOf(ctx.today) } : input;
     const { from, to } = periodOf(asked);
@@ -139,6 +165,7 @@ export const getSpending = readTool({
         }
       : null;
     return {
+      ...(year === undefined ? {} : { year_view: yearSectionOf(ctx, pages, year, input.month) }),
       currency: CURRENCY,
       from,
       to,
