@@ -6,6 +6,7 @@ struct FinancesApp: App {
     @State private var store: AppStore
     @State private var periods: PeriodState
     @State private var navigator = Navigator(launch: LaunchOptions(defaults: .standard))
+    @State private var side = SideData()
 
     init() {
         guard let url = Bundle.main.url(forResource: "shared", withExtension: "js"),
@@ -26,6 +27,7 @@ struct FinancesApp: App {
                 .environment(store)
                 .environment(periods)
                 .environment(navigator)
+                .environment(side)
                 .tint(Color("Accent"))
         }
     }

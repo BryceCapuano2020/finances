@@ -6,9 +6,11 @@ import {
   demoInvestments,
   demoNetWorthByAccount,
   historyStart,
+  type NameOf,
   type NetWorthBandPoint,
 } from "@finances/core";
 import { views } from "@finances/views";
+import { nameLookup } from "@finances/views/account-history";
 import { demoBanks } from "@finances/views/account-sources";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
@@ -35,7 +37,8 @@ let WealthTimeline: typeof import("../../components/WealthTimeline.tsx").WealthT
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
 let wealthTimeline: typeof import("@finances/core").wealthTimeline;
-const changes: ChangeBatch[] = [];
+let changes: ChangeBatch[] = [];
+let nameOf: NameOf = () => undefined;
 
 beforeAll(async () => {
   vi.resetModules();
@@ -55,12 +58,7 @@ beforeAll(async () => {
     useInvestments: () => ({ data: feed.investments, error: "" }),
   }));
   vi.doMock("../../hooks/useActivity.ts", () => ({
-    useActivity: () => ({
-      batches: changes,
-      status: "ready",
-      busyId: null,
-      nameOf: () => undefined,
-    }),
+    useActivity: () => ({ batches: changes, status: "ready", busyId: null, nameOf }),
   }));
   ({ Accounts } = await import("../../screens/Accounts.tsx"));
   ({ AccountObject } = await import("../../screens/objects/AccountObject.tsx"));
@@ -155,6 +153,49 @@ const cases = (): { house: Household; feed: Feed; range: string }[] => {
   });
 };
 
+const change = (id: string, field: string, before: unknown, after: unknown) => ({
+  entity: "account" as const,
+  entityId: id,
+  label: "Account",
+  field,
+  before: before as never,
+  after: after as never,
+});
+
+const changesFor = (id: string): ChangeBatch[] => [
+  {
+    id: "b3",
+    at: "2026-12-09T10:00:00Z",
+    actor: { kind: "user" },
+    rows: [change(id, "user_name", null, "Bills")],
+  },
+  {
+    id: "b2",
+    at: "2026-12-08T10:00:00Z",
+    actor: { kind: "agent", name: "Assistant" } as never,
+    rows: [change(id, "hidden", 0, 1)],
+    undoneBy: "u",
+  },
+  {
+    id: "b1",
+    at: "2026-12-01T10:00:00Z",
+    actor: { kind: "sync", source: "plaid" } as never,
+    rows: [change(id, "balance_cents", 100, 250_000)],
+  },
+];
+
+const historyTokens = (history: Shown[]) =>
+  history.flatMap((h) =>
+    present(
+      h.date,
+      h.field,
+      h.from,
+      h.to,
+      h.actor,
+      h.undone ? "Undone" : h.canUndo ? "Undo" : null,
+    ),
+  );
+
 const nowMs = (today: string) => Date.parse(`${today}T08:00:00Z`);
 
 const inContext = (house: Household, children: React.ReactNode): string => {
@@ -175,12 +216,14 @@ const inContext = (house: Household, children: React.ReactNode): string => {
   return renderToString(<DataContext.Provider value={data}>{children}</DataContext.Provider>);
 };
 
-const sent = () => ({
+const sent = (accountIds: string[]) => ({
   netWorth: JSON.stringify(feed.netWorth),
   history: JSON.stringify(feed.history),
   banks: JSON.stringify({ items: feed.banks }),
   investments: JSON.stringify(feed.investments),
-  changes: JSON.stringify({ batches: changes }),
+  ...Object.fromEntries(
+    accountIds.map((id) => [`changes-${id}`, JSON.stringify({ batches: changes })]),
+  ),
 });
 
 const shared = (house: Household, name: string, params: object): Shown =>
@@ -188,7 +231,7 @@ const shared = (house: Household, name: string, params: object): Shown =>
     { snapshot: house.snapshot, today: house.today },
     {
       nowMs: nowMs(house.today),
-      data: sent(),
+      data: sent(house.snapshot.accounts.map((a) => a.id)),
       ...params,
     },
   ) as Shown;
@@ -301,6 +344,8 @@ describe("wealth parity with web", () => {
     for (const [n, each] of cases().entries()) {
       feed = each.feed;
       for (const account of each.house.snapshot.accounts) {
+        changes = changesFor(account.id);
+        nameOf = nameLookup(each.house.snapshot.categories, each.house.snapshot.tags);
         const view = shared(each.house, "account", { id: account.id });
         const html = inContext(
           each.house,
@@ -331,6 +376,9 @@ describe("wealth parity with web", () => {
           from = found + 1;
         }
         expect(tokens(html), at).toContain(page.balance);
+        expect(historyTokens(page.history), at).toEqual(
+          tokens(element(html, /<ul class="obj-history"/)),
+        );
       }
     }
   });

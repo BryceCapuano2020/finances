@@ -12,7 +12,7 @@ import {
 } from "@finances/core";
 import { actorView, nameLookup, summaryOf } from "./account-history.ts";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
-import { type Sources, sources } from "./account-sources.ts";
+import { read, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
 import { type Prepared, prepare, text, type View } from "./context.ts";
 import { longDay, shortDate } from "./dates.ts";
@@ -35,7 +35,8 @@ const days = (view: Prepared, rows: Transaction[], all: Transaction[]) => {
   }));
 };
 
-const history = (snapshot: Snapshot, { money }: Prepared, { changes }: Sources) => {
+const history = (snapshot: Snapshot, { money }: Prepared, id: string, feed: Sources) => {
+  const changes = feed.changes(id);
   if (!changes) return null;
   const nameOf = nameLookup(snapshot.categories, snapshot.tags);
   return changes.map((batch) => {
@@ -61,9 +62,9 @@ export const account: View = (context, params = {}) => {
   const id = text(params, "id") ?? "";
   const lead = accountLead(accounts, id);
   if (lead !== id && accounts.some((a) => a.id === lead && !a.closedOn))
-    return { account: null, movedTo: lead };
+    return { reads: [], account: null, movedTo: lead };
   const found = accounts.find((a) => a.id === id && !a.closedOn && !isImportedTotal(a));
-  if (!found) return { account: null, movedTo: null };
+  if (!found) return { reads: [], account: null, movedTo: null };
   const feed = sources(context, params);
   const source = {
     accounts,
@@ -73,7 +74,9 @@ export const account: View = (context, params = {}) => {
   };
   const all = accountTransactions(source, id);
   const rows = params.all ? all : all.slice(0, LATEST);
+  const changes = `api/changes?limit=50&object=account&id=${encodeURIComponent(id)}`;
   return {
+    reads: params.demo === true ? [] : [...sharedReads(today), read(`changes-${id}`, changes)],
     movedTo: null,
     account: {
       ...identity(found, feed),
@@ -90,7 +93,7 @@ export const account: View = (context, params = {}) => {
           : [],
       days: days(view, rows, all),
       accountIds: accountRowIds(source, id),
-      history: history(context.snapshot, view, feed),
+      history: history(context.snapshot, view, id, feed),
       userName: found.userName ?? null,
       maxName: MAX_ACCOUNT_NAME,
     },

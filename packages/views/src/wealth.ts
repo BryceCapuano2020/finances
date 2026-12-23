@@ -6,6 +6,7 @@ import {
   isBackfillBlocked,
   isDebt,
   isImportedTotal,
+  MAX_ACCOUNT_NAME,
   type NetWorthRange,
   needsSignIn,
   netWorthView,
@@ -13,11 +14,11 @@ import {
   totalShownCents,
 } from "@finances/core";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
-import { backfillOf, type Sources, sources } from "./account-sources.ts";
+import { backfillOf, read, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { sinceDate } from "./dates.ts";
-import { INVESTMENT_RANGES } from "./investments.ts";
+import { INVESTMENT_RANGES, type InvestmentRange, investmentFrom } from "./investments.ts";
 import { investmentsSection } from "./investments-section.ts";
 import { wealthChart } from "./wealth-chart.ts";
 import { NET_WORTH_RANGES } from "./wealth-ranges.ts";
@@ -108,6 +109,25 @@ const groups = (
   });
 };
 
+const NET_WORTH_FROM = "2000-01-01";
+
+const reads = ({ snapshot, today }: Prepared, feed: Sources, range: InvestmentRange) => {
+  const from = investmentFrom(range, today, feed.netWorth?.[0]?.date);
+  const backfill = backfillOf(snapshot) ? 1 : 0;
+  return [
+    read(
+      "netWorth",
+      `api/net-worth?from=${NET_WORTH_FROM}&to=${today}&backfill=${backfill}&accounts=1`,
+    ),
+    ...sharedReads(today),
+    read(
+      "investments",
+      `api/investments/performance?from=${from}&to=${today}`,
+      `investments-${range}`,
+    ),
+  ];
+};
+
 const oneOf = <T extends string>(params: Params, key: string, known: T[], fallback: T): T =>
   known.find((k) => k === text(params, key)) ?? fallback;
 
@@ -125,7 +145,9 @@ export const wealth: View = (context, params = {}) => {
     feed.netWorth && !figure.empty
       ? wealthChart(money, feed.netWorth, snapshot.accounts, today, range)
       : null;
+  const investmentRange = oneOf(params, "investmentRange", INVESTMENT_RANGES, "1Y");
   return {
+    reads: params.demo === true ? [] : reads(view, feed, investmentRange),
     netWorth: figure,
     ranges: NET_WORTH_RANGES.map((value) => ({ value, selected: value === range })),
     backfill: isBackfillBlocked(snapshot.accounts) ? null : { on: backfillOf(snapshot) },
@@ -136,11 +158,12 @@ export const wealth: View = (context, params = {}) => {
       money,
       snapshot.accounts,
       today,
-      oneOf(params, "investmentRange", INVESTMENT_RANGES, "1Y"),
+      investmentRange,
       feed,
       lastCheck,
     ),
     hidden: hiddenCount > 0 ? { count: hiddenCount, shown: showHidden } : null,
     groups: groups(view, feed, real, showHidden),
+    maxName: MAX_ACCOUNT_NAME,
   };
 };

@@ -42,12 +42,26 @@ const parsed = <T>(params: Params, key: string): T | null => {
   }
 };
 
+export interface Read {
+  key: string;
+  path: string;
+  file: string;
+}
+
+export const read = (key: string, path: string, file: string = key): Read => ({ key, path, file });
+
+export const sharedReads = (today: string): Read[] => [
+  read("history", `api/account-history?from=${addDays(today, -SPARK_DAYS)}&to=${today}`),
+  read("banks", "api/plaid/items"),
+  read("logos", "api/plaid/logos"),
+];
+
 export interface Sources {
   netWorth: NetWorthBandPoint[] | null;
   history: DatedBalance[];
   banks: Bank[];
   logos: Record<string, string>;
-  changes: ChangeBatch[] | null;
+  changes: (accountId: string) => ChangeBatch[] | null;
   nowMs: number;
   investments: (from: string) => InvestmentPerformance | null;
   investmentsError: string | null;
@@ -64,7 +78,10 @@ export const sources = ({ snapshot, today }: ViewContext, params: Params): Sourc
       : (parsed<DatedBalance[]>(params, "history") ?? []),
     banks: demo ? demoBanks() : (parsed<{ items: Bank[] }>(params, "banks")?.items ?? []),
     logos: (demo ? null : parsed<Record<string, string>>(params, "logos")) ?? {},
-    changes: demo ? [] : (parsed<{ batches: ChangeBatch[] }>(params, "changes")?.batches ?? null),
+    changes: (accountId) =>
+      demo
+        ? []
+        : (parsed<{ batches: ChangeBatch[] }>(params, `changes-${accountId}`)?.batches ?? null),
     nowMs,
     investments: (from) =>
       demo

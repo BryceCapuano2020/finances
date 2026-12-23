@@ -32,7 +32,7 @@ public final class AppStore {
     let snapshots: SnapshotLoading
     let writer: ApiWriter
     private var loads = 0
-    private var session = 0
+    private(set) var session = 0
     private var latest: Int?
     private var writing = 0
     private var failures = 0
@@ -155,7 +155,7 @@ public final class AppStore {
     }
 
     @discardableResult
-    private func edit(
+    func edit(
         _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil,
         applied: Applied? = nil
     ) async throws -> Made? {
@@ -295,7 +295,7 @@ public final class AppStore {
     }
 }
 
-private struct Made {
+struct Made {
     let token: Int
     let id: String?
     let replies: [String]

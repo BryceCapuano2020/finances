@@ -42,11 +42,18 @@ export const spark = (account: Account, today: string, { history, banks }: Sourc
   return series.length > 1 ? series : [];
 };
 
-export const identity = (account: Account, { logos }: Sources) => ({
+const statement = (account: Account, banks: Sources["banks"]): "offer" | "kept" | null => {
+  if (!banks.some((b) => b.institutionName === account.institution)) return null;
+  if (account.source === "manual") return "kept";
+  return account.source === "plaid" ? "offer" : null;
+};
+
+export const identity = (account: Account, { logos, banks }: Sources) => ({
   id: account.id,
   name: accountRowName(account),
   institution: account.institution,
   initials: initials(account.institution),
   logo: logoFor(logos, account.institution) ?? null,
   venmo: /venmo/i.test(account.institution),
+  statement: statement(account, banks),
 });

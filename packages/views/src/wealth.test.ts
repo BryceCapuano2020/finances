@@ -68,6 +68,19 @@ describe("wealth", () => {
     expect(view.table.rows).toHaveLength(31);
   });
 
+  it("asks for what web loads and nothing in demo", () => {
+    expect(show().reads).toEqual([]);
+    const live = wealth(open(), { investmentRange: "ALL" }) as Any;
+    expect(live.reads.map((r: Any) => r.key)).toEqual([
+      "netWorth",
+      "history",
+      "banks",
+      "logos",
+      "investments",
+    ]);
+    expect(live.reads[0].path).toContain("backfill=1&accounts=1");
+  });
+
   it("draws nothing to compare and keeps the figure while history has not arrived", () => {
     const view = wealth(open(), {}) as Any;
     expect(view.netWorth.value).toBe(show().netWorth.value);
@@ -117,6 +130,19 @@ describe("account", () => {
 
   it("shows holdings on an investment account", () => {
     expect(page("brokerage").account.holdings.length).toBeGreaterThan(0);
+  });
+
+  it("never shows one account the history of another", () => {
+    const batch = {
+      id: "b1",
+      at: "2026-12-09T10:00:00Z",
+      actor: { kind: "user" },
+      rows: [{ entity: "account", entityId: "checking", field: "hidden", before: 0, after: 1 }],
+    };
+    const data = { "changes-checking": JSON.stringify({ batches: [batch] }) };
+    const history = (id: string) => (account(open(), { id, data }) as Any).account.history;
+    expect(history("checking")).toHaveLength(1);
+    expect(history("savings")).toBeNull();
   });
 
   it("is empty for a closed or unknown account", () => {
