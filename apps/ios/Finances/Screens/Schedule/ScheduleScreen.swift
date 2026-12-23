@@ -104,9 +104,11 @@ struct ScheduleScreen: View {
             HStack(spacing: 12) {
                 Button("Accept") { answer(row.id, offer.reason, true) }
                     .buttonStyle(.bordered)
+                    .fixedSize()
                 Button("Dismiss") { answer(row.id, offer.reason, false) }
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
+                    .fixedSize()
             }
             .frame(minHeight: 44)
         }

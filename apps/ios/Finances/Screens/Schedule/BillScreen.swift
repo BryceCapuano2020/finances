@@ -54,8 +54,9 @@ struct BillScreen: View {
             LabeledContent("Merchant", value: page.merchant)
             LabeledContent("Due", value: page.due)
             LabeledContent("Status") {
-                Label(page.status.label, systemImage: page.status.key == "paid" ? "checkmark" : "clock")
-                    .foregroundStyle(statusColor(page.status.key))
+                StatusMark(
+                    text: page.status.label, symbol: page.status.key == "paid" ? "checkmark" : "clock",
+                    color: statusColor(page.status.key))
             }
             if let plan = page.plan {
                 LabeledContent("Plan") {

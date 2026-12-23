@@ -10,7 +10,9 @@ struct IconLine<Trailing: View>: View {
         HStack(spacing: 12) {
             CategoryIcon(key: icon, size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).lineLimit(2)
+                Text(title)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
                 if let tag {
                     Text(tag).font(.caption).foregroundStyle(.secondary)
                 }

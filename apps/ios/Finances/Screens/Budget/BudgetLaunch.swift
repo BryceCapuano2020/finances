@@ -41,7 +41,7 @@ struct BudgetLaunch {
         if let section { scroll.scrollTo(section, anchor: .top) }
         let fresh: BudgetView? = if let params { await store.view("budget", params) } else { nil }
         let shown = fresh ?? view
-        let cells = (shown.bills?.rows.compactMap(\.cell) ?? []) + (shown.flexible?.rows.compactMap(\.cell) ?? [])
+        let cells = (shown.flexible?.rows.compactMap(\.cell) ?? []) + (shown.bills?.rows.compactMap(\.cell) ?? [])
         switch show {
         case "edit": if let cell = cells.first(where: \.editable) { perform(.edit(cell)) }
         case "fund": if let fund = shown.funds.rows.first { perform(.edit(fund.target)) }

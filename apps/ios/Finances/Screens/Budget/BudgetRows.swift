@@ -24,14 +24,27 @@ struct MarkChip: View {
 struct SmallFigure: View {
     let label: String
     let value: String
-    var color = Color.primary
-
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline).monospacedDigit().foregroundStyle(color)
+            Text(value).font(.subheadline).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct StatusMark: View {
+    let text: String
+    let symbol: String
+    var color = Color.secondary
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(text)
+        }
+        .foregroundStyle(color)
+        .fixedSize()
     }
 }
 
@@ -46,7 +59,7 @@ struct AmountButton: View {
                 edit(cell)
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(label).font(.caption).foregroundStyle(.secondary)
+                    Text(label).font(.caption).foregroundStyle(Color.secondary)
                     Text(cell.text ?? "Set").font(.subheadline.weight(.medium)).monospacedDigit()
                 }
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
@@ -107,9 +120,9 @@ struct BudgetLineRow: View {
         HStack(alignment: .center, spacing: 8) {
             FigureStrip {
                 if let cell = row.cell { AmountButton(label: "Plan", cell: cell, edit: edit) }
-                if let rollover = row.rollover { SmallFigure(label: "Rollover", value: rollover) }
+                if let rollover = row.rollover { Text(rollover).font(.subheadline).monospacedDigit() }
                 if let left = row.left { SmallFigure(label: left.label, value: left.value) }
-                if let over = row.over { SmallFigure(label: "Over", value: over, color: .red) }
+                if let over = row.over { Text(over).font(.subheadline).monospacedDigit().foregroundStyle(.red) }
                 if let average = row.average { SmallFigure(label: average.label, value: average.value) }
             }
             if let chip = row.chip { MarkChip(mark: chip) }
@@ -162,29 +175,27 @@ struct BillLineRow: View {
             Button {
                 if let destination { open(destination) }
             } label: {
-                IconLine(icon: bill.icon, title: bill.name, tag: bill.due) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let spent = bill.spent { Text(spent) }
-                        if bill.cell?.editable != true, let amount = bill.cell?.text ?? bill.amount {
-                            Text(amount)
-                        }
-                        status
-                    }
-                }
-                .contentShape(Rectangle())
+                IconLine(icon: bill.icon, title: bill.name, tag: bill.due) {}
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.primary)
             .disabled(destination == nil)
-            if let cell = bill.cell, cell.editable {
-                Button(cell.text ?? "Set") { edit(cell) }
-                    .buttonStyle(.bordered)
-                    .monospacedDigit()
-                    .fixedSize()
-                    .frame(minHeight: 44)
-                    .accessibilityLabel("Edit amount for \(cell.name)")
-                    .accessibilityValue(cell.text ?? "")
+            VStack(alignment: .trailing, spacing: 4) {
+                if let spent = bill.spent { Text(spent) }
+                if let cell = bill.cell, cell.editable {
+                    Button(cell.text ?? "Set") { edit(cell) }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: 44)
+                        .accessibilityLabel("Edit amount for \(cell.name)")
+                        .accessibilityValue(cell.text ?? "")
+                } else if let amount = bill.cell?.text ?? bill.amount {
+                    Text(amount)
+                }
+                status
             }
+            .monospacedDigit()
+            .fixedSize()
         }
     }
 
@@ -200,10 +211,8 @@ struct BillLineRow: View {
     @ViewBuilder
     private var status: some View {
         if let label = bill.statusLabel {
-            Label(label, systemImage: bill.status == "paid" ? "checkmark" : "clock")
-                .labelStyle(.titleAndIcon)
+            StatusMark(text: label, symbol: bill.status == "paid" ? "checkmark" : "clock", color: statusColor)
                 .font(.caption.weight(bill.status == "late" ? .semibold : .regular))
-                .foregroundStyle(statusColor)
         }
     }
 
