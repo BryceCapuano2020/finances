@@ -14,7 +14,7 @@ import {
   statesOf,
 } from "../sync/carry.ts";
 import { bankChanged, bankValues, insertValues, postedValues } from "../sync/fields.ts";
-import { keepEdits } from "../sync/kept.ts";
+import { keepEdits, overLeft } from "../sync/kept.ts";
 import { tombstoned, tombstoneReads, writeTombstone } from "../sync/tombstone.ts";
 import type { ApplyBankChanges } from "../sync/types.ts";
 import type { Command } from "./types.ts";
@@ -93,7 +93,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
       const pending = row.pending_transaction_id
         ? states.get(row.pending_transaction_id)
         : undefined;
-      const source = pending?.row ? pending : undefined;
+      const source = pending?.row ? overLeft(pending, states.get(row.id)) : undefined;
       steps.insert.push({
         kind: "upsert",
         table: "transactions",

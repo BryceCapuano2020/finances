@@ -26,6 +26,20 @@ export const keptRead = (id: string): RowRef => ({
   key: { transaction_id: id },
 });
 
+/** What is already stored under the id a row arrives as was set on it later, so it wins. */
+export const overLeft = (from: RowState, left?: RowState): RowState => {
+  const set = left?.override;
+  const override = set && {
+    ...from.override,
+    ...Object.fromEntries(Object.entries(set).filter(([f]) => !isUnset(set, f))),
+  };
+  return {
+    ...from,
+    override: (override as ChangeRecord | null) ?? from.override,
+    split: left?.split ? null : from.split,
+  };
+};
+
 export const keepEdits = (state: RowState): Op => {
   const row = state.row as ChangeRecord;
   const kept: KeptState = {
