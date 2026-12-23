@@ -332,4 +332,28 @@ describe("a match that is already running", () => {
     expect(out).toMatchObject({ ok: true });
     expect((await made.world.db.prepare(left).first<{ n: number }>())?.n).toBe(0);
   });
+
+  it("says it is undoing a failed match, whatever picks are sent", async () => {
+    const { world, call } = await stalled();
+    await world.db
+      .prepare(
+        `INSERT INTO plaid_link_steps (item_id, seq, command, input_json, session_id)
+         SELECT item_id, 99, 'rollback', '{"error":"x"}', session_id FROM plaid_link_steps LIMIT 1`,
+      )
+      .run();
+    await world.db.prepare("DELETE FROM plaid_link_steps WHERE seq <> 99").run();
+    const out = await call("decide_bank_matches", snake({ "plaid:new": "monarch:too" }));
+    expect(out.value.summary).toBe("Started undoing a failed match");
+    const left = await world.db.prepare("SELECT COUNT(*) AS n FROM plaid_link_steps").first();
+    expect(left).toEqual({ n: 0 });
+  });
+
+  it("refuses a likely row the stored match does not pair", async () => {
+    const { call } = await stalled();
+    const out = await call("decide_bank_matches", {
+      ...snake(ONE),
+      likely_accepted: ["plaid:new-t9"],
+    });
+    expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
+  });
 });

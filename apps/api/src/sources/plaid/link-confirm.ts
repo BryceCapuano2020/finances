@@ -347,23 +347,25 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   return (await join()) ?? { ok: true as const };
 };
 
-export const runningPicks = async (db: D1Database, itemId: string) => {
+export const runningMatch = async (db: D1Database, itemId: string) => {
   const steps = await db
     .prepare(
-      `SELECT input_json FROM plaid_link_steps s JOIN plaid_items i ON i.item_id = s.item_id
-       WHERE s.item_id = ? AND i.status <> 'preview' AND command = 'link_account' ORDER BY seq`,
+      `SELECT command, input_json FROM plaid_link_steps s JOIN plaid_items i ON i.item_id = s.item_id
+       WHERE s.item_id = ? AND i.status <> 'preview' ORDER BY seq`,
     )
     .bind(itemId)
-    .all<{ input_json: string }>();
-  return Object.fromEntries(
-    steps.results.map((step) => {
-      const input = JSON.parse(step.input_json) as {
-        plaid_account: string;
-        monarch_account: string | null;
-      };
-      return [input.plaid_account, input.monarch_account];
-    }),
-  );
+    .all<{ command: Command; input_json: string }>();
+  const inputs = (command: Command) =>
+    steps.results.filter((s) => s.command === command).map((s) => JSON.parse(s.input_json));
+  return {
+    undoing: inputs("rollback").length > 0,
+    picks: Object.fromEntries(
+      inputs("link_account").map((i) => [i.plaid_account, i.monarch_account]),
+    ) as Record<string, string | null>,
+    paired: (inputs("adopt_history") as AdoptHistory[]).flatMap((i) =>
+      i.pairs.map((p) => p.plaid_id),
+    ),
+  };
 };
 
 export const linkState = async (db: D1Database, itemId: string): Promise<LinkState | null> => {

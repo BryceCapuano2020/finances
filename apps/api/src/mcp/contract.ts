@@ -118,7 +118,7 @@ export interface PlaidPort {
   bankMatches(connectionId: string): Promise<Outcome<BankMatches>>;
   checkMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
   confirmMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
-  runningMatches(connectionId: string): Promise<Outcome<Record<string, string | null>>>;
+  runningMatch(connectionId: string): Promise<Outcome<RunningMatch>>;
   discardableMatches(connectionId: string): Promise<Outcome<string[]>>;
   discardMatches(connectionId: string): Promise<Outcome<null>>;
 }
@@ -126,6 +126,12 @@ export interface PlaidPort {
 export interface MatchPicks {
   matches: Record<string, string | null>;
   likelyAccepted?: string[];
+}
+
+interface RunningMatch {
+  undoing: boolean;
+  picks: Record<string, string | null>;
+  paired: string[];
 }
 
 interface BankMatches {

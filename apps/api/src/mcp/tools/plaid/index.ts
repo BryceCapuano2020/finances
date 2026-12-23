@@ -329,6 +329,8 @@ interface Decision {
 const accountNamesById = async (ctx: ToolContext) =>
   new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.name]));
 
+const UNDOING = "failed match undone";
+
 interface Decided {
   id: string;
   name: string;
@@ -336,14 +338,15 @@ interface Decided {
 }
 
 const resumable = async (
-  stored: Record<string, string | null>,
+  { picks: stored, paired }: { picks: Record<string, string | null>; paired: string[] },
   picks: MatchPicks,
   ctx: ToolContext,
 ): Promise<Outcome<Decided[]>> => {
   const asked = picks.matches ?? {};
   const same =
     Object.keys(asked).every((key) => Object.hasOwn(stored, key)) &&
-    Object.entries(stored).every(([key, pick]) => (asked[key] ?? null) === pick);
+    Object.entries(stored).every(([key, pick]) => (asked[key] ?? null) === pick) &&
+    (picks.likelyAccepted ?? []).every((row) => paired.includes(row));
   if (!same)
     return fail({
       code: "conflict",
@@ -366,9 +369,11 @@ const confirmable = async (
   picks: MatchPicks,
   ctx: ToolContext,
 ): Promise<Outcome<Decided[]>> => {
-  const running = await plaid.runningMatches(id);
+  const running = await plaid.runningMatch(id);
   if (!running.ok) return running;
-  if (Object.keys(running.value).length) return resumable(running.value, picks, ctx);
+  const { undoing, picks: stored } = running.value;
+  if (undoing) return ok([{ id, name: id, after: UNDOING }]);
+  if (Object.keys(stored).length) return resumable(running.value, picks, ctx);
   const read = await plaid.bankMatches(id);
   if (!read.ok) return read;
   const known = new Set(read.value.accounts.map((a) => a.plaidAccount));
@@ -465,7 +470,10 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
         label: a.name,
       })),
       rows: accounts.length,
-      summary: `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
+      summary:
+        accounts[0]?.after === UNDOING
+          ? "Started undoing a failed match"
+          : `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
     });
   },
   async apply({ connection, picks }, ctx) {
