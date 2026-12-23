@@ -228,7 +228,8 @@ Rebase onto main, fix with a failing test first, and run these files before push
 
 ran_out() {
   local log
-  [ ! -s "$logbase.failed" ] || return 1
+  [ -f "$logbase.timeout" ] && [ ! -s "$logbase.failed" ] || return 1
+  ! perl -pe 's/\e\[[0-9;]*m//g' "$logbase.check.log" 2>/dev/null | grep -qE 'error TS[0-9]+|^Found [0-9]+ errors?\.' || return 1
   grep -q '^Passed alone: ' "$logbase.check.log" 2>/dev/null || [ -z "$(failed_tests "$logbase.check.log")" ] || return 1
   [ -z "$(failed_tests "$logbase.holdout.log")" ] || return 1
   for log in "$logbase.e2e1.log" "$logbase.e2e2.log"; do
@@ -710,7 +711,7 @@ test_batch() {
   run_stage &
   stage_pid=$!
   set +m
-  perl -e 'sleep shift; kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" &
+  perl -e 'sleep shift; open(my $mark, ">", $ARGV[1]); kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" "$logbase.timeout" &
   watchdog_pid=$!
   wait "$stage_pid" || code=$?
   kill "$watchdog_pid" 2>/dev/null || true
@@ -778,13 +779,16 @@ audits_without_evidence() {
 }
 
 audit_evidence() {
-  case "$1:$2" in
-    0:pass) echo agrees; return ;;
-    0:red*) echo disagrees; return ;;
-    [1-9]*:red*) ran_out || { echo agrees; return; } ;;
-    [1-9]*:pass) ran_out || { only_hidden_failed && echo agrees || echo disagrees; return; } ;;
+  local judged=true
+  if [ "$1" -ne 0 ]; then
+    if ran_out || { [ ! -s "$logbase.failed" ] && [ ! -f "$logbase.timeout" ]; }; then judged=false; fi
+  fi
+  case "$judged:$1:$2" in
+    true:0:pass | true:[1-9]*:red*) echo agrees ;;
+    true:0:red*) echo disagrees ;;
+    true:[1-9]*:pass) only_hidden_failed && echo agrees || echo disagrees ;;
+    *) if [ "$3" = paused ]; then echo "no evidence (paused)"; else echo "no evidence ($(($(audits_without_evidence) + 1)) of 2)"; fi ;;
   esac
-  if [ "$3" = paused ]; then echo "no evidence (paused)"; else echo "no evidence ($(($(audits_without_evidence) + 1)) of 2)"; fi
 }
 
 cloud_mode() {
@@ -830,7 +834,7 @@ cloud_stage() {
 }
 
 stage() {
-  local code=0 started=$SECONDS mode result audit="" by=local
+  local code=0 started=$SECONDS mode result full_log audit="" by=local
   shadow_push || true
   mode="$(cloud_mode)"
   if [ "$mode" = cloud ]; then
@@ -840,7 +844,7 @@ stage() {
     fi
   fi
   if [ "$mode" = audit ]; then stage_limit="$audit_limit" test_batch || code=$?; else test_batch || code=$?; fi
-  result=none
+  result=none full_log="$logbase"
   [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
   case "$mode" in
     audit | paused) audit="$(audit_evidence "$code" "$result" "$mode")"; by=audit; echo "Audit of GitHub's run: $audit." ;;
@@ -850,12 +854,14 @@ stage() {
     if ran_out && echo "The full run here ran out of time and no test failed. GitHub passed this commit." && cloud_stage "$SECONDS"; then
       shadow_record 0 $((SECONDS - started)) cloud pass "$audit" || true
       return 0
-    fi ;;
+    fi
+    [ -s "$logbase.failed" ] || logbase="$full_log" ;;
   esac
   shadow_record "$code" $((SECONDS - started)) "$by" "$result" "$audit" || true
   [ "$audit" != disagrees ] || cloud_off "$shadow_branch $([ "$code" -eq 0 ] && echo passes || echo fails) here and GitHub says $result"
   if [ "$mode:$code" = audit:0 ] && [ "$result" != pass ] && [ "$stage_took" -gt "$stage_limit" ]; then
     echo "The audit passed after the ${stage_limit}s limit and GitHub has no pass, so nothing merges on it."
+    : >"$logbase.timeout"
     code=1
   fi
   return "$code"

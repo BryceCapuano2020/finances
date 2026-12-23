@@ -76,7 +76,7 @@ cloud_safe_files() {
     some=true
     ! is_gate_file "$file" || return 1
     case "$file" in
-      */package.json | */package-lock.json) return 1 ;;
+      */package.json | */package-lock.json | apps/web/src/boot/plugin.ts | apps/web/src/boot/closure.ts) return 1 ;;
       packages/*/src/* | apps/*/src/* | apps/web/e2e/* | apps/api/migrations/* | docs/*) ;;
       *) return 1 ;;
     esac

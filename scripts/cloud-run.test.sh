@@ -44,6 +44,9 @@ expect "source, tests, migrations and docs may use GitHub" "$(safe packages/core
 for f in .github/workflows/ci.yml scripts/merge-pr.sh package.json package-lock.json apps/web/package.json .nvmrc biome.json tsconfig.json apps/web/vite.config.ts apps/web/playwright.config.ts apps/web/e2e/playwright.config.ts apps/api/wrangler.jsonc apps/api/test/d1.ts apps/web/bundle-baseline.json docs/lanes/fixer.md packages/core/src/package.json; do
   expect "$f runs here" "$(safe packages/core/src/a.ts "$f")" local
 done
+for f in plugin.ts closure.ts; do
+  expect "the build step boot/$f runs here" "$(safe "apps/web/src/boot/$f")" local
+done
 expect "an empty change runs here" "$(printf '' | cloud_safe_files && echo cloud || echo local)" local
 expect "the first 20 batches audit every fourth, then every tenth" "$(for n in $(seq 0 39); do ! audit_due "$n" || printf '%s ' "$n"; done)" "3 7 11 15 19 29 39 "
 
@@ -102,9 +105,11 @@ test_batch() {
   ran="$ran full" logbase="$tmp/log" stage_took="$lane_took"
   echo "$stage_limit" >"$tmp/limit"
   printf '%s' "$lane_failed" >"$logbase.failed"
+  rm -f "$logbase.timeout"
+  [ "$lane_code" -eq 0 ] || ! $lane_stopped || : >"$logbase.timeout"
   return "$lane_code"
 }
-fresh() { rm -rf "$verify_dir/shadow" && mkdir -p "$verify_dir/shadow"; files=packages/core/src/a.ts features=("") api_jobs="$good" run_id=7 hidden_code=0 lane_code=0 lane_failed="" lane_took=1100 stage_limit=1200 audit_limit=1800 batches=0; }
+fresh() { rm -rf "$verify_dir/shadow" && mkdir -p "$verify_dir/shadow"; files=packages/core/src/a.ts features=("") api_jobs="$good" run_id=7 hidden_code=0 lane_code=0 lane_failed="" lane_stopped=true lane_took=1100 stage_limit=1200 audit_limit=1800 batches=0; }
 go() { ran=""; SECONDS=0; CLOUD_BATCH_WAIT=1; cloud_only_holdouts=false; stage >"$tmp/out" 2>&1; echo "$? $ran" >"$tmp/result"; cat "$tmp/result"; }
 decided() { sed -n 's/^decided: //p' "$verify_dir/shadow/x-$1.txt"; }
 fresh; go >/dev/null
@@ -151,6 +156,7 @@ audit; lane_code=1 lane_failed=$'check\n'; go >/dev/null
 expect "an audit where only the lane fails switches it off" "$(cat "$tmp/result") $(switched)" "1  full off"
 audit; lane_code=1 lane_failed=$'holdout\n'; go >/dev/null
 expect "a hidden check GitHub never runs is no disagreement" "$(switched)" on
+evidence() { sed -n 's/^audit: //p' "$verify_dir/shadow/x-$1.txt"; }
 audit; lane_code=1; rm -f "$tmp"/log.*; go >/dev/null
 expect "an audit that runs out of time here goes by GitHub" "$(cat "$tmp/result") $(decided 1) $(switched)" "0  full cloud on"
 audit; lane_code=1 features=("polish ") hidden_code=1; go >/dev/null
@@ -172,9 +178,34 @@ done
 audit; lane_code=1; printf ' FAIL  src/a.test.ts > a\nPassed alone: apps/api src/a.test.ts\n' >"$tmp/log.check.log"; go >/dev/null
 expect "a unit test that then passed alone does not" "$(cat "$tmp/result")" "0  full"
 rm -f "$tmp"/log.*
+audit; lane_code=1 lane_stopped=false; go >/dev/null
+expect "a run that dies without a named failure does not merge" "$(cat "$tmp/result") $(evidence 1)" "1  full no evidence (1 of 2)"
+audit; lane_code=1 lane_stopped=false api_jobs="$red"; go >/dev/null
+expect "a crash here is no evidence when GitHub is red either" "$(evidence 1)" "no evidence (1 of 2)"
+why() ( logbase="$tmp/why"; rm -f "$logbase".*; "$@"; ran_out && echo "out of time" || echo failure )
+stopped() { : >"$logbase.timeout"; }
+expect "a stage that never started is a failure" "$(why true)" failure
+no_install() { echo 'npm error code ECONNRESET' >"$logbase.check.log"; }
+expect "a check that died in npm install is a failure" "$(why no_install)" failure
+type_error() { stopped; printf '\033[96msrc/a.ts\033[0m(1,1): \033[91merror\033[0m TS2322: no\n' >"$logbase.check.log"; }
+expect "a type error printed before the limit is a failure" "$(why type_error)" failure
+lint_error() { stopped; printf '\033[31mFound 1 error.\033[0m\n' >"$logbase.check.log"; }
+expect "a lint error printed before the limit is a failure" "$(why lint_error)" failure
+lint_warning() { stopped; printf 'Found 466 warnings.\n' >"$logbase.check.log"; }
+expect "a lint warning is not" "$(why lint_warning)" "out of time"
+cut_off() { stopped; echo 'Running 900 tests using 2 workers' | tee "$logbase.e2e1.log" >"$logbase.e2e2.log"; }
+expect "two browser halves cut off by the limit are out of time" "$(why cut_off)" "out of time"
+watched() (
+  eval "$(sed -n '/^test_batch()/,/^}/p' "$here/merge-pr.sh")"
+  logmain="$tmp/watched-$1" attempt=1 work="$tmp/w" stage_limit=1
+  install() { :; }; copy_tree() { :; }; add_holdouts() { :; }
+  case "$1" in slow) run_stage() { sleep 20; } ;; dies) run_stage() { return 1; } ;; esac
+  test_batch >/dev/null 2>&1; [ -f "$logbase.timeout" ] && echo stopped || echo "no mark"
+)
+expect "the watchdog marks a stage it stops" "$(watched slow)" stopped
+expect "a stage that dies by itself has no mark" "$(watched dies)" "no mark"
 set -m; (logbase="$tmp/lint"; part check false) >/dev/null 2>&1 & wait $! 2>/dev/null; set +m
 expect "a check that dies in lint or types is a failure" "$(logbase="$tmp/lint"; cat "$logbase.failed"; ran_out && echo "out of time")" check
-evidence() { sed -n 's/^audit: //p' "$verify_dir/shadow/x-$1.txt"; }
 seen() { local n=0 line; for line in "$@"; do n=$((n + 1)); printf 'decided: audit\naudit: %s\n' "$line" >"$verify_dir/shadow/old-$n.txt"; done; }
 audit; go >/dev/null
 expect "a finished audit that agrees says so" "$(evidence 1)" agrees
@@ -211,7 +242,7 @@ expect "an audit inside the normal limit still decides" "$(cat "$tmp/result")" "
 expect "the audit limit is 30 minutes and the merge limit 20" "$(grep -E '^(stage|audit)_limit=' "$here/merge-pr.sh" | paste -sd ' ' -)" "stage_limit=1200 audit_limit=1800"
 slow_pr() (
   logbase="$tmp/slow" heads=(abcdef012345) prs=(12) features=("") failed_prs="" dry=false stage_limit=1200
-  rm -f "$logbase".*; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"
+  rm -f "$logbase".*; : >"$logbase.timeout"; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"
   stack() { kept=("$@"); }
   stage() { return 1; }
   verified_on_main() { return 1; }
