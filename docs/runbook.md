@@ -79,7 +79,9 @@ npx -y -p "node@$(cat ../../.nvmrc)" -- node ../../scripts/migration-effect.ts $
 
 `adds` means the app goes back alone. `changes` means use the next section. So does a good release older than commit `6b05a358`, which answers 500 on Activity and undo.
 
-A failed deploy prints what to do. If it says the release did not replace the app, leave the app alone. Otherwise it names the version that was live before it. **Owner's yes needed** to run that command. If it could not read the live version, run it only if the app is no longer that version.
+A failed deploy prints what to do. If it says the release did not replace the app, leave the app alone. Otherwise it names the version that was live before it. **Owner's yes needed** to run that command. If it could not read the live version, run it only if the app is no longer that version. After a failed deploy, do what it printed and skip steps 1 and 2.
+
+For a bad release that deployed without failing, follow these.
 
 1. **Owner's yes needed.** `w deployments list`
 2. If the live version is already the last good tag's, stop. Otherwise, **Owner's yes needed**, `w rollback <version-id>` with that tag's version.
@@ -99,7 +101,7 @@ The database stays. Nothing written since is lost.
 OVER_LIVE=<live version> npm run deploy
 ```
 
-It accepts only the version that is live. When no tag made that version, a failed release says to restore the database, even with no new migrations. Check the new migrations as above before restoring. A needless restore loses writes.
+It accepts only the version that is live. When no tag made that version, a failed release says to restore the database, even with no new migrations. A needless restore loses writes. Before restoring, check the new migrations as above and find out how old the live version is. Both must allow keeping the database.
 
 ## Bad migration, app and database together
 
