@@ -1,6 +1,7 @@
 import type { ChangeRecord } from "../changes/types.ts";
+import type { Variability } from "../domain.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
-import { categoryObject } from "../objects/category.ts";
+import { categoryObject, fitCategory } from "../objects/category.ts";
 import { normalizeTagName, tagNameProblem } from "../objects/tag.ts";
 import { closeAccount } from "./close-account.ts";
 import { keepByStatement } from "./keep-by-statement.ts";
@@ -29,7 +30,7 @@ interface CategorySave extends Created {
   name?: string;
   group?: string;
   kind?: "income" | "expense" | "transfer";
-  variability?: "fixed" | "flexible" | "non_monthly" | null;
+  variability?: Variability | null;
   rollover?: boolean;
   emoji?: string;
   disabled?: boolean;
@@ -57,14 +58,22 @@ export const saveCategory: Command<CategorySave> = {
     const refusal = existence(current, input, "category");
     if (refusal) return refusal;
     if (!current && !input.name) return refused("invalid_input", "name is required");
-    const kind = input.kind ?? current?.kind ?? "expense";
+    const kind = (input.kind ?? current?.kind ?? "expense") as string;
+    const variability = (
+      input.variability === undefined ? (current?.variability ?? null) : input.variability
+    ) as Variability | null;
+    const fitted = fitCategory({
+      kind,
+      variability,
+      rollover: input.rollover ?? current?.rollover === 1,
+    });
+    const asGiven = kind === "expense" && (input.variability === null || current?.kind === kind);
     return upsert("categories", input.id, {
-      name: input.name ?? current?.name ?? "",
+      name: input.name?.trim() ?? current?.name ?? "",
       grp: input.group ?? current?.grp ?? "Other",
       kind,
-      variability:
-        input.variability === undefined ? (current?.variability ?? null) : input.variability,
-      rollover: input.rollover === undefined ? (current?.rollover ?? 0) : Number(input.rollover),
+      variability: asGiven ? variability : fitted.variability,
+      rollover: Number(fitted.rollover),
       emoji: input.emoji ?? current?.emoji ?? "",
       disabled: input.disabled === undefined ? (current?.disabled ?? 0) : Number(input.disabled),
       kind_from_user: current && (current.kind_from_user === 1 || kind !== current.kind) ? 1 : 0,

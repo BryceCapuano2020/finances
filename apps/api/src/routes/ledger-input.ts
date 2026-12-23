@@ -26,6 +26,8 @@ import {
   text,
 } from "./ledger-guards.ts";
 
+const shortName = (v: unknown): v is string => isName(v) && v.length <= 100;
+
 const criteriaFields: Fields<RuleCriteria> = {
   merchant: optional(
     shaped<{ op: "eq" | "contains"; value: string }>({
@@ -53,12 +55,12 @@ const actionFields: Fields<RuleActions> = {
 };
 
 const categoryFields: Fields<Omit<Category, "id" | "defaultName">> = {
-  name: isName,
-  group: isName,
+  name: shortName,
+  group: shortName,
   kind: oneOf<CategoryKind>("income", "expense", "transfer"),
   variability: nullable(oneOf<Variability>("fixed", "flexible", "non_monthly")),
   rollover: isBoolean,
-  emoji: isString,
+  emoji: (v): v is string => isString(v) && v.length <= 16,
   disabled: isBoolean,
 };
 
@@ -94,11 +96,7 @@ export const parsePlanLines = (body: unknown) => {
 export const parseNewCategory = (body: unknown) => {
   const fields = parseFields(body, categoryFields, ["name", "group", "kind"]);
   return (
-    fields &&
-    ({ variability: null, rollover: false, emoji: "", disabled: false, ...fields } as Omit<
-      Category,
-      "id"
-    >)
+    fields && ({ rollover: false, emoji: "", disabled: false, ...fields } as Omit<Category, "id">)
   );
 };
 export const parseCategoryPatch = (body: unknown) =>

@@ -84,7 +84,7 @@ export const d1Ledger = (
   return {
     ...reads,
     ...ledgerWrites(db, now, log),
-    ...ledgerEdits(db, newId, log, openMonth),
+    ...ledgerEdits(db, newId, log, openMonth, commands.run),
     ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
     ...ledgerLinks(db),

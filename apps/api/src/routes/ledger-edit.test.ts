@@ -106,7 +106,7 @@ describe("categories", () => {
         name: "Pets",
         group: "Home",
         kind: "expense",
-        variability: null,
+        variability: "flexible",
         rollover: false,
         emoji: "",
         disabled: false,

@@ -7,6 +7,8 @@ import {
   monthLines,
   type Rule,
   ruleActionsArgs,
+  saveCategory,
+  writtenGroup,
 } from "@finances/core";
 import { byIds, byKey, type ChangeLog } from "./changes/index.ts";
 import {
@@ -21,6 +23,7 @@ import {
   toRule,
 } from "./ledger-rows.ts";
 import { budgetLines, type OpenMonth, writePlan } from "./write/budget.ts";
+import type { CommandRunner } from "./write/run.ts";
 
 export interface AccountPatch {
   userName?: string | null;
@@ -57,6 +60,7 @@ export const ledgerEdits = (
   newId: () => string,
   log: ChangeLog,
   openMonth: OpenMonth,
+  run: CommandRunner["run"],
 ): LedgerEdits => {
   const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
   const logged = async (table: string, key: unknown[], sql: string, ...params: unknown[]) => {
@@ -75,6 +79,20 @@ export const ledgerEdits = (
   const categoryById = async (id: string) => {
     const row = await first<CategoryRow>("SELECT * FROM categories WHERE id = ?", id);
     return row && toCategory(row);
+  };
+  const saveAsTheAppDoes = async (
+    id: string,
+    { group, ...fields }: Partial<Omit<Category, "id" | "defaultName">>,
+    create: boolean,
+  ) => {
+    const { results } = await db.prepare('SELECT grp AS "group" FROM categories').all<Category>();
+    const outcome = await run(saveCategory, {
+      ...fields,
+      ...(group === undefined ? {} : { group: writtenGroup(group, results) }),
+      id,
+      create,
+    });
+    if (!outcome.ok) throw new Error(outcome.message);
   };
   const ruleById = async (id: string) => {
     const row = await first<RuleRow>("SELECT * FROM rules WHERE id = ?", id);
@@ -118,25 +136,6 @@ export const ledgerEdits = (
         { kind: "delete", table: "budget_lines", key: { month, category_id: categoryId } },
       ]),
 
-    async createCategory(input) {
-      const category = { ...input, id: manualId() };
-      await logged(
-        "categories",
-        [category.id],
-        `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        category.id,
-        category.name,
-        category.group,
-        category.kind,
-        category.variability,
-        flag(category.rollover),
-        category.emoji,
-        flag(category.disabled),
-      );
-      return category;
-    },
-
     async updateAccount(id, patch) {
       const row = await first<AccountRow>("SELECT * FROM accounts WHERE id = ?", id);
       if (!row) return null;
@@ -156,26 +155,16 @@ export const ledgerEdits = (
       return toAccount(next);
     },
 
+    async createCategory(input) {
+      const id = manualId();
+      await saveAsTheAppDoes(id, input, true);
+      return (await categoryById(id)) as Category;
+    },
+
     async updateCategory(id, patch) {
-      const current = await categoryById(id);
-      if (!current) return null;
-      const next = { ...current, ...patch };
-      await logged(
-        "categories",
-        [id],
-        `UPDATE categories SET name = ?, grp = ?, kind = ?, kind_from_user = kind_from_user OR ?, variability = ?, rollover = ?, emoji = ?, disabled = ?
-         WHERE id = ?`,
-        next.name,
-        next.group,
-        next.kind,
-        flag(next.kind !== current.kind),
-        next.variability,
-        flag(next.rollover),
-        next.emoji,
-        flag(next.disabled),
-        id,
-      );
-      return next;
+      if (!(await categoryById(id))) return null;
+      await saveAsTheAppDoes(id, patch, false);
+      return categoryById(id);
     },
 
     async createRule(input) {

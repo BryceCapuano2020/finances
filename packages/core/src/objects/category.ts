@@ -27,3 +27,17 @@ export const categoryObject = {
     kindFromUser: { column: "kind_from_user", kind: "boolean", editable: false },
   },
 } as const satisfies ObjectDefinition;
+
+export const writtenGroup = (group: string, categories: { group: string }[]): string => {
+  const wanted = group.trim().toLowerCase();
+  return categories.find((c) => c.group.toLowerCase() === wanted)?.group ?? group.trim();
+};
+
+export const fitCategory = <
+  T extends { kind: string; variability: string | null; rollover: boolean },
+>(
+  category: T,
+) =>
+  category.kind === "expense"
+    ? { ...category, variability: category.variability ?? ("flexible" as const) }
+    : { ...category, variability: null, rollover: false };

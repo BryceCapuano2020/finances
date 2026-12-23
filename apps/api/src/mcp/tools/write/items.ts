@@ -2,8 +2,6 @@ import {
   addMonths,
   type BudgetLine,
   billMarks,
-  type Category,
-  type CategoryKind,
   closestNames,
   decide,
   decideArgs,
@@ -23,9 +21,9 @@ import {
   setPreferencesArgs,
   updateAccount,
   updateAccountArgs,
-  type Variability,
+  writtenGroup,
 } from "@finances/core";
-import { fail, ok } from "../../contract.ts";
+import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { loadSnapshot } from "../read/load.ts";
@@ -130,27 +128,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     `Changed ${counted(rows, "plan row")} for ${month}${copyNote(copyReports.get(input))}`,
 });
 
-interface CategoryArgs {
-  id?: string;
-  name?: string;
-  group?: string;
-  kind?: CategoryKind;
-  variability?: Variability | null;
-}
-
-const asTheAppSaves = (args: CategoryArgs, categories: Category[]) => {
-  const current = categories.find((c) => c.id === args.id);
-  const group = args.group?.trim();
-  const written = categories.find((c) => c.group.toLowerCase() === group?.toLowerCase())?.group;
-  const expense = (args.kind ?? current?.kind ?? "expense") === "expense";
-  const variability = args.variability === undefined ? current?.variability : args.variability;
-  return {
-    ...args,
-    ...(group ? { group: written ?? group } : {}),
-    ...(expense ? {} : { variability: null, rollover: false }),
-    ...(expense && !variability ? { variability: "flexible" as const } : {}),
-  };
-};
+type CategoryArgs = Pick<Input<typeof saveCategory>, "name" | "group"> & { id?: string };
 
 export const saveCategoryTool = commandTool({
   name: "save_category",
@@ -163,7 +141,12 @@ export const saveCategoryTool = commandTool({
     const taken = nameTaken(categories, args.name, args.id);
     return taken
       ? refuse("invalid_input", `A category named ${taken.name} exists`)
-      : ok(created(asTheAppSaves(args, categories)));
+      : ok(
+          created({
+            ...args,
+            ...(args.group === undefined ? {} : { group: writtenGroup(args.group, categories) }),
+          }),
+        );
   },
   summary: (args) => (args.id ? "Edited a category" : "Created a category"),
 });
@@ -289,13 +272,6 @@ export const setBillTool = commandTool({
       { ...(charge ? { charge } : {}), ...(args.bill_id ? { billId: args.bill_id } : {}) },
       args.is_bill,
     );
-    if (!args.is_bill && entries.length > 1 && entries.every((e) => e.categoryId === args.bill_id))
-      return fail({
-        code: "ambiguous_name",
-        message: `That category holds ${entries.length} bills`,
-        fix: "Give one of the candidate ids as bill_id",
-        candidates: entries.map((e) => ({ id: e.id, name: e.name })),
-      });
     return entries.length > 0
       ? ok({ ...args, entries })
       : refuse("not_found", "No bill or recurring charge matches", {

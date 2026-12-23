@@ -21,6 +21,7 @@ export * from "./merchant/index.ts";
 export * from "./merchant/source.ts";
 export * from "./money.ts";
 export * from "./networth/index.ts";
+export { fitCategory, writtenGroup } from "./objects/category.ts";
 export * from "./objects/index.ts";
 export { MAX_TAG_NAME, normalizeTagName, tagNameProblem } from "./objects/tag.ts";
 export * from "./period/index.ts";
