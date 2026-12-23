@@ -41,9 +41,17 @@ const indexIn = (value: unknown, length: number): number | null =>
     ? value
     : null;
 
-const cursorFor = (params: Params, done: boolean[]): number | null => {
-  if (typeof params.after === "number") return nextCursor(done, params.after);
-  return indexIn(params.cursor, done.length) ?? nextCursor(done, -1);
+const shifted = (value: unknown, visit: unknown, items: ReviewItem[]): unknown => {
+  if (typeof value !== "number" || !Array.isArray(visit)) return value;
+  const stays = new Set(items.map((i) => i.transaction.id));
+  const kept = (visit as Visit[]).slice(0, value).filter((v) => stays.has(v.id)).length;
+  return Math.min(kept, items.length - 1);
+};
+
+const cursorFor = (params: Params, items: ReviewItem[], done: boolean[]): number | null => {
+  const after = shifted(params.after, params.visit, items);
+  if (typeof after === "number") return nextCursor(done, after);
+  return indexIn(shifted(params.cursor, params.visit, items), done.length) ?? nextCursor(done, -1);
 };
 
 const parts = ({ snapshot, accounts, money }: Prepared) => {
@@ -157,7 +165,7 @@ export const review: View = (context, params: Params = {}) => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const live = items.map((i) => byId.get(i.transaction.id) ?? i.transaction);
   const done = live.map((tx, i) => isDone(items[i], tx));
-  const cursor = cursorFor(params, done);
+  const cursor = cursorFor(params, items, done);
   const item = cursor === null ? undefined : items[cursor];
   const tx = cursor === null ? undefined : live[cursor];
   const insights = Array.isArray(params.insights) ? (params.insights as Insight[]) : [];

@@ -180,6 +180,20 @@ describe("review reads the same on web and in the shared view", () => {
     checkScreen(settled(demo));
   });
 
+  it("stays on the same card when an earlier one is deleted", () => {
+    const [demo] = all as [Household];
+    const first = shared(demo);
+    const [gone, kept] = first.visit;
+    const after = {
+      ...demo,
+      snapshot: {
+        ...demo.snapshot,
+        transactions: demo.snapshot.transactions.filter((t) => t.id !== gone.id),
+      },
+    };
+    expect(shared(after, { visit: first.visit, cursor: 1 }).card.id).toBe(kept.id);
+  });
+
   it("matches 200 generated households", () => {
     for (const house of all.slice(1)) {
       checkScreen(house);
