@@ -7124,6 +7124,10 @@
             "type": "string",
             "format": "date",
             "description": "A day in that period"
+          },
+          "projected": {
+            "type": "boolean",
+            "description": "Adds the period's projected rows"
           }
         }
       },
@@ -7211,8 +7215,7 @@
               "saved_label",
               "saved_shown_cents",
               "expected_income_cents",
-              "rows",
-              "projected_rows"
+              "rows"
             ],
             "properties": {
               "from": {

@@ -64,7 +64,7 @@ const periodView = s.obj({
   saved_shown_cents: s.cents(),
   expected_income_cents: s.cents(),
   rows: s.arr(flowRow),
-  projected_rows: s.arr(flowRow),
+  projected_rows: s.opt(s.arr(flowRow)),
 });
 
 const flowRowOf = (n: FlowNodeView) => ({
@@ -81,10 +81,28 @@ const flowRowOf = (n: FlowNodeView) => ({
   share_percent: n.sharePercent,
 });
 
-const periodFigures = (snapshot: Snapshot, today: IsoDate, kind: PeriodKind, date: string) => {
+const periodFigures = (
+  snapshot: Snapshot,
+  today: IsoDate,
+  kind: PeriodKind,
+  date: string,
+  withProjected: boolean,
+) => {
   const period = periodOf(kind, date);
   const { start, end } = period;
   const { soFar, projected } = cashFlowViews(snapshot, start, end, today, EXACT);
+  const projectedRow = (n: FlowNodeView) => {
+    const due =
+      n.kind === "category" && n.categoryId && periodContains(period, today)
+        ? upcomingCategoryBills(snapshot, n.categoryId, today, end)
+        : [];
+    const bills = due.map((b) => ({
+      name: b.merchant,
+      date: b.date,
+      amount_cents: b.amountCents,
+    }));
+    return { ...flowRowOf(n), ...(bills.length ? { upcoming_bills: bills } : {}) };
+  };
   return {
     from: start,
     to: end,
@@ -94,18 +112,7 @@ const periodFigures = (snapshot: Snapshot, today: IsoDate, kind: PeriodKind, dat
     saved_shown_cents: soFar.saved.amountCents,
     expected_income_cents: soFar.expectedIncomeCents,
     rows: soFar.nodes.map(flowRowOf),
-    projected_rows: projected.nodes.map((n) => {
-      const due =
-        n.kind === "category" && n.categoryId && periodContains(period, today)
-          ? upcomingCategoryBills(snapshot, n.categoryId, today, end)
-          : [];
-      const bills = due.map((b) => ({
-        name: b.merchant,
-        date: b.date,
-        amount_cents: b.amountCents,
-      }));
-      return { ...flowRowOf(n), ...(bills.length ? { upcoming_bills: bills } : {}) };
-    }),
+    ...(withProjected ? { projected_rows: projected.nodes.map(projectedRow) } : {}),
   };
 };
 
@@ -119,6 +126,7 @@ export const getCashFlow = readTool({
     to_month: s.month(),
     period: s.describe(s.opt(s.oneOf(["day", "week", "month", "year"])), "Adds one period's rows"),
     date: s.describe(s.opt(s.date()), "A day in that period"),
+    projected: s.describe(s.opt(s.bool()), "Adds the period's projected rows"),
   }),
   output: s.obj({ currency: s.str(), months: s.arr(month), period: s.opt(periodView) }),
   async run(input, ctx) {
@@ -137,7 +145,9 @@ export const getCashFlow = readTool({
       );
     const snapshot = await loadHistory(ctx);
     return {
-      ...(period && date ? { period: periodFigures(snapshot, ctx.today, period, date) } : {}),
+      ...(period && date
+        ? { period: periodFigures(snapshot, ctx.today, period, date, input.projected === true) }
+        : {}),
       currency: CURRENCY,
       months: Array.from({ length: count + 1 }, (_, i) => {
         const m = addMonths(first, i);

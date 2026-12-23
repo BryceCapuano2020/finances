@@ -2,6 +2,8 @@ import {
   categoryRuleId,
   countedByParent,
   countedSpentCents,
+  filterTransactions,
+  type IsoMonth,
   inReviewQueue,
   invalidInput,
   listedSpentCents,
@@ -17,6 +19,7 @@ import {
   sourceMerchantOf,
   type Transaction,
   transactionObject,
+  venmoRow,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
@@ -143,6 +146,22 @@ export const paidBackOf = (snapshot: Snapshot) => {
   };
 };
 
+const inCountedList = (
+  snapshot: Snapshot,
+  rows: Transaction[],
+  month: IsoMonth,
+  categoryIds: string[] | undefined,
+  text: string | undefined,
+) => {
+  const counted = countedByParent(snapshot, [month]);
+  return filterTransactions(
+    rows.filter((t) => counted.has(t.id)),
+    { ...(categoryIds ? { categoryIds } : {}), ...(text ? { text } : {}) },
+    snapshot.categories,
+    { titleOf: (t) => venmoRow({ ...t, merchant: t.merchant }, undefined)?.person ?? "" },
+  );
+};
+
 const toRow = (snapshot: Snapshot, detailed: boolean) => {
   const paidBack = paidBackOf(snapshot);
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
@@ -217,8 +236,9 @@ export const searchTransactions = readTool({
       const named = args.merchant;
       const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const month = args.counted_month;
-      const counted = month ? countedByParent(snapshot, [month]) : null;
-      const matched = counted ? ofName.filter((t) => counted.has(t.id)) : ofName;
+      const matched = month
+        ? inCountedList(snapshot, ofName, month, categoryIds, args.text)
+        : ofName;
       const present = toRow(snapshot, format === "detailed");
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
@@ -250,9 +270,9 @@ export const searchTransactions = readTool({
     const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
     const matched = await ctx.ledger.transactions({
       limit: EVERY_ROW,
-      ...(args.text ? { text: args.text } : {}),
+      ...(args.text && !args.counted_month ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),
-      ...(categoryIds ? { categoryIds } : {}),
+      ...(categoryIds && !args.counted_month ? { categoryIds } : {}),
       ...(tagIds ? { tagIds } : {}),
       ...(args.amount?.min_cents === undefined ? {} : { minCents: args.amount.min_cents }),
       ...(args.amount?.max_cents === undefined ? {} : { maxCents: args.amount.max_cents }),

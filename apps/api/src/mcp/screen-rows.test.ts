@@ -4,6 +4,7 @@ import {
   comparePeriod,
   countedByParent,
   countedSpentCents,
+  filterTransactions,
   heroFigures,
   includedFlexible,
   landedCurve,
@@ -17,7 +18,7 @@ import {
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
-import { makeRule, makeTransaction } from "../../test/builders.ts";
+import { makeCategory, makeRule, makeTransaction } from "../../test/builders.ts";
 import { screenWorld, TODAY } from "../../test/mcp/screen.ts";
 import { getCashFlow } from "./tools/read/cashflow.ts";
 import { getReviewQueue } from "./tools/read/review.ts";
@@ -89,6 +90,27 @@ describe("the Overview calendar", () => {
   });
 });
 
+describe("a cash flow answer with many categories", () => {
+  it("fits without the projected rows", async () => {
+    const many = Array.from({ length: 140 }, (_, i) => `k${i}`);
+    const w = await screenWorld();
+    await w.ledger.upsertCategories(
+      many.map((id) => makeCategory({ id, name: `Category ${id}`, group: `Group ${id}` })),
+    );
+    await w.ledger.upsertTransactions(
+      many.map((id) => makeTransaction({ id: `row-${id}`, date: "2030-02-03", categoryId: id })),
+    );
+    const out = await w.read(getCashFlow, {
+      from_month: "2029-03",
+      to_month: "2030-02",
+      period: "year",
+      date: TODAY,
+    });
+    expect(out.period.rows.length).toBeGreaterThan(140);
+    expect(out.period.projected_rows).toBeUndefined();
+  });
+});
+
 describe("the Cash flow table", () => {
   it("gives projected rows, change, share and upcoming bills", async () => {
     const w = await screenWorld();
@@ -112,6 +134,7 @@ describe("the Cash flow table", () => {
       to_month: "2030-02",
       period: "month",
       date: TODAY,
+      projected: true,
     });
     const shape = (n: (typeof soFar.nodes)[number]) => ({
       id: n.id,
@@ -170,6 +193,75 @@ describe("Transactions", () => {
     const out = await w.read(searchTransactions, { counted_month: "2030-02", limit: 100 });
     expect(out.rows.map((r: { id: string }) => r.id).sort()).toEqual(ids.sort());
     expect(out.spent_total_cents).toBe(countedSpentCents(snapshot, ids, "2030-02"));
+  });
+
+  const split = async (parts: [string | null, number][]) => {
+    const w = await screenWorld([
+      makeTransaction({
+        id: "cut",
+        date: "2030-02-06",
+        amountCents: -10_000,
+        categoryId: "c1",
+        merchant: "Big Box",
+        counterparty: "Zed Partner",
+      }),
+    ]);
+    const done = await w.call("split_transaction", {
+      id: "cut",
+      lines: parts.map(([category, amount_cents]) => ({ category, amount_cents })),
+    });
+    expect(done.ok ? "" : done.error.message).toBe("");
+    return w;
+  };
+
+  it.each([
+    [
+      "c2",
+      [
+        ["c1", -7_000],
+        ["c2", -3_000],
+      ],
+    ],
+    [
+      "c1",
+      [
+        ["c2", -7_000],
+        [null, -3_000],
+      ],
+    ],
+    [
+      "c1",
+      [
+        ["c1", -7_000],
+        ["c2", -3_000],
+      ],
+    ],
+  ] as const)("filters a counted month by %s as the list does", async (category, parts) => {
+    const w = await split(parts as never);
+    const snapshot = await w.screen();
+    const counted = countedByParent(snapshot, ["2030-02"]);
+    const rows = filterTransactions(
+      snapshot.transactions.filter((t) => counted.has(t.id)),
+      { categoryIds: [category] },
+      snapshot.categories,
+    ).map((t) => t.id);
+    const out = await w.read(searchTransactions, {
+      counted_month: "2030-02",
+      category: [category],
+      limit: 100,
+    });
+    expect(out.rows.map((r: { id: string }) => r.id).sort()).toEqual(rows.sort());
+    expect(out.spent_total_cents).toBe(countedSpentCents(snapshot, rows, "2030-02"));
+  });
+
+  it("searches a counted month by the fields the list searches", async () => {
+    const w = await split([
+      ["c1", -7_000],
+      ["c2", -3_000],
+    ]);
+    const search = (text: string) => w.read(searchTransactions, { counted_month: "2030-02", text });
+    expect((await search("zed")).rows).toEqual([]);
+    expect((await search("big box")).rows.map((r: { id: string }) => r.id)).toEqual(["cut"]);
   });
 
   it("says which rule set a row", async () => {
