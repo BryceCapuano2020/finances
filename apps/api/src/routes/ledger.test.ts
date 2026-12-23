@@ -333,6 +333,31 @@ describe("PATCH /transactions/:id", () => {
   });
 });
 
+describe("PATCH /transactions with a category and bad ids", () => {
+  const set = { categoryId: "c1" };
+
+  it.each([[1], [null], [["a"]], [{}], [true], [""]])("rejects the id %j", async (id) => {
+    const { send } = await setup();
+    const res = await send("PATCH", "/transactions", { ids: [id], set });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "ids must list transaction ids" });
+  });
+
+  it.each([{ set }, { id: 1, set }, { id: {}, set }])(
+    "rejects the update %j, even next to a split row",
+    async (bad) => {
+      const { send, get } = await setup();
+      const lines = [{ categoryId: "c1", amountCents: -1_000 }, { categoryId: "c2" }];
+      expect((await send("PUT", "/transactions/t1/split", { lines })).status).toBe(200);
+      const before = await (await get("/transactions")).json();
+      const res = await send("PATCH", "/transactions", { updates: [{ id: "t1", set }, bad] });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "each update needs an id" });
+      expect(await (await get("/transactions")).json()).toEqual(before);
+    },
+  );
+});
+
 describe("PUT /transactions/:id/split", () => {
   const lines = [{ categoryId: "c1", amountCents: -1_000 }, { categoryId: "c2" }];
 
