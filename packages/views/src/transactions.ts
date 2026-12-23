@@ -5,6 +5,7 @@ import {
   filterTransactions,
   isExcluded,
   isIsoMonth,
+  isRangeInOrder,
   neverPostedIds,
   paybackNet,
   reviewQueue,
@@ -16,7 +17,7 @@ import { iconFor } from "./category-icon.ts";
 import { categorySections } from "./category-sections.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { countedRows } from "./counted-rows.ts";
-import { datePresets } from "./date-presets.ts";
+import { datePresets, isRealIsoDate } from "./date-presets.ts";
 import { longDay, monthLabel } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
@@ -91,10 +92,24 @@ const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet
 const total = ({ money }: Prepared, cents: number): Text | null =>
   cents === 0 ? null : { text: money.formatNet(cents), tone: inTone(cents < 0) };
 
-const queryOf = (params: Params): TransactionQuery =>
-  typeof params.query === "object" && params.query !== null
-    ? (params.query as TransactionQuery)
-    : {};
+const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
+const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isText);
+
+const queryOf = ({ query: asked }: Params): TransactionQuery => {
+  if (typeof asked !== "object" || asked === null) return {};
+  const q = asked as Record<string, unknown>;
+  const query: TransactionQuery = {};
+  if (isText(q.text)) query.text = q.text;
+  for (const key of ["accountIds", "categoryIds", "tagIds"] as const)
+    if (isList(q[key])) query[key] = q[key];
+  if (Number.isInteger(q.minCents)) query.minCents = q.minCents as number;
+  if (Number.isInteger(q.maxCents)) query.maxCents = q.maxCents as number;
+  if (isText(q.from) && isRealIsoDate(q.from)) query.from = q.from;
+  if (isText(q.to) && isRealIsoDate(q.to) && isRangeInOrder(query.from, q.to)) query.to = q.to;
+  if (typeof q.reviewed === "boolean") query.reviewed = q.reviewed;
+  if (q.direction === "in" || q.direction === "out") query.direction = q.direction;
+  return query;
+};
 
 const filtersOf = (view: Prepared, asked: TransactionQuery) => {
   const { snapshot, today } = view;

@@ -5,6 +5,7 @@ import {
   deletionEffects,
   entryFor,
   isNeverPosted,
+  parentId,
   paybackNet,
   type Rule,
   type Snapshot,
@@ -13,16 +14,25 @@ import {
 import { iconFor } from "./category-icon.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { fullDate, shortDate } from "./dates.ts";
-import { signedBy } from "./format.ts";
+import { moneyFormat, signedBy } from "./format.ts";
 import { paybackFor, transferIds } from "./paybacks.ts";
 import { titles, toneName } from "./row.ts";
 import { txAmount } from "./tx-amount.ts";
+
+const exact = moneyFormat(true);
+const planned = (cents: number) => exact.formatCents(cents).replace(/\.00$/, "");
+
+const amountText = ({ op, cents, toCents }: NonNullable<Rule["criteria"]["amount"]>): string => {
+  if (op === "between") return `${planned(cents)} to ${planned(toCents ?? cents)}`;
+  const word = { gt: "over ", lt: "under ", eq: "" }[op];
+  return `${word}${planned(cents)}`;
+};
 
 const ruleName = (rule: Rule, accounts: Snapshot["accounts"]): string | null => {
   const { merchant, statementContains, amount, accountIds } = rule.criteria;
   if (merchant) return cleanMerchant(merchant.value);
   if (statementContains) return `statement ${statementContains}`;
-  if (amount) return null;
+  if (amount) return amountText(amount);
   if (!accountIds?.length) return "Any transaction";
   return accountIds
     .map((id) => {
@@ -87,7 +97,7 @@ export const transaction: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { snapshot, money } = view;
   const id = text(params, "id");
-  const tx = snapshot.transactions.find((t) => t.id === id);
+  const tx = snapshot.transactions.find((t) => t.id === parentId(id ?? ""));
   if (!tx) return { id, missing: "Transaction not found" };
   const category = categoryOf(snapshot, tx.categoryId);
   const amount = txAmount(money, tx, category, transferIds(snapshot.transferPairs).has(tx.id));

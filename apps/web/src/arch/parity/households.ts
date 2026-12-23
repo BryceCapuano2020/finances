@@ -49,6 +49,16 @@ const toHousehold = ({
       tags: [{ id: "g1", name: "Trip" }],
       rules: [
         {
+          id: "r4",
+          criteria: { amount: { op: "gt", cents: 4000 } },
+          actions: { setCategoryId: "food" },
+        },
+        {
+          id: "r5",
+          criteria: { amount: { op: "between", cents: 1050, toCents: 4000 }, accountIds: ["a1"] },
+          actions: { setCategoryId: "fun" },
+        },
+        {
           id: "r1",
           criteria: { merchant: { op: "contains", value: "Shop" } },
           actions: { setCategoryId: "food" },

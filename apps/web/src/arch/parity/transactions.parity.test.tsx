@@ -12,6 +12,8 @@ let Transactions: typeof import("../../screens/Transactions.tsx").Transactions;
 let Panel: typeof import("../../screens/transactions/Panel.tsx").Panel;
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
+let paramsToQuery: typeof import("../../lib/hashRoute.ts").paramsToQuery;
+let whenView: typeof import("../../lib/ruleView.ts").whenView;
 let queryToParams: typeof import("../../lib/hashRoute.ts").queryToParams;
 
 beforeAll(async () => {
@@ -28,7 +30,8 @@ beforeAll(async () => {
   ({ Panel } = await import("../../screens/transactions/Panel.tsx"));
   ({ DataContext } = await import("../../data.tsx"));
   ({ setShowCents } = await import("../../lib/format.ts"));
-  ({ queryToParams } = await import("../../lib/hashRoute.ts"));
+  ({ queryToParams, paramsToQuery } = await import("../../lib/hashRoute.ts"));
+  ({ whenView } = await import("../../lib/ruleView.ts"));
 });
 
 type Shown = Record<string, any>;
@@ -155,6 +158,11 @@ const checkDetail = (house: Household, id: string) => {
   }
   expect(shown.includes("Never posted")).toBe(neverPostedIds(snapshot).has(id));
   expect(shown.includes("Set by rule")).toBe(v.rule !== null);
+  const rule = snapshot.rules.find((r) => r.id === v.rule?.id);
+  if (rule) {
+    expect(v.rule.name).toBe(whenView(rule, snapshot.accounts).main);
+    expect(shown.join("")).toContain(v.rule.name);
+  }
   expect(shown.includes("Payback")).toBe(v.payback !== null);
   expect(shown.includes("Add bill")).toBe(v.addBill !== null);
   expect(attributes(html, "aria-pressed")).toEqual(v.toggles.map((t: Shown) => String(t.on)));
@@ -178,6 +186,29 @@ describe("transactions read the same on web and in the shared view", () => {
     check(demo);
     for (const t of demo.snapshot.transactions.slice(0, 120)) checkDetail(demo, t.id);
   }, 120_000);
+
+  it("drops the dates web drops from a query", () => {
+    const [demo] = all as [Household];
+    for (const query of [
+      { from: "2026-12-20", to: "2026-12-01" },
+      { from: "garbage" },
+      { to: "2026-02-31" },
+    ]) {
+      const web = paramsToQuery(new URLSearchParams(query));
+      const v = shared(demo, "transactions", { query });
+      expect(v.filters.query).toEqual(web);
+      expect(v.groups).toEqual(shared(demo, "transactions", { query: web }).groups);
+    }
+    const hostile = { text: 5, categoryIds: "food", minCents: "1", direction: "up" };
+    expect(shared(demo, "transactions", { query: hostile }).filters.query).toEqual({});
+  });
+
+  it("opens the parent row from a split part", () => {
+    const [demo] = all as [Household];
+    const [first] = demo.snapshot.transactions;
+    const whole = shared(demo, "transaction", { id: first?.id });
+    expect(shared(demo, "transaction", { id: `${first?.id}#1` })).toEqual(whole);
+  });
 
   it("matches 200 generated households", () => {
     for (const house of all.slice(1)) {
