@@ -71,7 +71,7 @@ SQL totals are not the app's figures. Those come from `packages/core`.
 
 ## Bad deploy, app alone
 
-Use this when every release since the good one only added to the database, or changed nothing in it. A failed deploy's log line says `worker only` in that case. Otherwise check all their new migrations at once. This is local. `<good-tag>` is the last good release and `<bad-sha>` is the newest bad one.
+Use this when every release since the good one only added to the database, or changed nothing in it. A failed deploy's log line says `worker only` in that case, or `nothing` when there is nothing to roll back. Otherwise check all their new migrations at once. This is local. `<good-tag>` is the last good release and `<bad-sha>` is the newest bad one.
 
 ```bash
 npx -y -p "node@$(cat ../../.nvmrc)" -- node ../../scripts/migration-effect.ts $(git diff --relative --name-only --diff-filter=A <good-tag> <bad-sha> -- migrations)
@@ -79,7 +79,9 @@ npx -y -p "node@$(cat ../../.nvmrc)" -- node ../../scripts/migration-effect.ts $
 
 `adds` means the app goes back alone. `changes` means use the next section. So does a good release older than commit `6b05a358`, which answers 500 on Activity and undo.
 
-A failed deploy prints `npx wrangler rollback` with no version. Do not run that form. If the new app never went live, it takes the good app back one release too far.
+A failed deploy prints what to do. If it says the release did not replace the app, leave the app alone. Otherwise it names the version that was live before it. **Owner's yes needed** to run that command. If it could not read the live version, run it only if the app is no longer that version. After a failed deploy, do what it printed and skip steps 1 and 2.
+
+For a bad release that deployed without failing, follow these.
 
 1. **Owner's yes needed.** `w deployments list`
 2. If the live version is already the last good tag's, stop. Otherwise, **Owner's yes needed**, `w rollback <version-id>` with that tag's version.
@@ -87,7 +89,19 @@ A failed deploy prints `npx wrangler rollback` with no version. Do not run that 
 
 The database stays. Nothing written since is lost.
 
-Before the next release, know that `deploy.sh` takes the newest `deploy-*` tag as the live version. After a rollback that is wrong. Check its "roll back" line by hand.
+## Release stops on the live version
+
+`deploy.sh` stops before any change when the newest `deploy-*` tag did not make the live version. The daily release stops too. A rollback, a secret change, a dashboard edit, a release from somewhere without its tag, or a failed release that was never rolled back can cause it.
+
+1. Find out why. **Owner's yes needed.** `w deployments list`, then compare with the tags above.
+2. After a rollback, put the fix or revert on `main` first. A release before that puts the bad code back.
+3. Only once the reason is known, **Owner's yes needed**, run from the repo root with the version it named.
+
+```bash
+OVER_LIVE=<live version> npm run deploy
+```
+
+It accepts only the version that is live. When no tag made that version, a failed release says to restore the database, even with no new migrations. A needless restore loses writes. Before restoring, check the new migrations as above and find out how old the live version is. Both must allow keeping the database.
 
 ## Bad migration, app and database together
 
