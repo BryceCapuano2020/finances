@@ -78,6 +78,7 @@ cloud_safe_files() {
     case "$file" in
       */package.json | */package-lock.json | apps/web/src/boot/plugin.ts | apps/web/src/boot/closure.ts) return 1 ;;
       packages/*/src/* | apps/*/src/* | apps/web/e2e/* | apps/api/migrations/* | docs/*) ;;
+      apps/api/test/arch/*.ts | apps/api/test/changes/*.ts | apps/api/test/mcp/*.ts | apps/api/test/plaid/*.ts | apps/api/test/sync/*.ts) ;;
       *) return 1 ;;
     esac
   done

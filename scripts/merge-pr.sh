@@ -44,7 +44,7 @@ if $ready; then
 fi
 [ ${#prs[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
 
-stage_limit=1200
+stage_limit=1800
 audit_limit=1800
 stage_took=0
 load_wait_limit=900
