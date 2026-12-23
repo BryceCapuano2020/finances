@@ -65,6 +65,31 @@ export const defineReviewSettleTests = () => {
         await expect(page.locator(".toast")).toHaveCount(1);
       });
 
+      // Both clicks run inside the page, so the gap between them is the one named here and not the
+      // test runner's speed. The card enters at once, so only the re-tap window can stop the second.
+      for (const gapMs of [150, 250]) {
+        test(`a second click ${gapMs} ms later on a settled card changes one row`, async ({
+          page,
+        }) => {
+          await page.addStyleTag({ content: ".rv-card { animation-duration: 1ms !important; }" });
+          await confirm(page).evaluate(async (first, gap) => {
+            const frame = () => new Promise((next) => requestAnimationFrame(next));
+            const at = performance.now();
+            first.click();
+            await frame();
+            const next = document.querySelector(".rv-card:not(.leaving)");
+            await Promise.all(next?.getAnimations().map((a) => a.finished) ?? []);
+            await new Promise((turn) => setTimeout(turn));
+            while (performance.now() - at < gap);
+            document
+              .querySelector<HTMLElement>('.rv-card:not(.leaving) [data-action="review.confirm"]')
+              ?.click();
+          }, gapMs);
+          await expect(done(page)).toHaveCount(1);
+          await expect(page.locator(".toast")).toHaveCount(1);
+        });
+      }
+
       test("a click after the card settles acts on it", async ({ page }) => {
         await confirm(page).click();
         await expect(done(page)).toHaveCount(1);
