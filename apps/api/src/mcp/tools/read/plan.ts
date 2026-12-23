@@ -5,12 +5,14 @@ import {
   billsCardFigures,
   billsView,
   budgetFor,
+  categoriesWithHistory,
   categoryAverages,
   monthEnd,
   monthLines,
   monthOf,
   monthSavingsRate,
   planView,
+  planViews,
   arg as s,
   savingsProgress,
   sinkingFunds,
@@ -19,7 +21,7 @@ import {
   usualByCategory,
   withoutBillMoney,
 } from "@finances/core";
-import { loadHistory } from "./load.ts";
+import { historyFrom, loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
 
 const NO_SETTINGS: BudgetSettings = { savingsTargetCents: 0, offCategoryIds: [], sinkingFunds: [] };
@@ -75,6 +77,7 @@ export const getPlan = readTool({
       ),
     ),
     sections: s.arr(section),
+    flexible_vs_avg_cents: s.opt(s.cents()),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
     bills: s.obj({
       paid_cents: s.cents(),
@@ -106,6 +109,20 @@ export const getPlan = readTool({
     const snapshot = await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
+    const screen = await loadSnapshot(ctx);
+    const tile = planViews(screen, month, {
+      ...EXACT,
+      showUnused: month >= monthOf(ctx.today) && !budgetFor(snapshot, month).length,
+      keep: categoriesWithHistory(screen, month, ctx.today),
+      averages: true,
+      today: ctx.today,
+      historyFrom: historyFrom(ctx),
+    }).shown.flexibleTile;
+    const reference = !tile
+      ? 0
+      : month < monthOf(ctx.today)
+        ? tile.avgMonthCents
+        : tile.avgToDateCents;
     const bills = billsView(snapshot, month, ctx.today, EXACT);
     const dues = billCardRows(snapshot, month, ctx.today);
     const card = billsCardFigures(
@@ -144,6 +161,7 @@ export const getPlan = readTool({
         : undefined;
     return {
       ...(averages ? { averages } : {}),
+      ...(tile && reference > 0 ? { flexible_vs_avg_cents: tile.vsAvgCents } : {}),
       ...(suggested ? { suggested } : {}),
       ...(third
         ? {

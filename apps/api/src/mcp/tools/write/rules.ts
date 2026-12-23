@@ -51,6 +51,15 @@ const resolveActions = (snapshot: Snapshot, actions: Rule["actions"]) => {
   });
 };
 
+export const draftOf = (snapshot: Snapshot, rawCriteria: object, rawActions: object) => {
+  const given = camelKeys(rawCriteria) as Rule["criteria"];
+  const accounts = resolveMany(accountsOf(snapshot), given.accountIds ?? [], "account");
+  if (!accounts.ok) return accounts;
+  const criteria = given.accountIds ? { ...given, accountIds: accounts.value } : given;
+  const actions = resolveActions(snapshot, camelKeys(rawActions) as Rule["actions"]);
+  return actions.ok ? ok({ criteria, actions: actions.value }) : actions;
+};
+
 const stateOf = (t: Snapshot["transactions"][number]): TransactionState => ({
   id: t.id,
   categoryId: t.categoryId,
@@ -76,14 +85,11 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const given = camelKeys(args.criteria) as Rule["criteria"];
-    const accounts = resolveMany(accountsOf(snapshot), given.accountIds ?? [], "account");
-    if (!accounts.ok) return accounts;
-    const criteria = given.accountIds ? { ...given, accountIds: accounts.value } : given;
-    const actions = resolveActions(snapshot, camelKeys(args.actions) as Rule["actions"]);
-    if (!actions.ok) return actions;
+    const drafted = draftOf(snapshot, args.criteria, args.actions);
+    if (!drafted.ok) return drafted;
+    const { criteria, actions } = drafted.value;
     const id = args.id ?? `manual:${crypto.randomUUID()}`;
-    const rule: Rule = { id, criteria, actions: actions.value };
+    const rule: Rule = { id, criteria, actions };
     const rules = snapshot.rules.some((r) => r.id === id)
       ? snapshot.rules.map((r) => (r.id === id ? rule : r))
       : [...snapshot.rules, rule];
@@ -97,7 +103,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
       id,
       create: !args.id,
       criteria,
-      actions: actions.value,
+      actions,
       ...(args.position === undefined ? {} : { position: args.position }),
       order: snapshot.rules.map((r) => r.id),
       changes,

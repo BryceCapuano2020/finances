@@ -4,35 +4,19 @@ Rule: every action the owner can take in the app, and every figure shown, is pos
 
 Out of scope: linking and removing a bank (including discarding a first link), consent of assistants, operator data.
 
-Parity is not complete. The open rows are below. This table was read from the code on 2026-12-23 and was not run screen by screen.
+The second audit used the app in demo mode on 2026-12-23. Every screen, object page and main panel was opened in a browser, and figures were compared with tool output over the same data. It found three missing figures, now covered: the amount on each change, days left in the month, and every match behind "Show all" in the rule editor.
+
+One row is open, on purpose. Limits of the audit: actions were matched to tools from the controls on screen and were not each performed in the app, and linking flows were not run.
 
 ## Open
 
 | Screen | Action or figure | Reason |
 | --- | --- | --- |
-| Overview | Pace chart for day, week or year, and compare to average, previous or last year | Not built. `get_overview` gives this month against usual |
-| Overview | Flexible spent for a day or week, flexible plan and left | Not built. `get_plan` flexible section may match, not proven |
-| Overview calendar | Transfers on a day | Not built |
-| Cash flow | Projected rows by category | Not built. `get_cash_flow` returns rows so far |
-| Cash flow | Change column and share of income | Not built |
-| Cash flow | Upcoming bills in the category panel | Not built |
-| Transactions, Review | Net cost, gross and paid back | Not built |
-| Transactions | Counted month list and spent in a month | Not built |
-| Transactions, merchant | Which rule set a row | Not built |
-| Wealth, sync pill | Stale accounts and their count | Not built |
-| Budget | Flexible gap against average | Not built |
-| Bill page | Last payments | Not built |
-| Categories | Transaction count per category | Not built |
-| Rules | Duplicate of and blocked by | Not built |
-| Rules editor | Matches of an unsaved rule | Not built. A `save_rule` dry run counts only rows that would change |
-| Activity | Rows added, updated and removed by a sync run | Not built |
-| Connections | History loading percent | Not built. `list_connections` gives `history_ready` |
 | Activity | Undo of another assistant's run | Refused on purpose. An assistant may undo only its own run |
-| Wealth | Net contributions | Sent even when the app hides it as unreliable. Not fixed |
 
 Deleting several rules at once writes one change batch per rule through MCP. `undo_change` with `change_ids` undoes them together. Whether the app writes one batch or several is not checked.
 
-Not gaps, because the app cannot do them either: setting a budget buffer, and net worth change over a past range.
+Not gaps, because the app cannot do them either: setting a budget buffer, net worth change over a past range, and history loading percent. The server never sends a percent, so the app shows "Gathering" as `list_connections` does with `history_ready`.
 
 ## Covered
 
@@ -68,3 +52,17 @@ Not gaps, because the app cannot do them either: setting a budget buffer, and ne
 | Data | Download everything, download transactions | `export_data`. Assistant connections and usage are left out |
 | Display | Preferences | `set_preferences` |
 | Search and keyboard | Same actions as the screens | The tools above |
+| Overview, Budget | Pace chart for day, week, month and year, compare, projection, flexible plan and left, days left | `get_spending` with `pace` |
+| Overview calendar | Transfers on a day | `get_spending` |
+| Cash flow | Projected rows, change, share of income, upcoming bills | `get_cash_flow` |
+| Transactions, Review | Net cost, gross and paid back, which rule set a row | `search_transactions`, `get_review_queue` |
+| Transactions | Counted month list and spent in a month | `search_transactions` with `counted_month` |
+| Wealth, sync pill | Stale accounts | `list_accounts` |
+| Budget | Flexible gap against average | `get_plan` |
+| Bill page | Last payments | `get_recurring` |
+| Categories | Transaction count per category | `get_reference` |
+| Rules | Duplicate of, blocked by, matches of an unsaved rule up to 1,000 | `get_reference` |
+| Activity | Rows added, updated and removed by a sync run | `list_changes`, to connections that see all accounts |
+| Wealth | Net contributions, marked when the app hides it | `get_investments` |
+| Activity | Amount on each change | `list_changes` |
+| Connections | Accounts under each bank | `list_accounts`, joined by institution as the screen does |

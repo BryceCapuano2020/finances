@@ -1,4 +1,5 @@
 import {
+  accountCheckAt,
   accountDisplayName,
   accountFilterOptions,
   groupAccounts,
@@ -9,6 +10,7 @@ import {
   paginate,
   readCursor,
   arg as s,
+  staleAccounts,
 } from "@finances/core";
 import { bankChecks } from "./banks.ts";
 import { historyFrom } from "./load.ts";
@@ -29,6 +31,7 @@ const row = s.obj({
   unlisted_on: s.opt(s.str()),
   last_sync_at: s.opt(s.nullable(s.str())),
   needs_reconnect: s.opt(s.bool()),
+  stale: s.opt(s.bool()),
   subtype: s.opt(s.str()),
   mask: s.opt(s.nullable(s.str())),
   official_name: s.opt(s.nullable(s.str())),
@@ -73,6 +76,14 @@ export const listAccounts = readTool({
       const run = syncs.get(a.source);
       return run?.ok ? run.finishedAt : null;
     };
+    const stale = new Set(
+      staleAccounts(
+        shown,
+        ctx.today,
+        (a) => accountCheckAt(a, checks),
+        (a) => needsSignIn(a, checks),
+      ).map((a) => a.id),
+    );
     const rows = [...grouped.assets, ...grouped.debts].slice(offset).map((a) => ({
       id: a.id,
       name: accountDisplayName(a),
@@ -88,6 +99,7 @@ export const listAccounts = readTool({
       ...(a.bankLastReportedOn ? { unlisted_on: a.bankLastReportedOn } : {}),
       last_sync_at: lastSyncOf(a),
       ...(needsSignIn(a, checks) ? { needs_reconnect: true } : {}),
+      ...(stale.has(a.id) ? { stale: true } : {}),
       ...(input.response_format === "detailed"
         ? {
             subtype: a.subtype,

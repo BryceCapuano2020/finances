@@ -44,7 +44,25 @@ const row = s.obj({
   last_date: s.opt(s.nullable(s.date())),
   category_id: s.opt(s.nullable(s.str())),
   account_id: s.opt(s.nullable(s.str())),
+  payments: s.opt(
+    s.arr(s.obj({ transaction_id: s.str(), date: s.date(), amount_cents: s.cents() })),
+  ),
 });
+
+const EXACT = { whole: false };
+
+const paymentsOf = (bill: ReturnType<typeof billView>, entryId: string) => {
+  const own = bill?.payments.filter((p) => p.entryId === entryId) ?? [];
+  return own.length
+    ? {
+        payments: own.map((p) => ({
+          transaction_id: p.id,
+          date: p.date,
+          amount_cents: 0 - p.shownCents,
+        })),
+      }
+    : {};
+};
 
 export const getRecurring = readTool({
   name: "get_recurring",
@@ -65,7 +83,8 @@ export const getRecurring = readTool({
     const all = entries
       .map((entry) => {
         const previous = previousAmountCents(entry, snapshot.transactions);
-        const bill = entry.amountCents < 0 ? billView(snapshot, month, ctx.today, entry.id) : null;
+        const bill =
+          entry.amountCents < 0 ? billView(snapshot, month, ctx.today, entry.id, EXACT) : null;
         const decision =
           entry.state === "suggested"
             ? undefined
@@ -87,6 +106,7 @@ export const getRecurring = readTool({
                 last_date: entryCharges(entry, snapshot.transactions)[0]?.date ?? null,
                 category_id: entry.categoryId,
                 account_id: entry.accountId,
+                ...paymentsOf(bill, entry.id),
               }
             : {}),
         };

@@ -9,6 +9,7 @@ export { objectRows } from "./object.ts";
 export { changedFields, fieldRows, isStale } from "./rows.ts";
 export { type RunSummary, runSummary, sessionPending } from "./run.ts";
 export { changeSummary, type NameOf, showValue } from "./summary.ts";
+export { runCounts } from "./sync-counts.ts";
 export * from "./types.ts";
 export { isUndoable } from "./undoable.ts";
 export { isTombstoneRow, visibleRows } from "./visible.ts";

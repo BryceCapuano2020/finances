@@ -47,7 +47,7 @@ export const getInvestments = readTool({
   name: "get_investments",
   title: "Investments",
   description:
-    "Holdings of open investment accounts, portfolio value, time-weighted return, S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. returns_trusted false: the screen shows only value and holdings, so report no return or contributions. Hidden accounts left out.",
+    "Holdings of open investment accounts, portfolio value, time-weighted return, S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. returns_trusted false: the screen shows only value and holdings, returns are null. net_contributions_untrusted true: the app hides net contributions, so never report that number. Hidden accounts left out.",
   input: s.obj({
     ...YEAR_RANGE,
     series: s.describe(s.opt(s.bool()), "Add each month's last value, and SPY's"),
@@ -64,6 +64,7 @@ export const getInvestments = readTool({
     benchmark_series: s.opt(s.arr(point)),
     series: s.opt(s.arr(point)),
     net_contributions_cents: s.cents(),
+    net_contributions_untrusted: s.opt(s.bool()),
     returns_trusted: s.bool(),
     holdings: s.arr(holding),
     next_cursor: s.nullable(s.str()),
@@ -121,6 +122,7 @@ export const getInvestments = readTool({
         : {}),
       ...(input.series ? { series: linePoints(perf.series) } : {}),
       net_contributions_cents: perf.contributions.netCents,
+      ...(trusted ? {} : { net_contributions_untrusted: true }),
       returns_trusted: trusted,
       holdings: page.rows,
       next_cursor: page.next_cursor,
