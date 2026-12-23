@@ -13,11 +13,12 @@ tail -n 5 "$(git rev-parse --git-common-dir)/deploy-log.txt"
 git tag -l 'deploy-*' -n1 --sort=-creatordate | head -n 5
 ```
 
-A log line holds the time, the commit and the database restore point. A tag line holds the app version. The log is on the Mac that deployed.
+A release writes a log line with its time, commit and database restore point. A failed one adds a second line with `failed` and no restore point. A tag line holds the app version. The log is on the Mac that deployed. The tag's time is after the migrations ran.
 
-Production commands below run from `apps/api` after this line.
+Production commands below run from `apps/api`.
 
 ```bash
+cd apps/api
 w() { npx -y -p "node@$(cat ../../.nvmrc)" -- npx wrangler "$@"; }
 ```
 
@@ -38,9 +39,9 @@ w d1 execute finances --remote --command "SELECT source, started_at, ok, error F
 | What you see | Do |
 |---|---|
 | A sign in error such as `ITEM_LOGIN_REQUIRED` | **Owner's yes needed.** Sign in on the bank row. Do not remove the bank and link it again. |
-| Status `paused` | An undone sync pauses the bank. **Owner's yes needed.** Resume brings the undone rows back. |
+| Status `paused` | An undone sync pauses the bank. Resume fetches the same rows again, so wait until the cause is fixed. **Owner's yes needed** to resume. |
 | Every bank fails since a release | Roll back the app, below. |
-| Every bank fails with no release | Check Plaid's status page and wait. The next cron retries. |
+| Every bank fails with no release | Check Plaid's status page and wait. The cron retries a bank once its last good sync is 12 hours old. |
 
 Do not change `PLAID_TOKEN_KEY`. Stored bank tokens cannot be read without it.
 
@@ -48,30 +49,40 @@ Do not change `PLAID_TOKEN_KEY`. Stored bank tokens cannot be read without it.
 
 1. **Owner's yes needed.** Compare one account with the bank's own site. Find the first day that differs.
 2. **Owner's yes needed.** Open Settings, Activity. It lists what syncs, rules, agents and people changed.
-3. If one change did it, **Owner's yes needed**, undo it there. Syncs are undone newest first and pause the bank.
+3. If one change did it, **Owner's yes needed**, undo it there. Syncs are undone newest first and pause the bank. Undo skips rows edited since. Fix those by hand.
 4. If a release did it, roll back the app. The data is fine when only the arithmetic changed.
-5. If rows are wrong and Activity cannot undo them, go to the app and database rollback.
+5. If a release damaged rows, go to the app and database rollback.
+6. If a sync, rule or agent damaged rows that Activity cannot undo, fix them by hand. A database restore is the last resort. Its point is just before that change in Activity, and it also drops every later edit.
 
-To investigate away from production, save a copy. **Owner's yes needed.** It holds real data, so it goes in `private/`. Other requests wait while it runs.
+To investigate away from production, save a copy. **Owner's yes needed.** It holds real data, so it goes in `private/`, which git ignores. Other requests wait while it runs.
 
 ```bash
-w d1 export finances --remote --output "../../private/incident-$(date -u +%Y%m%d-%H%M).sql"
+mkdir -p ../../private/investigate
+w d1 export finances --remote --output ../../private/investigate/copy.sql
 ```
 
-Load it with the drill below, in place of `backup.sql`. SQL totals are not the app's figures. Those come from `packages/core`.
+To open it, run the first drill block from the repo root with its first line changed to `export DRILL="$PWD/private/investigate"`. Then load the copy into the empty database. Skip the migrations and the seed. Delete the folder when done.
+
+```bash
+d1 execute DB --file "$DRILL/copy.sql"
+```
+
+SQL totals are not the app's figures. Those come from `packages/core`.
 
 ## Bad deploy, app alone
 
-Use this when the release only added to the database, or changed nothing in it. The deploy log says `worker only` for a failed deploy. For a release that succeeded, check its new migration files yourself. This is local.
+Use this when every release since the good one only added to the database, or changed nothing in it. A failed deploy's log line says `worker only` in that case. Otherwise check all their new migrations at once. This is local. `<good-tag>` is the last good release and `<bad-sha>` is the newest bad one.
 
 ```bash
-npx -y -p "node@$(cat ../../.nvmrc)" -- node ../../scripts/migration-effect.ts migrations/<file>.sql
+npx -y -p "node@$(cat ../../.nvmrc)" -- node ../../scripts/migration-effect.ts $(git diff --relative --name-only --diff-filter=A <good-tag> <bad-sha> -- migrations)
 ```
 
-`adds` means the app goes back alone. `changes` means use the next section. So does a target older than commit `6b05a358`, which answers 500 on Activity and undo.
+`adds` means the app goes back alone. `changes` means use the next section. So does a good release older than commit `6b05a358`, which answers 500 on Activity and undo.
+
+A failed deploy prints `npx wrangler rollback` with no version. Do not run that form. If the new app never went live, it takes the good app back one release too far.
 
 1. **Owner's yes needed.** `w deployments list`
-2. **Owner's yes needed.** `w rollback <version-id>` with the version from the last good tag.
+2. If the live version is already the last good tag's, stop. Otherwise, **Owner's yes needed**, `w rollback <version-id>` with that tag's version.
 3. **Owner's yes needed.** Open the app, Activity and one bank row.
 
 The database stays. Nothing written since is lost.
@@ -82,21 +93,24 @@ Before the next release, know that `deploy.sh` takes the newest `deploy-*` tag a
 
 This loses everything written after the restore point.
 
-1. **Owner's yes needed.** Roll back the app as above, so the bad code stops writing.
-2. **Owner's yes needed.** Export a copy as above. It keeps the rows you are about to lose.
-3. Take the restore point from the deploy log. Without one, **Owner's yes needed**, ask for the point just before the release.
+1. Stop the release coming back. Pause any scheduled deploy now.
+2. **Owner's yes needed.** Roll back the app as above, so the bad code stops writing.
+3. **Owner's yes needed.** Export a copy as above. It keeps the rows you are about to lose.
+4. Take the restore point from the deploy log. Use the line for the first bad release, not the newest line. Without a log, **Owner's yes needed**, ask for a time well before that release's tag time.
 
 ```bash
 w d1 time-travel info finances --timestamp=<UTC time, like 2026-01-02T03:04:05Z>
 ```
 
-4. **Owner's yes needed.** Restore. It overwrites the database in place and cancels running requests.
+5. **Owner's yes needed.** Restore. It overwrites the database in place and cancels running requests.
 
 ```bash
 w d1 time-travel restore finances --bookmark=<bookmark>
 ```
 
 Keep the bookmark the restore prints. Restoring to it undoes the restore. Time Travel reaches back 30 days on the paid plan and 7 on the free plan.
+
+Revert the bad change on `main` before the next deploy. The restore also forgets that its migration ran, so the next deploy would run it again.
 
 Then check these. **Owner's yes needed** for each.
 
