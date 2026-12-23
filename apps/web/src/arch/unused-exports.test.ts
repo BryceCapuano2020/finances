@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -36,11 +36,29 @@ const NAMES: Record<string, string[]> = {
 const sources = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter(
   (file) => /\.tsx?$/.test(file) && !/\.(test|d)\.tsx?$/.test(file) && !file.startsWith("arch/"),
 );
-const read = (file: string) => readFileSync(join(SRC, file), "utf8");
+// A commented-out import or export does not count.
+const read = (file: string) =>
+  readFileSync(join(SRC, file), "utf8")
+    .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
+const resolve = (from: string, path = "") => relative(SRC, join(SRC, dirname(from), path));
 
 const imports = (file: string): string[] =>
   [...read(file).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"'?]+)/g)].map((m) =>
-    relative(SRC, join(SRC, dirname(file), m[1] ?? "")),
+    resolve(file, m[1]),
+  );
+
+const isExported = (file: string, name: string) =>
+  new RegExp(
+    `^export (default )?(async )?(const|let|var|function\\*?|class) ${name}\\b|^export \\{[^}]*\\b${name}\\b`,
+    "m",
+  ).test(read(file));
+
+// Whether `other` takes `name` from `file` itself. The same name from another module is no use.
+const takes = (other: string, file: string, name: string) =>
+  [...read(other).matchAll(/(?:import|export)\b[^;{]*\{([^}]*)\}\s*from\s*["'](\.[^"']+)/g)].some(
+    (m) => resolve(other, m[2]) === file && new RegExp(`\\b${name}\\b`).test(m[1] ?? ""),
   );
 
 describe("web source has a user outside tests", () => {
@@ -55,12 +73,9 @@ describe("web source has a user outside tests", () => {
   it("no listed name is exported only for tests", () => {
     const unused = Object.entries(NAMES).flatMap(([file, names]) =>
       names
-        .filter((name) => {
-          if (!existsSync(join(SRC, file))) return false;
-          const exported = new RegExp(`export (const|function|class) ${name}\\b`);
-          const used = new RegExp(`import[^;]*\\b${name}\\b[^;]*from`);
-          return exported.test(read(file)) && !sources.some((other) => used.test(read(other)));
-        })
+        .filter(
+          (name) => isExported(file, name) && !sources.some((other) => takes(other, file, name)),
+        )
         .map((name) => `${file} ${name}`),
     );
     expect(unused).toEqual([]);
