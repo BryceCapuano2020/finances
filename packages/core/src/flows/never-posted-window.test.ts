@@ -116,6 +116,31 @@ it("tags as a fresh read does after the last bank rows are deleted", () => {
   expect(judged(after)).toEqual(["monarch:hold"]);
 });
 
+it.each([
+  ["has an older bank row", [row("plaid:was", 5, { accountId: "plaid:card", amountCents: -3 })]],
+  ["has no older bank row", []],
+])("judges an account left with no row in the loaded year, which %s", (_, earlier) => {
+  const card = (id: string, on: number, patch: Partial<Transaction> = {}) =>
+    row(id, on, { accountId: "plaid:card", ...patch });
+  const only = card("plaid:only", 40, { amountCents: -4 });
+  const full = snapshot(
+    [FIRST, LAST, ...earlier, card("monarch:hold", 10, { pending: true }), only],
+    {
+      accounts: [
+        { id: "plaid:chk", source: "plaid", name: "Checking" },
+        { id: "plaid:card", source: "plaid", name: "Card" },
+      ] as Snapshot["accounts"],
+    },
+  );
+  const loaded = windowed(full, FROM);
+  expect(loaded.transactions.filter((t) => t.accountId === "plaid:card")).toEqual([only]);
+  const fresh = windowed(withoutTransactions(full, new Set([only.id])), FROM);
+  const after = deleted(loaded, full, only.id);
+  expect(judged(after)).toEqual(judged(fresh));
+  expect(countedTransactions(after, true)).toEqual(countedTransactions(fresh, true));
+  expect(after.older).toEqual(fresh.older);
+});
+
 it("reads again only for a bank row, when older rows travel with the year", () => {
   const held = windowed(snapshot([FIRST, hold(1), LAST]), FROM);
   expect(deletionNeedsReread(held, LAST.id)).toBe(true);

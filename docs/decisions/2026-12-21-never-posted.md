@@ -12,5 +12,6 @@
 - If the owner includes, splits or links it by hand, it counts.
 - Replaces, for imported pending rows only: "A pending charge is dropped only for its own posted row" and "An imported row with no bank partner stays" in `../decisions.md`.
 - The server sends facts and no verdict. The loaded year travels with the few older rows the rule needs, and the browser judges, so an edit shows at once. Those older rows count in no figure and show in no list.
-- Known limit: after deleting an account's earliest bank row, or changing the date or amount of a row older than the loaded year, the tag can be out of date until a reload.
+- Default: at most 400 older rows travel, plus two bank rows per account. When an amount's run of linked rows is longer than that, the server judges that amount and sends the ids of its never posted rows, and the app reads the year again after each edit.
+- Known limit: after deleting an account's earliest bank row, changing the date or amount of a row older than the loaded year, or moving a row's date to before it, the tag can be out of date until a reload.
 - 2026-12-22, the owner approved the quiet "Never posted" tag as pictured.

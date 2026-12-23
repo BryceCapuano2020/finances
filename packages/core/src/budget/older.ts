@@ -1,7 +1,7 @@
 import { monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
-import { postingEvidence } from "../flows/never-posted.ts";
+import { postingEvidence, serverVerdict } from "../flows/evidence.ts";
 import { isSpending } from "./older-range.ts";
 import { countedSpending } from "./spend.ts";
 
@@ -36,7 +36,7 @@ const correctionsFor = (full: Snapshot, loaded: Snapshot): Record<string, number
 };
 
 /** `full` cut down to the rows dated `from` or later, with the older spending as totals. */
-export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
+export const windowed = (full: Snapshot, from: IsoDate, evidenceLimit?: number): Snapshot => {
   const transactions = full.transactions.filter((t) => t.date >= from);
   if (transactions.length === full.transactions.length) return full;
   const older = full.transactions.filter((t) => t.date < from).map((t) => t.date);
@@ -44,8 +44,12 @@ export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
   // A range that starts inside a month gets that month's total too, for rollover.
   const partial = from.endsWith("-01") ? [] : [monthOf(from)];
   const months = [...new Set([...older.map(monthOf), ...partial])].sort();
-  const evidence = postingEvidence(full, from);
-  const held = evidence.length ? { evidence } : {};
+  const { evidence, ...judged } = postingEvidence(full, from, evidenceLimit);
+  const serverJudged = serverVerdict(full, [...transactions, ...evidence], judged);
+  const held = {
+    ...(evidence.length ? { evidence } : {}),
+    ...(serverJudged ? { serverJudged } : {}),
+  };
   const corrections = correctionsFor(full, { ...full, transactions, ...held });
   return {
     ...full,
