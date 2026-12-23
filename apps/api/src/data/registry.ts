@@ -82,6 +82,7 @@ export const REGISTRY: TableEntry[] = [
   user("payback_links", "id charge_id payback_id confirmed dismissed"),
   user("plaid_account_links", "plaid_account_id item_id monarch_account_id confirmed_at"),
   user("plaid_account_listings", "account_id listed_on"),
+  user("plaid_held_accounts", "account_id item_id held_at"),
   user("plaid_item_accounts", "account_id item_id"),
   user(
     "plaid_items",
@@ -132,7 +133,7 @@ export const REGISTRY: TableEntry[] = [
   ...unexported("secret", "mcp_auth_requests mcp_idempotency mcp_previews oauth_tokens"),
   ...unexported(
     "operator",
-    "institution_logos plaid_locks plaid_webhook_seen prices sqlite_sequence write_guards",
+    "check_alerts check_snapshots institution_logos plaid_locks plaid_webhook_seen prices sqlite_sequence write_guards",
   ),
 ];
 
