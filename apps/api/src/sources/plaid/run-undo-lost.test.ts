@@ -38,7 +38,7 @@ const link = (w: World, kind: "transfer" | "payback", action = "link") =>
 
 const LOST: [string, number, (w: World) => Promise<unknown>][] = [
   ["a tag", 1, (w) => w.tag("plaid:l1")],
-  ["a transfer link", 2, (w) => link(w, "transfer")],
+  ["a transfer link", 1, (w) => link(w, "transfer")],
   ["a payback link", 1, (w) => link(w, "payback")],
 ];
 
@@ -59,6 +59,64 @@ describe("undoing a sync run", () => {
     await world.tag("plaid:l1");
     await world.tag("plaid:l2");
     expect(await world.undo(1)).toMatchObject({ status: 409, edits: 2 });
+  });
+
+  it("asks again when a link joins a tag already shown", async () => {
+    const world = await start();
+    await world.tag("plaid:l1");
+    await link(world, "payback");
+    expect(await world.undo(1)).toMatchObject({ status: 409, edits: 2 });
+  });
+
+  it("keeps quiet about a link made before the run, which comes back", async () => {
+    const world = await start();
+    const id = "plaid:p1";
+    await world.sync({ added: [{ ...tx("p1", -9), pending: true }] });
+    await world.ledger.run(linkTransactions, {
+      kind: "payback",
+      action: "link",
+      charge_id: "monarch:old",
+      payback_id: id,
+      charge_kind: "expense",
+    } as never);
+    await world.sync({
+      added: [{ ...tx("q1", -9), pending_transaction_id: "p1" }],
+      removed: [{ transaction_id: "p1" }],
+    });
+    const run = await world.db
+      .prepare("SELECT id FROM plaid_sync_runs ORDER BY started_at DESC, rowid DESC")
+      .first<{ id: string }>();
+    const res = await world.send(`/runs/${run?.id}/undo`, {});
+    expect(res.status).toBe(200);
+  });
+
+  it("keeps quiet once the hand tag is removed from a row a rule tagged", async () => {
+    const world = await start();
+    const auto = await world.ledger.createTag("Auto");
+    await world.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Corner" } },
+      actions: { addTags: [auto.id] },
+    } as never);
+    await world.sync({ added: [tx("l3", 12)] });
+    const mine = await world.ledger.createTag("Mine");
+    const ids = ["plaid:l3"];
+    await world.ledger.run(updateTransactions, { ids, set: {}, addTags: [mine.id] });
+    await world.ledger.run(updateTransactions, { ids, set: {}, removeTags: [mine.id] });
+    const run = await world.db
+      .prepare("SELECT id FROM plaid_sync_runs ORDER BY started_at DESC, rowid DESC")
+      .first<{ id: string }>();
+    expect((await world.send(`/runs/${run?.id}/undo`, {})).status).toBe(200);
+  });
+
+  it("does not count a tag on a row rewritten since, which stays", async () => {
+    const world = await start();
+    await world.tag("plaid:l1");
+    await world.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Corner" } },
+      actions: { setMerchant: "Grocer" },
+    } as never);
+    await world.ledger.applyRuleToExisting(null, "2030-11-10");
+    expect(await world.undo()).not.toMatchObject({ status: 409 });
   });
 
   it("says how many edited rows wait to come back", async () => {

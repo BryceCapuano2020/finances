@@ -167,28 +167,41 @@ export const editedSince = async (
 export const guardEdits = (db: D1Database, ids: string, session: string, drop: number) =>
   guardCounted(db, ONCE_EACH, [ids, session], drop);
 
-const byHand = (tbl: string, key: string) => `EXISTS (
+const byHand = (tbl: string, key: string, wrote = "1") => `EXISTS (
   SELECT 1 FROM change_rows w JOIN change_batches b ON b.id = w.batch_id
-  WHERE w.tbl = '${tbl}' AND w.key_json = json_array(${key}) AND b.undone_by IS NULL
-    AND b.undoes IS NULL AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent'))`;
+  WHERE w.tbl = ${tbl} AND w.key_json = json_array(${key}) AND b.undone_by IS NULL
+    AND b.undoes IS NULL AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
+    AND ${wrote})`;
 
-const linkedByHand = (table: string, a: string, z: string) => `EXISTS (
-  SELECT 1 FROM ${table} l WHERE t.id IN (l.${a}, l.${z})
-    AND l.confirmed = 1 AND l.dismissed = 0 AND ${byHand(table, "l.id")})`;
+const PUT_TAG = `instr(w.after_json, '"' || g.tag_id || '"')
+  AND NOT instr(COALESCE(w.before_json, ''), '"' || g.tag_id || '"')`;
 
-const MADE_BY_RUN = `SELECT json_extract(r.key_json, '$[0]') FROM change_rows r
+/** Rows the run made and nobody else has rewritten since, so the undo takes them away. */
+const GOING = `SELECT json_extract(r.key_json, '$[0]') FROM change_rows r
   JOIN change_batches b ON b.id = r.batch_id
   WHERE b.session_id = ?1 AND b.undone_by IS NULL AND r.tbl = 'transactions'
-    AND r.before_json IS NULL`;
+    AND r.before_json IS NULL
+    AND NOT EXISTS (SELECT 1 FROM change_rows n JOIN change_batches a ON a.id = n.batch_id
+      WHERE n.tbl = r.tbl AND n.key_json = r.key_json AND a.seq > b.seq
+        AND a.session_id IS NOT ?1 AND a.undone_by IS NULL AND a.undoes IS NULL)`;
 
-/** Rows the run made whose hand tags or links would go with them. */
-const LOST_WITH_RUN = `SELECT 'drop' AS kind, t.merchant AS name, t.date FROM transactions t
-  WHERE t.id IN (${MADE_BY_RUN}) AND (
-    EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id
-      AND ${byHand("transaction_tags", "g.transaction_id")})
-    OR ${linkedByHand("transfer_pairs", "out_id", "in_id")}
-    OR ${linkedByHand("payback_links", "charge_id", "payback_id")})
-  ORDER BY t.date, t.merchant`;
+/** Hand tags and links that would go with those rows. A link the run only moved is put back. */
+const LOST_WITH_RUN = `WITH going(id) AS (${GOING}), links AS (
+    SELECT 'transfer_pairs' AS tbl, id, out_id AS a, in_id AS z FROM transfer_pairs
+      WHERE confirmed = 1 AND dismissed = 0
+    UNION ALL SELECT 'payback_links', id, charge_id, payback_id FROM payback_links
+      WHERE confirmed = 1 AND dismissed = 0
+  )
+  SELECT 'drop' AS kind, t.merchant AS name, t.date FROM transactions t
+    JOIN transaction_tags g ON g.transaction_id = t.id
+    WHERE t.id IN going AND ${byHand("'transaction_tags'", "t.id", PUT_TAG)}
+  UNION ALL SELECT 'drop', t.merchant, t.date FROM links l
+    JOIN transactions t ON t.id = CASE WHEN l.a IN going THEN l.a ELSE l.z END
+    WHERE t.id IN going AND ${byHand("l.tbl", "l.id")}
+      AND NOT EXISTS (SELECT 1 FROM change_rows r JOIN change_batches b ON b.id = r.batch_id
+        WHERE b.session_id = ?1 AND r.tbl = l.tbl AND r.key_json = json_array(l.id)
+          AND r.before_json IS NOT NULL)
+  ORDER BY 3, 2`;
 
 export const lostWithRun = async (db: D1Database, run: string, drop: number) =>
   judged(await rows<Found>(db, LOST_WITH_RUN, run), "sync", drop);
@@ -196,16 +209,16 @@ export const lostWithRun = async (db: D1Database, run: string, drop: number) =>
 export const guardLost = (db: D1Database, run: string, drop: number) =>
   guardCounted(db, LOST_WITH_RUN, [run], drop);
 
-/** Rows the run made whose hand edits are stored by id, so they return with the row. */
+/** Rows going whose hand edits are stored by id, so they return with the row. */
 export const waitingAfter = async (db: D1Database, run: string) =>
   (
     await rows(
       db,
-      `SELECT 1 FROM transactions t WHERE t.id IN (${MADE_BY_RUN}) AND (
-         EXISTS (SELECT 1 FROM transaction_overrides o WHERE o.transaction_id = t.id
-           AND ${byHand("transaction_overrides", "t.id")})
-         OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id
-           AND ${byHand("transaction_splits", "t.id")}))`,
+      `WITH going(id) AS (${GOING}) SELECT 1 FROM going WHERE
+         EXISTS (SELECT 1 FROM transaction_overrides o WHERE o.transaction_id = going.id
+           AND ${byHand("'transaction_overrides'", "going.id")})
+         OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = going.id
+           AND ${byHand("'transaction_splits'", "going.id")})`,
       run,
     )
   ).length;
