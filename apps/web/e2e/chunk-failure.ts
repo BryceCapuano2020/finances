@@ -9,9 +9,17 @@ const ROOMS = [
   { hash: "#/wealth", chunk: /\/assets\/Accounts-[^/]+\.js$/, figure: ".networth .num.value" },
 ] as const;
 
+const notFound = (route: Route) =>
+  route.fulfill({
+    status: 404,
+    contentType: "text/plain",
+    headers: { "cache-control": "no-store" },
+    body: "Not found",
+  });
+
 const FAILURES: Record<string, (route: Route) => Promise<void>> = {
   blocked: (route) => route.abort(),
-  "a 404": (route) => route.fulfill({ status: 404, body: "gone" }),
+  "a 404": notFound,
   "the HTML page": (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
 };
@@ -120,7 +128,7 @@ export const chunkFailureTests = () => {
       if (r.resourceType() === "document") loads += 1;
     });
     const documents = await open(page, "#/spending", RULES, 80, (route) =>
-      loads === 1 ? route.abort() : route.continue(),
+      loads === 1 ? notFound(route) : route.continue(),
     );
     await page.waitForLoadState("networkidle", { timeout: 10_000 });
     await openRules(page);
