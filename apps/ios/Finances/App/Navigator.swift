@@ -1,0 +1,54 @@
+import FinancesKit
+import Observation
+
+@MainActor
+@Observable
+final class Navigator {
+    var tab = AppTab.spending
+    var spendingPage = SpendingPage.overview
+    var paths: [AppTab: [Destination]] = [:]
+    private var launch: LaunchOptions?
+
+    init(launch: LaunchOptions) {
+        self.launch = launch
+        tab = launch.tab ?? .spending
+        spendingPage = launch.page.flatMap(SpendingPage.init) ?? .overview
+        if tab == .settings, let page = launch.page.flatMap(Self.settingsPage) { paths[.settings] = [page] }
+    }
+
+    func openLaunchRow(in store: AppStore) async {
+        guard let launch, launch.opensFirstRow else { return }
+        self.launch = nil
+        let first: FirstRowView? = await store.view("firstRow", PageParams(launch.page ?? tab.rawValue))
+        guard let destination = first.flatMap(Destination.init) else { return }
+        paths[tab, default: []].append(destination)
+    }
+
+    func openSignIn() {
+        paths[.settings] = [.signIn]
+        tab = .settings
+    }
+
+    static func settingsPage(_ page: String) -> Destination? {
+        switch page {
+        case "categories": .categories
+        case "rules": .rules
+        case "connections": .connections
+        case "sign-in": .signIn
+        default: nil
+        }
+    }
+}
+
+extension Destination {
+    init?(_ row: FirstRowView) {
+        guard let id = row.id else { return nil }
+        switch row.kind {
+        case "transaction": self = .transaction(id)
+        case "category": self = .category(id)
+        case "account": self = .account(id)
+        case "rule": self = .rule(id)
+        default: return nil
+        }
+    }
+}

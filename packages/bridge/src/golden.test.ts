@@ -1,10 +1,13 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { call } from "./call.ts";
-import { inputs, PINNED_NOW } from "./golden-cases.ts";
+import { inputs, PINNED_NOW, viewInputs } from "./golden-cases.ts";
 import type { Input } from "./input.ts";
 import { methods } from "./methods.ts";
 import { screenCases } from "./screen-cases.ts";
+import * as session from "./session.ts";
+import { views } from "./views/index.ts";
 
 const update = process.env.UPDATE_GOLDEN === "1";
 const dir = new URL("../golden/", import.meta.url);
@@ -27,6 +30,14 @@ afterAll(() => vi.useRealTimers());
 describe("goldens", () => {
   test("cover every method and nothing else", () => {
     expect(Object.keys(inputs).sort()).toEqual(Object.keys(methods).sort());
+    expect(Object.keys(viewInputs()).sort()).toEqual(Object.keys(views).sort());
+  });
+
+  test.each(Object.entries(viewInputs()))("view %s round-trips without error", (name, params) => {
+    session.open(JSON.stringify(demoSnapshot()), DEMO_TODAY);
+    const output = JSON.parse(session.view(name, JSON.stringify(params)));
+    expect(output).not.toHaveProperty("error");
+    if (update) save(`view/${name}`, { params, output });
   });
 
   test.each(Object.entries(inputs))("%s round-trips without error", (method, build) => {

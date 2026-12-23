@@ -1,8 +1,9 @@
 import Foundation
 
 public protocol SnapshotLoading: Sendable {
-    func cached() async -> Snapshot?
-    func refresh(today: String) async throws -> Snapshot
+    func cached() async -> String?
+    func fetch(today: String) async throws -> String
+    func save(_ text: String) async
     func clear() async
 }
 
@@ -21,16 +22,17 @@ public actor SnapshotStore: SnapshotLoading {
         self.protection = protection
     }
 
-    public func cached() -> Snapshot? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
-        return try? JSONDecoder().decode(Snapshot.self, from: data)
+    public func cached() -> String? {
+        try? String(contentsOf: file, encoding: .utf8)
     }
 
-    public func refresh(today: String) async throws -> Snapshot {
-        let snapshot = try await source.snapshot(from: historyStart(today: today), to: today)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(snapshot).write(to: file, options: [.atomic, protection])
-        return snapshot
+    public func fetch(today: String) async throws -> String {
+        try await source.snapshot(from: historyStart(today: today), to: today)
+    }
+
+    public func save(_ text: String) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: file, options: [.atomic, protection])
     }
 
     public func clear() {

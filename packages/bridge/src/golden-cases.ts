@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, periodOf } from "@finances/core";
 
 export const PINNED_NOW = "2026-12-11T03:00:00Z";
 
@@ -6,6 +6,25 @@ export const inputs: Record<string, () => object> = {
   version: () => ({}),
   today: () => ({ timeZone: "America/Los_Angeles" }),
   demo: () => ({}),
-  rooms: () => ({ snapshot: demoSnapshot(), today: DEMO_TODAY }),
-  format: () => ({ cents: -123_456, style: "signed" }),
+};
+
+export const viewInputs = (): Record<string, object> => {
+  const snapshot = demoSnapshot();
+  const period = periodOf("month", DEMO_TODAY);
+  return {
+    account: { id: snapshot.accounts[0]?.id },
+    accounts: {},
+    budget: { period },
+    categories: {},
+    category: { id: snapshot.categories[0]?.id },
+    firstRow: { page: "review" },
+    overview: { period },
+    periodLimits: {},
+    review: {},
+    rule: { id: snapshot.rules[0]?.id },
+    rules: {},
+    transaction: { id: snapshot.transactions[0]?.id },
+    transactions: { period },
+    wealth: {},
+  };
 };

@@ -1,5 +1,5 @@
+import { answer } from "./answer.ts";
 import { CORE_PREFIX, runCore } from "./core-dispatch.ts";
-import { encode } from "./encode.ts";
 import { parseInput } from "./input.ts";
 import { methods } from "./methods.ts";
 
@@ -10,10 +10,4 @@ const run = (method: string, input: string): unknown => {
   return alias(parseInput(input));
 };
 
-export const call = (method: string, input: string): string => {
-  try {
-    return encode(run(method, input));
-  } catch (error) {
-    return encode({ error: error instanceof Error ? error.message : String(error) });
-  }
-};
+export const call = (method: string, input: string): string => answer(() => run(method, input));

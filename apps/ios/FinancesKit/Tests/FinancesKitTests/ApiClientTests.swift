@@ -26,19 +26,16 @@ final class FakeTransport: HTTPTransport {
 }
 
 struct ApiClientTests {
-    func demoBody() async throws -> Data {
-        try JSONEncoder().encode(try await Stub.logic().demo().snapshot)
-    }
-
     @Test func sendsTheServiceTokenAndRange() async throws {
-        let transport = FakeTransport(body: try await demoBody())
+        let transport = FakeTransport(body: Data(snapshotText().utf8))
         let client = ApiClient(credentials: MemoryCredentialStore(sampleCredentials), transport: transport)
-        let snapshot = try await client.snapshot(from: "2029-01-01", to: "2030-01-15")
+        let text = try await client.snapshot(from: "2029-01-01", to: "2030-01-15")
         let request = try #require(transport.requests.withLock { $0.first })
         #expect(request.url?.absoluteString == "https://finances.example.test/api/snapshot?from=2029-01-01&to=2030-01-15")
         #expect(request.value(forHTTPHeaderField: "CF-Access-Client-Id") == "sample-id.access")
         #expect(request.value(forHTTPHeaderField: "CF-Access-Client-Secret") == "sample-secret")
-        #expect(snapshot.asOf == "2030-01-15")
+        #expect(text == snapshotText())
+        #expect(request.value(forHTTPHeaderField: "Origin") == nil)
     }
 
     @Test(arguments: [401, 403])

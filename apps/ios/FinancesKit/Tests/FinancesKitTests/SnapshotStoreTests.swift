@@ -4,14 +4,11 @@ import Testing
 @testable import FinancesKit
 
 final class FakeSource: SnapshotSource {
-    let snapshot: Snapshot
     let ranges = Mutex<[String]>([])
 
-    init(_ snapshot: Snapshot) { self.snapshot = snapshot }
-
-    func snapshot(from: String, to: String) async throws -> Snapshot {
+    func snapshot(from: String, to: String) async throws -> String {
         ranges.withLock { $0.append("\(from)..\(to)") }
-        return snapshot
+        return snapshotText()
     }
 }
 
@@ -19,29 +16,29 @@ struct SnapshotStoreTests {
     let file = URL.temporaryDirectory.appending(path: "finances-\(UUID().uuidString)/snapshot.json")
 
     @Test func protectsTheCacheByDefault() async {
-        let store = SnapshotStore(source: FakeSource(.empty), file: file)
+        let store = SnapshotStore(source: FakeSource(), file: file)
         #expect(await store.protection == .completeFileProtection)
     }
 
     @Test func startsEmpty() async {
-        let store = SnapshotStore(source: FakeSource(.empty), file: file, protection: [])
+        let store = SnapshotStore(source: FakeSource(), file: file, protection: [])
         #expect(await store.cached() == nil)
     }
 
-    @Test func refreshFetchesTheHistoryWindowAndCachesIt() async throws {
-        let demo = try await Stub.logic().demo().snapshot
-        let source = FakeSource(demo)
+    @Test func fetchesTheHistoryWindow() async throws {
+        let source = FakeSource()
         let store = SnapshotStore(source: source, file: file, protection: [])
-        #expect(try await store.refresh(today: "2030-01-15") == demo)
+        #expect(try await store.fetch(today: "2030-01-15") == snapshotText())
         #expect(source.ranges.withLock { $0 } == ["2029-01-01..2030-01-15"])
-        let reopened = SnapshotStore(source: source, file: file, protection: [])
-        #expect(await reopened.cached() == demo)
+        #expect(await store.cached() == nil)
     }
 
-    @Test func clearRemovesTheCache() async throws {
-        let store = SnapshotStore(source: FakeSource(.empty), file: file, protection: [])
-        _ = try await store.refresh(today: "2030-01-15")
+    @Test func savesTheTextAsGivenAndClearsIt() async {
+        let store = SnapshotStore(source: FakeSource(), file: file, protection: [])
+        await store.save(snapshotText())
+        let reopened = SnapshotStore(source: FakeSource(), file: file, protection: [])
+        #expect(await reopened.cached() == snapshotText())
         await store.clear()
-        #expect(await store.cached() == nil)
+        #expect(await reopened.cached() == nil)
     }
 }
