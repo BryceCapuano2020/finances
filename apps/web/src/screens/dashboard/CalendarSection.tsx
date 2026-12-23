@@ -1,53 +1,42 @@
 import {
-  addDays,
-  type CalendarBill,
   type CalendarDayView,
-  calendarView,
   type IsoDate,
-  monthOf,
   type Period,
   periodContains,
   periodOf,
-  spendingRowsIn,
 } from "@finances/core";
+import {
+  calendarDayData,
+  calendarDays,
+  datesOf,
+  dayLabel,
+  MAX_BILL_ICONS,
+  transferDays,
+  WEEKDAYS,
+} from "@finances/views/overview/calendar";
+import { dayHolds } from "@finances/views/overview/day";
 import { ArrowLeftRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
-import { longDay, mondayRow } from "../../lib/dates.ts";
-import { formatDollars, formatNet, viewOptions } from "../../lib/format.ts";
-import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
-import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
-import { budgetMonth } from "../../lib/periodView.ts";
+import { mondayRow } from "../../lib/dates.ts";
+import { formatDollars, formatNet, shownFormat } from "../../lib/format.ts";
+import { coreSnapshot } from "../../lib/merchant.ts";
 import { readLocation, setParams, useParam } from "../../router.ts";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
-import { type DayData, DayList, dayHolds } from "./DayList.tsx";
+import { DayList } from "./DayList.tsx";
 import { Recent } from "./Recent.tsx";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const WEEK = 7;
 const HEADROOM = 120;
 const STACKED = "(max-width: 1099px)";
+const WEEK = 7;
 const GRID_CELLS = WEEK * 6;
 const STEPS: Record<string, number> = {
   ArrowLeft: -1,
   ArrowRight: 1,
   ArrowUp: -WEEK,
   ArrowDown: WEEK,
-};
-
-const dayLabel = (d: CalendarDayView): string => {
-  // The label opens with the cell's visible text: the day number, then the amount it shows.
-  const spent =
-    d.spentCents > 0
-      ? ` ${formatDollars(d.spentCents)} spent`
-      : d.spentCents < 0
-        ? ` ${formatNet(d.spentCents)} credited`
-        : "";
-  const due = d.isFuture && d.bills.length > 0 ? ` ${formatDollars(d.futureBillCents)} due` : "";
-  const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
-  return `${Number(d.date.slice(8))}${spent}${due}, ${longDay(d.date)}${bills}`;
 };
 
 const monthGrid = (days: CalendarDayView[]): (CalendarDayView | string)[] => {
@@ -60,14 +49,7 @@ const monthGrid = (days: CalendarDayView[]): (CalendarDayView | string)[] => {
   return cells;
 };
 
-const datesOf = (period: Period): IsoDate[] =>
-  period.kind === "day"
-    ? [period.start]
-    : Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
-
 let restoreFocus: IsoDate | null = null;
-
-const MAX_BILL_ICONS = 2;
 
 export const CalendarSection = ({ lower }: { lower: ReactNode }) => {
   const [period] = usePeriod();
@@ -84,25 +66,9 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
   const { snapshot, today } = useData();
   const [, setPeriod] = usePeriod();
   const core = coreSnapshot(snapshot);
-  const month = budgetMonth(period);
+  const money = shownFormat();
   const monthly = period.kind === "month";
-  const monthDays = calendarView(core, month, today, viewOptions()).days.filter((d) => d.inMonth);
-  const spill = (dates: IsoDate[]) =>
-    dates
-      .filter((date) => periodContains(period, date))
-      .map((date) =>
-        calendarView(core, monthOf(date), today, viewOptions()).days.find((d) => d.date === date),
-      )
-      .filter((d): d is CalendarDayView => d !== undefined);
-  const firstDate = monthDays[0]?.date ?? `${month}-01`;
-  const lastDate = monthDays.at(-1)?.date ?? `${month}-01`;
-  const before = Array.from({ length: mondayRow(firstDate) }, (_, i) =>
-    addDays(firstDate, i - mondayRow(firstDate)),
-  );
-  const after = Array.from({ length: WEEK - 1 - mondayRow(lastDate) }, (_, i) =>
-    addDays(lastDate, i + 1),
-  );
-  const days = [...spill(before), ...monthDays, ...spill(after)];
+  const { monthDays, days, firstDate, lastDate } = calendarDays(core, period, today, money);
   const dayParam = useParam("day");
   const selected = monthly ? (monthDays.find((d) => d.date === dayParam)?.date ?? null) : null;
   const setSelected = (date: IsoDate | null) => {
@@ -119,7 +85,6 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
-  const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind as string]));
 
   useEffect(() => {
     if (!restoreFocus) return;
@@ -167,30 +132,14 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
     if (monthly) setSelected(next);
   };
 
-  const monthRows = otherInRange(core, days[0]?.date ?? firstDate, days.at(-1)?.date ?? lastDate);
-  const hasTransfers = (date: IsoDate): boolean =>
-    splitOther(monthRows.get(date) ?? [], kinds).transfers.length > 0;
+  const hasTransfers = transferDays(
+    core,
+    days[0]?.date ?? firstDate,
+    days.at(-1)?.date ?? lastDate,
+  );
 
   const listed = monthly ? (selected ? [selected] : []) : datesOf(period);
-  const from = listed.reduce((a, b) => (a < b ? a : b), listed[0] ?? firstDate);
-  const to = listed.reduce((a, b) => (a > b ? a : b), listed[0] ?? firstDate);
-  const billDays = new Map<IsoDate, CalendarBill[]>();
-  for (const m of new Set(listed.map(monthOf)))
-    for (const d of calendarView(core, m, today, viewOptions()).days) {
-      const due = d.bills.filter((b) => !b.paid);
-      if (d.inMonth && due.length > 0) billDays.set(d.date, due);
-    }
-  const data: DayData = {
-    core,
-    categories,
-    kinds,
-    counted: new Map(
-      groupByDay(brandTransactions(spendingRowsIn(core, from, to))).map((g) => [g.date, g.items]),
-    ),
-    other: otherInRange(core, from, to),
-    bills: billDays,
-    daySpent: new Map(days.map((d) => [d.date, d.spentCents])),
-  };
+  const data = calendarDayData(core, days, listed, firstDate, today, money);
 
   return (
     <>
@@ -212,7 +161,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
                 className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""} ${monthly ? "" : "ranged"}`}
                 data-date={d.date}
                 aria-pressed={selectedIn(d.date)}
-                aria-label={dayLabel(d)}
+                aria-label={dayLabel(money, d)}
                 tabIndex={d.date === tabStop ? 0 : -1}
                 onClick={() => choose(d.date)}
                 onKeyDown={(e) => onKey(e, d.date)}

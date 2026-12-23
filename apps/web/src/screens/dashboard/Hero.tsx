@@ -1,24 +1,13 @@
-import {
-  breakdownView,
-  heroFigures,
-  landedCurve,
-  overviewStrip,
-  periodCompareAvailability,
-  projectedCurve,
-  projectedFlexibleCents,
-} from "@finances/core";
+import { breakdownView, periodCompareAvailability } from "@finances/core";
+import { heroAt, heroModel } from "@finances/views/overview/hero";
 import { memo, useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
-import { referenceName, versusName } from "../../lib/compare.ts";
-import { formatNet, formatSigned, viewOptions } from "../../lib/format.ts";
-import { heroGap, projectedVisible, spendingView } from "../../lib/hero.ts";
-import { firstDataIndex } from "../../lib/heroHover.ts";
+import { shownFormat, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
-import { budgetMonth, periodThrough } from "../../lib/periodView.ts";
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
 import { Customize } from "./Customize.tsx";
@@ -31,40 +20,16 @@ export const Hero = memo(() => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const [period] = usePeriod();
-  const month = budgetMonth(period);
-  const figures = heroFigures(snapshot, month, today);
-  const strip = overviewStrip(snapshot, period, today, viewOptions());
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const { chart: picked, to, setChart, setTo, error } = useSpendingChoice(available);
-  const cmp = spendingView(snapshot, period, today, to, historyFrom);
-  const name = referenceName(to, cmp.referenceLabel, period.kind);
-  const versus = versusName(name);
-  const hasReference = cmp.referenceComplete;
-  const upcoming = period.start > today;
-  const chart = hasReference ? picked : picked === "difference" ? "flexible" : picked;
-  const difference = chart === "difference";
-  const through = periodThrough(period, today);
-  const monthly = period.kind === "month";
-  const length = Math.max(cmp.reference.length, cmp.current.length, 2);
-  const todayIndex = cmp.current.length - 1;
+  const money = shownFormat();
+  const model = heroModel(snapshot, period, today, { to, picked, historyFrom, money });
+  const { strip, cmp, name, versus, upcoming, chart, difference } = model;
   const [hovered, setHovered] = useState<number | null>(null);
-  const hover = hovered !== null && hovered < length ? hovered : null;
-  const index = Math.min(hover ?? todayIndex, todayIndex);
-  const gapAt = heroGap(cmp.current[index] ?? 0, cmp.reference[index] ?? 0);
-  const curve =
-    hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
-      ? projectedCurve(cmp.current, cmp.reference)
-      : null;
-  const projectedCents =
-    curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
-  const projection = curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve;
-  const moneyIn = !difference && (cmp.current[index] ?? cmp.spentCents) < 0;
-  const shown = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
-  const leadLabel = difference ? `Against ${versus}` : "Flexible spending";
+  const { hover, label: leadLabel, value: shown, moneyIn } = heroAt(money, model, hovered);
   const breakdown = (
     <Breakdown view={breakdownView(snapshot, period.start, period.end, viewOptions())} />
   );
-  const planned = monthly && figures.flexPlanCents > 0;
   const flexible = difference ? null : strip.flexible;
   return (
     <section className="hero" aria-label="Spending pace">
@@ -97,8 +62,8 @@ export const Hero = memo(() => {
       <ErrorText message={error} />
       <PaceChart
         current={cmp.current}
-        reference={hasReference ? cmp.reference : []}
-        projection={projection}
+        reference={model.reference}
+        projection={model.projection}
         period={period}
         hover={hover}
         onHover={setHovered}
@@ -106,11 +71,8 @@ export const Hero = memo(() => {
         versus={versus}
         label={`Spent and ${name}`}
         chart={chart}
-        first={firstDataIndex(
-          period,
-          period.kind === "year" ? (snapshot.older?.firstDate ?? historyFrom) : historyFrom,
-        )}
-        planCents={planned ? figures.flexPlanCents : null}
+        first={model.first}
+        planCents={model.planCents}
       />
       {period.kind === "year" ? (
         <div className="spend-lower solo">{breakdown}</div>

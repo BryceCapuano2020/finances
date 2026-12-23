@@ -1,10 +1,11 @@
 import { monthOf, periodOf, yearView } from "@finances/core";
+import { yearFigures } from "@finances/views/overview/year";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo } from "react";
 import { MonthBars } from "../../charts/MonthBars.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod, usePeriodLimits } from "../../hooks/usePeriod.ts";
-import { formatNet, viewOptions } from "../../lib/format.ts";
+import { shownFormat, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { changeRows, yearBars } from "../../lib/yearSection.ts";
 
@@ -32,10 +33,9 @@ export const YearSection = () => {
     <section className="year-section" aria-label="Year">
       <h2>{year}</h2>
       <div className="year-figs">
-        {period.kind === "year" ? null : (
-          <Figure label="Flexible spent" value={formatNet(view.totalCents)} />
-        )}
-        <Figure label="Avg month" value={formatNet(view.avgCents)} />
+        {yearFigures(shownFormat(), view, period.kind === "year").map((f) => (
+          <Figure key={f.label} {...f} />
+        ))}
       </div>
       <MonthBars
         bars={yearBars(view.months)}

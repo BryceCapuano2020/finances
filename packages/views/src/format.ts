@@ -14,3 +14,6 @@ export const moneyFormat = (cents: boolean) => {
 };
 
 export type MoneyFormat = ReturnType<typeof moneyFormat>;
+
+export const signedBy = (value: number, format: (v: number) => string): string =>
+  value > 0 ? `+${format(value)}` : format(value);
