@@ -60,7 +60,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   useListEdits(onListEdits);
   const shownLive = useMemo(() => {
     const shown = hiddenIds.size ? live.filter((t) => !hiddenIds.has(t.id)) : live;
-    return snapshot.categories && shown.map(inMergedCategory);
+    return shown.map((t) => inMergedCategory(t, snapshot.categories));
   }, [live, hiddenIds, snapshot.categories]);
 
   useEffect(() => {

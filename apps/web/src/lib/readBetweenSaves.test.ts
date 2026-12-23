@@ -24,6 +24,7 @@ const play = async (seed: number) => {
   let saves = 0;
   let asked = 0;
   let done = 0;
+  const holds: (() => void)[] = [];
   const step = async (kind: number) => {
     if (kind === 0) {
       tracker.start();
@@ -38,6 +39,7 @@ const play = async (seed: number) => {
       void readBetweenSaves(
         tracker,
         () => {
+          if (tracker.busy() || holds.length) wrong.push(`seed ${seed} read over another`);
           const then = [...server];
           return new Promise<number[]>((resolve) => answers.push(() => resolve(then)));
         },
@@ -47,14 +49,28 @@ const play = async (seed: number) => {
           for (const save of read) screen.add(save);
         },
       ).then(() => done++);
+    } else if (kind === 3) {
+      holds.push(tracker.hold());
+    } else if (kind === 4) {
+      holds.splice(random(holds.length || 1), 1)[0]?.();
+    } else if (kind === 5) {
+      tracker.start();
+      screen.add(saves);
+      server.add(saves++);
+      tracker.finish();
+      void readBetweenSaves(
+        tracker,
+        async () => [...server],
+        () => {},
+      );
     } else if (answers.length) {
       answers.splice(random(answers.length), 1)[0]?.();
     }
     await settle();
   };
-  for (let i = random(30); i >= 0; i--) await step(random(4));
-  for (let i = 0; (saving.length || answers.length) && i < 500; i++) {
-    await step(saving.length ? 1 : 3);
+  for (let i = random(30); i >= 0; i--) await step(random(7));
+  for (let i = 0; (saving.length || holds.length || answers.length) && i < 500; i++) {
+    await step(saving.length ? 1 : holds.length ? 4 : 6);
   }
   if (done !== asked) wrong.push(`seed ${seed} left ${asked - done} reads unfinished`);
   return wrong;

@@ -28,6 +28,7 @@ import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { delayedCommit } from "./lib/delayedCommit.ts";
+import { createEditLog } from "./lib/editLog.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
@@ -256,6 +257,7 @@ export const DataProvider = ({
   const current = useRef<Loaded | null>(null);
   const shownBackfill = useRef(true);
   const tracker = useRef(createWriteTracker()).current;
+  const log = useRef(createEditLog<Loaded>()).current;
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
   const savedFilterReads = useRef(createLatest()).current;
@@ -276,8 +278,11 @@ export const DataProvider = ({
     const fetched = await fetchSavedFilters();
     const now = current.current;
     if (!savedFilterReads.isLatest(token)) return;
-    if (fetched && now && now.savedFilters === base) commit({ ...now, savedFilters: fetched });
-  }, [commit, savedFilterReads]);
+    if (fetched && now && now.savedFilters === base) {
+      log.amend((d) => ({ ...d, savedFilters: fetched }));
+      commit({ ...now, savedFilters: fetched });
+    }
+  }, [commit, log, savedFilterReads]);
 
   const reload = useCallback(() => {
     savedFilterReads.next(); // a read started before this reload must not land on the new data
@@ -295,6 +300,7 @@ export const DataProvider = ({
           () => undefined,
         );
         pristine.current = data;
+        log.read(data);
         shownBackfill.current = backfillOf(data.snapshot);
         commit(data);
         if (!data.demo) void syncSavedFilters();
@@ -305,7 +311,7 @@ export const DataProvider = ({
         }
       },
     );
-  }, [commit, syncSavedFilters, savedFilterReads, loads]);
+  }, [commit, log, syncSavedFilters, savedFilterReads, loads]);
 
   useEffect(reload, [reload]);
 
@@ -349,6 +355,7 @@ export const DataProvider = ({
     try {
       await readBetweenSaves(tracker, fetchFresh, (fresh) => {
         shownBackfill.current = backfillOf(fresh.snapshot);
+        log.read(fresh);
         commit(fresh);
         void syncSavedFilters();
       });
@@ -357,41 +364,44 @@ export const DataProvider = ({
     } finally {
       setRefreshing(false);
     }
-  }, [demo, tracker, fetchFresh, commit, syncSavedFilters]);
+  }, [demo, tracker, fetchFresh, log, commit, syncSavedFilters]);
+
+  // Changes that are not saves of the person's own, so a refused save keeps them.
+  const amend = useCallback(
+    (change: (d: Loaded) => Loaded) => {
+      log.amend(change);
+      update(change);
+    },
+    [log, update],
+  );
 
   // After a failed save or a stale edit: read the server once no save is in flight. A save made
-  // during the read means reading again. If the read fails (for example offline), undo the failed
-  // changes instead. Never reload the page from here.
-  const resyncing = useRef(0);
-  const resync = useCallback(
-    async (rollbacks: Array<() => void>) => {
-      resyncing.current++;
-      try {
-        for (;;) {
-          const seen = tracker.started();
-          const fresh = await fetchFresh().catch((e) => {
-            // A save made during this read asked for none of its own, so read again.
-            if (tracker.started() === seen || resyncing.current > 1) throw e;
-            return null;
-          });
-          if (tracker.busy()) {
-            for (const undo of [...rollbacks].reverse()) undo();
-            tracker.oweRead();
-          } else if (tracker.started() !== seen) continue;
-          else if (fresh) {
-            shownBackfill.current = backfillOf(fresh.snapshot);
-            commit(fresh);
-          }
-          return;
+  // during the read means reading again. If the read fails (for example offline), the screen keeps
+  // what it holds. Never reload the page from here.
+  const resync = useCallback(async () => {
+    const release = tracker.hold();
+    try {
+      for (;;) {
+        const seen = tracker.started();
+        const fresh = await fetchFresh().catch((e) => {
+          // A save made during this read asked for none of its own, so read again.
+          if (tracker.started() === seen || tracker.reading() > 1) throw e;
+          return null;
+        });
+        if (tracker.busy()) tracker.oweRead();
+        else if (tracker.started() !== seen) continue;
+        else if (fresh) {
+          shownBackfill.current = backfillOf(fresh.snapshot);
+          log.read(fresh);
+          commit(fresh);
         }
-      } catch {
-        for (const undo of [...rollbacks].reverse()) undo();
-      } finally {
-        resyncing.current--;
+        return;
       }
-    },
-    [fetchFresh, tracker, commit],
-  );
+    } catch {
+    } finally {
+      release();
+    }
+  }, [fetchFresh, tracker, log, commit]);
 
   const edit = useCallback(
     async (
@@ -406,24 +416,27 @@ export const DataProvider = ({
       const reread =
         wanted || (!!before && !!after && editCrossesOlder(before.snapshot, after.snapshot));
       if (demo) return;
+      const refused = log.add(change);
       tracker.start();
       let failure: { error: unknown } | null = null;
       try {
         await send();
       } catch (error) {
         failure = { error };
+        refused();
+        const said = log.replay();
+        const now = current.current;
+        if (said && now) commit({ ...said, nowMs: now.nowMs });
       }
-      const undo = () => {
-        if (before && current.current === after) commit(before);
-      };
-      // A stale snapshot is read again the same way a failed save is, with nothing to undo. A read
-      // already under way reads again for this save, so it needs no second one.
-      const owed = reread && !resyncing.current;
-      const due = tracker.finish(failure ? undo : owed ? () => {} : undefined);
-      if (due) await resync(due);
+      // A read already under way reads again for this save, so it needs no second one.
+      const owed = failure || (reread && !tracker.reading());
+      const due = tracker.finish(owed ? () => {} : undefined);
+      // A refused save says so at once. The read after it can take as long as it likes.
+      const read = due ? resync() : undefined;
       if (failure) throw failure.error;
+      await read;
     },
-    [demo, update, commit, tracker, resync],
+    [demo, update, commit, tracker, log, resync],
   );
 
   const editSnapshot = useCallback(
@@ -498,14 +511,14 @@ export const DataProvider = ({
         if (failure) throw failure.error;
         if (!netWorthRequests.isLatest(token)) return;
         shownBackfill.current = on;
-        update((d) => ({ ...d, netWorth }));
+        amend((d) => ({ ...d, netWorth }));
       } catch (e) {
         if (!netWorthRequests.isLatest(token)) return;
         if (!(await refused)) await write(shownBackfill.current).catch(() => undefined);
         throw e;
       }
     },
-    [demo, editSnapshot, update, netWorthRequests],
+    [demo, editSnapshot, amend, netWorthRequests],
   );
 
   const dismissInsight = useCallback(
@@ -515,9 +528,9 @@ export const DataProvider = ({
           if (!(e instanceof ApiError && e.status === 404)) throw e;
         });
       }
-      update((d) => ({ ...d, insights: d.insights.filter((i) => i.key !== key) }));
+      amend((d) => ({ ...d, insights: d.insights.filter((i) => i.key !== key) }));
     },
-    [demo, update],
+    [demo, amend],
   );
 
   const rawSnapshot = state.status === "ready" ? state.data.snapshot : null;
