@@ -32,8 +32,21 @@ export const snapshotTools = (tools: readonly ToolDef[]): ToolSnapshot[] =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const without = (schema: unknown, keys: string[]) =>
+  Object.fromEntries(Object.entries(schema as object).filter(([k]) => !keys.includes(k)));
+
+const keepsInput = (was: unknown, now: unknown): boolean => {
+  if (same(was, now)) return true;
+  const [a, b] = [was, now] as Schema[];
+  if (!a?.properties || !b?.properties) return false;
+  return (
+    same(without(a, ["properties"]), without(b, ["properties"])) &&
+    Object.entries(a.properties).every(([k, v]) => keepsInput(v, b.properties?.[k]))
+  );
+};
+
 const keeps = (was: Schema, now: Schema) =>
-  Object.entries(was.properties ?? {}).every(([k, s]) => same(now.properties?.[k], s));
+  Object.entries(was.properties ?? {}).every(([k, s]) => keepsInput(s, now.properties?.[k]));
 
 const NESTED = ["properties", "required", "items"];
 
@@ -44,11 +57,9 @@ const grows = (was: unknown, now: unknown): boolean => {
   if (same(was, now)) return true;
   const [a, b] = [was, now] as Record<string, unknown>[];
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  const rest = (x: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(x).filter(([k]) => !NESTED.includes(k)));
   const [oldFields, newFields] = [a.properties, b.properties] as Record<string, unknown>[];
   return (
-    same(rest(a), rest(b)) &&
+    same(without(a, NESTED), without(b, NESTED)) &&
     requiredKept(a, b) &&
     Object.entries(oldFields ?? {}).every(([k, v]) => grows(v, newFields?.[k])) &&
     grows(a.items, b.items)
