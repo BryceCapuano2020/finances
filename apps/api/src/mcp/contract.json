@@ -6542,6 +6542,14 @@
             "type": "string",
             "format": "date"
           },
+          "category": {
+            "type": "string",
+            "description": "Add this category's page for the month"
+          },
+          "merchant": {
+            "type": "string",
+            "description": "Add this merchant's page, as of today"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -6670,6 +6678,181 @@
                       "type": "integer"
                     }
                   }
+                }
+              }
+            }
+          },
+          "category_page": {
+            "type": "object",
+            "required": [
+              "spent_cents",
+              "planned_cents",
+              "avg_month_cents",
+              "avg_to_date_cents",
+              "against",
+              "gap_cents",
+              "months",
+              "top_merchants_month",
+              "top_merchants_year"
+            ],
+            "properties": {
+              "spent_cents": {
+                "type": "integer"
+              },
+              "planned_cents": {
+                "type": "integer"
+              },
+              "avg_month_cents": {
+                "type": "integer"
+              },
+              "avg_to_date_cents": {
+                "type": "integer"
+              },
+              "against": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": ["plan", "avg"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gap_cents": {
+                "type": "integer"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "spent_cents", "planned_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "planned_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "top_merchants_month": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["merchant", "name", "spent_cents"],
+                  "properties": {
+                    "merchant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "top_merchants_year": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["merchant", "name", "spent_cents"],
+                  "properties": {
+                    "merchant": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "merchant_page": {
+            "type": "object",
+            "required": [
+              "merchant",
+              "category_id",
+              "spent_cents",
+              "average_cents",
+              "weekday_average_cents",
+              "usual_to_date_cents",
+              "gap_cents",
+              "months",
+              "weekdays_from_monday_cents"
+            ],
+            "properties": {
+              "merchant": {
+                "type": "string"
+              },
+              "category_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "spent_cents": {
+                "type": "integer"
+              },
+              "average_cents": {
+                "type": "integer"
+              },
+              "weekday_average_cents": {
+                "type": "integer"
+              },
+              "usual_to_date_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gap_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "spent_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "weekdays_from_monday_cents": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
                 }
               }
             }
