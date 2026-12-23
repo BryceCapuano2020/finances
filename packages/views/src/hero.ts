@@ -1,0 +1,42 @@
+import {
+  type CompareTo,
+  changeChip,
+  comparePeriod,
+  type IsoDate,
+  includedFlexible,
+  type PaceComparison,
+  type Period,
+  type Snapshot,
+} from "@finances/core";
+import type { MoneyFormat } from "./format.ts";
+
+export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart"];
+
+export const CHARTS: { value: SpendingChart; label: string }[] = [
+  { value: "flexible", label: "Flexible only" },
+  { value: "difference", label: "Difference only" },
+];
+
+export const spendingView = (
+  snapshot: Snapshot,
+  period: Period,
+  today: IsoDate,
+  to: CompareTo,
+  historyFrom: IsoDate | undefined,
+): PaceComparison => comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
+
+export const heroChip = (
+  money: Pick<MoneyFormat, "formatDollars">,
+  deltaCents: number,
+  usualCents?: number,
+): { arrow: "down" | "up"; amount: string; tone: "pos" | "neutral" } | null => {
+  const chip = changeChip(deltaCents, usualCents);
+  return chip && { arrow: chip.arrow, amount: money.formatDollars(chip.cents), tone: chip.tone };
+};
+
+const MIN_TINT = 14;
+
+export const tintFor = (index: number, count: number): number =>
+  count <= 1 ? 100 : Math.round(100 - (index * (100 - MIN_TINT)) / (count - 1));
+
+export { projectionShown as projectedVisible } from "@finances/core";

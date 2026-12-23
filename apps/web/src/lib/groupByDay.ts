@@ -1,47 +1,5 @@
-import {
-  addMonths,
-  type Transaction as CoreTransaction,
-  type IsoDate,
-  type IsoMonth,
-  monthOf,
-  otherByDay,
-  type Snapshot,
-} from "@finances/core";
+import type { DayGroup as Group } from "@finances/views/group-by-day";
 import type { Transaction } from "./merchant.ts";
 
-export interface DayGroup {
-  date: IsoDate;
-  items: Transaction[];
-}
-
-export const groupByDay = (transactions: Transaction[]): DayGroup[] => {
-  const byDate = new Map<IsoDate, Transaction[]>();
-  for (const t of transactions) {
-    const day = byDate.get(t.date);
-    if (day) day.push(t);
-    else byDate.set(t.date, [t]);
-  }
-  return [...byDate.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, items]) => ({ date, items }));
-};
-
-const monthsBetween = (from: IsoDate, to: IsoDate): IsoMonth[] => {
-  const months: IsoMonth[] = [];
-  for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) months.push(m);
-  return months;
-};
-
-export const otherInRange = (
-  snapshot: Snapshot,
-  from: IsoDate,
-  to: IsoDate,
-): Map<IsoDate, CoreTransaction[]> => {
-  const days = new Map<IsoDate, CoreTransaction[]>();
-  for (const month of monthsBetween(from, to))
-    for (const [date, rows] of otherByDay(snapshot, month))
-      if (date >= from && date <= to) days.set(date, rows);
-  return days;
-};
-
-export { splitTransfers as splitOther } from "@finances/core";
+export { groupByDay, otherInRange, splitOther } from "@finances/views/group-by-day";
+export type DayGroup = Group<Transaction>;

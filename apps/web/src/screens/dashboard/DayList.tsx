@@ -1,43 +1,13 @@
-import {
-  type CalendarBill,
-  type Category,
-  daySpentCents,
-  type IsoDate,
-  monthOf,
-  netCents,
-  type Snapshot,
-} from "@finances/core";
+import { type IsoDate, monthOf } from "@finances/core";
+import { type DayData, dayParts } from "@finances/views/overview/day";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
-import { formatCents, formatDollars, formatNet, rowShown, signed } from "../../lib/format.ts";
-import { splitOther } from "../../lib/groupByDay.ts";
+import { formatCents, rowShown, shownFormat } from "../../lib/format.ts";
 import { brandTransactions, type Transaction } from "../../lib/merchant.ts";
 import { DayRow } from "./DayRow.tsx";
-
-export interface DayData {
-  core: Snapshot;
-  categories: Map<string, Category>;
-  kinds: Map<string, string>;
-  counted: Map<IsoDate, Transaction[]>;
-  other: Map<IsoDate, Snapshot["transactions"]>;
-  bills: Map<IsoDate, CalendarBill[]>;
-  daySpent: Map<IsoDate, number>;
-}
-
-/** What a day holds, or null when it holds nothing worth a panel. */
-export const dayHolds = (data: DayData, date: IsoDate): boolean => {
-  const split = splitOther(data.other.get(date) ?? [], data.kinds);
-  return (
-    (data.counted.get(date)?.length ?? 0) +
-      split.rest.length +
-      split.transfers.length +
-      (data.bills.get(date)?.length ?? 0) >
-    0
-  );
-};
 
 export const DayList = ({
   date,
@@ -51,12 +21,11 @@ export const DayList = ({
   back?: () => void;
 }) => {
   const [open, setOpen] = useState(false);
-  const rows = data.counted.get(date) ?? [];
-  const split = splitOther(data.other.get(date) ?? [], data.kinds);
-  const transfers = brandTransactions(split.transfers);
-  const rest = brandTransactions(split.rest);
-  const bills = data.bills.get(date) ?? [];
-  const empty = !dayHolds(data, date);
+  const day = dayParts(shownFormat(), data, date);
+  const { empty, bills } = day;
+  const rows = brandTransactions(day.rows);
+  const transfers = brandTransactions(day.transfers);
+  const rest = brandTransactions(day.rest);
   const category = (id: string | null) => (id ? data.categories.get(id) : undefined);
   const row = (t: Transaction, cents?: number) => (
     <DayRow key={t.id} tx={t} category={category(t.categoryId)} cents={cents} onOpen={onOpenTx} />
@@ -70,11 +39,7 @@ export const DayList = ({
             Recent
           </button>
         ) : null}
-        {empty ? null : (
-          <span className="num total">
-            {formatNet(data.daySpent.get(date) ?? rowShown(daySpentCents(data.core, date)))}
-          </span>
-        )}
+        {empty ? null : <span className="num total">{day.total}</span>}
       </div>
       {empty ? <p className="muted small">No transactions</p> : null}
       {rows.length > 0 ? <ul>{rows.map((t) => row(t, rowShown(t.amountCents)))}</ul> : null}
@@ -108,7 +73,7 @@ export const DayList = ({
             >
               <span className="grow">Transfers</span>
               <span className="num muted">{transfers.length}</span>
-              <span className="num muted">{signed(netCents(split.transfers), formatDollars)}</span>
+              <span className="num muted">{day.transfersTotal}</span>
               {open ? (
                 <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
               ) : (

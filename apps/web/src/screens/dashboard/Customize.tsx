@@ -1,14 +1,9 @@
 import type { CompareTo, PeriodKind } from "@finances/core";
+import { CHARTS, type SpendingChart } from "@finances/views/hero";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { compareOptions } from "../../lib/compare.ts";
 import { trapTab } from "../../lib/focusTrap.ts";
-import type { SpendingChart } from "../../lib/hero.ts";
-
-const CHARTS: { value: SpendingChart; label: string }[] = [
-  { value: "flexible", label: "Flexible only" },
-  { value: "difference", label: "Difference only" },
-];
 
 const Group = ({
   legend,
