@@ -9,6 +9,7 @@ import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { guardedUndo, type SeenRow, stopped, undoGuards } from "./guard.ts";
 import { linkGuards } from "./links.ts";
+import { withMergedLines, withoutMovedLines } from "./merged-lines.ts";
 import { orphanedRows } from "./orphans.ts";
 import {
   changeBatch,
@@ -91,11 +92,13 @@ const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
     r.tbl === RETIRED_TABLE ||
     orphans.has(r) ||
     isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
-  const fresh: SeenRow[] = withoutStranded(
-    rows.filter((r) => !stale(r)),
+  const checked = withoutMovedLines(rows);
+  const kept: SeenRow[] = withoutStranded(
+    checked.filter((r) => !stale(r)),
     rows,
   ).map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null }));
-  return { fresh, skipped: rows.filter(stale) };
+  const fresh = await withMergedLines(db, kept, overlay);
+  return { fresh, skipped: checked.filter(stale) };
 };
 
 export interface UndoOptions {
