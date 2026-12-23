@@ -43,7 +43,7 @@ cd apps/api
 npx wrangler rollback <version>
 ```
 
-The database goes back only when the output says `worker and database`:
+The database goes back only when the output says `worker and database` or `database`:
 
 ```bash
 npx wrangler d1 time-travel restore finances --bookmark=<bookmark>
