@@ -42,8 +42,10 @@ describe("an entry without a counts-from date", () => {
     holds(household, ({ cadence, anchor, floor, paid }) => {
       const bill = entry({ amountCents: -13_000, anchor, cadence });
       const earlier = floor < anchor ? floor : anchor;
-      for (const countsFrom of [null, anchor, earlier])
-        expect(read({ ...bill, countsFrom }, paid)).toEqual(read(bill, paid));
+      const plain = read(bill, paid);
+      // A set, because the earlier day is often the first date itself.
+      for (const countsFrom of new Set([null, anchor, earlier]))
+        expect(read({ ...bill, countsFrom }, paid)).toEqual(plain);
       expect(owedFrom(bill)).toBe(anchor);
     });
   });
