@@ -111,6 +111,16 @@ const undoLinkSession = async (
   }
 };
 
+export const runUndoRefusal = async (
+  db: D1Database,
+  ledger: OverridableLedger,
+  run: string,
+  drop = 0,
+) => {
+  const { blocked } = await lostWithRun(db, run, await goingWith(ledger, run), drop);
+  return blocked ? refusal({ blocked }) : null;
+};
+
 export const undoRun = async (
   db: D1Database,
   items: PlaidItems,

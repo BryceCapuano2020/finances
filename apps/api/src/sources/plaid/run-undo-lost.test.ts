@@ -1,7 +1,8 @@
 import { linkTransactions, updateTransactions } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
-import { linkWorld, PICKS } from "../../../test/plaid/link-world.ts";
+import { assistant } from "../../../test/mcp/bank.ts";
+import { linkWorld, NOW, PICKS } from "../../../test/plaid/link-world.ts";
 import { plaidTx } from "../../../test/plaid/rows.ts";
 
 const tx = (id: string, amount = 9) =>
@@ -22,7 +23,10 @@ const start = async () => {
     const made = await world.ledger.createTag(`Trip ${id}`);
     await world.ledger.run(updateTransactions, { ids: [id], set: {}, addTags: [made.id] });
   };
-  return { ...world, undo, tag };
+  const call = assistant(world.db, world.env, world.plaidDeps, NOW);
+  const preview = (drop_edits?: number) =>
+    call("undo_sync_run", { run_id: run?.id, dry_run: true, ...(drop_edits && { drop_edits }) });
+  return { ...world, undo, tag, preview };
 };
 
 type World = Awaited<ReturnType<typeof start>>;
@@ -52,6 +56,17 @@ describe("undoing a sync run", () => {
     expect(await world.undo(edits)).toMatchObject({ status: 200, dropped: edits });
     const [history] = (await world.ledger.changes(null, 1)).batches;
     expect(history?.summary).toBe(edits === 1 ? "Dropped 1 edit" : `Dropped ${edits} edits`);
+  });
+
+  it("refuses on a dry run as the undo does, until the count is passed", async () => {
+    const world = await start();
+    await world.tag("plaid:l1");
+    const kept = await dump(world.db);
+    const refused = { ok: false, error: { code: "conflict" } };
+    expect(await world.preview()).toMatchObject(refused);
+    expect(await world.preview(2)).toMatchObject(refused);
+    expect(await world.preview(1)).toMatchObject({ ok: true });
+    expect(await dump(world.db)).toEqual(kept);
   });
 
   it("asks again when the number has changed", async () => {
