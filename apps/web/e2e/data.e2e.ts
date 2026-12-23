@@ -62,7 +62,7 @@ for (const width of [1440, 390]) {
 }
 
 const FAILURES: [string, (r: Route) => Promise<void> | void, string][] = [
-  ["a 500", respond(500, { error: "internal error" }), "internal error"],
+  ["a 500", respond(500, { error: "internal error" }), "Could not export"],
   [
     "a redirect to sign-in",
     (r) => r.fulfill({ status: 302, headers: { location: "https://signin.example/login" } }),

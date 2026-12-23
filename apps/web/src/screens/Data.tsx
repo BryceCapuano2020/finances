@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { checkDownload, errorMessage } from "../api.ts";
+import { ApiError, checkDownload, errorMessage } from "../api.ts";
 import { Button } from "../components/Button.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
@@ -44,7 +44,8 @@ const ExportRow = ({ label, format, name, href }: (typeof FILES)[number]) => {
         save(href);
         await new Promise((done) => setTimeout(done, PRESS_AGAIN_AFTER_MS));
       } catch (e) {
-        toast.show(errorMessage(e));
+        const server = e instanceof ApiError && e.status >= 500;
+        toast.show(server ? "Could not export" : errorMessage(e));
       }
       setBusy(false);
     });
