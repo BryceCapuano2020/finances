@@ -30,4 +30,11 @@ describe("createWriteTracker", () => {
     t.start();
     expect(t.finish()).toBeNull();
   });
+  it("asks for an owed read once the save made after it settles", () => {
+    const t = createWriteTracker();
+    t.start();
+    t.oweRead();
+    expect(t.finish()).toHaveLength(1);
+    expect(t.started()).toBe(1);
+  });
 });

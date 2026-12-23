@@ -1,4 +1,5 @@
 import type { Snapshot, Transaction } from "../domain.ts";
+import { BANK_ID_PREFIX } from "../sync/types.ts";
 
 type Links = Pick<Snapshot, "transferPairs" | "paybackLinks">;
 type Rows = readonly { id: string }[];
@@ -18,6 +19,13 @@ export const withoutTransactions = <S extends Links & { transactions: Rows; evid
     ),
   };
 };
+
+/**
+ * A loaded year holds only the older bank rows the "Never posted" rule needs now. Deleting a bank
+ * row can call for one that was never sent, so the app reads the snapshot again.
+ */
+export const deletionNeedsReread = (snapshot: { evidence?: Rows }, id: string): boolean =>
+  id.startsWith(BANK_ID_PREFIX) && !!snapshot.evidence?.length;
 
 export const deletionEffects = (
   links: Links,

@@ -1,7 +1,7 @@
 export { type ActivitySort, activityOrder } from "./activity-order.ts";
 export * from "./cash-flow.ts";
 export { categoryActivity } from "./category-activity.ts";
-export { deletionEffects, withoutTransactions } from "./deletion.ts";
+export { deletionEffects, deletionNeedsReread, withoutTransactions } from "./deletion.ts";
 export { editWithEvidence } from "./evidence.ts";
 export { withoutHub, withoutSingleHub } from "./hub.ts";
 export { netTransactions } from "./net.ts";

@@ -74,7 +74,12 @@ export interface Data extends Loaded, Loading {
   setHidden(id: string, hide: boolean): void;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
-  editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
+  /** `stale` says the edit needs rows the loaded snapshot lacks, so it is read again once saved. */
+  editSnapshot(
+    change: (s: Snapshot) => Snapshot,
+    send: () => Promise<unknown>,
+    stale?: (before: Snapshot) => boolean,
+  ): Promise<void>;
   refresh(): Promise<void>;
   setBackfill(on: boolean): Promise<void>;
 }
@@ -340,16 +345,24 @@ export const DataProvider = ({
     }
   }, [demo, fetchFresh, commit, syncSavedFilters]);
 
-  // After a failed save: read the server once no save is in flight. If that read fails too
-  // (for example offline), undo the failed changes instead. Never reload the page from here.
+  // After a failed save or a stale edit: read the server once no save is in flight. A save made
+  // during the read means reading again. If the read fails (for example offline), undo the failed
+  // changes instead. Never reload the page from here.
   const resync = useCallback(
     async (rollbacks: Array<() => void>) => {
       try {
-        const fresh = await fetchFresh();
-        if (tracker.busy()) for (const undo of rollbacks) undo();
-        else if (fresh) {
-          shownBackfill.current = fresh.backfill;
-          commit(fresh);
+        for (;;) {
+          const seen = tracker.started();
+          const fresh = await fetchFresh();
+          if (tracker.busy()) {
+            for (const undo of rollbacks) undo();
+            tracker.oweRead();
+          } else if (tracker.started() !== seen) continue;
+          else if (fresh) {
+            shownBackfill.current = fresh.backfill;
+            commit(fresh);
+          }
+          return;
         }
       } catch {
         for (const undo of rollbacks) undo();
@@ -359,8 +372,13 @@ export const DataProvider = ({
   );
 
   const edit = useCallback(
-    async (change: (d: Loaded) => Loaded, send: () => Promise<unknown>) => {
+    async (
+      change: (d: Loaded) => Loaded,
+      send: () => Promise<unknown>,
+      stale?: (before: Snapshot) => boolean,
+    ) => {
       const before = current.current;
+      const reread = !!before && !!stale?.(before.snapshot);
       update(change);
       const after = current.current;
       if (demo) return;
@@ -374,7 +392,8 @@ export const DataProvider = ({
       const undo = () => {
         if (before && current.current === after) commit(before);
       };
-      const due = tracker.finish(failure ? undo : undefined);
+      // A stale snapshot is read again the same way a failed save is, with nothing to undo.
+      const due = tracker.finish(failure ? undo : reread ? () => {} : undefined);
       if (due) await resync(due);
       if (failure) throw failure.error;
     },
@@ -382,10 +401,15 @@ export const DataProvider = ({
   );
 
   const editSnapshot = useCallback(
-    (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>) =>
+    (
+      change: (s: Snapshot) => Snapshot,
+      send: () => Promise<unknown>,
+      stale?: (before: Snapshot) => boolean,
+    ) =>
       edit(
         (d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, change) }),
         () => inBackground(send),
+        stale,
       ),
     [edit],
   );
