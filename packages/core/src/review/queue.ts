@@ -4,6 +4,7 @@ import type { Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
+import { linkedPaybackIds } from "../flows/replaced.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { inReviewQueue } from "./membership.ts";
 import { type PaybackMatch, paybackMatch, personFor } from "./payback.ts";
@@ -90,20 +91,19 @@ const heldCredits = (snapshot: Snapshot): Transaction[] => {
   );
   const counted = countedTransactions(snapshot);
   const held = new Set([...months].flatMap((month) => bigRefunds(snapshot, month, counted)));
-  const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
+  const linked = new Set(linkedPaybackIds(snapshot));
   return snapshot.transactions.filter(
     (t) => held.has(t.id) && t.date >= since && !linked.has(t.id),
   );
 };
 
 const outOfScope = (snapshot: Snapshot): Set<string> => {
-  const linkedPaybacks = (snapshot.paybackLinks ?? []).map((l) => l.paybackId);
   const incomeIds = new Set(
     snapshot.categories.filter((c) => c.kind === "income").map((c) => c.id),
   );
   const skipped = new Set([
     ...findTransferPairs(snapshot).flatMap((p) => [p.outId, p.inId]),
-    ...linkedPaybacks,
+    ...linkedPaybackIds(snapshot),
   ]);
   for (const t of snapshot.transactions)
     if (t.categoryId && incomeIds.has(t.categoryId)) skipped.add(t.id);
