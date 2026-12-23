@@ -256,9 +256,6 @@ a.obj-actor:hover {
   border-radius: 4px;
   pointer-events: none;
 }
-.year-bar.current.selected .year-plot {
-  box-shadow: none;
-}
 .obj-delete {
   align-self: flex-start;
   margin-left: calc(var(--s3) * -1);

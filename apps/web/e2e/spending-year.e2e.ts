@@ -43,7 +43,7 @@ for (const width of [1440, 375]) {
         const next = boxes[i + 1];
         if (next) expect(next.left).toBeGreaterThan(b.right);
       }
-      const ring = await year(page).locator(".year-bar.selected .year-plot").boundingBox();
+      const ring = await year(page).locator(".year-bar.selected .year-fill").boundingBox();
       const bar = await year(page).locator(".year-bar.selected").boundingBox();
       if (!ring || !bar) throw new Error("selected missing");
       expect(ring.x + ring.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
