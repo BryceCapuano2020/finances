@@ -380,3 +380,60 @@ describe("splits", () => {
     ]);
   });
 });
+
+describe("amount range", () => {
+  test("reads typed dollars and filters by them", () => {
+    expect(view("amount", { text: "12.50" })).toEqual({ cents: 1250 });
+    expect(view("amount", { text: "abc" })).toEqual({ cents: null });
+    const out = view("transactions", { query: { minCents: 5000 } });
+    expect(out.groups).toEqual([]);
+    expect(out.filters.chips).toEqual([{ key: "minCents", label: "Min $50" }]);
+  });
+});
+
+describe("saved filters", () => {
+  const coffee = { id: "f1", name: "Coffee", query: { categoryIds: ["c2"] } };
+  const listed = (query: object = {}) => view("savedFilters", { query }).filters;
+
+  test("toggle on and off over the current query", () => {
+    session.put("savedFilters", JSON.stringify([coffee]));
+    expect(listed({ text: "a" })).toEqual([
+      { id: "f1", name: "Coffee", on: false, query: { text: "a", categoryIds: ["c2"] } },
+    ]);
+    expect(listed({ text: "a", categoryIds: ["c2"] })[0]).toMatchObject({
+      on: true,
+      query: { text: "a" },
+    });
+    open(household({ categories }));
+    expect(listed()).toHaveLength(1);
+    expect(view("savedFilters", { query: {}, name: "coffee" }).problem).toBe("Name taken");
+  });
+
+  test("save and delete send what web sends, and a delete can be undone", () => {
+    const query = { direction: "out" };
+    const made = edit("saveFilter", { name: "Out", query });
+    expect(sent(made)).toEqual([["POST", "api/saved-filters", { name: "Out", query }]]);
+    session.confirm(made.token, ['{"id":"f9"}']);
+    const gone = edit("deleteFilter", { id: "f9" });
+    expect(sent(gone)).toEqual([["DELETE", "api/saved-filters/f9", null]]);
+    expect(gone.label).toBe("Deleted Out");
+    expect(listed()).toEqual([]);
+    session.confirm(gone.token, []);
+    expect(sent(edit("undo", { token: gone.token }))).toEqual([
+      ["POST", "api/saved-filters", { name: "Out", query }],
+    ]);
+    expect(listed()).toHaveLength(1);
+  });
+});
+
+describe("review insights", () => {
+  test("shows them and dismisses the way web does", () => {
+    const insight = { key: "a b", title: "Dining up", figures: [], subjectIds: [] };
+    session.put("insights", JSON.stringify([insight]));
+    expect(view("review").insights.map((i: { label: string }) => i.label)).toEqual(["Dining up"]);
+    const made = edit("dismissInsight", { key: "a b" });
+    expect(made.label).toBe("Dismissed Dining up");
+    expect(sent(made)).toEqual([["POST", "api/insights/a%20b/dismiss", null]]);
+    expect(view("review").insights).toEqual([]);
+  });
+});

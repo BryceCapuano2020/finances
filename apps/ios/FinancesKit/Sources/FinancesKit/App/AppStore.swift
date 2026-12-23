@@ -169,6 +169,30 @@ public final class AppStore {
         return true
     }
 
+    public func loadLists() async {
+        guard hasData, !demo else { return }
+        let opened = session
+        for (name, path) in [("savedFilters", "api/saved-filters"), ("insights", "api/insights")] {
+            guard let data = try? await writer.send(ApiRequest(method: .get, path: path, body: nil)),
+                  opened == session,
+                  (try? await logic.put(name, String(decoding: data, as: UTF8.self))) != nil
+            else { continue }
+            revision += 1
+        }
+    }
+
+    public func saveFilter(_ name: String, _ query: TransactionsQuery) async throws {
+        try await edit("saveFilter", SaveFilterInput(name: name, query: query))
+    }
+
+    public func deleteFilter(_ id: String) async throws {
+        try await edit("deleteFilter", IdParams(id))
+    }
+
+    public func dismissInsight(_ key: String) async throws {
+        try await edit("dismissInsight", KeyInput(key: key), holds: true)
+    }
+
     public func dismissUndo() {
         undoable = nil
         flush()
@@ -379,6 +403,15 @@ private struct PaybackInput: Encodable, Sendable {
     let id: String
     let chargeId: String
     let paybackId: String
+}
+
+private struct SaveFilterInput: Encodable, Sendable {
+    let name: String
+    let query: TransactionsQuery
+}
+
+private struct KeyInput: Encodable, Sendable {
+    let key: String
 }
 
 private struct SplitInput: Encodable, Sendable {

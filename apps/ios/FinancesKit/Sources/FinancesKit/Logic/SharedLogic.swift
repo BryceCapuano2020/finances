@@ -114,6 +114,10 @@ public actor SharedLogic: FinanceLogic {
         _ = try run("addOlder", [json(params), page])
     }
 
+    public func put(_ name: String, _ list: String) throws {
+        _ = try run("put", [name, list])
+    }
+
     public func revert(_ token: Int) {
         _ = try? run("revert", [token])
     }

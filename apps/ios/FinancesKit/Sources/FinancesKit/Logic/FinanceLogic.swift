@@ -32,6 +32,7 @@ public protocol FinanceLogic: Sendable {
     func revert(_ token: Int) async
     func olderRequest(_ params: some Encodable & Sendable) async throws -> OlderPage
     func addOlder(_ params: some Encodable & Sendable, _ page: String) async throws
+    func put(_ name: String, _ list: String) async throws
     func savedText() async throws -> String
     func close() async
 }

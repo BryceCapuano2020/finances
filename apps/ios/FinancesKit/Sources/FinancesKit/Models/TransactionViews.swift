@@ -41,6 +41,8 @@ public struct TransactionsQuery: Codable, Sendable, Hashable {
     public var to: String?
     public var reviewed: Bool?
     public var direction: String?
+    public var minCents: Int?
+    public var maxCents: Int?
 
     public init() {}
 
@@ -52,6 +54,8 @@ public struct TransactionsQuery: Codable, Sendable, Hashable {
         case "direction": direction = nil
         case "reviewed": reviewed = nil
         case "dates": from = nil; to = nil
+        case "minCents": minCents = nil
+        case "maxCents": maxCents = nil
         default: break
         }
     }

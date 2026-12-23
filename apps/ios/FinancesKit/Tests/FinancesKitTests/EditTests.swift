@@ -236,3 +236,32 @@ struct DeleteTests {
         #expect(writer.lines == ["DELETE api/transactions", "PATCH api/transactions/t1"])
     }
 }
+
+final class ListWriter: ApiWriter {
+    let sent = Mutex<[String]>([])
+
+    func send(_ request: ApiRequest) async throws -> Data {
+        sent.withLock { $0.append("\(request.method.rawValue) \(request.path)") }
+        let list = request.path == "api/insights"
+            ? #"[{"key":"k","title":"Dining up","figures":[],"subjectIds":[]}]"#
+            : #"[{"id":"f1","name":"Out","query":{"direction":"out"}}]"#
+        return Data((request.method == .get ? list : "{}").utf8)
+    }
+}
+
+@MainActor
+struct ListTests {
+    @Test func loadsSavedFiltersAndHoldsADismissedInsight() async throws {
+        let writer = ListWriter()
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        await store.loadLists()
+        let saved: SavedFiltersView? = await store.view("savedFilters", SavedFiltersParams(query: TransactionsQuery()))
+        #expect(saved?.filters.map(\.name) == ["Out"])
+        try await store.dismissInsight("k")
+        #expect(writer.sent.withLock { $0 } == ["GET api/saved-filters", "GET api/insights"])
+        store.dismissUndo()
+        for _ in 0..<200 where writer.sent.withLock({ $0.count }) < 3 { await Task.yield() }
+        #expect(writer.sent.withLock { $0.last } == "POST api/insights/k/dismiss")
+    }
+}

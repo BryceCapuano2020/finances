@@ -159,7 +159,8 @@ export const review: View = (context, params: Params = {}) => {
   const cursor = cursorFor(params, items, done);
   const item = cursor === null ? undefined : items[cursor];
   const tx = cursor === null ? undefined : live[cursor];
-  const insights = Array.isArray(params.insights) ? (params.insights as Insight[]) : [];
+  const held = (params.insights ?? (snapshot as { insights?: Insight[] }).insights) as unknown;
+  const insights = Array.isArray(held) ? (held as Insight[]) : [];
   return {
     title: "Review",
     count: fresh.length > 0 ? { value: fresh.length, label: "to review" } : null,

@@ -14,6 +14,7 @@ export const viewInputs = (): Record<string, object> => {
   return {
     account: { id: snapshot.accounts[0]?.id },
     accounts: {},
+    amount: { text: "12.50" },
     budget: { period },
     categories: {},
     category: { id: snapshot.categories[0]?.id },
@@ -26,6 +27,8 @@ export const viewInputs = (): Record<string, object> => {
     tagChoices: {},
     rule: { id: snapshot.rules[0]?.id },
     rules: {},
+    savedFilters: { query: { direction: "out" } },
+    splitDraft: { id: snapshot.transactions[0]?.id },
     transaction: { id: snapshot.transactions[0]?.id },
     transactions: { limit: 60 },
     wealth: {},

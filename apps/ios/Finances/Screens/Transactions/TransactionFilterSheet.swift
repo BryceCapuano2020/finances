@@ -7,6 +7,12 @@ struct TransactionFilterSheet: View {
     @Binding var query: TransactionsQuery
     @Binding var group: String
     let filters: TransactionsView.Filters?
+    @State private var saved: SavedFiltersView?
+    @State private var naming = false
+    @State private var name = ""
+    @State private var minText = ""
+    @State private var maxText = ""
+    @State private var named: SavedFiltersView?
 
     var body: some View {
         NavigationStack {
@@ -19,6 +25,7 @@ struct TransactionFilterSheet: View {
                     .pickerStyle(.segmented)
                     Toggle("Needs review", isOn: needsReview)
                 }
+                savedSection
                 Section {
                     Picker("Account", selection: account) {
                         Text("All").tag("")
@@ -39,6 +46,10 @@ struct TransactionFilterSheet: View {
                     }
                 }
                 .tint(.secondary)
+                Section("Amount") {
+                    amount("Min amount", $minText, \.minCents)
+                    amount("Max amount", $maxText, \.maxCents)
+                }
                 Section("Dates") {
                     presets
                     bound("From", \.from)
@@ -46,16 +57,85 @@ struct TransactionFilterSheet: View {
                 }
             }
             .environment(\.timeZone, .gmt)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Filters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear") {
                         query = TransactionsQuery()
+                        minText = ""
+                        maxText = ""
                     }
                     .disabled(filters?.active != true)
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .overlay(alignment: .bottom) { UndoToast(lift: 12) }
+            .task { await store.loadLists() }
+            .loading($saved, from: "savedFilters", with: SavedFiltersParams(query: query))
+            .loading($named, from: "savedFilters", with: SavedFiltersParams(query: query, name: name))
+            .alert("Name this filter", isPresented: $naming) {
+                TextField("Filter name", text: $name)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let entered = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !entered.isEmpty, named?.problem == nil else { return }
+                    Task { try? await store.saveFilter(entered, query) }
+                }
+            } message: {
+                if let problem = named?.problem { Text(problem) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var savedSection: some View {
+        if saved?.filters.isEmpty == false || saved?.canSave == true {
+            Section("Saved") {
+                ForEach(saved?.filters ?? []) { filter in
+                    Button {
+                        query = filter.query
+                    } label: {
+                        HStack {
+                            Text(filter.name)
+                            Spacer()
+                            if filter.on { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        }
+                    }
+                    .tint(.primary)
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { Task { try? await store.deleteFilter(filter.id) } }
+                    }
+                    .contextMenu {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
+                            Task { try? await store.deleteFilter(filter.id) }
+                        }
+                    }
+                }
+                if saved?.canSave == true {
+                    Button("Save filter") {
+                        name = ""
+                        naming = true
+                    }
+                }
+            }
+        }
+    }
+
+    private func amount(
+        _ label: String, _ text: Binding<String>, _ path: WritableKeyPath<TransactionsQuery, Int?>
+    ) -> some View {
+        HStack {
+            Text(label)
+            TextField("Any", text: text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+        }
+        .onChange(of: text.wrappedValue) { _, typed in
+            Task {
+                let read: AmountView? = await store.view("amount", AmountParams(typed))
+                if typed == text.wrappedValue { query[keyPath: path] = read?.cents }
             }
         }
     }

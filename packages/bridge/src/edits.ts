@@ -1,8 +1,10 @@
+import type { TransactionQuery } from "@finances/core";
 import { addBillChange, recurringChange } from "./bills.ts";
 import type { Change } from "./change.ts";
 import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { linkChange } from "./link.ts";
+import { deleteFilterChange, dismissInsightChange, saveFilterChange } from "./lists.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { sampleChange } from "./sample.ts";
@@ -38,6 +40,11 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
   split: ({ world }, input) => splitChange(world, text(input, "id"), list(input, "lines")),
+  saveFilter: ({ localId }, input) =>
+    saveFilterChange(text(input, "name"), input.query as TransactionQuery, localId),
+  deleteFilter: ({ world, localId }, input) =>
+    deleteFilterChange(world, text(input, "id"), localId),
+  dismissInsight: ({ world }, input) => dismissInsightChange(world, text(input, "key")),
   addBill: ({ world }, input) => addBillChange(world, text(input, "id")),
   recurring: ({ world }, input) => recurringChange(world, text(input, "id"), flag(input, "on")),
   link: ({ world, localId }, input) =>

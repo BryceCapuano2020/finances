@@ -114,7 +114,7 @@ const queryOf = ({ query: asked }: Params): TransactionQuery => {
 };
 
 const filtersOf = (view: Prepared, asked: TransactionQuery) => {
-  const { snapshot, today } = view;
+  const { snapshot, today, money } = view;
   const tags = snapshot.tags ?? [];
   const accounts = accountFilterOptions(
     { accounts: view.accounts, transactions: snapshot.transactions },
@@ -155,6 +155,14 @@ const filtersOf = (view: Prepared, asked: TransactionQuery) => {
     query.tagIds && { key: "tagIds", label: `#${nameOf(query.tagIds, tags, "tags")}` },
     query.direction && { key: "direction", label: query.direction === "in" ? "In" : "Out" },
     query.reviewed === false && { key: "reviewed", label: "To review" },
+    query.minCents !== undefined && {
+      key: "minCents",
+      label: `Min ${money.formatCents(query.minCents)}`,
+    },
+    query.maxCents !== undefined && {
+      key: "maxCents",
+      label: `Max ${money.formatCents(query.maxCents)}`,
+    },
     dates && { key: "dates", label: preset?.name ?? dates },
   ].filter((c) => !!c);
   return {

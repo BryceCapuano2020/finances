@@ -38,6 +38,11 @@ struct ReviewScreen: View {
                 if !view.next.isEmpty {
                     ReviewNext(next: view.next) { go($0) }
                 }
+                if !view.insights.isEmpty {
+                    ReviewInsights(insights: view.insights) { key in
+                        Task { try? await store.dismissInsight(key) }
+                    }
+                }
             } else if store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
@@ -45,6 +50,7 @@ struct ReviewScreen: View {
             }
         }
         .navigationTitle("Review")
+        .task(id: store.hasData) { await store.loadLists() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Undo", systemImage: "arrow.uturn.backward") {
