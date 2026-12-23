@@ -20,7 +20,8 @@ export type UndoResult =
         | "sync_running"
         | "linking"
         | "added_by_hand";
-    };
+    }
+  | { kind: "edited"; message: string };
 
 const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<UndoResult> => {
   const [, itemId = "", held] = id.split(":");
@@ -36,6 +37,7 @@ const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<U
     );
     if (skipped === "unknown") return { kind: "unknown_run" };
     if (skipped === "added_by_hand" || skipped === "linking") return { kind: skipped };
+    if (skipped && "edited" in skipped) return { kind: "edited", message: skipped.edited };
     return skipped ? { kind: "done", skipped, batchId: null } : { kind: "linking" };
   } finally {
     await unlock(db);

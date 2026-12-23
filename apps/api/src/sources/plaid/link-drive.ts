@@ -5,7 +5,7 @@ import { PLAID_PREFIX } from "./bank-rows.ts";
 import { heldSessionPrefix, matchingSession } from "./held.ts";
 import { undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
-import { advanceLink, type ConfirmDeps, linkSession } from "./link-confirm.ts";
+import { advanceLink, type ConfirmDeps, linkSession, setError } from "./link-confirm.ts";
 import { tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
 
@@ -111,6 +111,10 @@ export const driveLink = (
     return advanceLink(deps, item, session, until, async (message) => {
       const stamp = deps.now.toISOString();
       if (first) await undoLink(deps.db, itemId, stamp, message);
-      else await undoHeld(deps.db, itemId, session, stamp, message);
+      else {
+        const undone = await undoHeld(deps.db, itemId, session, stamp, message);
+        if (typeof undone === "object" && "edited" in undone)
+          await setError(deps.db, itemId, undone.edited);
+      }
     });
   });

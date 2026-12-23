@@ -7,7 +7,7 @@ import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./clien
 import { type Ctx, handle } from "./handle.ts";
 import { matchingSession } from "./held.ts";
 import { heldActions } from "./held-actions.ts";
-import { undoHeld } from "./held-undo.ts";
+import { editedSinceMatch, undoHeld } from "./held-undo.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
@@ -75,8 +75,10 @@ const removeItem = (deps: PlaidDeps) =>
     const itemId = c.req.param("id") ?? "";
     const accessToken = await items.accessToken(itemId);
     if (!accessToken) return c.json({ error: "Unknown item" }, 404);
-    await removeAtPlaid(api, accessToken);
     const session = await matchingSession(c.env.DB, itemId);
+    const edited = session && (await editedSinceMatch(c.env.DB, session));
+    if (edited) return c.json({ error: edited }, 409);
+    await removeAtPlaid(api, accessToken);
     if (session) await undoHeld(c.env.DB, itemId, session, clock(deps).toISOString());
     const closedOn = todayIso(clock(deps), c.env.APP_TIME_ZONE);
     await ledgerFor(deps, c.env.DB).closeAccounts(await items.accountIds(itemId), closedOn);

@@ -136,6 +136,12 @@ export const plaidService = (
             message: `Nothing was restored: every row was edited since (${result.skipped.length} skipped)`,
             fix: "The run and cursor were left as they were",
           });
+        if (result.kind === "edited")
+          return fail({
+            code: "conflict",
+            message: result.message,
+            fix: "Undo those edits with undo_change, then undo",
+          });
         return result.kind === "done"
           ? ok({ skipped: result.skipped.length, change_id: result.batchId })
           : REFUSALS[result.kind]();

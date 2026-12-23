@@ -23,6 +23,8 @@ export type SessionUndoOutcome =
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
 
 export interface SessionUndoOptions extends UndoOptions {
+  /** Written after the checks and before anything is restored, in the same D1 batch. */
+  first?: D1PreparedStatement[];
   /** Written in the same D1 batch as the undo, so both land or neither does. */
   also?: D1PreparedStatement[];
   /** Logged with the last undo of the session, so redoing it restores them. Written like `also` when nothing is undone. */
@@ -65,6 +67,7 @@ export const undoSession = async (
   attempt = 1,
 ): Promise<SessionUndoOutcome> => {
   const {
+    first = [],
     also = [],
     logged,
     alsoWhenStale = false,
@@ -119,6 +122,7 @@ export const undoSession = async (
   const statements = [
     ...guards,
     ...links.before,
+    ...first,
     ...down.statements,
     ...plans.flatMap((plan, i) =>
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),

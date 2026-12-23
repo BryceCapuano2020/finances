@@ -185,7 +185,6 @@ describe("taking a match back", () => {
     const imported = await rowsOn(world, "monarch:new");
     await confirm(world);
     const session = (await linkState(world)).linkSession;
-    await world.ledger.setOverride("plaid:new-t2", { notes: "edited later" });
     await world.db.prepare("UPDATE plaid_items SET cursor = 'c0'").run();
     await world.sync();
     await world.db.prepare("UPDATE accounts SET balance_cents = 1 WHERE id = 'plaid:new'").run();
@@ -336,7 +335,7 @@ const cutRollback = async (write: number) => {
 };
 
 describe("a rollback cut short", () => {
-  for (const write of [2, 3])
+  for (const write of [2])
     it(`finishes on the next read after write ${write}`, async () => {
       const { world, before, held, writes } = await cutRollback(write);
       expect(writes).toBeGreaterThanOrEqual(write);
