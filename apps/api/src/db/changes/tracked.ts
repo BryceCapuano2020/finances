@@ -292,6 +292,22 @@ export const TRACKED: Tracked[] = [
       `CASE WHEN ${id} LIKE 'plaid:%' THEN 'Bank row removed' ELSE 'Imported row removed' END`,
   },
   {
+    table: "kept_pending_edits",
+    entity: "transaction",
+    prefix: "kept:",
+    keys: ["transaction_id"],
+    columns: [
+      "transaction_id",
+      "account_id",
+      "date",
+      "amount_cents",
+      "merchant",
+      "description",
+      "state_json",
+    ],
+    label: () => "'Removed pending charge'",
+  },
+  {
     table: "transfer_pairs",
     entity: "transfer_link",
     prefix: "transfer_pair:",

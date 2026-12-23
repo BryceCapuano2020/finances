@@ -122,6 +122,17 @@ const ROWS: Record<string, Row> = {
     values: { account_id: "a1", kept_id: "t1", date: "2030-01-20" },
   },
   removed_bank_rows: { key: { transaction_id: "plaid:t9" }, values: { account_id: "a1" } },
+  kept_pending_edits: {
+    key: { transaction_id: "plaid:t8" },
+    values: {
+      account_id: "a1",
+      date: "2030-01-20",
+      amount_cents: -100,
+      merchant: "Shop",
+      description: "SHOP",
+      state_json: "{}",
+    },
+  },
   plaid_account_links: {
     key: { plaid_account_id: "p1" },
     values: { item_id: "item1", monarch_account_id: "a1", confirmed_at: STAMP },

@@ -2,7 +2,8 @@ import { type ChangeRow, WHOLE_RECORD } from "./types.ts";
 
 const INTERNAL_TRANSACTION_FIELDS = new Set(["transaction_id", "category_override"]);
 
-export const isTombstoneRow = (r: ChangeRow) => r.entityId.startsWith("removed:");
+export const isTombstoneRow = (r: ChangeRow) =>
+  r.entityId.startsWith("removed:") || r.entityId.startsWith("kept:");
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

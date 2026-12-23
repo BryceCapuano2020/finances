@@ -78,6 +78,10 @@ export const REGISTRY: TableEntry[] = [
   ),
   user("mcp_usage", "bucket rows calls", "connection_id"),
   user("merged_imports", "transaction_id account_id kept_id date"),
+  user(
+    "kept_pending_edits",
+    "transaction_id account_id date amount_cents merchant description state_json",
+  ),
   user("net_worth_history", "source date assets_cents liabilities_cents"),
   user("payback_links", "id charge_id payback_id confirmed dismissed"),
   user("plaid_account_links", "plaid_account_id item_id monarch_account_id confirmed_at"),

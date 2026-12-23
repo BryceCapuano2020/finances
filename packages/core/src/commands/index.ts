@@ -86,6 +86,7 @@ export {
   setPreferences,
   setPreferencesArgs,
 } from "./settle-items.ts";
+export { settleKeptEdits, settleKeptEditsArgs } from "./settle-kept-edits.ts";
 export {
   type SplitTransaction,
   splitTransaction,

@@ -148,6 +148,7 @@ const DEPENDENTS = [
   { table: "account_balances", keys: "account_id AS k0, date AS k1" },
   { table: "investment_flows", keys: "plaid_id AS k0" },
   { table: "statement_imports", keys: "id AS k0" },
+  { table: "kept_pending_edits", keys: "transaction_id AS k0" },
 ] as const;
 
 const removedAccounts = (fresh: StoredRow[]) =>

@@ -195,6 +195,7 @@ describe("apply_bank_changes", () => {
     const input = changes({ removed: ["pend1"], pair_ids: ["tp1"], link_ids: ["pl1"] });
     const ops = store.run(applyBankChanges, input);
     expect(ops.map((op) => [op.kind, op.table])).toEqual([
+      ["upsert", "kept_pending_edits"],
       ["delete", "transfer_pairs"],
       ["delete", "payback_links"],
       ["delete", "transaction_overrides"],

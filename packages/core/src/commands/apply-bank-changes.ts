@@ -14,6 +14,7 @@ import {
   statesOf,
 } from "../sync/carry.ts";
 import { bankChanged, bankValues, insertValues, postedValues } from "../sync/fields.ts";
+import { keepEdits, keptRead, repointed } from "../sync/kept.ts";
 import { tombstoned, tombstoneReads, writeTombstone } from "../sync/tombstone.ts";
 import type { ApplyBankChanges } from "../sync/types.ts";
 import type { Command } from "./types.ts";
@@ -24,6 +25,7 @@ export const applyBankChangesArgs: Args = {
   removed: ids,
   pair_ids: ids,
   link_ids: ids,
+  kept_ids: { ...ids, optional: true },
 };
 
 const touchedIds = (input: ApplyBankChanges) => [
@@ -43,6 +45,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
     ...stateReads(touchedIds(input)),
     ...tombstoneReads(touchedIds(input)),
     ...linkReads(input.pair_ids, input.link_ids),
+    ...(input.kept_ids ?? []).map(keptRead),
   ],
 
   plan(rows, input, now) {
@@ -52,7 +55,9 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
       rows.slice(STATE_WIDTH * touched.length, (STATE_WIDTH + 1) * touched.length),
       touched,
     );
-    const links = linksOf(rows.slice((STATE_WIDTH + 1) * touched.length), input.pair_ids.length);
+    const linked = (STATE_WIDTH + 1) * touched.length;
+    const keptFrom = linked + input.pair_ids.length + input.link_ids.length;
+    const links = linksOf(rows.slice(linked, keptFrom), input.pair_ids.length);
     const steps = emptySteps();
     const renamed = new Map<string, string>();
     const dropped = new Set<string>();
@@ -106,10 +111,12 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
     for (const id of input.removed) {
       const state = states.get(id);
       if (renamed.has(id) || !state?.row) continue;
+      if (state.row.pending === 1) steps.attach.push(keepEdits(state, links, renamed));
       dropState(state, steps);
       dropped.add(id);
     }
     relink(links, renamed, dropped, steps);
+    steps.attach.push(...repointed(rows.slice(keptFrom), renamed));
     return { ok: true, plan: { ops: orderedOps(steps) } };
   },
 };
