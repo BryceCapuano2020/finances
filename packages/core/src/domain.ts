@@ -247,6 +247,7 @@ export interface OlderSpend {
   /** Loaded rows that older rows net: each row's counted amount, or null when it does not count. */
   corrections?: Record<string, Cents | null>;
   unmatched?: string[];
+  tied?: string[];
   totals: Array<{
     month: IsoMonth;
     accountId: string;

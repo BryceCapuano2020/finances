@@ -3,6 +3,7 @@ import {
   billMarks,
   type Transaction as CoreTransaction,
   changePlanLines,
+  editMovesOlderTotals,
   type IsoMonth,
   monthOf,
   type PaybackLink,
@@ -69,6 +70,7 @@ export const useEditors = () => {
         transactions: s.transactions.map((t) => (t.id === id ? withLines(t, change) : t)),
       }),
       () => putJson(`/api/transactions/${id}/split`, change),
+      (s) => editMovesOlderTotals(s, id),
     );
 
   const setRecurring = (entryId: string, on: boolean) =>

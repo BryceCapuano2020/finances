@@ -24,6 +24,7 @@ export const mergeWithUndo = (
   editSnapshot(
     (s) => mergeCategoryInto(s, from.id, into.id),
     () => Promise.resolve(),
+    false,
   );
   const pending = delayedCommit(() => {
     if (demo) return;
@@ -41,6 +42,7 @@ export const mergeWithUndo = (
       editSnapshot(
         (s) => unmergeCategory(s, before, from.id, into.id),
         () => Promise.resolve(),
+        false,
       );
     },
   });

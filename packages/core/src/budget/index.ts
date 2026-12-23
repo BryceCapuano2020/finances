@@ -16,6 +16,7 @@ export * from "./month-lines.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";
 export { mergeOlderCategory, windowed } from "./older.ts";
+export { editCrossesOlder, editMovesOlderTotals } from "./older-range.ts";
 export * from "./plan-change.ts";
 export * from "./plan-figures.ts";
 export * from "./round.ts";

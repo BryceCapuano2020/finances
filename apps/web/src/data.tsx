@@ -2,6 +2,8 @@ import {
   type Account,
   addDays,
   type Snapshot as CoreSnapshot,
+  editCrossesOlder,
+  editMovesOlderTotals,
   editNeedsReread,
   editWithEvidence,
   type Insight,
@@ -62,6 +64,8 @@ export interface Loaded {
   nowMs: number;
 }
 
+type Stale = false | ((before: Snapshot) => boolean);
+
 interface Loading {
   refreshing: boolean;
 }
@@ -81,11 +85,14 @@ export interface Data extends Loaded, Loading {
   setHidden(id: string, hide: boolean): void;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
-  /** `stale` says the edit needs rows the loaded snapshot lacks, so it is read again once saved. */
+  /**
+   * `stale` says the edit needs rows the loaded snapshot lacks, so it is read again once saved.
+   * `false` marks a change shown ahead of a write made elsewhere, which must not be read over.
+   */
   editSnapshot(
     change: (s: Snapshot) => Snapshot,
     send: () => Promise<unknown>,
-    stale?: (before: Snapshot) => boolean,
+    stale?: Stale,
   ): Promise<void>;
   refresh(): Promise<void>;
   setBackfill(on: boolean): Promise<void>;
@@ -358,12 +365,18 @@ export const DataProvider = ({
   // After a failed save or a stale edit: read the server once no save is in flight. A save made
   // during the read means reading again. If the read fails (for example offline), undo the failed
   // changes instead. Never reload the page from here.
+  const resyncing = useRef(0);
   const resync = useCallback(
     async (rollbacks: Array<() => void>) => {
+      resyncing.current++;
       try {
         for (;;) {
           const seen = tracker.started();
-          const fresh = await fetchFresh();
+          const fresh = await fetchFresh().catch((e) => {
+            // A save made during this read asked for none of its own, so read again.
+            if (tracker.started() === seen) throw e;
+            return null;
+          });
           if (tracker.busy()) {
             for (const undo of [...rollbacks].reverse()) undo();
             tracker.oweRead();
@@ -376,21 +389,26 @@ export const DataProvider = ({
         }
       } catch {
         for (const undo of [...rollbacks].reverse()) undo();
+      } finally {
+        resyncing.current--;
       }
     },
     [fetchFresh, tracker, commit],
   );
 
   const edit = useCallback(
-    async (
-      change: (d: Loaded) => Loaded,
-      send: () => Promise<unknown>,
-      stale?: (before: Snapshot) => boolean,
-    ) => {
+    async (change: (d: Loaded) => Loaded, send: () => Promise<unknown>, stale?: Stale) => {
       const before = current.current;
-      const reread = !!before && (editNeedsReread(before.snapshot) || !!stale?.(before.snapshot));
+      const wanted =
+        !!before && (editNeedsReread(before.snapshot) || (!!stale && stale(before.snapshot)));
       update(change);
       const after = current.current;
+      const reread =
+        wanted ||
+        (stale !== false &&
+          !!before &&
+          !!after &&
+          editCrossesOlder(before.snapshot, after.snapshot));
       if (demo) return;
       tracker.start();
       let failure: { error: unknown } | null = null;
@@ -402,8 +420,10 @@ export const DataProvider = ({
       const undo = () => {
         if (before && current.current === after) commit(before);
       };
-      // A stale snapshot is read again the same way a failed save is, with nothing to undo.
-      const due = tracker.finish(failure ? undo : reread ? () => {} : undefined);
+      // A stale snapshot is read again the same way a failed save is, with nothing to undo. A read
+      // already under way reads again for this save, so it needs no second one.
+      const owed = reread && !resyncing.current;
+      const due = tracker.finish(failure ? undo : owed ? () => {} : undefined);
       if (due) await resync(due);
       if (failure) throw failure.error;
     },
@@ -411,11 +431,7 @@ export const DataProvider = ({
   );
 
   const editSnapshot = useCallback(
-    (
-      change: (s: Snapshot) => Snapshot,
-      send: () => Promise<unknown>,
-      stale?: (before: Snapshot) => boolean,
-    ) =>
+    (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>, stale?: Stale) =>
       edit(
         (d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, change) }),
         () => inBackground(send),
@@ -430,6 +446,7 @@ export const DataProvider = ({
         editSnapshot(
           (s) => applyTxPatch(s, id, patch),
           () => patchJson(`/api/transactions/${id}`, patch),
+          (s) => editMovesOlderTotals(s, id, patch),
         );
       if (demo || !deferred) return send();
       // The Transactions list updates its row at once. Counts and queues catch up in a transition

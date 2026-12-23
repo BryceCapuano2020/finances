@@ -117,3 +117,25 @@ describe("unmergeCategory", () => {
     expect(unmergeCategory(edited, before, "a", "b").transactions[0]?.categoryId).toBe("z");
   });
 });
+
+describe("undoing a merge", () => {
+  const total = (categoryId: string, cents: number) => ({
+    month: "2029-03",
+    accountId: "x",
+    categoryId,
+    cents,
+  });
+  const older = { before: "2030-01-01", firstDate: "2029-03-02", totals: [total("a", 700)] };
+  const before = { ...base(), older } as Snapshot;
+  const merged = mergeCategoryInto(before, "a", "b");
+
+  it("restores the older totals", () => {
+    expect(unmergeCategory(merged, before, "a", "b").older).toEqual(older);
+  });
+
+  it("keeps totals read again since the merge", () => {
+    const fresh = { ...older, totals: [total("a", 900)] };
+    const read = { ...merged, older: fresh } as Snapshot;
+    expect(unmergeCategory(read, before, "a", "b").older).toEqual(fresh);
+  });
+});

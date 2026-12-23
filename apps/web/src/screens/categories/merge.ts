@@ -68,6 +68,9 @@ export const unmergeCategory = (
     months.has(l.month) && (l.categoryId === from || l.categoryId === into);
   const ruleBefore = new Map(before.rules.map((r) => [r.id, r]));
   const settings = current.budgetSettings;
+  const readSince =
+    before.older &&
+    JSON.stringify(current.older) !== JSON.stringify(mergeOlderCategory(before.older, from, into));
   const prior = before.budgetSettings;
   return {
     ...current,
@@ -78,7 +81,7 @@ export const unmergeCategory = (
     transactions: current.transactions.map((t) => back(txIds, t)),
     recurring: current.recurring.map((r) => back(recurringIds, r)),
     ...(current.schedule && { schedule: current.schedule.map((e) => back(scheduleIds, e)) }),
-    ...(before.older && { older: before.older }),
+    ...(before.older && !readSince && { older: before.older }),
     budget: [...current.budget.filter((l) => !touched(l)), ...before.budget.filter(touched)],
     rules: current.rules.map((r) => {
       const old = ruleBefore.get(r.id)?.actions;

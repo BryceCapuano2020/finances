@@ -48,3 +48,80 @@ export const firstLoadedMonth = (snapshot: Snapshot): IsoMonth | undefined =>
   [snapshot.older?.firstDate, ...snapshot.transactions.map((t) => t.date)]
     .flatMap((date) => (date ? [monthOf(date)] : []))
     .sort()[0];
+
+export interface OlderEdit {
+  categoryId?: unknown;
+  categoryFromUser?: unknown;
+  countAsSpending?: unknown;
+  date?: IsoDate;
+  merchant?: unknown;
+  notes?: unknown;
+  reviewed?: unknown;
+}
+
+const MONEY = [
+  "categoryId",
+  "categoryFromUser",
+  "countAsSpending",
+  "date",
+  "merchant",
+  "splits",
+] as const;
+
+/**
+ * The older totals and matches come from the full history, so an edit that can change them needs the
+ * snapshot read again. No `patch` means the row was deleted, split or linked.
+ */
+export const editMovesOlderTotals = (
+  {
+    older,
+    transactions,
+  }: {
+    older?: { before: IsoDate; tied?: string[] } | undefined;
+    transactions: readonly { id: string }[];
+  },
+  id: string,
+  patch?: OlderEdit,
+): boolean => {
+  if (!older || (patch && !MONEY.some((key) => key in patch))) return false;
+  return (
+    patch?.date !== undefined ||
+    !!older.tied?.includes(id) ||
+    !transactions.some((t) => t.id === id)
+  );
+};
+
+type Linked = Pick<Snapshot, "older" | "paybackLinks" | "transferPairs"> & {
+  transactions: readonly (OlderEdit & { id: string; date: IsoDate; splits?: unknown })[];
+};
+
+const linkEnds = (of: Linked): Map<string, [string, string]> =>
+  new Map([
+    ...(of.paybackLinks ?? []).map(
+      (l) => [`${l.chargeId} ${l.paybackId} ${l.confirmed}`, [l.chargeId, l.paybackId]] as const,
+    ),
+    ...(of.transferPairs ?? []).map(
+      (p) => [`${p.outId} ${p.inId} ${p.confirmed}`, [p.outId, p.inId]] as const,
+    ),
+  ]) as Map<string, [string, string]>;
+
+/** Whether an edit changed a loaded row or link that only the full history can work out. */
+export const editCrossesOlder = (before: Linked, after: Linked): boolean => {
+  const { older } = before;
+  if (!older) return false;
+  const loaded = new Map(before.transactions.map((t) => [t.id, t]));
+  const tied = new Set(older.tied);
+  if (after.transactions !== before.transactions)
+    for (const t of after.transactions) {
+      const was = loaded.get(t.id);
+      if (!was || was === t || MONEY.every((key) => was[key] === t[key])) continue;
+      if (tied.has(t.id) || t.date < older.before) return true;
+    }
+  if (after.paybackLinks === before.paybackLinks && after.transferPairs === before.transferPairs)
+    return false;
+  const [had, has] = [linkEnds(before), linkEnds(after)];
+  return [...had, ...has].some(
+    ([key, ends]) =>
+      !(had.has(key) && has.has(key)) && ends.some((id) => tied.has(id) || !loaded.has(id)),
+  );
+};

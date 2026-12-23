@@ -3,6 +3,7 @@ import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { postingEvidence, serverVerdict } from "../flows/evidence.ts";
 import { isSpending } from "./older-range.ts";
+import { tiedAcross } from "./older-tied.ts";
 import { countedSpending } from "./spend.ts";
 
 // The app loads a window of rows. Spending before it travels as one total per account, category and
@@ -66,7 +67,13 @@ export const windowed = (full: Snapshot, from: IsoDate, evidenceLimit?: number):
     ...(evidence.length ? { evidence } : {}),
     ...(serverJudged ? { serverJudged } : {}),
   };
-  const older = { before: from, firstDate, totals: totalsBefore(full, months) };
+  const tied = tiedAcross(full, from);
+  const older = {
+    before: from,
+    firstDate,
+    totals: totalsBefore(full, months),
+    ...(tied.length ? { tied } : {}),
+  };
   return {
     ...full,
     transactions,

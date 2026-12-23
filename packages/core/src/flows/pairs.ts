@@ -5,7 +5,7 @@ import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
 
-const MAX_GAP_DAYS = 5;
+export const MAX_GAP_DAYS = 5;
 const CLOSE_GAP_DAYS = 2;
 const FAR_GAP_PENALTY = 3;
 const NO_TRANSFER_KIND_PENALTY = 3;
