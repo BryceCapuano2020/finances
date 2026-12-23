@@ -320,3 +320,24 @@ describe("linking a payback from the detail sheet", () => {
     ]);
   });
 });
+
+describe("bills", () => {
+  test("Add bill and Recurring send what web sends", () => {
+    open(household({ categories, transactions: [row("t1")], schedule: [] }));
+    expect(view("transaction", { id: "t1" }).addBill).toBe("Add bill");
+    const made = edit("addBill", { id: "t1" });
+    expect(sent(made)).toEqual([
+      ["POST", "api/recurring/bills", { transactionId: "t1", isBill: true }],
+    ]);
+    expect(made.label).toBeNull();
+    const shown = view("transaction", { id: "t1" });
+    expect(shown.addBill).toBeNull();
+    const toggle = shown.toggles.find((t: { key: string }) => t.key === "recurring");
+    expect(toggle.on).toBe(true);
+    const off = edit("recurring", { id: "t1", on: false });
+    const [[method, path, body]] = sent(off) as [[string, string, { decisions: object[] }]];
+    expect([method, path]).toEqual(["POST", "api/schedule/decide"]);
+    expect(body.decisions).toMatchObject([{ decision: "dismiss" }]);
+    expect(view("transaction", { id: "t1" }).addBill).toBe("Add bill");
+  });
+});

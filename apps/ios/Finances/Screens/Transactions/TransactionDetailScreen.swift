@@ -185,7 +185,11 @@ struct TransactionDetailScreen: View {
         Section {
             ForEach(view.toggles ?? [], id: \.key) { toggle in
                 Toggle(toggle.label, isOn: binding(toggle))
-                    .disabled(toggle.key == "recurring")
+            }
+            if let add = view.addBill {
+                Button(add, systemImage: "calendar.badge.plus") {
+                    Task { try? await store.addBill(id) }
+                }
             }
         }
     }
@@ -212,6 +216,7 @@ struct TransactionDetailScreen: View {
             switch toggle.key {
             case "reviewed": patch(RowPatch(reviewed: on))
             case "excluded": patch(RowPatch(countAsSpending: .some(!on)))
+            case "recurring": Task { try? await store.setRecurring(id, on) }
             default: break
             }
         }

@@ -96,6 +96,14 @@ public final class AppStore {
         return reply?.id ?? made.id
     }
 
+    public func addBill(_ id: String) async throws {
+        try await edit("addBill", IdParams(id))
+    }
+
+    public func setRecurring(_ id: String, _ on: Bool) async throws {
+        try await edit("recurring", RecurringInput(id: id, on: on))
+    }
+
     public func link(_ id: String, chargeId: String?) async throws {
         try await edit("link", LinkInput(id: id, chargeId: chargeId))
     }
@@ -367,6 +375,11 @@ private struct PaybackInput: Encodable, Sendable {
     let id: String
     let chargeId: String
     let paybackId: String
+}
+
+private struct RecurringInput: Encodable, Sendable {
+    let id: String
+    let on: Bool
 }
 
 private struct LinkInput: Encodable, Sendable {

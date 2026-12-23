@@ -1,3 +1,4 @@
+import { addBillChange, recurringChange } from "./bills.ts";
 import type { Change } from "./change.ts";
 import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
@@ -35,6 +36,8 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  addBill: ({ world }, input) => addBillChange(world, text(input, "id")),
+  recurring: ({ world }, input) => recurringChange(world, text(input, "id"), flag(input, "on")),
   link: ({ world, localId }, input) =>
     linkChange(
       world,
