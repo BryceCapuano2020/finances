@@ -1,6 +1,7 @@
 import {
   addMonths,
   cashFlowViews,
+  type IsoDate,
   invalidInput,
   monthEnd,
   type PeriodKind,
@@ -8,8 +9,7 @@ import {
   type Snapshot,
   arg as s,
 } from "@finances/core";
-import type { ToolContext } from "../../contract.ts";
-import { historyFrom, loadSnapshot } from "./load.ts";
+import { loadHistory } from "./load.ts";
 import { CURRENCY, readTool } from "./tool.ts";
 
 const MAX_MONTHS = 60;
@@ -59,15 +59,9 @@ const periodView = s.obj({
   rows: s.arr(flowRow),
 });
 
-const periodFigures = async (ctx: ToolContext, kind: PeriodKind, date: string) => {
+const periodFigures = (snapshot: Snapshot, today: IsoDate, kind: PeriodKind, date: string) => {
   const { start, end } = periodOf(kind, date);
-  if (end < historyFrom(ctx))
-    throw invalidInput("a period view covers the last 12 months", "Use from_month and to_month.", {
-      from_month: "2030-01",
-      to_month: "2030-12",
-    });
-  const snapshot: Snapshot = await loadSnapshot(ctx);
-  const { soFar, projected } = cashFlowViews(snapshot, start, end, ctx.today, EXACT);
+  const { soFar, projected } = cashFlowViews(snapshot, start, end, today, EXACT);
   return {
     from: start,
     to: end,
@@ -115,9 +109,9 @@ export const getCashFlow = readTool({
         "Pass from_month and to_month as months, at most five years apart.",
         { from_month: "2030-01", to_month: "2030-12" },
       );
-    const snapshot = await loadSnapshot(ctx, `${first}-01`);
+    const snapshot = await loadHistory(ctx);
     return {
-      ...(period && date ? { period: await periodFigures(ctx, period, date) } : {}),
+      ...(period && date ? { period: periodFigures(snapshot, ctx.today, period, date) } : {}),
       currency: CURRENCY,
       months: Array.from({ length: count + 1 }, (_, i) => {
         const m = addMonths(first, i);

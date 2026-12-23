@@ -6,7 +6,7 @@ import {
   reviewQueueIn,
   arg as s,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const match = s.obj({ other_id: s.str(), confirmed: s.bool() });
@@ -36,7 +36,7 @@ export const getReviewQueue = readTool({
   }),
   output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {
-    const snapshot = await loadSnapshot(ctx);
+    const snapshot = await (input.month ? loadHistory(ctx) : loadSnapshot(ctx));
     const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
     const queue = reviewQueueIn(snapshot, input.month);
     const paybacks = (id: string): PaybackLink | undefined =>

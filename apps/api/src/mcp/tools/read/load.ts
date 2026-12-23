@@ -26,6 +26,11 @@ export const loadSnapshot = (ctx: ToolContext, from?: IsoDate): Promise<Snapshot
   return scoped(ctx, loaded.then(asShown));
 };
 
+const ALL_HISTORY: IsoDate = "0000-01-01";
+
+/** For a question about a period, month or date: the app's window would cut its answer. */
+export const loadHistory = (ctx: ToolContext): Promise<Snapshot> => loadSnapshot(ctx, ALL_HISTORY);
+
 export const loadReference = (ctx: ToolContext): Promise<Snapshot> =>
   scoped(ctx, ctx.ledger.snapshot(ctx.today, ctx.today));
 

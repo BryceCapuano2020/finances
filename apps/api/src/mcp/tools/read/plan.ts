@@ -19,7 +19,7 @@ import {
   usualByCategory,
   withoutBillMoney,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
 
 const NO_SETTINGS: BudgetSettings = { savingsTargetCents: 0, offCategoryIds: [], sinkingFunds: [] };
@@ -103,7 +103,7 @@ export const getPlan = readTool({
   }),
   async run(input, ctx) {
     const month = input.month ?? monthOf(ctx.today);
-    const snapshot = await loadSnapshot(ctx);
+    const snapshot = await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const bills = billsView(snapshot, month, ctx.today, EXACT);

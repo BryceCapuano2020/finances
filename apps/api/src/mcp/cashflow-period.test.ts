@@ -27,11 +27,12 @@ const setup = async () => {
     env,
   );
   const snapshot = (await res.json()) as Snapshot;
+  const full: Snapshot = await f.ledger.snapshot("0000-01-01", TODAY);
   const tool = async (args: object) => {
     const { ctx } = testContext({ db: f.db, now: NOW });
     return (await call(getCashFlow, args, ctx)).data as any;
   };
-  return { snapshot, tool };
+  return { snapshot, full, tool };
 };
 
 describe("cash flow for one period", () => {
@@ -63,12 +64,15 @@ describe("cash flow for one period", () => {
   );
 
   it("draws a period that starts before the history the app loads", async () => {
-    const { snapshot, tool } = await setup();
-    const views = cashFlowViews(snapshot, "2029-01-01", "2029-12-31", TODAY, { whole: false });
-    const { period } = await tool({ ...MONTHS, period: "year", date: "2029-06-01" });
-    expect(period.spending_cents).toBe(views.soFar.headline.spentCents);
-    const old = await tool({ ...MONTHS, period: "year", date: "2027-06-01" });
-    expect(JSON.stringify(old)).toContain("last 12 months");
+    const { full, tool } = await setup();
+    for (const [date, from, to] of [
+      ["2029-06-01", "2029-01-01", "2029-12-31"],
+      ["2027-06-01", "2027-01-01", "2027-12-31"],
+    ] as const) {
+      const views = cashFlowViews(full, from, to, TODAY, { whole: false });
+      const { period } = await tool({ ...MONTHS, period: "year", date });
+      expect(period.spending_cents).toBe(views.soFar.headline.spentCents);
+    }
   });
 
   it("asks for a period and a date together", async () => {

@@ -64,8 +64,10 @@ const charge = (id: string, date: string, extra: Partial<Transaction> = {}) =>
 
 const agree = async (made: Awaited<ReturnType<typeof setup>>, month: string) => {
   const snapshot = await made.screen();
+  const every = await made.f.ledger.snapshot("0000-01-01", TODAY);
+  const whole = { ...every, accounts: every.accounts.filter((a) => !a.hidden) };
   const rows = merchantRows(snapshot);
-  const pace = categoryPace(snapshot, "c2", month, TODAY);
+  const pace = categoryPace(whole, "c2", month, TODAY);
   const usual = merchantVersusUsual(snapshot, "Zed", TODAY);
   const out = await made.tool({ month, category: "c2", merchant: "Zed" });
   expect(out.category_page).toMatchObject({
@@ -74,7 +76,7 @@ const agree = async (made: Awaited<ReturnType<typeof setup>>, month: string) => 
     gap_cents: pace.gapCents,
   });
   expect(out.category_page.top_merchants_year.map((m: { merchant: string }) => m.merchant)).toEqual(
-    categoryTopMerchants(snapshot, "c2", month).year.map((m) => m.id),
+    categoryTopMerchants(whole, "c2", month).year.map((m) => m.id),
   );
   expect(out.merchant_page).toMatchObject({
     category_id: merchantTopCategoryId(rows, "Zed"),
@@ -85,7 +87,7 @@ const agree = async (made: Awaited<ReturnType<typeof setup>>, month: string) => 
 };
 
 describe("a page over data the screen does not load", () => {
-  it("leaves out rows from before the window the app loads", async () => {
+  it("averages a category from the whole history, and a merchant as the screen does", async () => {
     const made = await setup();
     await made.f.ledger.upsertTransactions([
       ...["2027-05-03", "2029-11-05", "2029-12-05", "2030-01-05", "2030-02-01"].map((d) =>

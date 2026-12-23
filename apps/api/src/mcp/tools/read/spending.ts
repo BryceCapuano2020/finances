@@ -3,7 +3,6 @@ import {
   breakdownView,
   calendarView,
   daysBetween,
-  historyStart,
   invalidInput,
   monthEnd,
   monthOf,
@@ -17,7 +16,7 @@ import {
   yearView,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
-import { historyFrom, loadSnapshot } from "./load.ts";
+import { loadHistory, loadSnapshot } from "./load.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
@@ -75,7 +74,7 @@ const yearSection = s.obj({
 });
 
 const yearSectionOf = (ctx: ToolContext, snapshot: Snapshot, year: number, month?: string) => {
-  const view = yearView(snapshot, year, ctx.today, historyFrom(ctx), month, EXACT);
+  const view = yearView(snapshot, year, ctx.today, undefined, month, EXACT);
   return {
     total_cents: view.totalCents,
     avg_month_cents: view.avgCents,
@@ -132,9 +131,8 @@ export const getSpending = readTool({
         from: "2030-01-01",
         to: "2030-12-31",
       });
-    // The usual for `from` is made of the months before it, so those load too.
-    const snapshot = await loadSnapshot(ctx, historyStart(from));
-    const pages = paged ? await loadSnapshot(ctx) : snapshot;
+    const snapshot = await loadHistory(ctx);
+    const recent = merchant === undefined ? snapshot : await loadSnapshot(ctx);
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -165,7 +163,7 @@ export const getSpending = readTool({
         }
       : null;
     return {
-      ...(year === undefined ? {} : { year_view: yearSectionOf(ctx, pages, year, input.month) }),
+      ...(year === undefined ? {} : { year_view: yearSectionOf(ctx, snapshot, year, input.month) }),
       currency: CURRENCY,
       from,
       to,
@@ -194,9 +192,9 @@ export const getSpending = readTool({
           }
         : {}),
       ...(category !== undefined && month
-        ? { category_page: categoryPageOf(ctx, pages, category, month) }
+        ? { category_page: categoryPageOf(ctx, snapshot, category, month) }
         : {}),
-      ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, pages, merchant) }),
+      ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, recent, merchant) }),
       ...paginate(rows, { limit, offset, query }),
     };
   },

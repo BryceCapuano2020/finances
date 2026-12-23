@@ -6,7 +6,7 @@ import {
   arg as s,
   unpairedPaybacks,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory } from "./load.ts";
 import { CURRENCY, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const row = s.obj({
@@ -29,7 +29,7 @@ export const getPaybacks = readTool({
   output: s.obj({ currency: s.str(), month: s.month(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {
     const month = input.month ?? monthOf(ctx.today);
-    const snapshot = await loadSnapshot(ctx);
+    const snapshot = await loadHistory(ctx);
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
     const items = unpairedPaybacks(snapshot, month).map((u) => {
       const t = u.transaction;

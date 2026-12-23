@@ -15,7 +15,7 @@ import {
   scheduleView,
   yearlyEntryCents,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const OPEN_RANGE_DAYS = 400;
@@ -124,8 +124,7 @@ export const getSchedule = readTool({
   async run(input, ctx) {
     const range = rangeOf(input.from, input.to);
     const history = addDays(ctx.today, -HISTORY_DAYS);
-    const from = range && range.from < history ? range.from : history;
-    const snapshot = await loadSnapshot(ctx, from);
+    const snapshot = await (range ? loadHistory(ctx) : loadSnapshot(ctx, history));
     const entries = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.accountId === null || ctx.allows(e.accountId),
     );
