@@ -18,6 +18,8 @@ const row = s.obj({
   account_id: s.str(),
   merchant: s.str(),
   amount_cents: s.cents(),
+  category_id: s.nullable(s.str()),
+  category_name: s.nullable(s.str()),
   suggestions: s.arr(s.obj({ category_id: s.str(), name: s.str() })),
   transfer_match: s.opt(match),
   payback_match: s.opt(match),
@@ -50,6 +52,8 @@ export const getReviewQueue = readTool({
         account_id: t.accountId,
         merchant: t.merchant,
         amount_cents: t.amountCents,
+        category_id: t.categoryId,
+        category_name: t.categoryId ? (names.get(t.categoryId) ?? null) : null,
         suggestions: item.suggestions.map((id) => ({ category_id: id, name: names.get(id) ?? id })),
         ...(pair
           ? {

@@ -5705,6 +5705,10 @@
                 "kind": {
                   "type": "string",
                   "enum": ["budget_drift", "cash_savings", "data_hygiene"]
+                },
+                "figures": {
+                  "type": "array",
+                  "items": {}
                 }
               }
             }
@@ -8421,6 +8425,37 @@
                 }
               }
             }
+          },
+          "third_paycheck": {
+            "type": "object",
+            "required": ["paydays", "route_to_savings_cents"],
+            "properties": {
+              "paydays": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "route_to_savings_cents": {
+                "type": "integer"
+              }
+            }
+          },
+          "suggested": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["category_id", "planned_cents"],
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "planned_cents": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       }
@@ -8475,6 +8510,8 @@
                 "account_id",
                 "merchant",
                 "amount_cents",
+                "category_id",
+                "category_name",
                 "suggestions"
               ],
               "properties": {
@@ -8497,6 +8534,26 @@
                 },
                 "amount_cents": {
                   "type": "integer"
+                },
+                "category_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "suggestions": {
                   "type": "array",
@@ -10377,7 +10434,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["month"],
         "properties": {
           "month": {
             "type": "string",
@@ -12847,7 +12903,9 @@
                 "history_ready",
                 "last_checked",
                 "error",
-                "newest_run_id"
+                "newest_run_id",
+                "consent_expires_at",
+                "new_accounts"
               ],
               "properties": {
                 "id": {
@@ -12892,6 +12950,19 @@
                       "type": "null"
                     }
                   ]
+                },
+                "consent_expires_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "new_accounts": {
+                  "type": "boolean"
                 }
               }
             }

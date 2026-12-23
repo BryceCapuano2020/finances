@@ -78,6 +78,8 @@ export interface ConnectionView {
   last_checked: string | null;
   error: string | null;
   newest_run_id: string | null;
+  consent_expires_at: string | null;
+  new_accounts: boolean;
 }
 
 interface SyncRunView {

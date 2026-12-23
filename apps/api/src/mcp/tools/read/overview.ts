@@ -21,6 +21,7 @@ const insight = s.obj({
   detail: s.opt(s.str()),
   severity: s.opt(s.oneOf(["info", "warn", "act"])),
   kind: s.opt(s.oneOf(["budget_drift", "cash_savings", "data_hygiene"])),
+  figures: s.opt(s.arr(s.json())),
 });
 
 const output = s.obj({
@@ -87,6 +88,7 @@ export const getOverview = readTool({
       insights: (await ctx.ledger.insights()).map((i) => ({
         key: i.key,
         title: i.title,
+        ...(i.figures.length ? { figures: i.figures as never } : {}),
         ...(detailed ? { detail: i.detail, severity: i.severity, kind: i.kind } : {}),
       })),
       sync: runs.flatMap((run) => {

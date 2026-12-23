@@ -78,10 +78,12 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
   name: "set_plan",
   title: "Set plan",
   description:
-    "Sets a month's planned amounts by category, the savings target, sinking funds and categories left off the plan, or copies last month's plan. Amounts are whole lines.",
+    "Sets a month's planned amounts by category, the savings target, sinking funds and categories left off the plan, or copies last month's plan. Settings alone need no month. Amounts are whole lines.",
   input: setPlanArgs,
   command: setPlan,
   async prepare(args, ctx) {
+    if (args.month === undefined && (args.lines || args.copy_last_month))
+      return refuse("invalid_input", "month is required with lines and copy_last_month");
     const ref = await reference(ctx);
     const lines = resolveMany(
       ref.categories,
@@ -100,13 +102,13 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     const named = (args.lines ?? []).map((l, i) => ({ ...l, category: lines.value[i] as string }));
     const { copy_last_month: copy, ...rest } = args;
     const nameOf = (id: string) => ref.categories.find((c) => c.id === id)?.name ?? id;
-    const copied = copy ? withLastMonth(named, ref.budget, args.month, nameOf) : null;
+    const copied = copy ? withLastMonth(named, ref.budget, args.month as string, nameOf) : null;
     if (copied && !copied.report.copied.length && !copied.lines.length)
       return refuse(
         "invalid_input",
         copied.report.skipped.length
           ? `Nothing to copy: last month's lines are already planned in ${args.month}`
-          : `Nothing to copy: no plan lines in ${addMonths(args.month, -1)}`,
+          : `Nothing to copy: no plan lines in ${addMonths(args.month as string, -1)}`,
       );
     const input: PlanArgs = {
       ...rest,
@@ -125,7 +127,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     return ok(input);
   },
   summary: ({ month }, rows, input) =>
-    `Changed ${counted(rows, "plan row")} for ${month}${copyNote(copyReports.get(input))}`,
+    `Changed ${counted(rows, "plan row")}${month ? ` for ${month}` : ""}${copyNote(copyReports.get(input))}`,
 });
 
 type CategoryArgs = Pick<Input<typeof saveCategory>, "name" | "group"> & { id?: string };
