@@ -108,6 +108,43 @@ let stubScript = #"""
   const dollars = (cents) =>
     `${cents < 0 ? "-" : ""}$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
 
+  const day = (iso) => new Date(`${iso}T00:00:00Z`);
+  const iso = (date) => date.toISOString().slice(0, 10);
+  const addDays = (date, n) => iso(new Date(day(date).getTime() + n * 86400000));
+  const addMonths = (month, n) => {
+    const total = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
+    return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+  };
+  const monthEnd = (month) => addDays(`${addMonths(month, 1)}-01`, -1);
+  const periodOf = (kind, date) => {
+    if (kind === "day") return { kind, start: date, end: date };
+    if (kind === "week") {
+      const start = addDays(date, -((day(date).getUTCDay() + 6) % 7));
+      return { kind, start, end: addDays(start, 6) };
+    }
+    if (kind === "month") return { kind, start: `${monthOf(date)}-01`, end: monthEnd(monthOf(date)) };
+    return { kind, start: `${date.slice(0, 4)}-01-01`, end: `${date.slice(0, 4)}-12-31` };
+  };
+  const shiftPeriod = (p, steps) => {
+    if (p.kind === "day") return periodOf("day", addDays(p.start, steps));
+    if (p.kind === "week") return periodOf("week", addDays(p.start, steps * 7));
+    if (p.kind === "month") return periodOf("month", `${addMonths(monthOf(p.start), steps)}-01`);
+    return periodOf("year", `${Number(p.start.slice(0, 4)) + steps}-01-01`);
+  };
+  const periodLimits = (s, today) => {
+    const earliest = s.transactions.map((t) => t.date).sort()[0] ?? today;
+    return { first: `${monthOf(earliest)}-01`, last: monthEnd(addMonths(monthOf(today), 1)) };
+  };
+  const within = (p, l) => p.end >= l.first && p.start <= l.last;
+  const exports = {
+    periodOf,
+    shiftPeriod,
+    periodLimits,
+    clampPeriod: (p, l) =>
+      p.end < l.first ? periodOf(p.kind, l.first) : p.start > l.last ? periodOf(p.kind, l.last) : p,
+    stepAllowed: (p, steps, l) => within(shiftPeriod(p, steps), l),
+  };
+
   const methods = {
     version: () => ({ version: "stub" }),
     today: ({ timeZone }) => ({
@@ -128,6 +165,7 @@ let stubScript = #"""
     format: ({ cents, style }) => {
       if (style === "dollars") return { text: dollars(cents) };
       if (style === "cents") return { text: usd.format(cents / 100) };
+      if (style === "balance") return { text: dollars(cents) };
       if (style === "signed") return { text: `${cents > 0 ? "+" : ""}${dollars(cents)}` };
       throw new Error(`Unknown style: ${style}`);
     },
@@ -135,7 +173,8 @@ let stubScript = #"""
 
   globalThis.Finances = {
     call(method, input) {
-      const run = methods[method];
+      const core = exports[method.replace(/^core\./, "")];
+      const run = method.startsWith("core.") ? core && ((args) => core(...args)) : methods[method];
       if (!run) return JSON.stringify({ error: `Unknown method: ${method}` });
       try {
         return JSON.stringify(run(JSON.parse(input)));

@@ -1,5 +1,5 @@
 public enum MoneyStyle: String, Codable, Sendable {
-    case dollars, cents, signed
+    case dollars, cents, signed, balance
 }
 
 public struct Demo: Codable, Sendable, Equatable {
@@ -13,4 +13,8 @@ public protocol FinanceLogic: Sendable {
     func demo() async throws -> Demo
     func rooms(snapshot: Snapshot, today: String) async throws -> RoomFigures
     func format(cents: Cents, style: MoneyStyle) async throws -> String
+    func overview(_ snapshot: Snapshot, period: Period, today: String) async throws -> OverviewText
+    func reviewQueue(_ snapshot: Snapshot) async throws -> [Transaction]
+    func transactions(_ snapshot: Snapshot, in period: Period) async throws -> [Transaction]
+    func budgetSections(_ snapshot: Snapshot, period: Period, today: String) async throws -> [BudgetSection]
 }

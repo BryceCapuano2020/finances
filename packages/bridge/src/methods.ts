@@ -1,20 +1,31 @@
 import {
   DEMO_TODAY,
   demoSnapshot,
+  formatBalance,
   formatCents,
   formatDollars,
   formatSigned,
+  type Period,
   roomFigures,
   type Snapshot,
   todayIso,
 } from "@finances/core";
 import { version } from "../package.json";
 import { type Input, isoDate, num, object, text } from "./input.ts";
+import { overview } from "./overview.ts";
 
 const formatters = {
   dollars: formatDollars,
   cents: (cents: number) => formatCents(cents, { cents: true }),
   signed: formatSigned,
+  balance: formatBalance,
+};
+
+const period = (input: Input): Period => {
+  const value = object(input, "period");
+  isoDate(value, "start");
+  isoDate(value, "end");
+  return value as unknown as Period;
 };
 
 const formatter = (style: string) => {
@@ -28,5 +39,11 @@ export const methods: Record<string, (input: Input) => object> = {
   demo: () => ({ snapshot: demoSnapshot(), today: DEMO_TODAY }),
   rooms: (input) =>
     roomFigures(object(input, "snapshot") as unknown as Snapshot, isoDate(input, "today")),
+  overview: (input) =>
+    overview(
+      object(input, "snapshot") as unknown as Snapshot,
+      period(input),
+      isoDate(input, "today"),
+    ),
   format: (input) => ({ text: formatter(text(input, "style"))(num(input, "cents")) }),
 };

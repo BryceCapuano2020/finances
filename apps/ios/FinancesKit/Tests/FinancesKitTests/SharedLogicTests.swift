@@ -36,6 +36,10 @@ struct SharedLogicTests {
         #expect(try await logic.format(cents: 500, style: .signed) == "+$5")
     }
 
+    @Test func balancesKeepTheirMinus() async throws {
+        #expect(try await Stub.logic().format(cents: -500, style: .balance) == "-$5")
+    }
+
     @Test func surfacesErrorsFromTheBundle() async throws {
         await #expect(throws: SharedLogicError.failed("Unknown method: nope")) {
             _ = try await Stub.logic().call("nope", input: "{}")
