@@ -229,3 +229,60 @@ test("a refused rule move keeps the order the next accepted move sent", async ({
   await page.clock.runFor(2_000);
   await expect.poll(async () => (await ids()).slice(0, 4)).toEqual(sent[1]?.slice(0, 4));
 });
+
+test("a refused bank removal puts the bank back and says so when reads fail", async ({ page }) => {
+  let reads = 0;
+  await openLive(page, "/settings/connections", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads === 1 ? { json: demoSnapshot() } : { status: 500, json: {} });
+    },
+    "GET /api/plaid/items": (r) =>
+      r.fulfill({
+        json: { items: [{ itemId: "bank1", institutionName: "Example Bank", status: "ok" }] },
+      }),
+    "DELETE /api/plaid/items/bank1": respond(500, { error: "Removal refused" }),
+  });
+  const bank = page.getByRole("button", { name: "Accounts, Example Bank" });
+  await bank.click();
+  await page.getByRole("button", { name: "Remove bank" }).click();
+  await expect(bank).toHaveCount(0);
+  await page.clock.runFor(12_000);
+  await expect(page.getByText("Removal refused")).toBeVisible();
+  await expect(bank).toBeVisible();
+});
+
+test("a refused rename does not come back after hiding the category", async ({ page }) => {
+  let reads = 0;
+  const rename = gate();
+  let hidden = false;
+  await openLive(page, "/settings/categories", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads === 1 ? { json: demoSnapshot() } : { status: 500, json: {} });
+    },
+    "PATCH /api/categories/restaurants": async (r) => {
+      if (r.request().postDataJSON().disabled === true) {
+        hidden = true;
+        return r.fulfill({ json: {} });
+      }
+      await rename.passed;
+      return r.fulfill({ status: 500, json: {} });
+    },
+  });
+  const main = page.locator("main");
+  await main.getByText("Restaurants", { exact: true }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Dining");
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/categories/restaurants"));
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await sent;
+  await runPalette(page, "hide dining");
+  await expect.poll(() => hidden).toBe(true);
+  const refused = page.waitForResponse(
+    (r) => r.url().endsWith("/api/categories/restaurants") && r.status() === 500,
+  );
+  rename.open();
+  await refused;
+  await expect(main.getByRole("button", { name: "Restaurants", exact: true })).toBeVisible();
+});
