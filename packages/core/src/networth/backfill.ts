@@ -26,11 +26,11 @@ const unheldTransfers = (
   rows: Rows,
   first: DatedBalance,
   second: DatedBalance | undefined,
-): Set<Cents> => {
+): Cents[] => {
   const reading = (b: DatedBalance) => ({ date: b.date, cents: b.balanceCents });
   const early = readEarly(rows, undefined, reading(first), second && reading(second));
   const legs = early ? rows.transfers.filter((l) => l.date === first.date) : [];
-  return new Set(legs.map((l) => l.cents));
+  return legs.map((l) => l.cents);
 };
 
 export const planBackfill = (
@@ -46,10 +46,11 @@ export const planBackfill = (
     return { start, valueAt: () => first.balanceCents, changeDates: [], flat: true };
   }
   const rows = transactions.filter((t) => t.accountId === account.id && !t.pending);
-  const missed = unheldTransfers(moves, first, second);
-  const settled = rows.filter(
-    (t) => t.date <= first.date && !(t.date === first.date && missed.has(t.amountCents)),
-  );
+  const settled = rows.filter((t) => t.date <= first.date);
+  for (const cents of unheldTransfers(moves, first, second)) {
+    const own = settled.findIndex((t) => t.date === first.date && t.amountCents === cents);
+    if (own >= 0) settled.splice(own, 1);
+  }
   const ordered = [...settled].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const after: Cents[] = new Array(ordered.length + 1).fill(0);
   for (let i = ordered.length - 1; i >= 0; i--)

@@ -68,3 +68,30 @@ describe("backfill for joined accounts", () => {
     expect(netWorthSeries(input, "2026-01-01", "2026-12-10", filled)[0]?.date).toBe("2026-01-01");
   });
 });
+
+describe("backfill when the first balance is read before a transfer", () => {
+  const savings = account({ id: "plaid:savings", source: "plaid" });
+  const balance = (date: string, balanceCents: number) => ({
+    accountId: savings.id,
+    date,
+    balanceCents,
+  });
+  const row = (id: string, accountId: string, amountCents: number) =>
+    tx({ id, accountId, date: "2026-12-10", amountCents });
+
+  it("keeps a charge of the same amount as the transfer the balance missed", () => {
+    const input = {
+      accounts: [savings],
+      balances: [balance("2026-12-10", 5_000), balance("2026-12-11", 6_000)],
+      transactions: [row("charge", savings.id, 1_000), row("in", savings.id, 1_000)],
+      transfers: [
+        {
+          out: { accountId: "plaid:checking", date: "2026-12-10", cents: -1_000 },
+          into: { accountId: savings.id, date: "2026-12-10", cents: 1_000 },
+        },
+      ],
+    };
+    const series = netWorthSeries(input, "2026-12-09", "2026-12-11", filled);
+    expect(series[0]?.cashCents).toBe(4_000);
+  });
+});
