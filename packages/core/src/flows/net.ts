@@ -11,6 +11,8 @@ export const pairedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const ids = new Set<string>();
   for (const pair of findTransferPairs(snapshot)) {
+    // A loaded year does not hold the other side of a confirmed pair that reaches before it.
+    if (pair.confirmed && snapshot.older) ids.add(pair.outId).add(pair.inId);
     const out = byId.get(pair.outId);
     const into = byId.get(pair.inId);
     if (!out || !into) continue;
