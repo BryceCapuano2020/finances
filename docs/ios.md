@@ -9,7 +9,7 @@ The web app loads one raw `Snapshot` from `/api/snapshot` and computes every fig
 - `packages/bridge` exposes a small facade over core: JSON in, JSON out. esbuild bundles it into one file, `packages/bridge/dist/shared.js`. The iOS app references that file as a bundle resource.
 - The app runs that file in JavaScriptCore, off the main thread. No Swift port of finance logic.
 - The bundle and `packages/bridge/golden/*.json` are generated, never committed. Run `npm run build:bridge -w @finances/bridge` and `UPDATE_GOLDEN=1 npm test -w @finances/bridge` before an iOS build.
-- Swift tests decode every golden file and run it through the real bundle, so the Swift `Codable` types cannot drift from the TypeScript ones. Nothing runs these on a pull request since #891. Step 1 below brings them back on GitHub.
+- Swift tests decode every golden file and run it through the real bundle, so the Swift `Codable` types cannot drift from the TypeScript ones. The bridge tests run in `npm test`. Nothing runs the Swift tests or builds the app on a pull request since #891. Step 1 below brings that back on GitHub.
 - Money stays integer cents. Formatting goes through core so both apps print the same text.
 - Pure view logic that lives in `apps/web/src/lib` moves to `packages/views`. Web and iOS both import it from there. 80 of the 94 files have no browser code today.
 - The snapshot is sent to the runtime once and stays there. A screen asks for its view and gets display text back, so the whole snapshot is not encoded again on every call.
