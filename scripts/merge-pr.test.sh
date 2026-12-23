@@ -399,11 +399,11 @@ lock_wait() (
   command git -C "$box/verify" config user.name t && command git -C "$box/verify" config user.email t@t
   mkdir -p "$box/run/scripts" "$box/run/apps/web" "$box/verify/locks" "$box/verify/verdicts"
   cp "$here/merge-pr.sh" "$here/cloud-run.sh" "$box/run/scripts/"
-  touch "$box/run/apps/web/.keep" "$box/run/package-lock.json"
+  mkdir "$box/run/apps/web/e2e" && touch "$box/run/apps/web/e2e/x.e2e.ts" "$box/run/package-lock.json"
   echo 1 >"$box/run/.nvmrc"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
-  for n in 1 2; do
-    g run checkout -q --detach origin/main && echo "$n" >"$box/run/file$n" && g run add -A && g run commit -qm "pr $n"
+  for ((n = 1; n <= ${PRS:-2}; n++)); do
+    g run checkout -q --detach origin/main && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && g run add -A && g run commit -qm "pr $n"
     head="$(g run rev-parse HEAD)"
     echo "$head" >"$box/head$n"
     g run push -q origin "HEAD:refs/pull/$n/head"
@@ -455,11 +455,21 @@ esac
 GH
   cat >"$box/bin/npx" <<'NPX'
 #!/usr/bin/env bash
-case "$*" in *process.execPath*) echo "$3" >>"$BOX/node"; echo "$BOX/bin/node" ;; esac
+case "$*" in
+  *process.execPath*) echo "$3" >>"$BOX/node"; echo "$BOX/bin/node" ;;
+  "playwright test"*)
+    [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
+    [ ! -e "$BOX/ci_fails" ] || [ -d ../../node_modules ] || exit 1 ;;
+esac
 NPX
   printf '#!/usr/bin/env bash\nexit 1\n' >"$box/bin/node"
   cat >"$box/bin/npm" <<'NPM'
 #!/usr/bin/env bash
+if [ "$1" = ci ]; then
+  [ ! -e "$BOX/ci_fails" ] || exit 1
+  mkdir -p node_modules
+  exit 0
+fi
 [ "$1 $2" = "run check" ] || exit 0
 . "$BOX/lib"
 echo "tested $(echo file*)" >>"$BOX/calls"
@@ -475,10 +485,13 @@ NPM
     bash scripts/merge-pr.sh "${@:2}" 2>&1 | cat >"$box/out"
   code="${PIPESTATUS[0]}"
   g verify pull -q >/dev/null 2>&1
-  calls="$(sed "s/$(cat "$box/head1")/head1/; s/$(cat "$box/head2")/head2/" "$box/calls" | tr '\n' ';')"
+  calls="$(cat "$box/calls")"
+  for ((n = 1; n <= ${PRS:-2}; n++)); do head="$(cat "$box/head$n")"; calls="${calls//$head/head$n}"; done
+  [ -z "$calls" ] || calls="$(tr '\n' ';' <<<"$calls")"
   locks="$([ -e "$box/verify/locks/merge" ] || [ -e "$box/run/.git/merge-pr.lock" ] && echo held || echo free)"
   echo "rc=$code locks=$locks $calls"
   echo "node: $(cat "$box/node" 2>/dev/null | tr '\n' ' ')"
+  echo "fails: $(cat "$box/verify/verdicts/"*.md | grep -c '^Verdict: FAIL')"
   cat "$box/out"
   rm -rf "$box"
 )
@@ -553,6 +566,13 @@ run="$(during 'touch "$BOX/unreadable/1" "$BOX/unreadable/2"' --ready)"
 expect "--ready does not spin when GitHub cannot be read after the test" "$(grep -o 'tested' <<<"$(head -n 1 <<<"$run")" | wc -l | tr -d ' ') $(said '^Looking for more ready PRs\.$')" "1 0"
 run="$(during 'touch "$BOX/unreadable/1.once"' --ready)"
 expect "--ready looks at a PR left out after the test again" "$(head -n 1 <<<"$run" | grep -c 'merge 1;') $(said 'PR 1 was already tested')" "1 0"
+
+outcome() { sed -n '1p;3p' <<<"$run" | tr '\n' ' '; }
+run="$(lock_wait 'touch "$BOX/ci_fails"' 1)"
+expect "a failed install stops the run without a FAIL" "$(outcome)" "rc=70 locks=free status head1 pending;status head1 error; fails: 0 "
+run="$(PRS=3 DURING2='touch "$BOX/ci_fails"' during 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"' 1 2 3)"
+expect "a failed install in the retest stops the round without a FAIL" "$(outcome)" "rc=70 locks=free status head1 pending;status head2 pending;status head3 pending;tested file1 file2 file3;status head1 error;tested file2 file3;status head2 error;status head3 error; fails: 0 "
+expect "a failed install is named" "$(said '^The install failed, so this round stops\. No test failed\.$')" 1
 
 dead_beat() {
   {

@@ -513,10 +513,18 @@ install() {
     echo "Cloned node_modules from the main checkout in $((SECONDS - started))s."
   else
     find "$work" -name node_modules -type d -prune -exec rm -rf {} +
-    (cd "$work" && npm ci --no-audit --no-fund >/dev/null)
+    (cd "$work" && npm ci --no-audit --no-fund >/dev/null) || return 1
     echo "npm ci took $((SECONDS - started))s."
   fi
   installed_lock="$lockhash"
+}
+
+install_or_stop() {
+  install && return 0
+  local head
+  for head in $pending; do resolve "$head" error "The install failed. No test failed"; done
+  echo "The install failed, so this round stops. No test failed." >&2
+  exit 70
 }
 
 stack() {
@@ -748,7 +756,7 @@ test_batch() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
   [ "$attempt" -gt 1 ] || wait_for_load
-  install
+  install_or_stop
   rm -rf "$work-e2e"
   copy_tree "$work" "$work-e2e"
   add_holdouts
@@ -1047,7 +1055,7 @@ land() {
   local rest=() blamed=false
   for i in "${list[@]}"; do
     stack "$i"
-    install
+    install_or_stop
     # shellcheck disable=SC2086
     if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
       rest+=("$i")
