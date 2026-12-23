@@ -2,6 +2,7 @@ import {
   deleteTransactions,
   type SourceName,
   splitTransaction,
+  type TransactionPatch,
   todayIso,
   updateTransaction,
   updateTransactions,
@@ -104,6 +105,13 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
       : "set must be an object";
   };
 
+  const namesUnknownCategory = async (sets: TransactionPatch[]) => {
+    for (const id of new Set(sets.map((set) => set.categoryId)))
+      if (id && !(await store().categoryExists(id))) return true;
+    return false;
+  };
+  const unknownCategory = () => bad("category not found");
+
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = plainObject(body) ?? {};
@@ -111,6 +119,12 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     if (shapeError) return bad(shapeError);
     const { edit, skipped } = await skipSplitCategories(store(), input as Record<string, unknown>);
     if (!edit) return Response.json({ error: skippedNote(skipped), skipped }, { status: 400 });
+    // Parsed first, so only a well formed edit of at most 500 rows is looked up.
+    const parsed = updateTransactions.parse({ ...edit });
+    if (parsed.ok) {
+      const { set, updates } = parsed.value;
+      if (await namesUnknownCategory(updates?.map((u) => u.set) ?? [set])) return unknownCategory();
+    }
     const outcome = await store().run(updateTransactions, { ...edit, today: appToday(c) });
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId, skipped }) : refusal(outcome);
   });
@@ -131,6 +145,8 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.patch("/transactions/:id", async (c) => {
     const set = await c.req.json().catch(() => null);
     const id = c.req.param("id");
+    const parsed = updateTransaction.parse({ id, set });
+    if (parsed.ok && (await namesUnknownCategory([parsed.value.set]))) return unknownCategory();
     const outcome = await store().run(updateTransaction, { id, set, today: appToday(c) });
     if (!outcome.ok && outcome.code === "invalid_input") return bad(outcome.message);
     return found(outcome.ok ? await store().transactionById(id) : null, "transaction");

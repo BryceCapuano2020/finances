@@ -333,6 +333,35 @@ describe("PATCH /transactions/:id", () => {
   });
 });
 
+describe("PATCH with a category that does not exist", () => {
+  it.each([
+    ["/transactions/t1", { categoryId: "nope" }],
+    ["/transactions/t1", { categoryId: "c".repeat(20_000) }],
+    ["/transactions", { ids: ["t1"], set: { categoryId: "nope" } }],
+    [
+      "/transactions",
+      {
+        updates: [
+          { id: "t1", set: { categoryId: "c2" } },
+          { id: "t2", set: { categoryId: "nope" } },
+        ],
+      },
+    ],
+  ])("refuses %s and writes nothing (%#)", async (path, body) => {
+    const { send, store } = await setup();
+    const before = await store.transactionById("t1");
+    const res = await send("PATCH", path, body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "category not found" });
+    expect(await store.transactionById("t1")).toEqual(before);
+  });
+
+  it("still clears a category with null", async () => {
+    const { send } = await setup();
+    expect((await send("PATCH", "/transactions/t1", { categoryId: null })).status).toBe(200);
+  });
+});
+
 describe("PATCH /transactions with a category and bad ids", () => {
   const set = { categoryId: "c1" };
 
