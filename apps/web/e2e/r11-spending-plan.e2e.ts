@@ -62,12 +62,20 @@ test("Breakdown expanders open together and keep their rows in place", async ({ 
   await openDemo(page, "/spending");
   const more = page.locator("section.breakdown button.more");
   const count = await more.count();
-  for (let i = 0; i < count; i++) await more.nth(i).click();
+  const open = page.locator("section.breakdown .reveal[data-open='true']");
+  for (let i = 0; i < count; i++) {
+    await more.nth(i).click();
+    // An opening row pushes the buttons below it, and a button that moves mid-press gets no click.
+    await expect(open).toHaveCount(i + 1);
+    await page
+      .locator("section.breakdown")
+      .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  }
   for (let i = 0; i < count; i++)
     await expect(more.nth(i)).toHaveAttribute("aria-expanded", "true");
   await more.first().click();
   await expect(more.first()).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("section.breakdown .reveal[data-open='true']")).toHaveCount(count - 1);
+  await expect(open).toHaveCount(count - 1);
 });
 
 test("hovering a category in the Spending breakdown shows a 12 month trend", async ({ page }) => {
