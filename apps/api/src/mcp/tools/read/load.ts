@@ -4,6 +4,7 @@ import {
   historyStart,
   type IsoDate,
   type Named,
+  pinUnposted,
   type Snapshot,
   scopeSnapshot,
 } from "@finances/core";
@@ -13,7 +14,9 @@ import type { ToolContext } from "../../contract.ts";
 export const historyFrom = (ctx: ToolContext): IsoDate => historyStart(ctx.today);
 
 const scoped = async (ctx: ToolContext, snapshot: Promise<Snapshot>): Promise<Snapshot> =>
-  scopeSnapshot(await snapshot, ctx.allows);
+  ctx.connection.accountIds === "all"
+    ? pinUnposted(await snapshot)
+    : scopeSnapshot(await snapshot, ctx.allows);
 
 const asShown = (s: Snapshot): Snapshot => ({
   ...s,
