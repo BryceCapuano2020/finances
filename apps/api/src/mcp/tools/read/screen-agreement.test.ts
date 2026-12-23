@@ -39,8 +39,10 @@ const generate = (seed: number) => {
   };
 };
 
-it("gives the figures the screens show, for any household", async () => {
-  for (let seed = 1; seed <= HOUSEHOLDS; seed++) {
+// One test per household, so each has its own timeout however busy the machine is.
+it.each(Array.from({ length: HOUSEHOLDS }, (_, i) => i + 1))(
+  "gives the figures the screens show, for household %i",
+  async (seed) => {
     const { day, charges, payCents, balanceCents } = generate(seed);
     const month = "2026-09";
     const today = `${month}-${String(day).padStart(2, "0")}`;
@@ -61,7 +63,7 @@ it("gives the figures the screens show, for any household", async () => {
     const flow = cashFlowViews(screen, `${month}-01`, monthEnd(month), today, exact).soFar.headline;
     const rate = flow.ratePercent === null ? null : flow.ratePercent / 100;
 
-    expect(await ask("get_overview"), `household ${seed}`).toMatchObject({
+    expect(await ask("get_overview")).toMatchObject({
       flexible_spent_cents: flexible.spentCents,
       usual_cents: flexible.referenceToDateCents,
       drift_cents: flexible.deltaCents,
@@ -88,5 +90,5 @@ it("gives the figures the screens show, for any household", async () => {
       saved_cents: flow.savedCents,
       savings_rate: rate,
     });
-  }
-});
+  },
+);
