@@ -16,6 +16,8 @@ const palette = async (page: Page, text: string, first: RegExp) => {
   await input.fill(text);
   await expect(page.locator(".palette-list .menu-option").first()).toContainText(first);
   await input.press("Enter");
+  // The clock is stopped, and the palette needs time to close.
+  await page.clock.runFor(500);
   await expect(input).toHaveCount(0);
 };
 
@@ -63,6 +65,8 @@ const open = async (page: Page, older: boolean) => {
   });
   await page.locator("main h1").waitFor();
   await recordToasts(page);
+  // Stops the clock, so only the test or a new notice can close the merge's Undo window.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
   const sent = {
     merge: page.waitForRequest((r) => r.url().endsWith("/api/categories/restaurants/merge")),
     refile: page.waitForRequest((r) => r.method() === "PATCH"),
@@ -126,6 +130,8 @@ for (const older of [false, true]) {
     expect(merges).toEqual([]);
     await answer("refile");
     await sentMerge;
+    // The merge leaves before "Moved" is drawn, and a refusal replaces a success notice at once.
+    await expect(page.locator(".toast")).toContainText(MOVED);
     await answer("merge");
     await expect(page.locator(".toast")).toHaveText(REFUSED);
     expect(await named(page)).toEqual([MERGED, MOVED, REFUSED]);
