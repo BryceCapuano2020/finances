@@ -1,6 +1,7 @@
 import { DEMO_TODAY, demoSnapshot, netWorthView } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
+import { validateOutput } from "../../test/mcp/validate-output.ts";
 import { writeFixture } from "../../test/mcp/write-fixture.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call, fakeLedger, readContext } from "../../test/mcp-read.ts";
@@ -8,7 +9,6 @@ import { scheduleFixture } from "../../test/schedule.ts";
 import { getInvestments } from "./tools/read/investments.ts";
 import { getNetWorth } from "./tools/read/networth.ts";
 import { getSchedule } from "./tools/read/schedule.ts";
-import { validateOutput } from "./tools/read/testing.ts";
 import { searchTransactions } from "./tools/read/transactions.ts";
 
 const NOW = new Date("2030-02-01T12:00:00Z");

@@ -1,8 +1,8 @@
 import { DEMO_TODAY, demoSnapshot, reviewQueue } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { getReviewQueue } from "./review.ts";
-import { validateOutput } from "./testing.ts";
 
 type Item = {
   transaction_id: string;

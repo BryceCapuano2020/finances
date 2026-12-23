@@ -1,8 +1,8 @@
 import type { ChangeBatch } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { listChanges } from "./changes.ts";
-import { validateOutput } from "./testing.ts";
 
 const batch = (
   id: string,

@@ -6,9 +6,9 @@ import {
   reviewQueue,
 } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, readContext } from "../../../../test/mcp-read.ts";
 import { getOverview } from "./overview.ts";
-import { validateOutput } from "./testing.ts";
 
 it("returns the headline figures the screens show", async () => {
   const { data } = await call(getOverview, {});

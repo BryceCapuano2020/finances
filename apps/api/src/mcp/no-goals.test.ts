@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
+import { snapshotTools } from "../../test/mcp/snapshot.ts";
 import { writeFixture } from "../../test/mcp/write-fixture.ts";
 import { TOOL_ORDER } from "./contract.ts";
 import { TOOLS } from "./registry.ts";
-import { snapshotTools } from "./snapshot.ts";
 
 // Goals were scrapped on 2026-12-15. The one place the word may appear is the
 // message that rejects a rule action that links a goal.

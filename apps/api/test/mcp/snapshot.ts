@@ -1,7 +1,7 @@
 import { argsSchema, outputSchema } from "@finances/core";
-import { isWrite, type ToolDef } from "./contract.ts";
-import { ordered } from "./registry.ts";
-import { WRITE_RESULT, writeInput } from "./shapes.ts";
+import { isWrite, type ToolDef } from "../../src/mcp/contract.ts";
+import { ordered } from "../../src/mcp/registry.ts";
+import { WRITE_RESULT, writeInput } from "../../src/mcp/shapes.ts";
 
 type Schema = { required?: string[]; properties?: Record<string, unknown> };
 

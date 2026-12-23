@@ -1,7 +1,7 @@
 import { type Account, demoSnapshot, type Transaction } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
-import { validateOutput } from "./testing.ts";
 import { searchTransactions } from "./transactions.ts";
 
 type Row = {

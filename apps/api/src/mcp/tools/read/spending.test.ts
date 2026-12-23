@@ -1,8 +1,8 @@
 import { cashFlow, DEMO_TODAY, demoSnapshot, monthEnd } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { getSpending } from "./spending.ts";
-import { validateOutput } from "./testing.ts";
 
 type Row = {
   category_id: string;

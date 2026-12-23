@@ -9,7 +9,7 @@ export const WORKER_PATHS = [
   "/.well-known/oauth-*",
 ];
 
-export const isWorkerPath = (path: string) =>
+const isWorkerPath = (path: string) =>
   WORKER_PATHS.some((rule) =>
     rule.endsWith("*") ? path.startsWith(rule.slice(0, -1)) : path === rule,
   );

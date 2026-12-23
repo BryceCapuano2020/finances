@@ -7,12 +7,10 @@ import {
   recurringResult,
   rulesResult,
   transactionsResult,
-} from "./fixtures.ts";
+} from "../../../test/monarch/fixtures.ts";
 import { cents, collectKey, unwrap } from "./json.ts";
 import {
   accountIdsByName,
-  accountType,
-  cadenceOf,
   categoryIdsByName,
   mapAccounts,
   mapBudget,
@@ -28,6 +26,15 @@ const accounts = mapAccounts(accountsResult, "2030-11-10T00:00:00Z");
 const categories = mapCategories(categoriesResult);
 const accountIds = new Set(accounts.map((a) => a.id));
 const categoryIds = new Set(categories.map((c) => c.id));
+
+// The type and cadence one raw name maps to.
+const accountType = (type: string) =>
+  mapAccounts({ accounts: [{ id: "a", type }] }, "2030-11-10T00:00:00Z")[0]?.type;
+const cadenceOf = (frequency: string) => {
+  const stream = { stream_id: "s", frequency };
+  const raw = { recurring_transaction_streams: [stream] };
+  return mapRecurring(raw, new Map(), new Map())[0]?.cadence ?? null;
+};
 
 describe("json helpers", () => {
   it("converts floats to integer cents", () => {

@@ -1,21 +1,20 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
+import { AUTH_ORIGIN, fakeMonarch, MCP_URL } from "../../../test/monarch/fake.ts";
+import { tokenStore } from "../../../test/monarch/token-store.ts";
 import type { Env } from "../../env.ts";
-import { AUTH_ORIGIN, fakeMonarch, MCP_URL } from "./fake.ts";
-import { challengeFor, finishAuth, monarchAuth, startAuth, tokenStore } from "./oauth.ts";
+import { finishAuth, monarchAuth, startAuth } from "./oauth.ts";
 
 const envFor = (db: D1Database): Env =>
   ({ DB: db, APP_ORIGIN: "https://api.example.test", MONARCH_MCP_URL: MCP_URL }) as Env;
 
 const clock = (ms: number) => () => new Date(ms);
 
-describe("oauth", () => {
-  it("computes the RFC 7636 S256 challenge", async () => {
-    expect(await challengeFor("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
-      "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-    );
-  });
+// The RFC 7636 S256 challenge of a verifier.
+const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
 
+describe("oauth", () => {
   it("discovers, registers, stores pending state and returns the authorize url", async () => {
     const db = testD1();
     const fake = fakeMonarch();
@@ -28,9 +27,7 @@ describe("oauth", () => {
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     const row = await tokenStore(db).row();
     expect(url.searchParams.get("state")).toBe(row?.state);
-    expect(url.searchParams.get("code_challenge")).toBe(
-      await challengeFor(row?.pkceVerifier ?? ""),
-    );
+    expect(url.searchParams.get("code_challenge")).toBe(s256(row?.pkceVerifier ?? ""));
     const register = fake.seen.find((s) => s.url.endsWith("/register"));
     expect(JSON.parse(register?.body ?? "{}")).toMatchObject({
       redirect_uris: ["https://api.example.test/auth/monarch/callback"],

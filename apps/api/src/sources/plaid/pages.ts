@@ -24,7 +24,7 @@ export interface Changes {
 
 const LOADING = new Set(["NOT_READY", "INITIAL_UPDATE_COMPLETE"]);
 
-export const mergePages = (pages: SyncPage[]): Omit<Changes, "cursor" | "historyReady"> => {
+const mergePages = (pages: SyncPage[]): Omit<Changes, "cursor" | "historyReady"> => {
   const upserts = new Map<string, PlaidTransaction>();
   const removed = new Set<string>();
   for (const page of pages) {

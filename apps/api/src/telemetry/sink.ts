@@ -4,7 +4,7 @@ export interface MetricsSink {
   write(point: MetricPoint, tenant: TenantKey): void;
 }
 
-export const noopSink: MetricsSink = { write: () => undefined };
+const noopSink: MetricsSink = { write: () => undefined };
 
 const analyticsSink = (dataset: AnalyticsEngineDataset): MetricsSink => ({
   write: (point, tenant) => dataset.writeDataPoint(toAnalyticsRow(point, tenant)),

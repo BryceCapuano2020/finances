@@ -1,12 +1,12 @@
 import type { LedgerWriter } from "@finances/core";
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
+import { fakeMonarch, MCP_URL } from "../../../test/monarch/fake.ts";
+import { transactionsResult } from "../../../test/monarch/fixtures.ts";
+import { tokenStore } from "../../../test/monarch/token-store.ts";
 import type { Env } from "../../env.ts";
-import { fakeMonarch, MCP_URL } from "./fake.ts";
-import { transactionsResult } from "./fixtures.ts";
 import { monarchAuthRoutes, monarchSource } from "./index.ts";
-import { tokenStore } from "./oauth.ts";
-import { budgetWindow } from "./sync.ts";
+import { syncMonarch } from "./sync.ts";
 
 const recorder = () => {
   const calls: [string, unknown[]][] = [];
@@ -161,12 +161,17 @@ it("pages transactions until next_offset ends", async () => {
   ).toEqual([0, 100]);
 });
 
-it("computes the budget window", () => {
-  expect(budgetWindow("2030-01-15")).toEqual({
-    months: ["2029-12", "2030-01", "2030-02"],
-    start: "2029-12-01",
-    end: "2030-02-28",
-  });
+it("computes the budget window", async () => {
+  const asked: Record<string, unknown>[] = [];
+  const { writer, calls } = recorder();
+  const call = async (tool: string, args: Record<string, unknown>) => {
+    if (tool === "GetBudget") asked.push(args);
+    return {};
+  };
+  await syncMonarch(call, writer, "2030-01-01", "2030-01-15", "2030-01-15T00:00:00Z");
+  expect(asked).toMatchObject([{ start_date: "2029-12-01", end_date: "2030-02-28" }]);
+  const months = calls.filter(([n]) => n === "budget").map(([, args]) => args[0]);
+  expect(months).toEqual(["2029-12", "2030-01", "2030-02"]);
 });
 
 it("shows registration failures as a 502 page with the message", async () => {

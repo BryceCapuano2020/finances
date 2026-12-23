@@ -11,7 +11,7 @@ export type ToolCaller = (tool: string, args: Record<string, unknown>) => Promis
 
 const PROTOCOL_VERSION = "2025-06-18";
 
-export const parseSse = (text: string): unknown[] =>
+const parseSse = (text: string): unknown[] =>
   text
     .split(/\r?\n\r?\n/)
     .map((block) =>
@@ -33,7 +33,7 @@ const readMessage = async (res: Response, id: number): Promise<Record<string, un
   return found;
 };
 
-export const toolText = (result: Record<string, unknown>): unknown => {
+const toolText = (result: Record<string, unknown>): unknown => {
   const content = Array.isArray(result.content) ? result.content : [];
   const text = content
     .map(rec)

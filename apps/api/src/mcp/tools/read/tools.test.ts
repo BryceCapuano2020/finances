@@ -6,9 +6,9 @@ import {
   type Transaction,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, readContext } from "../../../../test/mcp-read.ts";
 import { READ_TOOLS } from "./index.ts";
-import { validateOutput } from "./testing.ts";
 
 const REQUIRED: Record<string, unknown> = {
   find_duplicates: { account: demoSnapshot().accounts[0]?.id },

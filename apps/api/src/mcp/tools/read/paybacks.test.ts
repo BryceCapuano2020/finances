@@ -1,9 +1,9 @@
 import { DEMO_TODAY, demoSnapshot, monthOf, unpairedPaybacks } from "@finances/core";
 import { expect, it } from "vitest";
+import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call } from "../../../../test/mcp-read.ts";
 import { getPaybacks } from "./paybacks.ts";
 import { getReviewQueue } from "./review.ts";
-import { validateOutput } from "./testing.ts";
 
 type Row = {
   transaction_id: string;

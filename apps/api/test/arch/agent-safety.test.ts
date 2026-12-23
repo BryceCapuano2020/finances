@@ -8,14 +8,14 @@ import { isWrite, TOOL_ORDER, type ToolDef } from "../../src/mcp/contract.ts";
 import { limitStore } from "../../src/mcp/limits.ts";
 import { ordered, TOOLS } from "../../src/mcp/registry.ts";
 import { runTool } from "../../src/mcp/run.ts";
+import { changeFixture } from "../changes/fixture.ts";
 import {
   breakingChanges,
   type ContractFile,
   nextContract,
   snapshotTools,
   type ToolSnapshot,
-} from "../../src/mcp/snapshot.ts";
-import { changeFixture } from "../changes/fixture.ts";
+} from "../mcp/snapshot.ts";
 import { writeFixture } from "../mcp/write-fixture.ts";
 import { testContext } from "../mcp.ts";
 import { TEST_TOOLS } from "../mcp-tools.ts";

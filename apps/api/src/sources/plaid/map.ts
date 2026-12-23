@@ -169,10 +169,3 @@ export const mapHoldings = (
   }
   return new Map([...byAccount].map(([id, symbols]) => [id, [...symbols.values()]]));
 };
-
-export const pendingMoves = (rows: PlaidTransaction[]) =>
-  rows.flatMap((t) =>
-    t.pending_transaction_id
-      ? [{ from: prefixed(t.pending_transaction_id), to: prefixed(t.transaction_id) }]
-      : [],
-  );

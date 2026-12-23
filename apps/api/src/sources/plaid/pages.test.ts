@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import { fakePlaid, plaidError } from "../../../test/plaid/fake.ts";
 import { plaidTx } from "../../../test/plaid/rows.ts";
 import { type PlaidApi, PlaidError } from "./client.ts";
-import { fetchChanges, mergePages } from "./pages.ts";
+import { fetchChanges, type SyncPage } from "./pages.ts";
 
-const page = (over: Partial<Parameters<typeof mergePages>[0][number]> = {}) => ({
+const page = (over: Partial<SyncPage> = {}) => ({
   added: [],
   modified: [],
   removed: [],
@@ -13,8 +13,18 @@ const page = (over: Partial<Parameters<typeof mergePages>[0][number]> = {}) => (
   ...over,
 });
 
-it("keeps an add that follows a remove of the same id one page later", () => {
-  const merged = mergePages([
+// What a sync over these pages ends up with.
+const mergePages = (pages: SyncPage[]) => {
+  let n = 0;
+  const api: PlaidApi = async () => {
+    const at = n++;
+    return { ...pages[at], next_cursor: `m${at}`, has_more: at < pages.length - 1 } as never;
+  };
+  return fetchChanges(api, "access", null);
+};
+
+it("keeps an add that follows a remove of the same id one page later", async () => {
+  const merged = await mergePages([
     page({ removed: [{ transaction_id: "t1" }] }),
     page({ added: [plaidTx("t1")] }),
   ]);
@@ -22,8 +32,8 @@ it("keeps an add that follows a remove of the same id one page later", () => {
   expect(merged.removed).toEqual([]);
 });
 
-it("drops an add that a later page removes", () => {
-  const merged = mergePages([
+it("drops an add that a later page removes", async () => {
+  const merged = await mergePages([
     page({ added: [plaidTx("t1"), plaidTx("t2")] }),
     page({ removed: [{ transaction_id: "t1" }] }),
   ]);
@@ -31,8 +41,8 @@ it("drops an add that a later page removes", () => {
   expect(merged.removed).toEqual(["t1"]);
 });
 
-it("keeps the newest version of a modified row", () => {
-  const merged = mergePages([
+it("keeps the newest version of a modified row", async () => {
+  const merged = await mergePages([
     page({ added: [plaidTx("t1", { amount: 5 })] }),
     page({ modified: [plaidTx("t1", { amount: 7 })] }),
   ]);
