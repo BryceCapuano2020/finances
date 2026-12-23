@@ -4,7 +4,13 @@ import type { LimitStore } from "./limits.ts";
 import { JOB_PROMPTS, jobMessages } from "./prompts/index.ts";
 import { ordered } from "./registry.ts";
 import { type CallContext, runTool } from "./run.ts";
-import { servedAnnotations, servedOutput, standardSchema } from "./schema.ts";
+import {
+  SHARED_ARGUMENTS,
+  servedAnnotations,
+  servedInput,
+  servedOutput,
+  standardSchema,
+} from "./schema.ts";
 import { WRITE_RESULT, writeInput } from "./shapes.ts";
 
 const SERVER_VERSION = "1.0.0";
@@ -34,7 +40,10 @@ export const mcpServer = (
   prepare: (tool: ToolDef) => Promise<Prepared>,
   observe: ToolObserver = () => undefined,
 ) => {
-  const server = new McpServer({ name: "ingot", version: SERVER_VERSION });
+  const server = new McpServer(
+    { name: "ingot", version: SERVER_VERSION },
+    { instructions: SHARED_ARGUMENTS },
+  );
   for (const tool of visibleTools(tools, connection)) {
     const write = isWrite(tool);
     server.registerTool(
@@ -42,7 +51,7 @@ export const mcpServer = (
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: standardSchema(write ? writeInput(tool.input) : tool.input),
+        inputSchema: standardSchema(write ? writeInput(tool.input) : tool.input, servedInput(tool)),
         outputSchema: standardSchema(write ? WRITE_RESULT : tool.output, servedOutput(tool)),
         annotations: servedAnnotations(tool.annotations),
       },

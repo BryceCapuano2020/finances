@@ -132,6 +132,22 @@ it("keeps tools/list with both scopes under the size cap", async () => {
   await client.close();
 });
 
+it("says what the shared arguments mean once, in the instructions", async () => {
+  const { access_token } = await w.tokenFor("ledger:read ledger:write");
+  const client = await w.connect(access_token, { pin: "2026-07-28" });
+  const { tools } = await client.listTools();
+  const served = JSON.stringify(tools);
+  const shared = ["dry_run", "idempotency_key", "preview_handle", "expected", "run_id"];
+  for (const name of shared) expect(client.getInstructions()).toContain(name);
+  const write = tools.find((t) => t.name === "set_preferences");
+  const properties = write?.inputSchema.properties as Record<string, { description?: string }>;
+  for (const name of shared) expect(properties[name]).toBeDefined();
+  for (const name of shared) expect(properties[name]?.description).toBeUndefined();
+  expect(served).not.toContain("A replay returns the first result");
+  expect(served).not.toContain("detailed adds raw fields");
+  await client.close();
+});
+
 it("rotates the refresh token on use", async () => {
   const first = await w.tokenFor("ledger:read");
   const refresh = (token: string) =>

@@ -1,7 +1,7 @@
 import { type Args, argsSchema, outputSchema, validateArgs } from "@finances/core";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { isWrite, type ToolDef } from "./contract.ts";
-import { WRITE_RESULT } from "./shapes.ts";
+import { WRITE_RESULT, writeInput } from "./shapes.ts";
 
 type Input = Record<string, unknown>;
 
@@ -39,6 +39,39 @@ export const servedOutput = (tool: ToolDef): Json => {
 
 export const servedAnnotations = ({ idempotentHint, ...hints }: ToolDef["annotations"]) =>
   idempotentHint ? { ...hints, idempotentHint } : hints;
+
+const SAID_ONCE = [
+  "dry_run",
+  "idempotency_key",
+  "preview_handle",
+  "expected",
+  "run_id",
+  "response_format",
+];
+
+export const SHARED_ARGUMENTS =
+  "Write tools take these. dry_run: preview only, writes nothing. idempotency_key: a replay returns the first result. preview_handle: from a dry run, needed above 100 rows. expected: { entity_id: { field: before } } from a dry run. run_id: a run from start_run. In read tools, response_format detailed adds raw fields.";
+
+const saidOnce = (tool: ToolDef, name: string) =>
+  SAID_ONCE.includes(name) && (isWrite(tool) || name === "response_format");
+
+const unsaid = (tool: ToolDef, fields: Record<string, Json>) =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, schema]) => {
+      const { description, ...rest } = schema;
+      return [name, saidOnce(tool, name) ? rest : schema];
+    }),
+  );
+
+export const servedInput = (tool: ToolDef): Json => {
+  const json = argsSchema(isWrite(tool) ? writeInput(tool.input) : tool.input) as Json;
+  return Object.fromEntries(
+    Object.entries(json).map(([k, v]) => [
+      k,
+      k === "properties" ? unsaid(tool, v as Record<string, Json>) : v,
+    ]),
+  );
+};
 
 export const standardSchema = (
   args: Args,
