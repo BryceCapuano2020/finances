@@ -73,6 +73,19 @@ describe("an edit that changes what only the full history can work out", () => {
     expect(editMovesOlderTotals(year, "charge", rent)).toBe(true);
   });
 
+  it("is changing a loaded amount, which can make a new match", () => {
+    const full = household([
+      row("older", -1, 700, { accountId: "b", categoryId: "move" }),
+      row("charge", 0, -500),
+    ]);
+    const year = windowed(full, FROM);
+    const amount = { amountCents: -700 };
+    expect(sums(changed(year, "charge", amount))).not.toEqual(
+      sums(changed(full, "charge", amount)),
+    );
+    expect(editCrossesOlder(year, changed(year, "charge", amount))).toBe(true);
+  });
+
   it("is confirming the category of a tied row", () => {
     const year = windowed(paired, FROM);
     const confirmed = { categoryFromUser: true };
@@ -171,6 +184,7 @@ const anyEdit = fc.record({
     "show",
     "date",
     "split",
+    "amount",
     "delete",
     "payback",
     "transfer",
@@ -222,6 +236,7 @@ const applied = (
       };
     if (kind === "unlink") return { ...of, paybackLinks: [], transferPairs: [] };
     if (kind === "payback" || kind === "transfer") return of;
+    if (kind === "amount") return changed(of, t.id, { amountCents: u.amountCents });
     const splits =
       on % 2
         ? [{ categoryId, amountCents: t.amountCents }]

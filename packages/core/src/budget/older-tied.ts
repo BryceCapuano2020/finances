@@ -12,7 +12,6 @@ const transferOrImport = (a: Transaction, b: Transaction, days: number): boolean
   return a.amountCents === b.amountCents && sources && days <= POST_DAYS;
 };
 
-// A split or a payback changes the amount a pending row is matched on, so amounts say nothing here.
 const pendingTwin = (a: Transaction, b: Transaction): boolean => a.pending || b.pending;
 
 const grouped = <K>(rows: Transaction[], key: (t: Transaction) => K): Transaction[][] => {

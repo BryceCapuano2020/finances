@@ -92,7 +92,12 @@ export const editMovesOlderTotals = (
 };
 
 type Linked = Pick<Snapshot, "older" | "paybackLinks" | "transferPairs"> & {
-  transactions: readonly (OlderEdit & { id: string; date: IsoDate; splits?: unknown })[];
+  transactions: readonly (OlderEdit & {
+    id: string;
+    date: IsoDate;
+    splits?: unknown;
+    amountCents: number;
+  })[];
 };
 
 const linkEnds = (of: Linked): Map<string, [string, string]> =>
@@ -114,7 +119,9 @@ export const editCrossesOlder = (before: Linked, after: Linked): boolean => {
   if (after.transactions !== before.transactions)
     for (const t of after.transactions) {
       const was = loaded.get(t.id);
-      if (!was || was === t || MONEY.every((key) => was[key] === t[key])) continue;
+      if (!was || was === t) continue;
+      if (was.amountCents !== t.amountCents) return true;
+      if (MONEY.every((key) => was[key] === t[key])) continue;
       if (tied.has(t.id) || t.date < older.before) return true;
     }
   if (after.paybackLinks === before.paybackLinks && after.transferPairs === before.transferPairs)
