@@ -36,11 +36,17 @@ private struct AnyParams: Encodable, Sendable {
         case number(Int)
         case period(Period)
         case query(TransactionsQuery)
+        case flag(Bool)
+        case draft(CategoryDraft)
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let text = try? container.decode(String.self) {
                 self = .text(text)
+            } else if let flag = try? container.decode(Bool.self) {
+                self = .flag(flag)
+            } else if let draft = try? container.decode(CategoryDraft.self) {
+                self = .draft(draft)
             } else if let number = try? container.decode(Int.self) {
                 self = .number(number)
             } else if let period = try? container.decode(Period.self) {
@@ -57,6 +63,8 @@ private struct AnyParams: Encodable, Sendable {
             case .number(let number): try container.encode(number)
             case .period(let period): try container.encode(period)
             case .query(let query): try container.encode(query)
+            case .flag(let flag): try container.encode(flag)
+            case .draft(let draft): try container.encode(draft)
             }
         }
     }
@@ -69,7 +77,8 @@ private struct AnyParams: Encodable, Sendable {
 struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
         "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
-        "categories": CategoriesView.self, "category": CategoryView.self, "firstRow": FirstRowView.self,
+        "categories": CategoriesView.self, "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,
+        "merchantPage": MerchantPageView.self, "objectHistory": ObjectHistoryView.self, "firstRow": FirstRowView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,

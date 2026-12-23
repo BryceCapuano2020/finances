@@ -8,6 +8,7 @@ struct SpendingScreen: View {
         Group {
             switch navigator.spendingPage {
             case .overview: OverviewScreen()
+            case .cashflow: CashFlowScreen()
             case .transactions: TransactionsScreen()
             }
         }
@@ -19,6 +20,7 @@ struct SpendingScreen: View {
                 } else {
                     Picker("Page", selection: $navigator.spendingPage) {
                         Text("Overview").tag(SpendingPage.overview)
+                        Text("Cash flow").tag(SpendingPage.cashflow)
                         Text("Transactions").tag(SpendingPage.transactions)
                     }
                     .pickerStyle(.segmented)

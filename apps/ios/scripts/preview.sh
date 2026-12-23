@@ -57,7 +57,8 @@ for spec in "$@"; do
     if [ "$part" = size=narrow ]; then
       narrow=yes
     else
-      args+=("-${part%%=*}" "${part#*=}")
+      value=${part#*=}
+      args+=("-${part%%=*}" "${value//%20/ }")
     fi
   done
   if [ -n "$narrow" ]; then

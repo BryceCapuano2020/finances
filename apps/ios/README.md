@@ -53,6 +53,8 @@ Launch arguments open any screen on demo data with no taps.
 - Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `chart`, `compare` and `tap=categories`.
 - Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` and `sample=YES`, which adds a split row and a long name to demo data.
 - Review takes `reviewState=payback|done|undo|review`.
+- Cash flow, `spending/cashflow`, takes `period`, `steps`, `projected`, `flowCompare`, `flowTable`, `flowAll` and `flowNode=<node id>`.
+- `merchant=<name>`, with `%20` for a space in `preview.sh`, opens a merchant page and takes `merchantState=weekly|rename|excluded`. `category=<id>` opens a category page and takes `categorySheet=edit|merge|delete|bottom`.
 
 ```bash
 apps/ios/scripts/preview.sh spending/overview,period=year spending/transactions,txOpen=split,sample=YES review,reviewState=done

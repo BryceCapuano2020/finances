@@ -227,7 +227,7 @@ public final class AppStore {
     }
 
     @discardableResult
-    private func edit(
+    func edit(
         _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil,
         holds: Bool = false, applied: Applied? = nil
     ) async throws -> Made? {
@@ -386,7 +386,7 @@ public final class AppStore {
     }
 }
 
-private struct Made {
+struct Made {
     let token: Int
     let id: String?
     let replies: [String]

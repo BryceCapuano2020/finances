@@ -5,6 +5,7 @@ enum Destination: Hashable {
     case transaction(String)
     case account(String)
     case category(String)
+    case merchant(String)
     case rule(String)
     case categories, rules, connections, signIn
 }
@@ -16,7 +17,8 @@ struct DestinationView: View {
         switch destination {
         case .transaction(let id): TransactionDetailScreen(id: id)
         case .account(let id): AccountDetailScreen(id: id)
-        case .category(let id): CategoryDetailScreen(id: id)
+        case .category(let id): CategoryScreen(id: id)
+        case .merchant(let id): MerchantScreen(id: id)
         case .rule(let id): RuleDetailScreen(id: id)
         case .categories: CategoriesScreen()
         case .rules: RulesScreen()
