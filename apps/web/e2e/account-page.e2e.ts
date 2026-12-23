@@ -1,6 +1,12 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
-import { defineAccountLayoutTests, openFromWealth, panel, renameTo } from "./accountPageSuite.ts";
+import {
+  current,
+  defineAccountLayoutTests,
+  openFromWealth,
+  panel,
+  renameTo,
+} from "./accountPageSuite.ts";
 import { openDemo } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
@@ -32,8 +38,8 @@ test("a click opens the panel, Open as page opens the page and Wealth goes back"
   await expect(panel(page).getByRole("heading", { level: 2 }).first()).toHaveText("Checking 1001");
   await panel(page).getByRole("link", { name: "Open as page" }).click();
   await expect(page).toHaveURL(/#\/wealth\/account\/checking$/);
-  await expect(page.locator("main h1")).toHaveText("Checking 1001");
-  await page.locator(".obj-back").click();
+  await expect(current(page).locator("h1")).toHaveText("Checking 1001");
+  await current(page).locator(".obj-back").click();
   await expect(page).toHaveURL(/#\/wealth$/);
   await expect(panel(page)).toHaveCount(0);
 });
@@ -70,7 +76,7 @@ for (const cents of [false, true]) {
     expect(listed.every((a) => a.balance.includes(".") === cents)).toBe(true);
     for (const { id, balance } of listed) {
       await openDemo(page, `/wealth/account/${id}`);
-      await expect(page.locator(".obj-figure .value")).toHaveText(balance);
+      await expect(current(page).locator(".obj-figure .value")).toHaveText(balance);
     }
   });
 }
@@ -97,9 +103,9 @@ test("an account with no loaded rows still offers All transactions", async ({ pa
   await panel(page).getByRole("link", { name: "All transactions" }).click();
   await expect(page).toHaveURL(/transactions\?acct=brokerage/);
   await openDemo(page, "/wealth/account/auto");
-  await expect(page.locator(".obj-figure .value")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Holdings" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "All transactions" })).toBeVisible();
+  await expect(current(page).locator(".obj-figure .value")).toBeVisible();
+  await expect(current(page).getByRole("region", { name: "Holdings" })).toHaveCount(0);
+  await expect(current(page).getByRole("link", { name: "All transactions" })).toBeVisible();
 });
 
 test("a rename shows in Wealth and the drawer, and Undo restores it", async ({ page }) => {
@@ -176,6 +182,6 @@ for (const [address, lands] of [
   test(`${address} ends at the account that is live now`, async ({ page }) => {
     await openLive(page, address, replacedTwice());
     await expect(page).toHaveURL(lands);
-    await expect(page.locator(".obj-figure .value")).toBeVisible();
+    await expect(current(page).locator(".obj-figure .value")).toBeVisible();
   });
 }
