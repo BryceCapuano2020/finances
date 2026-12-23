@@ -129,6 +129,15 @@ test.describe("editor and the list", () => {
     expect(await display()).toBe(closed);
   });
 
+  test("placing the card restyles the card alone, not everything inside it", async ({ page }) => {
+    await page.goto("/?demo#/spending/transactions");
+    await page.locator("[data-tx-open]").first().click();
+    await expect(drawer(page)).toBeVisible();
+    const top = (el: Element) => getComputedStyle(el).getPropertyValue("--panel-top");
+    expect(await drawer(page).evaluate(top)).toMatch(/px$/);
+    expect(await drawer(page).locator(".panel-amount").evaluate(top)).toBe("");
+  });
+
   test("below 1100 the editor floats over the list and Escape closes it", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/?demo#/spending/transactions");

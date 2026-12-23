@@ -9,7 +9,8 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     const filters = document.querySelector(".filters-block")?.getBoundingClientRect().top ?? 0;
     let top = Math.max(EDGE, filters);
     // The vars go on the card, not the grid host: a custom property set on the host restyles
-    // every row in the list, and a place runs several times as the card settles.
+    // every row in the list, and a place runs several times as the card settles. panel-place.css
+    // keeps them from being inherited, so the card's own contents are not restyled either.
     const place = () => {
       const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
       if (!card) return;

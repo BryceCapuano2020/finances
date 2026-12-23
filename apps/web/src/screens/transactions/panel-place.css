@@ -1,0 +1,16 @@
+/* usePanelBesideRow sets these on the card. They must not inherit: an inherited custom property
+   restyles every element inside the card each time the card is placed. */
+@property --panel-top {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --panel-right {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --panel-max {
+  syntax: "*";
+  inherits: false;
+}
