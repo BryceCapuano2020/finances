@@ -21,6 +21,7 @@ export const TOOL_ORDER = [
   "list_changes",
   "start_run",
   "get_run",
+  "export_data",
   "update_transactions",
   "split_transaction",
   "link_transactions",
@@ -50,6 +51,8 @@ export const TOOL_ORDER = [
   "undo_sync_run",
   "resume_connection",
   "mark_repaired",
+  "get_bank_matches",
+  "decide_bank_matches",
 ] as const;
 
 interface Hints {
@@ -112,9 +115,40 @@ export interface PlaidPort {
   undoRun(runId: string): Promise<Outcome<UndoneRun>>;
   resume(connectionId: string): Promise<Outcome<null>>;
   markRepaired(connectionId: string): Promise<Outcome<null>>;
+  bankMatches(connectionId: string): Promise<Outcome<BankMatches>>;
+  checkMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
+  confirmMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
+  runningMatch(connectionId: string): Promise<Outcome<RunningMatch>>;
+  discardableMatches(connectionId: string): Promise<Outcome<string[]>>;
+  discardMatches(connectionId: string): Promise<Outcome<null>>;
+}
+
+export interface MatchPicks {
+  matches: Record<string, string | null>;
+  likelyAccepted?: string[];
+}
+
+interface RunningMatch {
+  undoing: boolean;
+  picks: Record<string, string | null>;
+  paired: string[];
+}
+
+interface BankMatches {
+  itemId: string;
+  status: string;
+  historyReady: boolean;
+  accounts: { plaidAccount: string; name: string }[];
+}
+
+export interface DataPort {
+  tables: readonly string[];
+  rows(table: string, after: number): Promise<(Record<string, unknown> & { page_at: number })[]>;
+  csv(): Promise<string>;
 }
 
 export interface ToolContext {
+  data?: DataPort;
   ledger: AgentLedger;
   plaid?: PlaidPort;
   connection: ConnectionInfo;

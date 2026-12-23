@@ -8,8 +8,11 @@ import {
   type PlaidPort,
   type RunView,
 } from "../../mcp/contract.ts";
-import { type PlaidConfig, type PlaidDeps, plaidConfig } from "./client.ts";
-import { plaidItems } from "./items.ts";
+import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { heldActions, linkDeps } from "./held-actions.ts";
+import { type PlaidItem, plaidItems } from "./items.ts";
+import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
+import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { repairItem, resumeItem, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
@@ -28,6 +31,9 @@ const notConfigured = () =>
     message: "Bank sync is not set up on this server",
     fix: "Ask the owner to configure Plaid, then retry",
   });
+
+const refusedMatch = (message: string) =>
+  fail({ code: "conflict", message, fix: "Read get_bank_matches and list_connections" });
 
 const REFUSALS = {
   unknown_item: () => missing("for that run"),
@@ -62,8 +68,26 @@ export const plaidService = (
   const clock = () => (deps.now ?? (() => new Date()))();
   const use = async <T>(run: (config: PlaidConfig) => Promise<Outcome<T>>): Promise<Outcome<T>> => {
     const config = await plaidConfig(env, deps);
-    return config ? run(config) : notConfigured();
+    if (!config) return notConfigured();
+    try {
+      return await run(config);
+    } catch (e) {
+      if (!(e instanceof PlaidError)) throw e;
+      return fail({
+        code: "conflict",
+        message: `The bank answered with an error: ${e.code}`,
+        fix: "Check list_connections. The owner may need to reconnect the bank",
+      });
+    }
   };
+  const onItem = <T>(
+    id: string,
+    run: (config: PlaidConfig, item: PlaidItem) => Promise<Outcome<T>>,
+  ) =>
+    use<T>(async (config) => {
+      const item = await plaidItems(env.DB, config.vault).get(id);
+      return item ? run(config, item) : missing(id);
+    });
   return {
     connections: () =>
       use(async ({ vault }) => {
@@ -78,7 +102,7 @@ export const plaidService = (
               status: i.status,
               history_ready: i.historyReady,
               last_checked: i.lastSyncedAt,
-              error: i.error,
+              error: i.error ?? (await linkState(env.DB, i.itemId))?.error ?? null,
               newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
               consent_expires_at: i.consentExpiresAt,
               new_accounts: i.newAccounts,
@@ -152,6 +176,40 @@ export const plaidService = (
           });
         waitUntil(runPlaidSync(env, deps));
         return ok(null);
+      }),
+    bankMatches: (id) =>
+      onItem(id, async (config, item) => {
+        const read = await previewItem(env, deps, config, item);
+        return read.ok ? ok(read.preview) : refusedMatch(read.error);
+      }),
+    checkMatches: (id, body) =>
+      onItem(id, async (config, item) => {
+        if (!isConfirmation(body))
+          return fail({
+            code: "invalid_input",
+            message: "matches is required",
+            fix: "Fix the argument named in the message and retry",
+          });
+        const error = await linkRefusal(linkDeps(env, deps, config), item, body);
+        return error ? refusedMatch(error) : ok(null);
+      }),
+    confirmMatches: (id, body) =>
+      onItem(id, async (config, item) => {
+        const started = await confirmItem(env, deps, config, item, body);
+        if (!started.ok) return refusedMatch(started.error);
+        waitUntil(runLink(env, deps, config, id));
+        return ok(null);
+      }),
+    runningMatch: (id) => onItem(id, async () => ok(await runningMatch(env.DB, id))),
+    discardableMatches: (id) =>
+      onItem(id, async () => {
+        const found = await heldActions(env, deps).discardable(id);
+        return found.ok ? ok(found.waiting) : refusedMatch(found.error);
+      }),
+    discardMatches: (id) =>
+      onItem(id, async () => {
+        const done = await heldActions(env, deps).discard(id);
+        return done.ok ? ok(null) : refusedMatch(done.error);
       }),
     markRepaired: (id) =>
       use(async ({ vault }) => {

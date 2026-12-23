@@ -9206,6 +9206,51 @@
       }
     },
     {
+      "name": "export_data",
+      "title": "Export data",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": ["json", "csv"],
+            "description": "Defaults to json"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["next_cursor"],
+        "properties": {
+          "tables": {},
+          "text": {
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "update_transactions",
       "title": "Update transactions",
       "scope": "ledger:write",
@@ -13343,6 +13388,180 @@
             "type": "string",
             "maxLength": 200,
             "description": "Connection id from list_connections"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "A run from start_run"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_bank_matches",
+      "title": "Bank account matches",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["connection"],
+        "properties": {
+          "connection": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Connection id from list_connections"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["connection", "status", "history_ready", "accounts"],
+        "properties": {
+          "connection": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "history_ready": {
+            "type": "boolean"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "decide_bank_matches",
+      "title": "Decide bank matches",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["connection", "action"],
+        "properties": {
+          "connection": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Connection id from list_connections"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["confirm", "discard"]
+          },
+          "matches": {
+            "description": "{ plaid_account: imported account id, or null for a new one }"
+          },
+          "likely_accepted": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 5000,
+            "description": "plaid_id of each adopted.likely pair to accept"
           },
           "dry_run": {
             "type": "boolean",

@@ -285,6 +285,24 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   return { ok: true as const };
 };
 
+export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
+  if (item.status === "preview") {
+    const planned = await planSteps(deps, item, body);
+    return planned.ok ? null : planned.error;
+  }
+  if (item.status === "linking") return null;
+  const waiting = await waitingAccounts(deps.db, item.itemId);
+  const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
+  const running = await matchingSession(deps.db, item.itemId);
+  if (running) {
+    const claimed = await sessionAccounts(deps.db, running);
+    return [...named].every((id) => claimed.includes(id)) ? null : "Linking is running";
+  }
+  if (!named.size) return "Nothing is waiting";
+  const planned = await planSteps(deps, item, body, named);
+  return planned.ok ? null : planned.error;
+};
+
 const claimHeld = async (db: D1Database, itemId: string, accounts: string[], steps: Step[]) => {
   const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
   const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";
@@ -327,6 +345,27 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   if (!planned.ok) return (await join()) ?? planned;
   await claimHeld(deps.db, item.itemId, [...named], planned.steps);
   return (await join()) ?? { ok: true as const };
+};
+
+export const runningMatch = async (db: D1Database, itemId: string) => {
+  const steps = await db
+    .prepare(
+      `SELECT command, input_json FROM plaid_link_steps s JOIN plaid_items i ON i.item_id = s.item_id
+       WHERE s.item_id = ? AND i.status <> 'preview' ORDER BY seq`,
+    )
+    .bind(itemId)
+    .all<{ command: Command; input_json: string }>();
+  const inputs = (command: Command) =>
+    steps.results.filter((s) => s.command === command).map((s) => JSON.parse(s.input_json));
+  return {
+    undoing: inputs("rollback").length > 0,
+    picks: Object.fromEntries(
+      inputs("link_account").map((i) => [i.plaid_account, i.monarch_account]),
+    ) as Record<string, string | null>,
+    paired: (inputs("adopt_history") as AdoptHistory[]).flatMap((i) =>
+      i.pairs.map((p) => p.plaid_id),
+    ),
+  };
 };
 
 export const linkState = async (db: D1Database, itemId: string): Promise<LinkState | null> => {

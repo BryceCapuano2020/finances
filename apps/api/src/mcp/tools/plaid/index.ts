@@ -1,9 +1,10 @@
-import { type ChangeRow, arg as s } from "@finances/core";
+import { type ChangeRow, arg as s, snakeKeys } from "@finances/core";
 import {
   type ConnectionView,
   defineTool,
   defineWriteTool,
   fail,
+  type MatchPicks,
   type Outcome,
   ok,
   type PlaidPort,
@@ -11,6 +12,7 @@ import {
   type ToolDef,
 } from "../../contract.ts";
 import { counted } from "../../rows.ts";
+import { THIRD_PARTY_TEXT } from "../read/tool.ts";
 
 const CONNECTION = {
   kind: "text",
@@ -278,10 +280,222 @@ const markRepairedTool = defineWriteTool<{ connection: string }, string>({
   },
 });
 
+const snakeDeep = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(snakeDeep);
+  if (typeof value !== "object" || value === null) return value;
+  const inner = Object.entries(value).map(([k, v]) => [k, snakeDeep(v)]);
+  return snakeKeys(Object.fromEntries(inner));
+};
+
+const getBankMatches = defineTool<{ connection: string }, Record<string, unknown>>({
+  name: "get_bank_matches",
+  title: "Bank account matches",
+  description: `The review of a bank's accounts against imported history, for a first link or for held accounts. ${THIRD_PARTY_TEXT}`,
+  input: { connection: { ...CONNECTION } },
+  output: s.obj({
+    connection: s.str(),
+    status: s.str(),
+    history_ready: s.bool(),
+    accounts: s.arr(s.json()),
+  }).fields,
+  annotations: hints(true, true),
+  async run(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const read = await plaid.value.bankMatches(args.connection);
+    if (!read.ok) return read;
+    const { itemId, status, historyReady, accounts } = read.value;
+    return ok({
+      connection: itemId,
+      status,
+      history_ready: historyReady,
+      accounts: snakeDeep(accounts) as never,
+    });
+  },
+});
+
+interface DecideArgs {
+  connection: string;
+  action: "confirm" | "discard";
+  matches?: unknown;
+  likely_accepted?: string[];
+}
+
+interface Decision {
+  connection: string;
+  picks: MatchPicks | null;
+}
+
+const accountNamesById = async (ctx: ToolContext) =>
+  new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.name]));
+
+const UNDOING = "failed match undone";
+
+interface Decided {
+  id: string;
+  name: string;
+  after: string;
+}
+
+const resumable = async (
+  { picks: stored, paired }: { picks: Record<string, string | null>; paired: string[] },
+  picks: MatchPicks,
+  ctx: ToolContext,
+): Promise<Outcome<Decided[]>> => {
+  const asked = picks.matches ?? {};
+  const same =
+    Object.keys(asked).every((key) => Object.hasOwn(stored, key)) &&
+    Object.entries(stored).every(([key, pick]) => (asked[key] ?? null) === pick) &&
+    (picks.likelyAccepted ?? []).every((row) => paired.includes(row));
+  if (!same)
+    return fail({
+      code: "conflict",
+      message: `A match is already running with other picks: ${JSON.stringify(stored)}`,
+      fix: "Confirm again with those picks to finish it",
+    });
+  const names = await accountNamesById(ctx);
+  return ok(
+    Object.entries(stored).map(([account, pick]) => ({
+      id: account,
+      name: names.get(account) ?? account,
+      after: pick ?? "new account",
+    })),
+  );
+};
+
+const confirmable = async (
+  plaid: PlaidPort,
+  id: string,
+  picks: MatchPicks,
+  ctx: ToolContext,
+): Promise<Outcome<Decided[]>> => {
+  const running = await plaid.runningMatch(id);
+  if (!running.ok) return running;
+  const { undoing, picks: stored } = running.value;
+  if (undoing) return ok([{ id, name: id, after: UNDOING }]);
+  if (Object.keys(stored).length) return resumable(running.value, picks, ctx);
+  const read = await plaid.bankMatches(id);
+  if (!read.ok) return read;
+  const known = new Set(read.value.accounts.map((a) => a.plaidAccount));
+  const unknown = Object.keys(picks.matches ?? {}).filter((key) => !known.has(key));
+  if (unknown.length)
+    return fail({
+      code: "invalid_input",
+      message: `Not a waiting bank account: ${unknown.join(", ")}`,
+      fix: "Key matches by plaid_account from get_bank_matches",
+    });
+  const checked = await plaid.checkMatches(id, picks);
+  if (!checked.ok) return checked;
+  const someOnly = ["live", "paused"].includes(read.value.status);
+  return ok(
+    read.value.accounts
+      .filter((a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount))
+      .map((a) => ({
+        id: a.plaidAccount,
+        name: a.name,
+        after: picks.matches[a.plaidAccount] ?? "new account",
+      })),
+  );
+};
+
+const discardable = async (
+  plaid: PlaidPort,
+  id: string,
+  ctx: ToolContext,
+): Promise<Outcome<Decided[]>> => {
+  const waiting = await plaid.discardableMatches(id);
+  if (!waiting.ok) return waiting;
+  const read = await plaid.bankMatches(id).catch(() => null);
+  const names = new Map([
+    ...(await accountNamesById(ctx)),
+    ...(read?.ok ? read.value.accounts.map((a) => [a.plaidAccount, a.name] as const) : []),
+  ]);
+  return ok(
+    waiting.value.map((account) => ({
+      id: account,
+      name: names.get(account) ?? account,
+      after: "discarded",
+    })),
+  );
+};
+
+const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
+  name: "decide_bank_matches",
+  title: "Decide bank matches",
+  description:
+    "Confirms how a bank's accounts match imported history, or discards the held accounts' review. Read get_bank_matches first. A first link is discarded only by the owner.",
+  input: {
+    connection: { ...CONNECTION },
+    action: { kind: "enum", values: ["confirm", "discard"] },
+    matches: {
+      kind: "any",
+      optional: true,
+      description: "{ plaid_account: imported account id, or null for a new one }",
+    },
+    likely_accepted: {
+      kind: "list",
+      optional: true,
+      maxItems: 5000,
+      of: { kind: "text", maxLength: 200 },
+      description: "plaid_id of each adopted.likely pair to accept",
+    },
+  },
+  annotations: hints(false, false),
+  limits: "exempt",
+  async plan(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const found = await find(plaid.value, args.connection);
+    if (!found.ok) return found;
+    const confirm = args.action === "confirm";
+    if (!confirm && !["live", "paused"].includes(found.value.status))
+      return fail({
+        code: "conflict",
+        message: "Discarding a first link removes the bank, which stays with the owner",
+        fix: "Ask the owner to discard it in the app",
+      });
+    const picks = {
+      matches: args.matches,
+      ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
+    } as MatchPicks;
+    const listed = confirm
+      ? await confirmable(plaid.value, args.connection, picks, ctx)
+      : await discardable(plaid.value, args.connection, ctx);
+    if (!listed.ok) return listed;
+    const accounts = listed.value;
+    return ok({
+      ops: { connection: args.connection, picks: confirm ? picks : null },
+      preview: accounts.map((a) => ({
+        entity: "account",
+        entityId: a.id,
+        field: "match",
+        before: null,
+        after: a.after,
+        label: a.name,
+      })),
+      rows: accounts.length,
+      summary:
+        accounts[0]?.after === UNDOING
+          ? "Started undoing a failed match"
+          : `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
+    });
+  },
+  async apply({ connection, picks }, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const done = picks
+      ? await plaid.value.confirmMatches(connection, picks)
+      : await plaid.value.discardMatches(connection);
+    return done.ok ? ok({ changeId: null }) : done;
+  },
+});
+
 export const PLAID_TOOLS = [
   listConnections,
   syncNowTool,
   undoSyncRunTool,
   resumeConnectionTool,
   markRepairedTool,
+  getBankMatches,
+  decideBankMatches,
 ] as ToolDef[];

@@ -4,7 +4,7 @@ Rule: every action the owner can take in the app, and every figure shown, is pos
 
 Out of scope: linking and removing a bank (including discarding a first link), consent of assistants, operator data.
 
-Parity is not complete. The open rows are below. This table was read from the code on 2026-12-23 and was not run screen by screen. A row marked C arrives with that pull request. Remove the mark when it merges.
+Parity is not complete. The open rows are below. This table was read from the code on 2026-12-23 and was not run screen by screen.
 
 ## Open
 
@@ -63,8 +63,8 @@ Not gaps, because the app cannot do them either: setting a budget buffer, and ne
 | Connections | Status, last check, errors, sync, resume, repaired | `list_connections`, `sync_now`, `resume_connection`, `mark_repaired` |
 | Connections | Consent expiry and new accounts | `list_connections` |
 | Connections | Duplicates and merge | `find_duplicates`, `merge_transactions` |
-| Connections | Match bank accounts to history | `get_bank_matches`, `decide_bank_matches` C |
+| Connections | Match bank accounts to history | `get_bank_matches`, `decide_bank_matches` |
 | Activity | List, filters, rows, undo and redo | `list_changes`, `undo_change`, `undo_sync_run` |
-| Data | Download everything, download transactions | `export_data` C. Assistant connections and usage are left out |
+| Data | Download everything, download transactions | `export_data`. Assistant connections and usage are left out |
 | Display | Preferences | `set_preferences` |
 | Search and keyboard | Same actions as the screens | The tools above |

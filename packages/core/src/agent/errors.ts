@@ -1,6 +1,12 @@
 import type { JsonValue } from "../changes/types.ts";
 
-export type AgentErrorCode = "invalid_input" | "not_found" | "ambiguous_name" | "too_many_rows";
+export type AgentErrorCode =
+  | "invalid_input"
+  | "not_found"
+  | "ambiguous_name"
+  | "too_many_rows"
+  | "account_not_allowed"
+  | "stale";
 
 export interface AgentErrorBody {
   code: AgentErrorCode;
