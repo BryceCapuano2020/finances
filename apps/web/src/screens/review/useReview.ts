@@ -73,10 +73,11 @@ export const useReview = () => {
   const [mode, setMode] = useState<Mode>("card");
   const [depth, setDepth] = useState(session.undos.length);
   const [, tick] = useState(0);
-  const waiting = useRef<Command[]>([]);
+  const waiting = useRef<{ command: Command; on: string | undefined }[]>([]);
   const draining = useRef(false);
+  const linking = useRef(false);
   const committed = useRef<(() => void) | null>(null);
-  const current = useRef<(command: Command) => unknown>(() => undefined);
+  const current = useRef<(command: Command, on?: string) => unknown>(() => undefined);
 
   useEffect(() => {
     session.items = items;
@@ -257,8 +258,11 @@ export const useReview = () => {
     if (cursor === null || !tx || !match) return;
     const charge = snapshot.transactions.find((t) => t.id === match.chargeId);
     if (!charge) return;
+    linking.current = true;
     return run(async () => {
-      const link = await editors.replacePayback(match.paybackId, match.chargeId);
+      const link = await editors.replacePayback(match.paybackId, match.chargeId).finally(() => {
+        linking.current = false;
+      });
       await applyNow(
         cursor,
         { reviewed: true },
@@ -271,7 +275,8 @@ export const useReview = () => {
     });
   };
 
-  const execute = (command: Command) => {
+  const execute = (command: Command, on?: string) => {
+    if (on !== undefined && on !== tx?.id) return;
     if (command.type === "undo") return undo();
     if (command.type === "close") return setMode("card");
     if (command.type === "next") return move(1);
@@ -297,13 +302,17 @@ export const useReview = () => {
   };
 
   current.current = execute;
-  const dispatch = async (command: Command) => {
-    waiting.current.push(command);
+  // `on` is the card a command was meant for: the card clicked, or the card on screen for any card
+  // action pressed while a payback link is saving. It must not then act on the next card.
+  const dispatch = async (command: Command, on?: string) => {
+    const onCard = !["next", "prev", "undo", "close"].includes(command.type);
+    const held = onCard && (command.type === "payback" || linking.current);
+    waiting.current.push({ command, on: on ?? (held ? tx?.id : undefined) });
     if (draining.current) return;
     draining.current = true;
     try {
       for (let next = waiting.current.shift(); next; next = waiting.current.shift()) {
-        await current.current(next);
+        await current.current(next.command, next.on);
         await new Promise<void>((resolve) => {
           committed.current = resolve;
           tick((n) => n + 1);

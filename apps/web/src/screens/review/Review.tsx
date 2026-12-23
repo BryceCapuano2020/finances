@@ -40,6 +40,7 @@ export const Review = () => {
   const stage = useRef<HTMLDivElement>(null);
   const settle = useSettle(stage, r.tx?.id);
   const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
+    const on = event ? r.tx?.id : undefined;
     if (event) {
       const now = event.timeStamp;
       const last = lastClick.current;
@@ -53,7 +54,7 @@ export const Review = () => {
       if (settle.busy()) return;
       settle.acted(r.tx?.id);
     }
-    r.dispatch(command);
+    r.dispatch(command, on);
   };
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);

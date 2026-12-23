@@ -53,8 +53,49 @@ test("a double click on the payback match confirms one row", async ({ page }) =>
   await match.dblclick();
   await expect(page.locator(".rv-progress .done")).toHaveCount(1);
   await expect.poll(() => writes.length).toBe(1);
+  await expect(page.locator(".toast")).toHaveCount(1);
   await page.clock.runFor(2000);
   await expect(page.locator(".rv-progress .done")).toHaveCount(1);
   expect(links).toHaveLength(1);
   expect(writes).toHaveLength(1);
 });
+
+// The link is saved before the card moves on, so a slow connection leaves the card on screen for
+// a second click or another key.
+for (const again of ["click", "p", "x", "1", "e"] as const)
+  test(`${again} on a payback card still saving changes one row`, async ({ page }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await openLive(page, "/review", {
+      "POST /api/payback-links": async (route) => {
+        await held;
+        const { chargeId, paybackId } = route.request().postDataJSON();
+        await respond(200, { id: `link-${paybackId}`, chargeId, paybackId, confirmed: true })(
+          route,
+        );
+      },
+    });
+    const links = countRequests(page, "POST", /\/api\/payback-links$/);
+    const writes = countRequests(page, "PATCH", /\/api\/transactions\//);
+    const match = page.locator(".rv-card:not(.leaving) [data-payback-match]");
+    await expect(page.locator(".rv-card:not(.leaving)")).toBeVisible();
+    for (let i = 0; i < 60 && !(await match.count()); i++) await page.keyboard.press("j");
+    if (again === "click") {
+      // Far enough apart that the two are not taken for one double tap.
+      await match.click({ position: { x: 4, y: 4 } });
+      await match.click({ position: { x: 40, y: 4 } });
+    } else {
+      await page.keyboard.press("p");
+      await page.keyboard.press(again);
+    }
+    answer();
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(page.locator(".toast")).toHaveCount(1);
+    await page.clock.runFor(2000);
+    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+    await expect(page.locator(".rv-pop")).toHaveCount(0);
+    expect(links).toHaveLength(1);
+    expect(writes).toHaveLength(1);
+  });
