@@ -7,6 +7,7 @@ import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } fro
 import { accountDetailsById } from "./details.ts";
 import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
+import { holdNewTwins, withoutHeld } from "./held.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
 import { fetchMissingLogos } from "./logos.ts";
@@ -148,10 +149,12 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     const fetched = await ctx.api<AccountsAnswer>("/accounts/get", {
       access_token: item.accessToken,
     });
-    const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
+    const listed = mapAccounts(fetched.accounts, item.institutionName, stamp);
+    const held = await holdNewTwins(ctx.db, item.itemId, listed, stamp);
+    const mapped = listed.filter((a) => !held.has(a.id));
     const details = accountDetailsById(fetched.accounts);
-    await storeRawAccounts(ctx.db, fetched.accounts, stamp);
-    const unreported = await missingFrom(ctx, item.itemId, mapped, fetched);
+    await storeRawAccounts(ctx.db, withoutHeld(fetched.accounts, held), stamp);
+    const unreported = await missingFrom(ctx, item.itemId, listed, fetched);
     committed(
       syncAccounts.name,
       await ctx.ledger.run(

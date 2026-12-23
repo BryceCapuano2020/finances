@@ -13,6 +13,7 @@ const INFRA_TABLES = new Set([
   "plaid_raw_transactions",
   "plaid_raw_accounts",
   "plaid_link_steps",
+  "plaid_held_accounts",
   "oauth_tokens",
   "institution_logos",
   "prices",

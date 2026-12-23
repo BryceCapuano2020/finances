@@ -79,3 +79,8 @@ export const matchAccounts = (
 
 export const nothingToMatch = (plaid: MatchableAccount[], monarch: MatchableAccount[]): boolean =>
   matchAccounts(plaid, monarch).every((m) => m.kind === "new");
+
+export const importedTwins = (
+  arriving: MatchableAccount[],
+  earlier: MatchableAccount[],
+): string[] => arriving.filter((a) => !nothingToMatch([a], earlier)).map((a) => a.id);

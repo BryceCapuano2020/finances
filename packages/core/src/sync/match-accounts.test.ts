@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
+import { importedTwins, maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
 import type { MatchableAccount } from "./types.ts";
 
 const account = (over: Partial<MatchableAccount>): MatchableAccount => ({
@@ -174,5 +174,26 @@ describe("nothingToMatch", () => {
 
   it("is true for an empty item", () => {
     expect(nothingToMatch([], [account({ id: "m1" })])).toBe(true);
+  });
+});
+
+describe("importedTwins", () => {
+  const account = (id: string, mask: string | null) => ({
+    id,
+    name: id,
+    institution: "Sample Bank",
+    type: "cash" as const,
+    mask,
+    balance_cents: 100,
+  });
+
+  it("judges each arriving account on its own", () => {
+    const arriving = [account("a", "1111"), account("b", "2222"), account("c", "1111")];
+    expect(importedTwins(arriving, [account("old", "1111")])).toEqual(["a", "c"]);
+  });
+
+  it("counts an account that could be any of several", () => {
+    const earlier = [account("x", null), account("y", null)];
+    expect(importedTwins([account("a", "1111")], earlier)).toEqual(["a"]);
   });
 });
