@@ -43,6 +43,11 @@ public final class PeriodState {
         try await show(logic.periodOf(kind, anchor), within: limits)
     }
 
+    public func open(_ kind: PeriodKind, on date: String) async throws {
+        guard let limits else { return }
+        try await show(logic.periodOf(kind, date), within: limits)
+    }
+
     private func show(_ next: Period, within limits: PeriodLimits) async throws {
         let clamped = try await logic.clamp(next, to: limits)
         canStepBack = try await logic.stepAllowed(clamped, by: -1, within: limits)

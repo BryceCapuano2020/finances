@@ -24,3 +24,16 @@ extension Figure where Value == Text {
         self.init(label: label) { Text(text) }
     }
 }
+
+extension ViewTone? {
+    var style: Color {
+        switch self {
+        case .moneyIn: .green
+        case .over: .red
+        case .muted: .secondary
+        case .caution: .orange
+        case .accent: .accentColor
+        case nil: .primary
+        }
+    }
+}

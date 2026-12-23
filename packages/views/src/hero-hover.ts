@@ -40,3 +40,10 @@ export const tickLabel = (period: Period, index: number): string =>
   period.kind === "year"
     ? monthLabel(`${period.start.slice(0, 4)}-${String(index).padStart(2, "0")}`).slice(0, 3)
     : shortDate(addDays(period.start as IsoDate, index - 1));
+
+export const indexTicks = (last: number, count: number): number[] => {
+  if (last <= 1 || count < 2) return [1];
+  let step = 1;
+  while (Math.floor((last - 1) / step) + 1 > count) step += 1;
+  return Array.from({ length: Math.floor((last - 1) / step) + 1 }, (_, i) => 1 + i * step);
+};

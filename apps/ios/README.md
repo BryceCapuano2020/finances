@@ -48,10 +48,10 @@ Launch arguments open any screen on demo data with no taps.
 - Add `/first` to open the first row's detail, for example `spending/transactions/first`.
 - `-tab <id>` picks a tab: `spending`, `review`, `budget`, `wealth` or `settings`.
 
-`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves one screenshot per screen in `private/preview-ios/<screen>/screen.png`.
+`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves a light, a dark and a large text screenshot per screen in `private/preview-ios/<screen>/`. Add `,key=value` to pass a launch argument, and `,size=narrow` to use a 375 pt phone. Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `overview.chart` and `overview.compare`.
 
 ```bash
-apps/ios/scripts/preview.sh spending/overview spending/transactions/first settings/rules
+apps/ios/scripts/preview.sh spending/overview spending/overview,period=year settings/rules
 ```
 
 ## Run

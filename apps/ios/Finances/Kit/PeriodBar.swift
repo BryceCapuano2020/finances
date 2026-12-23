@@ -3,12 +3,14 @@ import SwiftUI
 
 struct PeriodBar: View {
     @Environment(PeriodState.self) private var periods
-    var kinds: [PeriodKind] = [.week, .month, .year]
+    var label: String?
+    var kinds = PeriodKind.allCases
 
     var body: some View {
         if let period = periods.period {
             HStack {
                 Button("Previous", systemImage: "chevron.left") { move(-1) }
+                    .frame(minWidth: 44, minHeight: 44)
                     .disabled(!periods.canStepBack)
                 Spacer()
                 Menu {
@@ -17,8 +19,14 @@ struct PeriodBar: View {
                     }
                 } label: {
                     VStack(spacing: 0) {
-                        Text(PeriodLabel.text(period))
-                            .font(.headline)
+                        HStack(spacing: 4) {
+                            Text(label ?? PeriodLabel.text(period))
+                                .font(.headline)
+                                .multilineTextAlignment(.center)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
                         if periods.isUpcoming {
                             Text("Upcoming").font(.caption).foregroundStyle(.secondary)
                         }
@@ -26,6 +34,7 @@ struct PeriodBar: View {
                 }
                 Spacer()
                 Button("Next", systemImage: "chevron.right") { move(1) }
+                    .frame(minWidth: 44, minHeight: 44)
                     .disabled(!periods.canStepForward)
             }
             .labelStyle(.iconOnly)

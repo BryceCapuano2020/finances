@@ -30,9 +30,12 @@ func snapshotText(reviewed: [String] = [], asOf: String = "2030-01-15", extra: S
 }
 
 func sameJSON(_ left: Data, _ right: Data) throws -> Bool {
-    let a = try JSONSerialization.jsonObject(with: left, options: .fragmentsAllowed) as AnyObject
-    let b = try JSONSerialization.jsonObject(with: right, options: .fragmentsAllowed) as AnyObject
-    return a.isEqual(b)
+    func rewritten(_ data: Data) throws -> AnyObject {
+        let value = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        let text = try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
+        return try JSONSerialization.jsonObject(with: text, options: .fragmentsAllowed) as AnyObject
+    }
+    return try rewritten(left).isEqual(rewritten(right))
 }
 
 final class MemoryCredentialStore: CredentialStore {

@@ -2,37 +2,78 @@
 set -euo pipefail
 
 if [ $# -eq 0 ]; then
-  echo "usage: apps/ios/scripts/preview.sh <screen>..." >&2
-  echo "example: apps/ios/scripts/preview.sh spending/overview spending/transactions/first settings/rules" >&2
+  echo "usage: apps/ios/scripts/preview.sh <screen>[,key=value...]..." >&2
+  echo "example: apps/ios/scripts/preview.sh spending/overview spending/overview,period=year settings/rules" >&2
   exit 64
 fi
 
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 device_name=${PREVIEW_DEVICE:-Finances Preview}
 device_type=${PREVIEW_DEVICE_TYPE:-iPhone 17}
-settle=${PREVIEW_SETTLE_SECONDS:-4}
+narrow_type=${PREVIEW_NARROW_DEVICE_TYPE:-iPhone 13 mini}
+settle=${PREVIEW_SETTLE_SECONDS:-5}
 derived=${TMPDIR:-/tmp}/finances-preview
 app=$derived/Build/Products/Debug-iphonesimulator/Finances.app
+installed=""
 
-udid=$(xcrun simctl list devices available | grep -F "$device_name (" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
-if [ -z "$udid" ]; then
-  udid=$(xcrun simctl create "$device_name" "$device_type")
-fi
-xcrun simctl bootstatus "$udid" -b >/dev/null
+device() {
+  local name=$1 type=$2 udid
+  udid=$(xcrun simctl list devices available | grep -F "$name (" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
+  if [ -z "$udid" ]; then
+    udid=$(xcrun simctl create "$name" "$type")
+  fi
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  echo "$udid"
+}
 
-if [ ! -f "$repo/packages/bridge/dist/shared.js" ]; then
-  (cd "$repo" && npm run build:bridge -w @finances/bridge >/dev/null)
-fi
-xcodebuild build -quiet -project "$repo/apps/ios/Finances.xcodeproj" -scheme Finances \
-  -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$derived"
-xcrun simctl install "$udid" "$app"
+build() {
+  if [ ! -f "$repo/packages/bridge/dist/shared.js" ]; then
+    (cd "$repo" && npm run build:bridge -w @finances/bridge >/dev/null)
+  fi
+  xcodebuild build -quiet -project "$repo/apps/ios/Finances.xcodeproj" -scheme Finances \
+    -destination "platform=iOS Simulator,id=$1" -derivedDataPath "$derived"
+}
 
-for screen in "$@"; do
+shot() {
+  local udid=$1 out=$2 look=$3 size=$4
+  shift 4
+  xcrun simctl ui "$udid" appearance "$look"
+  xcrun simctl ui "$udid" content_size "$size"
+  xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
+  xcrun simctl launch "$udid" dev.finances.app -demo YES "$@" >/dev/null
+  sleep "$settle"
+  xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
+  echo "$out"
+}
+
+for spec in "$@"; do
+  IFS=, read -ra parts <<<"$spec"
+  screen=${parts[0]}
+  args=(-screen "$screen")
+  label=""
+  narrow=""
+  for part in "${parts[@]:1}"; do
+    label+="${label:+,}$part"
+    if [ "$part" = size=narrow ]; then
+      narrow=yes
+    else
+      args+=("-${part%%=*}" "${part#*=}")
+    fi
+  done
+  if [ -n "$narrow" ]; then
+    udid=$(device "$device_name Narrow" "$narrow_type")
+  else
+    udid=$(device "$device_name" "$device_type")
+  fi
+  if [[ $installed != *"$udid"* ]]; then
+    build "$udid"
+    xcrun simctl install "$udid" "$app"
+    installed+=" $udid"
+  fi
   out=$repo/private/preview-ios/$screen
   mkdir -p "$out"
-  xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
-  xcrun simctl launch "$udid" dev.finances.app -demo YES -screen "$screen" >/dev/null
-  sleep "$settle"
-  xcrun simctl io "$udid" screenshot "$out/screen.png" >/dev/null 2>&1
-  echo "$out/screen.png"
+  stem=$out/${label:-screen}
+  shot "$udid" "$stem.png" light large "${args[@]}"
+  shot "$udid" "$stem-dark.png" dark large "${args[@]}"
+  shot "$udid" "$stem-large.png" light extra-extra-extra-large "${args[@]}"
 done
