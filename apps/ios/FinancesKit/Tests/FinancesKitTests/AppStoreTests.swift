@@ -56,7 +56,7 @@ func makeStore(
 
 extension AppStore {
     func unreviewed() async -> [String] {
-        (await view("review") as RowsView?)?.rows.map(\.id) ?? []
+        (await view("review") as ReviewView?)?.visit.map(\.id) ?? []
     }
 }
 
@@ -99,8 +99,8 @@ struct AppStoreTests {
         let store = try makeStore(snapshots: snapshots)
         await store.load(demo: false)
         #expect(snapshots.saved.withLock { $0 } == [text])
-        let rows: RowsView? = await store.view("review")
-        #expect(rows?.rows.first?.amount.text == "$12.50")
+        let review: ReviewView? = await store.view("review")
+        #expect(review?.card?.amount.text == "$12.50")
     }
 
     @Test func ignoresACacheItCannotRead() async throws {
@@ -180,7 +180,7 @@ struct AppStoreTests {
         await store.load(demo: true)
         let first = try #require(await store.unreviewed().first)
         func reviewed() async -> Bool? {
-            (await store.view("transaction", IdParams(first)) as TransactionView?)?.transaction?.reviewed
+            (await store.view("transaction", IdParams(first)) as TransactionPageView?)?.isOn("reviewed")
         }
         #expect(await reviewed() == false)
         try await store.review(first, true)
@@ -202,6 +202,6 @@ struct AppStoreTests {
         #expect(store.storedCredentials() == nil)
         #expect(snapshots.cleared.withLock { $0 })
         #expect(!store.hasData)
-        #expect(await store.view("review") as RowsView? == nil)
+        #expect(await store.view("review") as ReviewView? == nil)
     }
 }

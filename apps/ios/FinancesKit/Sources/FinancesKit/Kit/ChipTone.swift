@@ -1,3 +1,3 @@
 public enum ChipTone: String, Codable, Sendable {
-    case positive, neutral, muted
+    case moneyIn = "in", over, muted, caution, accent
 }

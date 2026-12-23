@@ -20,6 +20,7 @@ public final class AppStore {
     public private(set) var demo = false
     public private(set) var sync = Sync.syncing
     public private(set) var undoable: Undo?
+    public private(set) var undone: Int?
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
@@ -32,6 +33,7 @@ public final class AppStore {
     private var failures = 0
     private var failure = Sync.idle
     private var writes: Task<Void, Never>?
+    private var loadingOlder = false
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
         self.logic = logic
@@ -69,12 +71,62 @@ public final class AppStore {
     }
 
     public func review(_ id: String, _ reviewed: Bool) async throws {
-        try await edit("review", ReviewInput(id: id, reviewed: reviewed), offersUndo: true)
+        try await edit("review", ReviewInput(id: id, reviewed: reviewed))
+    }
+
+    @discardableResult
+    public func patch(_ ids: [String], _ set: RowPatch, verb: String? = nil) async throws -> Int? {
+        try await edit("patch", PatchInput(ids: ids, set: set, verb: verb))?.token
+    }
+
+    @discardableResult
+    public func setTags(_ id: String, _ tagIds: [String]) async throws -> Int? {
+        try await edit("tags", TagsInput(id: id, tagIds: tagIds))?.token
+    }
+
+    public func createTag(_ name: String) async throws -> String? {
+        guard let made = try await edit("addTag", TagInput(name: name), offersUndo: false) else { return nil }
+        let reply = made.replies.first.flatMap { try? JSONDecoder().decode(Reply.self, from: Data($0.utf8)) }
+        return reply?.id ?? made.id
+    }
+
+    @discardableResult
+    public func payback(_ id: String, chargeId: String, paybackId: String) async throws -> Int? {
+        try await edit("payback", PaybackInput(id: id, chargeId: chargeId, paybackId: paybackId))?.token
+    }
+
+    @discardableResult
+    public func rule(_ id: String, visit: [ReviewVisit]) async throws -> Int? {
+        try await edit("rule", RuleInput(id: id, visit: visit))?.token
+    }
+
+    public func sample() async throws {
+        guard demo else { return }
+        try await edit("sample", NoParams(), offersUndo: false)
     }
 
     public func undo() async throws {
-        guard let undo = undoable else { return }
-        try await edit("undo", UndoInput(token: undo.token), offersUndo: false)
+        guard let token = undoable?.token else { return }
+        try await undo(token: token)
+    }
+
+    public func undo(token: Int) async throws {
+        if undoable?.token == token { undoable = nil }
+        await writes?.value
+        try await edit("undo", UndoInput(token: token), offersUndo: false, undoing: token)
+    }
+
+    public func loadOlder(_ query: TransactionsQuery) async throws {
+        guard hasData, !demo, !loadingOlder else { return }
+        loadingOlder = true
+        defer { loadingOlder = false }
+        let opened = session
+        let params = TransactionsParams(query: query)
+        guard let request = try await logic.olderRequest(params).request, opened == session else { return }
+        let data = try await writer.send(ApiRequest(method: request.method, path: request.path, body: nil))
+        guard opened == session else { return }
+        try await logic.addOlder(params, String(decoding: data, as: UTF8.self))
+        revision += 1
     }
 
     public func dismissUndo() {
@@ -97,54 +149,75 @@ public final class AppStore {
         await snapshots.clear()
     }
 
-    private func edit(_ name: String, _ input: some Encodable & Sendable, offersUndo: Bool) async throws {
-        guard hasData else { return }
+    @discardableResult
+    private func edit(
+        _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil
+    ) async throws -> Made? {
+        guard hasData else { return nil }
         let opened = session
         let live = !demo
         let seen = failures
         undoable = nil
         let pending = try await logic.edit(name, input)
-        guard opened == session else { return }
+        guard opened == session else { return nil }
         latest = pending.token
+        if let undoing { undone = undoing }
+        if offersUndo, let label = pending.label { undoable = Undo(token: pending.token, label: label) }
         revision += 1
-        if live {
+        var replies: [String] = []
+        if live, !pending.requests.isEmpty {
             sync = .syncing
             do {
-                try await send(pending.request)
+                replies = try await send(pending)
             } catch {
-                await logic.revert(pending.token)
                 if opened == session {
                     revision += 1
+                    if undoable?.token == pending.token { undoable = nil }
                     failures += 1
                     failure = Self.sync(for: error)
                     sync = failure
+                    if pending.requests.count > 1 { await load(demo: false, unseen: seen) }
                 }
                 throw error
             }
+        } else {
+            await logic.confirm(pending.token, [])
         }
-        await logic.confirm(pending.token)
+        let made = Made(token: pending.token, id: pending.id, replies: replies)
         guard opened == session else {
             if live, !demo { await load(demo: false) }
-            return
+            return made
         }
         if writing == 0, sync == .syncing { sync = .idle }
-        if offersUndo, latest == pending.token { undoable = Undo(token: pending.token, label: pending.label) }
-        guard live else { return }
+        if !replies.isEmpty { revision += 1 }
+        guard live, !pending.requests.isEmpty else { return made }
         await cache()
         if pending.reread, opened == session { await load(demo: false, unseen: seen) }
+        return made
     }
 
-    private func send(_ request: ApiRequest) async throws {
+    private func send(_ pending: PendingEdit) async throws -> [String] {
         let earlier = writes
         let writer = writer
+        let logic = logic
         let write = Task {
             await earlier?.value
-            _ = try await writer.send(request)
+            do {
+                var replies: [String] = []
+                for request in pending.requests {
+                    replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                }
+                await logic.confirm(pending.token, replies)
+                return replies
+            } catch {
+                await logic.revert(pending.token)
+                throw error
+            }
         }
         writes = Task { _ = await write.result }
         writing += 1
         defer { writing -= 1 }
-        try await write.value
+        return try await write.value
     }
 
     private func cache() async {
@@ -157,6 +230,7 @@ public final class AppStore {
         session += 1
         hasData = false
         undoable = nil
+        undone = nil
         revision += 1
         await logic.close()
     }
@@ -213,9 +287,45 @@ public final class AppStore {
     }
 }
 
+private struct Made {
+    let token: Int
+    let id: String?
+    let replies: [String]
+}
+
+private struct Reply: Decodable {
+    let id: String?
+}
+
 private struct ReviewInput: Encodable, Sendable {
     let id: String
     let reviewed: Bool
+}
+
+private struct PatchInput: Encodable, Sendable {
+    let ids: [String]
+    let set: RowPatch
+    let verb: String?
+}
+
+private struct TagsInput: Encodable, Sendable {
+    let id: String
+    let tagIds: [String]
+}
+
+private struct TagInput: Encodable, Sendable {
+    let name: String
+}
+
+private struct PaybackInput: Encodable, Sendable {
+    let id: String
+    let chargeId: String
+    let paybackId: String
+}
+
+private struct RuleInput: Encodable, Sendable {
+    let id: String
+    let visit: [ReviewVisit]
 }
 
 private struct UndoInput: Encodable, Sendable {

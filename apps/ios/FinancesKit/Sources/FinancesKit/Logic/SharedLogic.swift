@@ -102,8 +102,16 @@ public actor SharedLogic: FinanceLogic {
         try decoded(run("edit", [name, json(input)]))
     }
 
-    public func confirm(_ token: Int) {
-        _ = try? run("confirm", [token])
+    public func confirm(_ token: Int, _ replies: [String]) {
+        _ = try? run("confirm", [token, replies])
+    }
+
+    public func olderRequest(_ params: some Encodable & Sendable) throws -> OlderPage {
+        try decoded(run("olderRequest", [json(params)]))
+    }
+
+    public func addOlder(_ params: some Encodable & Sendable, _ page: String) throws {
+        _ = try run("addOlder", [json(params), page])
     }
 
     public func revert(_ token: Int) {

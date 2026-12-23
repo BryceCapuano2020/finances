@@ -1,0 +1,167 @@
+import AppKit
+import Foundation
+import Synchronization
+import Testing
+@testable import FinancesKit
+
+final class ReplyWriter: ApiWriter {
+    let gate = Gate()
+    let sent = Mutex<[ApiRequest]>([])
+    let holding: Bool
+    let failing: Set<Int>
+
+    init(holding: Bool = false, failing: Set<Int> = []) {
+        self.holding = holding
+        self.failing = failing
+    }
+
+    func send(_ request: ApiRequest) async throws -> Data {
+        let number = sent.withLock { $0.append(request); return $0.count }
+        if holding, number == 1 { await gate.wait() }
+        if failing.contains(number) { throw ApiError.status(500) }
+        return Data(#"{"id":"manual:\#(number)"}"#.utf8)
+    }
+
+    var lines: [String] { sent.withLock { $0.map { "\($0.method.rawValue) \($0.path)" } } }
+}
+
+private let payback = snapshotText(extra: #","paybackLinks":[]"#)
+    .replacingOccurrences(of: #""amountCents":-1250"#, with: #""amountCents":1250"#)
+
+@MainActor
+struct EditTests {
+    private func store(_ writer: ReplyWriter) async throws -> AppStore {
+        let store = try makeStore(snapshots: FakeSnapshots(fresh: .success(payback)), writer: writer)
+        await store.load(demo: false)
+        return store
+    }
+
+    @Test func aPaybackIsDoneBeforeItsSaveLands() async throws {
+        let writer = ReplyWriter(holding: true)
+        let store = try await store(writer)
+        let link = Task { try await store.payback("t2", chargeId: "t1", paybackId: "t2") }
+        await writer.gate.reached()
+        #expect(await store.unreviewed() == ["t1"])
+        #expect(store.undoable?.label == "Cafe paid back Market")
+        await writer.gate.open()
+        _ = try await link.value
+        #expect(writer.lines == ["POST api/payback-links", "PATCH api/transactions/t2"])
+    }
+
+    @Test func undoWhileAPaybackIsSavingWaitsAndRemovesTheServerLink() async throws {
+        let writer = ReplyWriter(holding: true)
+        let store = try await store(writer)
+        let link = Task { try await store.payback("t2", chargeId: "t1", paybackId: "t2") }
+        await writer.gate.reached()
+        let undo = Task { try await store.undo() }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(writer.lines == ["POST api/payback-links"])
+        await writer.gate.open()
+        _ = try await link.value
+        try await undo.value
+        #expect(writer.lines.suffix(2) == ["PATCH api/transactions/t2", "DELETE api/payback-links/manual:1"])
+        #expect(await store.unreviewed() == ["t2", "t1"])
+    }
+
+    @Test func aFailedPaybackBringsTheCardBackAndOffersNoUndo() async throws {
+        let store = try await store(ReplyWriter(failing: [1]))
+        await #expect(throws: ApiError.status(500)) {
+            try await store.payback("t2", chargeId: "t1", paybackId: "t2")
+        }
+        #expect(await store.unreviewed() == ["t2", "t1"])
+        #expect(store.undoable == nil)
+    }
+
+    @Test func createsATagAndAnswersWithTheServerId() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        let id = try #require(try await store.createTag("Trip"))
+        #expect(id == "manual:1")
+        try await store.setTags("t1", [id])
+        #expect(writer.lines == ["POST api/tags", "PUT api/transactions/t1/tags"])
+        let page: TransactionPageView? = await store.view("transaction", IdParams("t1"))
+        #expect(page?.tags == [NamedId(id: "manual:1", name: "Trip")])
+    }
+
+    @Test func loadsOlderRowsIntoTheList() async throws {
+        let older = #"[{"id":"old","accountId":"a1","date":"2025-03-02","amountCents":-900,"merchant":"Bakery","rawDescription":"BAKERY","categoryId":"c1","notes":"","pending":false,"reviewed":true}]"#
+        let store = try makeStore(writer: PageWriter(older))
+        await store.load(demo: false)
+        try await store.loadOlder(TransactionsQuery())
+        let list: TransactionsView? = await store.view("transactions", TransactionsParams())
+        #expect(list?.groups.flatMap(\.rows).map(\.id) == ["t2", "t1", "old"])
+    }
+
+    @Test func aPatchKeepsAnExplicitNull() throws {
+        let data = try JSONEncoder().encode(RowPatch(categoryId: .some(nil)))
+        #expect(String(decoding: data, as: UTF8.self) == #"{"categoryId":null}"#)
+        #expect(try JSONDecoder().decode(RowPatch.self, from: data) == RowPatch(categoryId: .some(nil)))
+    }
+
+    @Test func everySymbolExists() {
+        for symbol in CategorySymbol.byKey.values {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
+    }
+}
+
+final class PageWriter: ApiWriter {
+    let page: String
+
+    init(_ page: String) { self.page = page }
+
+    func send(_ request: ApiRequest) async throws -> Data {
+        Data(page.utf8)
+    }
+}
+
+struct ReviewGateTests {
+    let start = ContinuousClock.now
+
+    private func gate(showing card: String) -> ReviewGate {
+        var gate = ReviewGate()
+        gate.show(card, at: start)
+        return gate
+    }
+
+    @Test func aSecondTapDuringASaveNeverActs() {
+        var gate = gate(showing: "a")
+        let later = start + .seconds(1)
+        let acted1 = gate.begin("a", at: later)
+        #expect(acted1)
+        let acted2 = gate.begin("a", at: later + .seconds(1))
+        #expect(!acted2)
+    }
+
+    @Test(arguments: [150, 170, 230, 290])
+    func aDoubleTapNeverConfirmsTheNextCard(gap: Int) {
+        var gate = gate(showing: "a")
+        let tap = start + .seconds(1)
+        let acted1 = gate.begin("a", at: tap)
+        #expect(acted1)
+        gate.show("b", at: tap)
+        let acted2 = gate.begin("a", at: tap + .milliseconds(gap))
+        #expect(!acted2)
+        let acted3 = gate.begin("b", at: tap + .milliseconds(gap))
+        #expect(!acted3)
+    }
+
+    @Test func theNextCardActsOnceItSettles() {
+        var gate = gate(showing: "a")
+        let tap = start + .seconds(1)
+        let acted1 = gate.begin("a", at: tap)
+        #expect(acted1)
+        gate.show("b", at: tap)
+        let acted2 = gate.begin("b", at: tap + ReviewGate.settle)
+        #expect(acted2)
+    }
+
+    @Test func aTapThatChangedNothingFreesTheCard() {
+        var gate = gate(showing: "a")
+        let acted1 = gate.begin("a", at: start + .seconds(1))
+        #expect(acted1)
+        gate.end()
+        let acted2 = gate.begin("a", at: start + .seconds(2))
+        #expect(acted2)
+    }
+}

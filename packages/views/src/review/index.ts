@@ -13,7 +13,6 @@ import { initials } from "../initials.ts";
 import { inTone, titles } from "../row.ts";
 import { paidBackCents, patchFor } from "./actions.ts";
 import { nextCursor } from "./cursor.ts";
-import { pickerOrder } from "./order.ts";
 import { insightRow, isDone, nextEntries } from "./queue.ts";
 import { returned, withReturned } from "./returned.ts";
 
@@ -122,18 +121,6 @@ const cardFor = (view: Prepared, item: ReviewItem, tx: Transaction, reviewed: bo
           patch: patchFor({ type: "pick", index }, item, tx),
         })),
     current: refund ? null : (extra?.name ?? null),
-    other: refund
-      ? []
-      : pickerOrder(
-          snapshot.categories.filter((c) => !c.disabled),
-          tx.amountCents,
-          item.suggestions,
-        ).map((c) => ({
-          categoryId: c.id,
-          name: c.name,
-          group: c.group,
-          icon: iconFor(snapshot.categories, c.name, c.group),
-        })),
   };
 };
 

@@ -9,41 +9,6 @@ public struct CategoryRef: Codable, Sendable, Equatable, Identifiable {
     public var kind: CategoryKind
 }
 
-public struct Amount: Codable, Sendable, Equatable {
-    public var text: String
-    public var tone: ChipTone
-}
-
-public struct Row: Codable, Sendable, Equatable, Identifiable {
-    public var id: String
-    public var title: String
-    public var date: String
-    public var amount: Amount
-    public var category: CategoryRef?
-    public var categoryName: String
-}
-
-public struct RowsView: Codable, Sendable, Equatable {
-    public var rows: [Row]
-}
-
-public struct TransactionView: Codable, Sendable, Equatable {
-    public struct Detail: Codable, Sendable, Equatable {
-        public var id: String
-        public var title: String
-        public var date: String
-        public var amount: Amount
-        public var category: CategoryRef?
-        public var categoryName: String
-        public var account: String
-        public var reviewed: Bool
-        public var statement: String
-        public var notes: String
-    }
-
-    public var transaction: Detail?
-}
-
 public struct OverviewView: Codable, Sendable, Equatable {
     public struct Flexible: Codable, Sendable, Equatable {
         public var ofLabel: String?

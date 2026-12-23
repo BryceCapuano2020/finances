@@ -5,9 +5,19 @@ public struct Demo: Codable, Sendable, Equatable {
 
 public struct PendingEdit: Decodable, Sendable, Equatable {
     public var token: Int
-    public var label: String
-    public var request: ApiRequest
+    public var label: String?
+    public var requests: [ApiRequest]
+    public var id: String?
     public var reread: Bool
+}
+
+public struct OlderPage: Decodable, Sendable, Equatable {
+    public struct Request: Decodable, Sendable, Equatable {
+        public var method: ApiRequest.Method
+        public var path: String
+    }
+
+    public var request: Request?
 }
 
 public protocol FinanceLogic: Sendable {
@@ -17,8 +27,10 @@ public protocol FinanceLogic: Sendable {
     func mark() async throws -> Int
     func view<View: Decodable & Sendable>(_ name: String, _ params: some Encodable & Sendable) async throws -> View
     func edit(_ name: String, _ input: some Encodable & Sendable) async throws -> PendingEdit
-    func confirm(_ token: Int) async
+    func confirm(_ token: Int, _ replies: [String]) async
     func revert(_ token: Int) async
+    func olderRequest(_ params: some Encodable & Sendable) async throws -> OlderPage
+    func addOlder(_ params: some Encodable & Sendable, _ page: String) async throws
     func savedText() async throws -> String
     func close() async
 }

@@ -33,12 +33,15 @@ private struct AnyParams: Encodable, Sendable {
 
     enum Value: Codable, Sendable {
         case text(String)
+        case number(Int)
         case period(Period)
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let text = try? container.decode(String.self) {
                 self = .text(text)
+            } else if let number = try? container.decode(Int.self) {
+                self = .number(number)
             } else {
                 self = .period(try container.decode(Period.self))
             }
@@ -48,6 +51,7 @@ private struct AnyParams: Encodable, Sendable {
             var container = encoder.singleValueContainer()
             switch self {
             case .text(let text): try container.encode(text)
+            case .number(let number): try container.encode(number)
             case .period(let period): try container.encode(period)
             }
         }
@@ -62,9 +66,11 @@ struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
         "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
         "categories": CategoriesView.self, "category": CategoryView.self, "firstRow": FirstRowView.self,
-        "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": RowsView.self,
-        "rule": RuleView.self, "rules": RulesView.self, "transaction": TransactionView.self,
-        "transactions": RowsView.self, "wealth": WealthView.self,
+        "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
+        "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
+        "tagChoices": TagChoicesView.self,
+        "rule": RuleView.self, "rules": RulesView.self, "transaction": TransactionPageView.self,
+        "transactions": TransactionsView.self, "wealth": WealthView.self,
     ]
 
     @Test(.enabled(if: Golden.ready, "packages/bridge golden files and bundle are not built yet"))
