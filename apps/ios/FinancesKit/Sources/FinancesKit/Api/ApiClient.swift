@@ -35,7 +35,7 @@ public struct ApiClient: SnapshotSource, ApiWriter {
         }
     }
 
-    private func urlRequest(_ url: URL, _ request: ApiRequest, signedBy stored: Credentials) -> URLRequest {
+    func urlRequest(_ url: URL, _ request: ApiRequest, signedBy stored: Credentials) -> URLRequest {
         var urlRequest = URLRequest(url: url, timeoutInterval: Self.timeout)
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body.map { Data($0.utf8) }

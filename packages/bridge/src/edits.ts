@@ -1,14 +1,20 @@
 import type { TransactionQuery } from "@finances/core";
+import { activityMakers } from "./activity-edits.ts";
 import { addBillChange, recurringChange } from "./bills.ts";
+import { categoryMakers } from "./category-edits.ts";
 import type { Change } from "./change.ts";
+import { connectionMakers } from "./connection-edits.ts";
 import { deleteChange } from "./delete.ts";
+import { displayMakers } from "./display-edits.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { linkChange } from "./link.ts";
 import { deleteFilterChange, dismissInsightChange, saveFilterChange } from "./lists.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
+import { ruleMakers } from "./rule-edits.ts";
 import { sampleChange } from "./sample.ts";
+import { settingsMakers } from "./settings-edits.ts";
 import { splitChange } from "./split.ts";
 import { addTag, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
@@ -33,7 +39,9 @@ const patch = ({ world, today }: Making, input: Input): Change => {
   return patchChange(world, list<string>(input, "ids"), set, input.verb as Verb | undefined);
 };
 
-export const makers: Record<string, (making: Making, input: Input) => Change> = {
+export type Makers = Record<string, (making: Making, input: Input) => Change>;
+
+export const makers: Makers = {
   patch,
   delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>
@@ -71,4 +79,10 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
   },
   sample: ({ world }) => sampleChange(world),
   undo: ({ undo }, input) => undo(num(input, "token")),
+  ...activityMakers,
+  ...ruleMakers,
+  ...categoryMakers,
+  ...connectionMakers,
+  ...displayMakers,
+  ...settingsMakers,
 };

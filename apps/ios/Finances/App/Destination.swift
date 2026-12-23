@@ -7,6 +7,7 @@ enum Destination: Hashable {
     case category(String)
     case rule(String)
     case categories, rules, connections, signIn
+    case activity, display, agents, data
 }
 
 struct DestinationView: View {
@@ -22,6 +23,10 @@ struct DestinationView: View {
         case .rules: RulesScreen()
         case .connections: ConnectionsScreen()
         case .signIn: SignInScreen()
+        case .activity: ActivityScreen()
+        case .display: DisplayScreen()
+        case .agents: AgentsScreen()
+        case .data: DataScreen()
         }
     }
 }

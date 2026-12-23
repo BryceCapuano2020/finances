@@ -45,6 +45,10 @@ final class Navigator {
         case "rules": .rules
         case "connections": .connections
         case "sign-in": .signIn
+        case "activity": .activity
+        case "display": .display
+        case "agents": .agents
+        case "data": .data
         default: nil
         }
     }
