@@ -12,11 +12,8 @@ import {
 
 export const MAX_ROWS_PER_CALL = 500;
 
-export const missingTransactions = (ids: string[]) => ({
-  ok: false as const,
-  code: "not_found" as const,
-  message: `transactions not found: ${ids.join(", ")}`,
-});
+export const missingTransactions = (ids: string[]) =>
+  refused("not_found", `transactions not found: ${ids.join(", ")}`);
 
 export interface RowEdit {
   id: string;
