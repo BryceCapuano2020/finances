@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
 import { arrival, heldWorld } from "../../../test/plaid/held-world.ts";
 import { linkWorld, NOW, PICKS } from "../../../test/plaid/link-world.ts";
-import type { plaidTx } from "../../../test/plaid/rows.ts";
+import { plaidTx } from "../../../test/plaid/rows.ts";
 import { d1Ledger, type OverridableLedger } from "../../db/ledger.ts";
 
 const SCHEDULE = ["rules", "saved_filters", "schedule_entries"];
