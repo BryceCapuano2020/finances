@@ -9,7 +9,7 @@ import {
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
-import { isUnset, type KeptState, keptRead } from "../sync/kept.ts";
+import { isUnset, type KeptState, keptRead, withSplit } from "../sync/kept.ts";
 import { KEPT_TABLE } from "../sync/types.ts";
 import type { Command, Op } from "./types.ts";
 
@@ -106,19 +106,18 @@ export const settleKeptEdits: Command<SettleKeptEdits> = {
         ...picked(kept.override ?? {}, (f) => !isUnset(kept.override ?? {}, f) && free(f)),
       };
       const steps = emptySteps();
-      moveState(
-        {
-          id: from,
-          row: kept.base,
-          override: kept.override || target.override ? override : null,
-          tags: [...new Set([...target.tags, ...kept.tags])],
-          flag: kept.flag,
-          split: free("split") ? kept.split : null,
-        },
-        to,
-        steps,
-        { cents: Number(target.row.amount_cents), now },
-      );
+      const source = {
+        id: from,
+        row: kept.base,
+        override: kept.override || target.override ? override : null,
+        tags: [...new Set([...target.tags, ...kept.tags])],
+        flag: kept.flag,
+        split: kept.split,
+      };
+      moveState(free("split") ? source : withSplit(source, target.split), to, steps, {
+        cents: Number(target.row.amount_cents),
+        now,
+      });
       ops.push(...orderedOps({ ...steps, detach: [], drop: [] }));
       if (Object.keys(moved).length)
         ops.push({ kind: "update", table: "transactions", key: { id: to }, values: moved });

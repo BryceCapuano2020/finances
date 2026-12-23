@@ -100,3 +100,34 @@ describe("the latest hand edit of a field wins, else the pending one moves", () 
     expect(await read(world)).toMatchObject({ ...expected, ...other });
   });
 });
+
+describe("a split that stayed on the posted row", () => {
+  const splits = async (w: World) =>
+    (
+      await w.db
+        .prepare("SELECT transaction_id AS id, lines_json AS v FROM transaction_splits")
+        .all<{ id: string; v: string }>()
+    ).results.map((r) => [
+      r.id,
+      (JSON.parse(r.v) as { amountCents: number }[]).reduce((sum, l) => sum + l.amountCents, 0),
+    ]);
+
+  it.each(["named in one sync", "named a sync later"])(
+    "adds up to the new amount and leaves no other: %s",
+    async (way) => {
+      const world = await linkWorld(5);
+      await world.ledger.upsertCategories([makeCategory({ id: "fun", name: "Fun" })]);
+      await world.send("/items/item-1/confirm", PICKS);
+      await world.sync({ added: [P] });
+      await split(-100)(world, "plaid:p1");
+      for (const events of WAYS[way as keyof typeof WAYS]) await world.sync(events);
+      await split(-300)(world, "plaid:n1");
+      await world.send(`/runs/${await newest(world)}/undo`, {});
+      const last = WAYS[way as keyof typeof WAYS].at(-1) as { added: object[] };
+      const added = last.added.map((row) => ({ ...row, amount: 11 }));
+      await world.sync({ ...last, added: added as never });
+      await world.send("/items/item-1/resume", {});
+      expect(await splits(world)).toEqual([["plaid:n1", -1100]]);
+    },
+  );
+});

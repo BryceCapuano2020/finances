@@ -62,6 +62,10 @@ const loggedByHand = async (db: D1Database, ids: string[]) =>
            AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
            AND r.tbl IN ('transactions', 'transaction_overrides', 'transaction_splits')
            AND r.key_json IN (SELECT json_array(value) FROM json_each(?))
+           AND b.seq > (SELECT COALESCE(MAX(a.seq), 0) FROM change_rows gone
+             CROSS JOIN change_batches a ON a.id = gone.batch_id
+             WHERE gone.tbl = 'transactions' AND gone.key_json = r.key_json
+               AND gone.after_json IS NULL AND a.undoes IS NULL AND a.undone_by IS NULL)
          ORDER BY b.seq`,
       )
       .bind(JSON.stringify(ids))

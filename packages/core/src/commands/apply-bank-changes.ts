@@ -110,6 +110,12 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
         values: source?.row ? postedValues(row, source.row, source.override) : insertValues(row),
       });
       if (!source) continue;
+      if (pending?.split && !source.split)
+        steps.detach.push({
+          kind: "delete",
+          table: "transaction_splits",
+          key: { transaction_id: source.id },
+        });
       moveState(source, row.id, steps, { cents: row.amount_cents, now });
       renamed.set(source.id, row.id);
     }

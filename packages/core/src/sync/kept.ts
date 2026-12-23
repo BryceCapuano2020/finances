@@ -26,15 +26,21 @@ export const keptRead = (id: string): RowRef => ({
   key: { transaction_id: id },
 });
 
+/** Takes a split along with the amount it adds up to, so a move rescales it from there. */
+export const withSplit = (from: RowState, split: ChangeRecord | null): RowState => {
+  if (!split) return { ...from, split };
+  const lines = JSON.parse(String(split.lines_json)) as SplitLine[];
+  const amount_cents = lines.reduce((sum, l) => sum + l.amountCents, 0);
+  return { ...from, split, row: { ...from.row, amount_cents } };
+};
+
 /** A field a person set on the id a row arrives as was set later than the pending copy, so it stays. */
 export const overLeft = (from: RowState, left?: RowState, hand: string[] = []): RowState => {
   const set = left?.override ?? {};
   const later = Object.fromEntries(hand.filter((f) => f in set).map((f) => [f, set[f]]));
-  return {
-    ...from,
-    override: from.override && ({ ...from.override, ...later } as ChangeRecord),
-    split: hand.includes("split") ? null : from.split,
-  };
+  const override = from.override && ({ ...from.override, ...later } as ChangeRecord);
+  const state = { ...from, override };
+  return hand.includes("split") ? withSplit(state, left?.split ?? null) : state;
 };
 
 export const keepEdits = (state: RowState): Op => {
