@@ -82,8 +82,10 @@ test("a failed Customize save is handled, not an unhandled rejection (#475)", as
   await openLive(page, "/spending", { "PATCH /api/preferences": respond(500, { error: "boom" }) });
   await page.locator("main h1").first().waitFor();
   await page.getByRole("button", { name: "Customize" }).click();
-  await page.getByRole("radio", { name: "Difference only" }).check();
+  const difference = page.getByRole("radio", { name: "Difference only" });
+  await difference.click();
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(difference).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

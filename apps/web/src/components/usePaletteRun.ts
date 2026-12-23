@@ -3,7 +3,6 @@ import { useContext } from "react";
 import { errorMessage, patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
-import { saveCategory } from "../lib/edits.ts";
 import { announceListEdits } from "../lib/listEdits.ts";
 import type { Transaction } from "../lib/merchant.ts";
 import { mergeWithUndo } from "../lib/mergeWithUndo.ts";
@@ -107,7 +106,10 @@ const runner = (data: Data, toast: ToastApi) => {
     if (!category) return;
     const set = (disabled: boolean) =>
       editSnapshot(
-        (s) => saveCategory(s, { ...category, disabled }),
+        (s) => ({
+          ...s,
+          categories: s.categories.map((x) => (x.id === c.id ? { ...x, disabled } : x)),
+        }),
         () => patchJson(`/api/categories/${c.id}`, { disabled }),
       );
     saved(set(true), `${c.name} hidden`, () => set(false));

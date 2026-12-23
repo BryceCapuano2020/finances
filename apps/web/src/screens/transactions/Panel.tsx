@@ -133,12 +133,21 @@ export const Panel = ({
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
-  const fail = (e: unknown) =>
-    setError(
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  const fail = (e: unknown) => {
+    const message =
       e instanceof ApiError && e.status === 404
         ? "This transaction no longer exists."
-        : "Could not save. Try again.",
-    );
+        : "Could not save. Try again.";
+    if (open.current) setError(message);
+    else toast.show(message);
+  };
 
   const draftPatch = (): TxPatch => {
     const trimmed = name.trim();

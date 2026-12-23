@@ -34,10 +34,11 @@ export const useRuleActions = () => {
     if (from < 0 || from === to) return;
     const apply = (index: number) => {
       const next = moveRuleTo({ ...snapshot, rules: latest.current }, id, index).rules;
+      const ids = next.map((r) => r.id);
       return run(() =>
         editSnapshot(
-          (s) => moveRuleTo(s, id, index),
-          () => sendOrder(next.map((r) => r.id)),
+          (s) => setRules(s, reinsertRules(s.rules, [], ids)),
+          () => sendOrder(ids),
         ),
       );
     };
@@ -150,7 +151,15 @@ export const useRuleActions = () => {
         : await postJson<Rule>("/api/rules", body);
       const order = [made.id, ...latest.current.map((r) => r.id)];
       await editSnapshot(
-        (s) => setRules(s, [made, ...s.rules]),
+        (s) =>
+          setRules(
+            s,
+            reinsertRules(
+              s.rules.filter((r) => r.id !== made.id),
+              [made],
+              order,
+            ),
+          ),
         () => sendOrder(order),
       );
       onMade(made.id);

@@ -41,26 +41,15 @@ export const PlaidItems = ({
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const unavailable = demo || busy;
 
-  const send = async (itemId: string) => {
-    if (demo) return;
-    try {
-      await deleteJson(`/api/plaid/items/${itemId}`);
-    } catch (e) {
-      await refresh();
-      toast.show(errorMessage(e));
-    }
-  };
-
   const removal = useStagedRemoval<PlaidItem>({
     keyOf: (item) => item.itemId,
     single: (item) => `Removed ${item.institutionName}`,
     commit: (items) => {
-      const gone = new Set(items.map((i) => i.itemId));
-      void edit(
-        (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => !gone.has(i.itemId)) }),
-        async () => {},
-      );
-      for (const item of items) void send(item.itemId);
+      for (const { itemId } of items)
+        void edit(
+          (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.itemId !== itemId) }),
+          () => deleteJson(`/api/plaid/items/${itemId}`),
+        ).catch((e) => toast.show(errorMessage(e)));
     },
   });
 
