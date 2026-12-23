@@ -24,10 +24,12 @@ struct MarkChip: View {
 struct SmallFigure: View {
     let label: String
     let value: String
+    var color = Color.primary
+
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(Color.secondary)
+            Text(value).font(.subheadline).monospacedDigit().foregroundStyle(color)
         }
         .accessibilityElement(children: .combine)
     }
@@ -62,7 +64,7 @@ struct AmountButton: View {
                     Text(label).font(.caption).foregroundStyle(Color.secondary)
                     Text(cell.text ?? "Set").font(.subheadline.weight(.medium)).monospacedDigit()
                 }
-                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .frame(minWidth: 44, minHeight: 44, alignment: .topLeading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
@@ -120,9 +122,9 @@ struct BudgetLineRow: View {
         HStack(alignment: .center, spacing: 8) {
             FigureStrip {
                 if let cell = row.cell { AmountButton(label: "Plan", cell: cell, edit: edit) }
-                if let rollover = row.rollover { Text(rollover).font(.subheadline).monospacedDigit() }
+                if let rollover = row.rollover { SmallFigure(label: " ", value: rollover) }
                 if let left = row.left { SmallFigure(label: left.label, value: left.value) }
-                if let over = row.over { Text(over).font(.subheadline).monospacedDigit().foregroundStyle(.red) }
+                if let over = row.over { SmallFigure(label: " ", value: over, color: .red) }
                 if let average = row.average { SmallFigure(label: average.label, value: average.value) }
             }
             if let chip = row.chip { MarkChip(mark: chip) }

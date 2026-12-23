@@ -24,7 +24,9 @@ struct BudgetScreen: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScreenList {
-                Section { PeriodBar(kinds: [.month]) }
+                PeriodBar(kinds: [.month])
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 if let view {
                     summary(view)
                     groups(view)

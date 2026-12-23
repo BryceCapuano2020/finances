@@ -51,7 +51,9 @@ struct ScheduleScreen: View {
             Button {
                 editing = Editing(entry: row.id)
             } label: {
-                IconLine(icon: row.icon, title: row.title) {
+                IconLine(
+                    icon: row.icon, title: row.title, tag: row.sub, tagColor: row.caution ? .orange : .secondary
+                ) {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(row.amount.text).foregroundStyle(row.amount.tone.color)
                         HStack(spacing: 6) {
@@ -70,26 +72,26 @@ struct ScheduleScreen: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.primary)
-            Group {
-                Text(row.sub)
-                    .font(.caption)
-                    .foregroundStyle(row.caution ? Color.orange : Color.secondary)
-                if row.canConfirm {
-                    Button("Confirm") {
-                        if row.needsCadence {
-                            editing = Editing(entry: row.id)
-                        } else {
-                            decide([row.id], "confirm")
+            if row.canConfirm || !row.offers.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    if row.canConfirm {
+                        Button("Confirm") {
+                            if row.needsCadence {
+                                editing = Editing(entry: row.id)
+                            } else {
+                                decide([row.id], "confirm")
+                            }
                         }
-                    }
                         .buttonStyle(.bordered)
+                        .fixedSize()
                         .frame(minHeight: 44)
+                    }
+                    ForEach(row.offers, id: \.reason) { offer in
+                        offerLine(row, offer)
+                    }
                 }
-                ForEach(row.offers, id: \.reason) { offer in
-                    offerLine(row, offer)
-                }
+                .padding(.leading, 44)
             }
-            .padding(.leading, 44)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) { end(row) }
         .contextMenu {

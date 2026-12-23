@@ -37,6 +37,7 @@ struct AmountSheet: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.height(220), .medium])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
     private func submit() {
