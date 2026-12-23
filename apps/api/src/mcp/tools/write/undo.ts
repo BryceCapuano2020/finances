@@ -1,4 +1,5 @@
 import type { ChangeBatch, ChangeRow } from "@finances/core";
+import { DEPENDS } from "../../../db/write/preview.ts";
 import { accountScope } from "../../account-scope.ts";
 import { defineWriteTool, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
@@ -136,22 +137,25 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
     });
   },
   async apply(target, ctx) {
-    const stale = refuse("stale", "Rows changed while undoing. Preview again");
+    const stale = (outcome: { kind: string; depends?: true }) =>
+      refuse("stale", outcome.depends ? DEPENDS : "Rows changed while undoing. Preview again");
     const missing = refuse("not_found", "No change with that id");
     if (target.kind === "change") {
       if (!(await changesInScope(ctx, [target.id]))) return missing;
       const outcome = await ctx.ledger.undoChange(target.id, false);
-      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
+      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale(outcome);
     }
     if (target.kind === "group") {
       if (!(await changesInScope(ctx, target.ids))) return missing;
       const outcome = await ctx.ledger.undoGroup(target.ids);
-      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
+      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale(outcome);
     }
     const outcome = await ctx.ledger.undoSession(target.id, {
       allowBatch: (batch) => batchInScope(ctx, batch),
     });
     if (outcome.kind === "missing") return missing;
-    return outcome.kind === "done" ? ok({ changeId: outcome.batches[0]?.id ?? null }) : stale;
+    return outcome.kind === "done"
+      ? ok({ changeId: outcome.batches[0]?.id ?? null })
+      : stale(outcome);
   },
 });

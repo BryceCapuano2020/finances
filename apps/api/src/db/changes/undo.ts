@@ -7,7 +7,8 @@ import {
 } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
-import { guardedUndo, type SeenRow, undoGuards } from "./guard.ts";
+import { guardedUndo, type SeenRow, stopped, undoGuards } from "./guard.ts";
+import { linkGuards } from "./links.ts";
 import { orphanedRows } from "./orphans.ts";
 import {
   changeBatch,
@@ -26,7 +27,7 @@ export type UndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -213,13 +214,14 @@ export const undoChange = async (
     };
   const undoId = crypto.randomUUID();
   const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh], plan.fresh);
-  const first = [...(await undoGuards(db, [id], plan.fresh)), ...down.statements];
-  const extra = { first, captures: [], statements: [] };
-  const result = await guardedUndo(db, [id], () =>
+  const guards = await undoGuards(db, [id], plan.fresh);
+  const statements = options.allowSync ? [] : linkGuards(db, plan.fresh);
+  const extra = { first: [...guards, ...down.statements], captures: [], statements };
+  const result = await guardedUndo(db, [id], guards, () =>
     db.batch(undoStatements(db, log, plan, undoId, extra)),
   );
-  if (result === "raced")
-    return { kind: "stale", rows: plan.fresh.flatMap(toChangeRows), raced: true };
+  if (result === "raced" || result === "depends")
+    return stopped(result, plan.fresh.flatMap(toChangeRows));
   const undone = await changeBatch(db, undoId);
   return undone ? { kind: "done", batch: undone, skipped: plan.skipped } : { kind: "undone" };
 };

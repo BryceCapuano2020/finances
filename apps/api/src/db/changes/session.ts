@@ -2,7 +2,8 @@ import { type ChangeBatch, type ChangeRow, inverseRows, netOutSession } from "@f
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { ROW_CHANGED } from "../write/preview.ts";
 import type { ChangeLog } from "./capture.ts";
-import { guardedUndo, undoGuards } from "./guard.ts";
+import { guardedUndo, stopped, undoGuards } from "./guard.ts";
+import { linkGuards } from "./links.ts";
 import { changeBatch, toChangeRows } from "./read.ts";
 import {
   type LoggedWrites,
@@ -18,7 +19,7 @@ export type SessionUndoOutcome =
   | { kind: "sync" }
   | { kind: "undone" }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
 
 export interface SessionUndoOptions extends UndoOptions {
@@ -113,23 +114,26 @@ export const undoSession = async (
     plans.map((p) => p.fresh),
     fresh,
   );
+  const guards = plans.length ? await undoGuards(db, undoing, fresh) : [];
   const statements = [
-    ...(plans.length ? await undoGuards(db, undoing, fresh) : []),
+    ...guards,
     ...down.statements,
     ...plans.flatMap((plan, i) =>
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
     ),
     ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
+    ...(options.allowSync ? [] : linkGuards(db, fresh)),
   ];
   const result = statements.length
-    ? await guardedUndo(db, undoing, () => db.batch(statements))
+    ? await guardedUndo(db, undoing, guards, () => db.batch(statements))
     : "written";
   const rollback = options.allowSync && (alsoWhenStale || !also.length);
   if (result !== "written" && rollback) {
     if (attempt === 3) throw new Error(ROW_CHANGED);
     return undoSession(db, log, openMonth, sessionId, given, attempt + 1);
   }
-  if (result === "raced") return { kind: "stale", rows: fresh.flatMap(toChangeRows), raced: true };
+  if (result === "raced" || result === "depends")
+    return stopped(result, fresh.flatMap(toChangeRows));
   if (!all.length) return { kind: "missing" };
   const batches = (await Promise.all(undoIds.map((id) => changeBatch(db, id)))).filter(
     (b): b is ChangeBatch => b !== null,

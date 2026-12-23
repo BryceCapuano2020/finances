@@ -1,7 +1,8 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
-import { guardedUndo, undoGuards } from "./guard.ts";
+import { guardedUndo, stopped, undoGuards } from "./guard.ts";
+import { linkGuards } from "./links.ts";
 import {
   changeBatch,
   parseRecord,
@@ -19,7 +20,7 @@ export type GroupUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -105,9 +106,12 @@ export const undoGroup = async (
     to: parseRecord(r.before_json),
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
-  const seen = fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null }));
   const down = await writeDownBeforeUndo(db, openMonth, batchRows, fresh);
-  const first = [...(await undoGuards(db, ids, seen)), ...down.statements];
+  const guards = await undoGuards(
+    db,
+    ids,
+    fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
+  );
   const write = () =>
     log.write(
       [
@@ -125,11 +129,13 @@ export const undoGroup = async (
             "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
           )
           .bind(undoId, JSON.stringify(ids)),
+        ...linkGuards(db, fresh),
       ],
-      { undoes: newest.id, id: undoId, first },
+      { undoes: newest.id, id: undoId, first: [...guards, ...down.statements] },
     );
-  if ((await guardedUndo(db, ids, write)) === "raced")
-    return { kind: "stale", rows: fresh.flatMap(toChangeRows), raced: true };
+  const result = await guardedUndo(db, ids, guards, write);
+  if (result === "raced" || result === "depends")
+    return stopped(result, fresh.flatMap(toChangeRows));
   const made = await changeBatch(db, undoId);
   return made ? { kind: "done", batch: made, skipped } : { kind: "undone" };
 };

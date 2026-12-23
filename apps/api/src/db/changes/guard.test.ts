@@ -11,7 +11,7 @@ const NOW = () => "2030-01-15T00:00:00Z";
 
 const PARENTS = [
   "INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at) VALUES ('a1', 'demo', 'e1', 'Spare', 'Bank', 'cash', 'checking', 100, 'x')",
-  "INSERT INTO categories (id, name, grp, kind, rollover, emoji, disabled) VALUES ('c1', 'One', 'g', 'expense', 0, '', 0)",
+  "INSERT INTO categories (id, name, grp, kind, rollover, emoji, disabled) VALUES ('c1', 'One', 'g', 'expense', 0, '', 0), ('a', 'A', 'g', 'expense', 0, '', 0), ('b', 'B', 'g', 'expense', 0, '', 0), ('c', 'C', 'g', 'expense', 0, '', 0)",
   "INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, notes, pending, reviewed) VALUES ('t1', 'a1', '2030-01-02', -100, 'Shop', 'SHOP', '', 0, 0), ('t2', 'a1', '2030-01-03', 100, 'Shop', 'SHOP', '', 0, 0)",
   "INSERT INTO tags (id, name) VALUES ('g1', 'first'), ('g2', 'second')",
   "INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at) VALUES ('a', 'Bank', 'x', 'x', 'x'), ('b', 'Bank', 'x', 'x', 'x'), ('c', 'Bank', 'x', 'x', 'x')",
