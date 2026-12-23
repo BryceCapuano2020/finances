@@ -40,6 +40,7 @@ export const CategoryForm = ({
   draft,
   categories,
   isNew,
+  title = draft.name,
   onChange,
   onSave,
   onCancel,
@@ -48,6 +49,7 @@ export const CategoryForm = ({
   draft: Category;
   categories: Category[];
   isNew: boolean;
+  title?: string | undefined;
   onChange: (draft: Category) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -73,7 +75,7 @@ export const CategoryForm = ({
 
   return (
     <>
-      <h2>{isNew ? "New category" : draft.name || "Category"}</h2>
+      <h2>{isNew ? "New category" : title || "Category"}</h2>
       <form
         className="category-form"
         onSubmit={(e) => {

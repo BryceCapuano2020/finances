@@ -27,6 +27,7 @@ export const CategoryEdit = ({
         draft={draft}
         categories={snapshot.categories}
         isNew={false}
+        title={error ? category.name : undefined}
         onChange={setDraft}
         onSave={save}
         onCancel={() => onDone()}

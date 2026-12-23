@@ -13327,7 +13327,9 @@
                 "error",
                 "newest_run_id",
                 "consent_expires_at",
-                "new_accounts"
+                "new_accounts",
+                "waiting",
+                "matching"
               ],
               "properties": {
                 "id": {
@@ -13384,6 +13386,12 @@
                   ]
                 },
                 "new_accounts": {
+                  "type": "boolean"
+                },
+                "waiting": {
+                  "type": "boolean"
+                },
+                "matching": {
                   "type": "boolean"
                 }
               }
@@ -13753,6 +13761,10 @@
             "type": "string",
             "maxLength": 200,
             "description": "Connection id from list_connections"
+          },
+          "added_accounts": {
+            "type": "boolean",
+            "description": "The owner added accounts at the bank. The answer lists them"
           },
           "dry_run": {
             "type": "boolean",

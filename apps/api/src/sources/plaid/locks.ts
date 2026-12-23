@@ -21,6 +21,12 @@ export const tryLock = async (
   return result.meta.changes === 1;
 };
 
+export const isLocked = async (db: D1Database, now: Date, name = "sync"): Promise<boolean> =>
+  (await db
+    .prepare("SELECT 1 FROM plaid_locks WHERE name = ? AND expires_at > ?")
+    .bind(name, now.toISOString())
+    .first()) !== null;
+
 export const unlock = async (db: D1Database, name = "sync") => {
   await db.prepare("DELETE FROM plaid_locks WHERE name = ?").bind(name).run();
 };

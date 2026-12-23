@@ -9,11 +9,13 @@ import {
   type RunView,
 } from "../../mcp/contract.ts";
 import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { accountsAdded, waitingAccounts } from "./held.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
 import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
-import { repairItem, resumeItem, undoRun } from "./ops.ts";
+import { isLocked } from "./locks.ts";
+import { linkUndoRefusal, repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
 import { syncNow } from "./sync-now.ts";
@@ -58,6 +60,15 @@ const REFUSALS = {
       fix: "Delete or move them, then undo",
     }),
 } as const;
+
+const refusedUndo = (result: Exclude<UndoResult, { kind: "done" | "nothing_restored" }>) =>
+  result.kind === "edited"
+    ? fail({
+        code: "conflict",
+        message: result.message,
+        fix: "Undo those edits with undo_change, then undo",
+      })
+    : REFUSALS[result.kind]();
 
 export const plaidService = (
   env: Env,
@@ -106,6 +117,8 @@ export const plaidService = (
               newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
               consent_expires_at: i.consentExpiresAt,
               new_accounts: i.newAccounts,
+              waiting: i.waiting === true,
+              matching: i.matching === true,
             })),
           ),
         );
@@ -129,20 +142,22 @@ export const plaidService = (
           (await items.list()).find((i) => i.itemId === itemId);
         if (runId.startsWith("link:")) {
           const item = await itemOf(runId.split(":")[1] ?? "");
-          return item
-            ? ok({
-                run_id: runId,
-                connection_id: item.itemId,
-                institution: item.institutionName,
-                counts: {},
-                link: true,
-              })
-            : REFUSALS.unknown_item();
+          if (!item) return REFUSALS.unknown_item();
+          const refused = await linkUndoRefusal(env.DB, runId, clock());
+          if (refused) return refusedUndo(refused);
+          return ok({
+            run_id: runId,
+            connection_id: item.itemId,
+            institution: item.institutionName,
+            counts: {},
+            link: true,
+          });
         }
         const run = await runs.get(runId);
         if (!run) return REFUSALS.unknown_run();
         if (run.undoneAt) return REFUSALS.undone();
         if ((await runs.newest(run.itemId))?.id !== run.id) return REFUSALS.not_newest();
+        if (await isLocked(env.DB, clock())) return REFUSALS.sync_running();
         return ok({
           run_id: run.id,
           connection_id: run.itemId,
@@ -160,15 +175,9 @@ export const plaidService = (
             message: `Nothing was restored: every row was edited since (${result.skipped.length} skipped)`,
             fix: "The run and cursor were left as they were",
           });
-        if (result.kind === "edited")
-          return fail({
-            code: "conflict",
-            message: result.message,
-            fix: "Undo those edits with undo_change, then undo",
-          });
         return result.kind === "done"
           ? ok({ skipped: result.skipped.length, change_id: result.batchId })
-          : REFUSALS[result.kind]();
+          : refusedUndo(result);
       }),
     resume: (id) =>
       use(async ({ vault }) => {
@@ -217,12 +226,14 @@ export const plaidService = (
         const done = await heldActions(env, deps).discard(id);
         return done.ok ? ok(null) : refusedMatch(done.error);
       }),
-    markRepaired: (id) =>
-      use(async ({ vault }) => {
-        if (!(await repairItem(plaidItems(env.DB, vault), id, clock().toISOString())))
-          return missing(id);
+    markRepaired: (id, addedAccounts) =>
+      use(async ({ api, vault }) => {
+        const items = plaidItems(env.DB, vault);
+        if (!(await repairItem(items, id, clock().toISOString()))) return missing(id);
+        const added = addedAccounts ? await accountsAdded(api, env.DB, items, id, clock()) : [];
+        const waiting = [...(await waitingAccounts(env.DB, id))];
         waitUntil(runPlaidSync(env, deps));
-        return ok(null);
+        return ok({ added, waiting });
       }),
   };
 };

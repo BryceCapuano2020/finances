@@ -160,6 +160,7 @@ export const Categories = () => {
             draft={draft}
             categories={snapshot.categories}
             isNew={creating}
+            title={error ? saved?.name : undefined}
             onChange={setDraft}
             onSave={save}
             onCancel={close}
