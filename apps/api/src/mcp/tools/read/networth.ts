@@ -14,6 +14,7 @@ import {
   rangeStart,
   readCursor,
   arg as s,
+  splitStart,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
 import { bankChecks } from "./banks.ts";
@@ -63,7 +64,7 @@ export const getNetWorth = readTool({
   name: "get_net_worth",
   title: "Net worth over time",
   description:
-    "Net worth series and totals by account type, as the Wealth screen shows. Hidden and closed accounts are left out. interval month (default) keeps each month's last point. For a change in net worth, pass range and read change; do not subtract points.",
+    "Net worth series and totals by account type, as the Wealth screen shows. Hidden and closed accounts are left out. Days before per-account history have no series_bands. interval month (default) keeps each month's last point. For a change in net worth, pass range and read change; do not subtract points.",
   input: s.obj({
     ...YEAR_RANGE,
     range: s.describe(s.opt(s.oneOf(RANGES)), "Replaces from and to and adds change"),
@@ -140,7 +141,11 @@ export const getNetWorth = readTool({
     const aligned = rangeSeries(points, to, ctx.today, current);
     const bands = to < ctx.today ? history : alignBands(history, open);
     const bandRows = bands.length > 0 ? bands : [openBandPoint(open, ctx.today)];
-    const rows = aligned.map((p, i) => ({ p, band: bandRows[i] }));
+    const splitFrom = splitStart(snapshot.accounts);
+    const rows = aligned.map((p, i) => {
+      const band = bandRows[i];
+      return { p, band: band && band.date >= splitFrom ? band : undefined };
+    });
     const kept = interval === "day" ? rows : monthEnds(rows.map((r) => ({ ...r, date: r.p.date })));
     const query = JSON.stringify({ from, to, interval });
     const offset = readCursor(input.cursor, query);

@@ -5871,6 +5871,12 @@
                 "closed_on": {
                   "type": "string"
                 },
+                "history_account_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "unlisted_on": {
                   "type": "string"
                 },
