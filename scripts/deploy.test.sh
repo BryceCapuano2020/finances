@@ -63,12 +63,13 @@ expect "a trigger that inserts and then deletes changes data" "$(effect "$table"
 expect "one changing file among additions changes data" "$(effect "$table" "DELETE FROM accounts;")" changes
 expect "a missing file counts as changing data" "$(node "$here/migration-effect.ts" "$tmp/none.sql" 2>/dev/null | cut -d: -f1)" changes
 
-eval "$(sed -n '/^plan_rollback()/,/^}/p; /^rollback_hint()/,/^}/p; /^live_survives_new_rows()/,/^}/p' "$here/deploy.sh")"
-git -C "$tmp/r" -c user.name=t -c user.email=t@example.invalid tag -a deploy-1 -m x "$tested"
+eval "$(sed -n '/^plan_rollback()/,/^}/p; /^rollback_hint()/,/^}/p; /^live_survives_new_rows()/,/^}/p; /^deploy_tags()/p' "$here/deploy.sh")"
+git -C "$tmp/r" -c user.name=t -c user.email=t@example.invalid tag -a deploy-1 -m "Deploy x version aaaa-1" "$tested"
 plan() {
   (
     cd "$tmp/r" && reader_fix="${2-$tested}"
-    root="$tmp/app" bookmark=book-1 sha=abc1234 log="$tmp/deploy-log" node_run=()
+    root="$tmp/app" bookmark=book-1 sha=abc1234 log="$tmp/deploy-log" node_run=() before=aaaa-1 uploading=1
+    live_version() { echo bbbb-2; }
     rm -rf "$root" "$log" && mkdir -p "$root/apps/api/migrations" "$root/scripts" && cp "$here/migration-effect.ts" "$root/scripts/"
     echo "$table" >"$root/apps/api/migrations/0901_notes.sql"
     echo "DELETE FROM accounts;" >"$root/apps/api/migrations/0902_clean.sql"
@@ -95,4 +96,96 @@ git -C "$tmp/r" tag -d deploy-1 >/dev/null
 expect "an unknown live version restores the database too" "$(restores "$(plan '│ 0901_notes.sql │')")" 1
 expect "the reader fix is named by its full commit" "$(sed -n 's/^reader_fix=//p' "$here/deploy.sh" | grep -cE '^[0-9a-f]{40}$')" 1
 expect "the restore point is taken before migrations apply" "$(grep -nE 'time-travel info finances\)|migrations apply DB --remote$' "$here/deploy.sh" | grep -v dry-run | grep -oE 'travel info|migrations apply' | tr '\n' ' ')" "travel info migrations apply "
+
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/npx" <<'EOF'
+#!/usr/bin/env bash
+while [ "$1" != -- ]; do shift; done
+shift
+case "$1" in
+  npm) exit 0 ;;
+  node) exec "$@" ;;
+esac
+shift 2
+echo "$*" >>"$FAKE/calls"
+case "$*" in
+  "deployments status --json")
+    [ "$FAIL" != status ] || exit 1
+    [ "$FAIL $(cat "$FAKE/live")" != "blind bbbb-2" ] || exit 1
+    printf '{"versions":[{"version_id":"%s","percentage":100}]}\n' "$(cat "$FAKE/live")" ;;
+  "deployments status") cat "$FAKE/live" ;;
+  *"migrations list"*) echo "│ $PENDING │" ;;
+  *"time-travel info"*) echo "bookmark 00000001-00000002-00000003-abc" ;;
+  *"migrations apply"*)
+    case "$FAIL" in moved*) echo dddd-4 >"$FAKE/live" ;; esac
+    case "$FAIL" in migrate | moved-migrate) exit 1 ;; esac ;;
+  deploy)
+    [ "$FAIL" != upload ] || exit 1
+    echo bbbb-2 >"$FAKE/live"
+    echo "Current Version ID: bbbb-2" ;;
+esac
+EOF
+printf '#!/usr/bin/env bash\ncase "$FAIL" in health | blind) echo 500 ;; *) echo 401 ;; esac\n' >"$tmp/bin/curl"
+printf '#!/usr/bin/env bash\n' >"$tmp/bin/sleep"
+chmod +x "$tmp/bin"/*
+
+release() {
+  (
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+    export FAKE="$tmp/fake" FAIL="$1" PENDING="${3-0901_notes.sql}" PATH="$tmp/bin:$PATH"
+    rm -rf "$FAKE" "$tmp/app" "$tmp/origin" && mkdir -p "$FAKE" "$tmp/app/scripts" "$tmp/app/apps/api/migrations"
+    echo "$2" >"$FAKE/live"
+    cp "$here/deploy.sh" "$here/migration-effect.ts" "$tmp/app/scripts/"
+    echo 24 >"$tmp/app/.nvmrc"
+    echo '{ "APP_ORIGIN": "https://app.example.invalid" }' >"$tmp/app/apps/api/wrangler.jsonc"
+    echo "$table" >"$tmp/app/apps/api/migrations/0901_notes.sql"
+    echo "DELETE FROM accounts;" >"$tmp/app/apps/api/migrations/0902_clean.sql"
+    git init -q --bare "$tmp/origin" && cd "$tmp/app" && git init -q -b main && git add -A && git commit -qm one
+    git remote add origin "$tmp/origin" && git push -q origin main
+    sed -i.bak "s/^reader_fix=.*/reader_fix=$(git rev-parse HEAD)/" scripts/deploy.sh && rm scripts/deploy.sh.bak
+    git commit -qam two && git push -q origin main
+    GIT_COMMITTER_DATE=2026-01-01T00:00:00Z git tag -a deploy-20260101-0000-old -m "Deploy old version aaaa-1" HEAD~0
+    bash scripts/deploy.sh "${MODE:---yes}" 2>&1
+    echo "exit $?"
+    echo "newest $(git tag -l --sort=-creatordate --format='%(contents:subject)' 'deploy-*' | grep -c 'version bbbb-2')"
+    cat .git/deploy-log.txt 2>/dev/null
+  )
+}
+has() { grep -cF -- "$2" <<<"$1"; }
+changed() { grep -cE '^(deploy$|d1 migrations apply)' "$tmp/fake/calls"; }
+
+out="$(release none aaaa-1)"
+expect "a normal release deploys and tags the new version" "$(has "$out" 'exit 0') $(has "$out" 'Version: bbbb-2') $(has "$out" 'newest 1') $(has "$out" 'wrangler rollback')" "1 1 1 0"
+
+out="$(release upload aaaa-1)"
+expect "a failure before the app is replaced gives no app rollback" "$(has "$out" 'exit 1') $(has "$out" 'did not replace the app') $(has "$out" 'wrangler rollback') $(has "$out" 'time-travel restore')" "1 1 0 0"
+expect "the log says nothing goes back" "$(has "$out" 'failed, roll back: nothing')" 1
+
+out="$(release migrate aaaa-1 $'0901_notes.sql │\n│ 0902_clean.sql')"
+expect "a failed migration gives the database restore only" "$(has "$out" 'did not replace the app') $(has "$out" 'wrangler rollback') $(has "$out" 'time-travel restore finances --bookmark=00000001-00000002-00000003-abc') $(has "$out" 'failed, roll back: database')" "1 0 1 1"
+
+out="$(release health aaaa-1)"
+expect "an unhealthy new app names the version to return to" "$(has "$out" 'exit 1') $(has "$out" '(cd apps/api && npx wrangler rollback aaaa-1)') $(has "$out" 'did not replace the app')" "1 1 0"
+
+out="$(release blind aaaa-1)"
+expect "an unreadable version after a failure still names the version to return to" "$(has "$out" 'Cannot read the live version') $(has "$out" 'npx wrangler rollback aaaa-1')" "1 1"
+
+out="$(MODE=--dry-run release status aaaa-1)"
+expect "a dry run reads and changes nothing remote" "$(has "$out" 'exit 0') $(cat "$tmp/fake/calls" 2>/dev/null | wc -l | tr -d ' ')" "1 0"
+
+for when in moved moved-migrate; do
+  out="$(release "$when" aaaa-1)"
+  expect "$when: another release during this one is never rolled back" "$(has "$out" 'exit 1') $(has "$out" 'did not replace the app') $(has "$out" 'wrangler rollback') $(grep -cx deploy "$tmp/fake/calls")" "1 1 0 0"
+done
+
+out="$(release none cccc-3)"
+expect "a live app that the newest tag did not make stops the release" "$(has "$out" 'exit 1') $(has "$out" 'the live app is version cccc-3, not aaaa-1') $(changed)" "1 1 0"
+out="$(OVER_LIVE=cccc-3 release none cccc-3)"
+expect "naming the live version releases over it" "$(has "$out" 'exit 0') $(has "$out" 'newest 1')" "1 1"
+expect "and counts the unknown live version as unable to read new tables" "$(has "$out" 'roll back: worker and database')" 1
+out="$(OVER_LIVE=dddd-4 release none cccc-3)"
+expect "naming another version still stops" "$(has "$out" 'exit 1') $(changed)" "1 0"
+
+out="$(release status aaaa-1)"
+expect "an unreadable live version stops before any change" "$(has "$out" 'exit 1') $(has "$out" 'cannot read the live version') $(changed)" "1 1 0"
 exit $fails

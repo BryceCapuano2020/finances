@@ -14,10 +14,10 @@ The script does these steps in order.
 
 1. Refuses unless the working tree is clean and HEAD is `origin/main`.
 2. Runs `npm ci` and `npm run check` on the pinned Node version.
-3. Lists the migrations not yet applied, says what a failed deploy would roll back, and waits for a typed `yes`. `--yes` skips the prompt.
+3. Reads the live version. Stops if it cannot, or if the newest `deploy-*` tag did not make that version, as after a rollback. After checking why, run it with `OVER_LIVE=<that version>`. Then lists the migrations not yet applied, says what a failed deploy would roll back, and waits for a typed `yes`. `--yes` skips the prompt.
 4. Records a D1 restore point and appends it with the sha and UTC time to `deploy-log.txt` in the git common dir.
 5. Applies migrations, builds the web app and runs `wrangler deploy`.
-6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands, logs them with the reason and exits 1.
+6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands for what changed, logs them with the reason and exits 1.
 7. Tags the commit `deploy-<UTC yyyymmdd-HHMM>-<shortsha>` and pushes only that tag.
 
 `npm run deploy -- --dry-run` runs steps 1 and 2 and prints the remote commands without running any of them. Pull requests get preview versions.
@@ -36,11 +36,11 @@ For an incident, start at [runbook.md](runbook.md).
 - When one changes or removes existing data, or the script does not recognize a statement, both go back. Restoring loses writes made after the restore point.
 - When the live version predates the commit in `reader_fix`, or no deploy tag names it, both go back too. That version answers 500 on Activity and undo once the change log has rows for a table it does not know.
 
-A failed deploy prints the commands for its case. The Worker always goes back:
+A failed deploy prints the commands for its case. The Worker goes back only if it was replaced, to the version named:
 
 ```bash
 cd apps/api
-npx wrangler rollback
+npx wrangler rollback <version>
 ```
 
 The database goes back only when the output says `worker and database`:
