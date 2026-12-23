@@ -5961,7 +5961,7 @@
               "criteria": {},
               "actions": {}
             },
-            "description": "What an unsaved save_rule would match. id is the rule being edited"
+            "description": "What an unsaved save_rule would match, sections off unless asked. id: rule being edited"
           },
           "response_format": {
             "type": "string",

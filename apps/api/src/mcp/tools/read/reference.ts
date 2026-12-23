@@ -103,13 +103,13 @@ export const getReference = readTool({
     sections: s.opt(s.arr(s.oneOf(SECTIONS))),
     preview_rule: s.describe(
       s.opt(s.obj({ id: s.opt(s.str()), criteria: s.json(), actions: s.opt(s.json()) })),
-      "What an unsaved save_rule would match. id is the rule being edited",
+      "What an unsaved save_rule would match, sections off unless asked. id: rule being edited",
     ),
     response_format: FORMAT,
   }),
   output,
   async run(input, ctx) {
-    const wanted = new Set(input.sections ?? SECTIONS);
+    const wanted = new Set(input.sections ?? (input.preview_rule ? [] : SECTIONS));
     const detailed = input.response_format === "detailed";
     const snapshot = await loadReference(ctx);
     const [rules, filters, preferences] = await Promise.all([

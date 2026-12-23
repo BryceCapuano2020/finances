@@ -5,6 +5,7 @@ import {
   billsCardFigures,
   billsView,
   budgetFor,
+  categoriesWithHistory,
   categoryAverages,
   monthEnd,
   monthLines,
@@ -110,7 +111,8 @@ export const getPlan = readTool({
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const tile = planViews(snapshot, month, {
       ...EXACT,
-      showUnused: false,
+      showUnused: month >= monthOf(ctx.today) && !budgetFor(snapshot, month).length,
+      keep: categoriesWithHistory(snapshot, month, ctx.today),
       averages: true,
       today: ctx.today,
     }).shown.flexibleTile;

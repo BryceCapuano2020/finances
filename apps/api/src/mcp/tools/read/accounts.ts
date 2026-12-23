@@ -78,7 +78,7 @@ export const listAccounts = readTool({
     };
     const stale = new Set(
       staleAccounts(
-        shown.filter((a) => !a.hidden),
+        shown,
         ctx.today,
         (a) => accountCheckAt(a, checks),
         (a) => needsSignIn(a, checks),

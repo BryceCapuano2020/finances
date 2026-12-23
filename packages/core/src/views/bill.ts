@@ -15,6 +15,7 @@ export type { BillState };
 
 export interface BillPayment {
   id: string;
+  entryId: string;
   date: IsoDate;
   shownCents: number;
 }
@@ -48,16 +49,21 @@ export const billView = (
   );
   if (!row) return null;
   const ids = new Set(row.entries.map((e) => e.id));
-  const settled = new Set(
+  const settled = new Map(
     duesIn(snapshot, addDays(today, -HISTORY_DAYS), addDays(today, HISTORY_DAYS), today)
       .filter((d) => ids.has(d.entryId))
-      .flatMap((d) => d.payments.map((p) => p.transactionId)),
+      .flatMap((d) => d.payments.map((p) => [p.transactionId, d.entryId] as const)),
   );
   const payments = snapshot.transactions
     .filter((t) => settled.has(t.id))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, RECENT)
-    .map((t) => ({ id: t.id, date: t.date, shownCents: shownCents(-t.amountCents, whole) }));
+    .map((t) => ({
+      id: t.id,
+      entryId: settled.get(t.id) ?? "",
+      date: t.date,
+      shownCents: shownCents(-t.amountCents, whole),
+    }));
   return {
     categoryId: row.categoryId,
     name: row.name,

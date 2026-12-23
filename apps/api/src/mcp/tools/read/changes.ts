@@ -93,7 +93,7 @@ const countsByKind = (rows: readonly ChangeRow[]) => {
 };
 
 const movedOf = (b: ChangeBatch) => {
-  const cents = movedCents(b);
+  const cents = b.actor.kind === "sync" ? null : movedCents(b);
   return cents === null ? {} : { moved_cents: cents };
 };
 
@@ -155,7 +155,7 @@ const syncCounts = (ctx: ToolContext) => {
 export const listChanges = readTool({
   name: "list_changes",
   title: "Change log",
-  description: `Change log, newest first. connection is app (app, rules, sync), this, or a connection id. Undo with undo_change. ${THIRD_PARTY_TEXT}`,
+  description: `Change log, newest first. sync_counts is a whole run's, on each of its rows. connection is app (app, rules, sync), this, or a connection id. Undo with undo_change. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     from: s.opt(s.date()),
     to: s.opt(s.date()),

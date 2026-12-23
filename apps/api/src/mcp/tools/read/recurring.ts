@@ -51,6 +51,19 @@ const row = s.obj({
 
 const EXACT = { whole: false };
 
+const paymentsOf = (bill: ReturnType<typeof billView>, entryId: string) => {
+  const own = bill?.payments.filter((p) => p.entryId === entryId) ?? [];
+  return own.length
+    ? {
+        payments: own.map((p) => ({
+          transaction_id: p.id,
+          date: p.date,
+          amount_cents: 0 - p.shownCents,
+        })),
+      }
+    : {};
+};
+
 export const getRecurring = readTool({
   name: "get_recurring",
   title: "Recurring charges",
@@ -93,15 +106,7 @@ export const getRecurring = readTool({
                 last_date: entryCharges(entry, snapshot.transactions)[0]?.date ?? null,
                 category_id: entry.categoryId,
                 account_id: entry.accountId,
-                ...(bill?.payments.length
-                  ? {
-                      payments: bill.payments.map((p) => ({
-                        transaction_id: p.id,
-                        date: p.date,
-                        amount_cents: p.shownCents,
-                      })),
-                    }
-                  : {}),
+                ...paymentsOf(bill, entry.id),
               }
             : {}),
         };

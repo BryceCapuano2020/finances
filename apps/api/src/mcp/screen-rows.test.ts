@@ -3,6 +3,7 @@ import {
   analyzeRules,
   billView,
   cashFlowViews,
+  categoryAverages,
   categoryRuleId,
   comparePeriod,
   countedByParent,
@@ -386,7 +387,40 @@ describe("Budget, bills and categories", () => {
       today: TODAY,
       historyFrom: HISTORY,
     }).shown.flexibleTile;
+    expect(tile).toBeDefined();
     expect(tile?.avgToDateCents).toBeGreaterThan(0);
+    const out = await w.read(getPlan, { month: "2030-02" });
+    expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
+  });
+
+  it("counts an idle category's average in the flexible gap", async () => {
+    const w = await screenWorld();
+    await w.ledger.upsertCategories([makeCategory({ id: "gifts", name: "Gifts" })]);
+    await w.ledger.upsertTransactions(
+      ["2029-11", "2029-12", "2030-01"].map((month) =>
+        makeTransaction({
+          id: `gift-${month}`,
+          date: `${month}-10`,
+          amountCents: -30_000,
+          categoryId: "gifts",
+        }),
+      ),
+    );
+    const snapshot = await w.screen();
+    const keep = new Set(
+      categoryAverages(snapshot, "2030-02", TODAY)
+        .filter((a) => a.avgMonthCents > 0)
+        .map((a) => a.categoryId),
+    );
+    const tile = planViews(snapshot, "2030-02", {
+      ...EXACT,
+      showUnused: false,
+      keep,
+      averages: true,
+      today: TODAY,
+      historyFrom: HISTORY,
+    }).shown.flexibleTile;
+    expect(tile?.vsAvgCents).toBeLessThan(0);
     const out = await w.read(getPlan, { month: "2030-02" });
     expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
   });
@@ -420,8 +454,49 @@ describe("Budget, bills and categories", () => {
     const out = await w.read(getRecurring, { response_format: "detailed" });
     const row = out.rows.find((r: { stream_key: string }) => r.stream_key === entry?.id);
     expect(row.payments).toEqual(
-      paid.map((p) => ({ transaction_id: p.id, date: p.date, amount_cents: p.shownCents })),
+      paid.map((p) => ({ transaction_id: p.id, date: p.date, amount_cents: 0 - p.shownCents })),
     );
+  });
+
+  it("gives each bill of a fixed category only its own payments", async () => {
+    const w = await screenWorld(
+      [
+        ["Water", -3_100],
+        ["Power", -8_800],
+      ].map(([merchant, amount]) =>
+        makeTransaction({
+          id: `paid-${merchant}`,
+          date: "2030-02-07",
+          amountCents: amount as number,
+          categoryId: "c2",
+          merchant: merchant as string,
+        }),
+      ),
+    );
+    await w.db.prepare("UPDATE categories SET variability = 'fixed' WHERE id = 'c2'").run();
+    const added = await w.call("save_schedule_entry", {
+      entries: [
+        ["Water", -3_100],
+        ["Power", -8_800],
+      ].map(([name, amount_cents]) => ({
+        kind: "bill",
+        name,
+        amount_cents,
+        category_id: "c2",
+        cadence: { every: "month", interval: 1, day: 7 },
+        anchor: "2030-02-07",
+      })),
+    });
+    expect(added.ok ? "" : added.error.message).toBe("");
+    const out = await w.read(getRecurring, { response_format: "detailed" });
+    const paid = Object.fromEntries(
+      out.rows.map((r: { merchant: string; payments?: { transaction_id: string }[] }) => [
+        r.merchant,
+        r.payments?.map((p) => p.transaction_id),
+      ]),
+    );
+    expect(paid.Water).toEqual(["paid-Water"]);
+    expect(paid.Power).toEqual(["paid-Power"]);
   });
 
   it("counts each category's transactions", async () => {
@@ -533,7 +608,48 @@ describe("previews and dates the screen cannot ask for", () => {
   });
 });
 
+describe("accounts shown with hidden ones", () => {
+  it("flags a hidden stale account, as the Accounts table does", async () => {
+    const w = await screenWorld();
+    await w.db.prepare("UPDATE accounts SET hidden = 1 WHERE id = 'a2'").run();
+    const out = await w.read(listAccounts, { include_hidden: true });
+    expect(out.rows.find((r: { id: string }) => r.id === "a2")).toMatchObject({ stale: true });
+  });
+});
+
+describe("a broad rule preview", () => {
+  it("fits when no sections are asked for", async () => {
+    const many = Array.from({ length: 1_100 }, (_, i) =>
+      makeTransaction({
+        id: `plaid:kiosk-row-with-a-long-bank-id-${String(i).padStart(6, "0")}`,
+        date: "2030-02-02",
+        merchant: "Kiosk",
+      }),
+    );
+    const w = await screenWorld(many);
+    const names = Array.from({ length: 80 }, (_, i) => `k${i}`);
+    await w.ledger.upsertCategories(
+      names.map((id) => makeCategory({ id, name: `Category ${id}`, group: `Group ${id}` })),
+    );
+    const out = await w.read(getReference, {
+      preview_rule: { criteria: { merchant: { op: "eq", value: "Kiosk" } } },
+    });
+    expect(out.preview).toMatchObject({ matches: 1_100 });
+    expect(out.categories).toBeUndefined();
+  });
+});
+
 describe("Activity", () => {
+  it("shows no amount on a bank sync, as the screen does not", async () => {
+    const w = await screenWorld();
+    await w.ledger.run(fakeApply, { rows: [{ id: "n1", amount: -500 }] } as never, {
+      actor: SYNC_ACTOR,
+      sessionId: "run-2",
+    });
+    const out = await w.read(listChanges, { session: "run-2" });
+    expect(out.rows[0].moved_cents).toBeUndefined();
+  });
+
   it("gives the amount each change shows", async () => {
     const w = await screenWorld();
     const done = await w.call("update_transactions", {

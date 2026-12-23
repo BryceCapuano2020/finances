@@ -5,7 +5,7 @@ import {
   billsScheduled,
   billsView,
   budgetFor,
-  categoryAverages,
+  categoriesWithHistory,
   type IsoMonth,
   monthLines,
   monthOf,
@@ -88,12 +88,7 @@ export const Budget = () => {
   const drafting = fresh && draftMonth === month;
 
   const withHistory = useMemo(
-    () =>
-      new Set(
-        categoryAverages(snapshot, month, today)
-          .filter((a) => a.avgMonthCents > 0)
-          .map((a) => a.categoryId),
-      ),
+    () => categoriesWithHistory(snapshot, month, today),
     [snapshot, month, today],
   );
   const keep = new Set([

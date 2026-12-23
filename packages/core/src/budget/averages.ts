@@ -135,3 +135,14 @@ export const flexibleAverage = (
     spentCents: flexibleSpentCents(snapshot, month),
   };
 };
+
+export const categoriesWithHistory = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Set<string> =>
+  new Set(
+    categoryAverages(snapshot, month, today)
+      .filter((a) => a.avgMonthCents > 0)
+      .map((a) => a.categoryId),
+  );
