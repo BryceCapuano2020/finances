@@ -9,7 +9,10 @@ import {
   type RunView,
 } from "../../mcp/contract.ts";
 import { type PlaidConfig, type PlaidDeps, plaidConfig } from "./client.ts";
-import { plaidItems } from "./items.ts";
+import { heldActions, linkDeps } from "./held-actions.ts";
+import { type PlaidItem, plaidItems } from "./items.ts";
+import { linkRefusal } from "./link-confirm.ts";
+import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { repairItem, resumeItem, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
@@ -28,6 +31,9 @@ const notConfigured = () =>
     message: "Bank sync is not set up on this server",
     fix: "Ask the owner to configure Plaid, then retry",
   });
+
+const refusedMatch = (message: string) =>
+  fail({ code: "conflict", message, fix: "Read get_bank_matches and list_connections" });
 
 const REFUSALS = {
   unknown_item: () => missing("for that run"),
@@ -64,6 +70,14 @@ export const plaidService = (
     const config = await plaidConfig(env, deps);
     return config ? run(config) : notConfigured();
   };
+  const onItem = <T>(
+    id: string,
+    run: (config: PlaidConfig, item: PlaidItem) => Promise<Outcome<T>>,
+  ) =>
+    use<T>(async (config) => {
+      const item = await plaidItems(env.DB, config.vault).get(id);
+      return item ? run(config, item) : missing(id);
+    });
   return {
     connections: () =>
       use(async ({ vault }) => {
@@ -152,6 +166,34 @@ export const plaidService = (
           });
         waitUntil(runPlaidSync(env, deps));
         return ok(null);
+      }),
+    bankMatches: (id) =>
+      onItem(id, async (config, item) => {
+        const read = await previewItem(env, deps, config, item);
+        return read.ok ? ok(read.preview) : refusedMatch(read.error);
+      }),
+    checkMatches: (id, body) =>
+      onItem(id, async (config, item) => {
+        if (!isConfirmation(body))
+          return fail({
+            code: "invalid_input",
+            message: "matches is required",
+            fix: "Fix the argument named in the message and retry",
+          });
+        const error = await linkRefusal(linkDeps(env, deps, config), item, body);
+        return error ? refusedMatch(error) : ok(null);
+      }),
+    confirmMatches: (id, body) =>
+      onItem(id, async (config, item) => {
+        const started = await confirmItem(env, deps, config, item, body);
+        if (!started.ok) return refusedMatch(started.error);
+        waitUntil(runLink(env, deps, config, id));
+        return ok(null);
+      }),
+    discardMatches: (id) =>
+      onItem(id, async () => {
+        const done = await heldActions(env, deps).discard(id);
+        return done.ok ? ok(null) : refusedMatch(done.error);
       }),
     markRepaired: (id) =>
       use(async ({ vault }) => {

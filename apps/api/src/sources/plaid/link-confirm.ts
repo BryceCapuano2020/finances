@@ -285,6 +285,19 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   return { ok: true as const };
 };
 
+export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
+  if (item.status === "preview") {
+    const planned = await planSteps(deps, item, body);
+    return planned.ok ? null : planned.error;
+  }
+  if (await matchingSession(deps.db, item.itemId)) return "Linking is running";
+  const waiting = await waitingAccounts(deps.db, item.itemId);
+  const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
+  if (!named.size) return "Nothing is waiting";
+  const planned = await planSteps(deps, item, body, named);
+  return planned.ok ? null : planned.error;
+};
+
 const claimHeld = async (db: D1Database, itemId: string, accounts: string[], steps: Step[]) => {
   const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
   const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";

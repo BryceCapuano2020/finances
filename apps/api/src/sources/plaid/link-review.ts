@@ -13,7 +13,7 @@ import { runPlaidSync } from "./source.ts";
 
 const clock = (deps: PlaidDeps) => (deps.now ?? (() => new Date()))();
 
-const isConfirmation = (body: unknown): body is Confirmation => {
+export const isConfirmation = (body: unknown): body is Confirmation => {
   const b = body as Partial<Confirmation> | null;
   return (
     typeof b?.matches === "object" &&
@@ -24,7 +24,7 @@ const isConfirmation = (body: unknown): body is Confirmation => {
   );
 };
 
-const runLink = async (env: Env, deps: PlaidDeps, config: PlaidConfig, itemId: string) => {
+export const runLink = async (env: Env, deps: PlaidDeps, config: PlaidConfig, itemId: string) => {
   const at = linkDeps(env, deps, config);
   if ((await driveLink(at, itemId)) !== "live") return;
   await at.items.requestSync(itemId, at.now.toISOString());
@@ -66,16 +66,36 @@ const stateOf = async (c: Ctx, itemId: string) => ({
 
 const atLiveBank = (item: PlaidItem) => item.status === "live" || item.status === "paused";
 
+export const previewItem = async (
+  env: Env,
+  deps: PlaidDeps,
+  { api }: PlaidConfig,
+  item: PlaidItem,
+) =>
+  atLiveBank(item)
+    ? heldActions(env, deps).preview(item.itemId)
+    : { ok: true as const, preview: await reviewLink(api, env.DB, item, clock(deps)) };
+
+export const confirmItem = (
+  env: Env,
+  deps: PlaidDeps,
+  config: PlaidConfig,
+  item: PlaidItem,
+  body: Confirmation,
+) =>
+  atLiveBank(item)
+    ? heldActions(env, deps).confirm(item.itemId, body)
+    : startLink(linkDeps(env, deps, config), item, body);
+
 export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
     .get(
       "/items/:id/preview",
-      handle(deps, async (c, { api, vault }) => {
-        const item = await plaidItems(c.env.DB, vault).get(c.req.param("id") ?? "");
+      handle(deps, async (c, config) => {
+        const item = await plaidItems(c.env.DB, config.vault).get(c.req.param("id") ?? "");
         if (!item) return c.json({ error: "Unknown item" }, 404);
-        if (!atLiveBank(item)) return c.json(await reviewLink(api, c.env.DB, item, clock(deps)));
-        const held = await heldActions(c.env, deps).preview(item.itemId);
-        return held.ok ? c.json(held.preview) : c.json({ error: held.error }, held.status);
+        const read = await previewItem(c.env, deps, config, item);
+        return read.ok ? c.json(read.preview) : c.json({ error: read.error }, read.status);
       }),
     )
     .get(
@@ -91,14 +111,11 @@ export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/items/:id/confirm",
       handle(deps, async (c, config) => {
-        const at = linkDeps(c.env, deps, config);
-        const item = await at.items.get(c.req.param("id") ?? "");
+        const item = await plaidItems(c.env.DB, config.vault).get(c.req.param("id") ?? "");
         if (!item) return c.json({ error: "Unknown item" }, 404);
         const body: unknown = await c.req.json().catch(() => null);
         if (!isConfirmation(body)) return c.json({ error: "matches is required" }, 400);
-        const started = atLiveBank(item)
-          ? await heldActions(c.env, deps).confirm(item.itemId, body)
-          : await startLink(at, item, body);
+        const started = await confirmItem(c.env, deps, config, item, body);
         if (!started.ok) return c.json({ error: started.error }, 409);
         kickLink(c, deps, config, item.itemId);
         return c.json(await stateOf(c, item.itemId), 202);

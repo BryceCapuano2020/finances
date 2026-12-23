@@ -50,6 +50,8 @@ export const TOOL_ORDER = [
   "undo_sync_run",
   "resume_connection",
   "mark_repaired",
+  "get_bank_matches",
+  "decide_bank_matches",
 ] as const;
 
 interface Hints {
@@ -112,6 +114,22 @@ export interface PlaidPort {
   undoRun(runId: string): Promise<Outcome<UndoneRun>>;
   resume(connectionId: string): Promise<Outcome<null>>;
   markRepaired(connectionId: string): Promise<Outcome<null>>;
+  bankMatches(connectionId: string): Promise<Outcome<BankMatches>>;
+  checkMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
+  confirmMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
+  discardMatches(connectionId: string): Promise<Outcome<null>>;
+}
+
+export interface MatchPicks {
+  matches: Record<string, string | null>;
+  likelyAccepted?: string[];
+}
+
+interface BankMatches {
+  itemId: string;
+  status: string;
+  historyReady: boolean;
+  accounts: { plaidAccount: string; name: string }[];
 }
 
 export interface ToolContext {

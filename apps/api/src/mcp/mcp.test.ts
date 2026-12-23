@@ -44,7 +44,8 @@ it.each([
   expect(scope).toBe("ledger:read");
   const client = await w.connect(access_token, mode);
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "list_connections", "ping"]);
+  const bankReads = ["list_connections", "get_bank_matches"];
+  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, ...bankReads, "ping"]);
   const result = await client.callTool({ name: "ping", arguments: {} });
   expect(result.structuredContent).toEqual({ accounts: 2 });
   await client.close();

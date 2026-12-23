@@ -18,8 +18,8 @@ const CONSENT = "Consent of assistants stays with the owner";
 const OPERATOR = "Operator data is never served to assistants";
 const SERVER = "The server sets it";
 
-const GAP_REVIEW = "Gap: no matching review tool yet";
 const GAP_EXPORT = "Gap: no export tool yet";
+const LINK_STATE = "list_connections gives the status a started match moves through";
 
 const snake = (path: string) => path.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -52,10 +52,13 @@ const ROUTES: Record<string, Coverage> = {
   "POST /api/plaid/sandbox-item": { exempt: HANDSHAKE },
   "DELETE /api/plaid/items/:id": { exempt: HANDSHAKE },
   "POST /api/plaid/items/:id/remove": { exempt: HANDSHAKE },
-  "GET /api/plaid/items/:id/preview": { exempt: GAP_REVIEW },
-  "GET /api/plaid/items/:id/link": { exempt: GAP_REVIEW },
-  "POST /api/plaid/items/:id/confirm": { exempt: GAP_REVIEW },
-  "POST /api/plaid/items/:id/discard": { exempt: GAP_REVIEW },
+  "GET /api/plaid/items/:id/preview": { tool: "get_bank_matches" },
+  "GET /api/plaid/items/:id/link": { exempt: LINK_STATE },
+  "POST /api/plaid/items/:id/confirm": {
+    tool: "decide_bank_matches",
+    as: { likelyAccepted: "likely_accepted" },
+  },
+  "POST /api/plaid/items/:id/discard": { tool: "decide_bank_matches" },
 
   "GET /api/plaid/items": { tool: "list_connections" },
   "POST /api/plaid/sync": { tool: "sync_now" },

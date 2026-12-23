@@ -116,7 +116,7 @@ export const linkWorld = async (rows: number) => {
     timeZone: undefined,
     ...over,
   });
-  return { db, send, deps, items };
+  return { db, send, deps, items, env, plaidDeps: { fetch: fake.fetchFn, now: () => NOW } };
 };
 
 export const PICKS = { matches: { "plaid:acc_chk": "monarch:m1", "plaid:acc_sav": null } };
