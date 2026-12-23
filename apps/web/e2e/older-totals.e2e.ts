@@ -3,6 +3,13 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
+// The saved filter chips load after the rows and push them down. WebKit does not anchor the
+// scroll, so a click aimed before they arrive misses its row.
+const clickRow = async (page: Page, id: string) => {
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
+  await page.locator(`.tx-block[data-tx-id="${id}"] .tx-main`).click();
+};
+
 test("the year is read again when a row is dated before it", async ({ page }) => {
   const base = demoSnapshot();
   const row = base.transactions.find((t) => t.amountCents < 0 && !t.pending && !t.splits);
@@ -49,7 +56,7 @@ test("an edit saved during a read that fails is still read", async ({ page }) =>
     [`PATCH /api/transactions/${second.id}`]: saved,
   });
   const redate = async (id: string, date: string) => {
-    await page.locator(`.tx-block[data-tx-id="${id}"] .tx-main`).click();
+    await clickRow(page, id);
     const drawer = page.locator(".drawer:not(.leaving)");
     await drawer.getByRole("button", { name: /^Date / }).click();
     const sent = page.waitForResponse((r) => r.request().method() === "PATCH");
@@ -173,7 +180,7 @@ const otherRow = () => {
 };
 
 const redateInPanel = async (page: Page, id: string) => {
-  await page.locator(`.tx-block[data-tx-id="${id}"] .tx-main`).click();
+  await clickRow(page, id);
   const drawer = page.locator(".drawer:not(.leaving)");
   await drawer.getByRole("button", { name: /^Date / }).click();
   const sent = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${id}`));
