@@ -172,11 +172,11 @@ const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
     return fallback;
   });
 
-/** Saved filters are optional. Screens never wait for them: `loadLive` carries the current ones. */
+/** Saved filters are optional. Screens never wait for them: they fill in later. */
 const fetchSavedFilters = (): Promise<SavedFilter[] | null> =>
   optional<SavedFilter[] | null>(getJson<SavedFilter[]>("/api/saved-filters"), null);
 
-const loadLive = async (savedFilters: SavedFilter[]): Promise<Loaded> => {
+const loadLive = async (): Promise<Loaded> => {
   const reads = firstReads(new Date(), TIME_ZONE);
   const { today, historyFrom } = reads;
   const [snapshot, insights, syncs, netWorth, banks] = await Promise.all([
@@ -199,7 +199,7 @@ const loadLive = async (savedFilters: SavedFilter[]): Promise<Loaded> => {
     netWorth,
     plaidItems: banks.items,
     plaidItemsFailed: banks.failed,
-    savedFilters,
+    savedFilters: [],
     demo: false,
     today,
     historyFrom,
@@ -220,7 +220,7 @@ const load = (): Promise<Loaded> => {
   const moved = moveBackfillChoice(localStorage, (netWorthBackfill) =>
     savePreferences({ netWorthBackfill }),
   );
-  return moved ? moved.then(() => loadLive([])) : loadLive([]);
+  return moved ? moved.then(loadLive) : loadLive();
 };
 
 let firstLoad: Promise<Loaded> | null = null;
@@ -344,9 +344,11 @@ export const DataProvider = ({
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
     const withHeld = captureHeld();
-    const fresh = await loadLive(current.current?.savedFilters ?? []);
+    const fresh = await loadLive();
     if (!refreshes.isLatest(token)) return null;
-    return { ...fresh, snapshot: editWithEvidence(fresh.snapshot, withHeld) };
+    // Taken after the read: saved filters can arrive while it is in flight.
+    const savedFilters = current.current?.savedFilters ?? [];
+    return { ...fresh, savedFilters, snapshot: editWithEvidence(fresh.snapshot, withHeld) };
   }, [refreshes]);
 
   const refresh = useCallback(async () => {

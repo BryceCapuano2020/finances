@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { demoSnapshot } from "../src/fixtures.ts";
+import { demoSavedFilters, demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const runPalette = async (page: Page, text: string) => {
@@ -285,4 +285,39 @@ test("a refused rename does not come back after hiding the category", async ({ p
   rename.open();
   await refused;
   await expect(main.getByRole("button", { name: "Restaurants", exact: true })).toBeVisible();
+});
+
+test("saved filters that arrive during the read after a failed save stay on screen", async ({
+  page,
+}) => {
+  let reads = 0;
+  const read = gate();
+  const filters = gate();
+  await openLive(page, "/wealth", {
+    "GET /api/snapshot": async (r) => {
+      reads += 1;
+      if (reads === 2) await read.passed;
+      await r.fulfill({ json: demoSnapshot() });
+    },
+    "GET /api/saved-filters": async (r) => {
+      await filters.passed;
+      await r.fulfill({ json: demoSavedFilters() });
+    },
+    "PATCH /api/preferences": respond(500),
+  });
+  await toggle(page).setChecked(false, { force: true });
+  await expect.poll(() => reads).toBe(2);
+  const arrived = page.waitForResponse((r) => r.url().includes("/api/saved-filters"));
+  filters.open();
+  await (await arrived).finished();
+  await page.evaluate(() => {
+    window.location.hash = "#/spending/transactions";
+  });
+  const chip = page.getByRole("button", { name: "Big charges", exact: true });
+  await expect(chip).toBeVisible();
+  const answered = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+  read.open();
+  await (await answered).finished();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  await expect(chip).toBeVisible();
 });
