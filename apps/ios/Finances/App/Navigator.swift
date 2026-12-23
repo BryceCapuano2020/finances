@@ -6,6 +6,7 @@ import Observation
 final class Navigator {
     var tab = AppTab.spending
     var spendingPage = SpendingPage.overview
+    var selecting: String?
     var paths: [AppTab: [Destination]] = [:]
     private var launch: LaunchOptions?
 

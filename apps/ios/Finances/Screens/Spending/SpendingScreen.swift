@@ -14,11 +14,15 @@ struct SpendingScreen: View {
         .navigationTitle("Spending")
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Page", selection: $navigator.spendingPage) {
-                    Text("Overview").tag(SpendingPage.overview)
-                    Text("Transactions").tag(SpendingPage.transactions)
+                if let selecting = navigator.selecting {
+                    Text(selecting).font(.headline)
+                } else {
+                    Picker("Page", selection: $navigator.spendingPage) {
+                        Text("Overview").tag(SpendingPage.overview)
+                        Text("Transactions").tag(SpendingPage.transactions)
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
             }
         }
         .navigationBarTitleDisplayMode(.inline)

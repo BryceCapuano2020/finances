@@ -15,11 +15,6 @@ struct ReviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            if !card.chips.isEmpty {
-                FlowLayout(spacing: 6) {
-                    ForEach(card.chips, id: \.self) { Mark(text: $0) }
-                }
-            }
             if let match = card.match { paybackButton(match) }
             if !card.compact { categories }
             actions
@@ -43,9 +38,21 @@ struct ReviewCard: View {
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
+            if !card.chips.isEmpty { chips }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    private var chips: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { marks }
+            VStack(spacing: 4) { marks }
+        }
+    }
+
+    private var marks: some View {
+        ForEach(card.chips, id: \.self) { Mark(text: $0) }
     }
 
     private func paybackButton(_ match: ReviewView.Match) -> some View {

@@ -38,19 +38,9 @@ struct TransactionFilterSheet: View {
                         Text("Out").tag("out")
                     }
                 }
+                .tint(.secondary)
                 Section("Dates") {
-                    ForEach(filters?.presets ?? [], id: \.name) { preset in
-                        Button {
-                            query.from = preset.from
-                            query.to = preset.to
-                        } label: {
-                            HStack {
-                                Text(preset.name).foregroundStyle(.primary)
-                                Spacer()
-                                if preset.selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                            }
-                        }
-                    }
+                    presets
                     bound("From", \.from)
                     bound("To", \.to)
                 }
@@ -68,6 +58,30 @@ struct TransactionFilterSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+    }
+
+    private var presets: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(filters?.presets ?? [], id: \.name) { preset in
+                    Button {
+                        query.from = preset.from
+                        query.to = preset.to
+                    } label: {
+                        Text(preset.name)
+                            .fontWeight(preset.selected ? .semibold : .regular)
+                            .frame(minWidth: 44, minHeight: 30)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(preset.selected ? .accentColor : .secondary)
+                    .foregroundStyle(preset.selected ? Color.accentColor : .primary)
+                    .accessibilityAddTraits(preset.selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
     }
 
     @ViewBuilder

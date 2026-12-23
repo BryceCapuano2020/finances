@@ -101,12 +101,13 @@ struct TransactionDetailScreen: View {
                     picksCategory = true
                 } label: {
                     HStack {
-                        Text("Category").foregroundStyle(.primary)
+                        Text("Category")
                         Spacer()
                         Text(view.category?.name ?? "").foregroundStyle(.secondary)
                         Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.tertiary)
                     }
                 }
+                .tint(.primary)
             }
         }
     }

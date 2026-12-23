@@ -115,6 +115,8 @@ struct ReviewScreen: View {
             }
             .buttonStyle(.borderless)
             .frame(minHeight: 44)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
         }
         .listSectionSpacing(.compact)
     }
@@ -200,6 +202,8 @@ struct ReviewScreen: View {
         case "done":
             try? await store.patch(shown.visit.map(\.id), RowPatch(reviewed: true, countAsSpending: .some(true)))
             store.dismissUndo()
+            after = shown.cursor ?? 0
+            moves += 1
         case "undo":
             if let card = shown.card, let action = card.actions.first {
                 try? await Task.sleep(for: ReviewGate.settle)

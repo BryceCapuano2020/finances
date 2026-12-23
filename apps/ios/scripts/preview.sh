@@ -68,6 +68,8 @@ for spec in "$@"; do
   if [[ $installed != *"$udid"* ]]; then
     build "$udid"
     xcrun simctl install "$udid" "$app"
+xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
+sleep "$settle"
     installed+=" $udid"
   fi
   out=$repo/private/preview-ios/$screen
