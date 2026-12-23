@@ -61,8 +61,8 @@ const periodView = s.obj({
 
 const periodFigures = async (ctx: ToolContext, kind: PeriodKind, date: string) => {
   const { start, end } = periodOf(kind, date);
-  if (start < historyFrom(ctx))
-    throw invalidInput("a period view covers the last two years", "Use from_month and to_month.", {
+  if (end < historyFrom(ctx))
+    throw invalidInput("a period view covers the last 12 months", "Use from_month and to_month.", {
       from_month: "2030-01",
       to_month: "2030-12",
     });

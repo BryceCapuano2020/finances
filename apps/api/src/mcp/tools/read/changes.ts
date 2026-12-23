@@ -161,7 +161,12 @@ export const listChanges = readTool({
         ? { connection: filters.connection === "this" ? ctx.connection.id : filters.connection }
         : {}),
     };
-    const scoped = scopedBatch(ctx);
+    const unseen = kind && ctx.connection.accountIds !== "all";
+    const narrow = scopedBatch(ctx);
+    const scoped = async (b: ChangeBatch) => {
+      const { summary: _, ...rest } = b;
+      return narrow(unseen ? rest : b);
+    };
     const kept: ChangeBatch[] = [];
     let before: number | null = null;
     while (kept.length < wanted) {

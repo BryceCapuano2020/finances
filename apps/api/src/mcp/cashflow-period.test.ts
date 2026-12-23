@@ -62,6 +62,15 @@ describe("cash flow for one period", () => {
     },
   );
 
+  it("draws a period that starts before the history the app loads", async () => {
+    const { snapshot, tool } = await setup();
+    const views = cashFlowViews(snapshot, "2029-01-01", "2029-12-31", TODAY, { whole: false });
+    const { period } = await tool({ ...MONTHS, period: "year", date: "2029-06-01" });
+    expect(period.spending_cents).toBe(views.soFar.headline.spentCents);
+    const old = await tool({ ...MONTHS, period: "year", date: "2027-06-01" });
+    expect(JSON.stringify(old)).toContain("last 12 months");
+  });
+
   it("asks for a period and a date together", async () => {
     const { tool } = await setup();
     expect(JSON.stringify(await tool({ ...MONTHS, period: "week" }))).toContain("period and date");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { makeTransaction } from "../../test/builders.ts";
-import { writeFixture } from "../../test/mcp/write-fixture.ts";
+import { type Grant, SOME, writeFixture } from "../../test/mcp/write-fixture.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call } from "../../test/mcp-read.ts";
 import type { Env } from "../env.ts";
@@ -27,11 +27,11 @@ const setup = async () => {
     );
     return (await res.json()) as { batches: { id: string; rows: unknown[] }[] };
   };
-  const tool = async (args: object) => {
-    const { ctx } = testContext({ db: f.db, now: NOW });
+  const tool = async (args: object, grant: Grant = {}) => {
+    const { ctx } = testContext({ db: f.db, now: NOW, ...grant });
     return (await call(listChanges, args, ctx)).data as any;
   };
-  return { screen, tool };
+  return { f, screen, tool };
 };
 
 describe("change history", () => {
@@ -59,6 +59,14 @@ describe("change history", () => {
     expect(rest.more_rows).toBeUndefined();
     const ids = [...first.rows, ...rest.rows].map((r: { entity_id: string }) => r.entity_id);
     expect(new Set(ids).size).toBe(60);
+  });
+
+  it("does not summarize rows a limited connection cannot see", async () => {
+    const { f, tool } = await setup();
+    await f.call("update_transactions", { ids: ["t1", "t3"], set: { category: "c2" } });
+    const out = await tool({ object: "transaction", object_id: "t1" }, SOME);
+    expect(out.rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(out)).not.toContain("2 transactions");
   });
 
   it("asks for both halves of an object", async () => {
