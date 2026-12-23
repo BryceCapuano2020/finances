@@ -23,6 +23,7 @@ import {
   sessionPending,
   skippedLabel,
   type UndoResult,
+  undoRefusal,
 } from "../lib/activity.ts";
 import type { SyncRunView } from "../lib/syncRuns.ts";
 import { inBackground } from "../telemetry/index.ts";
@@ -41,8 +42,6 @@ export type ActivityStatus = "loading" | "ready" | "failed";
 
 const PAGE_SIZE = 50;
 const DEMO_CLOCK = "T15:30:00Z";
-const CHANGED_SINCE = "That item changed since. Nothing was undone.";
-const ALREADY_UNDONE = "Already undone";
 
 const fetchPage = (
   cursor: string | null,
@@ -184,13 +183,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const failed = useCallback(
     (e: unknown) => {
       const conflict = e instanceof ApiError && e.status === 409;
-      toast.show(
-        conflict
-          ? /already undone/i.test(e.message)
-            ? ALREADY_UNDONE
-            : CHANGED_SINCE
-          : errorMessage(e),
-      );
+      toast.show(conflict ? undoRefusal(e.message) : errorMessage(e));
       void syncWithServer();
     },
     [toast, syncWithServer],

@@ -1,7 +1,7 @@
 import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { ROW_CHANGED } from "../db/write/preview.ts";
+import { DEPENDS, ROW_CHANGED } from "../db/write/preview.ts";
 import { boundedInt, isoDate, stringList } from "../parse.ts";
 import { emitFor } from "../telemetry/context.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
@@ -61,7 +61,11 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("session was already undone");
       case "stale":
         return conflict(
-          outcome.raced ? ROW_CHANGED : "later changes edited every row of the session",
+          outcome.depends
+            ? DEPENDS
+            : outcome.raced
+              ? ROW_CHANGED
+              : "later changes edited every row of the session",
           outcome.rows,
         );
       case "done":
@@ -87,7 +91,11 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("changes were already undone");
       case "stale":
         return conflict(
-          outcome.raced ? ROW_CHANGED : "later changes edited the same fields",
+          outcome.depends
+            ? DEPENDS
+            : outcome.raced
+              ? ROW_CHANGED
+              : "later changes edited the same fields",
           outcome.rows,
         );
       case "preview":
@@ -109,7 +117,11 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("change was already undone");
       case "stale":
         return conflict(
-          outcome.raced ? ROW_CHANGED : "a later change edited the same fields",
+          outcome.depends
+            ? DEPENDS
+            : outcome.raced
+              ? ROW_CHANGED
+              : "a later change edited the same fields",
           outcome.rows,
         );
       case "preview":

@@ -257,6 +257,15 @@ export const undoneAt = (batch: ChangeBatch, batches: ChangeBatch[]): string | n
   return undoer ? timeLabel(undoer.at) : null;
 };
 
+const REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/already undone/i, "Already undone"],
+  [/cannot be undone on its own/i, "This cannot be undone on its own. Nothing was undone."],
+];
+
+export const undoRefusal = (message: string): string =>
+  REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ??
+  "That item changed since. Nothing was undone.";
+
 export const groupId = (group: ChangeGroup): string => `group:${group.id}`;
 
 export const groupCount = (group: ChangeGroup): string => `${group.batches.length} changes`;

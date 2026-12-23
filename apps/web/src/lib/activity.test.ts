@@ -22,6 +22,7 @@ import {
   rowView,
   shownBatches,
   timeLabel,
+  undoRefusal,
 } from "./activity.ts";
 
 process.env.TZ = "UTC";
@@ -212,4 +213,13 @@ describe("activity", () => {
       ["Payback", "Linked"],
     ]);
   });
+});
+
+describe("undoRefusal", () => {
+  it.each([
+    ["change was already undone", "Already undone"],
+    ["This cannot be undone on its own", "This cannot be undone on its own. Nothing was undone."],
+    ["a row changed while this write ran", "That item changed since. Nothing was undone."],
+    ["a later change edited the same fields", "That item changed since. Nothing was undone."],
+  ])("words %s", (message, shown) => expect(undoRefusal(message)).toBe(shown));
 });

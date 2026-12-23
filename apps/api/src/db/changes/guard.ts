@@ -92,11 +92,27 @@ export const undoGuards = async (db: D1Database, batchIds: string[], rows: SeenR
 
 const REFUSED = /constraint failed|SQLITE_CONSTRAINT/;
 
+export const stopped = <Row>(why: "raced" | "depends", rows: Row[]) =>
+  why === "raced"
+    ? { kind: "stale" as const, rows, raced: true as const }
+    : { kind: "stale" as const, rows, depends: true as const };
+
+const holds = async (db: D1Database, guards: D1PreparedStatement[]) => {
+  try {
+    await db.batch(guards);
+    return true;
+  } catch (e) {
+    if (e instanceof Error && REFUSED.test(e.message)) return false;
+    throw e;
+  }
+};
+
 export const guardedUndo = async (
   db: D1Database,
   batchIds: string[],
+  guards: D1PreparedStatement[],
   write: () => Promise<unknown>,
-): Promise<"written" | "undone" | "raced"> => {
+): Promise<"written" | "undone" | "raced" | "depends"> => {
   try {
     await write();
     return "written";
@@ -106,6 +122,7 @@ export const guardedUndo = async (
       .prepare(`SELECT COUNT(*) AS n ${UNDONE}`)
       .bind(JSON.stringify(batchIds))
       .first<{ n: number }>();
-    return undone?.n === batchIds.length ? "undone" : "raced";
+    if (undone?.n === batchIds.length) return "undone";
+    return (await holds(db, guards)) ? "depends" : "raced";
   }
 };
