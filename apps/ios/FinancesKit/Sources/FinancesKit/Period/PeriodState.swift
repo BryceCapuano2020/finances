@@ -21,10 +21,15 @@ public final class PeriodState {
     }
 
     public func reset(snapshot: Snapshot, today: String) async throws {
+        let sameDay = today == self.today
         self.today = today
         let limits = try await logic.limits(snapshot, today: today)
         self.limits = limits
-        try await show(logic.periodOf(period?.kind ?? .month, today), within: limits)
+        if sameDay, let period {
+            try await show(period, within: limits)
+        } else {
+            try await show(logic.periodOf(period?.kind ?? .month, today), within: limits)
+        }
     }
 
     public func step(_ steps: Int) async throws {

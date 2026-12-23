@@ -49,4 +49,20 @@ struct CoreScreensTests {
         #expect(view.spent.hasPrefix("$"))
         #expect(view.flexible?.ofLabel?.hasPrefix("of $") == true)
     }
+
+    @Test func debtBalancesHaveNoMinusAsOnWeb() async throws {
+        let (logic, demo, _, _) = try await demo()
+        var card = try #require(demo.snapshot.accounts.first { $0.type == .credit && $0.balanceCents < 0 })
+        #expect(try await logic.balanceText(card).hasPrefix("$"))
+        card.type = .cash
+        #expect(try await logic.balanceText(card).hasPrefix("-$"))
+    }
+
+    @Test func wealthLeavesOutImportedTotals() async throws {
+        let (logic, demo, _, _) = try await demo()
+        var total = demo.snapshot.accounts[0]
+        total.id = "monarch:history-total"
+        total.type = .other
+        #expect(try await logic.listedAccounts(demo.snapshot.accounts + [total]).contains { $0.id == total.id } == false)
+    }
 }

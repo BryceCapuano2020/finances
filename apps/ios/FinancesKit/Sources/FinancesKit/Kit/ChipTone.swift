@@ -12,8 +12,4 @@ public enum ChipTone: Sendable, Equatable {
             self = .neutral
         }
     }
-
-    public var style: MoneyStyle {
-        self == .positive ? .signed : .dollars
-    }
 }

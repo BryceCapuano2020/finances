@@ -12,5 +12,6 @@ export const inputs: Record<string, () => object> = {
     period: periodOf("month", DEMO_TODAY),
     today: DEMO_TODAY,
   }),
+  accountBalance: () => ({ account: demoSnapshot().accounts[0] }),
   format: () => ({ cents: -123_456, style: "signed" }),
 };

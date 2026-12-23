@@ -51,4 +51,22 @@ struct PeriodStateTests {
         try await state.choose(.week)
         #expect(state.period?.start == "2030-01-28")
     }
+
+    @Test func newDataKeepsTheShownPeriod() async throws {
+        let logic = try Stub.logic()
+        let demo = try await logic.demo()
+        let state = try await ready()
+        try await state.step(1)
+        try await state.reset(snapshot: demo.snapshot, today: demo.today)
+        #expect(state.period?.start == "2030-02-01")
+    }
+
+    @Test func aNewDayOpensItsPeriod() async throws {
+        let logic = try Stub.logic()
+        let demo = try await logic.demo()
+        let state = try await ready()
+        try await state.step(1)
+        try await state.reset(snapshot: demo.snapshot, today: "2030-01-16")
+        #expect(state.period?.start == "2030-01-01")
+    }
 }

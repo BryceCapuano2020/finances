@@ -1,10 +1,12 @@
 import {
+  type Account,
   DEMO_TODAY,
   demoSnapshot,
   formatBalance,
   formatCents,
   formatDollars,
   formatSigned,
+  isDebt,
   type Period,
   roomFigures,
   type Snapshot,
@@ -45,5 +47,10 @@ export const methods: Record<string, (input: Input) => object> = {
       period(input),
       isoDate(input, "today"),
     ),
+  accountBalance: (input) => {
+    const account = object(input, "account") as unknown as Account;
+    const cents = num(object(input, "account"), "balanceCents");
+    return { text: (isDebt(account) ? formatCents : formatBalance)(cents) };
+  },
   format: (input) => ({ text: formatter(text(input, "style"))(num(input, "cents")) }),
 };

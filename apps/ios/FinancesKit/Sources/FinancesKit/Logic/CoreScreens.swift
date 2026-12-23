@@ -35,6 +35,10 @@ struct OverviewInput: Encodable {
     var today: String
 }
 
+struct AccountInput: Encodable {
+    var account: Account
+}
+
 struct PlanOptions: Encodable {
     var today: String
 }
@@ -55,6 +59,14 @@ struct DateRange: Encodable {
 extension SharedLogic {
     public func overview(_ snapshot: Snapshot, period: Period, today: String) throws -> OverviewText {
         try invoke("overview", OverviewInput(snapshot: snapshot, period: period, today: today))
+    }
+
+    public func balanceText(_ account: Account) throws -> String {
+        try (invoke("accountBalance", AccountInput(account: account)) as FormatOutput).text
+    }
+
+    public func listedAccounts(_ accounts: [Account]) throws -> [Account] {
+        try accounts.filter { try !(core("isImportedTotal", CoreArgs($0)) as Bool) }
     }
 
     public func reviewQueue(_ snapshot: Snapshot) throws -> [Transaction] {
