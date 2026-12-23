@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
+import { makeAccount } from "../../test/builders.ts";
 import { type Grant, SOME, writeFixture } from "../../test/mcp/write-fixture.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call } from "../../test/mcp-read.ts";
@@ -42,7 +43,7 @@ const setup = async () => {
     const { ctx } = testContext({ db: f.db, now: NOW, ...grant });
     return (await call(getNetWorth, { ...RANGE, ...args }, ctx)).data;
   };
-  return { screen, tool };
+  return { f, screen, tool };
 };
 
 describe("an account's balance history", () => {
@@ -66,6 +67,23 @@ describe("an account's balance history", () => {
     expect((await tool({ account: "a1" })).account_history).toEqual([]);
     const wide = await tool({ account: "a3", range: "ALL", from: undefined, to: undefined });
     expect(wide.account_history).toContainEqual({ date: "2029-12-15", balance_cents: 0 });
+  });
+
+  it.each([
+    ["a limited connection", SOME, "a3"],
+    ["a hidden account", {}, "a5"],
+  ] as const)("honors the range for %s", async (_, grant, account) => {
+    const { f, tool } = await setup();
+    await f.ledger.upsertAccounts([makeAccount({ id: "a5", externalId: "x5", hidden: true })]);
+    const old = { date: "2027-03-10", balanceCents: 5 };
+    const recent = { date: "2030-01-20", balanceCents: 6 };
+    await f.ledger.recordBalances([old, recent].map((b) => ({ accountId: account, ...b })));
+    const dates = async (range: string) => {
+      const data = await tool({ account, range, from: undefined, to: undefined }, grant);
+      return (data.account_history as { date: string }[]).map((b) => b.date);
+    };
+    expect(await dates("ALL")).toContain(old.date);
+    expect(await dates("1M")).toEqual([recent.date]);
   });
 
   it("is left out unless an account is asked for", async () => {
