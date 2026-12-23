@@ -53,13 +53,13 @@ struct ScheduleScreen: View {
             } label: {
                 IconLine(icon: row.icon, title: row.title) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(row.amount.text).foregroundStyle(row.amount.tone.style)
+                        Text(row.amount.text).foregroundStyle(row.amount.tone.color)
                         HStack(spacing: 6) {
                             Text(row.date)
                             if let status = row.status {
                                 Text(status.text)
                                     .fontWeight(status.tone == nil ? .regular : .semibold)
-                                    .foregroundStyle(status.tone.style)
+                                    .foregroundStyle(status.tone.color)
                             }
                         }
                         .font(.caption)

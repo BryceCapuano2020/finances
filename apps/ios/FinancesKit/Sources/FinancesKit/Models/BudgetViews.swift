@@ -44,7 +44,7 @@ public struct BudgetView: Codable, Sendable, Equatable {
         public var name: String
         public var icon: String
         public var opens: Bool
-        public var spent: ViewText
+        public var spent: Amount
         public var bar: Bar?
         public var cell: BudgetCell?
         public var rollover: String?

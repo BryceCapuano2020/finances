@@ -10,9 +10,9 @@ public struct ScheduleView: Codable, Sendable, Equatable {
         public var icon: String
         public var sub: String
         public var caution: Bool
-        public var amount: ViewText
+        public var amount: Amount
         public var date: String
-        public var status: ViewText?
+        public var status: Amount?
         public var canConfirm: Bool
         public var needsCadence: Bool
         public var canEnd: Bool
@@ -97,7 +97,7 @@ public struct BillPageView: Codable, Sendable, Equatable {
     public struct Page: Codable, Sendable, Equatable {
         public var name: String
         public var icon: String
-        public var figure: LabelledValue
+        public var figure: LabeledValue
         public var merchant: String
         public var due: String
         public var status: Status

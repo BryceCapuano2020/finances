@@ -72,7 +72,7 @@ struct BudgetLineRow: View {
             Button(action: open) {
                 IconLine(icon: row.icon, title: row.name) {
                     HStack(spacing: 8) {
-                        Text(row.spent.text).foregroundStyle(row.spent.tone.style)
+                        Text(row.spent.text).foregroundStyle(row.spent.tone.color)
                         if row.opens {
                             Image(systemName: "chevron.right")
                                 .font(.caption.weight(.semibold))
