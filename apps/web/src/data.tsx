@@ -2,6 +2,8 @@ import {
   type Account,
   addDays,
   type Snapshot as CoreSnapshot,
+  editCrossesOlder,
+  editMovesOlderTotals,
   editNeedsReread,
   editWithEvidence,
   type Insight,
@@ -29,6 +31,7 @@ import { delayedCommit } from "./lib/delayedCommit.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
+import { captureHeld } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import {
@@ -334,8 +337,10 @@ export const DataProvider = ({
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
+    const withHeld = captureHeld();
     const fresh = await loadLive(current.current?.savedFilters ?? []);
-    return refreshes.isLatest(token) ? fresh : null;
+    if (!refreshes.isLatest(token)) return null;
+    return { ...fresh, snapshot: editWithEvidence(fresh.snapshot, withHeld) };
   }, [refreshes]);
 
   const refresh = useCallback(async () => {
@@ -358,12 +363,18 @@ export const DataProvider = ({
   // After a failed save or a stale edit: read the server once no save is in flight. A save made
   // during the read means reading again. If the read fails (for example offline), undo the failed
   // changes instead. Never reload the page from here.
+  const resyncing = useRef(0);
   const resync = useCallback(
     async (rollbacks: Array<() => void>) => {
+      resyncing.current++;
       try {
         for (;;) {
           const seen = tracker.started();
-          const fresh = await fetchFresh();
+          const fresh = await fetchFresh().catch((e) => {
+            // A save made during this read asked for none of its own, so read again.
+            if (tracker.started() === seen || resyncing.current > 1) throw e;
+            return null;
+          });
           if (tracker.busy()) {
             for (const undo of [...rollbacks].reverse()) undo();
             tracker.oweRead();
@@ -376,6 +387,8 @@ export const DataProvider = ({
         }
       } catch {
         for (const undo of [...rollbacks].reverse()) undo();
+      } finally {
+        resyncing.current--;
       }
     },
     [fetchFresh, tracker, commit],
@@ -388,9 +401,11 @@ export const DataProvider = ({
       stale?: (before: Snapshot) => boolean,
     ) => {
       const before = current.current;
-      const reread = !!before && (editNeedsReread(before.snapshot) || !!stale?.(before.snapshot));
+      const wanted = !!before && (editNeedsReread(before.snapshot) || !!stale?.(before.snapshot));
       update(change);
       const after = current.current;
+      const reread =
+        wanted || (!!before && !!after && editCrossesOlder(before.snapshot, after.snapshot));
       if (demo) return;
       tracker.start();
       let failure: { error: unknown } | null = null;
@@ -402,8 +417,10 @@ export const DataProvider = ({
       const undo = () => {
         if (before && current.current === after) commit(before);
       };
-      // A stale snapshot is read again the same way a failed save is, with nothing to undo.
-      const due = tracker.finish(failure ? undo : reread ? () => {} : undefined);
+      // A stale snapshot is read again the same way a failed save is, with nothing to undo. A read
+      // already under way reads again for this save, so it needs no second one.
+      const owed = reread && !resyncing.current;
+      const due = tracker.finish(failure ? undo : owed ? () => {} : undefined);
       if (due) await resync(due);
       if (failure) throw failure.error;
     },
@@ -430,6 +447,7 @@ export const DataProvider = ({
         editSnapshot(
           (s) => applyTxPatch(s, id, patch),
           () => patchJson(`/api/transactions/${id}`, patch),
+          (s) => editMovesOlderTotals(s, id, patch),
         );
       if (demo || !deferred) return send();
       // The Transactions list updates its row at once. Counts and queues catch up in a transition

@@ -3,6 +3,8 @@ import type { ToastApi } from "../components/Toast.tsx";
 import type { Data } from "../data.tsx";
 import { mergeCategoryInto, unmergeCategory } from "../screens/categories/merge.ts";
 import { delayedCommit } from "./delayedCommit.ts";
+import { holdOverReads } from "./heldChanges.ts";
+import type { Snapshot } from "./merchant.ts";
 import { forgetMerge, recordMerge } from "./mergedCategories.ts";
 
 type Named = { id: string; name: string };
@@ -21,13 +23,13 @@ export const mergeWithUndo = (
 ): number => {
   const before = snapshot;
   recordMerge(from.id, into.id);
-  editSnapshot(
-    (s) => mergeCategoryInto(s, from.id, into.id),
-    () => Promise.resolve(),
-  );
+  const merged = (s: Snapshot) => mergeCategoryInto(s, from.id, into.id);
+  editSnapshot(merged, () => Promise.resolve());
+  const held = holdOverReads(merged);
   const pending = delayedCommit(() => {
     if (demo) return;
-    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).catch(async (e) => {
+    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, async (e) => {
+      held.drop();
       toast.show(errorMessage(e));
       await refresh().catch(() => {});
     });
@@ -37,10 +39,12 @@ export const mergeWithUndo = (
     onExpire: pending.settle,
     run: () => {
       pending.cancel();
+      held.drop();
       forgetMerge(from.id);
       editSnapshot(
         (s) => unmergeCategory(s, before, from.id, into.id),
         () => Promise.resolve(),
+        () => true,
       );
     },
   });

@@ -51,10 +51,13 @@ const runner = (data: Data, toast: ToastApi) => {
         const t = before.get(id);
         return t ? [{ id, patch: categoryUndo(t) }] : [];
       });
-    const patch = (change: (t: Transaction) => Transaction) =>
+    const patch = (
+      change: (t: Transaction) => Transaction,
+      send: () => Promise<unknown> = () => Promise.resolve(),
+    ) =>
       editSnapshot(
         (s) => ({ ...s, transactions: s.transactions.map((t) => (movable(t) ? change(t) : t)) }),
-        () => Promise.resolve(),
+        send,
       );
     const done = (changeIds: string[], skipped: number) => {
       const message = skipped
@@ -70,18 +73,24 @@ const runner = (data: Data, toast: ToastApi) => {
         },
       });
     };
-    patch((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    const failed = (e: unknown) => {
+      toast.show(errorMessage(e));
+      announceListEdits(restore());
+    };
+    patch(
+      (t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }),
+      async () => {
+        const r = await moveInChunks(c.ids, c.categoryId).catch((e) => {
+          failed(e);
+          throw e;
+        });
+        done(r.changeIds, r.skipped);
+      },
+    ).catch(() => {});
     announceListEdits(
       moved.map((id) => ({ id, patch: { categoryId: c.categoryId, categoryFromUser: true } })),
     );
-    if (demo) return done([], splitIds.size);
-    moveInChunks(c.ids, c.categoryId)
-      .then((r) => done(r.changeIds, r.skipped))
-      .catch(async (e) => {
-        toast.show(errorMessage(e));
-        announceListEdits(restore());
-        await refresh();
-      });
+    if (demo) done([], splitIds.size);
   };
 
   // Toast success only once the server has said yes; otherwise report the error.

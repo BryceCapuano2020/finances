@@ -1,4 +1,4 @@
-import { deletionNeedsReread, withoutTransactions } from "@finances/core";
+import { deletionNeedsReread, editMovesOlderTotals, withoutTransactions } from "@finances/core";
 import { deleteJson } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
@@ -23,7 +23,7 @@ export const useDeleteTransaction = () => {
         editSnapshot(
           (s) => withoutTransactions(s, new Set([id])),
           () => deleteJson("/api/transactions", { ids: [id], unlink: true }),
-          (s) => deletionNeedsReread(s, id),
+          (s) => deletionNeedsReread(s, id) || editMovesOlderTotals(s, id),
         )
           .then(
             () => announceListEdits([{ id, patch: {}, removed: true }]),
