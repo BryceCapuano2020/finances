@@ -14,11 +14,6 @@ const EDITS: Record<string, (w: World) => Promise<void>> = {
   excluded: (w) => w.edit("p1", { countAsSpending: false }),
   tags: (w) => w.tag("p1"),
   splits: (w) => w.split("p1"),
-  payback: async (w) => {
-    await w.edit("p1", { categoryId: "food" });
-    await w.link("payback", "p1", "other");
-  },
-  transfer: (w) => w.link("transfer", "p1", "other"),
 };
 
 const edited = async (name: string) => {
@@ -125,23 +120,6 @@ it("undoes a run that kept edits and a run that moved them", async () => {
   expect(await world.state()).toEqual(before);
 });
 
-it.each(["payback", "transfer"] as const)(
-  "keeps a %s between two charges that both leave before they post",
-  async (kind) => {
-    const world = await pendingWorld();
-    await world.sync({ added: [charge("p1"), charge("p2", OTHER)] });
-    await world.edit("p1", { categoryId: "food" });
-    await world.link(kind, "p1", "p2");
-    await world.sync({ removed: ["p1", "p2"] });
-    await world.sync({ added: [posted("q1")] });
-    await world.sync({ added: [posted("q2", OTHER)] });
-    const { paybacks, transfers } = await world.state();
-    expect([...paybacks, ...transfers].map((l) => Object.values(l))).toEqual([
-      ["plaid:q1", "plaid:q2", 1],
-    ]);
-  },
-);
-
 it("rescales a split when the named posted row changed its amount", async () => {
   const world = await edited("splits");
   await world.sync({ removed: ["p1"] });
@@ -233,64 +211,6 @@ it("still moves the note when the sync is retried after the move failed", async 
   expect(await noted(world)).toEqual([["plaid:q1", "mine"]]);
 });
 
-const links = async (w: World) => {
-  const { paybacks, transfers } = await w.state();
-  return [...paybacks, ...transfers].map((l) => Object.values(l));
-};
-
-const linkedPair = async (kind: "payback" | "transfer") => {
-  const world = await pendingWorld();
-  await world.sync({ added: [charge("p1"), charge("p2", OTHER)] });
-  await world.edit("p1", { categoryId: "food" });
-  await world.link(kind, "p1", "p2");
-  return world;
-};
-
-const SEPARATE: Record<string, Parameters<World["sync"]>[0][]> = {
-  "the other end posting by name after one left": [
-    { removed: ["p1"] },
-    { added: [posted("q2", { ...OTHER, pending_transaction_id: "p2" })], removed: ["p2"] },
-    { added: [posted("q1")] },
-  ],
-  "both leaving apart, first end back first": [
-    { removed: ["p1"] },
-    { removed: ["p2"] },
-    { added: [posted("q1")] },
-    { added: [posted("q2", OTHER)] },
-  ],
-  "both leaving apart, second end back first": [
-    { removed: ["p1"] },
-    { removed: ["p2"] },
-    { added: [posted("q2", OTHER)] },
-    { added: [posted("q1")] },
-  ],
-  "the other end back before it left": [
-    { removed: ["p1"] },
-    { added: [posted("q1")] },
-    { added: [posted("q2", { ...OTHER, pending_transaction_id: "p2" })], removed: ["p2"] },
-  ],
-};
-
-it.each(Object.keys(SEPARATE).flatMap((n) => [[n, "payback"] as const, [n, "transfer"] as const]))(
-  "keeps a link with %s (%s)",
-  async (name, kind) => {
-    const world = await linkedPair(kind);
-    for (const events of SEPARATE[name] ?? []) await world.sync(events);
-    expect(await links(world)).toEqual([["plaid:q1", "plaid:q2", 1]]);
-  },
-);
-
-it("does not link a charge twice when its partner was linked again by hand", async () => {
-  const world = await edited("transfer");
-  await world.sync({
-    added: [posted("third", { ...OTHER, name: "Third", merchant_name: "Third" })],
-  });
-  await world.sync({ removed: ["p1"] });
-  await world.link("transfer", "third", "other");
-  await world.sync({ added: [posted("q1")] });
-  expect(await links(world)).toEqual([["plaid:third", "plaid:other", 1]]);
-});
-
 it("follows a category merged while the edits were kept", async () => {
   const world = await edited("splits");
   await world.edit("p1", { categoryId: "fun" });
@@ -324,4 +244,75 @@ it("is not held up by an old cancelled charge from another week", async () => {
   await world.sync({ removed: ["p1"] });
   await world.sync({ added: [posted("q1")] });
   expect(await noted(world)).toEqual([["plaid:q1", "mine"]]);
+});
+
+const failedMove = async () => {
+  const world = await edited("note");
+  await world.sync({ removed: ["p1"] });
+  await world.db
+    .prepare(
+      "CREATE TRIGGER halt BEFORE DELETE ON kept_pending_edits BEGIN SELECT RAISE(ABORT, 'cut'); END",
+    )
+    .run();
+  const events = { added: [posted("q1")] };
+  await expect(world.sync(events)).rejects.toThrow();
+  await world.db.prepare("DROP TRIGGER halt").run();
+  return { world, retry: () => world.sync(events) };
+};
+
+it.each([{ setMerchant: "Grocer" }, { setCategoryId: "fun" }, { hide: true }])(
+  "moves the note past a rule run before the retry: %j",
+  async (actions) => {
+    const { world, retry } = await failedMove();
+    await world.user.createRule({
+      criteria: { merchantContains: "Corner" },
+      actions,
+    } as never);
+    await world.sync({});
+    await retry();
+    expect(await noted(world)).toContainEqual(["plaid:q1", "with friends"]);
+    expect(await world.kept()).toEqual([]);
+  },
+);
+
+it("moves the note to a row marked reviewed before the retry, and keeps the mark", async () => {
+  const { world, retry } = await failedMove();
+  await world.edit("q1", { reviewed: true });
+  await retry();
+  expect(await noted(world)).toEqual([["plaid:q1", "with friends"]]);
+  expect((await world.state()).overrides).toMatchObject([{ reviewed: 1 }]);
+  expect(await world.kept()).toEqual([]);
+});
+
+it("lets each field set by hand on the new row win and moves the rest", async () => {
+  const world = await edited("note");
+  await world.edit("p1", { categoryId: "fun", merchant: "Lunch" });
+  await world.tag("p1");
+  await world.sync({ removed: ["p1"] });
+  await world.db
+    .prepare(
+      "CREATE TRIGGER halt BEFORE DELETE ON kept_pending_edits BEGIN SELECT RAISE(ABORT, 'cut'); END",
+    )
+    .run();
+  await expect(world.sync({ added: [posted("q1")] })).rejects.toThrow();
+  await world.db.prepare("DROP TRIGGER halt").run();
+  await world.edit("q1", { notes: "newer" });
+  const own = await world.user.createTag("Mine");
+  await world.user.setTransactionTags("plaid:q1", [own.id]);
+  await world.sync({ added: [posted("q1")] });
+  const state = await world.state();
+  expect(state.overrides).toMatchObject([
+    { notes: "newer", category_id: "fun", merchant: "Lunch" },
+  ]);
+  expect(await world.all("SELECT tag_id FROM transaction_tags")).toHaveLength(2);
+  expect(await world.kept()).toEqual([]);
+});
+
+it("drops a hand link with the removed row, as before", async () => {
+  const world = await edited("note");
+  await world.link("transfer", "p1", "other");
+  await world.sync({ removed: ["p1"] });
+  await world.sync({ added: [posted("q1")] });
+  expect((await world.state()).transfers).toEqual([]);
+  expect(await noted(world)).toEqual([["plaid:q1", "with friends"]]);
 });

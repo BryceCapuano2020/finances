@@ -3,23 +3,18 @@ import type { SplitLine } from "../domain.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import {
   emptySteps,
-  linkReads,
-  linksOf,
   moveState,
   orderedOps,
   STATE_WIDTH,
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
-import { ENDS, type KeptState, keptOp, keptRead, movedEnds } from "../sync/kept.ts";
+import { type KeptState, keptRead } from "../sync/kept.ts";
 import { KEPT_TABLE } from "../sync/types.ts";
 import type { Command, Op } from "./types.ts";
 
 export interface SettleKeptEdits {
-  claims: { from: string; to: string | null }[];
-  others: string[];
-  pair_ids: string[];
-  link_ids: string[];
+  claims: { from: string; to: string; hand: string[] }[];
   category_ids: string[];
 }
 
@@ -28,25 +23,21 @@ const ids = { kind: "list", of: { kind: "id" } } as const;
 export const settleKeptEditsArgs: Args = {
   claims: {
     kind: "list",
-    of: { kind: "object", fields: { from: { kind: "id" }, to: { kind: "id", nullable: true } } },
+    of: {
+      kind: "object",
+      fields: {
+        from: { kind: "id" },
+        to: { kind: "id" },
+        hand: { kind: "list", of: { kind: "text" } },
+      },
+    },
   },
-  others: ids,
-  pair_ids: ids,
-  link_ids: ids,
   category_ids: ids,
 };
 
-interface Waiting {
-  entry: ChangeRecord;
-  kept: KeptState;
-}
+type Find = (id: unknown) => string | null;
 
-const targets = (input: SettleKeptEdits) => input.claims.flatMap((c) => (c.to ? [c.to] : []));
-
-const parsed = (row: ChangeRecord | null | undefined) =>
-  row ? (JSON.parse(String(row.state_json)) as KeptState) : null;
-
-const inCategories = (kept: KeptState, find: (id: unknown) => string | null): KeptState => ({
+const inCategories = (kept: KeptState, find: Find): KeptState => ({
   ...kept,
   base: { ...kept.base, category_id: find(kept.base.category_id) },
   override: kept.override && {
@@ -64,119 +55,75 @@ const inCategories = (kept: KeptState, find: (id: unknown) => string | null): Ke
   },
 });
 
-const takenElsewhere = (
-  links: ReturnType<typeof linksOf>,
-  table: keyof typeof ENDS,
-  row: ChangeRecord,
-) =>
-  links.some((l) => {
-    if (l.table !== table || l.row.id === row.id || l.row.dismissed === 1) return false;
-    if (table === "payback_links") return l.row.payback_id === row.payback_id;
-    const theirs = [l.row.out_id, l.row.in_id];
-    return theirs.includes(row.out_id ?? null) || theirs.includes(row.in_id ?? null);
-  });
+const picked = (record: ChangeRecord, keep: (field: string, value: unknown) => boolean) =>
+  Object.fromEntries(Object.entries(record).filter(([f, v]) => keep(f, v))) as ChangeRecord;
 
 export const settleKeptEdits: Command<SettleKeptEdits> = {
   name: "settle_kept_edits",
   object: "transaction",
   destructive: false,
   parse: (raw) => validateArgs<SettleKeptEdits>(settleKeptEditsArgs, raw),
-  reads: (input) => [
-    ...input.claims.map((c) => keptRead(c.from)),
-    ...input.others.map(keptRead),
-    ...input.others.map((id) => ({ table: "transactions", key: { id } })),
-    ...stateReads(targets(input)),
-    ...linkReads(input.pair_ids, input.link_ids),
-    ...input.category_ids.map((id) => ({ table: "categories", key: { id } })),
-    ...input.category_ids.map((id) => ({ table: "category_merges", key: { from_id: id } })),
+  reads: ({ claims, category_ids }) => [
+    ...claims.map((c) => keptRead(c.from)),
+    ...stateReads(claims.map((c) => c.to)),
+    ...category_ids.map((id) => ({ table: "categories", key: { id } })),
+    ...category_ids.map((id) => ({ table: "category_merges", key: { from_id: id } })),
   ],
 
-  plan(rows, input, now) {
-    const { claims, others, category_ids } = input;
+  plan(rows, { claims, category_ids }, now) {
     let at = 0;
     const take = (count: number) => {
       at += count;
       return rows.slice(at - count, at);
     };
     const entries = take(claims.length);
-    const theirs = take(others.length);
-    const theirRows = take(others.length);
-    const tos = targets(input);
-    const states = statesOf(take(STATE_WIDTH * tos.length), tos);
-    const links = linksOf(
-      take(input.pair_ids.length + input.link_ids.length),
-      input.pair_ids.length,
+    const states = statesOf(
+      take(STATE_WIDTH * claims.length),
+      claims.map((c) => c.to),
     );
     const categories = take(category_ids.length);
     const merges = take(category_ids.length);
-    const category = (id: unknown) => {
+    const category: Find = (id) => {
       const i = category_ids.indexOf(String(id));
       if (i < 0) return null;
       return categories[i] ? String(id) : ((merges[i]?.into_id as string | undefined) ?? null);
     };
-    const renamed = new Map(claims.flatMap((c) => (c.to ? [[c.from, c.to] as const] : [])));
-    const present = new Set([...others.filter((_, i) => theirRows[i]), ...tos]);
-    const waiting = new Map(
-      others.flatMap((id, i) => {
-        const kept = parsed(theirs[i]);
-        const waits = kept && !claims.some((c) => c.from === id);
-        const held: [string, Waiting][] = waits
-          ? [[id, { entry: theirs[i] as ChangeRecord, kept }]]
-          : [];
-        return held;
-      }),
-    );
-    const changed = new Set<string>();
-    for (const [id, w] of waiting) {
-      const moved = w.kept.links.map((l) => movedEnds(l, renamed));
-      if (JSON.stringify(moved) === JSON.stringify(w.kept.links)) continue;
-      w.kept = { ...w.kept, links: moved };
-      changed.add(id);
-    }
     const ops: Op[] = [];
-    for (const [i, { from, to }] of claims.entries()) {
-      const stored = parsed(entries[i]);
-      if (!stored) continue;
-      const remove: Op = { kind: "delete", table: KEPT_TABLE, key: { transaction_id: from } };
-      if (to === null) {
-        ops.push(remove);
-        continue;
-      }
+    for (const [i, { from, to, hand }] of claims.entries()) {
       const target = states.get(to);
-      if (!target?.row || target.override || target.split || target.tags.length) continue;
+      if (!entries[i] || !target?.row) continue;
+      const stored = JSON.parse(String(entries[i].state_json)) as KeptState;
       const kept = inCategories(stored, category);
-      const steps = emptySteps();
-      moveState({ id: from, row: kept.base, ...kept }, to, steps, {
-        cents: Number(target.row.amount_cents),
-        now,
-      });
-      ops.push(...orderedOps({ ...steps, detach: [], drop: [] }));
-      const { amount_cents: _, ...base } = kept.base;
+      const free = (field: string) => !hand.includes(field);
       const reviewed = Number(kept.override?.reviewed ?? kept.base.reviewed) === 1;
-      if (reviewed || kept.base.notes)
-        ops.push({
-          kind: "update",
-          table: "transactions",
-          key: { id: to },
-          values: reviewed ? base : { notes: kept.base.notes ?? "" },
-        });
-      for (const link of kept.links) {
-        const { table, row } = movedEnds(link, renamed);
-        const other = ENDS[table].map((end) => String(row[end])).find((id) => id !== to) ?? "";
-        const partner = waiting.get(other);
-        if (present.has(other) && !takenElsewhere(links, table, row)) {
-          const { id, ...values } = row;
-          ops.push({ kind: "upsert", table, key: { id: String(id) }, values });
-        } else if (partner) {
-          const rest = partner.kept.links.filter((l) => l.row.id !== row.id);
-          partner.kept = { ...partner.kept, links: [...rest, { table, row }] };
-          changed.add(other);
-        }
-      }
-      ops.push(remove);
+      const { amount_cents: _, ...base } = kept.base;
+      const moved = picked(
+        reviewed ? base : { notes: kept.base.notes || null },
+        (f, v) => v !== null && free(f),
+      );
+      const override = {
+        ...picked(target.override ?? {}, (f) => !(f in moved) || !free(f)),
+        ...picked(kept.override ?? {}, (f, v) => v !== null && free(f)),
+      };
+      const steps = emptySteps();
+      moveState(
+        {
+          id: from,
+          row: kept.base,
+          override: kept.override || target.override ? override : null,
+          tags: [...new Set([...target.tags, ...kept.tags])],
+          flag: kept.flag,
+          split: free("split") ? kept.split : null,
+        },
+        to,
+        steps,
+        { cents: Number(target.row.amount_cents), now },
+      );
+      ops.push(...orderedOps({ ...steps, detach: [], drop: [] }));
+      if (Object.keys(moved).length)
+        ops.push({ kind: "update", table: "transactions", key: { id: to }, values: moved });
+      ops.push({ kind: "delete", table: KEPT_TABLE, key: { transaction_id: from } });
     }
-    for (const [id, w] of waiting)
-      if (changed.has(id)) ops.push(keptOp(id, { ...w.entry, state_json: JSON.stringify(w.kept) }));
     return { ok: true, plan: { ops } };
   },
 };

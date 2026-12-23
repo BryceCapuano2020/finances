@@ -3,18 +3,8 @@ import type { Op, RowRef } from "../commands/types.ts";
 import { addDays } from "../dates.ts";
 import type { SplitLine } from "../domain.ts";
 import { POST_DAYS } from "../flows/never-posted.ts";
-import type { linksOf, RowState } from "./carry.ts";
+import type { RowState } from "./carry.ts";
 import { KEPT_TABLE } from "./types.ts";
-
-export const ENDS = {
-  transfer_pairs: ["out_id", "in_id"],
-  payback_links: ["charge_id", "payback_id"],
-} as const;
-
-interface KeptLink {
-  table: keyof typeof ENDS;
-  row: ChangeRecord;
-}
 
 export interface KeptState {
   base: ChangeRecord;
@@ -22,26 +12,13 @@ export interface KeptState {
   tags: string[];
   flag: ChangeRecord | null;
   split: ChangeRecord | null;
-  links: KeptLink[];
 }
 
-const byHand = (row: ChangeRecord) => row.confirmed === 1 || row.dismissed === 1;
-
-export const keptOp = (id: string, values: ChangeRecord): Op => ({
+const keptOp = (id: string, values: ChangeRecord): Op => ({
   kind: "upsert",
   table: KEPT_TABLE,
   key: { transaction_id: id },
   values,
-});
-
-export const movedEnds = ({ table, row }: KeptLink, renamed: Map<string, string>): KeptLink => ({
-  table,
-  row: {
-    ...row,
-    ...Object.fromEntries(
-      ENDS[table].map((end) => [end, renamed.get(String(row[end])) ?? row[end] ?? null]),
-    ),
-  },
 });
 
 export const keptRead = (id: string): RowRef => ({
@@ -49,21 +26,7 @@ export const keptRead = (id: string): RowRef => ({
   key: { transaction_id: id },
 });
 
-export const repointed = (entries: (ChangeRecord | null)[], renamed: Map<string, string>): Op[] =>
-  entries.flatMap((entry) => {
-    if (!entry) return [];
-    const state = JSON.parse(String(entry.state_json)) as KeptState;
-    const links = state.links.map((l) => movedEnds(l, renamed));
-    const json = JSON.stringify({ ...state, links });
-    if (json === entry.state_json) return [];
-    return [keptOp(String(entry.transaction_id), { ...entry, state_json: json })];
-  });
-
-export const keepEdits = (
-  state: RowState,
-  links: ReturnType<typeof linksOf>,
-  renamed: Map<string, string>,
-): Op => {
+export const keepEdits = (state: RowState): Op => {
   const row = state.row as ChangeRecord;
   const kept: KeptState = {
     base: {
@@ -77,9 +40,6 @@ export const keepEdits = (
     tags: state.tags,
     flag: state.flag,
     split: state.split,
-    links: (links as KeptLink[])
-      .filter((l) => byHand(l.row) && Object.values(l.row).includes(state.id))
-      .map((l) => movedEnds(l, renamed)),
   };
   return keptOp(state.id, {
     account_id: row.account_id ?? null,
@@ -141,15 +101,8 @@ export const claimsFor = (kept: Charge[], arrived: Arrival[], present: Charge[])
   return [...named, ...unnamed];
 };
 
-const stateOf = (json: string) => JSON.parse(json) as KeptState;
-
-export const linkedEnds = (stateJson: string, id: string): string[] =>
-  stateOf(stateJson).links.flatMap(({ table, row }) =>
-    ENDS[table].flatMap((end) => (row[end] === id ? [] : [String(row[end])])),
-  );
-
 export const keptCategories = (stateJson: string): string[] => {
-  const { base, override, split } = stateOf(stateJson);
+  const { base, override, split } = JSON.parse(stateJson) as KeptState;
   const lines = split ? (JSON.parse(String(split.lines_json)) as SplitLine[]) : [];
   return [base.category_id, override?.category_id, ...lines.map((l) => l.categoryId)].flatMap(
     (id) => (typeof id === "string" ? [id] : []),
@@ -162,4 +115,29 @@ export const claimWindow = (dates: string[]) => {
     addDays(sorted[0] ?? "", -2 * POST_DAYS),
     addDays(sorted.at(-1) ?? "", 2 * POST_DAYS),
   ] as const;
+};
+
+export interface LoggedRow {
+  id: string;
+  tbl: string;
+  before_json: string | null;
+  after_json: string | null;
+}
+
+/** The fields of each row that a person changed, from their change log rows. A split counts whole. */
+export const handSet = (logged: LoggedRow[]) => {
+  const found = new Map<string, Set<string>>();
+  for (const { id, tbl, before_json, after_json } of logged) {
+    const fields = found.get(id) ?? new Set<string>();
+    found.set(id, fields);
+    if (tbl === "transaction_splits") {
+      fields.add("split");
+      continue;
+    }
+    const before = JSON.parse(before_json ?? "{}") as ChangeRecord;
+    const after = JSON.parse(after_json ?? "{}") as ChangeRecord;
+    for (const [field, value] of Object.entries(after))
+      if (value !== (before[field] ?? null)) fields.add(field);
+  }
+  return found;
 };

@@ -6,8 +6,9 @@ export {
   type Charge,
   claimsFor,
   claimWindow,
+  handSet,
   keptCategories,
-  linkedEnds,
+  type LoggedRow,
 } from "./kept.ts";
 export * from "./link-figures.ts";
 export { importedTwins, maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";

@@ -6,7 +6,7 @@ import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { claimKept, keptNaming } from "./kept.ts";
+import { claimKept } from "./kept.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
 import type { SyncRuns } from "./runs.ts";
@@ -61,14 +61,12 @@ export const applyRows = async (
   let changed = 0;
   for (const chunk of chunksOf(rows, removed)) {
     const { pairIds, linkIds } = await relatedIds(deps.db, touchedIds(chunk));
-    const keptIds = await keptNaming(deps.db, touchedIds(chunk));
     const input = {
       item_id: item.itemId,
       rows: chunk.rows,
       removed: chunk.removed,
       pair_ids: pairIds,
       link_ids: linkIds,
-      kept_ids: keptIds,
     };
     changed += committed(
       applyBankChanges.name,

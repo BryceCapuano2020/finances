@@ -1,6 +1,6 @@
 import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
-import { d1Ledger } from "../../db/ledger.ts";
+import { forgetKept } from "../../db/write/kept-removal.ts";
 import type { Env } from "../../env.ts";
 import { optionalString, plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
@@ -10,7 +10,6 @@ import { matchingSession } from "./held.ts";
 import { heldActions } from "./held-actions.ts";
 import { editedSinceMatch, undoHeld } from "./held-undo.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
-import { forgetKept } from "./kept.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
@@ -85,8 +84,7 @@ const removeItem = (deps: PlaidDeps) =>
     const closedOn = todayIso(clock(deps), c.env.APP_TIME_ZONE);
     const ledger = ledgerFor(deps, c.env.DB);
     const accountIds = await items.accountIds(itemId);
-    const stamp = clock(deps).toISOString();
-    await forgetKept({ db: c.env.DB, ledger: d1Ledger(c.env.DB, () => stamp) }, accountIds);
+    await forgetKept(c.env.DB, accountIds);
     await ledger.closeAccounts(accountIds, closedOn);
     await items.remove(itemId);
     return c.json({ ok: true });
