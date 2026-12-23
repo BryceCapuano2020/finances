@@ -44,6 +44,12 @@ const REFUSALS = {
     fail({ code: "conflict", message: "A sync is running", fix: "Retry in a minute" }),
   linking: () =>
     fail({ code: "conflict", message: "Linking is running", fix: "Retry in a minute" }),
+  added_by_hand: () =>
+    fail({
+      code: "conflict",
+      message: "Rows were added by hand on this account",
+      fix: "Delete or move them, then undo",
+    }),
 } as const;
 
 export const plaidService = (
@@ -95,7 +101,7 @@ export const plaidService = (
         const itemOf = async (itemId: string) =>
           (await items.list()).find((i) => i.itemId === itemId);
         if (runId.startsWith("link:")) {
-          const item = await itemOf(runId.slice(5));
+          const item = await itemOf(runId.split(":")[1] ?? "");
           return item
             ? ok({
                 run_id: runId,

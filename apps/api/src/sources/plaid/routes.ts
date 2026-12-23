@@ -5,6 +5,9 @@ import { optionalString, plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
+import { matchingSession } from "./held.ts";
+import { heldActions } from "./held-actions.ts";
+import { undoHeld } from "./held-undo.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
@@ -73,6 +76,8 @@ const removeItem = (deps: PlaidDeps) =>
     const accessToken = await items.accessToken(itemId);
     if (!accessToken) return c.json({ error: "Unknown item" }, 404);
     await removeAtPlaid(api, accessToken);
+    const session = await matchingSession(c.env.DB, itemId);
+    if (session) await undoHeld(c.env.DB, itemId, session, clock(deps).toISOString());
     const closedOn = todayIso(clock(deps), c.env.APP_TIME_ZONE);
     await ledgerFor(deps, c.env.DB).closeAccounts(await items.accountIds(itemId), closedOn);
     await items.remove(itemId);
@@ -84,7 +89,11 @@ const discardItem = (deps: PlaidDeps) =>
     const items = plaidItems(c.env.DB, vault);
     const item = await items.get(c.req.param("id") ?? "");
     if (!item) return c.json({ error: "Unknown item" }, 404);
-    if (item.status !== "preview") return c.json({ error: "Item is already linked" }, 409);
+    if (item.status === "linking") return c.json({ error: "Item is already linked" }, 409);
+    if (item.status !== "preview") {
+      const held = await heldActions(c.env, deps).discard(item.itemId);
+      return held.ok ? c.json({ ok: true }) : c.json({ error: held.error }, held.status);
+    }
     await removeAtPlaid(api, item.accessToken);
     await syncRuns(c.env.DB).forget(item.itemId);
     await items.remove(item.itemId);
@@ -171,7 +180,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const listed = await items.list();
         const stamp = clock(deps).toISOString();
         for (const item of listed)
-          if (item.status === "linking") kickLink(c, deps, config, item.itemId);
+          if (item.status === "linking" || (await matchingSession(c.env.DB, item.itemId)))
+            kickLink(c, deps, config, item.itemId);
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(

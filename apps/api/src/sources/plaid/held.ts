@@ -12,8 +12,33 @@ const idsOf = async (db: D1Database, sql: string, ...params: string[]) =>
     ).results.map((r) => r.id),
   );
 
-export const heldAccounts = (db: D1Database, itemId: string) =>
-  idsOf(db, "SELECT account_id AS id FROM plaid_held_accounts WHERE item_id = ?", itemId);
+const UNMATCHED =
+  "SELECT account_id AS id FROM plaid_held_accounts WHERE item_id = ? AND matched_at IS NULL";
+
+export const heldAccounts = (db: D1Database, itemId: string) => idsOf(db, UNMATCHED, itemId);
+
+export const waitingAccounts = (db: D1Database, itemId: string) =>
+  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL`, itemId);
+
+export const sessionAccounts = async (db: D1Database, sessionId: string) => [
+  ...(await idsOf(
+    db,
+    "SELECT account_id AS id FROM plaid_held_accounts WHERE session_id = ?",
+    sessionId,
+  )),
+];
+
+export const heldSessionPrefix = (itemId: string) => `link:${itemId}:held:`;
+
+export const matchingSession = async (db: D1Database, itemId: string) =>
+  (
+    await db
+      .prepare(
+        "SELECT session_id AS id FROM plaid_link_steps WHERE item_id = ? AND session_id IS NOT NULL LIMIT 1",
+      )
+      .bind(itemId)
+      .first<{ id: string }>()
+  )?.id ?? null;
 
 export const holdNewTwins = async (
   db: D1Database,

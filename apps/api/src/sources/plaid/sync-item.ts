@@ -50,14 +50,13 @@ const touchedIds = ({ rows, removed }: Chunk) => [
   ...removed,
 ];
 
-export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) => {
-  const changes = await fetchChanges(deps.api, item.accessToken, item.cursor);
-  const runId = (deps.newId ?? (() => crypto.randomUUID()))();
-  const upserts = withoutHeld(changes.upserts, await heldAccounts(deps.db, item.itemId));
-  const rows = upserts.map(toBankRow);
-  const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
-  await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
-  await storeRawTransactions(deps.db, upserts, deps.now());
+export const applyRows = async (
+  deps: Pick<SyncItemDeps, "db" | "ledger">,
+  item: Pick<PlaidItem, "itemId">,
+  rows: BankRow[],
+  removed: string[],
+  options: Parameters<SyncItemDeps["ledger"]["run"]>[2],
+) => {
   let changed = 0;
   for (const chunk of chunksOf(rows, removed)) {
     const { pairIds, linkIds } = await relatedIds(deps.db, touchedIds(chunk));
@@ -68,16 +67,32 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
       pair_ids: pairIds,
       link_ids: linkIds,
     };
-    const options = itemRun(item, runId);
     changed += committed(
       applyBankChanges.name,
       await deps.ledger.run(applyBankChanges, input, options),
     ).count;
   }
-  if (changed > 0)
-    await deps.ledger.applyRuleToExisting(null, todayIso(new Date(deps.now()), deps.timeZone), {
-      sessionId: runId,
-    });
+  return changed;
+};
+
+export const applyRules = (
+  deps: Pick<SyncItemDeps, "ledger" | "now" | "timeZone">,
+  sessionId: string,
+) =>
+  deps.ledger.applyRuleToExisting(null, todayIso(new Date(deps.now()), deps.timeZone), {
+    sessionId,
+  });
+
+export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) => {
+  const changes = await fetchChanges(deps.api, item.accessToken, item.cursor);
+  const runId = (deps.newId ?? (() => crypto.randomUUID()))();
+  const upserts = withoutHeld(changes.upserts, await heldAccounts(deps.db, item.itemId));
+  const rows = upserts.map(toBankRow);
+  const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
+  await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
+  await storeRawTransactions(deps.db, upserts, deps.now());
+  const changed = await applyRows(deps, item, rows, removed, itemRun(item, runId));
+  if (changed > 0) await applyRules(deps, runId);
   const counts = { transactions: rows.length, removed: removed.length, changed };
   if (changed === 0) await deps.runs.discard(runId);
   else await deps.runs.finish(runId, changes.cursor, counts, deps.now());

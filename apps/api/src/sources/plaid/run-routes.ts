@@ -21,6 +21,7 @@ const REFUSALS: Record<
   not_newest: ["Undo the newest run first", 409],
   sync_running: ["A sync is running", 409],
   linking: ["Linking is running", 409],
+  added_by_hand: ["Delete the rows added by hand on this account first", 409],
 };
 
 export const runRoutes = (deps: PlaidDeps = {}) =>

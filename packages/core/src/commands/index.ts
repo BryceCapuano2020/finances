@@ -11,6 +11,7 @@ export {
   deleteTransactionsArgs,
   type TransactionsDeletion,
 } from "./delete-transactions.ts";
+export { dropBankAccounts, dropBankAccountsArgs } from "./drop-bank-accounts.ts";
 export {
   freshRows,
   importStatement,
