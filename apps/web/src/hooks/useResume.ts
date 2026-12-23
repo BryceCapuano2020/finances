@@ -22,7 +22,7 @@ export const useResume = () => {
       if (!demo) await refresh();
       toast.show(`Resumed ${item.institutionName}`);
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     }
   };
 };

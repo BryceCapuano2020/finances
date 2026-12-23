@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { isRefusal } from "../api.ts";
 import { flushDelayedCommits } from "../lib/delayedCommit.ts";
 import { exitMs } from "../lib/motion.ts";
 import { restoreFocus } from "../lib/restoreFocus.ts";
@@ -26,16 +25,22 @@ interface ToastState {
   id: number;
   message: string;
   action?: ToastAction;
+  refusal: boolean;
 }
 
 export interface ToastApi {
-  show: (message: string, action?: ToastAction) => number;
+  show: (message: string & { readonly refusal?: never }, action?: ToastAction) => number;
+  refuse: (message: string, action?: ToastAction) => number;
   dismiss: (id: number) => void;
 }
 
 const TOAST_MS = 10_000;
 
-const Context = createContext<ToastApi>({ show: () => 0, dismiss: () => {} });
+const Context = createContext<ToastApi>({
+  show: () => 0,
+  refuse: () => 0,
+  dismiss: () => {},
+});
 
 export const useToast = (): ToastApi => useContext(Context);
 
@@ -135,27 +140,27 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener("pagehide", onLeave);
   }, [dismiss]);
 
-  const show = useCallback(
-    (message: string, action?: ToastAction) => {
+  const raise = useCallback(
+    (refusal: boolean, message: string, action?: ToastAction) => {
       counter += 1;
       const code = codeFromMessage(message);
       if (code !== "unknown") reportError(code, { surface: "toast" });
-      const next = { id: counter, message, ...(action && { action }) };
-      const shown = live.current?.message;
-      if (shown === undefined || shown === message || !isRefusal(shown)) present(next);
+      const next = { id: counter, message, refusal, ...(action && { action }) };
+      const shown = live.current;
+      if (!shown?.refusal || shown.message === message) present(next);
       else {
-        const refusals = waiting.current.filter(
-          (t) => isRefusal(t.message) && t.message !== message,
-        );
-        const success = waiting.current.find((t) => !isRefusal(t.message));
+        const refusals = waiting.current.filter((t) => t.refusal && t.message !== message);
+        const success = waiting.current.find((t) => !t.refusal);
         const held = success ? [success] : [];
-        waiting.current = isRefusal(message) ? [...refusals, next, ...held] : [...refusals, next];
-        if (!isRefusal(message)) success?.action?.onExpire?.();
+        waiting.current = refusal ? [...refusals, next, ...held] : [...refusals, next];
+        if (!refusal) success?.action?.onExpire?.();
       }
       return next.id;
     },
     [present],
   );
+  const show = useCallback<ToastApi["show"]>((m, action) => raise(false, m, action), [raise]);
+  const refuse = useCallback<ToastApi["refuse"]>((m, action) => raise(true, m, action), [raise]);
 
   const card = useCallback(
     (el: HTMLDivElement | null) => {
@@ -197,7 +202,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const shown = toast ?? leaving;
-  const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const api = useMemo(() => ({ show, refuse, dismiss }), [show, refuse, dismiss]);
 
   return (
     <Context.Provider value={api}>

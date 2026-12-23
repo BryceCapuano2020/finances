@@ -146,7 +146,7 @@ export const Panel = ({
         ? "This transaction no longer exists."
         : "Could not save. Try again.";
     if (open.current) setError(message);
-    else toast.show(message);
+    else toast.refuse(message);
   };
 
   const draftPatch = (): TxPatch => {
@@ -183,7 +183,7 @@ export const Panel = ({
     const patch = draftPatch();
     if (Object.keys(patch).length)
       send(patch).catch(() =>
-        toast.show("Could not save the changes. Reopen the transaction and retry."),
+        toast.refuse("Could not save the changes. Reopen the transaction and retry."),
       );
   };
   useEffect(() => () => flush.current(), []);

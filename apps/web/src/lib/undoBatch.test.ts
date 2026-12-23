@@ -6,6 +6,7 @@ import { undoBatch } from "./undoBatch.ts";
 const fakeToast = () => {
   let live: { message: string; action: ToastAction } | null = null;
   const api: ToastApi = {
+    refuse: () => 0,
     show: (message, action) => {
       const previous = live;
       live = { message, action: action as ToastAction };

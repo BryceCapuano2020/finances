@@ -123,15 +123,7 @@ export const putJson = <T>(path: string, body: unknown): Promise<T> =>
 export const deleteJson = <T>(path: string, body?: unknown): Promise<T> =>
   request<T>("DELETE", path, body);
 
-const refused = new Set<string>();
-const REFUSAL_TEXT =
-  /^Could not |^Revoke failed$|^Already undone$|^Transaction not found$|changed since|cannot be undone| not updated$/;
+export type Refusal = string & { readonly refusal: true };
 
-export const errorMessage = (e: unknown): string => {
-  const message = e instanceof Error ? e.message : "Request failed";
-  refused.add(message);
-  return message;
-};
-
-export const isRefusal = (message: string): boolean =>
-  refused.has(message) || REFUSAL_TEXT.test(message);
+export const errorMessage = (e: unknown): Refusal =>
+  (e instanceof Error ? e.message : "Request failed") as Refusal;

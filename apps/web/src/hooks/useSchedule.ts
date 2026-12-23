@@ -87,9 +87,9 @@ export const useSchedule = () => {
     const used = await client();
     try {
       const skipped = await used.undo(changeId);
-      if (skipped.length) toast.show(`Skipped ${skipped.join(", ")}, changed since`);
+      if (skipped.length) toast.refuse(`Skipped ${skipped.join(", ")}, changed since`);
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     }
     await reread(used);
   };

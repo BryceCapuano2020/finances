@@ -38,7 +38,7 @@ export const mergeWithUndo = (
   const pending = delayedCommit(() => {
     if (demo) return;
     postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, (e) => {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
       revert();
     });
   });
