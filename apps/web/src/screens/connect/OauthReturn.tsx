@@ -28,7 +28,9 @@ export const OauthReturn = () => {
       pending.token,
       {
         onSuccess: (result) =>
-          finishLink(result, pending.itemId).then(leave, (e) => setError(errorMessage(e))),
+          finishLink(result, pending.itemId, pending.addAccounts).then(leave, (e) =>
+            setError(errorMessage(e)),
+          ),
         onExit: leave,
       },
       window.location.href,

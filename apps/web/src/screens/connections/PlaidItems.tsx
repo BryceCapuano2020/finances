@@ -29,7 +29,7 @@ export const PlaidItems = ({
   detail,
   busy,
 }: {
-  connect: (kind: "banking" | "investments", itemId?: string) => void;
+  connect: (kind: "banking" | "investments", itemId?: string, addAccounts?: boolean) => void;
   error: string;
   detail: string;
   busy: boolean;
@@ -142,6 +142,15 @@ export const PlaidItems = ({
                     accounts={accounts}
                     onKeep={keepByStatement}
                     onRemove={() => remove(item)}
+                    add={
+                      item.status === "live" || item.status === "paused"
+                        ? {
+                            run: () => !unavailable && connect("banking", item.itemId, true),
+                            unavailable,
+                            title: demo ? DEMO_HINT : undefined,
+                          }
+                        : undefined
+                    }
                   />
                 }
                 onToggle={() => toggle(item.itemId)}
@@ -149,6 +158,7 @@ export const PlaidItems = ({
                   window.location.hash = `/settings/connections/review?item=${encodeURIComponent(item.itemId)}`;
                 }}
                 onSignIn={() => connect("banking", item.itemId)}
+                onAddAccounts={() => connect("banking", item.itemId, true)}
                 onResume={() => resume(item)}
                 onRemove={() => remove(item)}
               />

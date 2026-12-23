@@ -13,6 +13,8 @@ export interface PlaidItem {
   syncRequested: boolean;
   historyReady: boolean;
   newAccounts: boolean;
+  waiting?: boolean;
+  matching?: boolean;
   historyPercent?: number;
 }
 

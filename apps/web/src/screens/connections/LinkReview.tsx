@@ -22,10 +22,13 @@ const NOTES = [
   "Nothing is saved until Confirm.",
   "Matched rows keep the category, notes and tags already on the Ingot row.",
   "Unmatched rows stay and are flagged for review.",
-  "Discard removes the link and saves nothing.",
 ];
+const DISCARD = {
+  first: "Discard removes the link and saves nothing.",
+  held: "Discard adds nothing. Add account offers it again.",
+};
 
-const Done = ({ saved, name }: { saved: boolean; name: string }) => (
+const Done = ({ saved, held, name }: { saved: boolean; held: boolean; name: string }) => (
   <div className="px-done">
     <span className="px-ico">
       {saved ? (
@@ -34,7 +37,7 @@ const Done = ({ saved, name }: { saved: boolean; name: string }) => (
         <Trash2 aria-hidden="true" strokeWidth={2} />
       )}
     </span>
-    <h2>{saved ? `${name} linked` : "Link discarded"}</h2>
+    <h2>{saved ? `${name} linked` : held ? "Not added" : "Link discarded"}</h2>
     <a className="btn" href="#/settings/connections">
       Back to Connections
     </a>
@@ -99,7 +102,7 @@ export const LinkReview = () => {
             Details <ChevronDown aria-hidden="true" strokeWidth={2} />
           </summary>
           <ul>
-            {NOTES.map((note) => (
+            {[...NOTES, DISCARD[review.held ? "held" : "first"]].map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
@@ -122,9 +125,11 @@ export const LinkReview = () => {
           />
         ) : null}
         {status === "saved" || status === "discarded" ? (
-          <Done saved={status === "saved"} name={name} />
+          <Done saved={status === "saved"} held={review.held} name={name} />
         ) : null}
-        {status === "ready" && preview ? (
+        {status === "ready" && preview?.accounts.length === 0 ? (
+          <p className="muted pad">Nothing to review</p>
+        ) : status === "ready" && preview ? (
           <>
             {preview.accounts.map((a) => (
               <ReviewAccount

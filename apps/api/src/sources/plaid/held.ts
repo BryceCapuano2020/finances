@@ -1,6 +1,8 @@
 import { type Account, importedTwins } from "@finances/core";
 import { PLAID_PREFIX } from "./bank-rows.ts";
-import { allEarlierAccounts, matchable } from "./link-preview.ts";
+import type { PlaidApi } from "./client.ts";
+import type { PlaidItems } from "./items.ts";
+import { allEarlierAccounts, fetchAccounts, matchable } from "./link-preview.ts";
 
 const idsOf = async (db: D1Database, sql: string, ...params: string[]) =>
   new Set(
@@ -40,12 +42,25 @@ export const matchingSession = async (db: D1Database, itemId: string) =>
       .first<{ id: string }>()
   )?.id ?? null;
 
+const forgetUnlisted = (db: D1Database, itemId: string, listed: Account[]) =>
+  db
+    .prepare(
+      `DELETE FROM plaid_held_accounts
+       WHERE item_id = ? AND matched_at IS NULL AND dismissed_at IS NULL
+         AND account_id NOT IN (SELECT value FROM json_each(?))
+         AND (session_id IS NULL OR session_id NOT IN
+           (SELECT session_id FROM plaid_link_steps WHERE session_id IS NOT NULL))`,
+    )
+    .bind(itemId, JSON.stringify(listed.map((a) => a.id)))
+    .run();
+
 export const holdNewTwins = async (
   db: D1Database,
   itemId: string,
   listed: Account[],
   now: string,
 ) => {
+  if (listed.length) await forgetUnlisted(db, itemId, listed);
   const held = await heldAccounts(db, itemId);
   const known = await idsOf(
     db,
@@ -70,6 +85,25 @@ export const holdNewTwins = async (
       ]),
     );
   return new Set([...held, ...twins]);
+};
+
+export const accountsAdded = async (
+  api: PlaidApi,
+  db: D1Database,
+  items: PlaidItems,
+  itemId: string,
+  now: Date,
+) => {
+  const item = await items.get(itemId);
+  if (!item) return;
+  await items.patch(itemId, { newAccounts: false }, now.toISOString());
+  await db
+    .prepare("UPDATE plaid_held_accounts SET dismissed_at = NULL WHERE item_id = ?")
+    .bind(itemId)
+    .run();
+  await fetchAccounts(api, item, now)
+    .then((listed) => holdNewTwins(db, itemId, listed, now.toISOString()))
+    .catch(() => undefined);
 };
 
 export const withoutHeld = <T extends { account_id: string }>(rows: T[], held: Set<string>) =>
