@@ -73,10 +73,10 @@ export const useReview = () => {
   const [mode, setMode] = useState<Mode>("card");
   const [depth, setDepth] = useState(session.undos.length);
   const [, tick] = useState(0);
-  const waiting = useRef<Command[]>([]);
+  const waiting = useRef<{ command: Command; on: string | undefined }[]>([]);
   const draining = useRef(false);
   const committed = useRef<(() => void) | null>(null);
-  const current = useRef<(command: Command) => unknown>(() => undefined);
+  const current = useRef<(command: Command, on?: string) => unknown>(() => undefined);
 
   useEffect(() => {
     session.items = items;
@@ -271,7 +271,8 @@ export const useReview = () => {
     });
   };
 
-  const execute = (command: Command) => {
+  const execute = (command: Command, on?: string) => {
+    if (on !== undefined && on !== tx?.id) return;
     if (command.type === "undo") return undo();
     if (command.type === "close") return setMode("card");
     if (command.type === "next") return move(1);
@@ -297,13 +298,15 @@ export const useReview = () => {
   };
 
   current.current = execute;
-  const dispatch = async (command: Command) => {
-    waiting.current.push(command);
+  // `on` is the card a click was made on. A payback saves its link before the card moves, so a
+  // second press on that card can still be waiting, and it must not act on the next one.
+  const dispatch = async (command: Command, on?: string) => {
+    waiting.current.push({ command, on: on ?? (command.type === "payback" ? tx?.id : undefined) });
     if (draining.current) return;
     draining.current = true;
     try {
       for (let next = waiting.current.shift(); next; next = waiting.current.shift()) {
-        await current.current(next);
+        await current.current(next.command, next.on);
         await new Promise<void>((resolve) => {
           committed.current = resolve;
           tick((n) => n + 1);
