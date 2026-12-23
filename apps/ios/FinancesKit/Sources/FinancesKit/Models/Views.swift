@@ -9,23 +9,6 @@ public struct CategoryRef: Codable, Sendable, Equatable, Identifiable {
     public var kind: CategoryKind
 }
 
-public struct BudgetView: Codable, Sendable, Equatable {
-    public struct Section: Codable, Sendable, Equatable {
-        public struct Line: Codable, Sendable, Equatable, Identifiable {
-            public var id: String
-            public var name: String
-            public var planned: String?
-            public var category: CategoryRef?
-        }
-
-        public var key: String
-        public var label: String
-        public var rows: [Line]
-    }
-
-    public var sections: [Section]
-}
-
 public struct AccountLine: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var name: String
@@ -38,31 +21,8 @@ public struct AccountGroup: Codable, Sendable, Equatable {
     public var accounts: [AccountLine]
 }
 
-public struct WealthView: Codable, Sendable, Equatable {
-    public var netWorth: String
-    public var groups: [AccountGroup]
-}
-
 public struct AccountsView: Codable, Sendable, Equatable {
     public var groups: [AccountGroup]
-}
-
-public struct AccountPageView: Codable, Sendable, Equatable {
-    public struct Page: Codable, Sendable, Equatable {
-        public var id: String
-        public var name: String
-        public var institution: String
-        public var balance: String
-        public var type: String
-        public var subtype: String
-        public var mask: String?
-    }
-
-    public var account: Page?
-}
-
-public struct CategoryView: Codable, Sendable, Equatable {
-    public var category: CategoryRef?
 }
 
 public struct FirstRowView: Codable, Sendable, Equatable {

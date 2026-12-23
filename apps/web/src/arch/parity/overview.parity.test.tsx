@@ -2,7 +2,7 @@ import { historyStart } from "@finances/core";
 import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
 import { type Household, households } from "./households.ts";
 import { attributes, element, section, tokens } from "./html.ts";
@@ -186,6 +186,8 @@ const difference = (house: Household): Household => ({
     preferences: { ...house.snapshot.preferences, spendingChart: "difference" } as never,
   },
 });
+
+afterAll(() => setShowCents(false));
 
 describe("overview reads the same on web and in the shared view", () => {
   const all = households();

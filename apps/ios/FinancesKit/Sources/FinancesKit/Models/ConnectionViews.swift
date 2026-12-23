@@ -53,6 +53,7 @@ public struct ConnectionsView: Codable, Sendable, Equatable {
     public var duplicates: Duplicates?
     public var sources: [SourceConnection]
     public var notes: [String]
+    public var canRefresh: Bool
 }
 
 public struct ConnectionsParams: Encodable, Sendable, Hashable {

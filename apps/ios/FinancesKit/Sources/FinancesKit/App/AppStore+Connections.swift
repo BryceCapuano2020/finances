@@ -19,12 +19,18 @@ extension AppStore {
         try await edit("mergeDuplicates", MergeInput(refs: decoded))
     }
 
-    public func closeAccount(_ id: String) async throws {
-        try await edit("closeAccount", IdParams(id))
-    }
-
-    public func keepByStatement(_ id: String) async throws {
-        try await edit("keepByStatement", IdParams(id), offersUndo: false)
+    public func syncBanks() async -> String? {
+        let request = ApiRequest(method: .post, path: "api/plaid/sync", body: "{}")
+        var refusal: String?
+        do {
+            if let reply = try await perform(request), !reply.ok {
+                refusal = reply.message ?? "Refresh failed"
+            }
+        } catch {
+            refusal = error.localizedDescription
+        }
+        await reload()
+        return refusal
     }
 
     public func confirmLink(_ id: String, body: String) async throws -> LinkResult {

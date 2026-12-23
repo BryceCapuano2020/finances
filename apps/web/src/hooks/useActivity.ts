@@ -25,6 +25,7 @@ import {
   type UndoResult,
   undoRefusal,
 } from "../lib/activity.ts";
+import { useBankRows } from "../lib/listEdits.ts";
 import type { SyncRunView } from "../lib/syncRuns.ts";
 import { inBackground } from "../telemetry/index.ts";
 
@@ -150,7 +151,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       setBatches((current) => [...current, ...page.batches]);
       setNext(page.next ?? null);
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     } finally {
       loadingMore.current = false;
     }
@@ -168,6 +169,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       return;
     }
   }, [demo, connection, object]);
+  useBankRows(syncWithServer);
 
   const finish = useCallback(
     (result: UndoResult, key: string, message: string) => {
@@ -183,7 +185,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const failed = useCallback(
     (e: unknown) => {
       const conflict = e instanceof ApiError && e.status === 409;
-      toast.show(conflict ? undoRefusal(e.message) : errorMessage(e));
+      toast.refuse(conflict ? undoRefusal(e.message) : errorMessage(e));
       void syncWithServer();
     },
     [toast, syncWithServer],
@@ -325,7 +327,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
               : `Undid sync for ${run.bank}`,
           );
         } catch (e) {
-          toast.show(errorMessage(e));
+          toast.refuse(errorMessage(e));
         }
       }),
     [demo, batches, demoUndone, guarded, edit, refresh, load, toast],

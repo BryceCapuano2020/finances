@@ -2,13 +2,23 @@ import { views } from "@finances/views";
 import { demoPlaidItems } from "@finances/views/connections/demo-items";
 import { demoConnections } from "@finances/views/settings/demo-agents";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { SyncPill } from "../../components/SyncPill.tsx";
-import { type Data, DataContext } from "../../data.tsx";
-import { AgentRow } from "../../screens/agents/AgentRow.tsx";
-import { PreferenceControl } from "../../screens/display/PreferenceControl.tsx";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Data } from "../../data.tsx";
 import { type Household, households } from "./households.ts";
 import { attributes, tokens } from "./html.ts";
+
+let SyncPill: typeof import("../../components/SyncPill.tsx").SyncPill;
+let DataContext: typeof import("../../data.tsx").DataContext;
+let AgentRow: typeof import("../../screens/agents/AgentRow.tsx").AgentRow;
+let PreferenceControl: typeof import("../../screens/display/PreferenceControl.tsx").PreferenceControl;
+
+beforeAll(async () => {
+  vi.resetModules();
+  ({ SyncPill } = await import("../../components/SyncPill.tsx"));
+  ({ DataContext } = await import("../../data.tsx"));
+  ({ AgentRow } = await import("../../screens/agents/AgentRow.tsx"));
+  ({ PreferenceControl } = await import("../../screens/display/PreferenceControl.tsx"));
+});
 
 type Shown = Record<string, any>;
 
@@ -22,6 +32,10 @@ const inContext = (data: object, children: React.ReactNode): string =>
   renderToString(<DataContext.Provider value={data as Data}>{children}</DataContext.Provider>);
 
 const nowOf = (house: Household) => Date.parse(`${house.today}T08:00:00Z`);
+
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe("settings reads the same on web and in the shared view", () => {
   const all = households();
@@ -44,8 +58,9 @@ describe("settings reads the same on web and in the shared view", () => {
             syncs: JSON.stringify(syncs),
             nowMs,
           });
-          expect(tokens(html)).toEqual([view.text]);
-          expect(attributes(html, "aria-label")).toEqual([view.detail]);
+          const pill = (list: string[]) => list.filter((t) => t !== "Refresh");
+          expect(pill(tokens(html))).toEqual([view.text]);
+          expect(pill(attributes(html, "aria-label"))).toEqual([view.detail]);
         }
       }
     }

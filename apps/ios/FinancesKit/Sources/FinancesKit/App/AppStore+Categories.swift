@@ -6,10 +6,6 @@ extension AppStore {
     public func hideCategory(_ id: String, _ hidden: Bool) async throws {
         try await edit("hideCategory", HideCategoryInput(id: id, hidden: hidden))
     }
-
-    public func mergeCategory(_ id: String, into intoId: String) async throws {
-        try await edit("mergeCategory", MergeCategoryInput(id: id, intoId: intoId), holds: true)
-    }
 }
 
 private struct SaveCategoryInput: Encodable, Sendable {
@@ -28,9 +24,4 @@ private struct SaveCategoryInput: Encodable, Sendable {
 private struct HideCategoryInput: Encodable, Sendable {
     let id: String
     let hidden: Bool
-}
-
-private struct MergeCategoryInput: Encodable, Sendable {
-    let id: String
-    let intoId: String
 }

@@ -116,9 +116,9 @@ describe("hideCategory", () => {
   });
 });
 
-describe("mergeCategory", () => {
+describe("categoryMerge", () => {
   test("moves rows and rules at once and reverts before it is sent", () => {
-    const made = edit("mergeCategory", { id: "c1", intoId: "c2" });
+    const made = edit("categoryMerge", { id: "c1", intoId: "c2" });
     expect(sent(made)).toEqual([["POST", "api/categories/c1/merge", { intoId: "c2" }]]);
     expect(made.label).toBe("Merged Groceries into Dining");
     expect(shown().map((c: { id: string; count: string }) => [c.id, c.count])).toEqual([
@@ -131,7 +131,7 @@ describe("mergeCategory", () => {
   });
 
   test("keeps the merge once confirmed", () => {
-    const made = edit("mergeCategory", { id: "c1", intoId: "c2" });
+    const made = edit("categoryMerge", { id: "c1", intoId: "c2" });
     session.confirm(made.token, []);
     expect(held().transactions.map((t: { categoryId: string }) => t.categoryId)).toEqual([
       "c2",
@@ -141,10 +141,10 @@ describe("mergeCategory", () => {
   });
 
   test.each([
-    ["c3", "Categories must be the same type"],
-    ["c1", "A category cannot merge into itself"],
+    ["c3", "Pick another category"],
+    ["c1", "Pick another category"],
     ["zz", "Category not found"],
   ])("refuses %s", (intoId, error) => {
-    expect(edit("mergeCategory", { id: "c1", intoId })).toEqual({ error });
+    expect(edit("categoryMerge", { id: "c1", intoId })).toEqual({ error });
   });
 });

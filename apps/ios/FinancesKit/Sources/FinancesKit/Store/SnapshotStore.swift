@@ -37,5 +37,6 @@ public actor SnapshotStore: SnapshotLoading {
 
     public func clear() {
         try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent().appending(path: SideCache.name))
     }
 }

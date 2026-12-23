@@ -1,4 +1,5 @@
 import FinancesKit
+import Foundation
 import Observation
 
 @MainActor
@@ -19,6 +20,13 @@ final class Navigator {
     }
 
     func openLaunchRow(in store: AppStore) async {
+        #if DEBUG
+        if launch != nil, let target = Destination(defaults: .standard) {
+            launch = nil
+            paths[tab, default: []].append(target)
+            return
+        }
+        #endif
         guard let launch, launch.opensFirstRow else { return }
         self.launch = nil
         let first: FirstRowView? = await store.view("firstRow", PageParams(launch.page ?? tab.rawValue))
@@ -55,6 +63,16 @@ final class Navigator {
 }
 
 extension Destination {
+    init?(defaults: UserDefaults) {
+        if let id = defaults.string(forKey: "category") {
+            self = .category(id)
+        } else if let name = defaults.string(forKey: "merchant") {
+            self = .merchant(name)
+        } else {
+            return nil
+        }
+    }
+
     init?(_ row: FirstRowView) {
         guard let id = row.id else { return nil }
         switch row.kind {

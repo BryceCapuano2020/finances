@@ -5,11 +5,7 @@ import {
   type Rule,
   type RuleCriteria,
 } from "@finances/core";
-
-const dollarsToCents = (text: string): number | null => {
-  const parsed = parseMoneyInput(text);
-  return parsed.ok ? parsed.cents : null;
-};
+import { dollarsToCents } from "../bill-money-input.ts";
 
 export type AmountOp = "any" | "eq" | "gt" | "lt" | "between";
 

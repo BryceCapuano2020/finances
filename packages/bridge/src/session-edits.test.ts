@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { call } from "./call.ts";
 import { account, category, household, row } from "./household.ts";
 import * as session from "./session.ts";
 
@@ -436,5 +437,51 @@ describe("review insights", () => {
     expect(made.label).toBe("Dismissed Dining up");
     expect(sent(made)).toEqual([["POST", "api/insights/a%20b/dismiss", null]]);
     expect(view("review").insights).toEqual([]);
+  });
+});
+
+test("demo mode opens with saved filters and insights", () => {
+  const demo = json(call("demo", "{}"));
+  session.close();
+  session.open(demo.text, demo.today);
+  expect(view("savedFilters", { query: {} }).filters.map((f: { name: string }) => f.name)).toEqual([
+    "Big charges",
+  ]);
+  expect(view("review").insights.map((i: { label: string }) => i.label)).toEqual([
+    "Rent",
+    "Idle cash",
+  ]);
+});
+
+describe("older rows are read again", () => {
+  const params = JSON.stringify({ query: {} });
+  const old = (merchant: string) => [row("o1", { date: "2029-01-05", merchant })];
+  const load = () => {
+    const first = json(session.olderRequest(params)).request.path;
+    session.addOlder(params, JSON.stringify(old("Old name")));
+    return first;
+  };
+
+  test("asks for the same pages and takes what the server holds now", () => {
+    const first = load();
+    expect(json(session.rereadStart()).request.path).toBe(first);
+    expect(shownRow("o1").title).toBe("Old name");
+    expect(json(session.rereadAdd(JSON.stringify(old("New name")))).request).toBeNull();
+    expect(shownRow("o1").title).toBe("New name");
+    session.rereadStart();
+    session.rereadAdd("[]");
+    expect(shownRow("o1")).toBeUndefined();
+  });
+
+  test("keeps an edit the server confirmed while the pages were on their way", () => {
+    load();
+    session.rereadStart();
+    session.confirm(edit("patch", { ids: ["o1"], set: { notes: "kept" } }).token, []);
+    session.rereadAdd(JSON.stringify(old("Old name")));
+    expect(view("transaction", { id: "o1" }).notes).toBe("kept");
+  });
+
+  test("has nothing to ask when nothing older was loaded", () => {
+    expect(json(session.rereadStart()).request).toBeNull();
   });
 });

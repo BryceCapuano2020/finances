@@ -1,18 +1,16 @@
-import {
-  mergeCategoryInto as merge,
-  unmergeCategory as unmerge,
-} from "@finances/views/categories/merge";
-import type { Snapshot } from "../../lib/merchant.ts";
+import type { Snapshot as CoreSnapshot } from "@finances/core";
+import * as shared from "@finances/views/categories/merge";
+import { brandSnapshot, coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 
-export const mergeCategoryInto = merge as unknown as (
-  s: Snapshot,
-  from: string,
-  into: string,
-) => Snapshot;
+export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snapshot =>
+  brandSnapshot(shared.mergeCategoryInto(coreSnapshot(s), from, into) as CoreSnapshot);
 
-export const unmergeCategory = unmerge as unknown as (
+export const unmergeCategory = (
   current: Snapshot,
   before: Snapshot,
   from: string,
   into: string,
-) => Snapshot;
+): Snapshot =>
+  brandSnapshot(
+    shared.unmergeCategory(coreSnapshot(current), coreSnapshot(before), from, into) as CoreSnapshot,
+  );

@@ -138,16 +138,25 @@ const personCounts = (
   return counts;
 };
 
-export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
-  const refunds = heldCredits(snapshot)
-    .filter((t) => t.countAsSpending === undefined)
-    .sort(newestFirst);
+export const reviewQueueIds = (snapshot: Snapshot): ReadonlyMap<string, "refund" | "review"> => {
+  const refunds = heldCredits(snapshot).filter((t) => t.countAsSpending === undefined);
   const taken = new Set(refunds.map((t) => t.id));
   const skipped = outOfScope(snapshot);
+  const reviews = snapshot.transactions.filter(
+    (t) => !taken.has(t.id) && !skipped.has(t.id) && inReviewQueue(t),
+  );
+  return new Map([
+    ...refunds.map((t) => [t.id, "refund"] as const),
+    ...reviews.map((t) => [t.id, "review"] as const),
+  ]);
+};
+
+export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
+  const kinds = reviewQueueIds(snapshot);
+  const listed = snapshot.transactions.filter((t) => kinds.has(t.id)).sort(newestFirst);
+  const refunds = listed.filter((t) => kinds.get(t.id) === "refund");
+  const reviews = listed.filter((t) => kinds.get(t.id) === "review");
   const suggestionsFor = suggesterFor(snapshot, popularCategories(snapshot));
-  const reviews = snapshot.transactions
-    .filter((t) => !taken.has(t.id) && !skipped.has(t.id) && inReviewQueue(t))
-    .sort(newestFirst);
   const item = (transaction: Transaction, kind: ReviewItem["kind"]): ReviewItem => {
     const match = kind === "review" ? paybackMatch(snapshot, transaction) : null;
     return {

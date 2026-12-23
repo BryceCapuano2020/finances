@@ -1,10 +1,8 @@
-import { accountRowName } from "@finances/core";
 import { type BankEdits, bankEdits } from "@finances/views/connections/bank-edits";
-import { presentAccounts } from "@finances/views/present-accounts";
 import { type Change, request } from "./change.ts";
 import type { Makers } from "./edits.ts";
 import { flag, type Input, text } from "./input.ts";
-import type { Apply, World } from "./world.ts";
+import type { Apply } from "./world.ts";
 
 const banks =
   (change: (all: BankEdits) => BankEdits): Apply =>
@@ -16,23 +14,6 @@ export const keptBankEdits = (before: object | undefined): { bankEdits?: BankEdi
   if (!removed && !merged) return {};
   return { bankEdits: { ...(removed && { removed }), ...(merged && { merged }) } };
 };
-
-const account = (world: World, id: string) => {
-  const found = presentAccounts(world.snapshot).accounts.find((a) => a.id === id);
-  if (!found) throw new Error("Account not found");
-  return found;
-};
-
-const closed =
-  (id: string, on: string | undefined): Apply =>
-  (s) => ({
-    ...s,
-    accounts: s.accounts.map((a) => {
-      if (a.id !== id) return a;
-      const { closedOn: _, ...open } = a;
-      return on ? { ...open, closedOn: on } : open;
-    }),
-  });
 
 const itemPath = (id: string) => `api/plaid/items/${encodeURIComponent(id)}`;
 
@@ -89,30 +70,4 @@ export const connectionMakers: Makers = {
     };
   },
   mergeDuplicates: (_, input) => merge(refsOf(input)),
-  closeAccount: ({ world, today }, input) => {
-    const id = text(input, "id");
-    const shut = account(world, id);
-    return {
-      label: `${accountRowName(shut)} closed`,
-      apply: closed(id, today),
-      requests: [request("PATCH", `api/accounts/${encodeURIComponent(id)}`, { closed: true })],
-      undo: ([reply]) => ({
-        label: null,
-        apply: closed(id, undefined),
-        requests: reply?.changeId ? [request("POST", `api/changes/${reply.changeId}/undo`)] : [],
-      }),
-    };
-  },
-  keepByStatement: ({ world }, input) => {
-    const id = text(input, "id");
-    account(world, id);
-    return {
-      label: null,
-      apply: (s) => ({
-        ...s,
-        accounts: s.accounts.map((a) => (a.id === id ? { ...a, source: "manual" as const } : a)),
-      }),
-      requests: [request("PATCH", `api/accounts/${encodeURIComponent(id)}`, { source: "manual" })],
-    };
-  },
 };

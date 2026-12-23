@@ -34,7 +34,7 @@ struct CategoryMergeSheet: View {
     var body: some View {
         NavigationStack {
             CategoryMergeList(targets: view?.targets ?? []) { into in
-                Task { try? await store.mergeCategory(id, into: into) }
+                Task { try? await store.mergeCategory(id, into: into, verb: "Merged") }
                 dismiss()
             }
             .toolbar {

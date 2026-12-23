@@ -45,7 +45,7 @@ const ExportRow = ({ label, format, name, href }: (typeof FILES)[number]) => {
         await new Promise((done) => setTimeout(done, PRESS_AGAIN_AFTER_MS));
       } catch (e) {
         const server = e instanceof ApiError && e.status >= 500;
-        toast.show(server ? "Could not export" : errorMessage(e));
+        toast.refuse(server ? "Could not export" : errorMessage(e));
       }
       setBusy(false);
     });

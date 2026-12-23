@@ -26,6 +26,7 @@ struct TransactionsScreen: View {
     private struct Opened: Identifiable {
         let id: String
         var startsAtBottom = false
+        var startsSplitting = false
     }
 
     private struct Picking: Identifiable {
@@ -50,6 +51,7 @@ struct TransactionsScreen: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .refreshable { await store.load(demo: store.demo) }
         .listSectionSpacing(.compact)
         .contentMargins(.top, 4, for: .scrollContent)
         .onAppear {
@@ -78,7 +80,9 @@ struct TransactionsScreen: View {
         .sheet(isPresented: $filtering) {
             TransactionFilterSheet(query: $query, group: $group, filters: view?.filters)
         }
-        .sheet(item: $opened) { TransactionSheet(id: $0.id, startsAtBottom: $0.startsAtBottom) }
+        .sheet(item: $opened) {
+            TransactionSheet(id: $0.id, startsAtBottom: $0.startsAtBottom, startsSplitting: $0.startsSplitting)
+        }
         .sheet(item: $picking) { target in
             CategoryPickerSheet(current: target.current) { category in
                 let set = RowPatch(categoryId: .some(category), reviewed: target.reviews ? true : nil)
@@ -295,8 +299,12 @@ struct TransactionsScreen: View {
             let rows = shown?.groups.flatMap(\.rows) ?? []
             if asked.undo, let row = rows.first(where: { !$0.reviewed }) { review([row.id], true) }
             if let wanted = asked.opens, let row = TransactionsLaunch.row(wanted, in: rows) {
-                opened = Opened(id: row.id, startsAtBottom: asked.atBottom)
+                opened = Opened(id: row.id, startsAtBottom: asked.atBottom, startsSplitting: asked.splitting)
             }
+        }
+        if asked.saved {
+            let list: SavedFiltersView? = await store.view("savedFilters", SavedFiltersParams(query: query))
+            query = list?.filters.first?.query ?? query
         }
         filtering = asked.filters
         if asked.selects { editMode = .active }

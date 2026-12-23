@@ -9,6 +9,12 @@ export type SyncNowResult =
   | { kind: "unknown" | "not_live" }
   | { kind: "done"; outcome: SyncOutcome };
 
+export const syncRunning = async (db: D1Database, now: Date): Promise<boolean> =>
+  (await db
+    .prepare("SELECT 1 FROM plaid_locks WHERE name = 'sync' AND expires_at > ?")
+    .bind(now.toISOString())
+    .first()) !== null;
+
 export const syncNow = async (
   env: Parameters<typeof runPlaidSync>[0],
   deps: PlaidDeps,

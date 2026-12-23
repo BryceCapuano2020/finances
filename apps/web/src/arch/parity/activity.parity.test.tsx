@@ -2,24 +2,40 @@ import { activityEntries, type ChangeBatch } from "@finances/core";
 import { views } from "@finances/views";
 import { demoBanks } from "@finances/views/activity/demo";
 import { renderToString } from "react-dom/server";
-import { afterAll, describe, expect, it } from "vitest";
-import { demoChanges } from "../../fixtureChanges.ts";
-import {
-  dayLabel,
-  entriesByDay,
-  isRunBatch,
-  nameLookup,
-  shownBatches,
-} from "../../lib/activity.ts";
-import { setShowCents } from "../../lib/format.ts";
-import { newestRunIds, runView } from "../../lib/syncRuns.ts";
-import { BatchRow } from "../../screens/activity/BatchRow.tsx";
-import { GroupRow } from "../../screens/activity/GroupRow.tsx";
-import { RunRow } from "../../screens/activity/RunRow.tsx";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Household, households } from "./households.ts";
 import { tokens } from "./html.ts";
 
-afterAll(() => setShowCents(false));
+let demoChanges: typeof import("../../fixtureChanges.ts").demoChanges;
+let dayLabel: typeof import("../../lib/activity.ts").dayLabel;
+let entriesByDay: typeof import("../../lib/activity.ts").entriesByDay;
+let isRunBatch: typeof import("../../lib/activity.ts").isRunBatch;
+let nameLookup: typeof import("../../lib/activity.ts").nameLookup;
+let shownBatches: typeof import("../../lib/activity.ts").shownBatches;
+let setShowCents: typeof import("../../lib/format.ts").setShowCents;
+let newestRunIds: typeof import("../../lib/syncRuns.ts").newestRunIds;
+let runView: typeof import("../../lib/syncRuns.ts").runView;
+let BatchRow: typeof import("../../screens/activity/BatchRow.tsx").BatchRow;
+let GroupRow: typeof import("../../screens/activity/GroupRow.tsx").GroupRow;
+let RunRow: typeof import("../../screens/activity/RunRow.tsx").RunRow;
+
+beforeAll(async () => {
+  vi.resetModules();
+  ({ demoChanges } = await import("../../fixtureChanges.ts"));
+  ({ dayLabel, entriesByDay, isRunBatch, nameLookup, shownBatches } = await import(
+    "../../lib/activity.ts"
+  ));
+  ({ setShowCents } = await import("../../lib/format.ts"));
+  ({ newestRunIds, runView } = await import("../../lib/syncRuns.ts"));
+  ({ BatchRow } = await import("../../screens/activity/BatchRow.tsx"));
+  ({ GroupRow } = await import("../../screens/activity/GroupRow.tsx"));
+  ({ RunRow } = await import("../../screens/activity/RunRow.tsx"));
+});
+
+afterAll(() => {
+  setShowCents(false);
+  vi.resetModules();
+});
 
 type Shown = Record<string, any>;
 

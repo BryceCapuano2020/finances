@@ -5,7 +5,7 @@ import { demoPlaidItems } from "@finances/views/connections/demo-items";
 import { presentAccounts } from "@finances/views/present-accounts";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import published from "../../../public/demo-duplicates.json";
 import type { Data } from "../../data.tsx";
 import type { PlaidItem } from "../../lib/plaid.ts";
@@ -18,6 +18,7 @@ let AccountsPanel: typeof import("../../screens/connections/AccountsPanel.tsx").
 let ReviewAccount: typeof import("../../screens/connections/ReviewAccount.tsx").ReviewAccount;
 let DuplicatesScreen: typeof import("../../screens/connections/Duplicates.tsx").Duplicates;
 let Connections: typeof import("../../screens/Connections.tsx").Connections;
+let RefreshButton: typeof import("../../components/RefreshButton.tsx").RefreshButton;
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
 let review: typeof import("../../lib/plaidReview.ts");
@@ -42,9 +43,18 @@ beforeAll(async () => {
   ({ ReviewAccount } = await import("../../screens/connections/ReviewAccount.tsx"));
   ({ Duplicates: DuplicatesScreen } = await import("../../screens/connections/Duplicates.tsx"));
   ({ Connections } = await import("../../screens/Connections.tsx"));
+  ({ RefreshButton } = await import("../../components/RefreshButton.tsx"));
   ({ DataContext } = await import("../../data.tsx"));
   ({ setShowCents } = await import("../../lib/format.ts"));
   review = await import("../../lib/plaidReview.ts");
+});
+
+afterAll(() => {
+  setShowCents(false);
+  vi.doUnmock("../../screens/connections/PlaidItems.tsx");
+  vi.doUnmock("../../hooks/usePlaidConnect.ts");
+  vi.doUnmock("../../hooks/useDuplicates.ts");
+  vi.resetModules();
 });
 
 type Shown = Record<string, any>;
@@ -52,7 +62,7 @@ let showCents = false;
 
 const nowOf = (house: Household) => `${house.today}T08:00:00Z`;
 
-const inContext = (house: Household, children: ReactNode): string => {
+const inContext = (house: Household, children: ReactNode, plaidItems: PlaidItem[] = []): string => {
   showCents = house.snapshot.preferences?.showCents === true;
   setShowCents(showCents);
   const data = {
@@ -61,6 +71,7 @@ const inContext = (house: Household, children: ReactNode): string => {
     syncs: { monarch: { ok: true, finishedAt: `${house.today}T06:00:10Z` } },
     nowMs: Date.parse(nowOf(house)),
     demo: false,
+    plaidItems,
     today: house.today,
     historyFrom: historyStart(house.today),
   } as unknown as Data;
@@ -174,6 +185,12 @@ const checkBanks = (house: Household, items: PlaidItem[]) => {
       ].filter((t) => t !== "<i></i>"),
     );
   }
+};
+
+const checkRefresh = (house: Household, items: PlaidItem[]) => {
+  const shown = view(house, "connections", { items: JSON.stringify({ items }) });
+  const button = inContext(house, <RefreshButton />, items);
+  expect(button !== "").toBe(shown.canRefresh);
 };
 
 const checkSources = (house: Household) => {
@@ -347,6 +364,8 @@ describe("connections reads the same on web and in the shared views", () => {
     const [demo] = all as [Household];
     checkBanks(demo, demoPlaidItems());
     checkSources(demo);
+    checkRefresh(demo, demoPlaidItems());
+    checkRefresh(demo, []);
     checkDuplicates(demo);
     checkReview(demo, "item1");
     checkReview(demo, "item5");
@@ -355,6 +374,7 @@ describe("connections reads the same on web and in the shared views", () => {
   it("matches 200 generated households", () => {
     for (const [seed, house] of all.slice(1).entries()) {
       checkBanks(house, itemsFor(house, seed));
+      checkRefresh(house, itemsFor(house, seed));
       if (house.snapshot.accounts.some((a) => a.source === "monarch")) checkSources(house);
       checkDuplicates(house);
       checkReview(house, seed % 2 ? "item1" : "item5");

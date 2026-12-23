@@ -42,7 +42,15 @@ shot() {
   xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
   xcrun simctl launch "$udid" dev.finances.app -demo YES "$@" >/dev/null
   sleep "$settle"
+  [[ " $* " != *" -txOpen "* && " $* " != *" -txFilters "* && " $* " != *" -reviewState "* ]] || sleep "$settle"
   xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
+  local tries=0
+  while [ $((tries += 1)) -le 20 ]; do
+    cp "$out" "$derived/before.png"
+    sleep 3
+    xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
+    [ "$(wc -c <"$out")" -lt 100000 ] || ! cmp -s "$out" "$derived/before.png" || break
+  done
   echo "$out"
 }
 
@@ -52,12 +60,16 @@ for spec in "$@"; do
   args=(-screen "$screen")
   label=""
   narrow=""
+  only=""
   for part in "${parts[@]:1}"; do
     label+="${label:+,}$part"
     if [ "$part" = size=narrow ]; then
       narrow=yes
+    elif [ "$part" = only=light ]; then
+      only=yes
     else
-      args+=("-${part%%=*}" "${part#*=}")
+      value=${part#*=}
+      args+=("-${part%%=*}" "${value//%20/ }")
     fi
   done
   if [ -n "$narrow" ]; then
@@ -68,14 +80,16 @@ for spec in "$@"; do
   if [[ $installed != *"$udid"* ]]; then
     build "$udid"
     xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
-sleep "$settle"
+    xcrun simctl status_bar "$udid" override --time 9:41
+    xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
+    sleep "$settle"
     installed+=" $udid"
   fi
   out=$repo/private/preview-ios/$screen
   mkdir -p "$out"
   stem=$out/${label:-screen}
   shot "$udid" "$stem.png" light large "${args[@]}"
+  [ -z "$only" ] || continue
   shot "$udid" "$stem-dark.png" dark large "${args[@]}"
   shot "$udid" "$stem-large.png" light extra-extra-extra-large "${args[@]}"
 done

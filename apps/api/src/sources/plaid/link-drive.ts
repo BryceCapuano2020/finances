@@ -2,7 +2,7 @@ import type { ChangeRow } from "@finances/core";
 import { changeLog } from "../../db/changes/capture.ts";
 import { byKey, capture } from "../../db/changes/index.ts";
 import { d1Ledger } from "../../db/ledger.ts";
-import { bankAccounts, bankData } from "../../db/write/bank-removal.ts";
+import { bankAccounts, bankData, bankRowIds, nameDropped } from "../../db/write/bank-removal.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
 import { heldSessionPrefix, matchingSession } from "./held.ts";
 import { undoHeld } from "./held-undo.ts";
@@ -70,26 +70,37 @@ const linkScope = async (db: D1Database, itemId: string) => {
   return { runs, known, sessions, since, made };
 };
 
-const blockedBy = async (db: D1Database, scope: Awaited<ReturnType<typeof linkScope>>) => {
+const blockedBy = async (
+  db: D1Database,
+  scope: Awaited<ReturnType<typeof linkScope>>,
+  drop: number,
+) => {
   if (await addedByHand(db, scope.made, JSON.stringify(scope.sessions)))
     return "added_by_hand" as const;
-  const edited = await editedSince(db, scope.made, scope.since, "link");
-  return edited ? { edited } : null;
+  const { blocked, dropped } = await editedSince(db, scope.made, scope.since, "link", drop);
+  return blocked ? { blocked } : { dropped };
 };
 
-export const linkBlocker = async (db: D1Database, itemId: string) =>
-  blockedBy(db, await linkScope(db, itemId));
+export const linkBlocker = async (db: D1Database, itemId: string, drop = 0) => {
+  const found = await blockedBy(db, await linkScope(db, itemId), drop);
+  if (found === "added_by_hand") return found;
+  return found.blocked ? { blocked: found.blocked } : null;
+};
 
 export const undoLink = async (
   db: D1Database,
   itemId: string,
   stamp: string,
   error: string | null = null,
+  drop = 0,
 ) => {
   const scope = await linkScope(db, itemId);
-  const blocked = await blockedBy(db, scope);
-  if (blocked) return blocked;
+  const found = await blockedBy(db, scope, drop);
+  if (found === "added_by_hand") return found;
+  if (found.blocked) return { blocked: found.blocked };
+  const { dropped } = found;
   const { runs, known, sessions, since, made } = scope;
+  const rowIds = await bankRowIds(db, made);
   const log = changeLog(db, SYNC_ACTOR, () => stamp);
   const removed = (removals: ReturnType<typeof bankData>) =>
     log.logged(
@@ -97,13 +108,14 @@ export const undoLink = async (
       removals.map((r) => r.statement),
       { connectionId: itemId },
     );
-  const outcome = await d1Ledger(db, () => stamp).undoSession(sessions, {
+  const undo = d1Ledger(db, () => stamp).undoSession(sessions, {
     allowSync: true,
     alsoWhenStale: true,
-    first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, made, since)],
+    first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, made, since, drop)],
     also: [
-      ...removed(bankData(db, made)),
+      ...removed(bankData(db, made, rowIds)),
       ...removed(bankAccounts(db, made)),
+      ...nameDropped(db, dropped),
       ...known.map((run) => runs.undone(run.id, stamp)),
       db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
     ],
@@ -139,10 +151,18 @@ export const undoLink = async (
       ],
     },
   });
+  let outcome: Awaited<typeof undo>;
+  try {
+    outcome = await undo;
+  } catch (e) {
+    const late = await editedSince(db, made, since, "link", drop);
+    if (late.blocked) return { blocked: late.blocked };
+    throw e;
+  }
   const skipped: ChangeRow[] = [];
   if (outcome.kind === "done") skipped.push(...outcome.skipped);
   if (outcome.kind === "stale") skipped.push(...outcome.rows);
-  return skipped.filter((r) => !r.entityId.includes(PLAID_PREFIX));
+  return { skipped: skipped.filter((r) => !r.entityId.includes(PLAID_PREFIX)), dropped };
 };
 
 export const withLinkLock = async <T>(
@@ -176,7 +196,7 @@ export const driveLink = (
       const undone = first
         ? await undoLink(deps.db, itemId, stamp, message)
         : await undoHeld(deps.db, itemId, session, stamp, message);
-      if (typeof undone === "object" && "edited" in undone)
-        await setError(deps.db, itemId, undone.edited);
+      if (typeof undone === "object" && "blocked" in undone)
+        await setError(deps.db, itemId, undone.blocked.message);
     });
   });

@@ -34,6 +34,7 @@ import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransa
 import { setShowCents } from "./lib/format.ts";
 import { captureHeld } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
+import { announceBankRows } from "./lib/listEdits.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import {
   forgetBackfillChoice,
@@ -58,6 +59,7 @@ export interface Loaded {
   plaidItems: PlaidItem[];
   /** True when the bank list could not be read, so an empty list does not mean no banks. */
   plaidItemsFailed?: boolean;
+  bankSyncing?: boolean | undefined;
   savedFilters: SavedFilter[];
   netWorth: NetWorthBandPoint[];
   demo: boolean;
@@ -92,6 +94,8 @@ export interface Data extends Loaded, Loading {
     stale?: (before: Snapshot) => boolean,
   ): Promise<void>;
   refresh(): Promise<void>;
+  takeIn(): Promise<void>;
+  saves: Pick<ReturnType<typeof createWriteTracker>, "settled" | "started">;
   setBackfill(on: boolean): Promise<void>;
 }
 
@@ -184,11 +188,11 @@ const loadLive = async (): Promise<Loaded> => {
     getJson<Insight[]>(reads.insights),
     getJson<SyncStatus>(reads.syncs),
     getJson<NetWorthBandPoint[]>(reads.netWorth),
-    getJson<{ items: PlaidItem[] }>(reads.banks).then(
-      (r) => ({ items: r.items, failed: false }),
+    getJson<{ items: PlaidItem[]; syncing?: boolean }>(reads.banks).then(
+      (r) => ({ items: r.items, syncing: r.syncing, failed: false }),
       (e: unknown) => {
         if (shouldReloadPage(e, false)) throw e;
-        return { items: [] as PlaidItem[], failed: true };
+        return { items: [] as PlaidItem[], syncing: undefined, failed: true };
       },
     ),
   ]);
@@ -199,6 +203,7 @@ const loadLive = async (): Promise<Loaded> => {
     netWorth,
     plaidItems: banks.items,
     plaidItemsFailed: banks.failed,
+    bankSyncing: banks.syncing,
     savedFilters: [],
     demo: false,
     today,
@@ -261,6 +266,7 @@ export const DataProvider = ({
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
   const savedFilterReads = useRef(createLatest()).current;
+  const bankRowsDue = useRef(false);
   const loads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
@@ -340,6 +346,17 @@ export const DataProvider = ({
     return () => clearInterval(id);
   }, [live, update]);
 
+  const commitRead = useCallback(
+    (fresh: Loaded) => {
+      shownBackfill.current = backfillOf(fresh.snapshot);
+      log.read(fresh);
+      commit(fresh);
+      if (bankRowsDue.current) announceBankRows();
+      bankRowsDue.current = false;
+    },
+    [log, commit],
+  );
+
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
@@ -356,9 +373,7 @@ export const DataProvider = ({
     setRefreshing(true);
     try {
       await readBetweenSaves(tracker, fetchFresh, (fresh) => {
-        shownBackfill.current = backfillOf(fresh.snapshot);
-        log.read(fresh);
-        commit(fresh);
+        commitRead(fresh);
         void syncSavedFilters();
       });
     } catch (e) {
@@ -366,7 +381,7 @@ export const DataProvider = ({
     } finally {
       setRefreshing(false);
     }
-  }, [demo, tracker, fetchFresh, log, commit, syncSavedFilters]);
+  }, [demo, tracker, fetchFresh, commitRead, syncSavedFilters]);
 
   // Changes that are not saves of the person's own, so a refused save keeps them.
   const amend = useCallback(
@@ -392,18 +407,20 @@ export const DataProvider = ({
         });
         if (tracker.busy()) tracker.oweRead();
         else if (tracker.started() !== seen) continue;
-        else if (fresh) {
-          shownBackfill.current = backfillOf(fresh.snapshot);
-          log.read(fresh);
-          commit(fresh);
-        }
+        else if (fresh) commitRead(fresh);
         return;
       }
     } catch {
     } finally {
       release();
     }
-  }, [fetchFresh, tracker, log, commit]);
+  }, [fetchFresh, tracker, commitRead]);
+
+  const takeIn = useCallback(async () => {
+    amend((d) => ({ ...d, bankSyncing: false }));
+    const { takeInRows } = await import("./lib/syncWaits.ts");
+    await takeInRows(() => readBetweenSaves(tracker, fetchFresh, commitRead), bankRowsDue);
+  }, [amend, tracker, fetchFresh, commitRead]);
 
   const edit = useCallback(
     async (
@@ -559,6 +576,8 @@ export const DataProvider = ({
         edit,
         editSnapshot,
         refresh,
+        takeIn,
+        saves: tracker,
         setBackfill,
       }}
     >

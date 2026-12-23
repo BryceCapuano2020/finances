@@ -49,7 +49,7 @@ export const PlaidItems = ({
         void edit(
           (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.itemId !== itemId) }),
           () => deleteJson(`/api/plaid/items/${itemId}`),
-        ).catch((e) => toast.show(errorMessage(e)));
+        ).catch((e) => toast.refuse(errorMessage(e)));
     },
   });
 
@@ -75,7 +75,7 @@ export const PlaidItems = ({
       );
       toast.show("Kept by statement");
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     }
   };
 

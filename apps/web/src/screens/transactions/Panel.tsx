@@ -46,6 +46,9 @@ import { SplitSection } from "./SplitSection.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
 import { useRowTitle } from "./TxTitle.tsx";
+import { useDraft } from "./useDraft.ts";
+
+export const PENDING_GONE = "This pending charge has posted or been removed.";
 
 export const Panel = ({
   tx,
@@ -64,6 +67,7 @@ export const Panel = ({
   onEditLines,
   onToggleReviewed,
   onDeleting,
+  onGone,
   onClose,
 }: {
   tx: Transaction;
@@ -82,6 +86,7 @@ export const Panel = ({
   onEditLines: (change: LinesEdit) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
   onDeleting?: () => void;
+  onGone?: () => void;
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
@@ -89,9 +94,9 @@ export const Panel = ({
   const deleteRow = useDeleteTransaction();
   const { allAccounts, snapshot, today } = useData();
   const merchant = editableMerchant(tx);
-  const [notes, setNotes] = useState(tx.notes);
-  const [name, setName] = useState(merchant);
-  const [date, setDate] = useState(tx.date);
+  const [notes, setNotes] = useDraft(tx.notes, tx.id);
+  const [name, setName] = useDraft(merchant, tx.id);
+  const [date, setDate] = useDraft(tx.date, tx.id);
   const [renamedFrom, setRenamedFrom] = useState("");
   const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -106,9 +111,6 @@ export const Panel = ({
   if (shownId !== tx.id) {
     setShownId(tx.id);
     sent.current = {};
-    setNotes(tx.notes);
-    setName(merchant);
-    setDate(tx.date);
     setRenamedFrom("");
     setAmountText(centsToInput(Math.abs(tx.amountCents)));
     setAmountError(null);
@@ -140,13 +142,16 @@ export const Panel = ({
       open.current = false;
     };
   }, []);
+  const goneText = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.status !== 404) return null;
+    onGone?.();
+    return tx.pending ? `Not saved. ${PENDING_GONE}` : "This transaction no longer exists.";
+  };
   const fail = (e: unknown) => {
-    const message =
-      e instanceof ApiError && e.status === 404
-        ? "This transaction no longer exists."
-        : "Could not save. Try again.";
+    const gone = goneText(e);
+    const message = gone ?? "Could not save. Try again.";
     if (open.current) setError(message);
-    else toast.show(message);
+    if (gone || !open.current) toast.refuse(message);
   };
 
   const draftPatch = (): TxPatch => {
@@ -182,8 +187,10 @@ export const Panel = ({
   flush.current = () => {
     const patch = draftPatch();
     if (Object.keys(patch).length)
-      send(patch).catch(() =>
-        toast.show("Could not save the changes. Reopen the transaction and retry."),
+      send(patch).catch((e) =>
+        toast.refuse(
+          goneText(e) ?? "Could not save the changes. Reopen the transaction and retry.",
+        ),
       );
   };
   useEffect(() => () => flush.current(), []);

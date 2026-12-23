@@ -2,12 +2,21 @@ import { historyStart } from "@finances/core";
 import { views } from "@finances/views";
 import { iconFor } from "@finances/views/category-icon";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { type Data, DataContext } from "../../data.tsx";
-import { Categories } from "../../screens/Categories.tsx";
-import { CategoryForm } from "../../screens/categories/CategoryForm.tsx";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Data } from "../../data.tsx";
 import { type Household, households } from "./households.ts";
 import { attributes, element, tokens } from "./html.ts";
+
+let DataContext: typeof import("../../data.tsx").DataContext;
+let Categories: typeof import("../../screens/Categories.tsx").Categories;
+let CategoryForm: typeof import("../../screens/categories/CategoryForm.tsx").CategoryForm;
+
+beforeAll(async () => {
+  vi.resetModules();
+  ({ DataContext } = await import("../../data.tsx"));
+  ({ Categories } = await import("../../screens/Categories.tsx"));
+  ({ CategoryForm } = await import("../../screens/categories/CategoryForm.tsx"));
+});
 
 type Shown = Record<string, any>;
 
@@ -84,6 +93,10 @@ const check = (house: Household) => {
     expect(webForm.includes('data-focus="rollover"')).toBe(editor.draft.kind === "expense");
   }
 };
+
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe("the shared categories views show what web shows", () => {
   const all = households();

@@ -20,3 +20,16 @@ export const useListEdits = (onEdits: (edits: ListEdit[]) => void): void => {
     return () => window.removeEventListener(EVENT, handle);
   }, [onEdits]);
 };
+
+const BANK_ROWS = "bank-rows-read";
+
+export const announceBankRows = (): void => {
+  window.dispatchEvent(new Event(BANK_ROWS));
+};
+
+export const useBankRows = (onRows: () => void): void => {
+  useEffect(() => {
+    window.addEventListener(BANK_ROWS, onRows);
+    return () => window.removeEventListener(BANK_ROWS, onRows);
+  }, [onRows]);
+};

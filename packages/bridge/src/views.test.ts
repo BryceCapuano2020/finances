@@ -30,8 +30,8 @@ describe("names", () => {
       }),
     );
     expect(view("transaction", { id: "t1" }).source[0].value).toBe("Joint");
-    const names = view("wealth").groups.flatMap((g: { accounts: { name: string }[] }) =>
-      g.accounts.map((a) => a.name),
+    const names = view("wealth").groups.flatMap((g: { rows: { name: string }[] }) =>
+      g.rows.map((a) => a.name),
     );
     expect(names).toEqual(["Joint", "Cash Card 0000"]);
   });
@@ -46,15 +46,15 @@ describe("cents", () => {
   const amounts = () => [
     list()[0]?.amount.text,
     view("transaction", { id: "t2" }).amount.text,
-    view("wealth").netWorth,
+    view("wealth").netWorth.value,
     view("account", { id: "a1" }).account.balance,
-    view("budget", { period: JANUARY }).sections[0].rows[0].planned,
+    view("budget", { month: "2030-01" }).flexible.rows[0].cell.text,
   ];
 
   test("follows the preference in the snapshot", () => {
-    open(household());
+    open(household({ preferences: { planCompare: "plan" } as never }));
     expect(amounts()).toEqual(["$12", "$12", "$2,500", "$2,500", "$300"]);
-    open(household({ preferences: { showCents: true } as never }));
+    open(household({ preferences: { showCents: true, planCompare: "plan" } as never }));
     expect(amounts()).toEqual(["$12.34", "$12.34", "$2,500.00", "$2,500.00", "$300.00"]);
     expect(view("overview", { period: JANUARY }).headline.value).toBe("$24.68");
   });
@@ -111,12 +111,12 @@ describe("lists", () => {
         ],
       }),
     );
-    for (const name of ["wealth", "accounts"])
-      expect(
-        view(name).groups.flatMap((g: { accounts: { id: string }[] }) =>
-          g.accounts.map((a) => a.id),
-        ),
-      ).toEqual(["a1"]);
+    const ids = (name: string) =>
+      view(name).groups.flatMap((g: { rows?: { id: string }[]; accounts?: { id: string }[] }) =>
+        (g.rows ?? g.accounts ?? []).map((a) => a.id),
+      );
+    expect(ids("wealth")).toEqual(["a1"]);
+    expect(ids("accounts")).toEqual(["a1"]);
   });
 
   test("shows what a debt owes with no minus and keeps it on an overdrawn account", () => {
@@ -198,7 +198,9 @@ describe("the demo household", () => {
     ["overview", { period: { kind: "month", start: "2026-12-01", end: "2026-12-31" } }],
     ["transactions", { period: { kind: "year", start: "2026-01-01", end: "2026-12-31" } }],
     ["review", {}],
-    ["budget", { period: { kind: "month", start: "2026-12-01", end: "2026-12-31" } }],
+    ["budget", { month: "2026-12" }],
+    ["schedule", {}],
+    ["scheduleDraft", {}],
     ["wealth", {}],
     ["accounts", {}],
     ["categories", {}],

@@ -113,7 +113,7 @@ export const useRuleActions = () => {
     try {
       applied = await applyToExisting(rules, rule);
     } catch {
-      toast.show("Rule saved. Past transactions not updated", {
+      toast.refuse("Rule saved. Past transactions not updated", {
         label: "Retry",
         run: () => run(() => saved(rules, rule, undoRule)),
         focus: handle(rule.id),

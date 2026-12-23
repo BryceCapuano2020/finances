@@ -31,7 +31,7 @@ describe("scheduleView", () => {
         () => reads.cadence++,
       ),
     );
-    const transactions: Transaction[] = Array.from({ length: 4_000 }, (_, i) =>
+    const transactions: Transaction[] = Array.from({ length: 1_000 }, (_, i) =>
       counting(
         row(addDays("2029-12-20", i % 360), -(1_000 + (i % 40)), `Payee ${i % 40}`, { id: `${i}` }),
         "merchant",

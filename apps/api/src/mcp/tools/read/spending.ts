@@ -10,6 +10,7 @@ import {
   otherByDay,
   pageLimit,
   paginate,
+  periodLimits,
   readCursor,
   type Snapshot,
   arg as s,
@@ -19,7 +20,7 @@ import {
   yearView,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
-import { loadHistory, loadSnapshot } from "./load.ts";
+import { historyFrom, loadHistory, loadSnapshot } from "./load.ts";
 import { COMPARE_TO, PACE_KINDS, pace, paceOf } from "./pace.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
@@ -96,8 +97,17 @@ const yearSection = s.obj({
   changes: s.arr(s.obj({ name: s.str(), spent_cents: s.cents(), change_cents: s.cents() })),
 });
 
-const yearSectionOf = (ctx: ToolContext, snapshot: Snapshot, year: number, month?: string) => {
-  const view = yearView(snapshot, year, ctx.today, undefined, month, EXACT);
+const yearSectionOf = (
+  ctx: ToolContext,
+  app: Snapshot,
+  history: Snapshot,
+  year: number,
+  month?: string,
+) => {
+  const last = month ? monthEnd(month) : `${year}-12-31`;
+  const onApp = last >= periodLimits(app, ctx.today).first;
+  const since = onApp ? historyFrom(ctx) : undefined;
+  const view = yearView(onApp ? app : history, year, ctx.today, since, month, EXACT);
   return {
     total_cents: view.totalCents,
     avg_month_cents: view.avgCents,
@@ -159,7 +169,9 @@ export const getSpending = readTool({
         to: "2030-12-31",
       });
     const snapshot = await loadHistory(ctx);
-    const recent = merchant === undefined && !input.pace ? snapshot : await loadSnapshot(ctx);
+    const recent = [merchant, input.pace, year].every((v) => v === undefined)
+      ? snapshot
+      : await loadSnapshot(ctx);
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -194,7 +206,9 @@ export const getSpending = readTool({
         }
       : null;
     return {
-      ...(year === undefined ? {} : { year_view: yearSectionOf(ctx, snapshot, year, input.month) }),
+      ...(year === undefined
+        ? {}
+        : { year_view: yearSectionOf(ctx, recent, snapshot, year, input.month) }),
       ...(chart ? { pace: chart } : {}),
       currency: CURRENCY,
       from,

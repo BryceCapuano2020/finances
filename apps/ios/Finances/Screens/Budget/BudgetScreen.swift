@@ -2,46 +2,191 @@ import FinancesKit
 import SwiftUI
 
 struct BudgetScreen: View {
+    @Environment(AppStore.self) private var store
     @Environment(PeriodState.self) private var periods
+    @Environment(Navigator.self) private var navigator
     @State private var view: BudgetView?
+    @State private var keep: [String] = []
+    @State private var opened: Set<String> = []
+    @State private var editing: BudgetCell?
+    @State private var suggesting = false
+    @State private var showsUnused = false
+    @State private var launch = BudgetLaunch(defaults: .standard)
 
-    private var month: PeriodParams? {
-        periods.period.flatMap { $0.kind == .month ? PeriodParams($0) : nil }
+    private var params: BudgetParams? {
+        periods.period.flatMap { period in
+            guard period.kind == .month else { return nil }
+            let month = String(period.start.prefix(7))
+            return BudgetParams(month: month, keep: keep, opened: opened.contains(month))
+        }
     }
 
     var body: some View {
-        ScreenList {
-            Section { PeriodBar(kinds: [.month]) }
-            if view?.sections.isEmpty == true { EmptyLine(text: "No categories") }
-            ForEach(view?.sections ?? [], id: \.key) { section in
-                Section(section.label) {
-                    ForEach(section.rows) { row($0) }
+        ScrollViewReader { scroll in
+            ScreenList {
+                PeriodBar(kinds: [.month])
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                if let view {
+                    summary(view)
+                    groups(view)
+                } else if store.hasData || store.sync == .syncing {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    EmptyLine(text: "No data yet")
+                }
+            }
+            .listSectionSpacing(.compact)
+            .task(id: view == nil) { await runLaunch(scroll) }
+        }
+        .contentMargins(.top, 8, for: .scrollContent)
+        .navigationTitle("Budget")
+        .navigationBarTitleDisplayMode(.inline)
+        .loading($view, from: "budget", with: params)
+        .onChange(of: periods.period) { keep = [] }
+        .onChange(of: view?.fresh) {
+            if view?.fresh == true, let month = view?.month { opened.insert(month) }
+        }
+        .task(id: periods.period) {
+            if let period = periods.period, period.kind != .month { try? await periods.choose(.month) }
+        }
+        .sheet(item: $editing) { cell in
+            AmountSheet(title: cell.name, start: cell.input) { text in
+                guard let params else { return }
+                if cell.key.hasPrefix("fund:") {
+                    try await store.setFund(String(cell.key.dropFirst(5)), target: text) { _ in editing = nil }
+                } else {
+                    try await store.setPlan(cell.key, to: text, in: params) { _ in
+                        keepRow(cell.key)
+                        editing = nil
+                    }
                 }
             }
         }
-        .navigationTitle("Budget")
-        .loading($view, from: "budget", with: month)
-        .task(id: periods.period) {
-            if let period = periods.period, period.kind != .month { try? await periods.choose(.month) }
+        .sheet(isPresented: $suggesting) {
+            if let month = view?.month { SuggestSheet(month: month) }
         }
     }
 
     @ViewBuilder
-    private func row(_ row: BudgetView.Section.Line) -> some View {
-        let content = HStack(spacing: 12) {
-            CategoryIcon(category: row.category)
-            Text(row.name)
-            Spacer()
-            if let planned = row.planned {
-                Text(planned)
+    private func summary(_ view: BudgetView) -> some View {
+        Section {
+            FigureStrip {
+                ForEach(view.tiles, id: \.label) { tile in
+                    Figure(label: tile.label) {
+                        HStack(spacing: 6) {
+                            Text(tile.value).foregroundStyle(tile.over ? .red : .primary)
+                            if let chip = tile.chip { MarkChip(mark: chip) }
+                        }
+                        .fixedSize()
+                    }
+                }
+            }
+            if let third = view.third {
+                LabeledContent(third.label, value: third.value)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            }
+            Picker("Compare against", selection: compare(view)) {
+                ForEach(view.views, id: \.value) { Text($0.label).tag($0.value) }
+            }
+            .pickerStyle(.segmented)
+        }
+        if let suggest = view.suggest {
+            Section {
+                Button("Suggest a budget", systemImage: "wand.and.stars") { suggesting = true }
+                    .disabled(!suggest.enabled)
             }
         }
-        if row.category == nil {
-            content
-        } else {
-            NavigationLink(value: Destination.category(row.id)) { content }
+    }
+
+    private func compare(_ view: BudgetView) -> Binding<String> {
+        Binding(
+            get: { view.views.first(where: \.selected)?.value ?? "" },
+            set: { value in Task { try? await store.compareBudget(value) } })
+    }
+
+    @ViewBuilder
+    private func groups(_ view: BudgetView) -> some View {
+        if let group = view.flexible { section(group, view) }
+        if let bills = view.bills {
+            BillsSection(bills: bills, edit: { editing = $0 }, open: open, turnOff: turnOff)
+                .id("bills")
+        }
+        Section {
+            NavigationLink("Bills and paychecks", value: Destination.schedule)
+        }
+        if let group = view.nonMonthly { section(group, view) }
+        if let group = view.unplanned { section(group, view) }
+        if let group = view.unused {
+            Section {
+                DisclosureGroup(group.title, isExpanded: $showsUnused) {
+                    ForEach(group.rows) { row($0, view) }
+                }
+            }
+            .id("unused")
+        }
+        if !view.turnedOff.isEmpty {
+            Section {
+                ForEach(view.turnedOff) { category in
+                    HStack {
+                        Text(category.name).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Turn on") { turnOff(category.id) }
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                    }
+                }
+            } header: {
+                SectionTitle("Turned off")
+            }
+        }
+        FundsSection(funds: view.funds, edit: { editing = $0 }, open: open).id("funds")
+    }
+
+    private func section(_ group: BudgetView.Group, _ view: BudgetView) -> some View {
+        Section {
+            ForEach(group.rows) { row($0, view) }
+        } header: {
+            SectionTitle(title: group.title) {
+                if let aside = group.aside {
+                    Text(aside).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+        }
+        .id(group.key)
+    }
+
+    private func row(_ row: BudgetView.Row, _ view: BudgetView) -> some View {
+        BudgetLineRow(
+            row: row,
+            edit: { editing = $0 },
+            open: { open(.category(row.id)) },
+            turnOff: row.canTurnOff ? { turnOff(row.id) } : nil)
+    }
+
+    private func open(_ destination: Destination) {
+        navigator.paths[navigator.tab, default: []].append(destination)
+    }
+
+    private func turnOff(_ id: String) {
+        Task { try? await store.toggleBudgetLine(id) }
+    }
+
+    private func keepRow(_ key: String) {
+        guard key.hasPrefix("row:") else { return }
+        let id = String(key.dropFirst(4))
+        if !keep.contains(id) { keep.append(id) }
+    }
+
+    private func runLaunch(_ scroll: ScrollViewProxy) async {
+        guard let view, let options = launch else { return }
+        launch = nil
+        await options.run(view, store: store, scroll: scroll, params: params) { action in
+            switch action {
+            case .edit(let cell): editing = cell
+            case .open(let destination): open(destination)
+            case .suggest: suggesting = true
+            }
         }
     }
 }

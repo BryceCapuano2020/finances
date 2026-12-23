@@ -1,5 +1,4 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { call } from "./call.ts";
 import { inputs, PINNED_NOW, viewInputs } from "./golden-cases.ts";
@@ -34,7 +33,8 @@ describe("goldens", () => {
   });
 
   test.each(Object.entries(viewInputs()))("view %s round-trips without error", (name, params) => {
-    session.open(JSON.stringify(demoSnapshot()), DEMO_TODAY);
+    const demo = JSON.parse(call("demo", "{}"));
+    session.open(demo.text, demo.today);
     const output = JSON.parse(session.view(name, JSON.stringify(params)));
     expect(output).not.toHaveProperty("error");
     if (update) save(`view/${name}`, { params, output });

@@ -37,6 +37,7 @@ private struct AnyParams: Encodable, Sendable {
         case flag(Bool)
         case period(Period)
         case query(TransactionsQuery)
+        case draft(CategoryDraft)
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
@@ -44,6 +45,8 @@ private struct AnyParams: Encodable, Sendable {
                 self = .text(text)
             } else if let flag = try? container.decode(Bool.self) {
                 self = .flag(flag)
+            } else if let draft = try? container.decode(CategoryDraft.self) {
+                self = .draft(draft)
             } else if let number = try? container.decode(Int.self) {
                 self = .number(number)
             } else if let period = try? container.decode(Period.self) {
@@ -61,6 +64,7 @@ private struct AnyParams: Encodable, Sendable {
             case .flag(let flag): try container.encode(flag)
             case .period(let period): try container.encode(period)
             case .query(let query): try container.encode(query)
+            case .draft(let draft): try container.encode(draft)
             }
         }
     }
@@ -74,10 +78,13 @@ struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
         "agentCap": AgentCapView.self, "agents": AgentsView.self, "display": DisplayView.self,
         "syncStatus": SyncStatusView.self,
-        "account": AccountPageView.self, "accounts": AccountsView.self,
-        "activity": ActivityView.self, "activityResult": ActivityResultView.self, "budget": BudgetView.self,
+        "activity": ActivityView.self, "activityResult": ActivityResultView.self,
         "categories": CategoryListView.self, "categoryEditor": CategoryEditorView.self,
-        "category": CategoryView.self, "firstRow": FirstRowView.self,
+        "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
+        "bill": BillPageView.self, "budgetSuggest": BudgetSuggestView.self, "schedule": ScheduleView.self,
+        "scheduleDraft": ScheduleForm.self,
+        "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,
+        "merchantPage": MerchantPageView.self, "objectHistory": ObjectHistoryView.self, "firstRow": FirstRowView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,

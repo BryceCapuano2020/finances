@@ -32,7 +32,7 @@ public final class AppStore {
     let snapshots: SnapshotLoading
     let writer: ApiWriter
     private var loads = 0
-    private var session = 0
+    private(set) var session = 0
     private var latest: Int?
     private var held: PendingEdit?
     private var writing = 0
@@ -40,6 +40,7 @@ public final class AppStore {
     private var failure = Sync.idle
     private(set) var writes: Task<Void, Never>?
     private var loadingOlder = false
+    private var readAt: ContinuousClock.Instant?
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
         self.logic = logic
@@ -75,6 +76,12 @@ public final class AppStore {
             result = Self.sync(for: error)
         }
         if current == loads { sync = result == .idle && failures != seen ? failure : result }
+    }
+
+    public func returned(at now: ContinuousClock.Instant = .now) async {
+        let fresh = readAt.map { now - $0 < .seconds(300) } ?? false
+        guard !demo, sync != .syncing, sync != .idle || !fresh else { return }
+        await load(demo: false)
     }
 
     public func review(_ id: String, _ reviewed: Bool) async throws {
@@ -201,6 +208,10 @@ public final class AppStore {
 
     public func dismissInsight(_ key: String) async throws {
         try await edit("dismissInsight", KeyInput(key: key), holds: true)
+    }
+
+    public func apply(_ name: String, _ input: some Encodable & Sendable, applied: Applied? = nil) async throws {
+        try await edit(name, input, applied: applied)
     }
 
     public func dismissUndo() {
@@ -372,7 +383,23 @@ public final class AppStore {
         } else {
             await snapshots.save(fresh)
         }
+        try await rereadOlder(current)
+        readAt = .now
         return .idle
+    }
+
+    private func rereadOlder(_ current: Int) async throws {
+        guard !loadingOlder else { return }
+        loadingOlder = true
+        defer { loadingOlder = false }
+        var step = try await logic.rereadStart()
+        guard step.request != nil else { return }
+        while let request = step.request {
+            let data = try await writer.send(ApiRequest(method: request.method, path: request.path, body: nil))
+            guard current == loads else { return }
+            step = try await logic.rereadAdd(String(decoding: data, as: UTF8.self))
+        }
+        revision += 1
     }
 
     static func sync(for error: Error) -> Sync {

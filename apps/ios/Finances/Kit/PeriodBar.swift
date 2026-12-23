@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PeriodBar: View {
     @Environment(PeriodState.self) private var periods
+    @Environment(AppStore.self) private var store
     var label: String?
     var kinds = PeriodKind.allCases
 
@@ -39,7 +40,7 @@ struct PeriodBar: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-        } else {
+        } else if store.hasData, store.sync != .syncing {
             ErrorLine(text: "Period unavailable")
         }
     }

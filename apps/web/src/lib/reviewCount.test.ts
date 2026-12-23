@@ -1,8 +1,13 @@
 import { reviewQueue } from "@finances/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { demoSnapshot } from "../fixtures.ts";
 import { brandSnapshot } from "./merchant.ts";
-import { needsReviewCount, reviewQueueOf } from "./reviewCount.ts";
+import { needsReviewCount, reviewIdsOf, reviewQueueOf } from "./reviewCount.ts";
+
+vi.mock("@finances/core", async (original) => {
+  const real = await original<typeof import("@finances/core")>();
+  return { ...real, reviewQueue: vi.fn(real.reviewQueue) };
+});
 
 describe("needsReviewCount", () => {
   it("counts the Review queue and skips pending rows", () => {
@@ -32,5 +37,15 @@ describe("reviewQueueOf", () => {
     const snapshot = brandSnapshot(demoSnapshot());
     const changed = { ...snapshot, transactions: snapshot.transactions.slice(1) };
     expect(reviewQueueOf(changed)).not.toBe(reviewQueueOf(snapshot));
+  });
+});
+
+describe("the dot and the count", () => {
+  it("read the ids without building the queue", () => {
+    const snapshot = brandSnapshot(demoSnapshot());
+    vi.mocked(reviewQueue).mockClear();
+    expect(needsReviewCount(snapshot)).toBe(reviewIdsOf(snapshot).size);
+    expect(reviewIdsOf(snapshot).size).toBeGreaterThan(0);
+    expect(reviewQueue).not.toHaveBeenCalled();
   });
 });

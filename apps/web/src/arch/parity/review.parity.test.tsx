@@ -2,7 +2,7 @@ import { historyStart, type Snapshot } from "@finances/core";
 import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
 import { demoInsights } from "../../fixtures.ts";
 import { type Household, households } from "./households.ts";
@@ -169,6 +169,8 @@ const settled = (house: Household): Household => ({
     })),
   },
 });
+
+afterAll(() => setShowCents(false));
 
 describe("review reads the same on web and in the shared view", () => {
   const all = households();

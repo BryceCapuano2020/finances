@@ -83,7 +83,7 @@ export const EntryPanel = ({
       onSaved();
     } catch (e) {
       if (open.current) setError(errorMessage(e));
-      else toast.show(errorMessage(e));
+      else toast.refuse(errorMessage(e));
     }
   };
 

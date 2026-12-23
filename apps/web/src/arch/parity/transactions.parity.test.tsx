@@ -2,7 +2,7 @@ import { historyStart, neverPostedIds, paybackNet, type TransactionQuery } from 
 import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
 import { type Household, households } from "./households.ts";
 import { attributes, element, tokens } from "./html.ts";
@@ -177,6 +177,8 @@ const check = (house: Household) => {
   checkList(house, { reviewed: false, direction: "out" }, "category");
   checkList(house, {}, undefined, house.month);
 };
+
+afterAll(() => setShowCents(false));
 
 describe("transactions read the same on web and in the shared view", () => {
   const all = households();

@@ -5,11 +5,12 @@ import type { PlaidItems } from "./items.ts";
 import { linkBlocker, linkLock, undoLink, withLinkLock } from "./link-drive.ts";
 import { isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
+import type { Blocked } from "./undo-blockers.ts";
 
 const LINK_PREFIX = "link:";
 
 export type UndoResult =
-  | { kind: "done"; skipped: ChangeRow[]; batchId: string | null }
+  | { kind: "done"; skipped: ChangeRow[]; batchId: string | null; dropped?: number }
   | { kind: "nothing_restored"; skipped: ChangeRow[] }
   | {
       kind:
@@ -21,14 +22,14 @@ export type UndoResult =
         | "linking"
         | "added_by_hand";
     }
-  | { kind: "edited"; message: string };
+  | ({ kind: "edited" } & Blocked);
 
 const refusal = (
-  found: "unknown" | "added_by_hand" | "linking" | { edited: string },
+  found: "unknown" | "added_by_hand" | "linking" | { blocked: Blocked },
 ): Exclude<UndoResult, { kind: "done" | "nothing_restored" }> => {
   if (found === "unknown") return { kind: "unknown_run" };
   if (typeof found === "string") return { kind: found };
-  return { kind: "edited", message: found.edited };
+  return { kind: "edited", ...found.blocked };
 };
 
 const sessionUndone = async (db: D1Database, session: string, itemId: string) =>
@@ -47,16 +48,24 @@ export const linkUndoRefusal = async (
   db: D1Database,
   id: string,
   now: Date,
+  drop = 0,
 ): Promise<Exclude<UndoResult, { kind: "done" | "nothing_restored" }> | null> => {
   const [, itemId = "", held] = id.split(":");
   if (await isLocked(db, now)) return { kind: "sync_running" };
   if (await isLocked(db, now, linkLock(itemId))) return { kind: "linking" };
   if (await sessionUndone(db, id, itemId)) return { kind: "undone" };
-  const found = held ? await heldBlocker(db, itemId, id) : await linkBlocker(db, itemId);
+  const found = held
+    ? await heldBlocker(db, itemId, id, drop)
+    : await linkBlocker(db, itemId, drop);
   return found ? refusal(found) : null;
 };
 
-const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<UndoResult> => {
+const undoLinkSession = async (
+  db: D1Database,
+  id: string,
+  now: Date,
+  drop: number,
+): Promise<UndoResult> => {
   const [, itemId = "", held] = id.split(":");
   const found = await db
     .prepare("SELECT 1 FROM plaid_items WHERE item_id = ?")
@@ -65,11 +74,14 @@ const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<U
   if (!found) return { kind: "unknown_item" } as const;
   if (!(await tryLock(db, now))) return { kind: "sync_running" } as const;
   try {
-    const skipped = await withLinkLock(db, itemId, now, async () =>
-      held ? undoHeld(db, itemId, id, now.toISOString()) : undoLink(db, itemId, now.toISOString()),
+    const stamp = now.toISOString();
+    const undone = await withLinkLock(db, itemId, now, async () =>
+      held ? undoHeld(db, itemId, id, stamp, null, drop) : undoLink(db, itemId, stamp, null, drop),
     );
-    if (!skipped) return { kind: "linking" };
-    return Array.isArray(skipped) ? { kind: "done", skipped, batchId: null } : refusal(skipped);
+    if (!undone) return { kind: "linking" };
+    if (typeof undone === "string") return refusal(undone);
+    if (undone.blocked) return refusal({ blocked: undone.blocked });
+    return { kind: "done", ...undone, batchId: null };
   } finally {
     await unlock(db);
   }
@@ -81,8 +93,9 @@ export const undoRun = async (
   ledger: OverridableLedger,
   id: string,
   now: Date,
+  drop = 0,
 ): Promise<UndoResult> => {
-  if (id.startsWith(LINK_PREFIX)) return undoLinkSession(db, id, now);
+  if (id.startsWith(LINK_PREFIX)) return undoLinkSession(db, id, now, drop);
   const runs = syncRuns(db);
   const run = await runs.get(id);
   if (!run) return { kind: "unknown_run" };

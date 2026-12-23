@@ -1,5 +1,4 @@
-import { type Category, editNeedsReread, editWithEvidence, fitCategory } from "@finances/core";
-import { mergeCategoryInto } from "@finances/views/categories/merge";
+import { type Category, editNeedsReread, fitCategory } from "@finances/core";
 import { blankCategory, duplicateOf, settleDraft } from "@finances/views/categories/model";
 import { type Change, request, serverId } from "./change.ts";
 import type { Makers } from "./edits.ts";
@@ -85,18 +84,6 @@ export const categoryMakers: Makers = {
       ...set(hidden),
       label: `${name} ${hidden ? "hidden" : "shown"}`,
       undo: () => set(!hidden),
-    };
-  },
-  mergeCategory: ({ world }, input) => {
-    const from = found(world, text(input, "id"));
-    const into = found(world, text(input, "intoId"));
-    if (from.id === into.id) throw new Error("A category cannot merge into itself");
-    if (from.kind !== into.kind) throw new Error("Categories must be the same type");
-    return {
-      label: `Merged ${from.name} into ${into.name}`,
-      apply: (s) => editWithEvidence(s, (all) => mergeCategoryInto(all, from.id, into.id)),
-      requests: [request("POST", `api/categories/${from.id}/merge`, { intoId: into.id })],
-      reread: editNeedsReread(world.snapshot),
     };
   },
 };

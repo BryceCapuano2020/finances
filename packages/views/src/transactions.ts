@@ -94,7 +94,7 @@ export const listRows = (
   };
 };
 
-const total = ({ money }: Prepared, cents: number): Text | null =>
+export const total = ({ money }: Prepared, cents: number): Text | null =>
   cents === 0 ? null : { text: money.formatNet(cents), tone: inTone(cents < 0) };
 
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";

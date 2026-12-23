@@ -31,20 +31,26 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
       "/runs/:id/undo",
       handle(deps, async (c, { vault }) => {
         const now = clock(deps);
+        const body = plainObject(await c.req.json().catch(() => null));
         const result = await undoRun(
           c.env.DB,
           plaidItems(c.env.DB, vault),
           d1Ledger(c.env.DB, () => now.toISOString()),
           c.req.param("id") ?? "",
           now,
+          typeof body?.dropEdits === "number" ? body.dropEdits : 0,
         );
-        if (result.kind === "done") return c.json({ ok: true, skipped: result.skipped });
+        if (result.kind === "done") {
+          const { skipped, dropped } = result;
+          return c.json({ ok: true, skipped, ...(dropped && { dropped }) });
+        }
         if (result.kind === "nothing_restored")
           return c.json(
             { error: "Nothing was restored: every row was edited since", skipped: result.skipped },
             409,
           );
-        if (result.kind === "edited") return c.json({ error: result.message }, 409);
+        if (result.kind === "edited")
+          return c.json({ error: result.message, edits: result.edits }, 409);
         const [error, status] = REFUSALS[result.kind];
         return c.json({ error }, status);
       }),

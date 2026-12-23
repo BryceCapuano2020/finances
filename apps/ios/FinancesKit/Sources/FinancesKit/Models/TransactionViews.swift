@@ -25,6 +25,7 @@ public struct TransactionRowData: Codable, Sendable, Equatable, Identifiable {
     public var category: Amount
     public var amount: Amount
     public var net: LabeledValue?
+    public var opens: String?
 }
 
 public struct NamedId: Codable, Sendable, Equatable, Identifiable {

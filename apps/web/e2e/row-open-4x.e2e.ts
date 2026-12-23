@@ -44,6 +44,9 @@ test("the first open after a load stays under 150 ms at 4x CPU", { tag: "@timing
     const page = await browser.newPage();
     await openDemo(page, "/spending/transactions");
     await page.locator(".tx-block").first().waitFor();
+    // Idle alone comes while the other screens' code is still downloading, and then that code runs
+    // in the middle of the measured open. Wait for all of it, then for idle.
+    await page.locator("html[data-prefetched]").waitFor();
     await page.evaluate(() => new Promise<void>((d) => requestIdleCallback(() => d())));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });

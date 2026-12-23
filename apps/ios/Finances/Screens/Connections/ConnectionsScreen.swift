@@ -10,6 +10,8 @@ struct ConnectionsScreen: View {
     @State private var expanded: Set<String> = []
     @State private var reviewing: ReviewTarget?
     @State private var showsDuplicates = false
+    @State private var syncing = false
+    @State private var refusal: String?
     @State private var launch = UserDefaults.standard.string(forKey: "connState")
 
     private struct ServerReads: Hashable {
@@ -23,6 +25,9 @@ struct ConnectionsScreen: View {
     var body: some View {
         ScreenList {
             if let view {
+                if let refusal {
+                    Section { ErrorLine(text: refusal) }
+                }
                 if let duplicates = view.duplicates {
                     DuplicatesEntry(entry: duplicates) { showsDuplicates = true }
                 }
@@ -42,6 +47,16 @@ struct ConnectionsScreen: View {
         .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if view?.canRefresh == true {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if syncing {
+                        ProgressView()
+                    } else {
+                        Button("Refresh", systemImage: "arrow.clockwise") { syncBanks() }
+                            .disabled(store.demo)
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Add", systemImage: "plus") {
                     Button("Add bank", systemImage: "building.columns") { openWeb() }
@@ -131,6 +146,15 @@ struct ConnectionsScreen: View {
             case .keepByStatement: try? await store.keepByStatement(account.id)
             case .close: try? await store.closeAccount(account.id)
             }
+        }
+    }
+
+    private func syncBanks() {
+        syncing = true
+        Task {
+            refusal = await store.syncBanks()
+            await read()
+            syncing = false
         }
     }
 

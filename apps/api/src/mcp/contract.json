@@ -13535,6 +13535,11 @@
             "maxLength": 220,
             "description": "run_id from sync_now or list_connections"
           },
+          "drop_edits": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The count from the refusal, after the person said yes"
+          },
           "dry_run": {
             "type": "boolean",
             "description": "Preview only, writes nothing"

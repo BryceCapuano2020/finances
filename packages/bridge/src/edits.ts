@@ -1,6 +1,8 @@
 import type { TransactionQuery } from "@finances/core";
+import { accountMakers } from "./account-edits.ts";
 import { activityMakers } from "./activity-edits.ts";
 import { addBillChange, recurringChange } from "./bills.ts";
+import { budgetMakers } from "./budget-edits.ts";
 import { categoryMakers } from "./category-edits.ts";
 import type { Change } from "./change.ts";
 import { connectionMakers } from "./connection-edits.ts";
@@ -9,17 +11,19 @@ import { displayMakers } from "./display-edits.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { linkChange } from "./link.ts";
 import { deleteFilterChange, dismissInsightChange, saveFilterChange } from "./lists.ts";
+import { objectMakers } from "./object-edits.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { ruleMakers } from "./rule-edits.ts";
 import { sampleChange } from "./sample.ts";
+import { scheduleMakers } from "./schedule-edits.ts";
 import { settingsMakers } from "./settings-edits.ts";
 import { splitChange } from "./split.ts";
 import { addTag, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
 
-interface Making {
+export interface Making {
   world: World;
   today: string;
   localId: string;
@@ -42,6 +46,10 @@ const patch = ({ world, today }: Making, input: Input): Change => {
 export type Makers = Record<string, (making: Making, input: Input) => Change>;
 
 export const makers: Makers = {
+  ...budgetMakers,
+  ...scheduleMakers,
+  ...accountMakers,
+  ...objectMakers,
   patch,
   delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>

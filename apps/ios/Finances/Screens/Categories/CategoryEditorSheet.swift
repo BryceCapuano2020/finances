@@ -37,7 +37,7 @@ struct CategoryEditorSheet: View {
             .navigationDestination(isPresented: $merging) {
                 if let id {
                     CategoryMergeList(targets: view?.targets ?? []) { into in
-                        Task { try? await store.mergeCategory(id, into: into) }
+                        Task { try? await store.mergeCategory(id, into: into, verb: "Merged") }
                         dismiss()
                     }
                 }

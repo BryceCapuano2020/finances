@@ -5,9 +5,11 @@ enum Destination: Hashable {
     case transaction(String)
     case account(String)
     case category(String)
+    case merchant(String)
     case rule(String)
     case connectionActivity(String)
-    case categories, rules, connections, signIn
+    case bill(id: String, month: String)
+    case categories, rules, connections, signIn, schedule
     case activity, display, agents, data
 }
 
@@ -18,7 +20,8 @@ struct DestinationView: View {
         switch destination {
         case .transaction(let id): TransactionDetailScreen(id: id)
         case .account(let id): AccountDetailScreen(id: id)
-        case .category(let id): CategoryDetailScreen(id: id)
+        case .category(let id): CategoryScreen(id: id)
+        case .merchant(let id): MerchantScreen(id: id)
         case .rule(let id): RuleDetailScreen(id: id)
         case .categories: CategoriesScreen()
         case .rules: RulesScreen()
@@ -29,6 +32,8 @@ struct DestinationView: View {
         case .display: DisplayScreen()
         case .agents: AgentsScreen()
         case .data: DataScreen()
+        case .schedule: ScheduleScreen()
+        case .bill(let id, let month): BillScreen(id: id, month: month)
         }
     }
 }

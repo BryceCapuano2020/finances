@@ -137,5 +137,6 @@ export const connections: View = (context, params = {}) => {
         : null,
     sources: sourceRows(params, prepared),
     notes: NOTES,
+    canRefresh: (items ?? []).some((i) => i.status === "live"),
   };
 };

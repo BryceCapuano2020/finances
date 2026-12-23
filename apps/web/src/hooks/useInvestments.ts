@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../api.ts";
 import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
@@ -7,6 +7,7 @@ import {
   type InvestmentRange,
   investmentFrom,
 } from "../lib/investments.ts";
+import { useBankRows } from "../lib/listEdits.ts";
 
 export const useInvestments = (range: InvestmentRange) => {
   const { demo, today, netWorth, allAccounts } = useData();
@@ -18,7 +19,10 @@ export const useInvestments = (range: InvestmentRange) => {
   const historyStart = netWorth[0]?.date;
   const [data, setData] = useState<InvestmentPerformance | null>(null);
   const [error, setError] = useState("");
+  const [bankReads, setBankReads] = useState(0);
+  useBankRows(useCallback(() => setBankReads((n) => n + 1), []));
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a bank read restarts the load
   useEffect(() => {
     let cancelled = false;
     const from = investmentFrom(range, today, historyStart);
@@ -43,7 +47,7 @@ export const useInvestments = (range: InvestmentRange) => {
     return () => {
       cancelled = true;
     };
-  }, [demo, today, range, historyStart, hiddenKey]);
+  }, [demo, today, range, historyStart, hiddenKey, bankReads]);
 
   useRouteReady(data !== null || error !== "");
   return { data, error };

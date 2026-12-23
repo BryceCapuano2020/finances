@@ -4,9 +4,7 @@ import SwiftUI
 struct ReviewScreen: View {
     @Environment(AppStore.self) private var store
     @State private var view: ReviewView?
-    @State private var cursor: Int?
-    @State private var after: Int?
-    @State private var moves = 0
+    @State private var place = ReviewPlace()
     @State private var gate = ReviewGate()
     @State private var made: [Int] = []
     @State private var confirmed = 0
@@ -50,6 +48,7 @@ struct ReviewScreen: View {
             }
         }
         .navigationTitle("Review")
+        .refreshable { await store.load(demo: store.demo) }
         .task(id: store.hasData) { await store.loadLists() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -62,7 +61,7 @@ struct ReviewScreen: View {
                 .disabled(made.isEmpty)
             }
         }
-        .task(id: Key(revision: store.revision, moves: moves)) { await load() }
+        .task(id: Key(revision: store.revision, moves: place.moves)) { await load() }
         .onChange(of: store.undone) {
             guard let undone = store.undone else { return }
             made.removeAll { $0 == undone.token }
@@ -108,16 +107,9 @@ struct ReviewScreen: View {
     private func steps(_ view: ReviewView) -> some View {
         Section {
             HStack {
-                Button("Previous", systemImage: "chevron.left") { go((view.cursor ?? 0) - 1) }
-                    .disabled(!view.canPrevious)
+                step("Previous", "chevron.left", to: (view.cursor ?? 0) - 1, on: view.canPrevious)
                 Spacer()
-                Button { go((view.cursor ?? 0) + 1) } label: {
-                    HStack(spacing: 4) {
-                        Text("Next")
-                        Image(systemName: "chevron.right")
-                    }
-                }
-                .disabled(!view.canNext)
+                step("Next", "chevron.right", to: (view.cursor ?? 0) + 1, on: view.canNext, trailing: true)
             }
             .buttonStyle(.borderless)
             .frame(minHeight: 44)
@@ -127,29 +119,38 @@ struct ReviewScreen: View {
         .listSectionSpacing(.compact)
     }
 
+    private func step(_ title: String, _ symbol: String, to index: Int, on: Bool, trailing: Bool = false) -> some View {
+        Button { go(index) } label: {
+            HStack(spacing: 4) {
+                if !trailing { Image(systemName: symbol) }
+                Text(title)
+                if trailing { Image(systemName: symbol) }
+            }
+            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiaryLabel)))
+            .frame(minWidth: 44, minHeight: 44)
+        }
+        .disabled(!on)
+    }
+
     private func go(_ index: Int) {
-        cursor = index
-        after = nil
-        moves += 1
+        place.go(to: index)
     }
 
     private func reset() {
         view = nil
-        cursor = nil
-        after = nil
+        place = ReviewPlace()
         made = []
         gate = ReviewGate()
     }
 
     private func load() async {
-        let params = ReviewParams(visit: view?.visit, cursor: cursor, after: after)
+        let params = place.params(view?.visit)
         guard let next: ReviewView = await store.view("review", params), !Task.isCancelled else {
             if !store.hasData { reset() }
             return
         }
+        guard place.took(next, asked: params) else { return }
         view = next
-        cursor = next.cursor
-        after = nil
         gate.show(next.card?.id)
         await runLaunch(next)
     }
@@ -181,7 +182,7 @@ struct ReviewScreen: View {
 
     private func run(_ card: ReviewView.Card, _ save: @escaping (@escaping AppStore.Applied) async throws -> Void) {
         guard let index = view?.cursor, gate.begin(card.id) else { return }
-        after = index
+        place.acted(at: index)
         confirmed += 1
         Task {
             var token: Int?
@@ -206,10 +207,9 @@ struct ReviewScreen: View {
         case "payback":
             if let index = shown.visit.firstIndex(where: { $0.kind == "payback" }) { go(index) }
         case "done":
+            place.acted(at: shown.cursor ?? 0)
             try? await store.patch(shown.visit.map(\.id), RowPatch(reviewed: true, countAsSpending: .some(true)))
             store.dismissUndo()
-            after = shown.cursor ?? 0
-            moves += 1
         case "undo":
             if let card = shown.card, let action = card.actions.first {
                 try? await Task.sleep(for: ReviewGate.settle)

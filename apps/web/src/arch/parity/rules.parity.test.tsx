@@ -2,7 +2,7 @@ import { historyStart, type Rule } from "@finances/core";
 import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
 import { type Household, households } from "./households.ts";
 import { element, tokens } from "./html.ts";
@@ -100,6 +100,12 @@ const checkEditor = (house: Household, rule: Rule) => {
   expect(html.includes('role="alert"')).toBe(Object.values(v.issues).some(Boolean));
   expect(/<button[^>]*disabled=""[^>]*>Save/.test(html)).toBe(!v.valid);
 };
+
+afterAll(() => {
+  setShowCents(false);
+  vi.doUnmock("../../router.ts");
+  vi.resetModules();
+});
 
 describe("rules read the same on web and in the shared view", () => {
   const all = households();
