@@ -65,6 +65,15 @@ const open = async (page: Page, held = true, route = "/spending/transactions") =
 const tagged = (rows: ReturnType<Page["locator"]>) =>
   expect(rows.getByText("Never posted", { exact: true })).toHaveCount(1);
 
+// A hash change returns before the app has drawn the new page, and the old page stays up as a
+// copy until the new one is ready. Reading before then can read the old page, or both.
+const visit = async (page: Page, path: string) => {
+  await page.goto(`/#${path}`);
+  await expect(page.locator(`main[data-route="${path}"] .route-slot:not([data-hold])`)).toHaveCount(
+    1,
+  );
+};
+
 const figures = async (page: Page, held: boolean) => {
   const category = withHold().transactions.find((t) => t.id === HOLD)?.categoryId ?? "";
   const text = async (selector: string) => {
@@ -81,7 +90,7 @@ const figures = async (page: Page, held: boolean) => {
   const dayList = await text(".day-list .total");
   if (held) await tagged(page.locator(".day-list"));
 
-  await page.goto("/#/spending/transactions");
+  await visit(page, "/spending/transactions");
   const list = await text('section[aria-label="2026-12-01"] .day-head');
   const row = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
   if (held) {
@@ -97,14 +106,14 @@ const figures = async (page: Page, held: boolean) => {
     await page.keyboard.press("Escape");
   }
 
-  await page.goto(`/#/spending/merchant/${encodeURIComponent("Harbor Fuel Hold")}`);
+  await visit(page, `/spending/merchant/${encodeURIComponent("Harbor Fuel Hold")}`);
   await page.mouse.move(0, 0);
   const merchant = await text(".obj-page .obj-figure .value");
   const chart = await page
     .locator('.obj-chart-wrap [aria-label^="Dec "]')
     .getAttribute("aria-label");
 
-  await page.goto(`/#/spending/category/${encodeURIComponent(category)}`);
+  await visit(page, `/spending/category/${encodeURIComponent(category)}`);
   const categoryFigure = await text(".obj-page .obj-figure .value");
   if (held)
     await expect(page.locator(`[data-category-transactions] [data-tx-id="${HOLD}"]`)).toHaveCount(
