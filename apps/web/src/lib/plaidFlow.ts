@@ -18,7 +18,7 @@ export const finishLink = async (
   });
 };
 
-export const LINK_START_FAILED = "Plaid couldn't start. Try again in a minute.";
+const LINK_START_FAILED = "Plaid couldn't start. Try again in a minute.";
 
 export const requestLinkToken = (
   itemId?: string,

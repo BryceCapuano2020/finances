@@ -54,7 +54,7 @@ const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? "" 
 
 const startOfDay = (ms: number): number => new Date(ms).setHours(0, 0, 0, 0);
 
-export const syncedAgo = (iso: string | null, nowMs: number): string => {
+const syncedAgo = (iso: string | null, nowMs: number): string => {
   if (!iso) return "Never";
   const then = Date.parse(iso);
   const age = Math.max(0, nowMs - then);
@@ -117,11 +117,6 @@ export const itemView = (item: PlaidItem, nowMs: number): ItemView => {
     ...history,
     percent: kind === "gathering" ? (item.historyPercent ?? null) : null,
   };
-};
-
-export const needsAttention = (item: PlaidItem, nowMs: number): boolean => {
-  const { tone } = itemView(item, nowMs);
-  return tone === "caution" || tone === "neg";
 };
 
 export const fedLabel = (
