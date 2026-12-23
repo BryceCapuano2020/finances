@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/cloud-run.sh"
 
 usage="usage: scripts/merge-pr.sh [--dry-run] <pr-number>... | [--dry-run] --ready"
 dry=false
@@ -135,7 +137,7 @@ gate_files() {
     elif [ "${file##*/}" = "package.json" ]; then
       [ "$(git -C "$root" show "$base:$file" 2>/dev/null | scripts_block)" = "$(git -C "$root" show "$head:$file" 2>/dev/null | scripts_block)" ] || echo "$file (scripts block)"
     fi
-  done < <(git -C "$root" diff --name-only "$base" "$head")
+  done < <(git -C "$root" diff --no-renames --name-only "$base" "$head")
 }
 
 budget_files='^packages/core/src/telemetry/tiers\.ts$'
@@ -145,7 +147,7 @@ test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(
 
 weakened_tests() {
   local base="$1" head="$2" before after diff f
-  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | while read -r f; do
+  git -C "$root" diff --no-renames --name-only "$base" "$head" | grep -E "$budget_files" | while read -r f; do
     ! git -C "$root" diff -U0 "$base" "$head" -- "$f" | grep -qE '^-[^-]' || echo "$f changes action budgets"
   done
   diff="$(git -C "$root" diff -U0 "$base" "$head" -- "${test_files[@]}")"
@@ -221,6 +223,25 @@ $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
 
+hold_for_cloud() {
+  local pr="$1" head="$2" state tests note
+  state="$(cloud_settled "$head" pull_request "$3")"
+  [ "$state" != pass ] || return 1
+  [ "$state" != unreadable ] || { echo "WARNING: cannot read GitHub's runs, so PR $pr is not held for its cloud run. The full run here decides."; return 1; }
+  [ ! -f "$verify_dir/shadow/off" ] || { echo "WARNING: shadow/off is set, so PR $pr is not held. Its cloud run: $state."; return 1; }
+  case "$state" in
+    red*) tests="$(cloud_failed_tests "$head" pull_request | paste -sd ';' - || true)"; note="failed in ${state#red }${tests:+: $tests}" ;;
+    late) note="is still running" ;;
+    *) note="is missing or incomplete. Push again, or close and reopen the PR, to start one" ;;
+  esac
+  skip "$pr" "PR $pr is held: its cloud run at ${head:0:7} $note."
+  $dry || [ "$state" = late ] || {
+    status "$head" failure "Held: the cloud run ${note:0:80}"
+    gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "Held at ${head:0:7}:" ||
+      gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Held at ${head:0:7}: the cloud run $note." >/dev/null 2>&1 || true
+  }
+}
+
 sync_verify
 refs=()
 verdicts=()
@@ -248,6 +269,12 @@ prs=("${checked[@]}")
 
 git -C "$root" fetch -q origin main "${refs[@]}"
 queue=()
+cloud_deadline=$((SECONDS + ${CLOUD_PR_WAIT:-480}))
+cloud_down=false
+if cloud_outage "${heads[@]}"; then
+  cloud_down=true
+  echo "WARNING: no ready PR has a cloud run, so GitHub looks down and holds nothing. The full run here decides."
+fi
 for i in "${!prs[@]}"; do
   pr="${prs[$i]}"
   head="${heads[$i]}"
@@ -264,6 +291,7 @@ for i in "${!prs[@]}"; do
     *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
   esac
   verdicts[i]="$verdict"
+  if ! $cloud_down && ! git -C "$root" diff --no-renames --name-only "$fork_point" "$head" | grep -q '^\.github/' && hold_for_cloud "$pr" "$head" "$cloud_deadline"; then continue; fi
   feature="$(feature_of "$pr" | tr '\n' ' ')"
   missing=""
   for name in $feature; do
@@ -454,7 +482,7 @@ check_part() {
     rest="$(cd "$ws" && node -p "require('./package.json').scripts.test.split('&&').slice(1).join('&&')")"
     [ -z "$rest" ] || (cd "$ws" && sh -c "$rest") || return 1
   done
-  bash scripts/merge-pr.test.sh && npm run build || return 1
+  bash scripts/merge-pr.test.sh && bash scripts/cloud-run.test.sh && npm run build || return 1
   sed 's/^/Passed alone: /' <<<"$specs"
 }
 e2e_part() {
@@ -524,7 +552,7 @@ batch_touches() {
 
 unit_dirs() { flaky_lines "$@" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sed -E 's|[^/]*$||' | grep . | sort -u || true; }
 
-pr_files() { git -C "$work" diff --name-only "$base...${heads[$1]}" 2>/dev/null || true; }
+pr_files() { git -C "$work" diff --no-renames --name-only "$base...${heads[$1]}" 2>/dev/null || true; }
 
 suspects() {
   local dirs i d names

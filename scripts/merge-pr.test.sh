@@ -155,6 +155,7 @@ tiers() {
     command git -C "$root" init -q && printf '"a.open": "inPlace",\n"b.open": "route",\n' >"$f"
     command git -C "$root" add -A && command git -C "$root" -c user.name=t -c user.email=t@t commit -qm a
     printf '%s' "$1" >"$f"
+    [ -z "${2:-}" ] || command git -C "$root" mv packages/core/src/telemetry/tiers.ts "$2"
     command git -C "$root" -c user.name=t -c user.email=t@t commit -qam b
     weakened_tests HEAD~1 HEAD | grep -c "action budgets"
   )
@@ -162,6 +163,7 @@ tiers() {
 expect "a new tier entry is new coverage" "$(tiers $'"a.open": "inPlace",\n"b.open": "route",\n"c.open": "inPlace",\n')" 0
 expect "a changed tier entry is flagged" "$(tiers $'"a.open": "route",\n"b.open": "route",\n')" 1
 expect "a removed tier entry is flagged" "$(tiers $'"a.open": "inPlace",\n')" 1
+expect "a tier file moved to another name is flagged" "$(tiers $'"a.open": "inPlace",\n"b.open": "route",\n' limits.ts)" 1
 eval "$(sed -n '/^stop_strays()/p' "$here/merge-pr.sh")"
 mkdir -p "$tmp/w-e2e"
 (cd "$tmp/w-e2e" && exec -a "$tmp/w-e2e/vite" sleep 30) &
@@ -309,7 +311,7 @@ ready_rounds() (
   box="$(mktemp -d)" && mkdir "$box/bin"
   g() { command git -C "$box/run" -c user.name=t -c user.email=t@t "$@"; }
   command git init -q --bare -b main "$box/remote.git" && command git clone -q "$box/remote.git" "$box/run" 2>/dev/null
-  mkdir "$box/run/scripts" && cp "$here/merge-pr.sh" "$box/run/scripts/" && g add -A && g commit -qm one && g push -q origin HEAD:main
+  mkdir "$box/run/scripts" && cp "$here/merge-pr.sh" "$here/cloud-run.sh" "$box/run/scripts/" && g add -A && g commit -qm one && g push -q origin HEAD:main
   command git clone -q "$box/remote.git" "$box/other"
   cat >"$box/bin/gh" <<GH
 #!/usr/bin/env bash
