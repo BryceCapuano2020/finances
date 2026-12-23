@@ -85,6 +85,7 @@ export interface ConnectionView {
   new_accounts: boolean;
   waiting: boolean;
   matching: boolean;
+  moving_history?: { done: number; total: number };
 }
 
 interface SyncRunView {

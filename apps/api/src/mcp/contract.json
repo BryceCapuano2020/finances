@@ -5745,6 +5745,9 @@
                     }
                   ]
                 },
+                "error": {
+                  "type": "string"
+                },
                 "needs_reconnect": {
                   "type": "array",
                   "items": {
@@ -13393,6 +13396,18 @@
                 },
                 "matching": {
                   "type": "boolean"
+                },
+                "moving_history": {
+                  "type": "object",
+                  "required": ["done", "total"],
+                  "properties": {
+                    "done": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
