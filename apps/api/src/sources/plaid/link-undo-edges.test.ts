@@ -1,4 +1,4 @@
-import { deleteTransactions } from "@finances/core";
+import { deleteTransactions, saveScheduleEntry } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
 import { accountsResponse } from "../../../test/plaid/fixtures.ts";
@@ -101,6 +101,52 @@ describe("what else counts as an edit", () => {
   it("counts an older imported row deleted by hand", async () => {
     const world = await linked();
     await world.ledger.run(deleteTransactions, { ids: ["monarch:old"] });
+    await refused(world);
+  });
+
+  it.each(["monarch:old", "monarch:extra"])("counts a note on the moved row %s", async (id) => {
+    const world = await linked();
+    await note(world, id);
+    await refused(world);
+  });
+
+  const bill = (world: World, account: string, state: string) =>
+    world.db
+      .prepare(
+        `INSERT INTO schedule_entries (id, kind, name, payees_json, account_id, amount_cents,
+           amount_varies, cadence_json, anchor, state, updated_at)
+         VALUES ('manual:b', 'bill', 'Gym', '["Gym"]', ?, -500, 0,
+           '{"every":"month","interval":1,"day":5}', '2030-11-05', ?, 'x')`,
+      )
+      .bind(account, state)
+      .run();
+
+  it("counts a suggested bill on a new account once it is edited by hand", async () => {
+    const world = await linked();
+    await bill(world, "plaid:acc_sav", "suggested");
+    await world.ledger.run(saveScheduleEntry, {
+      entries: [{ id: "manual:b", create: false, name: "Renamed" }],
+    });
+    await refused(world);
+  });
+
+  it("removes a suggested bill left on a new account", async () => {
+    const world = await linked();
+    await bill(world, "plaid:acc_sav", "suggested");
+    expect((await undoer(world)()).status).toBe(200);
+    expect((await world.db.prepare("SELECT id FROM schedule_entries").all()).results).toEqual([]);
+  });
+
+  it("counts a moved rule edited by hand, which would be left naming the account", async () => {
+    const world = await linkWorld(5);
+    const rule = await world.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Shop" }, accountIds: ["monarch:m1"] },
+      actions: { setMerchant: "Grocer" },
+    } as never);
+    await world.send("/items/item-1/confirm", PICKS);
+    await world.ledger.updateRule(rule.id, {
+      criteria: { merchant: { op: "contains", value: "Store" }, accountIds: ["plaid:acc_chk"] },
+    } as never);
     await refused(world);
   });
 

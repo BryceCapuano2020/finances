@@ -26,7 +26,7 @@ export const addedByHand = async (db: D1Database, ids: string, sessions: string)
 
 const EDITS = `WITH here AS (
     SELECT t.id, t.id AS known, t.merchant, t.date FROM transactions t
-      WHERE t.account_id ${IN_IDS} AND t.id LIKE '${PLAID_PREFIX}%'
+      WHERE t.account_id ${IN_IDS}
     UNION SELECT t.id, json_extract(gone.key_json, '$[0]'), t.merchant, t.date
       FROM transactions t
       JOIN change_rows moved ON json_extract(moved.key_json, '$[0]') = t.id
@@ -51,7 +51,12 @@ const EDITS = `WITH here AS (
         AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
   ), named AS (
     SELECT s.tbl, s.id FROM since s, json_each(?1) a
-      WHERE instr(s.after_json, '"' || a.value) AND NOT instr(COALESCE(s.before_json, ''), '"' || a.value)
+      WHERE instr(s.after_json, '"' || a.value)
+  ), moved_bills AS (
+    SELECT json_extract(r.key_json, '$[0]') AS id FROM change_batches b
+      JOIN change_rows r ON r.batch_id = b.id
+      WHERE (b.session_id = ?2 OR b.session_id LIKE ?2 || ':%') AND r.tbl = 'schedule_entries'
+        AND json_extract(r.before_json, '$.account_id') NOT IN (SELECT value FROM json_each(?1))
   )
   SELECT id, merchant AS name, date FROM bank WHERE EXISTS (
     SELECT 1 FROM since s WHERE CASE
@@ -73,6 +78,7 @@ const EDITS = `WITH here AS (
       SELECT 1 FROM json_each(query_json, '$.accountIds') WHERE value ${IN_IDS})
   UNION SELECT id, 'Bill ' || name, '' FROM schedule_entries
     WHERE id IN (SELECT id FROM named WHERE tbl = 'schedule_entries') AND account_id ${IN_IDS}
+      AND id NOT IN (SELECT id FROM moved_bills)
 `;
 
 const ONCE_EACH = `SELECT id, MAX(name) AS name, MAX(date) AS date FROM (${EDITS})

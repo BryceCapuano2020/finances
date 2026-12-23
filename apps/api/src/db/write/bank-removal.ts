@@ -35,6 +35,7 @@ export const bankData = (db: D1Database, ids: string) => {
     removal(db, "transfer_pairs", "id AS k0", ends("out_id", "in_id"), ids),
     removal(db, "payback_links", "id AS k0", ends("charge_id", "payback_id"), ids),
     removal(db, "transactions", "id AS k0", `id IN (${BANK_ROWS})`, ids),
+    removal(db, "schedule_entries", "id AS k0", `${owned} AND state = 'suggested'`, ids),
     removal(db, "account_balances", "account_id AS k0, date AS k1", owned, ids),
     removal(db, "holdings", "account_id AS k0, symbol AS k1", owned, ids),
     removal(db, "investment_flows", "plaid_id AS k0", owned, ids),
