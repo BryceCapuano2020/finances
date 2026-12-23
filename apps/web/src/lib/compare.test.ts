@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  compareOptions,
-  parseCompareTo,
-  referenceName,
-  referencePoint,
-  versusName,
-} from "./compare.ts";
+import { compareOptions, parseCompareTo, referenceName, versusName } from "./compare.ts";
 
 const all = { usual: true, previous: true, lastYear: true };
 
@@ -58,10 +52,6 @@ describe("labels", () => {
       expect(referenceName("usual", { kind: "usual", period: null }, kind)).not.toMatch(/usual/i);
       expect(compareOptions(kind)[0]?.label).not.toMatch(/usual/i);
     }
-  });
-  it("names the point in time", () => {
-    expect(referencePoint("week", "2030-12-11")).toBe("Wed");
-    expect(referencePoint("year", "2030-12-11")).toBe("Dec");
   });
 });
 

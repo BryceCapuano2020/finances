@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { moveBackfillChoice, netWorthPath } from "./netWorthQuery.ts";
+import { moveBackfillChoice, netWorthByAccountPath } from "./netWorthQuery.ts";
 
-describe("netWorthPath", () => {
+describe("netWorthByAccountPath", () => {
   it("asks for the saved switch on a load and names it on a toggle", () => {
-    expect(netWorthPath("2000-01-01", "2030-12-10")).toBe(
-      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=saved",
+    expect(netWorthByAccountPath("2000-01-01", "2030-12-10")).toBe(
+      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=saved&accounts=1",
     );
-    expect(netWorthPath("2000-01-01", "2030-12-10", true)).toBe(
-      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=1",
+    expect(netWorthByAccountPath("2000-01-01", "2030-12-10", true)).toBe(
+      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=1&accounts=1",
     );
-    expect(netWorthPath("2000-01-01", "2030-12-10", false)).toBe(
-      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=0",
+    expect(netWorthByAccountPath("2000-01-01", "2030-12-10", false)).toBe(
+      "/api/net-worth?from=2000-01-01&to=2030-12-10&backfill=0&accounts=1",
     );
   });
 });

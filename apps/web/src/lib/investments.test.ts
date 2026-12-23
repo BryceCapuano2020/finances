@@ -6,7 +6,6 @@ import {
   investmentFrom,
   percentLabel,
   performanceVisible,
-  returnMeasurable,
   toSeries,
 } from "./investments.ts";
 
@@ -52,8 +51,10 @@ describe("hasHistory", () => {
   });
 });
 
-describe("returnMeasurable", () => {
+describe("performanceVisible history", () => {
   const p = (date: string, valueCents: number) => ({ date, valueCents });
+  // With a portfolio that holds value, only the history decides.
+  const returnMeasurable = (points?: ReturnType<typeof p>[]) => performanceVisible(1, points);
   it("needs a positive start value and at least 30 days of span", () => {
     expect(returnMeasurable(undefined)).toBe(false);
     expect(returnMeasurable([p("2030-11-01", 0), p("2030-12-10", 0)])).toBe(false);

@@ -5,7 +5,7 @@ import { silently } from "./safe.ts";
 
 const MODIFIERS = ["control", "alt", "meta"] as const;
 
-export interface KeyLike {
+interface KeyLike {
   key: string;
   ctrlKey: boolean;
   altKey: boolean;
@@ -18,14 +18,14 @@ interface ShortcutElement {
   closest(selector: string): { getAttribute(name: string): string | null } | null;
 }
 
-export interface ShortcutScope {
+interface ShortcutScope {
   querySelectorAll(selector: string): Iterable<ShortcutElement>;
 }
 
 const combine = (held: readonly string[], key: string): string =>
   [...MODIFIERS.filter((m) => held.includes(m)), key].join("+");
 
-export const shortcutOf = (e: KeyLike): string =>
+const shortcutOf = (e: KeyLike): string =>
   combine(
     [e.ctrlKey ? "control" : "", e.altKey ? "alt" : "", e.metaKey ? "meta" : ""],
     e.key.toLowerCase(),
@@ -36,10 +36,10 @@ const normalize = (token: string): string => {
   return combine(parts.slice(0, -1), parts.at(-1) ?? "");
 };
 
-export const declares = (attribute: string | null, shortcut: string): boolean =>
+const declares = (attribute: string | null, shortcut: string): boolean =>
   (attribute ?? "").split(/\s+/).some((token) => token !== "" && normalize(token) === shortcut);
 
-export const resolveShortcut = (scope: ShortcutScope, shortcut: string): ActionName | null => {
+const resolveShortcut = (scope: ShortcutScope, shortcut: string): ActionName | null => {
   for (const element of scope.querySelectorAll("[aria-keyshortcuts]")) {
     if (element.disabled || !declares(element.getAttribute("aria-keyshortcuts"), shortcut))
       continue;

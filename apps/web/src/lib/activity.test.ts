@@ -19,7 +19,6 @@ import {
   groupUndoBatch,
   markUndone,
   nameLookup,
-  rowView,
   shownBatches,
   timeLabel,
   undoRefusal,
@@ -45,8 +44,8 @@ describe("activity", () => {
     expect(nameOf("reviewed", 0)).toBe("No");
     const row = demoChanges().find((b) => b.id === "c7")?.rows[0];
     if (!row) throw new Error("missing row");
-    const view = rowView(row, nameOf, 0);
-    expect([view.field, view.before, view.after, view.date]).toEqual([
+    const [view] = detailViews([row], nameOf);
+    expect([view?.field, view?.before, view?.after, view?.date]).toEqual([
       "Planned",
       "$400",
       "$450",
@@ -67,10 +66,10 @@ describe("activity", () => {
       after,
       label: "Corner Market",
     });
-    const tagView = rowView(row("tag_ids", [], ["manual:t9", "manual:gone"]), nameOf, 0);
-    expect(tagView.after).toBe("trip, Deleted tag");
-    const gone = rowView(row("category_id", "cat_7f3c9a1e-deleted", "groceries"), nameOf, 0);
-    expect([gone.before, gone.after]).toEqual(["Deleted category", "Groceries"]);
+    const [tagView] = detailViews([row("tag_ids", [], ["manual:t9", "manual:gone"])], nameOf);
+    expect(tagView?.after).toBe("trip, Deleted tag");
+    const [gone] = detailViews([row("category_id", "cat_7f3c9a1e-deleted", "groceries")], nameOf);
+    expect([gone?.before, gone?.after]).toEqual(["Deleted category", "Groceries"]);
   });
 
   it("lists only fields the user changed on a first edit", () => {

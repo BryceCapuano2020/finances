@@ -131,12 +131,7 @@ const rowDate = (date: string | undefined): string => {
   return date.length === 7 ? monthLabel(date) : shortDate(date);
 };
 
-export const rowView = (
-  row: ChangeRow,
-  nameOf: NameOf,
-  index: number,
-  linkState?: string,
-): RowView => {
+const rowView = (row: ChangeRow, nameOf: NameOf, index: number, linkState?: string): RowView => {
   const whole = row.field === WHOLE_RECORD || linkState !== undefined;
   const link = linkState !== undefined;
   return {

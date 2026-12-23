@@ -10,7 +10,7 @@ export interface FlowState {
   sort: FlowSort;
 }
 
-export const initialFlowState: FlowState = {
+const initialFlowState: FlowState = {
   projected: false,
   opened: [],
   all: false,

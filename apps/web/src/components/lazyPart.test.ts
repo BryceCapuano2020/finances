@@ -3,7 +3,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 const reload = vi.fn();
 vi.doMock("../lib/reload.ts", () => ({ reloadForNewBuild: reload }));
 vi.resetModules();
-const { loadFailures, lazyPart, RETRY_AFTER_MS } = await import("./lazyPart.tsx");
+const { loadFailures, lazyPart } = await import("./lazyPart.tsx");
 
 afterAll(() => {
   vi.doUnmock("../lib/reload.ts");
@@ -38,7 +38,7 @@ describe("lazyPart", () => {
     const first = part.preload();
     await expect(first).rejects.toThrow("gone");
     expect(part.preload()).toBe(first);
-    vi.advanceTimersByTime(RETRY_AFTER_MS);
+    vi.advanceTimersByTime(1000);
     await expect(part.preload()).rejects.toThrow("gone");
     expect(load).toHaveBeenCalledTimes(2);
   });

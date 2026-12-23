@@ -4,7 +4,6 @@ import {
   comparePeriod,
   differenceCents,
   type IsoDate,
-  type IsoMonth,
   includedFlexible,
   type PaceComparison,
   type Period,
@@ -42,9 +41,3 @@ const PROJECTION_MIN_DAYS = 7;
 
 export const projectedVisible = (day: IsoDate): boolean =>
   Number(day.slice(8, 10)) >= PROJECTION_MIN_DAYS;
-
-export const calendarMonthOf = (period: Period, today: IsoDate): IsoMonth => {
-  if (period.kind !== "year") return period.start.slice(0, 7);
-  if (today >= period.start && today <= period.end) return today.slice(0, 7);
-  return today > period.end ? period.end.slice(0, 7) : period.start.slice(0, 7);
-};

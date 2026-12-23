@@ -12,7 +12,7 @@ import {
 } from "./fixtures.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
-import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
+import { CashFlowSection } from "./screens/CashFlowScreen.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
@@ -46,7 +46,7 @@ const screens = {
   Dashboard,
   Accounts,
   Transactions,
-  CashFlowScreen,
+  CashFlowSection,
   Budget,
   Connections,
   Categories,

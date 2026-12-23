@@ -7,7 +7,7 @@ export const RELOAD_KEY = "finances-reloaded";
  * failures, and a reload answering them would cancel that navigation. Input or a `pageshow` means
  * the page stayed after all.
  */
-export const watchLeaving = (page: EventTarget): (() => boolean) => {
+const watchLeaving = (page: EventTarget): (() => boolean) => {
   let leaving = false;
   // Captured, because the key gate and open layers stop keys before they bubble.
   for (const type of ["beforeunload", "pageshow", "pointerdown", "keydown"])
@@ -17,10 +17,7 @@ export const watchLeaving = (page: EventTarget): (() => boolean) => {
 
 export const isLeaving = typeof window === "undefined" ? () => false : watchLeaving(window);
 
-export const reloadOnce = (
-  storage: Pick<Storage, "getItem" | "setItem">,
-  reload: () => void,
-): boolean => {
+const reloadOnce = (storage: Pick<Storage, "getItem" | "setItem">, reload: () => void): boolean => {
   if (storage.getItem(RELOAD_KEY) === "1") return false;
   storage.setItem(RELOAD_KEY, "1");
   reload();
@@ -28,7 +25,7 @@ export const reloadOnce = (
 };
 
 /** A reload while offline cannot fetch the new build and lands on the browser's error page. */
-export const reloadOnceOnline = (
+const reloadOnceOnline = (
   online: boolean,
   storage: Pick<Storage, "getItem" | "setItem">,
   reload: () => void,

@@ -1,8 +1,8 @@
-export const SESSION_KEY = "ingot-session";
+const SESSION_KEY = "ingot-session";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
-export const sessionIdIn = (
+const sessionIdIn = (
   storage: Store | null,
   newId: () => string = () => crypto.randomUUID(),
 ): string => {

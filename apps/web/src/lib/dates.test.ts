@@ -3,7 +3,6 @@ import {
   agoLabel,
   dateInputLabel,
   fullDate,
-  inDaysLabel,
   longDay,
   monthLabel,
   monthName,
@@ -12,12 +11,6 @@ import {
 } from "./dates.ts";
 
 describe("labels", () => {
-  it("labels days until", () => {
-    expect(inDaysLabel("2030-12-10", "2030-12-10")).toBe("today");
-    expect(inDaysLabel("2030-12-11", "2030-12-10")).toBe("in 1 day");
-    expect(inDaysLabel("2030-12-13", "2030-12-10")).toBe("in 3 days");
-    expect(inDaysLabel("2030-12-08", "2030-12-10")).toBe("2 days ago");
-  });
   it("formats dates", () => {
     expect(shortDate("2030-12-09")).toBe("Dec 9");
     expect(monthLabel("2030-12")).toBe("Dec 2030");

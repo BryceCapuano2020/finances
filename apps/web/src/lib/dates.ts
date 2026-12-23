@@ -1,5 +1,3 @@
-import { daysBetween } from "@finances/core";
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -51,14 +49,6 @@ export const longDay = (iso: string): string => `${WEEKDAYS[weekday(iso)]}, ${sh
 export const dateInputLabel = (iso: string): string => `${shortDate(iso)}, ${iso.slice(0, 4)}`;
 
 export const fullDate = (iso: string): string => `${longDay(iso)}, ${iso.slice(0, 4)}`;
-
-const plural = (n: number): string => `${n} ${n === 1 ? "day" : "days"}`;
-
-export const inDaysLabel = (date: string, today: string): string => {
-  const n = daysBetween(today, date);
-  if (n === 0) return "today";
-  return n > 0 ? `in ${plural(n)}` : `${plural(-n)} ago`;
-};
 
 export const agoLabel = (iso: string, nowMs: number): string => {
   const minutes = Math.max(0, Math.round((nowMs - Date.parse(iso)) / 60_000));

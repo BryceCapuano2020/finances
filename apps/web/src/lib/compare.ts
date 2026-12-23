@@ -2,7 +2,6 @@ import type { CompareTo, IsoDate, PeriodKind, ReferenceLabel } from "@finances/c
 import { monthLabel } from "./dates.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const COMPARE_VALUES: CompareTo[] = ["usual", "previous", "lastYear"];
 
 const monthShort = (iso: string): string => MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
@@ -37,9 +36,6 @@ export const referenceName = (to: CompareTo, label: ReferenceLabel, period: Peri
   if (to === "usual" || kind === "usual" || !label.period) return `Avg ${period}`;
   return to === "previous" ? previousName(kind, label.period) : lastYearName(kind, label.period);
 };
-
-export const referencePoint = (kind: "week" | "year", day: IsoDate): string =>
-  kind === "week" ? (WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? "") : monthShort(day);
 
 export const versusName = (name: string): string =>
   name.replace(/^(Avg|Last|Yesterday)\b[^A-Z]*/, (lead) => lead.toLowerCase());

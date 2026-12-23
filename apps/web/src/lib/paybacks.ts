@@ -10,7 +10,7 @@ const MAX_CHARGES = 50;
 export const paybackFor = (credit: Transaction, links: PaybackLink[]): PaybackLink | undefined =>
   links.find((l) => l.confirmed && l.paybackId === credit.id);
 
-export const chargesBefore = (transactions: Transaction[], credit: Transaction): Transaction[] => {
+const chargesBefore = (transactions: Transaction[], credit: Transaction): Transaction[] => {
   const since = addDays(credit.date, -LOOKBACK_DAYS);
   return transactions
     .filter(
