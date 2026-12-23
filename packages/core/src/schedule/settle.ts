@@ -87,6 +87,9 @@ const stillOwed = (dues: Due[], keepCleared: boolean): Due[] => {
   });
 };
 
+const isHistory = (entry: ScheduleEntry, { payments, status }: Due) =>
+  payments.length > 0 && (status === "paid" || owedFrom(entry) === entry.anchor);
+
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
   const counted = entries.filter(isCounted);
   const rows = transactions
@@ -109,8 +112,7 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
           keepCleared,
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
-          // Before the first owed day only what was paid is history; nothing was owed.
-          .filter((due) => due.dueOn >= owedFrom(entry) || due.payments.length > 0),
+          .filter((due) => due.dueOn >= owedFrom(entry) || isHistory(entry, due)),
       )
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.entryId.localeCompare(b.entryId));
   };

@@ -58,10 +58,37 @@ describe("an entry with a counts-from date", () => {
       const { dues, status } = read(bill, paid);
       for (const due of dues) {
         expect(rhythm.has(due.dueOn)).toBe(true);
-        if (due.payments.length === 0) expect(due.dueOn >= from).toBe(true);
+        if (due.status !== "paid") expect(due.dueOn >= from).toBe(true);
       }
-      if (status?.status === "late" && paid.length === 0)
-        expect((status.nextDue as string) >= from).toBe(true);
+      if (status?.nextDue && status.status !== "paid")
+        expect(status.nextDue >= from).toBe(true);
     });
+  });
+});
+
+describe("a short charge from before the counts-from day", () => {
+  const bill = entry({
+    amountCents: -9_000,
+    anchor: "2027-01-30",
+    countsFrom: TODAY,
+    cadence: { every: "month", interval: 1, day: 30 },
+  });
+  const rows = (cents: number, date: string) => [row(date, cents, "Northwind")];
+
+  it.each([
+    [-200, "2030-01-30"],
+    [-6_000, "2030-01-30"],
+    [-6_000, "2030-02-03"],
+  ])("leaves nothing owed for that date when it is %i on %s", (cents, date) => {
+    const dues = settle([bill], rows(cents, date), "2030-01-01", "2030-03-31", "2030-02-04");
+    expect(dues.map((d) => [d.dueOn, d.status])).toEqual([
+      ["2030-02-28", "due"],
+      ["2030-03-30", "due"],
+    ]);
+  });
+
+  it("still shows the date paid when the charge covers it", () => {
+    const dues = settle([bill], rows(-9_000, "2030-01-30"), "2030-01-01", "2030-02-27", TODAY);
+    expect(dues.map((d) => [d.dueOn, d.status])).toEqual([["2030-01-30", "paid"]]);
   });
 });
