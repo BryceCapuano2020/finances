@@ -1,28 +1,6 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import FinancesKit
-
-final class FakeSnapshots: SnapshotLoading {
-    let stored: Snapshot?
-    let fresh: Result<Snapshot, ApiError>
-    let days = Mutex<[String]>([])
-
-    init(cached: Snapshot? = nil, fresh: Result<Snapshot, ApiError>) {
-        stored = cached
-        self.fresh = fresh
-    }
-
-    let cleared = Mutex(false)
-
-    func cached() async -> Snapshot? { stored }
-    func clear() async { cleared.withLock { $0 = true } }
-
-    func refresh(today: String) async throws -> Snapshot {
-        days.withLock { $0.append(today) }
-        return try fresh.get()
-    }
-}
 
 @MainActor
 struct RoomsModelTests {

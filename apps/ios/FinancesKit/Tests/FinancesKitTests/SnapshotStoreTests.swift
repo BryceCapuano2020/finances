@@ -44,4 +44,11 @@ struct SnapshotStoreTests {
         await store.clear()
         #expect(await store.cached() == nil)
     }
+
+    @Test func saveCachesTheSnapshot() async throws {
+        let demo = try await Stub.logic().demo().snapshot
+        let store = SnapshotStore(source: FakeSource(.empty), file: file, protection: [])
+        await store.save(demo)
+        #expect(await store.cached() == demo)
+    }
 }
