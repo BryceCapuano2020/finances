@@ -270,3 +270,22 @@ test("a save made while a refile is read back is read too", async ({ page }) => 
   answer.open();
   await expect.poll(() => reads).toBe(3);
 });
+
+test("a date change inside the loaded year reads it again", async ({ page }) => {
+  const older = { before: "2020-01-01", firstDate: "2019-01-01", totals: [] };
+  const snapshot = { ...demoSnapshot(), older };
+  const row = otherRow();
+  let reads = 0;
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill({ json: snapshot });
+    },
+    "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
+    [`PATCH /api/transactions/${row.id}`]: (r) => r.fulfill({ json: {} }),
+  });
+  await page.locator("main h1").waitFor();
+  const opened = reads;
+  await redateInPanel(page, row.id);
+  await expect.poll(() => reads).toBe(opened + 1);
+});

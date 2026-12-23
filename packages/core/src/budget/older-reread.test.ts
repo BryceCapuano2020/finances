@@ -102,6 +102,44 @@ describe("an edit that changes what only the full history can work out", () => {
   });
 });
 
+describe("a row the older history had set aside", () => {
+  const out = { providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
+  const january = (of: Snapshot) => ({
+    food: monthSpendByCategory(of, "2031-01").get("food") ?? 0,
+    income: cashFlow(of, "2031-01-01", "2031-01-31").incomeCents,
+  });
+
+  it.each([
+    {
+      name: "does not leave food at -500 once the hidden row is filed",
+      full: household([
+        row("older", -1, 500),
+        row("out", 0, -500, { accountId: "b", ...out }),
+        row("back", 2, 500),
+      ]),
+      id: "out",
+      patch: { categoryId: "food", categoryFromUser: true },
+    },
+    {
+      name: "does not leave income at 500 once its partner is marked a transfer",
+      full: household([
+        row("older", -1, 500, { accountId: "b", categoryId: "move" }),
+        row("card", 3, 500, { accountId: "b", categoryId: "pay", ...out }),
+        row("chk", 1, -500, { categoryId: "pay" }),
+      ]),
+      id: "chk",
+      patch: { categoryId: "move", categoryFromUser: true },
+    },
+  ])("$name", ({ full, id, patch }) => {
+    const year = windowed(full, FROM);
+    const shown = changed(year, id, patch);
+    const history = changed(full, id, patch);
+    const read = editCrossesOlder(year, shown) ? windowed(history, FROM) : shown;
+    expect(january(read)).toEqual(january(history));
+    expect(january(read)).toEqual({ food: 0, income: 0 });
+  });
+});
+
 const days = fc.integer({ min: -9, max: 9 });
 
 const anyRow = fc.record({
