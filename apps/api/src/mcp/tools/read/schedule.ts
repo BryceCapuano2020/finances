@@ -138,7 +138,7 @@ export const getSchedule = readTool({
       return found && wanted ? [{ entry: e, ...found }] : [];
     });
     const shown = new Set(listed.map((l) => l.entry.id));
-    const proposed = proposeEdits(entries, snapshot.transactions, ctx.today);
+    const proposed = proposeEdits(entries, snapshot.transactions, ctx.today, snapshot.categories);
     const month = monthOf(ctx.today);
     const screen = scheduleView(
       entries,
