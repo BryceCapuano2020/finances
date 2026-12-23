@@ -9,17 +9,27 @@ public final class AppStore {
         case failed(String)
     }
 
-    public private(set) var snapshot: Snapshot?
+    public struct Undo: Equatable, Sendable {
+        public let token: Int
+        public let label: String
+    }
+
+    public private(set) var revision = 0
+    public private(set) var hasData = false
     public private(set) var today = ""
     public private(set) var demo = false
     public private(set) var sync = Sync.syncing
-    public private(set) var undoable: Edit?
+    public private(set) var undoable: Undo?
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
     let snapshots: SnapshotLoading
     let writer: ApiWriter
-    private var generation = 0
+    private var loads = 0
+    private var session = 0
+    private var latest: Int?
+    private var writing = 0
+    private var writes: Task<Void, Never>?
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
         self.logic = logic
@@ -28,29 +38,37 @@ public final class AppStore {
         self.writer = writer
     }
 
+    public func view<View: Decodable & Sendable>(
+        _ name: String, _ params: some Encodable & Sendable = NoParams()
+    ) async -> View? {
+        guard hasData else { return nil }
+        return try? await logic.view(name, params)
+    }
+
     public func load(demo: Bool) async {
-        generation += 1
-        let current = generation
-        if demo != self.demo { snapshot = nil }
+        loads += 1
+        let current = loads
+        let switched = demo != self.demo
         self.demo = demo
-        undoable = nil
         sync = .syncing
+        if switched { await drop() }
+        guard current == loads else { return }
         let result: Sync
         do {
             result = try await demo ? loadDemo(current) : loadLive(current)
         } catch {
             result = Self.sync(for: error)
         }
-        if current == generation { sync = result }
+        if current == loads { sync = result }
     }
 
-    public func apply(_ edit: Edit) async throws {
-        try await perform(edit.forward, revert: edit.backward, offering: edit.backward == nil ? nil : edit)
+    public func review(_ id: String, _ reviewed: Bool) async throws {
+        try await edit("review", ReviewInput(id: id, reviewed: reviewed), offersUndo: true)
     }
 
     public func undo() async throws {
-        guard let edit = undoable, let backward = edit.backward else { return }
-        try await perform(backward, revert: edit.forward, offering: nil)
+        guard let undo = undoable else { return }
+        try await edit("undo", UndoInput(token: undo.token), offersUndo: false)
     }
 
     public func dismissUndo() {
@@ -66,64 +84,108 @@ public final class AppStore {
     }
 
     public func signOut() async {
-        generation += 1
+        loads += 1
         sync = .needsCredentials
         try? credentials.clear()
+        await drop()
         await snapshots.clear()
-        snapshot = nil
-        undoable = nil
     }
 
-    private func perform(_ change: Change, revert: Change?, offering edit: Edit?) async throws {
-        guard let before = snapshot else { return }
-        let current = generation
+    private func edit(_ name: String, _ input: some Encodable & Sendable, offersUndo: Bool) async throws {
+        guard hasData else { return }
+        let opened = session
         undoable = nil
-        snapshot = change.apply(before)
-        do {
-            if !demo, let request = change.request {
-                sync = .syncing
-                _ = try await writer.send(request)
-                guard current == generation else { return }
-                sync = .idle
+        let pending = try await logic.edit(name, input)
+        guard opened == session else { return }
+        latest = pending.token
+        revision += 1
+        if !demo {
+            sync = .syncing
+            do {
+                try await send(pending.request)
+            } catch {
+                await logic.revert(pending.token)
+                if opened == session {
+                    revision += 1
+                    sync = Self.sync(for: error)
+                }
+                throw error
             }
-            undoable = edit
-            await cache()
-        } catch {
-            guard current == generation else { throw error }
-            snapshot = revert.flatMap { revert in snapshot.map(revert.apply) } ?? before
-            sync = Self.sync(for: error)
-            await cache()
-            throw error
         }
+        await logic.confirm(pending.token)
+        guard opened == session else { return }
+        if writing == 0, sync == .syncing { sync = .idle }
+        if offersUndo, latest == pending.token { undoable = Undo(token: pending.token, label: pending.label) }
+        guard !demo else { return }
+        await cache()
+        if pending.reread { await load(demo: false) }
+    }
+
+    private func send(_ request: ApiRequest) async throws {
+        let earlier = writes
+        let writer = writer
+        let write = Task {
+            await earlier?.value
+            _ = try await writer.send(request)
+        }
+        writes = Task { _ = await write.result }
+        writing += 1
+        defer { writing -= 1 }
+        try await write.value
     }
 
     private func cache() async {
-        guard !demo, let snapshot else { return }
-        await snapshots.save(snapshot)
+        let opened = session
+        guard let text = try? await logic.savedText(), opened == session else { return }
+        await snapshots.save(text)
+    }
+
+    private func drop() async {
+        session += 1
+        hasData = false
+        undoable = nil
+        revision += 1
+        await logic.close()
+    }
+
+    private func show() {
+        hasData = true
+        revision += 1
     }
 
     private func loadDemo(_ current: Int) async throws -> Sync {
         let demo = try await logic.demo()
-        guard current == generation else { return .idle }
-        snapshot = demo.snapshot
+        guard current == loads else { return .idle }
+        _ = try await logic.open(demo.text, today: demo.today, since: nil)
+        guard current == loads else { return .idle }
         today = demo.today
+        show()
         return .idle
     }
 
     private func loadLive(_ current: Int) async throws -> Sync {
         guard try credentials.load() != nil else {
-            snapshot = nil
+            await drop()
             return .needsCredentials
         }
         let day = try await logic.today(timeZone: TimeZone.current.identifier)
-        guard current == generation else { return .idle }
+        guard current == loads else { return .idle }
         today = day
-        let cached = await snapshots.cached()
-        guard current == generation else { return .idle }
-        if let cached { snapshot = cached }
-        let fresh = try await snapshots.refresh(today: day)
-        guard current == generation else { return .idle }
-        snapshot = fresh
+        if !hasData, let cached = await snapshots.cached(), current == loads,
+           (try? await logic.open(cached, today: day, since: nil)) != nil, current == loads {
+            show()
+        }
+        let mark = try await logic.mark()
+        let fresh = try await snapshots.fetch(today: day)
+        guard current == loads else { return .idle }
+        let replayed = try await logic.open(fresh, today: day, since: mark)
+        guard current == loads else { return .idle }
+        show()
+        if replayed {
+            await cache()
+        } else {
+            await snapshots.save(fresh)
+        }
         return .idle
     }
 
@@ -136,4 +198,13 @@ public final class AppStore {
         default: .failed(error.localizedDescription)
         }
     }
+}
+
+private struct ReviewInput: Encodable, Sendable {
+    let id: String
+    let reviewed: Bool
+}
+
+private struct UndoInput: Encodable, Sendable {
+    let token: Int
 }

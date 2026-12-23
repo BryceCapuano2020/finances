@@ -2,29 +2,21 @@ import FinancesKit
 import SwiftUI
 
 struct RulesScreen: View {
-    @Environment(AppStore.self) private var store
+    @State private var view: RulesView?
 
     var body: some View {
-        let rules = store.snapshot?.rules ?? []
         ScreenList {
             Section {
-                if rules.isEmpty { EmptyLine(text: "No rules") }
-                ForEach(rules, id: \.id) { rule in
+                if view?.rows.isEmpty == true { EmptyLine(text: "No rules") }
+                ForEach(view?.rows ?? []) { rule in
                     NavigationLink(value: Destination.rule(rule.id)) {
-                        Text(RuleText.summary(rule))
+                        Text(rule.summary)
                     }
                 }
             }
         }
         .navigationTitle("Rules")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-enum RuleText {
-    static func summary(_ rule: Rule) -> String {
-        if let merchant = rule.criteria.merchant { return merchant.value }
-        if let statement = rule.criteria.statementContains { return statement }
-        return rule.id
+        .loading($view, from: "rules")
     }
 }

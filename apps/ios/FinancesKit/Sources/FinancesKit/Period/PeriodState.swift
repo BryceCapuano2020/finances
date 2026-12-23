@@ -20,10 +20,10 @@ public final class PeriodState {
         return period.start > today
     }
 
-    public func reset(snapshot: Snapshot, today: String) async throws {
+    public func reset(today: String) async throws {
         let sameDay = today == self.today
         self.today = today
-        let limits = try await logic.limits(snapshot, today: today)
+        let limits = try await logic.limits()
         self.limits = limits
         if sameDay, let period {
             try await show(period, within: limits)

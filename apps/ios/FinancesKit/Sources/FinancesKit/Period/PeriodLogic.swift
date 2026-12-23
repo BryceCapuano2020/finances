@@ -1,7 +1,7 @@
 public protocol PeriodLogic: Sendable {
     func periodOf(_ kind: PeriodKind, _ date: String) async throws -> Period
     func shift(_ period: Period, by steps: Int) async throws -> Period
-    func limits(_ snapshot: Snapshot, today: String) async throws -> PeriodLimits
+    func limits() async throws -> PeriodLimits
     func clamp(_ period: Period, to limits: PeriodLimits) async throws -> Period
     func stepAllowed(_ period: Period, by steps: Int, within limits: PeriodLimits) async throws -> Bool
 }
@@ -21,8 +21,8 @@ public struct CorePeriods: PeriodLogic {
         try await logic.core("shiftPeriod", CoreArgs(period, steps))
     }
 
-    public func limits(_ snapshot: Snapshot, today: String) async throws -> PeriodLimits {
-        try await logic.core("periodLimits", CoreArgs(snapshot, today))
+    public func limits() async throws -> PeriodLimits {
+        try await logic.view("periodLimits", NoParams())
     }
 
     public func clamp(_ period: Period, to limits: PeriodLimits) async throws -> Period {

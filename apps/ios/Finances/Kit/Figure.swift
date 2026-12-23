@@ -19,12 +19,6 @@ struct Figure<Value: View>: View {
     }
 }
 
-extension Figure where Value == MoneyText {
-    init(_ label: String, cents: Cents, style: MoneyStyle = .dollars) {
-        self.init(label: label) { MoneyText(cents: cents, style: style) }
-    }
-}
-
 extension Figure where Value == Text {
     init(_ label: String, text: String) {
         self.init(label: label) { Text(text) }

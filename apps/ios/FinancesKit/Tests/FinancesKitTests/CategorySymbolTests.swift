@@ -2,8 +2,8 @@ import Testing
 @testable import FinancesKit
 
 struct CategorySymbolTests {
-    func category(_ name: String, kind: CategoryKind = .expense) -> Category {
-        Category(id: name, name: name, group: "", kind: kind, variability: nil, rollover: false, emoji: "", disabled: false)
+    func category(_ name: String, kind: CategoryKind = .expense) -> CategoryRef {
+        CategoryRef(id: name, name: name, group: "", kind: kind)
     }
 
     @Test func picksBySymbolKeyword() {

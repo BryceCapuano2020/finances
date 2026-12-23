@@ -2,7 +2,7 @@ import FinancesKit
 import SwiftUI
 
 struct CategoryIcon: View {
-    let category: FinancesKit.Category?
+    let category: CategoryRef?
 
     var body: some View {
         Image(systemName: CategorySymbol.name(for: category))

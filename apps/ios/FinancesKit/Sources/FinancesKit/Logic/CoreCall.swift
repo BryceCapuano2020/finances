@@ -15,6 +15,6 @@ struct CoreArgs: Encodable {
 
 extension SharedLogic {
     func core<Result: Decodable>(_ fn: String, _ args: CoreArgs) throws -> Result {
-        try invoke("core.\(fn)", args)
+        try call("core.\(fn)", args)
     }
 }

@@ -21,13 +21,13 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { UndoToast() }
         .task(id: demo) { await store.load(demo: demo) }
-        .task(id: store.snapshot) { await showSnapshot() }
+        .task(id: store.revision) { await showData() }
     }
 
-    private func showSnapshot() async {
-        guard let snapshot = store.snapshot else { return }
-        try? await periods.reset(snapshot: snapshot, today: store.today)
-        navigator.openLaunchRow(in: snapshot)
+    private func showData() async {
+        guard store.hasData else { return }
+        try? await periods.reset(today: store.today)
+        await navigator.openLaunchRow(in: store)
     }
 }
 

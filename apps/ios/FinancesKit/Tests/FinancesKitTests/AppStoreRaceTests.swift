@@ -22,121 +22,158 @@ final class Gate: Sendable {
 
 final class HeldWriter: ApiWriter {
     let gate = Gate()
-    let sent = Mutex(0)
+    let sent = Mutex<[ApiRequest]>([])
+    let failing: Set<Int>
+
+    init(failing: Set<Int> = [1]) { self.failing = failing }
 
     func send(_ request: ApiRequest) async throws -> Data {
-        let first = sent.withLock { $0 += 1; return $0 == 1 }
-        guard first else { return Data() }
-        await gate.wait()
-        throw ApiError.status(500)
+        let number = sent.withLock { $0.append(request); return $0.count }
+        if number == 1 { await gate.wait() }
+        if failing.contains(number) { throw ApiError.status(500) }
+        return Data()
     }
 }
 
 final class HeldSnapshots: SnapshotLoading {
     let gate = Gate()
-    let fresh: Snapshot
+    let fetches = Mutex(0)
+    let held: Int
+    let text: String
 
-    init(_ fresh: Snapshot) { self.fresh = fresh }
+    init(_ text: String = snapshotText(), holding fetch: Int = 1) {
+        self.text = text
+        held = fetch
+    }
 
-    func cached() async -> Snapshot? { nil }
-    func save(_ snapshot: Snapshot) async {}
+    func cached() async -> String? { nil }
+    func save(_ text: String) async {}
     func clear() async {}
 
-    func refresh(today: String) async throws -> Snapshot {
-        await gate.wait()
-        return fresh
+    func fetch(today: String) async throws -> String {
+        if fetches.withLock({ $0 += 1; return $0 }) == held { await gate.wait() }
+        return text
     }
 }
 
 @MainActor
 struct AppStoreRaceTests {
-    func live() async throws -> Snapshot {
-        var snapshot = try await Stub.logic().demo().snapshot
-        snapshot.asOf = "2029-12-31"
-        return snapshot
-    }
-
-    func store(_ snapshots: SnapshotLoading, _ writer: ApiWriter = FakeWriter()) throws -> AppStore {
-        AppStore(
-            logic: try Stub.logic(), credentials: MemoryCredentialStore(sampleCredentials),
-            snapshots: snapshots, writer: writer
-        )
+    func settle(_ store: AppStore, until ids: [String]) async {
+        while await store.unreviewed() != ids { await Task.yield() }
     }
 
     @Test func oneFailedEditKeepsALaterOne() async throws {
         let writer = HeldWriter()
-        let store = try store(FakeSnapshots(fresh: .success(try await live())), writer)
+        let store = try makeStore(writer: writer)
         await store.load(demo: false)
-        let rows = try #require(store.snapshot?.transactions)
-        let first = Task { try? await store.apply(.review(rows[1], reviewed: true)) }
-        while writer.sent.withLock({ $0 }) == 0 { await Task.yield() }
-        try await store.apply(.review(rows[0], reviewed: false))
+        let first = Task { try? await store.review("t1", true) }
+        await writer.gate.reached()
+        let second = Task { try? await store.review("t2", true) }
+        await settle(store, until: [])
+        #expect(writer.sent.withLock { $0.count } == 1)
         await writer.gate.open()
         await first.value
-        #expect(store.snapshot?.transactions[0].reviewed == false)
-        #expect(store.snapshot?.transactions[1].reviewed == false)
+        await second.value
+        #expect(await store.unreviewed() == ["t1"])
+        #expect(writer.sent.withLock { $0 } == [patch("t1", true), patch("t2", true)])
+        #expect(store.undoable?.label == "Marked reviewed")
+    }
+
+    @Test func twoTogglesOfOneRowReachTheServerInOrder() async throws {
+        let writer = HeldWriter(failing: [])
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        let first = Task { try? await store.review("t1", true) }
+        await writer.gate.reached()
+        let second = Task { try? await store.review("t1", false) }
+        while store.revision < 3 { await Task.yield() }
+        await writer.gate.open()
+        await first.value
+        await second.value
+        #expect(writer.sent.withLock { $0 } == [patch("t1", true), patch("t1", false)])
+        #expect(await store.unreviewed() == ["t2", "t1"])
+    }
+
+    @Test(arguments: [true, false])
+    func aRefreshThatLandsDuringASaveKeepsTheEdit(saves: Bool) async throws {
+        let writer = HeldWriter(failing: saves ? [] : [1])
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        let edit = Task { try? await store.review("t2", true) }
+        await writer.gate.reached()
+        await store.load(demo: false)
+        #expect(await store.unreviewed() == ["t1"])
+        await writer.gate.open()
+        await edit.value
+        #expect(await store.unreviewed() == (saves ? ["t1"] : ["t2", "t1"]))
+    }
+
+    @Test func anOlderResponseNeverTakesBackASavedEdit() async throws {
+        let snapshots = HeldSnapshots(holding: 2)
+        let store = try makeStore(snapshots: snapshots)
+        await store.load(demo: false)
+        let refresh = Task { await store.load(demo: false) }
+        await snapshots.gate.reached()
+        try await store.review("t2", true)
+        await snapshots.gate.open()
+        await refresh.value
+        #expect(await store.unreviewed() == ["t1"])
     }
 
     @Test func aFailedUndoPutsTheEditBack() async throws {
-        let store = try store(FakeSnapshots(fresh: .success(try await live())), FailingSecond())
+        let writer = HeldWriter(failing: [2])
+        let store = try makeStore(writer: writer)
         await store.load(demo: false)
-        let row = try #require(store.snapshot?.transactions[1])
-        try await store.apply(.review(row, reviewed: true))
+        let edit = Task { try? await store.review("t2", true) }
+        await writer.gate.open()
+        await edit.value
         await #expect(throws: ApiError.status(500)) { try await store.undo() }
-        #expect(store.snapshot?.transactions[1].reviewed == true)
+        #expect(await store.unreviewed() == ["t1"])
         #expect(store.undoable == nil)
     }
 
     @Test func aFailedLiveEditNeverReachesDemo() async throws {
         let writer = HeldWriter()
-        let store = try store(FakeSnapshots(fresh: .success(try await live())), writer)
+        let store = try makeStore(writer: writer)
         await store.load(demo: false)
-        let row = try #require(store.snapshot?.transactions[1])
-        let edit = Task { try? await store.apply(.review(row, reviewed: true)) }
-        while writer.sent.withLock({ $0 }) == 0 { await Task.yield() }
+        let edit = Task { try? await store.review("t2", true) }
+        await writer.gate.reached()
         await store.load(demo: true)
+        let demo = await store.unreviewed()
         await writer.gate.open()
         await edit.value
-        #expect(store.snapshot?.asOf == "2030-01-15")
+        #expect(await store.unreviewed() == demo)
         #expect(store.sync == .idle)
     }
 
     @Test func aLateRefreshNeverReachesDemo() async throws {
-        let snapshots = HeldSnapshots(try await live())
-        let store = try store(snapshots)
+        let snapshots = HeldSnapshots()
+        let store = try makeStore(snapshots: snapshots)
         let refresh = Task { await store.load(demo: false) }
         await snapshots.gate.reached()
         await store.load(demo: true)
+        let demo = await store.unreviewed()
         await snapshots.gate.open()
         await refresh.value
-        #expect(store.snapshot?.asOf == "2030-01-15")
+        #expect(await store.unreviewed() == demo)
     }
 
     @Test func signOutBeatsALateRefresh() async throws {
-        let snapshots = HeldSnapshots(try await live())
-        let store = try store(snapshots)
+        let snapshots = HeldSnapshots()
+        let store = try makeStore(snapshots: snapshots)
         let refresh = Task { await store.load(demo: false) }
         await snapshots.gate.reached()
         await store.signOut()
         await snapshots.gate.open()
         await refresh.value
-        #expect(store.snapshot == nil)
+        #expect(!store.hasData)
     }
 
     @Test func leavingDemoDropsDemoRows() async throws {
-        let store = try store(FakeSnapshots(fresh: .failure(.offline)))
+        let store = try makeStore(snapshots: FakeSnapshots(fresh: .failure(.offline)))
         await store.load(demo: true)
         await store.load(demo: false)
-        #expect(store.snapshot == nil)
+        #expect(!store.hasData)
         #expect(store.sync == .offline)
-    }
-}
-
-final class FailingSecond: ApiWriter {
-    let count = Mutex(0)
-
-    func send(_ request: ApiRequest) async throws -> Data {
-        if count.withLock({ $0 += 1; return $0 }) > 1 { throw ApiError.status(500) }
-        return Data()
     }
 }

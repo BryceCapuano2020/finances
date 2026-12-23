@@ -2,17 +2,16 @@ import FinancesKit
 import SwiftUI
 
 struct AccountDetailScreen: View {
-    @Environment(AppStore.self) private var store
     let id: String
+    @State private var view: AccountPageView?
 
     var body: some View {
-        let account = store.snapshot?.account(id)
         ScreenList {
-            if let account {
+            if let account = view?.account {
                 Section {
-                    Figure(label: "Balance") { BalanceText(account: account) }
+                    Figure("Balance", text: account.balance)
                     Figure("Institution", text: account.institution)
-                    Figure("Type", text: account.type.title)
+                    Figure("Type", text: account.type)
                 }
                 Section {
                     DetailsDisclosure {
@@ -20,11 +19,12 @@ struct AccountDetailScreen: View {
                         if let mask = account.mask { Figure("Ending", text: mask) }
                     }
                 }
-            } else {
+            } else if view != nil {
                 EmptyLine(text: "Account not found")
             }
         }
-        .navigationTitle(account?.name ?? "")
+        .navigationTitle(view?.account?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .loading($view, from: "account", with: IdParams(id))
     }
 }

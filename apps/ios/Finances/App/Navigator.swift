@@ -16,11 +16,12 @@ final class Navigator {
         if tab == .settings, let page = launch.page.flatMap(Self.settingsPage) { paths[.settings] = [page] }
     }
 
-    func openLaunchRow(in snapshot: Snapshot) {
+    func openLaunchRow(in store: AppStore) async {
         guard let launch, launch.opensFirstRow else { return }
         self.launch = nil
-        guard let first = FirstRow.destination(page: launch.page ?? tab.rawValue, in: snapshot) else { return }
-        paths[tab, default: []].append(first)
+        let first: FirstRowView? = await store.view("firstRow", PageParams(launch.page ?? tab.rawValue))
+        guard let destination = first.flatMap(Destination.init) else { return }
+        paths[tab, default: []].append(destination)
     }
 
     func openSignIn() {
@@ -39,15 +40,15 @@ final class Navigator {
     }
 }
 
-enum FirstRow {
-    static func destination(page: String, in snapshot: Snapshot) -> Destination? {
-        switch page {
-        case "transactions", "overview", "spending": snapshot.transactions.first.map { .transaction($0.id) }
-        case "review": snapshot.transactions.first { !$0.reviewed && !$0.pending }.map { .transaction($0.id) }
-        case "budget", "categories": snapshot.categories.first { $0.kind == .expense }.map { .category($0.id) }
-        case "wealth", "connections": snapshot.accounts.first.map { .account($0.id) }
-        case "rules": snapshot.rules.first.map { .rule($0.id) }
-        default: nil
+extension Destination {
+    init?(_ row: FirstRowView) {
+        guard let id = row.id else { return nil }
+        switch row.kind {
+        case "transaction": self = .transaction(id)
+        case "category": self = .category(id)
+        case "account": self = .account(id)
+        case "rule": self = .rule(id)
+        default: return nil
         }
     }
 }

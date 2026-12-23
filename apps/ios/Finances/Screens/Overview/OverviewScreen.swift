@@ -4,7 +4,7 @@ import SwiftUI
 struct OverviewScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(PeriodState.self) private var periods
-    @State private var view: OverviewText?
+    @State private var view: OverviewView?
 
     var body: some View {
         ScreenList {
@@ -40,13 +40,10 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-            } else if store.snapshot == nil {
+            } else if !store.hasData {
                 EmptyLine(text: "No data yet")
             }
         }
-        .task(id: ScreenKey(store.snapshot, periods.period)) {
-            guard let snapshot = store.snapshot, let period = periods.period else { view = nil; return }
-            view = try? await store.logic.overview(snapshot, period: period, today: store.today)
-        }
+        .loading($view, from: "overview", with: periods.period.map(PeriodParams.init))
     }
 }

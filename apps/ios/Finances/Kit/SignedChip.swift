@@ -2,18 +2,16 @@ import FinancesKit
 import SwiftUI
 
 struct SignedChip: View {
-    let cents: Cents
-    var kind: CategoryKind?
-    var overspend = false
+    let amount: Amount
 
     var body: some View {
-        let tone = ChipTone(cents: cents, kind: kind, overspend: overspend)
-        MoneyText(cents: cents, style: .signed)
+        Text(amount.text)
+            .monospacedDigit()
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(tone.color)
+            .foregroundStyle(amount.tone.color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(tone.color.opacity(tone == .neutral ? 0.08 : 0.12), in: Capsule())
+            .background(amount.tone.color.opacity(amount.tone == .neutral ? 0.08 : 0.12), in: Capsule())
     }
 }
 
@@ -23,7 +21,6 @@ extension ChipTone {
         case .positive: .green
         case .neutral: .primary
         case .muted: .secondary
-        case .negative: .red
         }
     }
 }

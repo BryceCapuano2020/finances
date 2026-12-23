@@ -2,40 +2,43 @@ import FinancesKit
 import SwiftUI
 
 struct BudgetScreen: View {
-    @Environment(AppStore.self) private var store
     @Environment(PeriodState.self) private var periods
-    @State private var sections: [BudgetSection] = []
+    @State private var view: BudgetView?
+
+    private var month: PeriodParams? {
+        periods.period.flatMap { $0.kind == .month ? PeriodParams($0) : nil }
+    }
 
     var body: some View {
         ScreenList {
             Section { PeriodBar(kinds: [.month]) }
-            if sections.isEmpty { EmptyLine(text: "No categories") }
-            ForEach(sections, id: \.key) { section in
+            if view?.sections.isEmpty == true { EmptyLine(text: "No categories") }
+            ForEach(view?.sections ?? [], id: \.key) { section in
                 Section(section.label) {
-                    ForEach(section.rows, id: \.id) { row($0) }
+                    ForEach(section.rows) { row($0) }
                 }
             }
         }
         .navigationTitle("Budget")
-        .task(id: ScreenKey(store.snapshot, periods.period)) {
-            guard let snapshot = store.snapshot, let period = periods.period else { sections = []; return }
-            guard period.kind == .month else { try? await periods.choose(.month); return }
-            sections = (try? await store.logic.budgetSections(snapshot, period: period, today: store.today)) ?? []
+        .loading($view, from: "budget", with: month)
+        .task(id: periods.period) {
+            if let period = periods.period, period.kind != .month { try? await periods.choose(.month) }
         }
     }
 
     @ViewBuilder
-    private func row(_ row: BudgetSection.Row) -> some View {
+    private func row(_ row: BudgetView.Section.Line) -> some View {
         let content = HStack(spacing: 12) {
-            CategoryIcon(category: store.snapshot?.category(row.id))
+            CategoryIcon(category: row.category)
             Text(row.name)
             Spacer()
-            if store.snapshot?.category(row.id) != nil || row.planCents != 0 {
-                MoneyText(cents: row.planCents)
+            if let planned = row.planned {
+                Text(planned)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         }
-        if store.snapshot?.category(row.id) == nil {
+        if row.category == nil {
             content
         } else {
             NavigationLink(value: Destination.category(row.id)) { content }

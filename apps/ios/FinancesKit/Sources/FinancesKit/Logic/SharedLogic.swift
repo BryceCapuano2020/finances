@@ -7,6 +7,30 @@ public enum SharedLogicError: Error, Equatable {
     case failed(String)
 }
 
+private struct Failure: Decodable {
+    var error: String
+}
+
+private struct Opened: Decodable {
+    var changed: Bool
+}
+
+private struct Mark: Decodable {
+    var mark: Int
+}
+
+private struct Version: Decodable {
+    var version: String
+}
+
+private struct Today: Decodable {
+    var today: String
+}
+
+private struct TimeZoneInput: Encodable {
+    var timeZone: String
+}
+
 public actor SharedLogic: FinanceLogic {
     private let context: JSContext
     private let facade: JSValue
@@ -24,41 +48,73 @@ public actor SharedLogic: FinanceLogic {
         self.facade = facade
     }
 
-    public func call(_ method: String, input: String) throws -> String {
+    private func run(_ function: String, _ arguments: [Any]) throws -> String {
         context.exception = nil
-        let result = facade.invokeMethod("call", withArguments: [method, input])
+        let result = facade.invokeMethod(function, withArguments: arguments)
         if let exception = context.exception {
             throw SharedLogicError.exception(exception.toString())
         }
-        guard let output = result?.toString() else { throw SharedLogicError.failed("No output from \(method)") }
-        if let failure = try? JSONDecoder().decode(ErrorOutput.self, from: Data(output.utf8)) {
-            throw SharedLogicError.failed(failure.error)
+        guard let output = result?.toString() else { throw SharedLogicError.failed("No output from \(function)") }
+        if output.hasPrefix(#"{"error":"#) {
+            throw SharedLogicError.failed(try JSONDecoder().decode(Failure.self, from: Data(output.utf8)).error)
         }
         return output
     }
 
-    func invoke<Input: Encodable, Output: Decodable>(_ method: String, _ input: Input) throws -> Output {
-        let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
-        return try JSONDecoder().decode(Output.self, from: Data(try call(method, input: json).utf8))
+    private func json(_ value: some Encodable) throws -> String {
+        String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+    }
+
+    private func decoded<Output: Decodable>(_ output: String) throws -> Output {
+        try JSONDecoder().decode(Output.self, from: Data(output.utf8))
+    }
+
+    func call<Output: Decodable>(_ method: String, _ input: some Encodable) throws -> Output {
+        try decoded(run("call", [method, json(input)]))
     }
 
     public func version() throws -> String {
-        try (invoke("version", NoInput()) as VersionOutput).version
+        try (call("version", NoParams()) as Version).version
     }
 
     public func today(timeZone: String) throws -> String {
-        try (invoke("today", TodayInput(timeZone: timeZone)) as TodayOutput).today
+        try (call("today", TimeZoneInput(timeZone: timeZone)) as Today).today
     }
 
     public func demo() throws -> Demo {
-        try invoke("demo", NoInput())
+        try call("demo", NoParams())
     }
 
-    public func rooms(snapshot: Snapshot, today: String) throws -> RoomFigures {
-        try invoke("rooms", RoomsInput(snapshot: snapshot, today: today))
+    public func open(_ text: String, today: String, since: Int? = nil) throws -> Bool {
+        let arguments: [Any] = since.map { [text, today, $0] } ?? [text, today]
+        return try (decoded(run("open", arguments)) as Opened).changed
     }
 
-    public func format(cents: Cents, style: MoneyStyle) throws -> String {
-        try (invoke("format", FormatInput(cents: cents, style: style)) as FormatOutput).text
+    public func mark() throws -> Int {
+        try (decoded(run("mark", [])) as Mark).mark
+    }
+
+    public func view<View: Decodable & Sendable>(_ name: String, _ params: some Encodable & Sendable) throws -> View {
+        try decoded(run("view", [name, json(params)]))
+    }
+
+    public func edit(_ name: String, _ input: some Encodable & Sendable) throws -> PendingEdit {
+        try decoded(run("edit", [name, json(input)]))
+    }
+
+    public func confirm(_ token: Int) {
+        _ = try? run("confirm", [token])
+    }
+
+    public func revert(_ token: Int) {
+        _ = try? run("revert", [token])
+    }
+
+    public func savedText() throws -> String {
+        try run("text", [])
+    }
+
+    public func close() {
+        _ = try? run("close", [])
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 public protocol SnapshotSource: Sendable {
-    func snapshot(from: String, to: String) async throws -> Snapshot
+    func snapshot(from: String, to: String) async throws -> String
 }
 
 public struct ApiClient: SnapshotSource, ApiWriter {
@@ -15,10 +15,10 @@ public struct ApiClient: SnapshotSource, ApiWriter {
         self.transport = transport
     }
 
-    public func snapshot(from: String, to: String) async throws -> Snapshot {
+    public func snapshot(from: String, to: String) async throws -> String {
         let path = "api/snapshot?from=\(from)&to=\(to)"
         let data = try await send(ApiRequest(method: .get, path: path, body: nil))
-        return try JSONDecoder().decode(Snapshot.self, from: data)
+        return String(decoding: data, as: UTF8.self)
     }
 
     public func send(_ request: ApiRequest) async throws -> Data {
@@ -38,11 +38,19 @@ public struct ApiClient: SnapshotSource, ApiWriter {
     private func urlRequest(_ url: URL, _ request: ApiRequest, signedBy stored: Credentials) -> URLRequest {
         var urlRequest = URLRequest(url: url, timeoutInterval: Self.timeout)
         urlRequest.httpMethod = request.method.rawValue
-        urlRequest.httpBody = request.body
+        urlRequest.httpBody = request.body.map { Data($0.utf8) }
         urlRequest.setValue(stored.clientId, forHTTPHeaderField: "CF-Access-Client-Id")
         urlRequest.setValue(stored.clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
         if request.body != nil { urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if request.method != .get { urlRequest.setValue(Self.origin(of: stored.baseURL), forHTTPHeaderField: "Origin") }
         return urlRequest
+    }
+
+    static func origin(of url: URL) -> String {
+        let scheme = url.scheme?.lowercased() ?? ""
+        let standard = scheme == "https" ? 443 : 80
+        let port = url.port.flatMap { $0 == standard ? nil : ":\($0)" } ?? ""
+        return "\(scheme)://\(url.host(percentEncoded: true)?.lowercased() ?? "")\(port)"
     }
 }

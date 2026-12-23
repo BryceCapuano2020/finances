@@ -2,55 +2,39 @@ import FinancesKit
 import SwiftUI
 
 struct TransactionsScreen: View {
-    @Environment(AppStore.self) private var store
     @Environment(PeriodState.self) private var periods
-    @State private var rows: [FinancesKit.Transaction] = []
+    @State private var view: RowsView?
 
     var body: some View {
         ScreenList {
             Section { PeriodBar() }
             Section {
-                if rows.isEmpty { EmptyLine(text: "No transactions") }
-                ForEach(rows, id: \.id) { transaction in
-                    NavigationLink(value: Destination.transaction(transaction.id)) {
-                        TransactionRow(transaction: transaction)
+                if view?.rows.isEmpty == true { EmptyLine(text: "No transactions") }
+                ForEach(view?.rows ?? []) { row in
+                    NavigationLink(value: Destination.transaction(row.id)) {
+                        TransactionRow(row: row)
                     }
                 }
             }
         }
-        .task(id: ScreenKey(store.snapshot, periods.period)) {
-            guard let snapshot = store.snapshot, let period = periods.period else { rows = []; return }
-            rows = (try? await store.logic.transactions(snapshot, in: period)) ?? []
-        }
+        .loading($view, from: "transactions", with: periods.period.map(PeriodParams.init))
     }
 }
 
 struct TransactionRow: View {
-    @Environment(AppStore.self) private var store
-    let transaction: FinancesKit.Transaction
+    let row: Row
 
     var body: some View {
-        let category = store.snapshot?.category(transaction.categoryId)
         HStack(spacing: 12) {
-            CategoryIcon(category: category)
+            CategoryIcon(category: row.category)
             VStack(alignment: .leading) {
-                Text(transaction.merchant)
-                Text(PeriodLabel.date(transaction.date, .dateTime.month(.abbreviated).day()))
+                Text(row.title)
+                Text(PeriodLabel.date(row.date, .dateTime.month(.abbreviated).day()))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            SignedChip(cents: transaction.amountCents, kind: category?.kind)
+            SignedChip(amount: row.amount)
         }
-    }
-}
-
-extension Snapshot {
-    func category(_ id: String?) -> FinancesKit.Category? {
-        categories.first { $0.id == id }
-    }
-
-    func account(_ id: String?) -> Account? {
-        accounts.first { $0.id == id }
     }
 }

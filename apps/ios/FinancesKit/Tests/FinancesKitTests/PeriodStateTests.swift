@@ -4,11 +4,15 @@ import Testing
 @MainActor
 struct PeriodStateTests {
     func ready() async throws -> PeriodState {
-        let logic = try Stub.logic()
-        let demo = try await logic.demo()
+        try await opened().0
+    }
+
+    func opened() async throws -> (PeriodState, SharedLogic) {
+        let logic = try Shared.logic()
+        _ = try await logic.open(snapshotText(), today: today)
         let state = PeriodState(logic: CorePeriods(logic: logic))
-        try await state.reset(snapshot: demo.snapshot, today: demo.today)
-        return state
+        try await state.reset(today: today)
+        return (state, logic)
     }
 
     @Test func opensOnTheCurrentMonth() async throws {
@@ -53,20 +57,17 @@ struct PeriodStateTests {
     }
 
     @Test func newDataKeepsTheShownPeriod() async throws {
-        let logic = try Stub.logic()
-        let demo = try await logic.demo()
         let state = try await ready()
         try await state.step(1)
-        try await state.reset(snapshot: demo.snapshot, today: demo.today)
+        try await state.reset(today: today)
         #expect(state.period?.start == "2030-02-01")
     }
 
     @Test func aNewDayOpensItsPeriod() async throws {
-        let logic = try Stub.logic()
-        let demo = try await logic.demo()
-        let state = try await ready()
+        let (state, logic) = try await opened()
         try await state.step(1)
-        try await state.reset(snapshot: demo.snapshot, today: "2030-01-16")
+        _ = try await logic.open(snapshotText(), today: "2030-01-16")
+        try await state.reset(today: "2030-01-16")
         #expect(state.period?.start == "2030-01-01")
     }
 }

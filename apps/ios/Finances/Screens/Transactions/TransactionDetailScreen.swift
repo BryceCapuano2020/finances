@@ -4,37 +4,38 @@ import SwiftUI
 struct TransactionDetailScreen: View {
     @Environment(AppStore.self) private var store
     let id: String
+    @State private var view: TransactionView?
 
     var body: some View {
         ScreenList {
-            if let transaction = store.snapshot?.transactions.first(where: { $0.id == id }) {
-                let category = store.snapshot?.category(transaction.categoryId)
+            if let transaction = view?.transaction {
                 Section {
-                    Figure(label: "Amount") { SignedChip(cents: transaction.amountCents, kind: category?.kind) }
+                    Figure(label: "Amount") { SignedChip(amount: transaction.amount) }
                     Figure("Date", text: PeriodLabel.date(transaction.date, .dateTime.month(.wide).day().year()))
-                    Figure("Category", text: category?.name ?? "Uncategorized")
-                    Figure("Account", text: store.snapshot?.account(transaction.accountId)?.name ?? "")
+                    Figure("Category", text: transaction.categoryName)
+                    Figure("Account", text: transaction.account)
                 }
                 Section {
-                    Toggle("Reviewed", isOn: reviewed(transaction))
+                    Toggle("Reviewed", isOn: reviewed(transaction.reviewed))
                 }
                 Section {
                     DetailsDisclosure {
-                        Figure("Statement", text: transaction.rawDescription)
+                        Figure("Statement", text: transaction.statement)
                         if !transaction.notes.isEmpty { Figure("Notes", text: transaction.notes) }
                     }
                 }
-            } else {
+            } else if view != nil {
                 EmptyLine(text: "Transaction not found")
             }
         }
-        .navigationTitle(store.snapshot?.transactions.first { $0.id == id }?.merchant ?? "")
+        .navigationTitle(view?.transaction?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .loading($view, from: "transaction", with: IdParams(id))
     }
 
-    private func reviewed(_ transaction: FinancesKit.Transaction) -> Binding<Bool> {
-        Binding(get: { transaction.reviewed }) { value in
-            Task { try? await store.apply(.review(transaction, reviewed: value)) }
+    private func reviewed(_ current: Bool) -> Binding<Bool> {
+        Binding(get: { current }) { value in
+            Task { try? await store.review(id, value) }
         }
     }
 }

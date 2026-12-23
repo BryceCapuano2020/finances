@@ -1,18 +1,21 @@
 import {
   DEMO_TODAY,
   demoSnapshot,
+  formatDollars,
   includedFlexible,
   overviewStrip,
   periodOf,
   periodSpentCents,
 } from "@finances/core";
 import { describe, expect, test } from "vitest";
-import { call } from "./call.ts";
+import * as session from "../session.ts";
 
-const ask = (method: string, input: object) => JSON.parse(call(method, JSON.stringify(input)));
 const snapshot = demoSnapshot();
-const overview = (kind: "week" | "month") =>
-  ask("overview", { snapshot, period: periodOf(kind, DEMO_TODAY), today: DEMO_TODAY });
+const ask = (params: object) => {
+  session.open(JSON.stringify(snapshot), DEMO_TODAY);
+  return JSON.parse(session.view("overview", JSON.stringify(params)));
+};
+const overview = (kind: "week" | "month") => ask({ period: periodOf(kind, DEMO_TODAY) });
 
 describe("overview", () => {
   test("shows the month as web does, in text", () => {
@@ -20,7 +23,7 @@ describe("overview", () => {
     const strip = overviewStrip(snapshot, period, DEMO_TODAY);
     const view = overview("month");
     const spent = periodSpentCents(includedFlexible(snapshot), period, DEMO_TODAY);
-    expect(view.spent).toBe(ask("format", { style: "dollars", cents: spent }).text);
+    expect(view.spent).toBe(formatDollars(spent));
     expect(view.flexible).toEqual({
       ofLabel: strip.flexible?.ofLabel,
       leftLabel: strip.flexible?.leftLabel,
@@ -36,16 +39,6 @@ describe("overview", () => {
   });
 
   test("refuses a period with no start", () => {
-    expect(ask("overview", { snapshot, period: {}, today: DEMO_TODAY })).toHaveProperty("error");
-  });
-});
-
-describe("balance format", () => {
-  const balance = (cents: number) => ask("format", { style: "balance", cents }).text;
-
-  test("keeps the minus of a balance below zero", () => {
-    expect(balance(-123_456)).toBe("-$1,235");
-    expect(balance(123_456)).toBe("$1,235");
-    expect(balance(-20)).toBe("$0");
+    expect(ask({ period: {} })).toHaveProperty("error");
   });
 });

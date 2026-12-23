@@ -10,7 +10,7 @@ public enum CategorySymbol {
         ("tax", "building.columns"), ("paycheck", "dollarsign"), ("salary", "dollarsign"), ("interest", "percent"),
     ]
 
-    public static func name(for category: Category?) -> String {
+    public static func name(for category: CategoryRef?) -> String {
         guard let category else { return "questionmark.circle" }
         if category.kind == .transfer { return "arrow.left.arrow.right" }
         let text = "\(category.name) \(category.group)".lowercased()

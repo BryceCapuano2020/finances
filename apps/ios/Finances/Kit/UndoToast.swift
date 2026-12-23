@@ -6,9 +6,9 @@ struct UndoToast: View {
     static let shownFor = Duration.seconds(5)
 
     var body: some View {
-        if let edit = store.undoable {
+        if let undo = store.undoable {
             HStack {
-                Text(edit.title)
+                Text(undo.label)
                 Spacer()
                 Button("Undo") { Task { try? await store.undo() } }
                     .fontWeight(.semibold)
@@ -18,7 +18,7 @@ struct UndoToast: View {
             .padding(.horizontal)
             .padding(.bottom, 64)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-            .task(id: edit.id) {
+            .task(id: undo.token) {
                 try? await Task.sleep(for: Self.shownFor)
                 guard !Task.isCancelled else { return }
                 store.dismissUndo()

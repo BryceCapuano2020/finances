@@ -2,25 +2,20 @@ import FinancesKit
 import SwiftUI
 
 struct ReviewScreen: View {
-    @Environment(AppStore.self) private var store
-
-    @State private var queue: [FinancesKit.Transaction] = []
+    @State private var view: RowsView?
 
     var body: some View {
         ScreenList {
             Section {
-                if queue.isEmpty { EmptyLine(text: "All reviewed") }
-                ForEach(queue, id: \.id) { transaction in
-                    NavigationLink(value: Destination.transaction(transaction.id)) {
-                        TransactionRow(transaction: transaction)
+                if view?.rows.isEmpty == true { EmptyLine(text: "All reviewed") }
+                ForEach(view?.rows ?? []) { row in
+                    NavigationLink(value: Destination.transaction(row.id)) {
+                        TransactionRow(row: row)
                     }
                 }
             }
         }
         .navigationTitle("Review")
-        .task(id: ScreenKey(store.snapshot)) {
-            guard let snapshot = store.snapshot else { queue = []; return }
-            queue = (try? await store.logic.reviewQueue(snapshot)) ?? []
-        }
+        .loading($view, from: "review")
     }
 }

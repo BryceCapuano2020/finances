@@ -2,22 +2,22 @@ import FinancesKit
 import SwiftUI
 
 struct RuleDetailScreen: View {
-    @Environment(AppStore.self) private var store
     let id: String
+    @State private var view: RuleView?
 
     var body: some View {
-        let rule = store.snapshot?.rules.first { $0.id == id }
         ScreenList {
-            if let rule {
+            if let rule = view?.rule {
                 Section {
-                    Figure("Matches", text: RuleText.summary(rule))
-                    Figure("Category", text: store.snapshot?.category(rule.actions.setCategoryId)?.name ?? "Unchanged")
+                    Figure("Matches", text: rule.summary)
+                    Figure("Category", text: rule.category)
                 }
-            } else {
+            } else if view != nil {
                 EmptyLine(text: "Rule not found")
             }
         }
         .navigationTitle("Rule")
         .navigationBarTitleDisplayMode(.inline)
+        .loading($view, from: "rule", with: IdParams(id))
     }
 }
