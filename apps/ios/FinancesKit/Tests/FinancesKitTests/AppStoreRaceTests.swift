@@ -122,11 +122,13 @@ struct AppStoreRaceTests {
 
     @Test func aFailedUndoPutsTheEditBack() async throws {
         let writer = HeldWriter(failing: [2])
-        let store = try makeStore(writer: writer)
+        let snapshots = FakeSnapshots()
+        let store = try makeStore(snapshots: snapshots, writer: writer)
         await store.load(demo: false)
         let edit = Task { try? await store.review("t2", true) }
         await writer.gate.open()
         await edit.value
+        snapshots.fresh.withLock { $0 = .success(snapshotText(reviewed: ["t2"])) }
         await #expect(throws: ApiError.status(500)) { try await store.undo() }
         #expect(await store.unreviewed() == ["t1"])
         #expect(store.undoable == nil)

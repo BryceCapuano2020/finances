@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppStore.self) private var store
     @Binding var query: TransactionsQuery
     @Binding var group: String
     let filters: TransactionsView.Filters?
@@ -72,7 +73,7 @@ struct TransactionFilterSheet: View {
     @ViewBuilder
     private func bound(_ title: String, _ path: WritableKeyPath<TransactionsQuery, String?>) -> some View {
         let isSet = Binding(get: { query[keyPath: path] != nil }) { on in
-            query[keyPath: path] = on ? text(.now) : nil
+            query[keyPath: path] = on ? store.today : nil
         }
         Toggle(title, isOn: isSet)
         if let iso = query[keyPath: path] {

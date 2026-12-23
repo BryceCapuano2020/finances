@@ -8,9 +8,7 @@ export const sampleChange = ({ snapshot }: World): Change => {
   const [first, second] = [...snapshot.transactions]
     .filter((t) => t.date <= DEMO_TODAY && t.amountCents < 0 && t.categoryId && !t.reviewed)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const other = snapshot.categories.find(
-    (c) => c.kind === "expense" && c.id !== first?.categoryId,
-  );
+  const other = snapshot.categories.find((c) => c.kind === "expense" && c.id !== first?.categoryId);
   if (!first || !second || !other) return { label: null, apply: (s) => s, requests: [] };
   const half = Math.trunc(first.amountCents / 2);
   const lines = [

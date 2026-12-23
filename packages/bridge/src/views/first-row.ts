@@ -3,7 +3,6 @@ import { text } from "../input.ts";
 import { firstAccount } from "./accounts.ts";
 import type { View, ViewContext } from "./context.ts";
 
-
 const newest = ({ snapshot }: ViewContext) =>
   withoutPostedPending(snapshot.transactions).sort((a, b) => b.date.localeCompare(a.date))[0];
 const expense = ({ snapshot }: ViewContext) =>

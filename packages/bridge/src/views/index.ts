@@ -1,6 +1,6 @@
+import { views as shared } from "@finances/views";
 import { account, accounts, wealth } from "./accounts.ts";
 import { budget } from "./budget.ts";
-import { views as shared } from "@finances/views";
 import type { View } from "./context.ts";
 import { firstRow } from "./first-row.ts";
 import { categories, category, rule, rules } from "./library.ts";

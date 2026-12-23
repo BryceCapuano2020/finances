@@ -247,7 +247,7 @@ export const transactions: View = (context, params: Params = {}) => {
     : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
   const groups = groupsOf(view, rows, grouping, inReview, limit);
-  const more = grouping === "day" && groups.reduce((n, g) => n + g.rows.length, 0) < rows.length;
+  const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
   return {
     title: "Transactions",
     toReview: inReview.size > 0 ? `${inReview.size} to review` : null,

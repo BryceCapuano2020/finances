@@ -49,7 +49,9 @@ struct ReviewScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Undo", systemImage: "arrow.uturn.backward") {
                     guard let token = made.popLast() else { return }
-                    Task { try? await store.undo(token: token) }
+                    Task {
+                        do { try await store.undo(token: token) } catch { made.append(token) }
+                    }
                 }
                 .disabled(made.isEmpty)
             }
@@ -66,7 +68,7 @@ struct ReviewScreen: View {
             CategoryPickerSheet(current: target.current) { category in
                 guard let category, let card = view?.card, card.id == target.id else { return }
                 run(card) {
-                    try await store.patch([card.id], RowPatch(categoryId: .some(category), reviewed: true))
+                    try await store.patch([card.id], RowPatch(categoryId: .some(category), reviewed: true), applied: $0)
                 }
             }
         }
@@ -152,32 +154,37 @@ struct ReviewScreen: View {
             picking = Picking(id: card.id, current: card.picks.first(where: \.selected)?.categoryId)
         case .action(let action):
             guard let set = action.patch else { return act(.other, on: card) }
-            run(card) {
+            run(card) { applied in
                 switch action.type {
-                case "rule": try await store.rule(card.id, visit: view?.visit ?? [])
-                case "confirm": try await store.patch([card.id], set, verb: "confirm")
-                default: try await store.patch([card.id], set)
+                case "rule": try await store.rule(card.id, visit: view?.visit ?? [], applied: applied)
+                case "confirm": try await store.patch([card.id], set, verb: "confirm", applied: applied)
+                default: try await store.patch([card.id], set, applied: applied)
                 }
             }
         case .pick(let pick):
             guard let set = pick.patch else { return }
-            run(card) { try await store.patch([card.id], set) }
+            run(card) { try await store.patch([card.id], set, applied: $0) }
         case .payback(let match):
             run(card) {
-                try await store.payback(card.id, chargeId: match.chargeId, paybackId: match.paybackId)
+                try await store.payback(card.id, chargeId: match.chargeId, paybackId: match.paybackId, applied: $0)
             }
         }
     }
 
-    private func run(_ card: ReviewView.Card, _ save: @escaping () async throws -> Int?) {
+    private func run(_ card: ReviewView.Card, _ save: @escaping (@escaping AppStore.Applied) async throws -> Void) {
         guard let index = view?.cursor, gate.begin(card.id) else { return }
         after = index
         confirmed += 1
         Task {
+            var token: Int?
             do {
-                if let token = try await save() { made.append(token) }
+                try await save {
+                    token = $0
+                    made.append($0)
+                }
                 gate.end()
             } catch {
+                made.removeAll { $0 == token }
                 go(index)
                 gate.end()
             }
@@ -191,7 +198,7 @@ struct ReviewScreen: View {
         case "payback":
             if let index = shown.visit.firstIndex(where: { $0.kind == "payback" }) { go(index) }
         case "done":
-            _ = try? await store.patch(shown.visit.map(\.id), RowPatch(reviewed: true, countAsSpending: .some(true)))
+            try? await store.patch(shown.visit.map(\.id), RowPatch(reviewed: true, countAsSpending: .some(true)))
             store.dismissUndo()
         case "undo":
             if let card = shown.card, let action = card.actions.first {

@@ -215,7 +215,7 @@ struct TransactionDetailScreen: View {
         guard let view, view.missing == nil else { return }
         switch field {
         case .name:
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
             if trimmed.isEmpty {
                 name = view.merchant ?? ""
             } else if trimmed != view.merchant {

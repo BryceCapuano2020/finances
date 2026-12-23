@@ -57,8 +57,10 @@ struct TransactionsScreen: View {
         .onChange(of: query) {
             limit = Self.page
             older = .more
+            selection = []
             if query.text == nil { search = "" }
         }
+        .onChange(of: group) { selection = [] }
         .task(id: view == nil) { await runLaunch() }
         .sheet(isPresented: $filtering) {
             TransactionFilterSheet(query: $query, group: $group, filters: view?.filters)
@@ -224,7 +226,7 @@ struct TransactionsScreen: View {
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button("Reviewed", systemImage: "checkmark.circle") {
-                    review(Array(selection), true)
+                    review(selected, true)
                     finishSelecting()
                 }
                 .disabled(selection.isEmpty)
@@ -232,11 +234,15 @@ struct TransactionsScreen: View {
                 Text("\(selection.count) selected").font(.footnote).foregroundStyle(.secondary).fixedSize()
                 Spacer()
                 Button("Category", systemImage: "square.grid.2x2") {
-                    picking = Picking(ids: Array(selection))
+                    picking = Picking(ids: selected)
                 }
                 .disabled(selection.isEmpty)
             }
         }
+    }
+
+    private var selected: [String] {
+        (view?.groups.flatMap(\.rows) ?? []).map(\.id).filter(selection.contains)
     }
 
     private func pick(_ row: TransactionRowData) {
@@ -257,10 +263,10 @@ struct TransactionsScreen: View {
 
     private func loadOlder() async {
         do {
-            if try await store.loadOlder(query) {
-                olderPages += 1
-            } else {
-                older = .done
+            switch try await store.loadOlder(query) {
+            case true?: olderPages += 1
+            case false?: older = .done
+            case nil: break
             }
         } catch {
             if !Task.isCancelled { older = .failed }

@@ -14,7 +14,7 @@ export interface TxPatch {
 
 export type Verb = "confirm" | "exclude";
 
-export const patchRow = (t: Transaction, patch: TxPatch): Transaction => {
+const patchRow = (t: Transaction, patch: TxPatch): Transaction => {
   const { countAsSpending, merchant, ...rest } = patch;
   const next = { ...t, ...rest } as Transaction;
   if (merchant !== undefined) {
@@ -45,7 +45,7 @@ export const inverse = (t: Transaction, patch: TxPatch): TxPatch => {
   return Object.fromEntries(Object.entries(before).filter(([key]) => touched(key)));
 };
 
-export const changes = (t: Transaction, patch: TxPatch): boolean => {
+const changes = (t: Transaction, patch: TxPatch): boolean => {
   const before: Record<string, unknown> = { ...inverse(t, patch) };
   return Object.entries(patch).some(([key, value]) => before[key] !== value);
 };
@@ -95,7 +95,12 @@ export const patchChange = (world: World, ids: string[], set: TxPatch, verb?: Ve
   if (set.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(set.date))
     throw new Error("date must be YYYY-MM-DD");
   const found = ids.map((id) => findRow(world, id));
-  const kept = set.categoryId === undefined ? found : found.filter((t) => !t.splits?.length);
+  let kept = set.categoryId === undefined ? found : found.filter((t) => !t.splits?.length);
+  if (!kept.length && found.length === 1 && set.reviewed !== undefined) {
+    const { categoryId: _, ...rest } = set;
+    set = rest;
+    kept = found;
+  }
   if (!kept.length) throw new Error("Split rows keep their categories");
   const rows = kept.filter((t) => changes(t, set));
   const befores = rows.map((t) => ({ id: t.id, set: inverse(t, set) }));

@@ -80,7 +80,9 @@ export const ruleChange = (world: World, id: string, visit: Visit[], localId: st
   const save =
     (ruleId: string): Apply =>
     (s) =>
-      body ? { ...s, rules: [...s.rules.filter((r) => r.id !== ruleId), { id: ruleId, ...body }] } : s;
+      body
+        ? { ...s, rules: [...s.rules.filter((r) => r.id !== ruleId), { id: ruleId, ...body }] }
+        : s;
   const review = applyRows(ids.map((other) => ({ id: other, set })));
   const name = titleOf(world, target);
   const updated = also.length ? `. ${also.length} updated` : "";

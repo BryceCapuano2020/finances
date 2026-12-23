@@ -79,14 +79,14 @@ public final class AppStore {
         try await edit("review", ReviewInput(id: id, reviewed: reviewed))
     }
 
-    @discardableResult
-    public func patch(_ ids: [String], _ set: RowPatch, verb: String? = nil) async throws -> Int? {
-        try await edit("patch", PatchInput(ids: ids, set: set, verb: verb))?.token
+    public typealias Applied = @MainActor (Int) -> Void
+
+    public func patch(_ ids: [String], _ set: RowPatch, verb: String? = nil, applied: Applied? = nil) async throws {
+        try await edit("patch", PatchInput(ids: ids, set: set, verb: verb), applied: applied)
     }
 
-    @discardableResult
-    public func setTags(_ id: String, _ tagIds: [String]) async throws -> Int? {
-        try await edit("tags", TagsInput(id: id, tagIds: tagIds))?.token
+    public func setTags(_ id: String, _ tagIds: [String]) async throws {
+        try await edit("tags", TagsInput(id: id, tagIds: tagIds))
     }
 
     public func createTag(_ name: String) async throws -> String? {
@@ -95,14 +95,12 @@ public final class AppStore {
         return reply?.id ?? made.id
     }
 
-    @discardableResult
-    public func payback(_ id: String, chargeId: String, paybackId: String) async throws -> Int? {
-        try await edit("payback", PaybackInput(id: id, chargeId: chargeId, paybackId: paybackId))?.token
+    public func payback(_ id: String, chargeId: String, paybackId: String, applied: Applied? = nil) async throws {
+        try await edit("payback", PaybackInput(id: id, chargeId: chargeId, paybackId: paybackId), applied: applied)
     }
 
-    @discardableResult
-    public func rule(_ id: String, visit: [ReviewVisit]) async throws -> Int? {
-        try await edit("rule", RuleInput(id: id, visit: visit))?.token
+    public func rule(_ id: String, visit: [ReviewVisit], applied: Applied? = nil) async throws {
+        try await edit("rule", RuleInput(id: id, visit: visit), applied: applied)
     }
 
     public func sample() async throws {
@@ -121,8 +119,9 @@ public final class AppStore {
         try await edit("undo", UndoInput(token: token), offersUndo: false, undoing: token)
     }
 
-    public func loadOlder(_ query: TransactionsQuery) async throws -> Bool {
-        guard hasData, !demo, !loadingOlder else { return false }
+    public func loadOlder(_ query: TransactionsQuery) async throws -> Bool? {
+        guard !loadingOlder else { return nil }
+        guard hasData, !demo else { return false }
         loadingOlder = true
         defer { loadingOlder = false }
         let opened = session
@@ -157,18 +156,21 @@ public final class AppStore {
 
     @discardableResult
     private func edit(
-        _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil
+        _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil,
+        applied: Applied? = nil
     ) async throws -> Made? {
         guard hasData else { return nil }
         let opened = session
         let live = !demo
         let seen = failures
-        undoable = nil
         let pending = try await logic.edit(name, input)
         guard opened == session else { return nil }
         latest = pending.token
         if let undoing { undone = Undone(token: undoing, row: pending.row) }
-        if offersUndo, let label = pending.label { undoable = Undo(token: pending.token, label: label) }
+        if pending.label != nil || !pending.requests.isEmpty {
+            undoable = offersUndo ? pending.label.map { Undo(token: pending.token, label: $0) } : nil
+        }
+        if pending.label != nil { applied?(pending.token) }
         revision += 1
         var replies: [String] = []
         if live, !pending.requests.isEmpty {
@@ -182,7 +184,7 @@ public final class AppStore {
                     failures += 1
                     failure = Self.sync(for: error)
                     sync = failure
-                    if pending.requests.count > 1 { await load(demo: false, unseen: seen) }
+                    await load(demo: false, unseen: seen)
                 }
                 throw error
             }

@@ -87,7 +87,7 @@ struct EditTests {
         let older = #"[{"id":"old","accountId":"a1","date":"2025-03-02","amountCents":-900,"merchant":"Bakery","rawDescription":"BAKERY","categoryId":"c1","notes":"","pending":false,"reviewed":true}]"#
         let store = try makeStore(writer: PageWriter(older))
         await store.load(demo: false)
-        #expect(try await store.loadOlder(TransactionsQuery()))
+        #expect(try await store.loadOlder(TransactionsQuery()) == true)
         let list: TransactionsView? = await store.view("transactions", TransactionsParams())
         #expect(list?.groups.flatMap(\.rows).map(\.id) == ["t2", "t1", "old"])
     }
@@ -163,5 +163,40 @@ struct ReviewGateTests {
         gate.end()
         let acted2 = gate.begin("a", at: start + .seconds(2))
         #expect(acted2)
+    }
+}
+
+@MainActor
+struct ReviewUndoTests {
+    @Test func theTokenArrivesBeforeTheSaveLands() async throws {
+        let writer = ReplyWriter(holding: true)
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        let tokens = Mutex<[Int]>([])
+        let save = Task { try await store.patch(["t2"], RowPatch(reviewed: true)) { token in tokens.withLock { $0.append(token) } } }
+        await writer.gate.reached()
+        #expect(tokens.withLock { $0.count } == 1)
+        await writer.gate.open()
+        try await save.value
+    }
+
+    @Test func anEditThatChangesNothingKeepsTheToastAndGivesNoToken() async throws {
+        let store = try makeStore()
+        await store.load(demo: false)
+        try await store.review("t2", true)
+        let toast = store.undoable
+        let tokens = Mutex<[Int]>([])
+        try await store.patch(["t2"], RowPatch(reviewed: true)) { token in tokens.withLock { $0.append(token) } }
+        #expect(store.undoable == toast)
+        #expect(tokens.withLock { $0.isEmpty })
+    }
+
+    @Test func aFailedSingleWriteReadsAgain() async throws {
+        let snapshots = FakeSnapshots()
+        let store = try makeStore(snapshots: snapshots, writer: FakeWriter(failing: ApiError.status(409)))
+        await store.load(demo: false)
+        await #expect(throws: ApiError.status(409)) { try await store.review("t2", true) }
+        #expect(snapshots.days.withLock { $0.count } == 2)
+        #expect(store.sync == .failed("The server answered 409"))
     }
 }

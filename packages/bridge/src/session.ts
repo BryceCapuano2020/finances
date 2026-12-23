@@ -1,5 +1,10 @@
-import { historyStart, type Snapshot, type Transaction, type TransactionQuery } from "@finances/core";
-import { olderPath, OLDER_PAGE, type PageCursor } from "@finances/views/transaction-pages";
+import {
+  historyStart,
+  type Snapshot,
+  type Transaction,
+  type TransactionQuery,
+} from "@finances/core";
+import { OLDER_PAGE, olderPath, type PageCursor } from "@finances/views/transaction-pages";
 import { answer, failure } from "./answer.ts";
 import type { Change, Reply } from "./change.ts";
 import { makers } from "./edits.ts";
@@ -14,6 +19,7 @@ interface Made {
   confirmed: number | null;
   replies: Reply[];
   undone: boolean;
+  undoes: number | null;
 }
 
 interface Pages {
@@ -105,17 +111,22 @@ export const edit = (name: string, input: string): string =>
     const make = Object.hasOwn(makers, name) ? makers[name] : undefined;
     if (!make) throw new Error(`Unknown edit: ${name}`);
     const token = tokens + 1;
+    let undoes: number | null = null;
     const change = make(
       {
         world: state.shown,
         today: state.today,
         localId: `local-${token}`,
-        undo: (of) => undoing(state, of),
+        undo: (of) => {
+          const undone = undoing(state, of);
+          undoes = of;
+          return undone;
+        },
       },
       parseInput(input) as Input,
     );
     tokens = token;
-    state.edits.push({ token, change, confirmed: null, replies: [], undone: false });
+    state.edits.push({ token, change, confirmed: null, replies: [], undone: false, undoes });
     show(state);
     const { label, requests, id = null, row = null, reread = false } = change;
     return { token, label, requests, id, row, reread };
@@ -143,7 +154,9 @@ export const confirm = (token: number, replies: string[] = []): void => {
 export const revert = (token: number): void => {
   const at = held?.edits.findIndex((e) => e.token === token && e.confirmed === null) ?? -1;
   if (!held || at < 0) return;
-  held.edits.splice(at, 1);
+  const [failed] = held.edits.splice(at, 1);
+  const original = held.edits.find((e) => e.token === failed?.undoes);
+  if (original) original.undone = false;
   show(held);
 };
 

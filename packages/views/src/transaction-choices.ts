@@ -1,6 +1,6 @@
 import { normalizeTagName, tagNameProblem } from "@finances/core";
-import { sortCategories } from "./category-order.ts";
 import { iconFor } from "./category-icon.ts";
+import { sortCategories } from "./category-order.ts";
 import { type Params, prepare, text, type View } from "./context.ts";
 
 export const categoryChoices: View = (context, params: Params = {}) => {
@@ -10,8 +10,7 @@ export const categoryChoices: View = (context, params: Params = {}) => {
   const starts = (name: string) => (name.toLowerCase().startsWith(q) ? 0 : 1);
   const matches = sortCategories(snapshot.categories).filter(
     (c) =>
-      (!c.disabled || c.id === current) &&
-      (!q || `${c.name} ${c.group}`.toLowerCase().includes(q)),
+      (!c.disabled || c.id === current) && (!q || `${c.name} ${c.group}`.toLowerCase().includes(q)),
   );
   if (q) matches.sort((a, b) => starts(a.name) - starts(b.name));
   const rows = matches.map((c) => ({

@@ -99,9 +99,7 @@ describe("tags", () => {
     expect(sent(added)).toEqual([["POST", "api/tags", { name: "Trip" }]]);
     session.confirm(added.token, ['{"id":"manual:tag1","name":"Trip"}']);
     const made = edit("tags", { id: "t1", tagIds: ["manual:tag1"] });
-    expect(sent(made)).toEqual([
-      ["PUT", "api/transactions/t1/tags", { tagIds: ["manual:tag1"] }],
-    ]);
+    expect(sent(made)).toEqual([["PUT", "api/transactions/t1/tags", { tagIds: ["manual:tag1"] }]]);
     expect(made.label).toBe("Tagged #Trip");
     expect(shownRow("t1").tags).toEqual(["#Trip"]);
     session.confirm(made.token, []);
@@ -219,5 +217,27 @@ describe("accounts", () => {
   test("lists the account filter as web does", () => {
     open(household({ accounts: [account("a1", { userName: "Joint" })] }));
     expect(view("transactions").filters.accounts[0].name).toBe("Joint");
+  });
+});
+
+describe("when a save fails", () => {
+  test("a failed undo can be tried again", () => {
+    const made = edit("patch", { ids: ["t1"], set: { reviewed: true } });
+    session.confirm(made.token, []);
+    const back = edit("undo", { token: made.token });
+    session.revert(back.token);
+    expect(edit("undo", { token: made.token }).requests).toHaveLength(1);
+  });
+
+  test("a category pick on a split card marks it reviewed and keeps the split", () => {
+    const splits = [
+      { categoryId: "c1", amountCents: -1000 },
+      { categoryId: "c2", amountCents: -234 },
+    ];
+    open(household({ categories, transactions: [row("t1", { splits, categoryId: null })] }));
+    const made = edit("patch", { ids: ["t1"], set: { categoryId: "c1", reviewed: true } });
+    expect(made.requests).toEqual([
+      { method: "PATCH", path: "api/transactions/t1", body: '{"reviewed":true}' },
+    ]);
   });
 });

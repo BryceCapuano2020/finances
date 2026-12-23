@@ -28,9 +28,9 @@ struct TagPickerSheet: View {
                 if let name = view?.create {
                     Button("Create #\(name)", systemImage: "plus") {
                         Task {
-                            if let made = try? await store.createTag(name) {
-                                _ = try? await store.setTags(id, selected + [made])
-                            }
+                            guard let made = try? await store.createTag(name) else { return }
+                            let page: TransactionPageView? = await store.view("transaction", IdParams(id))
+                            try? await store.setTags(id, (page?.tags?.map(\.id) ?? selected) + [made])
                         }
                         dismiss()
                     }

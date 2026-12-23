@@ -30,9 +30,7 @@ export const olderPath = (
     ["before", after ? `${after.date}|${after.id}` : undefined],
   ];
   const search = pairs
-    .flatMap(([key, value]) =>
-      value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`],
-    )
+    .flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`]))
     .join("&");
   return `api/transactions?${search}`;
 };
