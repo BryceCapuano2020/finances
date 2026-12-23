@@ -5,10 +5,14 @@ import {
   type DateRange,
   entryStatuses,
   type IsoDate,
+  monthEnd,
+  monthOf,
   proposeEdits,
   rangeProblem,
   type ScheduleEntry,
+  type ScheduleRow,
   arg as s,
+  scheduleView,
   yearlyEntryCents,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
@@ -20,6 +24,7 @@ const HISTORY_DAYS = 730;
 const kind = s.oneOf(["paycheck", "bill", "subscription"]);
 const state = s.oneOf(["suggested", "confirmed", "dismissed"]);
 const status = s.oneOf(["paid", "part-paid", "due", "late"]);
+const entryStatus = s.oneOf(["paid", "part-paid", "due", "late", "ended"]);
 
 const entryRow = s.obj({
   id: s.str(),
@@ -38,7 +43,9 @@ const entryRow = s.obj({
   strength: s.nullable(s.oneOf(["strong", "weak"])),
   dismissed_edits: s.arr(s.json()),
   next_due: s.nullable(s.date()),
-  status: s.nullable(status),
+  status: s.nullable(entryStatus),
+  problem: s.nullable(s.obj({ type: s.oneOf(["quiet", "once"]), date: s.date() })),
+  range: s.nullable(s.obj({ low_cents: s.cents(), high_cents: s.cents() })),
   yearly_cents: s.cents(),
   suggested: s.bool(),
 });
@@ -60,6 +67,11 @@ const editRow = s.obj({
   since: s.opt(s.date()),
   ends_on: s.opt(s.date()),
   payee: s.opt(s.str()),
+});
+
+const rowNotes = (row?: ScheduleRow) => ({
+  problem: row?.problem ?? null,
+  range: row?.range ? { low_cents: row.range.lowCents, high_cents: row.range.highCents } : null,
 });
 
 const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
@@ -116,6 +128,17 @@ export const getSchedule = readTool({
       return found && wanted ? [{ entry: e, ...found }] : [];
     });
     const shown = new Set(listed.map((l) => l.entry.id));
+    const proposed = proposeEdits(entries, snapshot.transactions, ctx.today);
+    const month = monthOf(ctx.today);
+    const screen = scheduleView(
+      entries,
+      snapshot.transactions,
+      { from: `${month}-01`, to: monthEnd(month) },
+      ctx.today,
+    ).rows;
+    const onScreen = new Map(
+      [...screen.paychecks, ...screen.bills, ...screen.subscriptions].map((r) => [r.entry.id, r]),
+    );
     const before = beforeNextPaycheck(entries, snapshot.transactions, ctx.today);
     const due = (d: (typeof before.unpaid)[number]) => {
       const entry = byId.get(d.entryId) as ScheduleEntry;
@@ -132,6 +155,7 @@ export const getSchedule = readTool({
     return {
       currency: CURRENCY,
       entries: listed.map(({ entry: e, nextDue, status }) => ({
+        ...rowNotes(onScreen.get(e.id)),
         id: e.id,
         kind: e.kind,
         name: e.name,
@@ -147,12 +171,12 @@ export const getSchedule = readTool({
         state: e.state,
         strength: e.strength,
         dismissed_edits: e.dismissedEdits.map((edit) => ({ ...edit })),
-        next_due: nextDue,
-        status,
+        next_due: onScreen.get(e.id)?.status === "ended" ? null : nextDue,
+        status: onScreen.get(e.id)?.status === "ended" ? ("ended" as const) : status,
         yearly_cents: yearlyEntryCents(e, ctx.today),
         suggested: suggested(e),
       })),
-      edits: proposeEdits(entries, snapshot.transactions, ctx.today)
+      edits: proposed
         .filter((edit) => shown.has(edit.entryId))
         .map((edit) => ({
           entry_id: edit.entryId,

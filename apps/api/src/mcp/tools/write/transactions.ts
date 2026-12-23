@@ -3,6 +3,7 @@ import {
   argOf,
   type CategoryKind,
   deleteTransactions,
+  inReviewQueue,
   linkTransactions,
   linkTransactionsArgs,
   MAX_MERCHANT,
@@ -176,7 +177,7 @@ const matching = async (
     ...(q.to ? { to: q.to } : {}),
     ...(q.reviewed === undefined ? {} : { reviewed: q.reviewed }),
   });
-  return ok(found.map((t) => t.id));
+  return ok((q.reviewed === false ? found.filter(inReviewQueue) : found).map((t) => t.id));
 };
 
 const selected = async (

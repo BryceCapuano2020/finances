@@ -1,5 +1,6 @@
 import {
   historyStart,
+  inReviewQueue,
   invalidInput,
   listedSpentCents,
   neverPostedIds,
@@ -216,6 +217,6 @@ export const searchTransactions = readTool({
       ...(args.include_closed === false ? { openOnly: true } : {}),
       ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
-    return answer(matched, categoryIds);
+    return answer(args.reviewed === false ? matched.filter(inReviewQueue) : matched, categoryIds);
   },
 });

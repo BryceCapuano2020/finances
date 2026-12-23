@@ -2,6 +2,8 @@ import {
   addMonths,
   type BudgetLine,
   billMarks,
+  type Category,
+  type CategoryKind,
   closestNames,
   decide,
   decideArgs,
@@ -21,6 +23,7 @@ import {
   setPreferencesArgs,
   updateAccount,
   updateAccountArgs,
+  type Variability,
 } from "@finances/core";
 import { fail, ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
@@ -127,17 +130,38 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     `Changed ${counted(rows, "plan row")} for ${month}${copyNote(copyReports.get(input))}`,
 });
 
+interface CategoryArgs {
+  id?: string;
+  name?: string;
+  group?: string;
+  kind?: CategoryKind;
+  variability?: Variability | null;
+}
+
+const asTheAppSaves = (args: CategoryArgs, categories: Category[]) => {
+  const group = args.group?.trim();
+  const written = categories.find((c) => c.group.toLowerCase() === group?.toLowerCase())?.group;
+  const flexible = args.kind === "expense" && !args.id && args.variability === undefined;
+  return {
+    ...args,
+    ...(group ? { group: written ?? group } : {}),
+    ...(flexible ? { variability: "flexible" as const } : {}),
+    ...(args.kind && args.kind !== "expense" ? { variability: null, rollover: false } : {}),
+  };
+};
+
 export const saveCategoryTool = commandTool({
   name: "save_category",
   title: "Save category",
   description: "Creates, renames, regroups or disables a category.",
   input: saveCategoryArgs,
   command: saveCategory,
-  async prepare(args: { id?: string; name?: string }, ctx) {
-    const taken = nameTaken((await reference(ctx)).categories, args.name, args.id);
+  async prepare(args: CategoryArgs, ctx) {
+    const { categories } = await reference(ctx);
+    const taken = nameTaken(categories, args.name, args.id);
     return taken
       ? refuse("invalid_input", `A category named ${taken.name} exists`)
-      : ok(created(args));
+      : ok(created(asTheAppSaves(args, categories)));
   },
   summary: (args) => (args.id ? "Edited a category" : "Created a category"),
 });
