@@ -80,6 +80,8 @@ export const plaidService = (
               last_checked: i.lastSyncedAt,
               error: i.error,
               newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
+              consent_expires_at: i.consentExpiresAt,
+              new_accounts: i.newAccounts,
             })),
           ),
         );

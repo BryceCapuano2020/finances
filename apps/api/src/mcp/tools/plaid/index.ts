@@ -55,6 +55,8 @@ const connectionRow = s.obj({
   last_checked: s.nullable(s.str()),
   error: s.nullable(s.str()),
   newest_run_id: s.nullable(s.str()),
+  consent_expires_at: s.nullable(s.str()),
+  new_accounts: s.bool(),
 });
 
 const listConnections = defineTool<Record<string, never>, { rows: ConnectionView[] }>({

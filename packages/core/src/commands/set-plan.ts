@@ -14,7 +14,7 @@ interface SinkingFundArg {
 }
 
 export interface PlanEdit {
-  month: string;
+  month?: string;
   lines?: PlanLine[];
   savings_target_cents?: number;
   sinking_funds?: SinkingFundArg[];
@@ -34,7 +34,7 @@ const fund: Args = {
 };
 
 export const setPlanArgs: Args = {
-  month: { kind: "month" },
+  month: { kind: "month", optional: true },
   lines: { kind: "list", of: { kind: "object", fields: line }, maxItems: 200, optional: true },
   savings_target_cents: { kind: "cents", min: 0, optional: true },
   sinking_funds: {
@@ -89,7 +89,7 @@ export const setPlan: Command<PlanEdit> = {
 
   reads: (input) => [
     ...(input.lines ?? []).flatMap((l) => [
-      { table: "budget_lines", key: { month: input.month, category_id: l.category } },
+      { table: "budget_lines", key: { month: input.month ?? "", category_id: l.category } },
       { table: "categories", key: { id: l.category } },
     ]),
     ...(input.sinking_funds ?? []).map((f) => ({ table: "categories", key: { id: f.category } })),
@@ -99,6 +99,8 @@ export const setPlan: Command<PlanEdit> = {
 
   plan(rows, input) {
     const lines = input.lines ?? [];
+    if (input.month === undefined && (input.lines || input.copy_last_month))
+      return refused("invalid_input", "month is required with lines and copy_last_month");
     if (!lines.length && !touchesSettings(input))
       return refused(
         "invalid_input",
@@ -114,7 +116,7 @@ export const setPlan: Command<PlanEdit> = {
     ];
     if (missing.length) return refused("not_found", "category not found", { categories: missing });
     const lineOps = lines.flatMap((l, i): Op[] => {
-      const key = { month: input.month, category_id: l.category };
+      const key = { month: input.month as string, category_id: l.category };
       const current = rows[i * 2];
       if (l.planned_cents === null)
         return current ? [{ kind: "delete", table: "budget_lines", key }] : [];

@@ -6,7 +6,7 @@ import {
   reviewQueueIn,
   arg as s,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const match = s.obj({ other_id: s.str(), confirmed: s.bool() });
@@ -18,6 +18,8 @@ const row = s.obj({
   account_id: s.str(),
   merchant: s.str(),
   amount_cents: s.cents(),
+  category_id: s.nullable(s.str()),
+  category_name: s.nullable(s.str()),
   suggestions: s.arr(s.obj({ category_id: s.str(), name: s.str() })),
   transfer_match: s.opt(match),
   payback_match: s.opt(match),
@@ -34,7 +36,7 @@ export const getReviewQueue = readTool({
   }),
   output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {
-    const snapshot = await loadSnapshot(ctx);
+    const snapshot = await (input.month ? loadHistory(ctx) : loadSnapshot(ctx));
     const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
     const queue = reviewQueueIn(snapshot, input.month);
     const paybacks = (id: string): PaybackLink | undefined =>
@@ -50,6 +52,8 @@ export const getReviewQueue = readTool({
         account_id: t.accountId,
         merchant: t.merchant,
         amount_cents: t.amountCents,
+        category_id: t.categoryId,
+        category_name: t.categoryId ? (names.get(t.categoryId) ?? null) : null,
         suggestions: item.suggestions.map((id) => ({ category_id: id, name: names.get(id) ?? id })),
         ...(pair
           ? {

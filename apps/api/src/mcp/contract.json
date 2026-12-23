@@ -5705,6 +5705,10 @@
                 "kind": {
                   "type": "string",
                   "enum": ["budget_drift", "cash_savings", "data_hygiene"]
+                },
+                "figures": {
+                  "type": "array",
+                  "items": {}
                 }
               }
             }
@@ -6030,6 +6034,12 @@
                 },
                 "actions": {
                   "description": "The save_rule actions shape"
+                },
+                "matches": {
+                  "type": "integer"
+                },
+                "unused": {
+                  "type": "boolean"
                 }
               }
             }
@@ -6517,6 +6527,9 @@
                 "type": "null"
               }
             ]
+          },
+          "total_cents": {
+            "type": "integer"
           }
         }
       }
@@ -6556,6 +6569,11 @@
           "merchant": {
             "type": "string",
             "description": "Add this merchant's page, as of today"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "description": "Add that year's flexible spending"
           },
           "limit": {
             "type": "integer",
@@ -6682,6 +6700,51 @@
                       "type": "integer"
                     },
                     "future_bill_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "year_view": {
+            "type": "object",
+            "required": ["total_cents", "avg_month_cents", "months", "changes"],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "avg_month_cents": {
+                "type": "integer"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "spent_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "spent_cents", "change_cents"],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "change_cents": {
                       "type": "integer"
                     }
                   }
@@ -6951,6 +7014,16 @@
           "to_month": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["day", "week", "month", "year"],
+            "description": "Adds one period's rows"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "A day in that period"
           }
         }
       },
@@ -7014,6 +7087,140 @@
                       "anyOf": [
                         {
                           "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "period": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "income_cents",
+              "spending_cents",
+              "saved_cents",
+              "savings_rate",
+              "projected",
+              "saved_label",
+              "saved_shown_cents",
+              "expected_income_cents",
+              "rows"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "income_cents": {
+                "type": "integer"
+              },
+              "spending_cents": {
+                "type": "integer"
+              },
+              "saved_cents": {
+                "type": "integer"
+              },
+              "savings_rate": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "projected": {
+                "type": "object",
+                "required": ["income_cents", "spending_cents", "saved_cents", "savings_rate"],
+                "properties": {
+                  "income_cents": {
+                    "type": "integer"
+                  },
+                  "spending_cents": {
+                    "type": "integer"
+                  },
+                  "saved_cents": {
+                    "type": "integer"
+                  },
+                  "savings_rate": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "saved_label": {
+                "type": "string"
+              },
+              "saved_shown_cents": {
+                "type": "integer"
+              },
+              "expected_income_cents": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "label",
+                    "kind",
+                    "cents",
+                    "panel_cents",
+                    "avg_cents",
+                    "usual_cents"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "parent": {
+                      "type": "string"
+                    },
+                    "cents": {
+                      "type": "integer"
+                    },
+                    "panel_cents": {
+                      "type": "integer"
+                    },
+                    "avg_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "usual_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
                         },
                         {
                           "type": "null"
@@ -7418,6 +7625,7 @@
                 "amount_from",
                 "cadence",
                 "anchor",
+                "counts_from",
                 "ends_on",
                 "state",
                 "strength",
@@ -7487,6 +7695,17 @@
                 "anchor": {
                   "type": "string",
                   "format": "date"
+                },
+                "counts_from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "ends_on": {
                   "anyOf": [
@@ -7739,6 +7958,10 @@
             "format": "date",
             "description": "Defaults to today."
           },
+          "series": {
+            "type": "boolean",
+            "description": "Add each month's last value, and SPY's"
+          },
           "cursor": {
             "type": "string"
           },
@@ -7807,6 +8030,48 @@
                 "type": "null"
               }
             ]
+          },
+          "benchmark_annualized_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benchmark_series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "value_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "value_cents": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "value_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "value_cents": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "net_contributions_cents": {
             "type": "integer"
@@ -7978,6 +8243,24 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "averages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["category_id", "avg_month_cents", "avg_to_date_cents"],
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "avg_month_cents": {
+                  "type": "integer"
+                },
+                "avg_to_date_cents": {
+                  "type": "integer"
+                }
+              }
             }
           },
           "sections": {
@@ -8154,6 +8437,37 @@
                 }
               }
             }
+          },
+          "third_paycheck": {
+            "type": "object",
+            "required": ["paydays", "route_to_savings_cents"],
+            "properties": {
+              "paydays": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "route_to_savings_cents": {
+                "type": "integer"
+              }
+            }
+          },
+          "suggested": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["category_id", "planned_cents"],
+              "properties": {
+                "category_id": {
+                  "type": "string"
+                },
+                "planned_cents": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       }
@@ -8208,6 +8522,8 @@
                 "account_id",
                 "merchant",
                 "amount_cents",
+                "category_id",
+                "category_name",
                 "suggestions"
               ],
               "properties": {
@@ -8230,6 +8546,26 @@
                 },
                 "amount_cents": {
                   "type": "integer"
+                },
+                "category_id": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "category_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "suggestions": {
                   "type": "array",
@@ -8451,6 +8787,19 @@
           "connection": {
             "type": "string"
           },
+          "object": {
+            "type": "string",
+            "enum": ["transaction", "merchant", "category", "account", "rule"],
+            "description": "With object_id, one object's changes"
+          },
+          "object_id": {
+            "type": "string"
+          },
+          "row_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Detailed rows to skip, 50 a call"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -8546,6 +8895,9 @@
                       }
                     }
                   }
+                },
+                "more_rows": {
+                  "type": "boolean"
                 }
               }
             }
@@ -8833,6 +9185,9 @@
                       }
                     }
                   }
+                },
+                "more_rows": {
+                  "type": "boolean"
                 }
               }
             }
@@ -10091,7 +10446,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["month"],
         "properties": {
           "month": {
             "type": "string",
@@ -12561,7 +12915,9 @@
                 "history_ready",
                 "last_checked",
                 "error",
-                "newest_run_id"
+                "newest_run_id",
+                "consent_expires_at",
+                "new_accounts"
               ],
               "properties": {
                 "id": {
@@ -12606,6 +12962,19 @@
                       "type": "null"
                     }
                   ]
+                },
+                "consent_expires_at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "new_accounts": {
+                  "type": "boolean"
                 }
               }
             }

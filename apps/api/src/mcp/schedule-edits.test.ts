@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeCategory, makeTransaction } from "../../test/builders.ts";
 import { POWER, scheduleFixture } from "../../test/schedule.ts";
 
@@ -27,5 +27,34 @@ describe("get_schedule edits", () => {
     expect(offered.map((e: { reason: string }) => e.reason)).toEqual(
       screen.body.edits.map((e: { reason: string }) => e.reason),
     );
+  });
+});
+
+describe("get_schedule counts_from", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("gives the day a new entry is owed from, as the screen stores it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2030-02-01T12:00:00Z") });
+    const f = await scheduleFixture();
+    await f.add({ ...POWER, anchor: "2029-10-05" });
+    await f.add({ ...POWER, name: "Water", payees: ["Lantern Water"], anchor: "2030-02-20" });
+    const screen = (await f.send("GET", "/schedule")).body.entries;
+    const out = await f.call("get_schedule", {});
+    const listed = (out as any).value?.data?.entries ?? (out as any).value?.entries;
+    const days = (rows: any[], key: string) =>
+      Object.fromEntries(rows.map((r) => [r.name, r[key] ?? null]));
+    expect(days(listed, "counts_from")).toEqual(days(screen, "countsFrom"));
+    expect(Object.values(days(listed, "counts_from"))).toContain(null);
+    expect(Object.values(days(listed, "counts_from")).filter(Boolean)).toHaveLength(1);
+  });
+
+  it("cannot be written", async () => {
+    const f = await scheduleFixture();
+    await f.add(POWER);
+    const [entry] = (await f.send("GET", "/schedule")).body.entries;
+    const out = await f.call("save_schedule_entry", {
+      entries: [{ id: entry.id, counts_from: "2030-03-01" }],
+    });
+    expect(out).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });

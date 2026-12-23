@@ -14,6 +14,7 @@ import {
 import { investmentInput } from "../../../db/investment-input.ts";
 import { bankChecks } from "./banks.ts";
 import { loadReference } from "./load.ts";
+import { monthEnds } from "./networth.ts";
 import { CURRENCY, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
 const MAX_DAYS = 5 * 366;
@@ -37,6 +38,11 @@ const returns = (r: Return | null | undefined) =>
       }
     : null;
 
+const point = s.obj({ date: s.date(), value_cents: s.cents() });
+
+const linePoints = (rows: { date: string; valueCents: number }[]) =>
+  monthEnds(rows).map((p) => ({ date: p.date, value_cents: p.valueCents }));
+
 export const getInvestments = readTool({
   name: "get_investments",
   title: "Investments",
@@ -44,6 +50,7 @@ export const getInvestments = readTool({
     "Holdings of open investment accounts, portfolio value, time-weighted return, S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. returns_trusted false: the screen shows only value and holdings, so report no return or contributions. Hidden accounts left out.",
   input: s.obj({
     ...YEAR_RANGE,
+    series: s.describe(s.opt(s.bool()), "Add each month's last value, and SPY's"),
     cursor: s.opt(s.str()),
     limit: s.opt(s.int(1, 200)),
   }),
@@ -53,6 +60,9 @@ export const getInvestments = readTool({
     twr_pct: s.nullable(s.num()),
     twr_annualized_pct: s.nullable(s.num()),
     benchmark: s.nullable(s.obj({ symbol: s.str(), twr_pct: s.num() })),
+    benchmark_annualized_pct: s.opt(s.nullable(s.num())),
+    benchmark_series: s.opt(s.arr(point)),
+    series: s.opt(s.arr(point)),
     net_contributions_cents: s.cents(),
     returns_trusted: s.bool(),
     holdings: s.arr(holding),
@@ -103,6 +113,13 @@ export const getInvestments = readTool({
       twr_annualized_pct: total?.annualized_pct ?? null,
       benchmark:
         perf.benchmark && bench ? { symbol: perf.benchmark.symbol, twr_pct: bench.twr_pct } : null,
+      ...(input.series && perf.benchmark && bench
+        ? {
+            benchmark_annualized_pct: bench.annualized_pct,
+            benchmark_series: linePoints(perf.benchmark.series),
+          }
+        : {}),
+      ...(input.series ? { series: linePoints(perf.series) } : {}),
       net_contributions_cents: perf.contributions.netCents,
       returns_trusted: trusted,
       holdings: page.rows,

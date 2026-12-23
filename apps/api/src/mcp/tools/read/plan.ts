@@ -1,19 +1,25 @@
 import {
+  autoBudget,
   type BudgetSettings,
   billCardRows,
   billsCardFigures,
   billsView,
   budgetFor,
+  categoryAverages,
   monthEnd,
+  monthLines,
   monthOf,
   monthSavingsRate,
   planView,
   arg as s,
   savingsProgress,
   sinkingFunds,
+  suggestBudget,
+  thirdPaycheck,
   usualByCategory,
+  withoutBillMoney,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadHistory } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
 
 const NO_SETTINGS: BudgetSettings = { savingsTargetCents: 0, offCategoryIds: [], sinkingFunds: [] };
@@ -63,6 +69,11 @@ export const getPlan = readTool({
     month: s.month(),
     lines: s.arr(line),
     off_category_ids: s.arr(s.str()),
+    averages: s.opt(
+      s.arr(
+        s.obj({ category_id: s.str(), avg_month_cents: s.cents(), avg_to_date_cents: s.cents() }),
+      ),
+    ),
     sections: s.arr(section),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
     bills: s.obj({
@@ -87,10 +98,12 @@ export const getPlan = readTool({
         monthly_set_aside_cents: s.cents(),
       }),
     ),
+    third_paycheck: s.opt(s.obj({ paydays: s.arr(s.date()), route_to_savings_cents: s.cents() })),
+    suggested: s.opt(s.arr(s.obj({ category_id: s.str(), planned_cents: s.cents() }))),
   }),
   async run(input, ctx) {
     const month = input.month ?? monthOf(ctx.today);
-    const snapshot = await loadSnapshot(ctx);
+    const snapshot = await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const bills = billsView(snapshot, month, ctx.today, EXACT);
@@ -107,7 +120,39 @@ export const getPlan = readTool({
     );
     const stored = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
     const saving = savingsProgress(snapshot, month, settings);
+    const third = month < monthOf(ctx.today) ? null : thirdPaycheck(snapshot, month);
+    const unplanned =
+      month >= monthOf(ctx.today) &&
+      !budgetFor(snapshot, month).length &&
+      !monthLines(snapshot.budget, month).length;
+    const suggested =
+      unplanned && input.response_format === "detailed"
+        ? suggestBudget([], autoBudget(snapshot, month)).map((l) => ({
+            category_id: l.categoryId,
+            planned_cents: l.plannedCents,
+          }))
+        : undefined;
+    const averages =
+      input.response_format === "detailed"
+        ? categoryAverages(withoutBillMoney(snapshot), month, ctx.today)
+            .filter((a) => a.avgMonthCents > 0)
+            .map((a) => ({
+              category_id: a.categoryId,
+              avg_month_cents: a.avgMonthCents,
+              avg_to_date_cents: a.avgToDateCents,
+            }))
+        : undefined;
     return {
+      ...(averages ? { averages } : {}),
+      ...(suggested ? { suggested } : {}),
+      ...(third
+        ? {
+            third_paycheck: {
+              paydays: third.paydays,
+              route_to_savings_cents: third.routeToSavingsCents,
+            },
+          }
+        : {}),
       currency: CURRENCY,
       month,
       off_category_ids: settings.offCategoryIds,
