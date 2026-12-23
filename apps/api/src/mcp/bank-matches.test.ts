@@ -357,6 +357,20 @@ describe("a match that is already running", () => {
     expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
 
+  it.each([
+    ["the network fails", () => Promise.reject(new TypeError("fetch failed"))],
+    ["the bank is down", async () => new Response("{}", { status: 500 })],
+  ])("still previews a discard when %s", async (_, fetch) => {
+    const { world } = await held();
+    const call = assistant(world.db, world.env, { ...world.deps, fetch }, HELD_NOW);
+    const out = await call("decide_bank_matches", {
+      connection: "item-1",
+      action: "discard",
+      dry_run: true,
+    });
+    expect(out.value.rows).toHaveLength(2);
+  });
+
   it("names the accounts it will discard, as the review does", async () => {
     const { world, call } = await held();
     const screen = (await (await world.send("/items/item-1/preview")).json()) as {
