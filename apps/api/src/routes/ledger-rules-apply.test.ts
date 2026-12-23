@@ -109,7 +109,7 @@ const state = { id: "t1", merchant: "Corner Cafe", categoryId: "c1" };
 it.each([
   ["a 100000 character merchant", [{ ...state, merchant: "M".repeat(100_000) }]],
   ["a tag id that does not exist", [{ ...state, tagIds: ["nope"] }]],
-  ["5000 rows", Array.from({ length: 5000 }, () => state)],
+  ["5000 copies of one row", Array.from({ length: 5000 }, () => state)],
 ])("refuses a restore with %s and writes nothing", async (_, rows) => {
   const { send, rows: stored } = await setup();
   const before = await stored();
