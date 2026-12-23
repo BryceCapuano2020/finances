@@ -1,4 +1,8 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as hashRoute from "./lib/hashRoute.ts";
+// A cold import of the router and all of core is slow on a loaded machine. Importing here does it
+// while the file is collected, which has no timeout.
+import "./router.ts";
 
 const fakeWindow = (start = "#/spending/transactions") => {
   const writes: { kind: string; url: string; state: unknown }[] = [];
@@ -51,6 +55,9 @@ const load = async (start?: string) => {
     useRef: () => ({}),
     useSyncExternalStore: () => ({}),
   }));
+  // hashRoute keeps no state. Handing every fresh router the same one stops each load() from
+  // re-evaluating all of core.
+  vi.doMock("./lib/hashRoute.ts", () => hashRoute);
   const router = await import("./router.ts");
   return { ...router, writes: fake.writes, win: fake.window, fake };
 };
@@ -59,16 +66,11 @@ const tx = (id: string) => new URLSearchParams({ tx: id });
 
 afterAll(() => {
   vi.doUnmock("react");
+  vi.doUnmock("./lib/hashRoute.ts");
   vi.resetModules();
 });
 
 describe("setParams", () => {
-  // The first import of the router transforms its module graph, which is slow on a loaded machine.
-  // Pay for it here so no test body depends on how long a cold import takes.
-  beforeAll(async () => {
-    await load();
-    vi.unstubAllGlobals();
-  });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   });
