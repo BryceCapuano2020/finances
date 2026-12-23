@@ -9,6 +9,7 @@ import {
   makeTransaction,
 } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
+import { assistant } from "../../test/mcp/bank.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call } from "../../test/mcp-read.ts";
 import { d1Ledger } from "../db/ledger.ts";
@@ -235,6 +236,27 @@ describe("a connection limited to some accounts", () => {
       expect(said).toContain('"never_posted":true');
       expect(said).toContain('"value_cents":54400');
       for (const key of Object.keys(alone)) expect.soft(whole[key], key).toEqual(alone[key]);
+    },
+    60_000,
+  );
+
+  it.each([7, 1_234])(
+    "is told the spent figure that household is told in a dry run, seed %i",
+    async (seed) => {
+      const ids = household(seed)
+        .rows.filter((t) => GRANTED.includes(t.accountId) && t.date.startsWith(NOW.slice(0, 7)))
+        .map((t) => t.id);
+      const exclude = { ids, set: { counts_as_spending: false }, dry_run: true };
+      const told = async (accounts: string[], accountIds: "all" | string[]) => {
+        const db = await build(seed, accounts);
+        const call = assistant(db, { DB: db } as never, {} as never, new Date(NOW));
+        const out = await call("update_transactions", exclude, accountIds);
+        expect(out.ok, JSON.stringify(out)).toBe(true);
+        return out.value.report;
+      };
+      const alone = await told(GRANTED, "all");
+      expect(alone).toMatchObject([{ figure: "spent" }]);
+      expect(await told(ACCOUNTS, GRANTED)).toEqual(alone);
     },
     60_000,
   );

@@ -1,15 +1,8 @@
 import { shortMessage } from "@finances/core";
 
-const SECRETS: [RegExp, string][] = [
-  [/\bBearer\s+[^\s"',}]+/gi, "Bearer [removed]"],
-  [
-    /((?:token|secret|code|state|password|key|authorization)["']?\s*[=:]\s*["']?)[^\s"'&,}]+/gi,
-    "$1[removed]",
-  ],
-  [/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[removed]"],
-  [/[\w~+/=.-]{24,}/g, "[removed]"],
-];
+/** Words our own source code wrote, up to where a response body or a caller's value starts. */
+const OURS = /^(?:MCP|Monarch) [^:{<["=]*/;
 
-/** A source's error can quote a response body, so secrets go before it is cut and returned. */
+/** A source's error can quote a response body, which can hold a secret in any shape. */
 export const safeError = (error: string) =>
-  shortMessage(SECRETS.reduce((text, [secret, left]) => text.replace(secret, left), error));
+  shortMessage(OURS.exec(error)?.[0].trim() ?? "Sync failed");
