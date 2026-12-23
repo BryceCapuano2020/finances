@@ -8923,6 +8923,16 @@
               },
               "reviewed": {
                 "type": "boolean"
+              },
+              "merchant": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "unmatched": {
+                "type": "boolean"
+              },
+              "include_closed": {
+                "type": "boolean"
               }
             }
           },
@@ -9506,6 +9516,16 @@
                 "format": "date"
               },
               "reviewed": {
+                "type": "boolean"
+              },
+              "merchant": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "unmatched": {
+                "type": "boolean"
+              },
+              "include_closed": {
                 "type": "boolean"
               }
             }

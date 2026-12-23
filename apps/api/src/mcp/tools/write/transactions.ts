@@ -23,7 +23,7 @@ import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
-import { onScreen, snapshotFor } from "../read/listed.ts";
+import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
@@ -48,6 +48,9 @@ interface TransactionsQuery {
   from?: string;
   to?: string;
   reviewed?: boolean;
+  merchant?: string;
+  unmatched?: boolean;
+  include_closed?: boolean;
 }
 
 interface UpdateArgs {
@@ -80,6 +83,9 @@ const QUERY = {
   from: { kind: "date", optional: true },
   to: { kind: "date", optional: true },
   reviewed: { kind: "boolean", optional: true },
+  merchant: { kind: "text", maxLength: 200, optional: true },
+  unmatched: { kind: "boolean", optional: true },
+  include_closed: { kind: "boolean", optional: true },
 } as const satisfies Args;
 
 const SET = {
@@ -179,8 +185,11 @@ const matching = async (
     ...(q.from ? { from: q.from } : {}),
     ...(q.to ? { to: q.to } : {}),
     ...(q.reviewed === undefined ? {} : { reviewed: q.reviewed }),
+    ...(q.include_closed === false ? { openOnly: true } : {}),
+    ...(q.unmatched === undefined ? {} : { unmatched: q.unmatched }),
   });
-  const listed = onScreen(await snapshotFor(ctx, found), found, q.direction);
+  const onList = onScreen(await snapshotFor(ctx, found), found, q.direction);
+  const listed = q.merchant ? ofOneMerchant(onList, q.merchant) : onList;
   return ok((q.reviewed === false ? listed.filter(inReviewQueue) : listed).map((t) => t.id));
 };
 

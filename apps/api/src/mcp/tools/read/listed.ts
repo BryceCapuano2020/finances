@@ -1,6 +1,7 @@
 import {
   historyStart,
   type Snapshot,
+  sourceMerchantOf,
   type Transaction,
   type TransactionQuery,
   withoutPostedPending,
@@ -24,4 +25,9 @@ export const onScreen = (
   return withoutPostedPending(rows).filter(
     (t) => !(direction && transfers.has(t.categoryId ?? "")),
   );
+};
+
+export const ofOneMerchant = (rows: Transaction[], name: string) => {
+  const banked = rows.filter((t) => sourceMerchantOf(t) === name);
+  return banked.length ? banked : rows.filter((t) => t.merchant === name);
 };

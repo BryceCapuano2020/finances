@@ -15,7 +15,7 @@ import {
   transactionObject,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
-import { onScreen, snapshotFor } from "./listed.ts";
+import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -148,11 +148,6 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
         }
       : {}),
   });
-};
-
-const ofOneMerchant = (rows: Transaction[], name: string) => {
-  const banked = rows.filter((t) => sourceMerchantOf(t) === name);
-  return banked.length ? banked : rows.filter((t) => t.merchant === name);
 };
 
 const resolveAll = (
