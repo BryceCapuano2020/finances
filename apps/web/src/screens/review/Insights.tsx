@@ -1,8 +1,9 @@
+import { insightRow } from "@finances/views/review/queue";
 import { X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
-import { formatDollars } from "../../lib/format.ts";
+import { shownFormat } from "../../lib/format.ts";
 import { undoBatch } from "../../lib/undoBatch.ts";
 
 // Keys dismissed but not yet committed. Lives outside the component so a remount
@@ -45,29 +46,30 @@ export const Insights = () => {
     <section className="rv-insights" aria-label="Insights">
       <h2>Insights</h2>
       <ul>
-        {shown.map((i) => (
-          <li key={i.key}>
-            <a className="rv-insight" href={i.link ? `#${i.link}` : "#/spending"}>
-              <span className="rv-insight-label">{i.label ?? i.title}</span>
-              <span className="rv-insight-figs">
-                {i.figures.slice(0, 2).map((f) => (
-                  <span key={f.label} className="num">
-                    <span className="muted">{f.label}</span>{" "}
-                    {f.cents !== undefined ? formatDollars(f.cents) : f.value}
-                  </span>
-                ))}
-              </span>
-            </a>
-            <button
-              type="button"
-              className="btn ghost rv-dismiss"
-              aria-label={`Dismiss ${i.label ?? i.title}`}
-              onClick={() => dismiss(i.key, i.label ?? i.title)}
-            >
-              <X size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </li>
-        ))}
+        {shown
+          .map((i) => insightRow(shownFormat(), i))
+          .map((i) => (
+            <li key={i.key}>
+              <a className="rv-insight" href={`#${i.link}`}>
+                <span className="rv-insight-label">{i.label}</span>
+                <span className="rv-insight-figs">
+                  {i.figures.map((f) => (
+                    <span key={f.label} className="num">
+                      <span className="muted">{f.label}</span> {f.value}
+                    </span>
+                  ))}
+                </span>
+              </a>
+              <button
+                type="button"
+                className="btn ghost rv-dismiss"
+                aria-label={`Dismiss ${i.label}`}
+                onClick={() => dismiss(i.key, i.label)}
+              >
+                <X size={16} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
       </ul>
     </section>
   );
