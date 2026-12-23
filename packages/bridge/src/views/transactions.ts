@@ -9,7 +9,7 @@ import { findRow } from "../edits.ts";
 import { text } from "../input.ts";
 import { presented, type View, type ViewContext } from "./context.ts";
 import { period } from "./period.ts";
-import { rowsFor } from "./rows.ts";
+import { listRows, plainRows } from "./rows.ts";
 
 const newestFirst = (a: Transaction, b: Transaction) =>
   b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
@@ -25,10 +25,10 @@ export const queued = (context: ViewContext): Transaction[] =>
 
 export const transactions: View = (context, params) => {
   const { start, end } = period(params);
-  return { rows: rowsFor(context, listed(context, start, end)) };
+  return { rows: listRows(context, listed(context, start, end)) };
 };
 
-export const review: View = (context) => ({ rows: rowsFor(context, queued(context)) });
+export const review: View = (context) => ({ rows: plainRows(context, queued(context)) });
 
 export const transaction: View = (context, params) => {
   const found = findRow(context.snapshot, text(params, "id"));
@@ -36,7 +36,7 @@ export const transaction: View = (context, params) => {
   const account = context.snapshot.accounts.find((a) => a.id === found.accountId);
   return {
     transaction: {
-      ...rowsFor(context, [found])[0],
+      ...plainRows(context, [found])[0],
       account: account ? accountDisplayName(account) : "",
       reviewed: found.reviewed,
       statement: found.rawDescription,

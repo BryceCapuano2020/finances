@@ -176,4 +176,61 @@ struct AppStoreRaceTests {
         #expect(!store.hasData)
         #expect(store.sync == .offline)
     }
+
+    @Test func switchingToDemoWhileCachingStaysInDemo() async throws {
+        let snapshots = HeldCache()
+        let store = try makeStore(snapshots: snapshots)
+        await store.load(demo: false)
+        snapshots.holding.withLock { $0 = true }
+        let edit = Task { try? await store.review("t2", true) }
+        await snapshots.gate.reached()
+        await store.load(demo: true)
+        await snapshots.gate.open()
+        await edit.value
+        #expect(store.demo)
+        #expect(await store.unreviewed().count > 2)
+    }
+
+    @Test func aFailedSaveStaysShownWhenARefreshFinishesLater() async throws {
+        let snapshots = HeldSnapshots(holding: 2)
+        let store = try makeStore(snapshots: snapshots, writer: FakeWriter(failing: ApiError.status(500)))
+        await store.load(demo: false)
+        let refresh = Task { await store.load(demo: false) }
+        await snapshots.gate.reached()
+        await #expect(throws: ApiError.status(500)) { try await store.review("t2", true) }
+        await snapshots.gate.open()
+        await refresh.value
+        #expect(store.sync == .failed("The server answered 500"))
+        await store.load(demo: false)
+        #expect(store.sync == .idle)
+    }
+
+    @Test func aSaveThatOutlivesADemoVisitIsReadAgain() async throws {
+        let writer = HeldWriter(failing: [])
+        let snapshots = FakeSnapshots()
+        let store = try makeStore(snapshots: snapshots, writer: writer)
+        await store.load(demo: false)
+        let edit = Task { try? await store.review("t2", true) }
+        await writer.gate.reached()
+        await store.load(demo: true)
+        await store.load(demo: false)
+        snapshots.fresh.withLock { $0 = .success(snapshotText(reviewed: ["t2"])) }
+        await writer.gate.open()
+        await edit.value
+        #expect(await store.unreviewed() == ["t1"])
+    }
+}
+
+final class HeldCache: SnapshotLoading {
+    let gate = Gate()
+    let holding = Mutex(false)
+    let extra = #","serverJudged":{"groups":[],"unposted":[]}"#
+
+    func cached() async -> String? { nil }
+    func clear() async {}
+    func fetch(today: String) async throws -> String { snapshotText(extra: extra) }
+
+    func save(_ text: String) async {
+        if holding.withLock({ let held = $0; $0 = false; return held }) { await gate.wait() }
+    }
 }

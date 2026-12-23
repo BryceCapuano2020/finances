@@ -143,6 +143,80 @@ describe("lists", () => {
   });
 });
 
+describe("as web shows it", () => {
+  test("mutes a payback that counts toward nothing and keeps the panel plain", () => {
+    open(
+      household({
+        transactions: [
+          row("out", { amountCents: -4000 }),
+          row("back", { amountCents: 4000, date: "2030-01-11" }),
+        ],
+        paybackLinks: [{ id: "l", chargeId: "out", paybackId: "back", confirmed: true }],
+      }),
+    );
+    expect(list()[0].amount).toEqual({ text: "+$40", tone: "muted" });
+    expect(view("transaction", { id: "back" }).transaction.amount.tone).toBe("positive");
+  });
+
+  test("rounds a day's rows the way the list on web does", () => {
+    open(
+      household({
+        transactions: [row("a", { amountCents: -1050 }), row("b", { amountCents: -1050 })],
+      }),
+    );
+    expect(list().map((r: { amount: { text: string } }) => r.amount.text)).toEqual(["$11", "$11"]);
+  });
+
+  test("orders categories by group and name whatever the case", () => {
+    open(
+      household({
+        categories: [
+          category("01", { name: "Zoo", group: "food" }),
+          category("02", { name: "apples", group: "food" }),
+          category("03", { name: "Trips", group: "Travel" }),
+        ],
+      }),
+    );
+    const groups = view("categories").groups;
+    expect(groups.map((g: { title: string }) => g.title)).toEqual(["food", "Travel"]);
+    expect(groups[0].rows.map((r: { name: string }) => r.name)).toEqual(["apples", "Zoo"]);
+  });
+
+  test("tells two rules apart by their conditions", () => {
+    const merchant = { op: "contains", value: "Market" } as const;
+    open(
+      household({
+        rules: [
+          {
+            id: "r1",
+            criteria: { merchant, amount: { op: "lt", cents: 2000 } },
+            actions: { setCategoryId: "gone" },
+          },
+          {
+            id: "r2",
+            criteria: {
+              amount: { op: "between", cents: 2000, toCents: 2550 },
+              statementContains: "POS",
+              accountIds: ["a1"],
+            },
+            actions: {},
+          },
+          { id: "r3", criteria: {}, actions: {} },
+        ],
+      }),
+    );
+    expect(view("rules").rows).toEqual([
+      { id: "r1", summary: "contains Market and under $20", category: "Unknown" },
+      {
+        id: "r2",
+        summary: "statement POS and $20 to $25.50 and Everyday Checking",
+        category: "Unchanged",
+      },
+      { id: "r3", summary: "Any transaction", category: "Unchanged" },
+    ]);
+  });
+});
+
 describe("the demo household", () => {
   const SCREENS: [string, object][] = [
     ["overview", { period: { kind: "month", start: "2026-12-01", end: "2026-12-31" } }],

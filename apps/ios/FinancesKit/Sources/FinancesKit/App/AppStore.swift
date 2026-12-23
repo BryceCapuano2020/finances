@@ -29,6 +29,8 @@ public final class AppStore {
     private var session = 0
     private var latest: Int?
     private var writing = 0
+    private var failures = 0
+    private var failure = Sync.idle
     private var writes: Task<Void, Never>?
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
@@ -46,6 +48,10 @@ public final class AppStore {
     }
 
     public func load(demo: Bool) async {
+        await load(demo: demo, unseen: failures)
+    }
+
+    private func load(demo: Bool, unseen seen: Int) async {
         loads += 1
         let current = loads
         let switched = demo != self.demo
@@ -59,7 +65,7 @@ public final class AppStore {
         } catch {
             result = Self.sync(for: error)
         }
-        if current == loads { sync = result }
+        if current == loads { sync = result == .idle && failures != seen ? failure : result }
     }
 
     public func review(_ id: String, _ reviewed: Bool) async throws {
@@ -94,12 +100,14 @@ public final class AppStore {
     private func edit(_ name: String, _ input: some Encodable & Sendable, offersUndo: Bool) async throws {
         guard hasData else { return }
         let opened = session
+        let live = !demo
+        let seen = failures
         undoable = nil
         let pending = try await logic.edit(name, input)
         guard opened == session else { return }
         latest = pending.token
         revision += 1
-        if !demo {
+        if live {
             sync = .syncing
             do {
                 try await send(pending.request)
@@ -107,18 +115,23 @@ public final class AppStore {
                 await logic.revert(pending.token)
                 if opened == session {
                     revision += 1
-                    sync = Self.sync(for: error)
+                    failures += 1
+                    failure = Self.sync(for: error)
+                    sync = failure
                 }
                 throw error
             }
         }
         await logic.confirm(pending.token)
-        guard opened == session else { return }
+        guard opened == session else {
+            if live, !demo { await load(demo: false) }
+            return
+        }
         if writing == 0, sync == .syncing { sync = .idle }
         if offersUndo, latest == pending.token { undoable = Undo(token: pending.token, label: pending.label) }
-        guard !demo else { return }
+        guard live else { return }
         await cache()
-        if pending.reread { await load(demo: false) }
+        if pending.reread, opened == session { await load(demo: false, unseen: seen) }
     }
 
     private func send(_ request: ApiRequest) async throws {
