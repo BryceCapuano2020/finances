@@ -73,3 +73,8 @@ export const clampPeriod = (period: Period, limits: PeriodLimits): Period => {
 
 export const stepAllowed = (period: Period, steps: number, limits: PeriodLimits): boolean =>
   withinLimits(shiftPeriod(period, steps), limits);
+
+export const periodThrough = (period: Period, today: IsoDate): IsoDate => {
+  if (today < period.start) return period.start;
+  return today > period.end ? period.end : today;
+};

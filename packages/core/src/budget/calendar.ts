@@ -229,3 +229,11 @@ export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Tr
 
 export const netCents = (rows: Transaction[]): number =>
   rows.reduce((sum, t) => sum + t.amountCents, 0);
+
+export const splitTransfers = <T extends { categoryId: string | null }>(
+  rows: T[],
+  kinds: Map<string, string>,
+): { transfers: T[]; rest: T[] } => ({
+  transfers: rows.filter((t) => kinds.get(t.categoryId ?? "") === "transfer"),
+  rest: rows.filter((t) => kinds.get(t.categoryId ?? "") !== "transfer"),
+});

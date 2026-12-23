@@ -1,13 +1,16 @@
 import {
   addMonths,
   cashFlowViews,
+  type FlowNodeView,
   type IsoDate,
   invalidInput,
   monthEnd,
   type PeriodKind,
+  periodContains,
   periodOf,
   type Snapshot,
   arg as s,
+  upcomingCategoryBills,
 } from "@finances/core";
 import { loadHistory } from "./load.ts";
 import { CURRENCY, readTool } from "./tool.ts";
@@ -46,6 +49,10 @@ const flowRow = s.obj({
   panel_cents: s.cents(),
   avg_cents: s.nullable(s.cents()),
   usual_cents: s.nullable(s.cents()),
+  landed_cents: s.cents(),
+  change_cents: s.nullable(s.cents()),
+  share_percent: s.nullable(s.num()),
+  upcoming_bills: s.opt(s.arr(s.obj({ name: s.str(), date: s.date(), amount_cents: s.cents() }))),
 });
 
 const periodView = s.obj({
@@ -57,10 +64,26 @@ const periodView = s.obj({
   saved_shown_cents: s.cents(),
   expected_income_cents: s.cents(),
   rows: s.arr(flowRow),
+  projected_rows: s.arr(flowRow),
+});
+
+const flowRowOf = (n: FlowNodeView) => ({
+  id: n.id,
+  label: n.label,
+  kind: n.kind,
+  ...(n.parent ? { parent: n.parent } : {}),
+  cents: n.valueCents,
+  panel_cents: n.panelCents,
+  avg_cents: n.avgCents,
+  usual_cents: n.usualCents,
+  landed_cents: n.landedCents,
+  change_cents: n.changeCents,
+  share_percent: n.sharePercent,
 });
 
 const periodFigures = (snapshot: Snapshot, today: IsoDate, kind: PeriodKind, date: string) => {
-  const { start, end } = periodOf(kind, date);
+  const period = periodOf(kind, date);
+  const { start, end } = period;
   const { soFar, projected } = cashFlowViews(snapshot, start, end, today, EXACT);
   return {
     from: start,
@@ -70,16 +93,19 @@ const periodFigures = (snapshot: Snapshot, today: IsoDate, kind: PeriodKind, dat
     saved_label: soFar.saved.label,
     saved_shown_cents: soFar.saved.amountCents,
     expected_income_cents: soFar.expectedIncomeCents,
-    rows: soFar.nodes.map((n) => ({
-      id: n.id,
-      label: n.label,
-      kind: n.kind,
-      ...(n.parent ? { parent: n.parent } : {}),
-      cents: n.valueCents,
-      panel_cents: n.panelCents,
-      avg_cents: n.avgCents,
-      usual_cents: n.usualCents,
-    })),
+    rows: soFar.nodes.map(flowRowOf),
+    projected_rows: projected.nodes.map((n) => {
+      const due =
+        n.kind === "category" && n.categoryId && periodContains(period, today)
+          ? upcomingCategoryBills(snapshot, n.categoryId, today, end)
+          : [];
+      const bills = due.map((b) => ({
+        name: b.merchant,
+        date: b.date,
+        amount_cents: b.amountCents,
+      }));
+      return { ...flowRowOf(n), ...(bills.length ? { upcoming_bills: bills } : {}) };
+    }),
   };
 };
 
