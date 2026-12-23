@@ -99,11 +99,12 @@ git() {
 shadow_push() { shadow_branch="shadow/x-$((batches += 1))"; }
 test_batch() {
   if $cloud_only_holdouts; then ran="$ran hidden"; return "$hidden_code"; fi
-  ran="$ran full" logbase="$tmp/log"
+  ran="$ran full" logbase="$tmp/log" stage_took="$lane_took"
+  echo "$stage_limit" >"$tmp/limit"
   printf '%s' "$lane_failed" >"$logbase.failed"
   return "$lane_code"
 }
-fresh() { rm -rf "$verify_dir/shadow" && mkdir -p "$verify_dir/shadow"; files=packages/core/src/a.ts features=("") api_jobs="$good" run_id=7 hidden_code=0 lane_code=0 lane_failed="" batches=0; }
+fresh() { rm -rf "$verify_dir/shadow" && mkdir -p "$verify_dir/shadow"; files=packages/core/src/a.ts features=("") api_jobs="$good" run_id=7 hidden_code=0 lane_code=0 lane_failed="" lane_took=1100 stage_limit=1200 audit_limit=1800 batches=0; }
 go() { ran=""; SECONDS=0; CLOUD_BATCH_WAIT=1; cloud_only_holdouts=false; stage >"$tmp/out" 2>&1; echo "$? $ran" >"$tmp/result"; cat "$tmp/result"; }
 decided() { sed -n 's/^decided: //p' "$verify_dir/shadow/x-$1.txt"; }
 fresh; go >/dev/null
@@ -194,6 +195,20 @@ fresh; seen "${two[@]}"; lane_code=1; go >/dev/null
 expect "after two GitHub decides nothing" "$(cat "$tmp/result") $(evidence 1)" "1  full no evidence (paused)"
 fresh; seen agrees "${two[@]}"; go >/dev/null; go >/dev/null
 expect "one finished audit that agrees ends the pause" "$(evidence 1) $(cat "$tmp/result")" "agrees 0 "
+limit() { cat "$tmp/limit"; }
+audit; go >/dev/null
+expect "an audit gets 30 minutes" "$(limit) $stage_limit" "1800 1200"
+fresh; seen "${two[@]}"; go >/dev/null
+expect "a paused run keeps the normal limit" "$(limit)" 1200
+fresh; files=scripts/a.sh; go >/dev/null
+expect "a run that decides a merge keeps the normal limit" "$(limit)" 1200
+audit; lane_took=1500; go >/dev/null
+expect "a long audit merges when GitHub passed too" "$(cat "$tmp/result") $(evidence 1)" "0  full agrees"
+audit; lane_took=1500 api_jobs="$open"; go >/dev/null
+expect "a long audit merges nothing on its own" "$(cat "$tmp/result") $(evidence 1)" "1  full no evidence (1 of 2)"
+audit; api_jobs="$open"; go >/dev/null
+expect "an audit inside the normal limit still decides" "$(cat "$tmp/result")" "0  full"
+expect "the audit limit is 30 minutes and the merge limit 20" "$(grep -E '^(stage|audit)_limit=' "$here/merge-pr.sh" | paste -sd ' ' -)" "stage_limit=1200 audit_limit=1800"
 slow_pr() (
   logbase="$tmp/slow" heads=(abcdef012345) prs=(12) features=("") failed_prs="" dry=false stage_limit=1200
   rm -f "$logbase".*; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"

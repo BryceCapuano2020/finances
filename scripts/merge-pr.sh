@@ -45,6 +45,8 @@ fi
 [ ${#prs[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
 
 stage_limit=1200
+audit_limit=1800
+stage_took=0
 load_wait_limit=900
 root="$(git rev-parse --show-toplevel)"
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
@@ -244,7 +246,7 @@ out_of_time() {
     gh api -X POST "repos/{owner}/{repo}/issues/$pr/labels" -f 'labels[]=needs-lead' >/dev/null 2>&1 || true
     note="Needs lead: out of time twice at ${head:0:7}."
   fi
-  gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="$note the merge run stopped after ${stage_limit}s and no test failed. The PASS stands." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+  gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="$note the merge run did not finish inside its time limit and no test failed. The PASS stands." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
 
 hold_for_cloud() {
@@ -714,7 +716,8 @@ test_batch() {
   kill "$watchdog_pid" 2>/dev/null || true
   stage_pid=""
   watchdog_pid=""
-  echo "Check and Playwright took $((SECONDS - started))s."
+  stage_took=$((SECONDS - started))
+  echo "Check and Playwright took ${stage_took}s."
   awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
   sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
   if [ -f "$logbase.failed" ]; then
@@ -836,7 +839,7 @@ stage() {
       return 0
     fi
   fi
-  test_batch || code=$?
+  if [ "$mode" = audit ]; then stage_limit="$audit_limit" test_batch || code=$?; else test_batch || code=$?; fi
   result=none
   [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
   case "$mode" in
@@ -851,6 +854,10 @@ stage() {
   esac
   shadow_record "$code" $((SECONDS - started)) "$by" "$result" "$audit" || true
   [ "$audit" != disagrees ] || cloud_off "$shadow_branch $([ "$code" -eq 0 ] && echo passes || echo fails) here and GitHub says $result"
+  if [ "$mode:$code" = audit:0 ] && [ "$result" != pass ] && [ "$stage_took" -gt "$stage_limit" ]; then
+    echo "The audit passed after the ${stage_limit}s limit and GitHub has no pass, so nothing merges on it."
+    code=1
+  fi
   return "$code"
 }
 
