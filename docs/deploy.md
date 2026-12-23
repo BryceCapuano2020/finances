@@ -28,6 +28,8 @@ A migration must work with the previous Worker, because the old code serves traf
 
 ## Rollback
 
+For an incident, start at [runbook.md](runbook.md).
+
 `scripts/migration-effect.ts` reads the pending migrations and decides. The owner approved this on 2026-12-21.
 
 - When they only add tables, columns, indexes or triggers that fill a table from the same release, only the Worker goes back. The database keeps everything written since.
