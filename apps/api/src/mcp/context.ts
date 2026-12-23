@@ -1,6 +1,13 @@
 import { type AgentCall, type ChangeActor, todayIso } from "@finances/core";
+import { csvExport } from "../data/csv.ts";
+import { rowsAfter } from "../data/read.ts";
+import { userTables } from "../data/registry.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import type { AgentLedger, ConnectionInfo, PlaidPort, ToolContext } from "./contract.ts";
+
+const ASSISTANT_TABLES = ["mcp_connections", "mcp_usage"];
+
+const EXPORTED = userTables().flatMap((t) => (ASSISTANT_TABLES.includes(t.name) ? [] : [t.name]));
 
 const agentActor = (connection: ConnectionInfo): ChangeActor => ({
   kind: "agent",
@@ -64,6 +71,11 @@ export const toolContext = ({
   return {
     ledger: scoped,
     ...(plaid && { plaid: plaid(ledger) }),
+    data: {
+      tables: EXPORTED,
+      rows: (table, after) => rowsAfter(db, table, after),
+      csv: () => csvExport(db),
+    },
     connection,
     now: at,
     today: todayIso(now, timeZone),

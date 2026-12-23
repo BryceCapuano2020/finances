@@ -31,3 +31,8 @@ export const exportPages = async (db: D1Database) => {
     pages: pagesFrom(db, table, firsts[i]?.results ?? []),
   }));
 };
+
+export const rowsAfter = async (db: D1Database, table: string, after: number) => {
+  const found = userTables().find((t) => t.name === table);
+  return found ? (await pageQuery(db, found, after).all<Row>()).results : [];
+};

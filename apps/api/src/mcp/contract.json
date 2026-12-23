@@ -9206,6 +9206,51 @@
       }
     },
     {
+      "name": "export_data",
+      "title": "Export data",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": ["json", "csv"],
+            "description": "Defaults to json"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["next_cursor"],
+        "properties": {
+          "tables": {},
+          "text": {
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "update_transactions",
       "title": "Update transactions",
       "scope": "ledger:write",

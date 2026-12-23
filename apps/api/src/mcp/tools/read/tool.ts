@@ -52,6 +52,7 @@ interface ReadDefinition<I, O> {
   description: string;
   input: I;
   output: O;
+  sizesItself?: true;
   run(input: Infer<I>, ctx: ToolContext): Promise<Infer<O>>;
 }
 
@@ -68,6 +69,7 @@ export const readTool = <const I extends ObjectArg, const O extends ObjectArg>(
     async run(input, ctx) {
       try {
         const output = await definition.run(input, ctx);
+        if (definition.sizesItself) return ok(output);
         return ok(guardSize(output, "Ask for a shorter period or a smaller page."));
       } catch (error) {
         if (error instanceof AgentError) return fail(error.body);

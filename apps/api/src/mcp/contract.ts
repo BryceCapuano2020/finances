@@ -21,6 +21,7 @@ export const TOOL_ORDER = [
   "list_changes",
   "start_run",
   "get_run",
+  "export_data",
   "update_transactions",
   "split_transaction",
   "link_transactions",
@@ -133,7 +134,14 @@ interface BankMatches {
   accounts: { plaidAccount: string; name: string }[];
 }
 
+export interface DataPort {
+  tables: readonly string[];
+  rows(table: string, after: number): Promise<(Record<string, unknown> & { page_at: number })[]>;
+  csv(): Promise<string>;
+}
+
 export interface ToolContext {
+  data?: DataPort;
   ledger: AgentLedger;
   plaid?: PlaidPort;
   connection: ConnectionInfo;
