@@ -60,4 +60,3 @@ describe("a payback whose charge is older than the loaded window", () => {
     }
   });
 });
-
