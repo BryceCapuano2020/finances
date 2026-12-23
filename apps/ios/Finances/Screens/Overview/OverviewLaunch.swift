@@ -8,6 +8,8 @@ struct OverviewLaunch {
     var point: Int?
     var section: String?
     var over = false
+    var tapsCategories = false
+    var preferences: PreferencePatch?
 
     init() {}
 
@@ -19,6 +21,10 @@ struct OverviewLaunch {
         point = defaults.object(forKey: "point") == nil ? nil : defaults.integer(forKey: "point")
         section = defaults.string(forKey: "section")
         over = defaults.bool(forKey: "over")
+        tapsCategories = defaults.string(forKey: "tap") == "categories"
+        let chart = defaults.string(forKey: "chart")
+        let compare = defaults.string(forKey: "compare")
+        if chart != nil || compare != nil { preferences = PreferencePatch(spendingChart: chart, compareTo: compare) }
         #endif
     }
 }

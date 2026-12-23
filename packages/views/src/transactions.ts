@@ -31,7 +31,10 @@ interface Heading {
   partial: ReadonlySet<string>;
 }
 
-const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet<string>) => {
+export const listRows = (
+  { snapshot, accounts, money }: Prepared,
+  inReview: ReadonlySet<string>,
+) => {
   const title = titles(accounts);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const tagNames = new Map((snapshot.tags ?? []).map((t) => [t.id, t.name]));

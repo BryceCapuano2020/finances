@@ -103,6 +103,10 @@ public final class AppStore {
         try await edit("rule", RuleInput(id: id, visit: visit), applied: applied)
     }
 
+    public func setPreferences(_ set: PreferencePatch) async throws {
+        try await edit("preferences", PreferencesInput(set: set), offersUndo: false)
+    }
+
     public func sample() async throws {
         guard demo else { return }
         try await edit("sample", NoParams(), offersUndo: false)
@@ -314,6 +318,10 @@ private struct PatchInput: Encodable, Sendable {
     let ids: [String]
     let set: RowPatch
     let verb: String?
+}
+
+private struct PreferencesInput: Encodable, Sendable {
+    let set: PreferencePatch
 }
 
 private struct TagsInput: Encodable, Sendable {

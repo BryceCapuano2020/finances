@@ -18,6 +18,7 @@ import {
   periodParam,
   periodThrough,
   recentTransactions,
+  reviewQueue,
   shiftPeriod,
   stepAllowed,
   type Transaction,
@@ -33,6 +34,7 @@ import { CHARTS, tintFor } from "../hero.ts";
 import { indexTicks, tickLabel } from "../hero-hover.ts";
 import { PERIOD_KINDS, periodLabel, withKind } from "../period.ts";
 import { inTone, type Text, titles, toneName } from "../row.ts";
+import { listRows } from "../transactions.ts";
 import {
   calendarDayData,
   calendarDays,
@@ -55,22 +57,21 @@ const KIND_LABELS: Record<PeriodKind, string> = {
   year: "Year",
 };
 
-const rowsOf = ({ snapshot, accounts, money }: Prepared) => {
-  const title = titles(accounts);
+const rowsOf = (view: Prepared) => {
+  const { snapshot, money } = view;
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const unposted = neverPostedIds(snapshot);
+  const inReview = new Set(reviewQueue(snapshot).map((i) => i.transaction.id));
+  const row = listRows(view, inReview);
+  const heading = { shown: new Map<string, number>(), partial: new Set<string>() };
   return (tx: Transaction, cents?: number, muted = false) => {
     const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
     const amount = dayRowAmount(money, tx, category, cents);
-    const neverPosted = unposted.has(tx.id);
-    const quiet = muted || neverPosted;
+    const quiet = muted || unposted.has(tx.id);
     return {
-      id: tx.id,
-      ...title(tx),
-      icon: iconFor(snapshot.categories, category?.name ?? "", category?.group ?? ""),
-      tag: neverPosted ? "Never posted" : tx.pending ? "Pending" : null,
-      muted: quiet,
-      amount: { text: amount.text, tone: quiet ? "muted" : toneName(amount.tone) },
+      ...row(tx, heading),
+      amount: { text: amount.text, tone: quiet ? ("muted" as const) : toneName(amount.tone) },
+      net: null,
     };
   };
 };
@@ -362,8 +363,7 @@ export const overview: View = (context, params: Params = {}) => {
   const preferences = withDefaults(snapshot.preferences ?? {});
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const to = parseCompareTo(text(params, "cmp") ?? preferences.compareTo, available);
-  const picked =
-    CHARTS.find((c) => c.value === text(params, "chart"))?.value ?? preferences.spendingChart;
+  const picked = preferences.spendingChart;
   const model = heroModel(snapshot, period, today, { to, picked, historyFrom, money });
   const { bills, reviewCount, reviewLabel } = model.strip;
   return {

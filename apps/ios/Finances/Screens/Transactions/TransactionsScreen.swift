@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionsScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(Navigator.self) private var navigator
     @State private var view: TransactionsView?
     @State private var query = TransactionsQuery()
     @State private var group = "day"
@@ -49,6 +50,12 @@ struct TransactionsScreen: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .onAppear {
+            guard let asked = navigator.transactionsRequest else { return }
+            navigator.transactionsRequest = nil
+            query = asked.query
+            group = asked.group
+        }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
         .toolbar { toolbar }
         .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
