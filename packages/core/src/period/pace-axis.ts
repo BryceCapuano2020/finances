@@ -19,6 +19,19 @@ export const paceAxis = (values: number[], planCents: number | null): PaceAxis =
   return { ticks, topCents: ticks.at(-1) ?? MIN_TOP_CENTS };
 };
 
+export const heldAxis = (
+  drawn: number[],
+  later: number[],
+  reserveCents: number | null,
+  planCents: number | null,
+): PaceAxis => {
+  if (reserveCents === null) return paceAxis([...drawn, ...later], planCents);
+  const held = paceAxis([...drawn, reserveCents], planCents);
+  return later.every((cents) => cents <= held.topCents)
+    ? held
+    : paceAxis([...drawn, ...later], planCents);
+};
+
 export interface ChartPoint {
   x: number;
   y: number;

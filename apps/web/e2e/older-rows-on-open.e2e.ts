@@ -13,7 +13,7 @@ import {
 } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { categoryHref } from "../src/lib/hashRoute.ts";
-import { openLive, respond } from "./liveApi.ts";
+import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", reducedMotion: "reduce" });
 
@@ -57,13 +57,61 @@ const open = async (
   return reads;
 };
 
+const PLOT = "section.hero .spend-plot";
+
 const paceLines = async (page: Page) => {
-  await expect(page.locator("section.hero .spend-plot svg path").first()).toBeVisible();
-  await expect(page.locator("section.hero .skeleton")).toHaveCount(0);
-  return page
-    .locator("section.hero .spend-plot svg path")
-    .evaluateAll((all) => all.map((p) => p.getAttribute("d")));
+  await expect(page.locator(`${PLOT} path.spend-ref`)).toHaveCount(1);
+  return page.locator(`${PLOT} svg path`).evaluateAll((all) => all.map((p) => p.getAttribute("d")));
 };
+
+const held = async (page: Page) => ({
+  line: await page.locator(`${PLOT} path.spend-line`).getAttribute("d"),
+  scale: await page.locator(`${PLOT} .spend-ytick`).allTextContents(),
+  plot: await page.locator(PLOT).boundingBox(),
+});
+
+const labelTop = async (page: Page, name: string) =>
+  (await page.locator(`${PLOT} .spend-end`, { hasText: name }).boundingBox())?.y;
+
+const overlaps = (page: Page, within: string) =>
+  page.locator(within).evaluate((root) => {
+    const boxes = [...root.querySelectorAll<HTMLElement>("*")]
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      .filter((e) => getComputedStyle(e).visibility !== "hidden" && e.getClientRects().length)
+      .map((e) => ({ text: e.textContent, r: e.getBoundingClientRect() }));
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.r.left < b.r.right - 1 &&
+            b.r.left < a.r.right - 1 &&
+            a.r.top < b.r.bottom - 1 &&
+            b.r.top < a.r.bottom - 1,
+        )
+        .map((b) => `${a.text} / ${b.text}`),
+    );
+  });
+
+const PHONES = [390, 375];
+
+const onPhones = async (page: Page, within: string, name: string) => {
+  for (const width of PHONES) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await overlaps(page, within)).toEqual([]);
+    await page.screenshot({ path: shot(`${name}-${width}`) });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+};
+
+const lean: Snapshot = {
+  ...full,
+  transactions: full.transactions.filter(
+    (t) => monthOf(t.date) !== early || t.amountCents > 0 || t.date <= `${early}-02`,
+  ),
+};
+const leanLoaded = windowed(lean, `${addMonths(MONTH, -3)}-01`);
+const EARLY_VIEW = `/spending?p=month:${early}-01`;
 
 const gate = () => {
   let release = () => {};
@@ -81,36 +129,68 @@ test("the current month asks for no older rows", async ({ page }) => {
   expect(reads.longer).toBe(0);
 });
 
-test("an early loaded month draws the usual line of the full history", async ({
+test("an early loaded month draws what was spent at once and holds the scale", async ({
   page,
   browser,
 }) => {
   const whole = await browser.newPage({ timezoneId: "UTC", reducedMotion: "reduce" });
-  await open(whole, `/spending?p=month:${early}-01`, full);
+  await open(whole, EARLY_VIEW, lean);
   const wanted = await paceLines(whole);
   await whole.close();
   const wait = gate();
-  await open(page, `/spending?p=month:${early}-01`, loaded, async (r) => {
+  await open(page, EARLY_VIEW, leanLoaded, async (r) => {
     await wait.held;
-    await r.fulfill({ json: full });
+    await r.fulfill({ json: lean });
   });
-  await expect(page.locator("section.hero .skeleton")).toBeVisible();
-  await expect(page.locator("section.hero .spend-plot svg path")).toHaveCount(0);
+  await expect(page.locator(`${PLOT} path.spend-line`)).toBeVisible();
+  await expect(page.locator("section.hero .skeleton")).toHaveCount(0);
+  await expect(page.locator(`${PLOT} path.spend-ref`)).toHaveCount(0);
+  await expect(page.locator(PLOT)).not.toContainText("Avg month");
+  const before = await held(page);
+  const spentTop = await labelTop(page, "Spent");
   await page.screenshot({ path: shot("usual-loading") });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: shot("usual-loading-390") });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await onPhones(page, "section.hero .spend-chart", "usual-loading");
   wait.release();
   await expect.poll(() => paceLines(page)).toEqual(wanted);
+  expect(await held(page)).toEqual(before);
+  expect(await labelTop(page, "Spent")).toBe(spentTop);
+  await expect(page.locator(PLOT)).toContainText("Avg month");
   await page.screenshot({ path: shot("usual-loaded") });
+  await onPhones(page, "section.hero .spend-chart", "usual-loaded");
 });
 
-test("a failed older read says so and keeps the rest of the page", async ({ page }) => {
-  await open(page, `/spending?p=month:${early}-01`, loaded, respond(500));
-  await expect(page.getByRole("alert")).toHaveText("Could not load the usual line");
+test("the difference chart shows no number until the usual line is there", async ({ page }) => {
+  const wait = gate();
+  await open(
+    page,
+    EARLY_VIEW,
+    { ...loaded, preferences: { ...loaded.preferences, spendingChart: "difference" } },
+    async (r) => {
+      await wait.held;
+      await r.fulfill({ json: full });
+    },
+  );
+  await expect(page.locator("section.hero .skeleton")).toBeVisible();
+  await expect(page.locator("section.hero .hero-number")).toHaveText(/^\s*$/);
+  wait.release();
+  await expect(page.locator("section.hero .hero-number")).toContainText("$");
+});
+
+test("a failed older read says so inside the chart and moves nothing", async ({ page }) => {
+  const wait = gate();
+  await open(page, EARLY_VIEW, loaded, async (r) => {
+    await wait.held;
+    await r.fulfill({ status: 500, json: {} });
+  });
+  await expect(page.locator(`${PLOT} path.spend-line`)).toBeVisible();
+  const before = await held(page);
+  wait.release();
+  await expect(page.locator(PLOT).getByRole("alert")).toHaveText("Could not load the average");
+  expect(await held(page)).toEqual(before);
   await expect(page.locator("section.hero .hero-number")).toBeVisible();
   await expect(page.locator("section.breakdown")).toBeVisible();
   await page.screenshot({ path: shot("usual-failed") });
+  await onPhones(page, "section.hero .spend-chart", "usual-failed");
 });
 
 test("a past month's top merchants of 12 months count the older rows", async ({ page }) => {
@@ -124,11 +204,20 @@ test("a past month's top merchants of 12 months count the older rows", async ({ 
   await expect(section.locator(".skeleton")).toBeVisible();
   await expect(section.locator("[data-merchant-link]")).toHaveCount(0);
   await page.screenshot({ path: shot("merchants-loading") });
+  const loading = (await section.boundingBox())?.height ?? 0;
+  for (const width of PHONES) {
+    await page.setViewportSize({ width, height: 844 });
+    await section.scrollIntoViewIfNeeded();
+    expect(await overlaps(page, ".obj")).toEqual([]);
+    await page.screenshot({ path: shot(`merchants-loading-${width}`) });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   wait.release();
   const rows = section.locator("[data-merchant-link]");
   await expect(rows).toHaveCount(wanted.length);
   for (const [i, m] of wanted.entries())
     await expect(rows.nth(i)).toContainText(formatDollars(m.cents));
+  expect(Math.abs(((await section.boundingBox())?.height ?? 0) - loading)).toBeLessThan(24);
 });
 
 const openGroceries = async (page: Page) => {
@@ -171,10 +260,19 @@ test("the Cash flow list of a year has its older rows and reads them again after
   await expect(count).toHaveCount(0);
   expect(reads.longer).toBe(1);
   await page.keyboard.press("Escape");
-  await page.locator(".flow-panel").screenshot({ path: shot("cashflow-loading") });
+  const panel = page.locator(".flow-panel");
+  await panel.screenshot({ path: shot("cashflow-loading") });
+  const loading = (await panel.boundingBox())?.height ?? 0;
+  for (const width of PHONES) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await overlaps(page, ".flow-panel")).toEqual([]);
+    await panel.screenshot({ path: shot(`cashflow-loading-${width}`) });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   save.release();
   await expect.poll(() => reads.longer).toBe(2);
   await expect(count).toHaveText(String(rowsOfYear.length));
+  expect(Math.abs(((await panel.boundingBox())?.height ?? 0) - loading)).toBeLessThan(32);
 });
 
 test("an older row of the Cash flow list opens on the Transactions screen", async ({ page }) => {

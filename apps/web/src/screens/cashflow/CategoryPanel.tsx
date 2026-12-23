@@ -15,6 +15,8 @@ import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 
 const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
 
+const LIST_HEIGHT = 352;
+
 const visibleBottom = (): number => {
   const bar = document.querySelector<HTMLElement>(".tabbar");
   const barShown = bar !== null && getComputedStyle(bar).display !== "none";
@@ -107,7 +109,7 @@ export const CategoryPanel = ({
           </div>
         ) : null}
       </div>
-      {loading ? <PlaceSkeleton size="short" /> : null}
+      {loading ? <PlaceSkeleton height={LIST_HEIGHT} /> : null}
       {failed ? <ErrorText message="Could not load the transactions" /> : null}
       {listed ? (
         <>

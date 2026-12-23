@@ -7,6 +7,7 @@ import {
   includedFlexible,
   type PaceComparison,
   type Period,
+  referenceReserveCents,
   type Snapshot,
 } from "@finances/core";
 import { formatDollars, viewOptions } from "./format.ts";
@@ -23,6 +24,9 @@ export const spendingView = (
   to: CompareTo,
   historyFrom: IsoDate | undefined,
 ): PaceComparison => comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
+
+export const spendingReserve = (snapshot: Snapshot, period: Period, to: CompareTo): number =>
+  referenceReserveCents(includedFlexible(snapshot), period, to);
 
 export const heroChip = (
   deltaCents: number,

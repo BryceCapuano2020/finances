@@ -10,6 +10,11 @@ export const useSpendingChoice = (available: Record<CompareTo, boolean>) => {
   const [error, run] = useAction();
   const cmp = useParam("cmp");
   const to = parseCompareTo(cmp ?? values.compareTo, available);
+  const wanted = parseCompareTo(cmp ?? values.compareTo, {
+    usual: true,
+    previous: true,
+    lastYear: true,
+  });
 
   const setChart = (spendingChart: SpendingChart) => {
     void run(() => save({ spendingChart }));
@@ -25,5 +30,5 @@ export const useSpendingChoice = (available: Record<CompareTo, boolean>) => {
     void run(() => save({ compareTo }));
   };
 
-  return { chart: values.spendingChart, to, setChart, setTo, error };
+  return { chart: values.spendingChart, to, wanted, setChart, setTo, error };
 };

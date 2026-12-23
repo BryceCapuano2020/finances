@@ -46,6 +46,8 @@ import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
 
 const NO_NETS: ReadonlyMap<string, null> = new Map();
+const MERCHANT_ROW = 44;
+const TYPICAL_MERCHANTS = 5;
 
 const barOf = (m: { month: IsoMonth; cents: number }): BarDatum => ({
   key: m.month,
@@ -239,7 +241,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         {loading || failed ? (
           <ObjectSection title="Top merchants 12 months">
             {loading ? (
-              <PlaceSkeleton size="short" />
+              <PlaceSkeleton height={MERCHANT_ROW * (top.year.length || TYPICAL_MERCHANTS)} />
             ) : (
               <ErrorText message="Could not load the top merchants" />
             )}

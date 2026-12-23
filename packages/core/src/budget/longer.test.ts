@@ -4,11 +4,13 @@ import { historyStart } from "../agent/usual.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
 import { tx } from "../insights/testkit.ts";
-import { comparePeriod } from "../period/compare.ts";
+import { type CompareTo, comparePeriod, periodCompareAvailability } from "../period/compare.ts";
+import { heldAxis } from "../period/pace-axis.ts";
 import { periodOf } from "../period/period.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
 import { categoryTopMerchants } from "./category-view.ts";
-import { longerStart, merchantsLackRows, usualLacksRows } from "./longer.ts";
+import { includedFlexible } from "./flexible.ts";
+import { longerStart, merchantsLackRows, referenceReserveCents, usualLacksRows } from "./longer.ts";
 import { windowed } from "./older.ts";
 
 const everyMonth = (snapshot: Snapshot, today: IsoDate): Snapshot => {
@@ -36,6 +38,21 @@ describe("a past month near the start of the loaded rows", () => {
     });
   });
 
+  it("knows from the app's rows how high the line to come will end", () => {
+    const to = fc.constantFrom<CompareTo>("usual", "previous", "lastYear");
+    holds(fc.record({ household, to }), ({ household: { drawn, back }, to }) => {
+      const { snapshot, today } = drawn;
+      const full = includedFlexible(everyMonth(snapshot, today));
+      const loaded = windowed(everyMonth(snapshot, today), historyStart(today));
+      const period = periodOf("month", `${addMonths(monthOf(today), -back)}-01`);
+      const since = longerStart(today);
+      const shown = periodCompareAvailability(full, period, today, since)[to] ? to : "usual";
+      expect(referenceReserveCents(includedFlexible(loaded), period, to)).toBe(
+        comparePeriod(full, period, today, shown, since).referenceTotalCents,
+      );
+    });
+  });
+
   it("has the full top merchants once the longer read is used", () => {
     holds(household, ({ drawn: { snapshot, today }, back }) => {
       const full = everyMonth(snapshot, today);
@@ -55,5 +72,26 @@ describe("a past month near the start of the loaded rows", () => {
       expect(usualLacksRows(loaded, periodOf("month", today))).toBe(false);
       expect(merchantsLackRows(loaded, monthOf(today))).toBe(false);
     });
+  });
+});
+
+describe("the scale reserved for a line still loading", () => {
+  const spent = [0, 2_000_00];
+
+  it("is the same before and after the line arrives", () => {
+    const before = heldAxis(spent, [], 9_000_00, null);
+    expect(before.topCents).toBeGreaterThanOrEqual(9_000_00);
+    expect(heldAxis(spent, [0, 9_000_00], 9_000_00, null)).toEqual(before);
+  });
+
+  it("stays when the line runs a little past its end and still fits", () => {
+    const before = heldAxis(spent, [], 8_900_00, null);
+    expect(heldAxis(spent, [0, before.topCents, 8_900_00], 8_900_00, null)).toEqual(before);
+  });
+
+  it("grows rather than cut off a line that does not fit", () => {
+    const before = heldAxis(spent, [], 1_000_00, null);
+    const after = heldAxis(spent, [0, before.topCents * 2], 1_000_00, null);
+    expect(after.topCents).toBeGreaterThanOrEqual(before.topCents * 2);
   });
 });
