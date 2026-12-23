@@ -80,7 +80,12 @@ const present = (ids: (string | null | undefined)[]) => [
 
 const accountsOfRows = (rows: Row[]) => present(rows.map((r) => r?.account_id as string | null));
 
-type SaveItem = ScheduleInput & { id: string; create: boolean; addPayees?: string[] };
+type SaveItem = ScheduleInput & {
+  id: string;
+  create: boolean;
+  addPayees?: string[];
+  countsFrom?: string;
+};
 
 export interface SaveSchedule {
   entries: SaveItem[];
@@ -95,6 +100,7 @@ const saveArgs: Args = {
     id: { kind: "id" },
     create: { kind: "boolean" },
     addPayees: scheduleInputArgs.payees,
+    countsFrom: { kind: "date", optional: true },
     ...scheduleInputArgs,
   }),
   suggestionIds: { kind: "refs", optional: true },
@@ -130,7 +136,8 @@ export const merged = (
   row: Row,
   today: string,
 ): { entry: ScheduleEntry } | { problem: Planned } => {
-  const { id, create, addPayees, ...input } = item;
+  const { id, create, addPayees, countsFrom, ...input } = item;
+  if (!create && countsFrom) return { problem: refused("invalid_input", "countsFrom is set once") };
   if (create && row) return { problem: refused("invalid_input", `an entry ${id} exists`) };
   if (!create && !row) return { problem: unknown(id) };
   const missing = create && REQUIRED.find((field) => input[field] === undefined);
@@ -138,6 +145,7 @@ export const merged = (
   const current = row ? scheduleEntryOf(row) : undefined;
   const cadence = input.cadence && (parseCadence(input.cadence) as ScheduleEntry["cadence"]);
   const next = withFields(current, id, { ...input, cadence, addPayees }, today);
+  if (countsFrom) next.countsFrom = countsFrom;
   const dated = input.endsOn !== undefined || input.anchor !== undefined;
   const early = dated && next.endsOn !== null && next.endsOn < next.anchor;
   const problem =

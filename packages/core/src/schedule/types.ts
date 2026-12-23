@@ -21,6 +21,7 @@ export interface ScheduleEntry {
   amountFrom: IsoDate | null;
   cadence: Cadence;
   anchor: IsoDate;
+  countsFrom?: IsoDate | null;
   endsOn: IsoDate | null;
   state: "suggested" | "confirmed" | "dismissed";
   strength: "strong" | "weak" | null;

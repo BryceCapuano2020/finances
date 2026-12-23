@@ -2,7 +2,7 @@ import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays, daysBetween } from "../dates.ts";
 import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { cycleDays, windowDays } from "./cadence.ts";
+import { cycleDays, owedFrom, windowDays } from "./cadence.ts";
 import { atAnEarlierAmount } from "./candidates.ts";
 import { dueCalendar } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
@@ -66,7 +66,8 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
   const last = past.slice(-MISSED_TO_END);
   if (last.length < MISSED_TO_END || last.some((d) => d.payments.length > 0)) return null;
   const paid = past.filter((d) => d.payments.length > 0).at(-1);
-  const endsOn = paid && paid.dueOn > entry.anchor ? paid.dueOn : entry.anchor;
+  const first = owedFrom(entry);
+  const endsOn = paid && paid.dueOn > first ? paid.dueOn : first;
   return { entryId: entry.id, reason: "ended", endsOn };
 };
 

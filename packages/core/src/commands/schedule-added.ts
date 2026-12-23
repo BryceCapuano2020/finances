@@ -1,19 +1,21 @@
 import type { IsoDate, Transaction } from "../domain.ts";
-import { addedAnchor, type ScheduleEntry } from "../schedule/index.ts";
+import { addedCountsFrom, type ScheduleEntry } from "../schedule/index.ts";
 import { merged, type SaveSchedule, saveScheduleEntry } from "./schedule.ts";
 
 type Item = SaveSchedule["entries"][number];
 
-const fromNextDate = (
+const withCountsFrom = (
   item: Item,
   stored: ScheduleEntry[],
   transactions: Transaction[],
   today: IsoDate,
 ): Item => {
-  const checked = item.create && merged(item, null, today);
-  if (!checked || "problem" in checked) return item;
-  const anchor = addedAnchor(checked.entry, stored, transactions, today);
-  return anchor === checked.entry.anchor ? item : { ...item, anchor };
+  if (!item.create) return item;
+  const { countsFrom: _, ...typed } = item;
+  const checked = merged(typed, null, today);
+  if ("problem" in checked) return typed;
+  const countsFrom = addedCountsFrom(checked.entry, stored, transactions, today);
+  return countsFrom ? { ...typed, countsFrom } : typed;
 };
 
 export const asAdded = (
@@ -26,6 +28,6 @@ export const asAdded = (
   const { entries, today } = parsed.value;
   return {
     ...parsed.value,
-    entries: entries.map((item) => fromNextDate(item, stored, transactions, today)),
+    entries: entries.map((item) => withCountsFrom(item, stored, transactions, today)),
   };
 };

@@ -10,7 +10,7 @@ const migrations = join(import.meta.dirname, "..", "..", "migrations");
 const oldDatabase = (extra: string[] = []) => {
   const before = readdirSync(migrations)
     .sort()
-    .filter((f) => !/^01(19|2)/.test(f))
+    .filter((f) => !/^(01(19|2)|0617)/.test(f))
     .map((f) => readFileSync(join(migrations, f), "utf8"));
   const file = join(tmpdir(), `schedule-move-${crypto.randomUUID()}.sql`);
   writeFileSync(

@@ -44,7 +44,7 @@ export const scheduleInputArgs = {
 } as const satisfies Record<string, Arg>;
 
 export type ScheduleInput = Partial<
-  Omit<ScheduleEntry, "id" | "state" | "strength" | "dismissedEdits">
+  Omit<ScheduleEntry, "id" | "state" | "strength" | "dismissedEdits" | "countsFrom">
 >;
 
 export const listArg = (fields: Args) =>

@@ -184,6 +184,21 @@ export const defineScheduleTests = (engine: string) => {
       await expect(row).not.toContainText("Late");
     });
 
+    test("ends a weekly one with an old first date today", async ({ page }) => {
+      await open(page, ROUTE);
+      await button(page, "Add").click();
+      await panel(page).getByLabel("Name").fill("Parking Permit");
+      await panel(page).getByLabel("Amount").fill("12");
+      await pick(page, "How often", "Weekly");
+      await panel(page).getByLabel("Next date").click();
+      await panel(page).getByLabel("Next date").fill("2019-01-05");
+      await save(page).click();
+      await button(page, "Edit Parking Permit").click();
+      await panel(page).getByRole("button", { name: "End", exact: true }).click();
+      await expect(page.locator(".toast")).toContainText("Ended Parking Permit");
+      await expect(rowOf(page, "Parking Permit")).toContainText("Ended");
+    });
+
     test("leaves the date blank when there is none", async ({ page }) => {
       await open(page, ROUTE);
       await expect(rowOf(page, "Harbor Cable").locator(".sched-date")).toHaveText("");

@@ -173,3 +173,52 @@ describe("bad input for a new entry with an old first date", () => {
     expect(await f.stored()).toEqual([]);
   });
 });
+
+describe("the day a new entry counts from", () => {
+  const added = [{ anchor: "2029-10-05", countsFrom: TODAY }];
+
+  it("ends a weekly entry today when ended right after adding", async () => {
+    const f = await fixture();
+    const id = await f.addBill("2029-10-03", { cadence: { every: "week", interval: 1 } });
+    await f.end(id);
+    expect(await f.stored()).toMatchObject([{ anchor: "2029-10-03", endsOn: TODAY }]);
+    expect(await f.dues()).toEqual([]);
+  });
+
+  it("goes with Undo and comes back with redo", async () => {
+    const f = await fixture();
+    const { changeId } = await f.add(bill("2029-10-05"));
+    expect(await f.stored()).toMatchObject(added);
+    const undo = await f.send("POST", `/changes/${changeId}/undo`);
+    expect(await f.stored()).toEqual([]);
+    await f.send("POST", `/changes/${undo.body.id}/undo`);
+    expect(await f.stored()).toMatchObject(added);
+  });
+
+  it("is restored by Undo of the edit that dropped it", async () => {
+    const f = await fixture();
+    const id = await f.addBill("2029-10-05");
+    const path = `/schedule/${encodeURIComponent(id)}`;
+    const edit = await f.send("PATCH", path, { anchor: "2030-02-20" });
+    expect((await f.stored())[0]?.countsFrom).toBeUndefined();
+    await f.send("POST", `/changes/${edit.body.changeId}/undo`);
+    expect(await f.stored()).toMatchObject(added);
+  });
+
+  it("comes back when a deleted entry is restored", async () => {
+    const f = await fixture();
+    const id = await f.addBill("2029-10-05");
+    const removed = await f.send("DELETE", `/schedule/${encodeURIComponent(id)}`);
+    await f.send("POST", `/changes/${removed.body.changeId}/undo`);
+    expect(await f.stored()).toMatchObject(added);
+  });
+
+  it("cannot be set on an entry that exists", async () => {
+    const f = await fixture();
+    const id = await f.addBill("2030-02-20");
+    const path = `/schedule/${encodeURIComponent(id)}`;
+    const sent = await f.send("PATCH", path, { countsFrom: "2030-03-01" });
+    expect(sent.status).toBe(400);
+    expect(sent.body.error).toContain("countsFrom");
+  });
+});

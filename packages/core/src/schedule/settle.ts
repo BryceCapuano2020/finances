@@ -1,6 +1,6 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
-import { dueDates } from "./cadence.ts";
+import { dueDates, owedFrom } from "./cadence.ts";
 import { type Candidate, candidates } from "./candidates.ts";
 import { type DueCalendar, dueCalendar } from "./due-calendar.ts";
 import { byPreference } from "./preference.ts";
@@ -109,8 +109,8 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
           keepCleared,
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
-          // Before the anchor only what was paid is history; nothing was owed.
-          .filter((due) => due.dueOn >= entry.anchor || due.payments.length > 0),
+          // Before the first owed day only what was paid is history; nothing was owed.
+          .filter((due) => due.dueOn >= owedFrom(entry) || due.payments.length > 0),
       )
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.entryId.localeCompare(b.entryId));
   };

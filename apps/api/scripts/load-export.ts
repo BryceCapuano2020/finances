@@ -7,7 +7,7 @@ const migrations = join(import.meta.dirname, "..", "migrations");
 const open = (path: string) => {
   const copy = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
   copy.exec(readFileSync(path, "utf8"));
-  for (const file of ["0119", "0120", "0121"]) {
+  for (const file of ["0119", "0120", "0121", "0617"]) {
     const name = readdirSync(migrations).find((f) => f.startsWith(file)) as string;
     try {
       copy.exec(readFileSync(join(migrations, name), "utf8"));

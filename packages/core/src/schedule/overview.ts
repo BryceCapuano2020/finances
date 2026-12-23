@@ -1,6 +1,6 @@
 import { addDays } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
-import { dueDates } from "./cadence.ts";
+import { dueDates, owedFrom } from "./cadence.ts";
 import { nextPaycheck, unpaid, unpaidCents } from "./figures.ts";
 import { settle, settler } from "./settle.ts";
 import type { Cadence, Due, ScheduleEntry } from "./types.ts";
@@ -68,15 +68,15 @@ export const statusesFrom = (
     const due = pick(own, today, range);
     // Weak and dismissed entries are never settled: they only have dates.
     const settled = own.length > 0;
-    // Nothing is owed before the first date.
     const start = range ? from : today;
-    const first = start > entry.anchor ? start : entry.anchor;
+    const owed = owedFrom(entry);
+    const first = start > owed ? start : owed;
     const last = range ? to : addDays(first, YEAR_AND_A_BIT);
     const dates = settled ? [] : dueDates(entry, first, last);
     if (range && !settled && dates.length === 0) continue;
     const paidThrough = paid.findLast((d) => d.entryId === entry.id)?.dueOn ?? "";
-    const owed = dates.find((date) => date > paidThrough);
-    const listed = entry.state === "dismissed" ? undefined : owed;
+    const unpaidDate = dates.find((date) => date > paidThrough);
+    const listed = entry.state === "dismissed" ? undefined : unpaidDate;
     statuses.set(entry.id, {
       nextDue: due?.dueOn ?? listed ?? null,
       status: due?.status ?? null,
