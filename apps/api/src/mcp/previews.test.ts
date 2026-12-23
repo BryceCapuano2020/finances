@@ -32,6 +32,7 @@ const spent = async (w: World) => headlineSpentCents(await w.screen(), TODAY);
 const commit = async (w: World, name: string, args: object) => {
   const out = await w.call(name, { ...args, dry_run: false });
   expect(out.ok, JSON.stringify(out)).toBe(true);
+  expect(JSON.stringify(out.value.report ?? [])).not.toContain('"spent"');
 };
 
 const previewed = async (w: World, name: string, args: object) => {
