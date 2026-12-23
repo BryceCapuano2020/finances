@@ -58,6 +58,12 @@ describe("valueAxis", () => {
 });
 
 describe("monthBarFigures", () => {
+  it("keeps money in on the baseline, never below the plot", () => {
+    const f = monthBarFigures({ cents: [-9_000, 4_000], avgCents: -8_000, projectedCents: -100 });
+    expect(f.bars).toEqual([0, 1]);
+    expect(f.outlines).toEqual([0, 1]);
+    expect(f.avg).toBe(0);
+  });
   it("scales bars, average and plan by the shared peak", () => {
     const f = monthBarFigures({ cents: [10_000, 40_000], avgCents: 20_000, planCents: 30_000 });
     expect(f.bars).toEqual([0.25, 1]);

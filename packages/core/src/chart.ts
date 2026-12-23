@@ -74,11 +74,12 @@ export const monthBarFigures = (input: {
 }): MonthBarFigures => {
   const { cents, avgCents, projectedCents = 0, planCents = 0 } = input;
   const peak = peakCents([avgCents, projectedCents, planCents, ...cents]);
+  const inPlot = (value: number) => fraction(Math.max(0, value), peak);
   return {
-    avg: fraction(avgCents, peak),
-    plan: fraction(planCents, peak),
-    bars: cents.map((c) => fraction(c, peak)),
-    outlines: cents.map((c) => fraction(Math.max(projectedCents, c), peak)),
+    avg: inPlot(avgCents),
+    plan: inPlot(planCents),
+    bars: cents.map(inPlot),
+    outlines: cents.map((c) => inPlot(Math.max(projectedCents, c))),
     over: cents.map((c) => c > avgCents),
   };
 };

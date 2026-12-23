@@ -51,7 +51,7 @@ test.describe("merchant page", () => {
       const figures = monthBarFigures({ cents: bars, avgCents: avg, projectedCents: projected });
       const fills = await heights(page, ".year-fill");
       bars.forEach((_, i) => {
-        expect(fills[i] || 0).toBeCloseTo(Math.max(0, figures.bars[i] ?? 0) * 100, 3);
+        expect(fills[i] ?? -1).toBeCloseTo((figures.bars[i] ?? 0) * 100, 3);
       });
       const avgLine = await page
         .locator(".year-avg")

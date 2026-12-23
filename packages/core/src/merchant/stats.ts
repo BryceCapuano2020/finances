@@ -47,7 +47,7 @@ export const merchantAverageCents = (snapshot: Snapshot, name: string, asOf: Iso
   const prior = merchantMonthly(snapshot, name, asOf).slice(0, -1);
   const charged = new Set(
     countedOf(snapshot, name)
-      .filter((t) => t.amountCents < 0)
+      .filter((t) => t.amountCents <= 0)
       .map((t) => monthOf(t.date)),
   );
   const first = prior.findIndex((m) => charged.has(m.month));

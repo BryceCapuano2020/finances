@@ -1,12 +1,14 @@
 import {
+  addMonths,
   DEMO_TODAY,
   demoSnapshot,
   formatDollars,
+  merchantAverageCents,
   merchantSpentCents,
   monthOf,
   type Snapshot,
 } from "@finances/core";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
@@ -47,4 +49,36 @@ test("a refund larger than the month shows money in", async ({ page }) => {
   const spent = merchantSpentCents(snapshot, MERCHANT, DEMO_TODAY);
   expect(spent).toBeLessThan(0);
   await expect(page.locator(".obj .obj-figure .value")).toContainText("+$");
+});
+
+const refunded = (): Snapshot => {
+  const lastMonth = `${addMonths(monthOf(DEMO_TODAY), -1)}-05`;
+  if (!charge) return demo;
+  const refund = { ...charge, id: "refund", date: lastMonth, amountCents: 900_000 };
+  return { ...demo, transactions: [...demo.transactions, refund] };
+};
+
+const serve = (snapshot: Snapshot) => ({
+  "GET /api/snapshot": (r: Route) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(snapshot) }),
+});
+
+test("an average of money in stays inside the chart", async ({ page }) => {
+  const snapshot = refunded();
+  expect(merchantAverageCents(snapshot, MERCHANT, DEMO_TODAY)).toBeLessThan(0);
+  await openLive(page, `/spending/merchant/${encodeURIComponent(MERCHANT)}`, serve(snapshot));
+  const plot = await page.locator(".year-bars").boundingBox();
+  const line = await page.locator(".year-avg").boundingBox();
+  expect(line?.y).toBeLessThanOrEqual((plot?.y ?? 0) + (plot?.height ?? 0));
+});
+
+test("the merchant tip shows an average of money in with its plus", async ({ page }) => {
+  await openLive(page, "/spending/transactions", serve(refunded()));
+  await page
+    .locator(`.tx-block[data-merchant="${MERCHANT}"]`)
+    .first()
+    .locator(".merchant-stack")
+    .first()
+    .hover();
+  await expect(page.getByRole("tooltip").locator(".trend-avg .num")).toContainText("+$");
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { categoryMonthly } from "../budget/category-view.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, Snapshot, Transaction } from "../domain.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
@@ -100,6 +101,7 @@ describe("the merchant page counts the rows Spending counts", () => {
       ],
     });
     expect(merchantSpentCents(household([split]), SHOP, TODAY)).toBe(5_000);
+    expect(categoryMonthly(household([split]), "food", "2030-06").at(-1)?.cents).toBe(3_000);
   });
 
   it("goes below zero when a refund is larger than the month", () => {
@@ -122,6 +124,19 @@ describe("the merchant page counts the rows Spending counts", () => {
     );
     expect(merchantSpentCents(snapshot, SHOP, TODAY)).toBe(5_000);
     expect(merchantSpentCents(snapshot, "A friend", TODAY)).toBe(0);
+  });
+
+  it("keeps a fully repaid month in the average", () => {
+    const snapshot = household(
+      [
+        tx("c", "2030-03-05", -6_000),
+        tx("b", "2030-03-07", 6_000, { merchant: "A friend", categoryId: "move" }),
+        tx("d", "2030-04-05", -6_000),
+        tx("e", "2030-05-05", -6_000),
+      ],
+      { paybackLinks: [{ id: "l", paybackId: "b", chargeId: "c", confirmed: true }] },
+    );
+    expect(merchantAverageCents(snapshot, SHOP, TODAY)).toBe(4_000);
   });
 
   it("counts a pending charge once beside its posted row, and alone without one", () => {
