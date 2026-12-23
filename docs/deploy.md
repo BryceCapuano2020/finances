@@ -8,7 +8,7 @@ One Worker named `finances` serves the API and the built web app from the same o
 npm run deploy
 ```
 
-This runs `scripts/deploy.sh` from the repo root. Production deploys run by hand, and each one needs the owner's yes.
+This runs `scripts/deploy.sh` from the repo root. The daily deploy at 7 AM goes out without asking when the nightly tests pass. Any other production deploy runs by hand and needs the owner's yes.
 
 The script does these steps in order.
 

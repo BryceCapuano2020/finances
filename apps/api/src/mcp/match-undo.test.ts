@@ -85,6 +85,20 @@ describe.each(cases)("undoing %s", (_, make) => {
   });
 });
 
+describe.each(cases)("undoing %s with the count the person was shown", (_, make) => {
+  it("previews and undoes, and refuses any other count", async () => {
+    const w = await make();
+    await d1Ledger(w.db, () => w.now.toISOString()).setOverride(w.edit, { notes: "by hand" });
+    const before = await ledgerState(w.db);
+    const run = (drop_edits: number, dry_run: boolean) =>
+      w.call("undo_sync_run", { run_id: w.session, drop_edits, dry_run });
+    expect(await run(2, true)).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await run(1, true)).toMatchObject({ ok: true });
+    expect(await ledgerState(w.db)).toEqual(before);
+    expect(await run(1, false)).toMatchObject({ ok: true });
+  });
+});
+
 describe("a match session with nothing to undo", () => {
   it.each([
     ["an undone match", null, "already_undone"],

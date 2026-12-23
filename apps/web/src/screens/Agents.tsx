@@ -24,7 +24,7 @@ export const Agents = () => {
     keyOf: (c) => c.id,
     single: (c) => `Revoked ${c.client_name}`,
     commit: async (gone) => {
-      if (!(await revoke(gone))) toast.show("Revoke failed");
+      if (!(await revoke(gone))) toast.refuse("Revoke failed");
     },
   });
 
@@ -34,7 +34,7 @@ export const Agents = () => {
       toast.show("Cap saved");
       return true;
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
       return false;
     }
   };

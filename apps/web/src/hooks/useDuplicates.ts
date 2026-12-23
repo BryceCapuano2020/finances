@@ -10,6 +10,7 @@ import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import { viewOptions } from "../lib/format.ts";
+import { useBankRows } from "../lib/listEdits.ts";
 
 export type DuplicatesStatus = "loading" | "ready" | "failed";
 
@@ -45,6 +46,7 @@ export const useDuplicates = () => {
   useEffect(() => {
     void load();
   }, [load]);
+  useBankRows(load);
 
   const reload = useCallback(async () => {
     await Promise.all([load(), refresh().catch(() => {})]);
@@ -58,10 +60,10 @@ export const useDuplicates = () => {
           `/api/changes/${changeId}/undo`,
         );
         const names = [...new Set(skipped.map((row) => row.label ?? row.entityId))];
-        if (names.length) toast.show(`Skipped ${names.join(", ")}, changed since`);
+        if (names.length) toast.refuse(`Skipped ${names.join(", ")}, changed since`);
       }
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     }
     await reload();
   };
@@ -81,7 +83,7 @@ export const useDuplicates = () => {
       toast.show(merged(refs.length), { label: "Undo", run: () => undo(changeId, refs) });
       await reload();
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
       if (e instanceof ApiError && e.status === 409) await reload();
     } finally {
       setBusy(false);

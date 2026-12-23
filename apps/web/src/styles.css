@@ -2809,6 +2809,24 @@ h1:focus {
 .sync-pill.stale .sync-dot {
   background: var(--caution);
 }
+.sync-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.sync-pill-group .btn.refresh {
+  min-height: 24px;
+  width: 24px;
+  padding: 0;
+}
+.refresh[aria-busy="true"] svg {
+  animation: spin var(--dur-spin) linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .tabbar {
   display: none;
   position: fixed;
@@ -4707,8 +4725,17 @@ tr:focus-within .account-actions .btn.icon-only,
     align-items: center;
     min-height: 44px;
   }
+  .aside:has(.refresh) {
+    gap: var(--s2);
+  }
+  .aside .refresh {
+    width: 44px;
+  }
 }
 @media (min-width: 901px) {
+  .aside .btn.refresh {
+    display: none;
+  }
   .rules-editor {
     min-height: 450px;
   }
@@ -4932,6 +4959,10 @@ tr:focus-within .account-actions .btn.icon-only,
 }
 
 @media (max-width: 900px), (pointer: coarse) {
+  .sync-pill-group .btn.refresh {
+    width: 44px;
+    min-height: 44px;
+  }
   :is(
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]),
     select,

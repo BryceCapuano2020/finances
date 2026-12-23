@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
+import { useBankRows } from "../lib/listEdits.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { liveSchedule, type ScheduleClient } from "../lib/scheduleClient.ts";
 
@@ -66,6 +67,7 @@ export const useSchedule = () => {
   useEffect(() => {
     void load();
   }, [load]);
+  useBankRows(useCallback(() => void load(), [load]));
 
   useEffect(() => {
     if (!returnTo || busy) return;
@@ -87,9 +89,9 @@ export const useSchedule = () => {
     const used = await client();
     try {
       const skipped = await used.undo(changeId);
-      if (skipped.length) toast.show(`Skipped ${skipped.join(", ")}, changed since`);
+      if (skipped.length) toast.refuse(`Skipped ${skipped.join(", ")}, changed since`);
     } catch (e) {
-      toast.show(errorMessage(e));
+      toast.refuse(errorMessage(e));
     }
     await reread(used);
   };

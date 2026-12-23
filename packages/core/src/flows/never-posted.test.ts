@@ -256,7 +256,7 @@ describe("a charge at the edge of the loaded window", () => {
 });
 
 describe("a charge linked to a row an assistant cannot see", () => {
-  it("counts, as it does for the owner", () => {
+  it("is judged without that row, as if the household never held it", () => {
     const rows = [FIRST(), hold(), feed(20)];
     const full = {
       ...snapshot([...rows, row("monarch:back", 5, { accountId: "other", amountCents: 10_000 })]),
@@ -265,6 +265,7 @@ describe("a charge linked to a row an assistant cannot see", () => {
       paybackLinks: [{ chargeId: "monarch:hold", paybackId: "monarch:back", confirmed: true }],
     } as unknown as Snapshot;
     const scoped = scopeSnapshot(full, (id) => id !== "other");
-    expect([...neverPostedIds(scoped)]).toEqual([]);
+    expect([...neverPostedIds(full)]).toEqual([]);
+    expect([...neverPostedIds(scoped)]).toEqual(["monarch:hold"]);
   });
 });

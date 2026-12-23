@@ -196,6 +196,28 @@ feature_of() {
 
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
 
+read_open() {
+  open_list="$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | "\(.number) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || open_list=unread
+}
+
+held_below() {
+  local number head draft waiting held
+  why=""
+  [ "$open_list" != unread ] || { why="cannot be checked, since the open PRs cannot be read. Left out until the next round"; return 0; }
+  while read -r number head draft waiting; do
+    [ -n "$number" ] && [ "$number" != "${prs[$1]}" ] || continue
+    git -C "$root" merge-base --is-ancestor "$head" "${heads[$1]}" 2>/dev/null || continue
+    if [ "$waiting" = true ]; then held="is labelled needs-lead"
+    elif [ "$draft" = true ]; then held="is a draft"
+    elif [ "$(verdict_of "$head")" = FAIL ]; then held="has a FAIL at ${head:0:7}"
+    else continue; fi
+    ! git -C "$root" merge-base --is-ancestor "$head" origin/main || continue
+    [ "$(git -C "$root" merge-tree --write-tree origin/main "$head" 2>/dev/null)" != "$(git -C "$root" rev-parse 'origin/main^{tree}')" ] || continue
+    why="contains PR $number, which $held. Left out"
+    return 0
+  done <<<"$open_list"
+}
+
 failed_tests() {
   perl -ne 's/\e\[[0-9;]*m//g;
     if (/^ +\d+\) (\[.*)/) { print "$1\n" }
@@ -310,6 +332,7 @@ git -C "$root" fetch -q origin main "${refs[@]}"
 queue=()
 cloud_deadline=$((SECONDS + ${CLOUD_PR_WAIT:-480}))
 cloud_down=false
+read_open
 if cloud_outage "${heads[@]}"; then
   cloud_down=true
   echo "WARNING: no ready PR has a cloud run, so GitHub looks down and holds nothing. The full run here decides."
@@ -330,6 +353,8 @@ for i in "${!prs[@]}"; do
     *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
   esac
   verdicts[i]="$verdict"
+  held_below "$i"
+  [ -z "$why" ] || { skip "$pr" "PR $pr $why."; continue; }
   changed="$(git -C "$root" diff --no-renames --name-only "$fork_point" "$head")"
   if held_by_github "$pr" "$head" "$cloud_deadline" "$changed"; then continue; fi
   feature="$(feature_of "$pr" | tr '\n' ' ')"
@@ -453,12 +478,15 @@ fi
 look_at() {
   local now
   why=""
-  if ! $2 || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$1]}" --jq '"\(if .merged then "merged" else .state end) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
+  if ! $2 || [ "$open_list" = unread ] || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$1]}" --jq '"\(if .merged then "merged" else .state end) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
     why="cannot be checked, since GitHub cannot be read. Left out until the next round"
     return 0
   fi
   case "$now" in
-    "open ${heads[$1]} false false") [ "$(verdict_of "${heads[$1]}")" = PASS ] || why="no longer has a PASS at ${heads[$1]}. Left out" ;;
+    "open ${heads[$1]} false false")
+      held_below "$1"
+      [ "$(verdict_of "${heads[$1]}")" = PASS ] || why="no longer has a PASS at ${heads[$1]}. Left out"
+      ;;
     "open ${heads[$1]} true "*) why="became a draft. Left out" ;;
     "open ${heads[$1]} "*) why="got the needs-lead label. Left out" ;;
     "open "*) why="has a new head. Left out" ;;
@@ -471,6 +499,7 @@ look_at() {
 look_again() {
   local i why fetched=true left=()
   git -C "$root" fetch -q origin main || fetched=false
+  read_open
   for i in "${queue[@]}"; do
     look_at "$i" "$fetched"
     if [ -n "$why" ]; then
@@ -945,6 +974,7 @@ forget_tried() {
 merge_kept() {
   local i tries why synced=true left=()
   ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
+  read_open
   for i in "$@"; do
     look_at "$i" "$synced"
     if [ -z "$why" ]; then

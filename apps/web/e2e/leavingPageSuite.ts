@@ -17,14 +17,17 @@ export const defineLeavingPageTests = (browser: string) => {
     for (let i = 0; i < 10; i++) await opensLive(page);
   });
 
-  test(`${browser}: leaving a demo page that is still loading opens the live app`, async ({
-    page,
-  }) => {
-    for (let i = 0; i < 10; i++) {
+  // Ten tries at the race, five to a test: each is two full loads, and ten in one test run
+  // past its timeout on a loaded machine.
+  const leaveDemo = async ({ page }: { page: Page }) => {
+    for (let i = 0; i < 5; i++) {
       await openDemo(page, "/budget");
       await opensLive(page);
     }
-  });
+  };
+  const leavingDemo = `${browser}: leaving a demo page that is still loading opens the live app`;
+  test(leavingDemo, leaveDemo);
+  test(`${leavingDemo}, again`, leaveDemo);
 
   test(`${browser}: a download that fails while the page is being left does not reload it`, async ({
     page,

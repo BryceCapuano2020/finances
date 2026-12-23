@@ -24,7 +24,7 @@ export const NotListed = ({ account }: { account: Account }) => {
         }),
       }),
       send,
-    ).catch((e) => toast.show(errorMessage(e)));
+    ).catch((e) => toast.refuse(errorMessage(e)));
 
   const close = () => {
     let changeId: string | null = null;

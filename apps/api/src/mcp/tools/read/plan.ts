@@ -11,6 +11,7 @@ import {
   monthLines,
   monthOf,
   monthSavingsRate,
+  periodLimits,
   planView,
   planViews,
   arg as s,
@@ -106,17 +107,18 @@ export const getPlan = readTool({
   }),
   async run(input, ctx) {
     const month = input.month ?? monthOf(ctx.today);
-    const snapshot = await loadHistory(ctx);
+    const app = await loadSnapshot(ctx);
+    const onApp = monthEnd(month) >= periodLimits(app, ctx.today).first;
+    const snapshot = onApp ? app : await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
-    const screen = await loadSnapshot(ctx);
-    const tile = planViews(screen, month, {
+    const tile = planViews(snapshot, month, {
       ...EXACT,
       showUnused: month >= monthOf(ctx.today) && !budgetFor(snapshot, month).length,
-      keep: categoriesWithHistory(screen, month, ctx.today),
+      keep: categoriesWithHistory(snapshot, month, ctx.today),
       averages: true,
       today: ctx.today,
-      historyFrom: historyFrom(ctx),
+      ...(onApp ? { historyFrom: historyFrom(ctx) } : {}),
     }).shown.flexibleTile;
     const reference = !tile
       ? 0

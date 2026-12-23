@@ -50,9 +50,13 @@ export const loadRoom = (room: string) => part(room).preload();
 export const loadOpened = ({ path, params }: { path: string; params: URLSearchParams }) =>
   Promise.all([loadRoom(roomOf(path)), panelObject(params) && loadRoom("panel")]);
 
+// The attribute says every prefetched part has settled (run, or failed to load), so a timing test can
+// measure an open without that work in front of it.
 const prefetchParts = (more: (() => Promise<unknown>)[]): void => {
-  for (const loader of [...Object.values(ROOMS).map((r) => r.preload), ...more])
-    loader().catch(() => undefined);
+  const loaders = [...Object.values(ROOMS).map((r) => r.preload), ...more];
+  Promise.allSettled(loaders.map((load) => load())).then(() => {
+    document.documentElement.dataset.prefetched = "";
+  });
 };
 
 export const PrefetchAfterPaint = ({ more }: { more: (() => Promise<unknown>)[] }) => {

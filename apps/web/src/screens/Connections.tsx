@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { Button } from "../components/Button.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
@@ -19,6 +20,7 @@ export const Connections = () => {
   return (
     <>
       <PageHead stable title="Connections">
+        <RefreshButton variant="secondary" />
         <Button
           aria-disabled={unavailable}
           title={demo ? DEMO_HINT : undefined}

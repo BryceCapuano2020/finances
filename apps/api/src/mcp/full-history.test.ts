@@ -101,7 +101,7 @@ describe("a question about the past is answered from the whole history", () => {
     );
   });
 
-  it.each(["2029-02", "2030-02", "2030-12"])(
+  it.each(["2030-02", "2030-12"])(
     "compares %s with its average as the Budget screen does",
     async (month) => {
       const { ledger, tool } = await setup();
@@ -122,6 +122,20 @@ describe("a question about the past is answered from the whole history", () => {
       expect(out.flexible_vs_avg_cents).toBe(average ? tile?.vsAvgCents : undefined);
     },
   );
+
+  it("compares a month the app cannot open over the whole history", async () => {
+    const { full, ledger, tool } = await setup();
+    await ledger.setBudgetLine("2029-02", "c1", 5_000);
+    const tile = planViews(full, "2029-02", {
+      ...EXACT,
+      showUnused: false,
+      keep: categoriesWithHistory(full, "2029-02", TODAY),
+      averages: true,
+      today: TODAY,
+    }).shown.flexibleTile;
+    const out = await tool(getPlan, { month: "2029-02" });
+    expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
+  });
 
   it.each([2028, 2029])("gives the spending year section of %i", async (year) => {
     const { full, tool } = await setup();

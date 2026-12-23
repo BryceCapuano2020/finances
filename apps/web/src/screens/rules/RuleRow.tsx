@@ -18,7 +18,7 @@ export interface RuleRowProps {
   onNudge: (direction: -1 | 1) => void;
   onDragStart: () => void;
   onDragOver: (place: DropPlace) => void;
-  onDrop: () => void;
+  onDrop: (place: DropPlace) => void;
   onDragEnd: () => void;
 }
 
@@ -29,6 +29,11 @@ const statusText = (stats: RuleStats, numberOf: (id: string) => number): string 
 };
 
 const dropClass = { before: " drop-before", after: " drop-after", none: "" };
+
+const placeOf = (e: DragEvent<HTMLDivElement>): DropPlace => {
+  const box = e.currentTarget.getBoundingClientRect();
+  return e.clientY < box.top + box.height / 2 ? "before" : "after";
+};
 
 export const RuleRow = (p: RuleRowProps) => {
   const { rule, stats, categories } = p;
@@ -47,8 +52,7 @@ export const RuleRow = (p: RuleRowProps) => {
   };
   const over = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const box = e.currentTarget.getBoundingClientRect();
-    p.onDragOver(e.clientY < box.top + box.height / 2 ? "before" : "after");
+    p.onDragOver(placeOf(e));
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the row opens the editor; its When cell is the keyboard target
@@ -62,7 +66,7 @@ export const RuleRow = (p: RuleRowProps) => {
       onDragOver={over}
       onDrop={(e) => {
         e.preventDefault();
-        p.onDrop();
+        p.onDrop(placeOf(e));
       }}
       onDragEnd={p.onDragEnd}
     >

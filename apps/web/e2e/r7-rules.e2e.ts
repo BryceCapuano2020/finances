@@ -95,6 +95,7 @@ test("a selected row and a hovered row look different", async ({ page }) => {
 
 test("dragging a rule down lands it on the drop line", async ({ page }) => {
   await openDemo(page, "/settings/rules");
+  await expect(rows(page).first()).toBeVisible();
   const before = await ids(page);
   const main = await page
     .locator(".rules-main [data-rule]")
@@ -103,10 +104,35 @@ test("dragging a rule down lands it on the drop line", async ({ page }) => {
   await rule(page, a ?? "")
     .locator(".rule-handle")
     .dragTo(rule(page, c ?? ""), { targetPosition: { x: 200, y: 4 } });
+  await expect.poll(() => ids(page)).not.toEqual(before);
   const after = await ids(page);
   expect(after.indexOf(a ?? "")).toBe(after.indexOf(c ?? "") - 1);
   expect(after.indexOf(b ?? "")).toBeLessThan(after.indexOf(a ?? ""));
   expect(after).toHaveLength(before.length);
+});
+
+test("a drop that arrives before the drop line is drawn still moves the rule", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await expect(rows(page).first()).toBeVisible();
+  const [a = "", b = "", c = "", ...rest] = await ids(page);
+  // The drag starts a frame earlier, as a real one does. Dragover and drop share one task,
+  // so the drop line cannot render between them.
+  await page.evaluate(
+    async ([from, to]) => {
+      const dataTransfer = new DataTransfer();
+      const source = document.querySelector(`[data-rule='${from}']`);
+      const target = document.querySelector(`[data-rule='${to}']`);
+      if (!source || !target) throw new Error("no rule row");
+      const clientY = target.getBoundingClientRect().top + 4;
+      const init = { bubbles: true, cancelable: true, dataTransfer, clientY };
+      source.dispatchEvent(new DragEvent("dragstart", init));
+      await new Promise((done) => requestAnimationFrame(done));
+      target.dispatchEvent(new DragEvent("dragover", init));
+      target.dispatchEvent(new DragEvent("drop", init));
+    },
+    [a, c],
+  );
+  await expect.poll(() => ids(page)).toEqual([b, a, c, ...rest]);
 });
 
 test("order numbers are the evaluation order, also inside Unused", async ({ page }) => {
