@@ -4,6 +4,7 @@ import { chunked } from "../../db/write/chunks.ts";
 import { backfillItem } from "./backfill.ts";
 import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
+import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
@@ -52,10 +53,11 @@ const touchedIds = ({ rows, removed }: Chunk) => [
 export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) => {
   const changes = await fetchChanges(deps.api, item.accessToken, item.cursor);
   const runId = (deps.newId ?? (() => crypto.randomUUID()))();
-  const rows = changes.upserts.map(toBankRow);
+  const upserts = withoutHeld(changes.upserts, await heldAccounts(deps.db, item.itemId));
+  const rows = upserts.map(toBankRow);
   const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
-  await storeRawTransactions(deps.db, changes.upserts, deps.now());
+  await storeRawTransactions(deps.db, upserts, deps.now());
   let changed = 0;
   for (const chunk of chunksOf(rows, removed)) {
     const { pairIds, linkIds } = await relatedIds(deps.db, touchedIds(chunk));

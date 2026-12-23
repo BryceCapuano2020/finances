@@ -1,6 +1,7 @@
 import { backfillBankRows, DETAIL_FIELDS } from "@finances/core";
 import { chunked } from "../../db/write/chunks.ts";
 import { toBankRow } from "./bank-rows.ts";
+import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem } from "./items.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
@@ -10,7 +11,8 @@ import { committed, itemRun } from "./writes.ts";
 const CHUNK_ROWS = 200;
 
 export const backfillItem = async (deps: SyncItemDeps, item: PlaidItem, cursor: string) => {
-  const { upserts } = await fetchChanges(deps.api, item.accessToken, null);
+  const fetched = await fetchChanges(deps.api, item.accessToken, null);
+  const upserts = withoutHeld(fetched.upserts, await heldAccounts(deps.db, item.itemId));
   await storeRawTransactions(deps.db, upserts, deps.now());
   const rows = upserts.map(toBankRow).map((r) => ({
     id: r.id,

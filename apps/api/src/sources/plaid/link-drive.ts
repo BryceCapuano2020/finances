@@ -57,6 +57,7 @@ export const undoLink = async (
             )
             .bind(itemId),
           db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+          db.prepare("DELETE FROM plaid_held_accounts WHERE item_id = ?").bind(itemId),
           db
             .prepare(
               "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
