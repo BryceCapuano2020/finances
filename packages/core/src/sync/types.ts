@@ -53,6 +53,7 @@ export interface ApplyBankChanges {
   removed: string[];
   pair_ids: string[];
   link_ids: string[];
+  hand?: { id: string; fields: string[] }[];
 }
 
 export interface RowPair {

@@ -46,6 +46,12 @@ const chargesIn = async (db: D1Database, accountIds: string[], window: readonly 
       .all<Omit<Kept, "state_json">>()
   ).results;
 
+/** The fields a person set on each of these ids, however often the row came and went. */
+export const handFields = async (db: D1Database, ids: string[]) =>
+  ids.length
+    ? [...handSet(await loggedByHand(db, ids))].map(([id, fields]) => ({ id, fields: [...fields] }))
+    : [];
+
 const loggedByHand = async (db: D1Database, ids: string[]) =>
   (
     await db
@@ -56,8 +62,6 @@ const loggedByHand = async (db: D1Database, ids: string[]) =>
            AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
            AND r.tbl IN ('transactions', 'transaction_overrides', 'transaction_splits')
            AND r.key_json IN (SELECT json_array(value) FROM json_each(?))
-           AND b.seq > (SELECT COALESCE(MAX(a.seq), 0) FROM change_rows i CROSS JOIN change_batches a ON a.id = i.batch_id
-             WHERE i.tbl = 'transactions' AND i.key_json = r.key_json AND i.before_json IS NULL)
          ORDER BY b.seq`,
       )
       .bind(JSON.stringify(ids))
@@ -76,14 +80,12 @@ export const claimKept = async (deps: Deps, arriving: BankRow[], options: Option
     .map((r) => ({ ...r, description: r.raw_description }));
   const claims = claimsFor(kept, arrived, present);
   if (!claims.length) return 0;
-  const hand = handSet(
-    await loggedByHand(
-      deps.db,
-      claims.map((c) => c.to),
-    ),
+  const hand = await handFields(
+    deps.db,
+    claims.map((c) => c.to),
   );
   const input = {
-    claims: claims.map((c) => ({ ...c, hand: [...(hand.get(c.to) ?? [])] })),
+    claims: claims.map((c) => ({ ...c, hand: hand.find((h) => h.id === c.to)?.fields ?? [] })),
     category_ids: [
       ...new Set(
         kept

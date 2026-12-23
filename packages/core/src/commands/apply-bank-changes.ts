@@ -25,6 +25,14 @@ export const applyBankChangesArgs: Args = {
   removed: ids,
   pair_ids: ids,
   link_ids: ids,
+  hand: {
+    kind: "list",
+    of: {
+      kind: "object",
+      fields: { id: { kind: "id" }, fields: { kind: "list", of: { kind: "text" } } },
+    },
+    optional: true,
+  },
 };
 
 const touchedIds = (input: ApplyBankChanges) => [
@@ -93,7 +101,8 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
       const pending = row.pending_transaction_id
         ? states.get(row.pending_transaction_id)
         : undefined;
-      const source = pending?.row ? overLeft(pending, states.get(row.id)) : undefined;
+      const hand = input.hand?.find((h) => h.id === row.id)?.fields;
+      const source = pending?.row ? overLeft(pending, states.get(row.id), hand) : undefined;
       steps.insert.push({
         kind: "upsert",
         table: "transactions",

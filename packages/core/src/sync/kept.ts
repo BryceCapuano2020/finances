@@ -26,17 +26,14 @@ export const keptRead = (id: string): RowRef => ({
   key: { transaction_id: id },
 });
 
-/** What is already stored under the id a row arrives as was set on it later, so it wins. */
-export const overLeft = (from: RowState, left?: RowState): RowState => {
-  const set = left?.override;
-  const override = set && {
-    ...from.override,
-    ...Object.fromEntries(Object.entries(set).filter(([f]) => !isUnset(set, f))),
-  };
+/** A field a person set on the id a row arrives as was set later than the pending copy, so it stays. */
+export const overLeft = (from: RowState, left?: RowState, hand: string[] = []): RowState => {
+  const set = left?.override ?? {};
+  const later = Object.fromEntries(hand.filter((f) => f in set).map((f) => [f, set[f]]));
   return {
     ...from,
-    override: (override as ChangeRecord | null) ?? from.override,
-    split: left?.split ? null : from.split,
+    override: from.override && ({ ...from.override, ...later } as ChangeRecord),
+    split: hand.includes("split") ? null : from.split,
   };
 };
 
