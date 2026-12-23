@@ -60,9 +60,10 @@ test("a double click on the payback match confirms one row", async ({ page }) =>
   expect(writes).toHaveLength(1);
 });
 
-// The link is saved before the card moves on, so a slow connection leaves P on screen to press again.
-for (const again of ["click", "key"] as const)
-  test(`a second ${again} on a payback match still saving confirms one row`, async ({ page }) => {
+// The link is saved before the card moves on, so a slow connection leaves the card on screen for
+// a second click or another key.
+for (const again of ["click", "p", "x", "1", "e"] as const)
+  test(`${again} on a payback card still saving changes one row`, async ({ page }) => {
     let answer = () => {};
     const held = new Promise<void>((resolve) => {
       answer = resolve;
@@ -87,13 +88,14 @@ for (const again of ["click", "key"] as const)
       await match.click({ position: { x: 40, y: 4 } });
     } else {
       await page.keyboard.press("p");
-      await page.keyboard.press("p");
+      await page.keyboard.press(again);
     }
     answer();
     await expect.poll(() => writes.length).toBe(1);
     await expect(page.locator(".toast")).toHaveCount(1);
     await page.clock.runFor(2000);
     await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+    await expect(page.locator(".rv-pop")).toHaveCount(0);
     expect(links).toHaveLength(1);
     expect(writes).toHaveLength(1);
   });

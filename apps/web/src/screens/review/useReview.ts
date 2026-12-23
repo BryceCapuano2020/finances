@@ -75,6 +75,7 @@ export const useReview = () => {
   const [, tick] = useState(0);
   const waiting = useRef<{ command: Command; on: string | undefined }[]>([]);
   const draining = useRef(false);
+  const linking = useRef(false);
   const committed = useRef<(() => void) | null>(null);
   const current = useRef<(command: Command, on?: string) => unknown>(() => undefined);
 
@@ -257,8 +258,11 @@ export const useReview = () => {
     if (cursor === null || !tx || !match) return;
     const charge = snapshot.transactions.find((t) => t.id === match.chargeId);
     if (!charge) return;
+    linking.current = true;
     return run(async () => {
-      const link = await editors.replacePayback(match.paybackId, match.chargeId);
+      const link = await editors.replacePayback(match.paybackId, match.chargeId).finally(() => {
+        linking.current = false;
+      });
       await applyNow(
         cursor,
         { reviewed: true },
@@ -298,10 +302,12 @@ export const useReview = () => {
   };
 
   current.current = execute;
-  // `on` is the card a click was made on. A payback saves its link before the card moves, so a
-  // second press on that card can still be waiting, and it must not act on the next one.
+  // `on` is the card a command was meant for: the card clicked, or the card on screen for any card
+  // action pressed while a payback link is saving. It must not then act on the next card.
   const dispatch = async (command: Command, on?: string) => {
-    waiting.current.push({ command, on: on ?? (command.type === "payback" ? tx?.id : undefined) });
+    const onCard = !["next", "prev", "undo", "close"].includes(command.type);
+    const held = onCard && (command.type === "payback" || linking.current);
+    waiting.current.push({ command, on: on ?? (held ? tx?.id : undefined) });
     if (draining.current) return;
     draining.current = true;
     try {
