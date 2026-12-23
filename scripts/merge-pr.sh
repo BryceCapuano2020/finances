@@ -26,16 +26,16 @@ if $ready; then
     main_scripts() { git fetch -q origin main && git rev-parse origin/main:scripts; }
     started_with="$(main_scripts || true)"
     while :; do
-      rm -f "$MERGE_PR_STATE/merged"
+      rm -f "$MERGE_PR_STATE/merged" "$MERGE_PR_STATE/changed"
       code=0
       "$0" "$@" || code=$?
       [ "$code" -ne 70 ] || exit 70
-      [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
+      [ "$code" -lt 128 ] && { [ -s "$MERGE_PR_STATE/merged" ] || [ -e "$MERGE_PR_STATE/changed" ]; } || exit "$code"
       if [ "$(main_scripts || echo "$started_with")" != "$started_with" ]; then
-        echo "Merged a batch. The scripts changed on main, so this run stops. Start it again to use the new ones."
+        echo "The scripts changed on main, so this run stops. Start it again to use the new ones."
         exit 75
       fi
-      echo "Merged a batch. Looking for more ready PRs."
+      echo "Looking for more ready PRs."
     done
   fi
   open_prs="$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100' --jq '.[] | select((.draft | not) and ([.labels[].name] | index("needs-lead") | not)) | .number' | sort -n | tr '\n' ' ')"
@@ -326,12 +326,12 @@ for i in "${!prs[@]}"; do
   done
   [ -z "$missing" ] || { skip "$pr" "PR $pr names feature $missing, but $(holdout_dir "$missing") has no .e2e.ts holdout tests."; continue; }
   features[i]="$feature"
-  [ -z "${MERGE_PR_STATE:-}" ] || echo "$head" >>"$MERGE_PR_STATE/tried"
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
     echo "PR $pr does not merge cleanly with main. Rebase it." >&2
     failed_prs="$failed_prs $pr"
+    [ -z "${MERGE_PR_STATE:-}" ] || echo "$head" >>"$MERGE_PR_STATE/tried"
   fi
 done
 [ ${#queue[@]} -gt 0 ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
@@ -418,8 +418,6 @@ echo "$$ $(process_start $$)" >"$lock/pid"
 
 work="$(mktemp -d)"
 git -C "$root" worktree add -q --detach "$work" origin/main
-nodedir="$(dirname "$(npx -y -p "node@$(cat "$work/.nvmrc")" -- node -p process.execPath)")"
-export PATH="$nodedir:$PATH"
 
 if ! $dry && [ -d "$verify_dir/.git" ]; then
   waited=0
@@ -430,6 +428,43 @@ if ! $dry && [ -d "$verify_dir/.git" ]; then
   done
   start_heartbeat
 fi
+
+look_again() {
+  local i now why fetched=true left=()
+  git -C "$root" fetch -q origin main || fetched=false
+  for i in "${queue[@]}"; do
+    why=""
+    if ! $fetched || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$i]}" --jq '"\(.state) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
+      why="cannot be checked, since GitHub cannot be read. Left out until the next round"
+    else
+      case "$now" in
+        "open ${heads[$i]} false false") [ "$(verdict_of "${heads[$i]}")" = PASS ] || why="no longer has a PASS at ${heads[$i]}. Left out" ;;
+        "open ${heads[$i]} true "*) why="became a draft. Left out" ;;
+        "open ${heads[$i]} "*) why="got the needs-lead label. Left out" ;;
+        "open "*) why="has a new head. Left out" ;;
+        *) why="is no longer open. Left out" ;;
+      esac
+      [ -z "$why" ] || $dry || [ -z "${MERGE_PR_STATE:-}" ] || : >"$MERGE_PR_STATE/changed"
+    fi
+    if [ -n "$why" ]; then
+      echo "PR ${prs[$i]} $why."
+    else
+      left+=("$i")
+      [ -z "${MERGE_PR_STATE:-}" ] || echo "${heads[$i]}" >>"$MERGE_PR_STATE/tried"
+    fi
+  done
+  queue=(${left[@]+"${left[@]}"})
+}
+look_again
+if [ ${#queue[@]} -eq 0 ]; then
+  echo "Nothing is left to merge."
+  [ -z "$failed_prs" ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
+  exit 0
+fi
+git -C "$work" checkout -q --force --detach origin/main
+nodedir="$(dirname "$(npx -y -p "node@$(cat "$work/.nvmrc")" -- node -p process.execPath)")"
+export PATH="$nodedir:$PATH"
+
 if $dry; then
   echo "Dry run: no status posted, no merge."
 else
