@@ -58,6 +58,21 @@ describe("duplicates across accounts", () => {
     );
   });
 
+  it("counts the unpaired rows of every account", async () => {
+    const { f, ctx } = await setup();
+    await f.ledger.upsertTransactions([
+      makeTransaction({ id: "plaid:lonely", accountId: "a1", date: "2030-01-10" }),
+    ]);
+    const counts = async (account: string) =>
+      (await call(findDuplicates, { account }, ctx())).data.counts as Record<string, number>;
+    const each = await Promise.all(["a1", "a2"].map(counts));
+    const sum = (key: string) => each.reduce((total, c) => total + (c[key] ?? 0), 0);
+    const all = await counts("all");
+    expect(sum("only_other")).toBeGreaterThan(0);
+    expect(all.only_account).toBe(sum("only_account"));
+    expect(all.only_other).toBe(sum("only_other"));
+  });
+
   it("keeps to the accounts a limited connection allows", async () => {
     const { ctx } = await setup();
     const { data } = await call(findDuplicates, { account: "all" }, ctx(SOME));
@@ -89,6 +104,20 @@ describe("a rule's use", () => {
         r.unused,
       ]),
     ).toEqual(stats.map((s) => [s.id, s.matchIds.length, s.unused]));
+  });
+});
+
+describe("a rule's use on a limited connection", () => {
+  it("is left out, since rows it cannot see may match", async () => {
+    const { f, ctx } = await setup();
+    await f.call("save_rule", {
+      criteria: { merchant: { op: "eq", value: "Twin Cafe" } },
+      actions: { set_category_id: "c1" },
+    });
+    const args = { sections: ["rules"], response_format: "detailed" };
+    const { data } = await call(getReference, args, ctx(SOME));
+    expect(data.rules).not.toHaveLength(0);
+    expect(JSON.stringify(data.rules)).not.toMatch(/unused|matches/);
   });
 });
 

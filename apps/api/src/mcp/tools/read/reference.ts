@@ -105,7 +105,7 @@ export const getReference = readTool({
       wanted.has("preferences") ? ctx.ledger.preferences() : null,
     ]);
     const used =
-      detailed && rules.length
+      detailed && rules.length && ctx.connection.accountIds === "all"
         ? new Map(
             analyzeRules(rules, (await loadPageSnapshot(ctx)).transactions).map((u) => [
               u.id,

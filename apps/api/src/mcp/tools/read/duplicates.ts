@@ -46,9 +46,9 @@ const everyAccount = async (ctx: ToolContext, window: number) => {
   return {
     found: {
       pairs: found.flatMap((f) => f.pairs),
-      only_account: [],
-      only_other: [],
-      tied_account: [],
+      only_account: found.flatMap((f) => f.only_account),
+      only_other: found.flatMap((f) => f.only_other),
+      tied_account: found.flatMap((f) => f.tied_account),
     },
     total: listed.totalCents,
   };
@@ -57,7 +57,7 @@ const everyAccount = async (ctx: ToolContext, window: number) => {
 export const findDuplicates = readTool({
   name: "find_duplicates",
   title: "Find duplicates",
-  description: `Pairs same-amount rows within window_days, in one account or between two. Keeps the bank-feed row. account all: every account's, with the screen's total. In one account the pairs are the Duplicates screen's: sure, or tied when not sure (several best pairings, a row added_by_hand, or a bank row dated after the import ends). Between two accounts, sure: one best pairing, names agree. likely: names differ. tied: several best pairings, or a row added_by_hand. tied_with lists rivals. Without from and to, only_other counts all unpaired rows. ${THIRD_PARTY_TEXT}`,
+  description: `Pairs same-amount rows within window_days, in one account or between two. Keeps the bank-feed row. account all: every account's, with the sure pairs' total. In one account the pairs are the Duplicates screen's: sure, or tied when not sure (several best pairings, a row added_by_hand, or a bank row dated after the import ends). Between two accounts, sure: one best pairing, names agree. likely: names differ. tied: several best pairings, or a row added_by_hand. tied_with lists rivals. Without from and to, only_other counts all unpaired rows. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     account: s.str(),
     other_account: s.opt(s.str()),
