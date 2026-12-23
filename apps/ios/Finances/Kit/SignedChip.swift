@@ -8,7 +8,7 @@ struct SignedChip: View {
 
     var body: some View {
         let tone = ChipTone(cents: cents, kind: kind, overspend: overspend)
-        MoneyText(cents: cents, style: tone.style)
+        MoneyText(cents: cents, style: .signed)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(tone.color)
             .padding(.horizontal, 8)

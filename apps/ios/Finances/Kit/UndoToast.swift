@@ -18,8 +18,9 @@ struct UndoToast: View {
             .padding(.horizontal)
             .padding(.bottom, 64)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-            .task(id: edit.title) {
+            .task(id: edit.id) {
                 try? await Task.sleep(for: Self.shownFor)
+                guard !Task.isCancelled else { return }
                 store.dismissUndo()
             }
         }

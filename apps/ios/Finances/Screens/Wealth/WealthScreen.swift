@@ -5,9 +5,9 @@ struct WealthScreen: View {
     @Environment(AppStore.self) private var store
 
     @State private var netWorth: Cents?
+    @State private var accounts: [Account] = []
 
     var body: some View {
-        let accounts = (store.snapshot?.accounts ?? []).filter { $0.closedOn == nil && $0.hidden != true }
         ScreenList {
             if let netWorth {
                 Section {
@@ -25,7 +25,9 @@ struct WealthScreen: View {
         }
         .navigationTitle("Wealth")
         .task(id: ScreenKey(store.snapshot)) {
-            guard let snapshot = store.snapshot else { netWorth = nil; return }
+            guard let snapshot = store.snapshot else { netWorth = nil; accounts = []; return }
+            let open = snapshot.accounts.filter { $0.closedOn == nil && $0.hidden != true }
+            accounts = (try? await store.logic.listedAccounts(open)) ?? []
             netWorth = try? await store.logic.rooms(snapshot: snapshot, today: store.today).wealth.netWorthCents
         }
     }
@@ -42,7 +44,7 @@ struct AccountRow: View {
                     Text(account.institution).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                MoneyText(cents: account.balanceCents, style: .balance)
+                BalanceText(account: account)
             }
         }
     }

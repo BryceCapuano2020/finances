@@ -1,3 +1,5 @@
+import Foundation
+
 public struct Change: Sendable {
     public let apply: @Sendable (Snapshot) -> Snapshot
     public let request: ApiRequest?
@@ -9,6 +11,7 @@ public struct Change: Sendable {
 }
 
 public struct Edit: Sendable {
+    public let id = UUID()
     public let title: String
     public let forward: Change
     public let backward: Change?

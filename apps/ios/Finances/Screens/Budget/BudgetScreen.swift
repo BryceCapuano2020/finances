@@ -30,8 +30,10 @@ struct BudgetScreen: View {
             CategoryIcon(category: store.snapshot?.category(row.id))
             Text(row.name)
             Spacer()
-            MoneyText(cents: row.planCents)
-                .foregroundStyle(.secondary)
+            if store.snapshot?.category(row.id) != nil || row.planCents != 0 {
+                MoneyText(cents: row.planCents)
+                    .foregroundStyle(.secondary)
+            }
         }
         if store.snapshot?.category(row.id) == nil {
             content

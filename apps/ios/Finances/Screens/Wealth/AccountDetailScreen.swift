@@ -10,7 +10,7 @@ struct AccountDetailScreen: View {
         ScreenList {
             if let account {
                 Section {
-                    Figure("Balance", cents: account.balanceCents, style: .balance)
+                    Figure(label: "Balance") { BalanceText(account: account) }
                     Figure("Institution", text: account.institution)
                     Figure("Type", text: account.type.title)
                 }
