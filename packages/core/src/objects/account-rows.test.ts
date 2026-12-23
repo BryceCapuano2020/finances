@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Account, Holding, Transaction } from "../domain.ts";
 import { account, tx } from "../insights/testkit.ts";
-import { accountHoldings, accountRowIds, accountTransactions } from "./account-rows.ts";
+import {
+  accountHoldings,
+  accountLead,
+  accountRowIds,
+  accountTransactions,
+} from "./account-rows.ts";
 
 const card = (id: string, more: Partial<Account> = {}): Account =>
   account({
@@ -187,6 +192,21 @@ describe("accountTransactions", () => {
     const snapshot = { accounts: [card("a")], transactions: [] };
     expect(accountTransactions(snapshot, "a")).toEqual([]);
     expect(accountTransactions(snapshot, "nope")).toEqual([]);
+  });
+});
+
+describe("accountLead", () => {
+  const closed = (id: string, replacedById: string): Account =>
+    card(id, { name: id, closedOn: "2030-03-01", replacedById });
+
+  it.each(["a", "b", "c"])("ends at the live account from %s", (from) => {
+    const accounts = [closed("a", "b"), closed("b", "c"), card("c")];
+    expect(accountLead(accounts, from)).toBe("c");
+  });
+
+  it("stops in a loop and before an account that is gone", () => {
+    expect(accountLead([closed("a", "b"), closed("b", "a")], "a")).toBe("b");
+    expect(accountLead([closed("a", "missing")], "a")).toBe("a");
   });
 });
 

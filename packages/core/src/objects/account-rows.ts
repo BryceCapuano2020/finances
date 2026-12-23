@@ -24,6 +24,17 @@ const copiesOf = (accounts: Account[], account: Account): Account[] => {
   );
 };
 
+export const accountLead = (accounts: Account[], accountId: string): string => {
+  const replaced = takeovers(accounts);
+  const known = new Set(accounts.map((a) => a.id));
+  const chain = new Set([accountId]);
+  for (const id of chain) {
+    const next = replaced.get(id);
+    if (next && known.has(next)) chain.add(next);
+  }
+  return [...chain].at(-1) ?? accountId;
+};
+
 export const accountRowIds = (snapshot: Rows<Transaction>, accountId: string): string[] => {
   const byId = new Map(snapshot.accounts.map((a) => [a.id, a]));
   const options = accountFilterOptions(snapshot, [...byId.keys()]);
