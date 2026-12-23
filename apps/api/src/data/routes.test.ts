@@ -45,7 +45,8 @@ const plant = async () => {
     if (table.class === "operator") continue;
     const row: Record<string, unknown> = {};
     for (const { name, type } of await columnsOf(db, table.name)) {
-      const secret = table.class === "secret" || table.withheld.includes(name);
+      const secret =
+        table.class === "secret" || ("withheld" in table && table.withheld.includes(name));
       row[name] = secret ? `${MARKER} ${table.name}.${name}` : type === "TEXT" ? "{}" : 1;
     }
     await insert(db, table.name, row);
@@ -175,6 +176,7 @@ describe("data export routes", () => {
         return db.prepare(sql);
       },
     } as D1Database;
-    await expect(get(broken, "export.json").then((r) => r.text())).rejects.toThrow("read failed");
+    const download = async () => (await get(broken, "export.json")).text();
+    await expect(download()).rejects.toThrow("read failed");
   });
 });

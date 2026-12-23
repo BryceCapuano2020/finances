@@ -47,7 +47,7 @@ const parse = (csv: string) => {
   for (let i = 0; i < csv.length; i++) {
     const c = csv[i] as string;
     const row = rows.at(-1) as string[];
-    if (quoted && c === '"' && csv[i + 1] === '"') row[row.length - 1] += csv[++i];
+    if (quoted && c === '"' && csv[i + 1] === '"') row[row.length - 1] += csv.charAt(++i);
     else if (c === '"') quoted = !quoted;
     else if (!quoted && c === ",") row.push("");
     else if (!quoted && c === "\r" && csv[i + 1] === "\n") {
