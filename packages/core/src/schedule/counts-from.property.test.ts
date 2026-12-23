@@ -60,8 +60,7 @@ describe("an entry with a counts-from date", () => {
         expect(rhythm.has(due.dueOn)).toBe(true);
         if (due.status !== "paid") expect(due.dueOn >= from).toBe(true);
       }
-      if (status?.nextDue && status.status !== "paid")
-        expect(status.nextDue >= from).toBe(true);
+      if (status?.nextDue && status.status !== "paid") expect(status.nextDue >= from).toBe(true);
     });
   });
 });
