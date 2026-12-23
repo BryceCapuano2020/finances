@@ -403,7 +403,7 @@ lock_wait() (
   echo 1 >"$box/run/.nvmrc"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
   for ((n = 1; n <= ${PRS:-2}; n++)); do
-    g run checkout -q --detach origin/main && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && g run add -A && g run commit -qm "pr $n"
+    g run checkout -q --detach "$([ "$n" = 2 ] && [ -n "${STACK:-}" ] && cat "$box/head1" || echo origin/main)" && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && { [ "$n" != 1 ] || [ -z "${IOS:-}" ] || { mkdir -p "$box/run/apps/ios" && touch "$box/run/apps/ios/a.swift"; }; } && g run add -A && g run commit -qm "pr $n"
     head="$(g run rev-parse HEAD)"
     echo "$head" >"$box/head$n"
     g run push -q origin "HEAD:refs/pull/$n/head"
@@ -442,6 +442,14 @@ SLEEP
 all="$*" filter=""
 while [ $# -gt 0 ]; do [ "$1" != --jq ] || filter="$2"; shift; done
 case "$all" in
+  *workflows/ios.yml/runs*) echo 7 ;;
+  *actions/runs/7/jobs*)
+    sha="$(cat "$BOX/head1")"
+    echo "touched|completed|success|$sha"
+    if [ -e "$BOX/ios_done" ]; then echo "build|completed|success|$sha"; else echo "build|in_progress||$sha"; fi ;;
+  *"pulls?state=open&per_page"*)
+    [ ! -e "$BOX/unreadable/list" ] || exit 1
+    jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
   *"pulls?state=open"*) jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
   *"-X PUT"*/merge*) n="${all#*pulls/}"; echo "merge ${n%%/*}" >>"$BOX/calls"; land_elsewhere "${n%%/*}" >/dev/null 2>&1 ;;
   *"-X POST"*statuses/*) sha="${all#*statuses/}"; state="${all#*state=}"; echo "status ${sha%% *} ${state%% *}" >>"$BOX/calls" ;;
@@ -481,6 +489,7 @@ NPM
   chmod +x "$box/bin/"*
   touch "$box/calls"
   case " $* " in *" --dry-run "*) mkdir "$box/run/.git/merge-pr.lock" && echo "$$ $(ps -o lstart= -p $$ | sed 's/^ *//; s/ *$//')" >"$box/run/.git/merge-pr.lock/pid" ;; esac
+  (. "$box/lib" && eval "${BEFORE:-}") >/dev/null 2>&1
   cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT=0 CLOUD_POLL=0 \
     bash scripts/merge-pr.sh "${@:2}" 2>&1 | cat >"$box/out"
   code="${PIPESTATUS[0]}"
@@ -573,6 +582,45 @@ expect "a failed install stops the run without a FAIL" "$(outcome)" "rc=70 locks
 run="$(PRS=3 DURING2='touch "$BOX/ci_fails"' during 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"' 1 2 3)"
 expect "a failed install in the retest stops the round without a FAIL" "$(outcome)" "rc=70 locks=free status head1 pending;status head2 pending;status head3 pending;tested file1 file2 file3;status head1 error;tested file2 file3;status head2 error;status head3 error; fails: 0 "
 expect "a failed install is named" "$(said '^The install failed, so this round stops\. No test failed\.$')" 1
+
+above() { STACK=1 BEFORE="$1" lock_wait "${2:-:}" 2; }
+first() { head -n 1 <<<"$run"; }
+alone="status head2 pending;tested file1 file2;status head2 success;merge 2;"
+waits='set_pr 1 ".labels = [{name: \"needs-lead\"}]"'
+drafted='set_pr 1 ".draft = true"'
+failed_below='echo "Verdict: FAIL" >"$BOX/verify/verdicts/$(cat "$BOX/head1").md"; git_in verify commit -qam fail; git_in verify push -q'
+
+run="$(above :)"
+expect "a PR built on another open PR that is not held merges" "$(first)" "rc=0 locks=free $alone"
+run="$(above 'git_in verify rm -q "verdicts/$(cat "$BOX/head1").md"; git_in verify commit -qm none; git_in verify push -q')"
+expect "a PR below with no verdict does not block" "$(first)" "rc=0 locks=free $alone"
+run="$(above "$waits")"
+expect "a PR built on one that waits for the lead is left out" "$(first) $(said '^PR 2 contains PR 1, which is labelled needs-lead\. Left out\.$')" "rc=1 locks=held  1"
+run="$(above "$drafted")"
+expect "a PR built on a draft is left out" "$(first) $(said '^PR 2 contains PR 1, which is a draft\. Left out\.$')" "rc=1 locks=held  1"
+run="$(above "$failed_below")"
+expect "a PR built on one with a FAIL is left out" "$(first) $(said '^PR 2 contains PR 1, which has a FAIL at [0-9a-f]+\. Left out\.$')" "rc=1 locks=held  1"
+run="$(above 'touch "$BOX/unreadable/list"')"
+expect "a PR is left out when the open PRs cannot be read" "$(first) $(said '^PR 2 cannot be checked, since the open PRs cannot be read')" "rc=1 locks=held  1"
+run="$(above "$drafted; set_pr 1 \".head.sha = \\\"\$(git_in run rev-parse origin/main)\\\"\"")"
+expect "a draft whose head is already on main blocks nothing" "$(first)" "rc=0 locks=free $alone"
+run="$(above "$drafted; "'git_in run checkout -q main; git_in run merge -q --squash "$(cat "$BOX/head1")"; git_in run commit -qm squashed; git_in run push -q origin HEAD:main')"
+expect "a draft whose changes are already on main blocks nothing" "$(first)" "rc=0 locks=free status head2 pending;tested file1 file2;status head2 success;merge 2;"
+run="$(above : "$waits")"
+expect "a hold put on the PR below during the lock wait counts" "$(first) $(said '^PR 2 contains PR 1')" "rc=0 locks=free  1"
+run="$(STACK=1 during "$waits" 2)"
+expect "a hold put on the PR below during the test counts" "$(first)" "rc=0 locks=free status head2 pending;tested file1 file2;status head2 error;"
+run="$(STACK=1 during "$failed_below" 1 2)"
+expect "a FAIL below during the test leaves out both" "$(first)" "rc=0 locks=free status head1 pending;status head2 pending;tested file1 file2;status head1 error;status head2 error;"
+run="$(STACK=1 during 'touch "$BOX/unreadable/list"' 2)"
+expect "nothing merges when the open PRs cannot be read after the test" "$(first)" "rc=0 locks=free status head2 pending;tested file1 file2;status head2 error;"
+run="$(STACK=1 during "$waits" --ready)"
+expect "--ready comes to an end with a PR held by the one below" "$(grep -o 'merge ' <<<"$(first)" | wc -l | tr -d ' ') $(said '^PR 2 contains PR 1')" "0 2"
+
+run="$(IOS=1 lock_wait : --ready)"
+expect "a late iPhone run holds its PR without a status and lets the other land" "$(first) $(said '^PR 1 is held: its iPhone run at [0-9a-f]+ is still running\.$')" "rc=1 locks=free status head2 pending;tested file2;status head2 success;merge 2; 2"
+run="$(IOS=1 during 'touch "$BOX/ios_done"' --ready)"
+expect "a late iPhone run is read again in the next round" "$(first)" "rc=0 locks=free status head2 pending;tested file2;status head2 success;merge 2;status head1 pending;tested file1 file2;status head1 success;merge 1;"
 
 dead_beat() {
   {
