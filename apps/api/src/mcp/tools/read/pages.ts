@@ -59,6 +59,12 @@ export const categoryPageOf = (
     throw invalidInput("No category with that id", "Use an id from get_reference.", {
       category: "groceries",
     });
+  const months = categoryMonthly(snapshot, id, monthOf(ctx.today));
+  if (!months.some((m) => m.month === month))
+    throw invalidInput("a category page covers the last 12 months", "Pass a month in them.", {
+      month: monthOf(ctx.today),
+      category: id,
+    });
   const pace = categoryPace(snapshot, id, month, ctx.today);
   const merchants = categoryTopMerchants(snapshot, id, month);
   return {
@@ -68,7 +74,7 @@ export const categoryPageOf = (
     avg_to_date_cents: pace.avgToDateCents,
     against: pace.against,
     gap_cents: pace.gapCents,
-    months: categoryMonthly(snapshot, id, monthOf(ctx.today)).map((m) => ({
+    months: months.map((m) => ({
       month: m.month,
       spent_cents: m.cents,
       planned_cents: m.plannedCents,

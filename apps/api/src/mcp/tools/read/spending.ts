@@ -14,12 +14,11 @@ import {
   usualByCategory,
   usualTotals,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadPageSnapshot, loadSnapshot } from "./load.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
 const MAX_DAYS = 731;
-const EVERY_ROW = "2000-01-01";
 
 const periodOf = ({ month, from, to }: { month?: string; from?: string; to?: string }) => {
   if (month !== undefined && from === undefined && to === undefined)
@@ -108,8 +107,8 @@ export const getSpending = readTool({
         to: "2030-12-31",
       });
     // The usual for `from` is made of the months before it, so those load too.
-    // A page counts every row the app holds, as the screen does.
-    const snapshot = await loadSnapshot(ctx, paged ? EVERY_ROW : historyStart(from));
+    const snapshot = await loadSnapshot(ctx, historyStart(from));
+    const pages = paged ? await loadPageSnapshot(ctx) : snapshot;
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -168,9 +167,9 @@ export const getSpending = readTool({
           }
         : {}),
       ...(category !== undefined && month
-        ? { category_page: categoryPageOf(ctx, snapshot, category, month) }
+        ? { category_page: categoryPageOf(ctx, pages, category, month) }
         : {}),
-      ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, snapshot, merchant) }),
+      ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, pages, merchant) }),
       ...paginate(rows, { limit, offset, query }),
     };
   },
