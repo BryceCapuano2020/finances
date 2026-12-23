@@ -31,8 +31,9 @@ const openCategories = async (page: Page) => {
     holdNextRead: () => {
       holdRead = true;
     },
+    // The refresh reads after its button rests, and a save made before that makes it wait.
+    oldReadHeld: () => expect.poll(() => stale !== null).toBe(true),
     answerOldRead: async () => {
-      await expect.poll(() => stale !== null).toBe(true);
       const answered = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
       await json(stale as unknown as Route, { ...base, transactions: bank.rows });
       await answered;
@@ -69,7 +70,7 @@ test("a save made while the refresh is reading stays on screen", async ({ page }
   app.holdNextRead();
   await button(page).click();
   await app.bank.release();
-  await resting(page);
+  await app.oldReadHeld();
   await app.hide();
   await app.answerOldRead();
   await expect(app.hidden).toBeVisible();
