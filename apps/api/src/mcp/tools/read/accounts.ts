@@ -14,7 +14,7 @@ import {
   staleAccounts,
 } from "@finances/core";
 import { bankChecks } from "./banks.ts";
-import { historyFrom } from "./load.ts";
+import { historyFrom, loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const row = s.obj({
@@ -45,7 +45,7 @@ const filterEntry = s.obj({ id: s.str(), name: s.str(), account_ids: s.arr(s.str
 export const listAccounts = readTool({
   name: "list_accounts",
   title: "List accounts",
-  description: `Accounts with type, balance, source, sync state, plus Transactions filter names (filter_entries) with ids. history_account_ids: pass to search_transactions account for the rows its page lists. include_hidden adds hidden and closed. ${THIRD_PARTY_TEXT}`,
+  description: `Accounts with type, balance, source, sync state, plus Transactions filter names (filter_entries) with ids. history_account_ids: pass to search_transactions account for what its page's All transactions link lists. include_hidden adds hidden and closed. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     include_hidden: s.opt(s.bool()),
     ...PAGING,
@@ -86,8 +86,9 @@ export const listAccounts = readTool({
         (a) => needsSignIn(a, checks),
       ).map((a) => a.id),
     );
+    const linked = all.some((a) => a.closedOn) ? (await loadReference(ctx)).accounts : all;
     const pageOfRows = (id: string) => {
-      const ids = accountRowIds({ accounts: all, transactions: [] }, id);
+      const ids = accountRowIds({ accounts: linked, transactions: [] }, id);
       return ids.length > 1 ? { history_account_ids: ids } : {};
     };
     const rows = [...grouped.assets, ...grouped.debts].slice(offset).map((a) => ({
