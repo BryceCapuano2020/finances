@@ -405,7 +405,11 @@ const discardable = async (
 ): Promise<Outcome<Decided[]>> => {
   const waiting = await plaid.discardableMatches(id);
   if (!waiting.ok) return waiting;
-  const names = await accountNamesById(ctx);
+  const read = await plaid.bankMatches(id);
+  const names = new Map([
+    ...(await accountNamesById(ctx)),
+    ...(read.ok ? read.value.accounts.map((a) => [a.plaidAccount, a.name] as const) : []),
+  ]);
   return ok(
     waiting.value.map((account) => ({
       id: account,

@@ -356,4 +356,19 @@ describe("a match that is already running", () => {
     });
     expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
   });
+
+  it("names the accounts it will discard, as the review does", async () => {
+    const { world, call } = await held();
+    const screen = (await (await world.send("/items/item-1/preview")).json()) as {
+      accounts: { name: string }[];
+    };
+    const out = await call("decide_bank_matches", {
+      connection: "item-1",
+      action: "discard",
+      dry_run: true,
+    });
+    expect(out.value.rows.map((r: { label: string }) => r.label)).toEqual(
+      screen.accounts.map((a) => a.name),
+    );
+  });
 });
