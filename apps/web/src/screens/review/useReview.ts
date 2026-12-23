@@ -1,5 +1,5 @@
 import type { Category, Rule } from "@finances/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
@@ -18,10 +18,12 @@ import { nextCursor, restoreCursor, type SavedCursor } from "./cursor.ts";
 import type { Command, Mode } from "./keys.ts";
 import { patchFor } from "./preview.ts";
 import { returned, withReturned } from "./returned.ts";
+import * as saves from "./saves.ts";
 import { inverse, isNoop, type ReviewPatch } from "./undo.ts";
 import { writeTransaction } from "./writes.ts";
 
 interface Undo {
+  seq: number;
   toastId?: number;
   index: number;
   befores: { id: string; before: ReviewPatch }[];
@@ -56,12 +58,18 @@ export const useReview = () => {
   const editors = useEditors();
   const [error, run] = useAction();
   const fresh = useMemo(() => reviewQueue(snapshot), [snapshot]);
+  const [visit] = useState(() => ({}));
+  useSyncExternalStore(saves.subscribe, saves.savesVersion, saves.savesVersion);
+  const settledOrSaving = (item: ReviewItem | undefined, tx: ReviewTransaction) =>
+    isDone(item, tx) || saves.earlierSave(visit, tx.id)?.kind === "link";
   const [start] = useState(() => {
     // Picked once, so it must see an edit made a moment ago whose paint is still pending.
     const latest = { ...snapshot, transactions: latestTransactions() };
     if (session.items.length) {
       const byId = new Map(latest.transactions.map((t) => [t.id, t as ReviewTransaction]));
-      const done = session.items.map((i) => isDone(i, byId.get(i.transaction.id) ?? i.transaction));
+      const done = session.items.map((i) =>
+        settledOrSaving(i, byId.get(i.transaction.id) ?? i.transaction),
+      );
       const ids = session.items.map((i) => i.transaction.id);
       return { items: session.items, cursor: restoreCursor(ids, done, session.saved) };
     }
@@ -71,11 +79,10 @@ export const useReview = () => {
   const [items, setItems] = useState<ReviewItem[]>(start.items);
   const [cursor, setCursor] = useState<number | null>(start.cursor);
   const [mode, setMode] = useState<Mode>("card");
-  const [depth, setDepth] = useState(session.undos.length);
   const [, tick] = useState(0);
   const waiting = useRef<{ command: Command; on: string | undefined }[]>([]);
   const draining = useRef(false);
-  const linking = useRef(false);
+  const holding = useRef(false);
   const committed = useRef<(() => void) | null>(null);
   const current = useRef<(command: Command, on?: string) => unknown>(() => undefined);
 
@@ -114,7 +121,7 @@ export const useReview = () => {
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction]));
     return items.map((item) => byId.get(item.transaction.id) ?? item.transaction);
   }, [items, snapshot.transactions]);
-  const done = live.map((t, i) => isDone(items[i], t));
+  const done = live.map((t, i) => settledOrSaving(items[i], t));
   const item = cursor === null ? null : (items[cursor] ?? null);
   const tx = cursor === null ? null : (live[cursor] ?? null);
 
@@ -123,30 +130,42 @@ export const useReview = () => {
     setMode("card");
   };
 
-  const undoEntry = (entry: Undo) =>
-    run(async () => {
-      if (!session.undos.includes(entry)) return;
-      session.undos = session.undos.filter((u) => u !== entry);
-      if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
-      setDepth(session.undos.length);
-      for (const b of entry.befores)
-        await editSnapshot(
-          (s) => applyTxPatch(s, b.id, b.before as TxPatch),
-          () => writeTransaction(b.id, b.before, true),
-        );
-      await entry.extraUndo?.();
-      go(entry.index);
-    });
-  session.undoEntry = undoEntry;
-
-  const rollback = (entry: Undo) => {
+  const drop = (entry: Undo) => {
     session.undos = session.undos.filter((u) => u !== entry);
     if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
-    setDepth(session.undos.length);
-    go(entry.index);
+    saves.changed();
   };
 
-  const applyNow = (index: number, patch: ReviewPatch, applied: Applied) => {
+  const revert = async (entry: Undo) => {
+    for (const b of entry.befores)
+      await editSnapshot(
+        (s) => applyTxPatch(s, b.id, b.before as TxPatch),
+        () => writeTransaction(b.id, b.before, true),
+      );
+    await entry.extraUndo?.();
+  };
+
+  const undoEntry = async (entry: Undo) => {
+    if (!session.undos.includes(entry)) return;
+    drop(entry);
+    const ids = entry.befores.map((b) => b.id);
+    const save = { ids, visit, seq: entry.seq, kind: "undo" as const };
+    await saves.track(save, revert(entry)).then(
+      () => run(async () => go(entry.index)),
+      (e: unknown) => saves.fail(e),
+    );
+  };
+  session.undoEntry = undoEntry;
+
+  useEffect(() => {
+    const failed = saves.takeFailure();
+    if (!failed) return;
+    const at = items.findIndex((i) => i.transaction.id === failed.id);
+    if (at >= 0) go(at);
+    run(() => Promise.reject(failed.error));
+  });
+
+  const applyNow = (index: number, patch: ReviewPatch, applied: Applied, seq = saves.nextSeq()) => {
     const target = live[index];
     if (!target) return;
     if (!applied.changes && !applied.also?.length && isNoop(target, patch)) {
@@ -156,9 +175,9 @@ export const useReview = () => {
     }
     const targets = [{ index, tx: target }, ...(applied.also ?? [])];
     const befores = targets.map((t) => ({ id: t.tx.id, before: inverse(t.tx, patch) }));
-    const entry: Undo = { index, befores, extraUndo: applied.extraUndo };
-    session.undos.push(entry);
-    setDepth(session.undos.length);
+    const entry: Undo = { seq, index, befores, extraUndo: applied.extraUndo };
+    session.undos = [...session.undos, entry].sort((a, b) => a.seq - b.seq);
+    saves.changed();
     entry.toastId = toast.show(applied.message, {
       label: "Undo",
       run: () => session.undoEntry?.(entry),
@@ -178,8 +197,8 @@ export const useReview = () => {
       ),
     );
     Promise.all([...writes, applied.pending]).catch((e: unknown) => {
-      rollback(entry);
-      run(() => Promise.reject(e));
+      drop(entry);
+      saves.fail(e, target.id);
     });
   };
   const apply = (index: number, patch: ReviewPatch, applied: Applied) =>
@@ -217,9 +236,15 @@ export const useReview = () => {
     const to = cursor + step;
     if (to >= 0 && to < items.length) go(to);
   };
-  const undo = () => {
+  const undo = async () => {
+    const link = saves.earlierLink(visit);
     const last = session.undos.at(-1);
-    return last ? undoEntry(last) : undefined;
+    if (!link || link.seq < (last?.seq ?? 0)) return last ? undoEntry(last) : undefined;
+    holding.current = true;
+    await link.settled;
+    holding.current = false;
+    const made = session.undos.find((u) => u.seq === link.seq);
+    return made ? undoEntry(made) : undefined;
   };
 
   const setCategory = (categoryId: string) => {
@@ -258,12 +283,13 @@ export const useReview = () => {
     if (cursor === null || !tx || !match) return;
     const charge = snapshot.transactions.find((t) => t.id === match.chargeId);
     if (!charge) return;
-    linking.current = true;
-    return run(async () => {
+    holding.current = true;
+    const seq = saves.nextSeq();
+    const confirm = async () => {
       const link = await editors.replacePayback(match.paybackId, match.chargeId).finally(() => {
-        linking.current = false;
+        holding.current = false;
       });
-      await applyNow(
+      applyNow(
         cursor,
         { reviewed: true },
         {
@@ -271,8 +297,13 @@ export const useReview = () => {
           extraUndo: link ? () => editors.removePayback(link) : undefined,
           changes: true,
         },
+        seq,
       );
-    });
+    };
+    return saves.track({ ids: [tx.id], visit, seq, kind: "link" }, confirm()).then(
+      () => run(async () => {}),
+      (e: unknown) => saves.fail(e, tx.id),
+    );
   };
 
   const execute = (command: Command, on?: string) => {
@@ -282,6 +313,11 @@ export const useReview = () => {
     if (command.type === "next") return move(1);
     if (command.type === "prev") return move(-1);
     if (cursor === null || !item || !tx) return;
+    const save = saves.earlierSave(visit, tx.id);
+    if (save)
+      return save.kind === "undo"
+        ? save.settled.then(() => current.current(command, tx.id))
+        : undefined;
     if (command.type === "other") return item.kind === "refund" ? undefined : setMode("picker");
     if (command.type === "payback") return payback();
     const patch = patchFor(command, item, tx);
@@ -303,10 +339,10 @@ export const useReview = () => {
 
   current.current = execute;
   // `on` is the card a command was meant for: the card clicked, or the card on screen for any card
-  // action pressed while a payback link is saving. It must not then act on the next card.
+  // action pressed while a payback link is saving. It must not then act on another card.
   const dispatch = async (command: Command, on?: string) => {
     const onCard = !["next", "prev", "undo", "close"].includes(command.type);
-    const held = onCard && (command.type === "payback" || linking.current);
+    const held = onCard && (command.type === "payback" || holding.current);
     waiting.current.push({ command, on: on ?? (held ? tx?.id : undefined) });
     if (draining.current) return;
     draining.current = true;
@@ -334,7 +370,7 @@ export const useReview = () => {
     mode,
     categories,
     error,
-    depth,
+    depth: session.undos.length + (saves.earlierLink(visit) ? 1 : 0),
     remaining: needsReviewCount(snapshot),
     dispatch,
     go,
