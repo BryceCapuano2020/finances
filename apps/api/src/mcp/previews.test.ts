@@ -89,6 +89,41 @@ describe("a dry run names the spent figure before and after", () => {
     }
   });
 
+  it.each([
+    ["moving a row to another account", { ids: ["monarch:p"], set: { account: "a2" } }],
+    ["a list that moves a row", { updates: [{ id: "monarch:p", set: { account: "a2" } }] }],
+  ])("when %s makes it never posted", async (_, args) => {
+    const w = await world();
+    await w.ledger.upsertTransactions([
+      makeTransaction({ id: "monarch:p", date: "2030-02-04", amountCents: -3_333, pending: true }),
+      makeTransaction({ id: "plaid:b1", date: "2030-01-02", accountId: "a2" }),
+      makeTransaction({ id: "plaid:b2", date: "2030-02-14", accountId: "a2" }),
+    ]);
+    const from = await spent(w);
+    const said = await previewed(w, "update_transactions", args);
+    await commit(w, "update_transactions", args);
+    const to = await spent(w);
+    expect(to).not.toBe(from);
+    expect(said).toEqual([{ figure: "spent", month: "2030-02", from_cents: from, to_cents: to }]);
+  });
+
+  it("says nothing when a row that pays a bill is renamed", async () => {
+    const w = await world();
+    const bill = {
+      kind: "bill",
+      name: "Market",
+      amount_cents: -7_720,
+      cadence: { every: "month", interval: 1, day: 3 },
+      anchor: "2030-02-03",
+    };
+    await commit(w, "save_schedule_entry", { entries: [bill] });
+    const rename = { ids: ["food-2030-02"], set: { merchant: "Zebra Foods" } };
+    const from = await spent(w);
+    expect(await previewed(w, "update_transactions", rename)).toEqual([]);
+    await commit(w, "update_transactions", rename);
+    expect(await spent(w)).toBe(from);
+  });
+
   it("says nothing when the figure does not move", async () => {
     const w = await world();
     const args = { ids: ["old-2027-03"], set: { counts_as_spending: false } };
@@ -132,18 +167,28 @@ describe("get_overview on a source that failed", () => {
     const out = await w.call("get_overview", {}, accountIds);
     return out.value.sync;
   };
-  const SECRET = "Zm9vYmFyYmF6cXV4cXV1eDEyMzQ1Njc4OTA";
+  const SECRET = "Sh0rtSecret99";
 
   it.each([
-    `token failed with 400: {"refresh_token":"${SECRET}"}`,
-    `request failed: Authorization: Bearer ${SECRET}`,
-    `redirect https://example.test/cb?code=shortcode99&state=x for someone@example.test`,
-    `MCP tools/call failed: {"message":"bad ${SECRET}"}`,
-  ])("shows the error without secrets: %s", async (error) => {
+    [
+      `Monarch token exchange failed with 400: {"refresh_token":"${SECRET}"}`,
+      "Monarch token exchange failed with 400",
+    ],
+    [
+      `MCP tools/call failed: {"message":"{\\"password\\":\\"${SECRET}\\"}"}`,
+      "MCP tools/call failed",
+    ],
+    [`MCP tool error: invalid refresh token ${SECRET}`, "MCP tool error"],
+    [
+      `Monarch client registration failed with 400: session_id=${SECRET}`,
+      "Monarch client registration failed with 400",
+    ],
+    [`MCP request failed with 500`, "MCP request failed with 500"],
+    [`redirect https://example.test/cb?code=${SECRET}`, "Sync failed"],
+    [`someone@example.test sent ${SECRET}`, "Sync failed"],
+  ])("gives our own words and drops the rest: %s", async (error, shown) => {
     const [source] = await run(error);
-    expect(source.error).toBeTruthy();
-    for (const secret of [SECRET, "shortcode99", "someone@"])
-      expect(source.error).not.toContain(secret);
+    expect(source.error).toBe(shown);
   });
 
   it("cuts a long error", async () => {

@@ -26,8 +26,11 @@ const patchOf = ({ countAsSpending, ...set }: TransactionsEdit["set"]) => ({
 });
 
 export const editEffect = (input: TransactionsEdit, ctx: ToolContext) => {
-  const rows = input.updates ?? input.ids.map((id) => ({ id, set: input.set }));
-  const patches = new Map(rows.map((r) => [r.id, patchOf(r.set)]));
+  const rows =
+    input.updates ?? input.ids.map((id) => ({ id, set: input.set, account: input.account }));
+  const patches = new Map(
+    rows.map((r) => [r.id, { ...patchOf(r.set), ...(r.account ? { accountId: r.account } : {}) }]),
+  );
   return effect(ctx, input.ids, (s) => withEdits(s, patches));
 };
 
