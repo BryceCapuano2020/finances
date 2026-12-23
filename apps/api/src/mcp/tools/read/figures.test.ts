@@ -76,6 +76,7 @@ it("get_plan bills equal billsView in exact cents", async () => {
       paid: r.paid,
       plan_cents: r.planCents,
       paid_cents: r.paidCents,
+      entry_ids: expect.any(Array),
     })),
   });
 });

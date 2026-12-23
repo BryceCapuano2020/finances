@@ -1,5 +1,6 @@
 import {
   type BudgetSettings,
+  billCardRows,
   billsCardFigures,
   billsView,
   budgetFor,
@@ -46,6 +47,7 @@ const bill = s.obj({
   paid: s.bool(),
   plan_cents: s.cents(),
   paid_cents: s.nullable(s.cents()),
+  entry_ids: s.arr(s.str()),
 });
 
 const EXACT = { whole: false };
@@ -60,6 +62,7 @@ export const getPlan = readTool({
     currency: s.str(),
     month: s.month(),
     lines: s.arr(line),
+    off_category_ids: s.arr(s.str()),
     sections: s.arr(section),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
     bills: s.obj({
@@ -91,6 +94,7 @@ export const getPlan = readTool({
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const bills = billsView(snapshot, month, ctx.today, EXACT);
+    const dues = billCardRows(snapshot, month, ctx.today);
     const card = billsCardFigures(
       plan.sections.find((sec) => sec.key === "fixed"),
       bills,
@@ -106,6 +110,7 @@ export const getPlan = readTool({
     return {
       currency: CURRENCY,
       month,
+      off_category_ids: settings.offCategoryIds,
       lines: plan.sections.flatMap((sec) =>
         sec.rows.map((r) => ({
           category_id: r.id,
@@ -138,13 +143,14 @@ export const getPlan = readTool({
         left_cents: bills.leftCents,
         card_paid_cents: card.paidCents,
         card_total_cents: card.totalCents,
-        rows: bills.rows.map((b) => ({
+        rows: bills.rows.map((b, i) => ({
           category_id: b.categoryId,
           name: b.name,
           due_date: b.dueDate,
           paid: b.paid,
           plan_cents: b.planCents,
           paid_cents: b.paidCents,
+          entry_ids: dues[i]?.entries.map((e) => e.id) ?? [],
         })),
       },
       savings: {

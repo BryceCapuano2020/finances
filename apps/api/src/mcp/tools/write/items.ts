@@ -22,7 +22,7 @@ import {
   updateAccount,
   updateAccountArgs,
 } from "@finances/core";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { loadSnapshot } from "../read/load.ts";
@@ -235,7 +235,14 @@ export const setBillTool = commandTool({
   title: "Set bill",
   description:
     "Now save_schedule_entry. Marks a charge's merchant as a bill (is_bill true, from transaction_id), or stops tracking one (is_bill false, from bill_id or transaction_id).",
-  input: setBillArgs,
+  input: {
+    ...setBillArgs,
+    bill_id: {
+      kind: "id",
+      optional: true,
+      description: "An entry_ids value from get_plan, or a get_recurring stream_key",
+    },
+  },
   command: setBill,
   async prepare(args: { transaction_id?: string; bill_id?: string; is_bill: boolean }, ctx) {
     if (!args.transaction_id && !args.bill_id)
@@ -256,6 +263,13 @@ export const setBillTool = commandTool({
       { ...(charge ? { charge } : {}), ...(args.bill_id ? { billId: args.bill_id } : {}) },
       args.is_bill,
     );
+    if (!args.is_bill && entries.length > 1 && entries.every((e) => e.categoryId === args.bill_id))
+      return fail({
+        code: "ambiguous_name",
+        message: `That category holds ${entries.length} bills`,
+        fix: "Give one of the candidate ids as bill_id",
+        candidates: entries.map((e) => ({ id: e.id, name: e.name })),
+      });
     return entries.length > 0
       ? ok({ ...args, entries })
       : refuse("not_found", "No bill or recurring charge matches", {

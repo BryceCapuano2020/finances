@@ -21,9 +21,20 @@ const changesInScope = async (ctx: ToolContext, ids: string[]) => {
   return found.length === new Set(ids).size && (await allInScope(ctx, found));
 };
 
+const othersRun = async (ctx: ToolContext, id: string) => {
+  const [batch] = await ctx.ledger.changeBatches([id]);
+  if (!batch?.run || batch.connectionId === ctx.connection.id) return null;
+  const seen = await accountScope(ctx).visible(batch.rows);
+  return seen.length === batch.rows.length
+    ? refuse("not_found", "That change belongs to another assistant's run", {
+        fix: "Ask the owner to undo it on the Activity screen",
+      })
+    : null;
+};
+
 const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => {
   if (!(await changesInScope(ctx, [changeId])))
-    return refuse("not_found", "No change with that id");
+    return (await othersRun(ctx, changeId)) ?? refuse("not_found", "No change with that id");
   const outcome = await ctx.ledger.undoChange(changeId, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with that id");
   if (outcome.kind === "sync")
