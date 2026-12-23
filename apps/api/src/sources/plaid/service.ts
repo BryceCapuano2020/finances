@@ -25,7 +25,7 @@ import {
 } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
-import { syncNow } from "./sync-now.ts";
+import { syncNow, syncRunning } from "./sync-now.ts";
 
 const missing = (id: string) =>
   fail({
@@ -132,6 +132,7 @@ export const plaidService = (
           ),
         );
       }),
+    syncing: () => syncRunning(env.DB, (deps.now ?? (() => new Date()))()),
     sync: (connectionId) =>
       use(async ({ vault }) => {
         const result = await syncNow(env, deps, plaidItems(env.DB, vault), connectionId);
