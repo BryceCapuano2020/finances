@@ -256,3 +256,20 @@ test("split lines shown in whole dollars add up to the shown amount", () => {
   const shown = view("transaction", { id: "t1" }).splits;
   expect(shown.map((l: { amount: string }) => l.amount)).toEqual(["$2", "$1"]);
 });
+
+describe("delete", () => {
+  test("hides the row at once, sends what web sends and can be taken back first", () => {
+    const made = edit("delete", { id: "t1" });
+    expect(made.label).toBe("Deleted Market");
+    expect(sent(made)).toEqual([["DELETE", "api/transactions", { ids: ["t1"], unlink: true }]]);
+    expect(rows()).toEqual(["t2"]);
+    session.revert(made.token);
+    expect(rows()).toEqual(["t2", "t1"]);
+  });
+
+  test("stays gone once the server has it", () => {
+    const made = edit("delete", { id: "t1" });
+    session.confirm(made.token, []);
+    expect(held().transactions.map((t: { id: string }) => t.id)).toEqual(["t2"]);
+  });
+});

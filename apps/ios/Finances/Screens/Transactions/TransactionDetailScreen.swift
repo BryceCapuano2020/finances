@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionDetailScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     let id: String
     var startsAtBottom = false
     @State private var view: TransactionPageView?
@@ -28,7 +29,8 @@ struct TransactionDetailScreen: View {
                             .focused($focus, equals: .notes)
                     }
                     toggles(view)
-                    Section { source(view) }.id("bottom")
+                    Section { source(view) }
+                    deletion(view).id("bottom")
                 } else if let missing = view?.missing {
                     EmptyLine(text: missing)
                 } else {
@@ -177,6 +179,17 @@ struct TransactionDetailScreen: View {
                 Toggle(toggle.label, isOn: binding(toggle))
                     .disabled(toggle.key == "recurring")
             }
+        }
+    }
+
+    private func deletion(_ view: TransactionPageView) -> some View {
+        Section {
+            Button("Delete", role: .destructive) {
+                Task { try? await store.delete(id) }
+                dismiss()
+            }
+        } footer: {
+            if let effects = view.deleteEffects { Text(effects) }
         }
     }
 

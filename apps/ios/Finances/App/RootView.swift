@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(PeriodState.self) private var periods
     @Environment(Navigator.self) private var navigator
+    @Environment(\.scenePhase) private var phase
     @AppStorage("demo") private var demo = false
     @State private var toReview = 0
 
@@ -23,6 +24,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { UndoToast() }
         .task(id: demo) { await store.load(demo: demo) }
+        .onChange(of: phase) { if phase != .active { store.flush() } }
         .task(id: store.revision) { await showData() }
     }
 

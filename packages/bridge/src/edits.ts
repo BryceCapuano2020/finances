@@ -1,4 +1,5 @@
 import type { Change } from "./change.ts";
+import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
@@ -28,6 +29,7 @@ const patch = ({ world, today }: Making, input: Input): Change => {
 
 export const makers: Record<string, (making: Making, input: Input) => Change> = {
   patch,
+  delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),

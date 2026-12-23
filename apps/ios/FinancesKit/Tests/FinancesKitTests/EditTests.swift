@@ -200,3 +200,39 @@ struct ReviewUndoTests {
         #expect(store.sync == .failed("The server answered 409"))
     }
 }
+
+@MainActor
+struct DeleteTests {
+    private func store(_ writer: ReplyWriter) async throws -> AppStore {
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        return store
+    }
+
+    @Test func nothingIsSentWhileUndoIsStillOffered() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        #expect(await store.unreviewed() == ["t1"])
+        try await store.undo()
+        #expect(await store.unreviewed() == ["t2", "t1"])
+        #expect(writer.lines.isEmpty)
+    }
+
+    @Test func theDeleteIsSentWhenTheToastGoesAway() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        store.dismissUndo()
+        for _ in 0..<200 where writer.lines.isEmpty { await Task.yield() }
+        #expect(writer.lines == ["DELETE api/transactions"])
+    }
+
+    @Test func theNextEditSendsTheDeleteFirst() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        try await store.review("t1", true)
+        #expect(writer.lines == ["DELETE api/transactions", "PATCH api/transactions/t1"])
+    }
+}
