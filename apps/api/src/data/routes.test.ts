@@ -59,6 +59,12 @@ const plant = async () => {
     before_json: held,
     after_json: held,
   });
+  await insert(db, "plaid_link_steps", {
+    item_id: "item",
+    seq: 0,
+    command: "rollback",
+    input_json: JSON.stringify({ error: MARKER }),
+  });
   await insert(db, "change_batches", {
     id: "b",
     at: "2030-01-01",

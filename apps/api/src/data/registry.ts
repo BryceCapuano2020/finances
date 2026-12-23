@@ -82,14 +82,16 @@ export const REGISTRY: TableEntry[] = [
   user("payback_links", "id charge_id payback_id confirmed dismissed"),
   user("plaid_account_links", "plaid_account_id item_id monarch_account_id confirmed_at"),
   user("plaid_account_listings", "account_id listed_on"),
-  user("plaid_held_accounts", "account_id item_id held_at"),
+  user("plaid_held_accounts", "account_id item_id held_at matched_at dismissed_at", "session_id"),
   user("plaid_item_accounts", "account_id item_id"),
   user(
     "plaid_items",
     "item_id institution_name created_at updated_at products institution_id status consent_expires_at last_synced_at sync_requested_at history_ready new_accounts dated_by_purchase",
     "access_token_enc cursor error link_error",
   ),
-  user("plaid_link_steps", "item_id seq command input_json done_at"),
+  user("plaid_link_steps", "item_id seq command input_json done_at", "session_id", {
+    input_json: "json_remove(input_json, '$.error')",
+  }),
   user("plaid_raw_accounts", "account_id json updated_at"),
   user("plaid_raw_transactions", "transaction_id json updated_at"),
   user(
