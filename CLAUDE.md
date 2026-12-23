@@ -57,3 +57,11 @@ Big changes:
 App speed:
 
 - A change to list rendering, Review or first load runs the matching `@timing` tests before and after with `E2E_TIMING=1`, and puts both numbers in the PR.
+
+Lean code:
+
+- No size limit fails the build. `npm run build -w @finances/web` prints the sizes. A web PR puts the total and first-load size before and after in its body, and says what took the room when the total grows more than 5 kB.
+- Search for an existing component, helper, style or query before writing one, and name in the PR what you reused.
+- Add no dependency, option, prop or wrapper that nothing uses yet. Delete what the change makes unused in the same PR.
+- A new screen or panel loads when it opens. Nothing new joins the first load.
+- After the tests pass, read the diff once only to cut lines, then run the tests again. Never cut a test, a check or an error path to get smaller.
