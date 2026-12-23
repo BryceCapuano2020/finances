@@ -4,7 +4,8 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 logmain="$tmp/main"
@@ -22,12 +23,15 @@ touches=false
 blame_passes() { return 0; }
 pr_files() { [ "$1" = "$suspect" ] && echo apps/web/src/a.ts || echo docs/n.md; }
 suspect=none
+timed_out=false
+ran_out() { $timed_out; }
 stage() {
   stages=$((stages + 1))
   logbase="$tmp/try$stages"
   rm -f "$logbase.failed"
   : >"$logbase.e2e.log"
   should_fail || return 0
+  ! $timed_out || return 1
   echo "$fail_part" >"$logbase.failed"
   printf ' FAIL  src/x.test.ts > a > b\n      Tests  1 failed | 9 passed (10)\n' >"$logbase.$fail_part.log"
   return 1
@@ -92,6 +96,26 @@ suspect=none
 should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
+
+should_fail() { return 0; }
+timed_out=true
+batch 8
+expect "a batch that ran out of time is not split" "$stages" 1
+expect "a batch that ran out of time merges nothing" "$merged" ""
+expect "a batch that ran out of time names all its PRs" "$(sorted "$failed_prs")" "$(all_but 8 -1 | tr ' ' '\n' | grep . | sed 's/^/100/' | tr '\n' ' ')"
+timed_out=false
+
+fast_first() (
+  heads=() root="$tmp" said=""
+  git() { echo main-sha; }
+  pr_files() { case "$1" in 1 | 4) echo scripts/a.sh ;; *) echo packages/core/src/a.ts ;; esac; }
+  land() { [ $# -eq 0 ] || said="$said[$*]"; }
+  land_fast_first "$@"
+  echo "$said"
+)
+expect "PRs GitHub may decide land before the rest" "$(fast_first 0 1 2 3 4)" "[0 2 3][1 4]"
+expect "a batch of one kind lands together" "$(fast_first 0 2 3)" "[0 2 3]"
+expect "a batch of only scripts lands together" "$(fast_first 1 4)" "[1 4]"
 
 eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
 report() {
@@ -278,6 +302,32 @@ own_fault() (
 expect "scripts that fail on main too stop the run and fail no PR" "$(own_fault 1 1 | sed 's/ kept$//')" "rc=70 status error"
 expect "a PR that breaks a script test is still failed" "$(own_fault 0 1 | grep -c 'FAIL on 7')" 1
 expect "checking the scripts on main leaves the batch in place" "$(own_fault 0 1 | grep -c 'kept$')" 1
+fix_behind_fault() (
+  eval "$(sed -n '/^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^land()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+  box="$(mktemp -d)" && work="$box/work" root="$box/work" logbase="$box/log" logmain="$box/log" dry=false
+  command git init -q -b main "$work" && mkdir "$work/scripts" && cd "$work" || exit
+  echo "exit 1" >scripts/a.test.sh && command git add -A && command git -c user.name=t -c user.email=t@t commit -qm base
+  command git update-ref refs/remotes/origin/main HEAD
+  prs=(7 8) heads=(h7 h8) failed_prs="" merged="" fixer="$1"
+  pr_files() { [ "$1" = 1 ] && echo scripts/a.test.sh || echo apps/web/src/a.ts; }
+  stack() { kept=("$@"); }
+  stage() {
+    case " ${kept[*]} " in *" $fixer "*) return 0 ;; esac
+    echo check >"$logbase.failed"
+    echo "FAIL a script test" >"$logbase.check.log"
+    return 1
+  }
+  verified_on_main() { return 1; }
+  flaky_batch() { return 1; }
+  resolve() { :; }
+  (
+    land_fast_first 0 1 >/dev/null 2>&1
+    echo "merged$merged, not merged$failed_prs"
+  )
+  echo "rc=$?"
+)
+expect "a fix for broken script tests still lands behind the fast batch" "$(fix_behind_fault 1 | tr '\n' ' ')" "merged 1, not merged 7 rc=0 "
+expect "broken script tests with no fix queued still stop the run" "$(fix_behind_fault 9 | tr '\n' ' ')" "rc=70 "
 expect "--ready stops at once when the lane itself is broken" "$(grep -c '"\$code" -ne 70 \] || exit 70' "$here/merge-pr.sh")" 1
 for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
 shadow_run() (
