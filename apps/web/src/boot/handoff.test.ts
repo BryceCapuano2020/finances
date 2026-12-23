@@ -98,7 +98,7 @@ describe("early reads", () => {
     vi.useFakeTimers();
     const { api } = await open("", never);
     const read = expect(api.getJson("/api/insights")).rejects.toMatchObject({ status: 408 });
-    await vi.advanceTimersByTimeAsync(api.REQUEST_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(20_000);
     await read;
   });
 });

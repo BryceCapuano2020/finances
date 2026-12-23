@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fedLabel, itemView, needsAttention, type PlaidItem, syncedAgo } from "./plaid.ts";
+import { fedLabel, itemView, type PlaidItem } from "./plaid.ts";
 
 const NOW = Date.parse("2030-12-10T12:00:00Z");
 
@@ -60,6 +60,7 @@ describe("itemView", () => {
     expect(itemView(item({ error: "ITEM_LOGIN_REQUIRED" }), NOW)).toMatchObject({
       kind: "signin",
       label: "Sign in needed",
+      tone: "caution",
     });
   });
   it("never shows a raw error code", () => {
@@ -75,6 +76,7 @@ describe("itemView", () => {
     expect(itemView(item({ consentExpiresAt: "2030-12-21T00:00:00Z" }), NOW)).toMatchObject({
       kind: "expires",
       label: "Expires Dec 21",
+      tone: "caution",
     });
   });
   it("ignores an expiry in the past", () => {
@@ -90,33 +92,23 @@ describe("itemView", () => {
   });
 });
 
-describe("needsAttention", () => {
-  it("flags sign in, expiry and outage", () => {
-    expect(needsAttention(item({ error: "ITEM_LOGIN_REQUIRED" }), NOW)).toBe(true);
-    expect(needsAttention(item({ error: "INSTITUTION_DOWN" }), NOW)).toBe(true);
-    expect(needsAttention(item({ consentExpiresAt: "2030-12-21T00:00:00Z" }), NOW)).toBe(true);
-  });
-  it("leaves synced, paused and review alone", () => {
-    expect(needsAttention(item(), NOW)).toBe(false);
-    expect(needsAttention(item({ status: "paused" }), NOW)).toBe(false);
-    expect(needsAttention(item({ status: "preview" }), NOW)).toBe(false);
-  });
-});
+const age = (lastSyncedAt: string | null, nowMs: number): string =>
+  itemView(item({ lastSyncedAt }), nowMs).meta;
 
-describe("syncedAgo", () => {
+describe("last synced age", () => {
   it("says never without a time", () => {
-    expect(syncedAgo(null, NOW)).toBe("Never");
+    expect(age(null, NOW)).toBe("Never");
   });
   it("counts hours and days", () => {
-    expect(syncedAgo("2030-12-10T09:00:00Z", NOW)).toBe("3 hours ago");
-    expect(syncedAgo("2030-12-07T12:00:00Z", NOW)).toBe("3 days ago");
+    expect(age("2030-12-10T09:00:00Z", NOW)).toBe("3 hours ago");
+    expect(age("2030-12-07T12:00:00Z", NOW)).toBe("3 days ago");
   });
   it("uses a 12 hour clock for yesterday", () => {
     const noon = new Date(2030, 11, 10, 12).getTime();
-    expect(syncedAgo(new Date(2030, 11, 9, 6, 2).toISOString(), noon)).toBe("Yesterday, 6:02 AM");
+    expect(age(new Date(2030, 11, 9, 6, 2).toISOString(), noon)).toBe("Yesterday, 6:02 AM");
   });
   it("says just now under a minute", () => {
-    expect(syncedAgo("2030-12-10T11:59:40Z", NOW)).toBe("Just now");
+    expect(age("2030-12-10T11:59:40Z", NOW)).toBe("Just now");
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiError } from "../api.ts";
-import { LINK_START_FAILED, requestLinkToken } from "./plaidFlow.ts";
+import { requestLinkToken } from "./plaidFlow.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -11,7 +11,7 @@ describe("requestLinkToken", () => {
   it("turns a Plaid failure into one plain line and keeps Plaid's message as detail", async () => {
     failWith(502, '{"error":"EXAMPLE_CODE","message":"example plaid message"}');
     const err = (await requestLinkToken().catch((e) => e)) as ApiError;
-    expect(err.message).toBe(LINK_START_FAILED);
+    expect(err.message).toBe("Plaid couldn't start. Try again in a minute.");
     expect(err.detail).toBe("example plaid message");
   });
   it("falls back to the code when there is no message", async () => {
