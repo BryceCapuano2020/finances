@@ -78,7 +78,7 @@ export const suggestions = (
     context,
   );
   const listed = ownedMatcher(owned, rows, today);
-  const offered = knownPayees(offeredPayees(entries, transactions, today));
+  const offered = knownPayees(offeredPayees(entries, transactions, today, categories));
   const unlisted = found.filter(
     ({ entry }) => !listed(entry) && [...knownPayees(entry.payees)].every((p) => !offered.has(p)),
   );

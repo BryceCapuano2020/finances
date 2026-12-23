@@ -22,6 +22,7 @@ import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type LedgerRulesApply, ledgerRulesApply } from "./ledger-rules-apply.ts";
 import { type ScheduleReads, scheduleReads } from "./ledger-schedule.ts";
 import { type LedgerWrites, ledgerWrites } from "./ledger-write.ts";
+import { scheduleAdds } from "./schedule-adds.ts";
 import { carriedSchedule } from "./schedule-carry.ts";
 import { firstSchedule } from "./schedule-first-read.ts";
 import { openMonthOf } from "./write/budget.ts";
@@ -100,6 +101,7 @@ export const d1Ledger = (
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
     ...commands,
+    ...scheduleAdds(commands, reads, schedule.scheduleEntries),
     ...schedule,
     scheduleEntries: async () => {
       const entries = await carriedSchedule(db, now, reads, schedule.scheduleEntries);

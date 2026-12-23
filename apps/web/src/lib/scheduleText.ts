@@ -11,8 +11,13 @@ import { formatDollars, formatNet } from "./format.ts";
 
 const YEAR_SHOWS_AFTER = 330;
 
-export const dueDate = (date: IsoDate, today: IsoDate): string =>
+const dueDate = (date: IsoDate, today: IsoDate): string =>
   Math.abs(daysBetween(today, date)) > YEAR_SHOWS_AFTER ? dateInputLabel(date) : shortDate(date);
+
+export const dateText = ({ entry, status, nextDue }: ScheduleRow, today: IsoDate): string => {
+  if (status === "ended" && entry.endsOn) return sinceDate(entry.endsOn, today);
+  return nextDue ? dueDate(nextDue, today) : "";
+};
 
 export const endedText = (name: string, { anchor }: ScheduleEntry, today: IsoDate): string =>
   anchor > today ? `${name} ends ${dueDate(anchor, today)}` : `Ended ${name}`;

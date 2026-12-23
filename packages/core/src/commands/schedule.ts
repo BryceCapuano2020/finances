@@ -125,7 +125,7 @@ const moveLine = (line: PlanLine, row: Row): Op => ({
 });
 
 /** The entry one item leaves behind, or why it cannot. */
-const merged = (
+export const merged = (
   item: SaveItem,
   row: Row,
   today: string,

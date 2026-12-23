@@ -28,6 +28,7 @@ export type * from "./ports.ts";
 export * from "./preferences/index.ts";
 export * from "./review/index.ts";
 export {
+  addedAnchor,
   beforeNextPaycheck,
   type CadenceChoice,
   cadenceChoices,

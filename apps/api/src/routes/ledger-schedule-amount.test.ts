@@ -36,3 +36,21 @@ describe("the date an amount applies from", () => {
     expect(got.value.entries[0].amount_from).toBe("2030-01-05");
   });
 });
+
+describe("an amount too large for the form", () => {
+  const huge = -1_000_000_001;
+
+  it("is refused by the route and the tool, and nothing changes", async () => {
+    const f = await fixture();
+    const sent = await f.send("PATCH", path(f.id), { amountCents: huge });
+    expect(sent).toMatchObject({
+      status: 400,
+      body: { error: expect.stringContaining("too large") },
+    });
+    const called = await f.call("save_schedule_entry", {
+      entries: [{ id: f.id, amount_cents: huge }],
+    });
+    expect(JSON.stringify(called)).toContain("too large");
+    expect(await f.stored()).toMatchObject([{ amountCents: -9_000 }]);
+  });
+});

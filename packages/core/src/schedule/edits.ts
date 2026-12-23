@@ -1,5 +1,6 @@
-import { addDays } from "../dates.ts";
-import type { IsoDate, Transaction } from "../domain.ts";
+import { isTransfer } from "../categorize/category-kind.ts";
+import { addDays, daysBetween } from "../dates.ts";
+import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, windowDays } from "./cadence.ts";
 import { atAnEarlierAmount } from "./candidates.ts";
@@ -13,6 +14,26 @@ import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
 const MISSED_TO_END = 3;
 const TIMES_TO_OFFER = 2;
 const SAME_PRICE_PERCENT = 10;
+const TRANSFER_GAP_DAYS = 5;
+const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+
+const movesMoney = (rows: Transaction[], categories: Category[]) => {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const marked = (t: Transaction): boolean =>
+    t.providerCategory === CARD_PAYMENT ||
+    isTransfer(byId.get(t.categoryId ?? "")) ||
+    (t.categoryId === null && (t.providerCategory?.startsWith("TRANSFER_") ?? false));
+  const legs = rows.filter(marked);
+  return (t: Transaction): boolean =>
+    marked(t) ||
+    (t.categoryId === null &&
+      legs.some(
+        (leg) =>
+          leg.amountCents === -t.amountCents &&
+          leg.accountId !== t.accountId &&
+          Math.abs(daysBetween(leg.date, t.date)) <= TRANSFER_GAP_DAYS,
+      ));
+};
 
 const priceChange = (
   entry: ScheduleEntry,
@@ -57,8 +78,10 @@ const renameFinder = (
   rows: Transaction[],
   today: IsoDate,
   entries: ScheduleEntry[],
-  refused: (entry: ScheduleEntry, name: string) => boolean = () => false,
+  categories: Category[],
+  refused: (entry: ScheduleEntry, name: string) => boolean,
 ) => {
+  const moved = movesMoney(rows, categories);
   const rowsNamed = byName(rows, namesOf);
   const listedAs = byName(
     entries.filter((e) => e.state !== "suggested"),
@@ -87,6 +110,7 @@ const renameFinder = (
         Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
         (namesake(t) || lookalike(t)) &&
         onDueDate(calendar, entry, t) &&
+        !moved(t) &&
         !refused(entry, t.merchant) &&
         !listedAs(namesOf(t)).some((other) => other.id !== entry.id),
     );
@@ -111,8 +135,13 @@ const booked = (transactions: Transaction[], today: IsoDate) =>
 const current = (entries: ScheduleEntry[], today: IsoDate) =>
   entries.filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today));
 
-const offerable = (rows: Transaction[], today: IsoDate, entries: ScheduleEntry[]) =>
-  renameFinder(rows, today, entries, (entry, payee) =>
+const offerable = (
+  rows: Transaction[],
+  today: IsoDate,
+  entries: ScheduleEntry[],
+  categories: Category[],
+) =>
+  renameFinder(rows, today, entries, categories, (entry, payee) =>
     turnedDown(entry, { entryId: entry.id, reason: "payee", payee }),
   );
 
@@ -120,8 +149,9 @@ export const offeredPayees = (
   entries: ScheduleEntry[],
   transactions: Transaction[],
   today: IsoDate,
+  categories: Category[],
 ): string[] => {
-  const renamed = offerable(booked(transactions, today), today, entries);
+  const renamed = offerable(booked(transactions, today), today, entries, categories);
   return current(entries, today).flatMap((e) => renamed(e)?.merchant ?? []);
 };
 
@@ -138,6 +168,7 @@ export const editsFrom = (
   transactions: Transaction[],
   today: IsoDate,
   duesIn: (from: IsoDate, to: IsoDate) => Due[],
+  categories: Category[],
 ): ProposedEdit[] => {
   const rows = booked(transactions, today);
   const dues = new Map<string, Due[]>();
@@ -147,7 +178,7 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = offerable(rows, today, entries);
+  const renamed = offerable(rows, today, entries, categories);
   return current(entries, today).flatMap((entry): ProposedEdit[] => {
     const named = renamed(entry);
     if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
@@ -162,4 +193,8 @@ export const proposeEdits = (
   entries: ScheduleEntry[],
   transactions: Transaction[],
   today: IsoDate,
-): ProposedEdit[] => editsFrom(entries, transactions, today, settler(entries, transactions, today));
+  categories: Category[] = [],
+): ProposedEdit[] => {
+  const dues = settler(entries, transactions, today);
+  return editsFrom(entries, transactions, today, dues, categories);
+};

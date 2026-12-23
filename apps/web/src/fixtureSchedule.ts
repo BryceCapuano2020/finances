@@ -1,4 +1,5 @@
 import {
+  addedAnchor,
   type BudgetLine,
   billAmountEdit,
   type Snapshot as CoreSnapshot,
@@ -73,12 +74,17 @@ export const demoSchedule = (snapshot: CoreSnapshot, commit: Commit): ScheduleCl
         latest.transactions,
         { from: `${month}-01`, to: monthEnd(month) },
         DEMO_TODAY,
+        latest.categories,
       );
     },
     add(fields) {
       const id = `manual:${crypto.randomUUID()}`;
-      const added = withFields(undefined, id, fields, DEMO_TODAY);
-      return write((entries) => [...entries.filter((e) => !replaces([added], e)), added]);
+      const typed = withFields(undefined, id, fields, DEMO_TODAY);
+      return write((entries) => {
+        const anchor = addedAnchor(typed, entries, latest.transactions, DEMO_TODAY);
+        const added = { ...typed, anchor };
+        return [...entries.filter((e) => !replaces([added], e)), added];
+      });
     },
     edit(id, fields) {
       const { amountCents } = fields;

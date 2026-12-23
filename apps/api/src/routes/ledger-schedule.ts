@@ -61,7 +61,7 @@ export const ledgerScheduleRoutes = (
     const snapshot = await ledger.snapshot(from < history ? from : history, day);
     const entries = await ledger.scheduleEntries();
     const range: DateRange = { from, to };
-    return c.json(scheduleView(entries, snapshot.transactions, range, day));
+    return c.json(scheduleView(entries, snapshot.transactions, range, day, snapshot.categories));
   });
 
   app.post("/schedule", async (c) => {

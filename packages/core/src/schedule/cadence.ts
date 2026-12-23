@@ -4,6 +4,7 @@ import type { Cadence, MonthDay, ScheduleEntry } from "./types.ts";
 
 const MONTH_DAYS = 30.44;
 const LONG_WINDOW = 20;
+const LONGEST_CYCLE = 400;
 
 const monthIndex = (date: IsoDate) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 
@@ -56,6 +57,23 @@ export const dueDates = (
   return cadence.every === "month"
     ? monthlyDates(anchor, cadence.interval, [cadence.day], from, end)
     : monthlyDates(anchor, 1, cadence.days, from, end);
+};
+
+export const countingFrom = (
+  entry: Pick<ScheduleEntry, "cadence" | "anchor">,
+  today: IsoDate,
+): IsoDate => {
+  const { anchor, cadence } = entry;
+  const open = { ...entry, endsOn: null };
+  const past = dueDates(open, anchor, addDays(today, -1));
+  const last = past.at(-1);
+  if (past.length < 2 || last === undefined) return anchor;
+  const after = addDays(last, 1);
+  const sameRhythm =
+    cadence.every === "half-month" ||
+    (cadence.every === "month" &&
+      (cadence.interval === 1 || after.slice(0, 7) === last.slice(0, 7)));
+  return sameRhythm ? after : (dueDates(open, today, addDays(today, LONGEST_CYCLE))[0] as IsoDate);
 };
 
 export const cycleDays = (cadence: Cadence): number => {

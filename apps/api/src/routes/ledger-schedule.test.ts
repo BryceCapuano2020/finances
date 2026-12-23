@@ -1,3 +1,4 @@
+import { saveScheduleEntry } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { POWER, scheduleFixture } from "../../test/schedule.ts";
 
@@ -111,7 +112,9 @@ describe("dismissing a proposed edit", () => {
   it("drops it from the list, and one undo brings it back", async () => {
     const f = await scheduleFixture();
     await f.history("2025-01-02");
-    const { ids } = await f.add(PAST);
+    const ids = ["manual:old"];
+    const old = { ...PAST, id: ids[0], create: true };
+    await f.ledger.run(saveScheduleEntry, { entries: [old], today: PAST.anchor });
     const offered = [{ entryId: ids[0], reason: "ended", endsOn: "2025-01-05" }];
     expect((await f.send("GET", range)).body.edits).toEqual(offered);
     const { body } = await f.send("POST", "/schedule/decide", {
