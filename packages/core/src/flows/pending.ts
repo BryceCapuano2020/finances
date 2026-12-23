@@ -14,17 +14,20 @@ const bucketKey = (t: Transaction): string =>
 
 /**
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount
- * and merchant, dated that day or the next. Sync already deletes a bank feed's pending row when its posted row
- * arrives, so two feed rows side by side are two charges. One posted row cancels one pending row,
- * same day first. Posted rows are grouped and each date is read once, so a long list stays cheap.
+ * and merchant, dated that day or the next. Sync already deletes a bank feed's pending row when its
+ * posted row arrives, so two feed rows side by side are two charges. One posted row cancels one
+ * pending row, same day first. Only posted rows with a waiting amount are grouped and each date is
+ * read once, so a long list stays cheap: screens run this again on every edit.
  */
 export const postedCopies = (
   rows: Transaction[],
   alone: ReadonlySet<string> = new Set(),
 ): Map<Transaction, Transaction> => {
+  const amounts = new Set<number>();
+  for (const t of rows) if (t.pending) amounts.add(t.amountCents);
   const posted = new Map<string, Posted[]>();
   for (const t of rows) {
-    if (t.pending) continue;
+    if (t.pending || !amounts.has(t.amountCents)) continue;
     const key = bucketKey(t);
     const bucket = posted.get(key) ?? [];
     bucket.push({ row: t, day: dayNumber(t.date), fromFeed: fromFeed(t), taken: false });
