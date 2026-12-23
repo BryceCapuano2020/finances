@@ -41,7 +41,8 @@ expect "ci.yml has no other job" "$(sed -n '/^jobs:/,$p' "$workflow" | grep -E '
 
 safe() { printf '%s\n' "$@" | cloud_safe_files && echo cloud || echo local; }
 expect "source, tests, migrations and docs may use GitHub" "$(safe packages/core/src/a.ts apps/web/src/b.tsx apps/web/e2e/c.e2e.ts apps/api/migrations/0123_x.sql docs/decisions/d.md)" cloud
-for f in .github/workflows/ci.yml scripts/merge-pr.sh package.json package-lock.json apps/web/package.json .nvmrc biome.json tsconfig.json apps/web/vite.config.ts apps/web/playwright.config.ts apps/web/e2e/playwright.config.ts apps/api/wrangler.jsonc apps/api/test/d1.ts apps/web/bundle-baseline.json docs/lanes/fixer.md packages/core/src/package.json; do
+expect "tests and test data for one part of the API may use GitHub" "$(safe apps/api/test/arch/a.test.ts apps/api/test/mcp/b.ts apps/api/test/plaid/c.ts apps/api/test/sync/d.ts apps/api/test/changes/e.ts)" cloud
+for f in .github/workflows/ci.yml scripts/merge-pr.sh package.json package-lock.json apps/web/package.json .nvmrc biome.json tsconfig.json apps/web/vite.config.ts apps/web/playwright.config.ts apps/web/e2e/playwright.config.ts apps/api/wrangler.jsonc apps/api/test/d1.ts apps/api/test/cloudflare-workers.ts apps/api/test/budgets/a.json apps/api/test/workers/smoke.sh apps/api/test/plaid/run.sh apps/web/bundle-baseline.json docs/lanes/fixer.md packages/core/src/package.json; do
   expect "$f runs here" "$(safe packages/core/src/a.ts "$f")" local
 done
 for f in plugin.ts closure.ts; do
@@ -239,7 +240,7 @@ audit; lane_took=1500 api_jobs="$open"; go >/dev/null
 expect "a long audit merges nothing on its own" "$(cat "$tmp/result") $(evidence 1)" "1  full no evidence (1 of 2)"
 audit; api_jobs="$open"; go >/dev/null
 expect "an audit inside the normal limit still decides" "$(cat "$tmp/result")" "0  full"
-expect "the audit limit is 30 minutes and the merge limit 20" "$(grep -E '^(stage|audit)_limit=' "$here/merge-pr.sh" | paste -sd ' ' -)" "stage_limit=1200 audit_limit=1800"
+expect "a full run gets 30 minutes, an audit too" "$(grep -E '^(stage|audit)_limit=' "$here/merge-pr.sh" | paste -sd ' ' -)" "stage_limit=1800 audit_limit=1800"
 slow_pr() (
   logbase="$tmp/slow" heads=(abcdef012345) prs=(12) features=("") failed_prs="" dry=false stage_limit=1200
   rm -f "$logbase".*; : >"$logbase.timeout"; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"
