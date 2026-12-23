@@ -6,6 +6,8 @@ import {
   includedFlexible,
   periodOf,
   planView,
+  planViews,
+  categoriesWithHistory,
   reviewQueueIn,
   type Snapshot,
   unpairedPaybacks,
@@ -96,6 +98,22 @@ describe("a question about the past is answered from the whole history", () => {
         .filter((a) => a.avgMonthCents > 0)
         .map((a) => [a.categoryId, a.avgMonthCents]),
     );
+  });
+
+  it("gives a past month's flexible gap against its average", async () => {
+    const { full, ledger, tool } = await setup();
+    await ledger.setBudgetLine("2029-02", "c1", 5_000);
+    const month = "2029-02";
+    const tile = planViews(full, month, {
+      ...EXACT,
+      showUnused: false,
+      keep: categoriesWithHistory(full, month, TODAY),
+      averages: true,
+      today: TODAY,
+    }).shown.flexibleTile;
+    const out = await tool(getPlan, { month });
+    expect(tile?.avgMonthCents).toBeGreaterThan(0);
+    expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
   });
 
   it.each([2028, 2029])("gives the spending year section of %i", async (year) => {
