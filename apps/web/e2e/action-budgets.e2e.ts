@@ -341,6 +341,19 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       await idle(page);
     },
   },
+  "account.open": {
+    route: "/wealth",
+    drive: async (page) => {
+      const link = page.locator("a[data-account-id]").first();
+      await hoverSettled(page, link);
+      await link.click();
+      await expect(page.locator(".drawer")).toBeVisible();
+      await idle(page);
+      await page.locator(".drawer-scrim").click({ position: { x: 5, y: 5 } });
+      await expect(page.locator(".drawer")).toHaveCount(0);
+      await idle(page);
+    },
+  },
   "bill.open": {
     route: "/budget",
     drive: async (page) => {

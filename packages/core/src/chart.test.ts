@@ -17,6 +17,7 @@ describe("countUpCents", () => {
     [0, 0],
     [0.5, 8_750],
     [1, 10_000],
+    [-0.5, 0],
   ])("at t %s", (t, cents) => expect(countUpCents(10_000, t)).toBe(cents));
 });
 

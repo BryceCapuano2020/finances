@@ -22,6 +22,7 @@ export interface ObjectFigure {
   cents: number;
   chip?: ReactNode;
   net?: boolean;
+  format?: (cents: number) => string;
 }
 
 type Editor = (close: () => void) => ReactNode;
@@ -30,6 +31,7 @@ const BACK = {
   merchant: { href: "#/spending/transactions", label: "Transactions" },
   category: { href: "#/spending", label: "Spending" },
   bill: { href: "#/budget", label: "Budget" },
+  account: { href: "#/wealth", label: "Wealth" },
 };
 
 const COUNT_MS = 350;
@@ -37,7 +39,7 @@ const FRESH_MS = 450;
 
 const reduced = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
+const CountUp = ({ cents, format }: { cents: number; format: (cents: number) => string }) => {
   const [shown, setShown] = useState(() => (reduced() ? cents : 0));
   const settled = useRef(false);
   useEffect(() => {
@@ -56,7 +58,7 @@ const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [cents]);
-  return <>{net ? formatNet(shown) : formatDollars(shown)}</>;
+  return <>{format(shown)}</>;
 };
 
 const expand = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -116,6 +118,7 @@ export const ObjectLayout = ({
   }, []);
   const href = `#${objectPath(target)}`;
   const shown = scrub ?? figure;
+  const format = figure.format ?? (figure.net ? formatNet : formatDollars);
   const body = (
     <div
       ref={top}
@@ -170,15 +173,7 @@ export const ObjectLayout = ({
         <span className="label">{shown.label}</span>
         <InPlace prop={figure.label} editor={figureEditor} className="obj-figure-value">
           <span className={`num value ${figure.net && shown.cents < 0 ? "pos" : ""}`}>
-            {scrub ? (
-              figure.net ? (
-                formatNet(scrub.cents)
-              ) : (
-                formatDollars(scrub.cents)
-              )
-            ) : (
-              <CountUp cents={figure.cents} net={figure.net === true} />
-            )}
+            {scrub ? format(scrub.cents) : <CountUp cents={figure.cents} format={format} />}
           </span>
           {scrub ? null : figure.chip}
         </InPlace>

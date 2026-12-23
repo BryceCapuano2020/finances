@@ -112,6 +112,25 @@
   gap: var(--s3);
   margin: 0;
 }
+.panel-source a {
+  color: var(--accent-text);
+}
+@media (max-width: 640px) {
+  .panel-source dd:has(a) {
+    display: block;
+    overflow: visible;
+  }
+  .panel-source a {
+    display: block;
+    width: fit-content;
+  }
+  .panel-source a span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
 .panel-source dt {
   font-size: 12px;
   line-height: 16px;
