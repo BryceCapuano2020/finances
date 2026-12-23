@@ -98,6 +98,7 @@ export const demoPlaidItems = (): PlaidItem[] => [
   plaidItem({
     itemId: "item1",
     institutionName: "Example Bank",
+    waiting: true,
     lastSyncedAt: "2026-12-10T07:48:00Z",
   }),
   plaidItem({

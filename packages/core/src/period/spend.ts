@@ -10,14 +10,16 @@ export const monthsOf = (period: Period): IsoMonth[] => {
   return months;
 };
 
-// A year is drawn by month, so an older month's total can stand on its first day. Shorter periods
-// are drawn by day, and are always inside the loaded rows.
+// An older month's total stands on its first day, which only a year's curve by month reads. A week
+// at the edge of the loaded rows gets its older days.
 export const spendByDate = (snapshot: Snapshot, periods: Period[]): ((date: IsoDate) => Cents) => {
   const loaded = spendLookup(snapshot, periods.flatMap(monthsOf));
   const older = new Map<IsoDate, Cents>();
-  for (const period of periods.filter((p) => p.kind === "year"))
-    for (const t of olderTotalsIn(snapshot, period.start, period.end))
-      older.set(`${t.month}-01`, (older.get(`${t.month}-01`) ?? 0) + t.cents);
+  for (const period of periods)
+    for (const t of olderTotalsIn(snapshot, period.start, period.end)) {
+      const date = t.date ?? `${t.month}-01`;
+      older.set(date, (older.get(date) ?? 0) + t.cents);
+    }
   return older.size === 0 ? loaded : (date) => older.get(date) ?? loaded(date);
 };
 

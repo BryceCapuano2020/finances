@@ -11,7 +11,7 @@ export interface ItemPatch {
   error?: string | null;
   consentExpiresAt?: string;
   historyReady?: true;
-  newAccounts?: true;
+  newAccounts?: boolean;
 }
 
 export interface Effect {

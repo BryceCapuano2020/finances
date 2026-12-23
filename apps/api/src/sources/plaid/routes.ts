@@ -117,6 +117,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
           return c.json({ error: "Unknown kind" }, 400);
         const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;
         if (itemId && !accessToken) return c.json({ error: "Unknown item" }, 404);
+        const addAccounts = itemId !== undefined && raw.addAccounts === true;
         const res = await api<{ link_token: string }>("/link/token/create", {
           client_name: "Ingot",
           language: "en",
@@ -125,7 +126,10 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
           webhook: `${c.env.APP_ORIGIN}/webhooks/plaid`,
           redirect_uri: `${c.env.APP_ORIGIN}/connect/oauth`,
           ...(accessToken
-            ? { access_token: accessToken }
+            ? {
+                access_token: accessToken,
+                ...(addAccounts ? { update: { account_selection_enabled: true } } : {}),
+              }
             : {
                 ...PRODUCTS[kind as keyof typeof PRODUCTS],
                 additional_consented_products: ["liabilities"],
@@ -182,8 +186,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const listed = await items.list();
         const stamp = clock(deps).toISOString();
         for (const item of listed)
-          if (item.status === "linking" || (await matchingSession(c.env.DB, item.itemId)))
-            kickLink(c, deps, config, item.itemId);
+          if (item.status === "linking" || item.matching) kickLink(c, deps, config, item.itemId);
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(

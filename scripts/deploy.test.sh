@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -o pipefail
+unset DEPLOY_SHA OVER_LIVE
 here="$(cd "$(dirname "$0")" && pwd)"
 eval "$(sed -n '/^on_main()/,/^}/p' "$here/deploy.sh")"
 tmp="$(mktemp -d)"

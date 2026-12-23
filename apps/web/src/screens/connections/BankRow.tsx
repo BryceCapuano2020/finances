@@ -45,6 +45,7 @@ export const BankRow = ({
   onToggle,
   onReview,
   onSignIn,
+  onAddAccounts,
   onResume,
   onRemove,
   ref,
@@ -59,6 +60,7 @@ export const BankRow = ({
   onToggle: () => void;
   onReview: () => void;
   onSignIn: () => void;
+  onAddAccounts: () => void;
   onResume: () => void;
   onRemove: () => void;
   ref?: Ref<HTMLDivElement>;
@@ -66,6 +68,9 @@ export const BankRow = ({
   const view = itemView(item, nowMs);
   const StateIcon = STATE_ICONS[view.kind];
   const disabled = { "aria-disabled": unavailable, title } as const;
+  const usable = view.kind === "synced" || view.kind === "expires" || view.kind === "paused";
+  const review = view.kind === "ready" || (usable && item.waiting && !item.matching);
+  const finish = view.kind === "linking" || item.matching;
   return (
     <div
       className={`brow${view.kind === "revoked" ? " revoked" : ""}${view.kind === "gathering" || view.kind === "linking" ? " brow-working" : ""}`}
@@ -102,13 +107,13 @@ export const BankRow = ({
         </div>
       </div>
       <div className="brow-acts">
-        {view.kind === "ready" ? (
+        {review ? (
           <Button variant="primary" onClick={onReview}>
             <Inbox aria-hidden="true" strokeWidth={2} />
             Review
           </Button>
         ) : null}
-        {view.kind === "linking" ? (
+        {finish ? (
           <Button variant="primary" onClick={onReview}>
             <LoaderCircle aria-hidden="true" strokeWidth={2} />
             Finish linking
@@ -124,6 +129,12 @@ export const BankRow = ({
           <Button {...disabled} onClick={() => !unavailable && onSignIn()}>
             <RefreshCw aria-hidden="true" strokeWidth={2} />
             Reconnect
+          </Button>
+        ) : null}
+        {item.newAccounts && usable && !review && !finish ? (
+          <Button variant="primary" {...disabled} onClick={() => !unavailable && onAddAccounts()}>
+            <CirclePlus aria-hidden="true" strokeWidth={2} />
+            Add account
           </Button>
         ) : null}
         {view.kind === "paused" ? (

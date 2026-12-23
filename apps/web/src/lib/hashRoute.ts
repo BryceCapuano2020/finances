@@ -36,6 +36,7 @@ export const ROOMS: Record<RoomId, Room> = {
       { path: "/settings/activity", label: "Activity" },
       { path: "/settings/display", label: "Display" },
       { path: "/settings/agents", label: "Agents" },
+      { path: "/settings/data", label: "Data" },
     ],
   },
 };

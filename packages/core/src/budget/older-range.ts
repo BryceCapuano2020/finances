@@ -3,29 +3,53 @@ import type { IsoDate, IsoMonth, OlderSpend, Snapshot } from "../domain.ts";
 
 // Reading the totals of spending older than the loaded rows. `older.ts` builds them.
 
+type Total = OlderSpend["totals"][number];
+
+const kindOf = (snapshot: Snapshot, categoryId: string | null) =>
+  snapshot.categories.find((c) => c.id === categoryId)?.kind;
+
+export const isIncome = (snapshot: Snapshot, categoryId: string | null): boolean =>
+  kindOf(snapshot, categoryId) === "income";
+
 // A category the owner has since made income or transfer no longer counts as spending.
-export const isSpending = (
-  snapshot: Snapshot,
-  { categoryId }: OlderSpend["totals"][number],
-): boolean => {
-  const kind = snapshot.categories.find((c) => c.id === categoryId)?.kind;
+export const isSpending = (snapshot: Snapshot, { categoryId }: Total): boolean => {
+  const kind = kindOf(snapshot, categoryId);
   return kind === undefined || kind === "expense";
 };
 
-/** The totals for whole months inside `from` to `to`. A part month is never older than the rows. */
-export const olderTotalsIn = (
-  snapshot: Snapshot,
-  from: IsoDate,
-  to: IsoDate,
-): OlderSpend["totals"] => {
+const olderIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate) => {
   const { older } = snapshot;
-  return (older?.totals ?? []).filter(
-    (t) =>
-      t.month < monthOf(older?.before ?? "") &&
-      `${t.month}-01` >= from &&
-      monthEnd(t.month) <= to &&
-      isSpending(snapshot, t),
-  );
+  const whole = (t: Total) =>
+    t.month < monthOf(older?.before ?? "") && `${t.month}-01` >= from && monthEnd(t.month) <= to;
+  return [
+    ...(older?.totals ?? []).filter(whole),
+    ...(older?.days ?? []).filter((d) => d.date >= from && d.date <= to && !whole(d)),
+  ] as Array<Total & { date?: IsoDate }>;
+};
+
+export const olderTotalsIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate) =>
+  olderIn(snapshot, from, to).filter((t) => isSpending(snapshot, t));
+
+export const olderIncomeIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate) =>
+  olderIn(snapshot, from, to).filter((t) => !t.pending && isIncome(snapshot, t.categoryId));
+
+export const firstStart = (starts: Array<{ date: IsoDate }>, before: IsoDate): IsoDate =>
+  starts.reduce((first, { date }) => (date < first ? date : first), before);
+
+interface Held {
+  accountId: string;
+  categoryId: string | null;
+  filedAs?: string | null;
+}
+
+export const olderWhere = (older: OlderSpend, keep: (t: Held) => boolean): OlderSpend => {
+  const starts = older.starts?.filter(keep);
+  return {
+    ...older,
+    totals: older.totals.filter(keep),
+    ...(older.days ? { days: older.days.filter(keep) } : {}),
+    ...(starts ? { starts, firstDate: firstStart(starts, older.before) } : {}),
+  };
 };
 
 /** The snapshot with older totals cut to the categories `keep` accepts. */
@@ -35,17 +59,18 @@ export const olderKeeping = (
 ): Pick<Snapshot, "older"> =>
   older
     ? {
-        older: {
-          ...older,
-          totals: older.totals.filter((t) =>
-            keep((t.filedAs === undefined ? t.categoryId : t.filedAs) ?? ""),
-          ),
-        },
+        older: olderWhere(older, (t) =>
+          keep((t.filedAs === undefined ? t.categoryId : t.filedAs) ?? ""),
+        ),
       }
     : {};
 
+/** Older history, or none when the first date is not before the loaded rows. */
+export const olderStart = ({ older }: Snapshot): IsoDate | undefined =>
+  older && older.firstDate < older.before ? older.firstDate : undefined;
+
 export const firstLoadedMonth = (snapshot: Snapshot): IsoMonth | undefined =>
-  [snapshot.older?.firstDate, ...snapshot.transactions.map((t) => t.date)]
+  [olderStart(snapshot), ...snapshot.transactions.map((t) => t.date)]
     .flatMap((date) => (date ? [monthOf(date)] : []))
     .sort()[0];
 

@@ -31,6 +31,7 @@ const ROOMS: Record<string, LazyPart<object>> = {
   "/settings/activity": lazyPart(() => import("./screens/Activity.tsx").then((m) => m.Activity)),
   "/settings/display": lazyPart(() => import("./screens/Display.tsx").then((m) => m.Display)),
   "/settings/agents": lazyPart(() => import("./screens/Agents.tsx").then((m) => m.Agents)),
+  "/settings/data": lazyPart(() => import("./screens/Data.tsx").then((m) => m.Data)),
   object: lazyPart(() => objectView().then((m) => m.ObjectPage)),
   panel: lazyPart(() => objectView().then((m) => m.ObjectPanel)),
 };
