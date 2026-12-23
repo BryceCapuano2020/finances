@@ -13,6 +13,7 @@ import {
   savingsProgress,
   sinkingFunds,
   usualByCategory,
+  withoutBillMoney,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
@@ -115,7 +116,7 @@ export const getPlan = readTool({
     const saving = savingsProgress(snapshot, month, settings);
     const averages =
       input.response_format === "detailed"
-        ? categoryAverages(await loadSnapshot(ctx), month, ctx.today)
+        ? categoryAverages(withoutBillMoney(snapshot), month, ctx.today)
             .filter((a) => a.avgMonthCents > 0)
             .map((a) => ({
               category_id: a.categoryId,
