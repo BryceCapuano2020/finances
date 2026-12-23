@@ -24,6 +24,14 @@ const scopedLedger = (ledger: AgentLedger, ids: ConnectionInfo["accountIds"]): A
   const allows = accountFilter(ids);
   return {
     ...ledger,
+    snapshot: async (from, to) => {
+      const s = await ledger.snapshot(from, to);
+      return {
+        ...s,
+        accounts: s.accounts.filter((a) => allows(a.id)),
+        recurring: s.recurring.filter((r) => r.accountId !== null && allows(r.accountId)),
+      };
+    },
     accounts: async () => (await ledger.accounts()).filter((a) => allows(a.id)),
     transactions: async (q) => {
       const asked = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];

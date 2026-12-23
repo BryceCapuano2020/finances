@@ -83,7 +83,7 @@ describe("schedule entries follow merges", () => {
 
   it("does not let a limited connection move an entry of a hidden account", async () => {
     const f = await household();
-    expect(await mergeAccounts(f, SOME)).toMatchObject(notAllowed);
+    expect(await mergeAccounts(f, SOME)).toMatchObject({ ok: false, error: { code: "not_found" } });
     const categories = await f.call("merge_categories", { from: "c1", into: "c2" }, SOME);
     expect(categories).toMatchObject(notAllowed);
     expect(await placed(f)).toEqual(BEFORE);

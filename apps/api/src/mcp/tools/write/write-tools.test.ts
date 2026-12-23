@@ -368,7 +368,20 @@ describe("write tools", () => {
       const args = await (c.outside as NonNullable<Case["outside"]>)(f);
       const start = await f.dump();
       const outcome = await f.call(name, args, SOME);
-      const code = name === "undo_change" ? "not_found" : "account_not_allowed";
+      const unseen = [
+        "undo_change",
+        "save_rule",
+        "update_account",
+        "save_schedule_entry",
+        "import_statement",
+        "update_transactions",
+        "split_transaction",
+        "link_transactions",
+        "decide_schedule_entry",
+        "delete_schedule_entry",
+        "merge_transactions",
+      ];
+      const code = unseen.includes(name) ? "not_found" : "account_not_allowed";
       expect(outcome).toMatchObject({ ok: false, error: { code } });
       expect(await f.dump()).toEqual(start);
       expect((await f.call(name, args)).ok).toBe(true);

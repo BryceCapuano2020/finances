@@ -20,7 +20,8 @@ import {
 } from "@finances/core";
 import { skippedNote, skipSplitCategories } from "../../../db/split-category-skip.ts";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
-import { type Outcome, ok, type ToolContext } from "../../contract.ts";
+import { fail, type Outcome, ok, type ToolContext } from "../../contract.ts";
+import { TIED_OUTSIDE, tiedOutside } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
@@ -287,6 +288,7 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
     if (!args.ids === !args.query) return refuse("invalid_input", "Give ids or query, not both");
     const ids = await selected(ctx, await reference(ctx), args);
     if (!ids.ok) return ids;
+    if (await tiedOutside(ctx, ids.value)) return fail(TIED_OUTSIDE);
     return ok({
       ids: ids.value,
       ...(args.unlink ? { unlink: true } : {}),
@@ -301,6 +303,9 @@ interface LinkArgs {
   action: "link" | "unlink";
   charge_id?: string;
   replace?: boolean;
+  payback_id?: string;
+  out_id?: string;
+  in_id?: string;
 }
 
 export const linkTransactionsTool = commandTool<
@@ -313,6 +318,10 @@ export const linkTransactionsTool = commandTool<
   input: linkTransactionsArgs,
   command: linkTransactions,
   prepare: async (args, ctx) => {
+    const ends = [args.charge_id, args.payback_id, args.out_id, args.in_id].filter(
+      (id) => id !== undefined,
+    );
+    if (await tiedOutside(ctx, ends)) return fail(TIED_OUTSIDE);
     const charge =
       args.kind === "payback" && args.charge_id
         ? await ctx.ledger.transactionById(args.charge_id)

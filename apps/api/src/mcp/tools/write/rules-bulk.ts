@@ -9,7 +9,8 @@ import {
   sourceMerchantOf,
   type TransactionState,
 } from "@finances/core";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
+import { HOUSEHOLD_WIDE, limited, visibleRules } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 
@@ -32,7 +33,9 @@ export const applyRulesTool = commandTool<{ rule?: string }, TransactionState[]>
   command: recategorizeTransactions,
   async prepare({ rule: ruleId }, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const rule = ruleId === undefined ? undefined : snapshot.rules.find((r) => r.id === ruleId);
+    const rule = visibleRules(ctx, snapshot.rules).some((r) => r.id === ruleId)
+      ? snapshot.rules.find((r) => r.id === ruleId)
+      : undefined;
     if (ruleId !== undefined && !rule) return refuse("not_found", `No rule with id ${ruleId}`);
     const changed = rule ? applyRule(snapshot, rule) : categorize(snapshot);
     return ok(changed.filter((t) => ctx.allows(t.accountId)).map(stateOf));
@@ -47,6 +50,7 @@ export const reorderRulesTool = commandTool<{ order: string[] }, { order: string
   input: reorderRulesArgs,
   command: reorderRules,
   async prepare({ order }, ctx) {
+    if (limited(ctx)) return fail(HOUSEHOLD_WIDE);
     const known = (await ctx.ledger.rules()).map((r) => r.id);
     const same = order.length === known.length && known.every((id) => order.includes(id));
     return same

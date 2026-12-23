@@ -49,7 +49,7 @@ const toolError = ({ code, message, details }: CommandError): ToolError => ({
   code,
   message,
   fix: fixFor({ code, message, ...(details ? { details } : {}) }),
-  ...(details ? { details } : {}),
+  ...(details && code !== "account_not_allowed" ? { details } : {}),
 });
 
 export const refuse = (
