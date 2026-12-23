@@ -35,7 +35,7 @@ struct WealthScreen: View {
                     EmptyLine(text: "No data yet")
                 }
             }
-            .listSectionSpacing(.compact)
+            .wealthListLook()
             .refreshable {
                 await store.load(demo: store.demo)
                 await side.refresh(view?.reads ?? [], from: store)

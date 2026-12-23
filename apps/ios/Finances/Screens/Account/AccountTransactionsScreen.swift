@@ -67,6 +67,7 @@ struct AccountTransactionsScreen: View {
                 EmptyLine(text: "Account not found")
             }
         }
+        .wealthListLook()
         .navigationTitle(view?.account?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .loading($view, from: "account", with: AccountParams(id: shown ?? id, all: true, demo: store.demo))
