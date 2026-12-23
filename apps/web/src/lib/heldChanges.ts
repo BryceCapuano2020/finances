@@ -2,24 +2,24 @@ import type { Snapshot } from "./merchant.ts";
 
 interface Held {
   change: (s: Snapshot) => Snapshot;
-  dropped: boolean;
+  sentAt: number;
 }
 
 const held = new Set<Held>();
+let clock = 0;
 
 /**
- * A change the server has not been sent yet. `sent` keeps it on reads already under way, which may
+ * A change the server has not been sent yet. `sent` leaves it on reads started before, which may
  * not hold it, and `drop` takes it off every read.
  */
 export const holdOverReads = (change: (s: Snapshot) => Snapshot) => {
-  const entry: Held = { change, dropped: false };
+  const entry: Held = { change, sentAt: Number.POSITIVE_INFINITY };
   held.add(entry);
   return {
     sent: (): void => {
-      held.delete(entry);
+      entry.sentAt = Math.min(entry.sentAt, ++clock);
     },
     drop: (): void => {
-      entry.dropped = true;
       held.delete(entry);
     },
   };
@@ -27,9 +27,9 @@ export const holdOverReads = (change: (s: Snapshot) => Snapshot) => {
 
 /** Call as a read starts; apply the result to what it returns. */
 export const captureHeld = () => {
-  const early = [...held];
+  const startedAt = ++clock;
   return (snapshot: Snapshot): Snapshot =>
-    [...new Set([...early, ...held])]
-      .filter((entry) => !entry.dropped)
+    [...held]
+      .filter((entry) => entry.sentAt > startedAt)
       .reduce((s, entry) => entry.change(s), snapshot);
 };
