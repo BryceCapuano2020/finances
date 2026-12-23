@@ -19,6 +19,7 @@ public final class AppStore {
     let credentials: CredentialStore
     let snapshots: SnapshotLoading
     let writer: ApiWriter
+    private var generation = 0
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
         self.logic = logic
@@ -28,33 +29,28 @@ public final class AppStore {
     }
 
     public func load(demo: Bool) async {
+        generation += 1
+        let current = generation
+        if demo != self.demo { snapshot = nil }
         self.demo = demo
         undoable = nil
         sync = .syncing
+        let result: Sync
         do {
-            sync = try await demo ? loadDemo() : loadLive()
+            result = try await demo ? loadDemo(current) : loadLive(current)
         } catch {
-            sync = Self.sync(for: error)
+            result = Self.sync(for: error)
         }
+        if current == generation { sync = result }
     }
 
     public func apply(_ edit: Edit) async throws {
-        guard let before = snapshot else { return }
-        undoable = nil
-        snapshot = edit.forward.apply(before)
-        do {
-            try await send(edit.forward)
-            undoable = edit.backward == nil ? nil : edit
-        } catch {
-            snapshot = before
-            sync = Self.sync(for: error)
-            throw error
-        }
+        try await perform(edit.forward, revert: edit.backward, offering: edit.backward == nil ? nil : edit)
     }
 
     public func undo() async throws {
         guard let edit = undoable, let backward = edit.backward else { return }
-        try await apply(Edit(title: edit.title, forward: backward, backward: nil))
+        try await perform(backward, revert: edit.forward, offering: nil)
     }
 
     public func dismissUndo() {
@@ -70,37 +66,64 @@ public final class AppStore {
     }
 
     public func signOut() async {
+        generation += 1
+        sync = .needsCredentials
         try? credentials.clear()
         await snapshots.clear()
         snapshot = nil
         undoable = nil
     }
 
-    private func send(_ change: Change) async throws {
-        guard !demo, let snapshot else { return }
-        if let request = change.request {
-            sync = .syncing
-            _ = try await writer.send(request)
-            sync = .idle
+    private func perform(_ change: Change, revert: Change?, offering edit: Edit?) async throws {
+        guard let before = snapshot else { return }
+        let current = generation
+        undoable = nil
+        snapshot = change.apply(before)
+        do {
+            if !demo, let request = change.request {
+                sync = .syncing
+                _ = try await writer.send(request)
+                guard current == generation else { return }
+                sync = .idle
+            }
+            undoable = edit
+            await cache()
+        } catch {
+            guard current == generation else { throw error }
+            snapshot = revert.flatMap { revert in snapshot.map(revert.apply) } ?? before
+            sync = Self.sync(for: error)
+            await cache()
+            throw error
         }
+    }
+
+    private func cache() async {
+        guard !demo, let snapshot else { return }
         await snapshots.save(snapshot)
     }
 
-    private func loadDemo() async throws -> Sync {
+    private func loadDemo(_ current: Int) async throws -> Sync {
         let demo = try await logic.demo()
+        guard current == generation else { return .idle }
         snapshot = demo.snapshot
         today = demo.today
         return .idle
     }
 
-    private func loadLive() async throws -> Sync {
+    private func loadLive(_ current: Int) async throws -> Sync {
         guard try credentials.load() != nil else {
             snapshot = nil
             return .needsCredentials
         }
-        today = try await logic.today(timeZone: TimeZone.current.identifier)
-        if let cached = await snapshots.cached() { snapshot = cached }
-        snapshot = try await snapshots.refresh(today: today)
+        let day = try await logic.today(timeZone: TimeZone.current.identifier)
+        guard current == generation else { return .idle }
+        today = day
+        let cached = await snapshots.cached()
+        guard current == generation else { return .idle }
+        if let cached { snapshot = cached }
+        let fresh = try await snapshots.refresh(today: day)
+        guard current == generation else { return .idle }
+        snapshot = fresh
         return .idle
     }
 

@@ -11,6 +11,7 @@ public actor SnapshotStore: SnapshotLoading {
     let source: SnapshotSource
     let file: URL
     let protection: Data.WritingOptions
+    private var clears = 0
 
     public init(
         source: SnapshotSource,
@@ -28,8 +29,9 @@ public actor SnapshotStore: SnapshotLoading {
     }
 
     public func refresh(today: String) async throws -> Snapshot {
+        let before = clears
         let snapshot = try await source.snapshot(from: historyStart(today: today), to: today)
-        try write(snapshot)
+        if before == clears { try write(snapshot) }
         return snapshot
     }
 
@@ -43,6 +45,7 @@ public actor SnapshotStore: SnapshotLoading {
     }
 
     public func clear() {
+        clears += 1
         try? FileManager.default.removeItem(at: file)
     }
 }
