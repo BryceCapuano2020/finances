@@ -20,7 +20,7 @@ import { bankChecks } from "./banks.ts";
 import { historyFrom, loadSnapshot, openAccounts } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
-const MAX_DAY_RANGE = 366;
+export const MAX_DAY_RANGE = 366;
 const FIRST_DAY = "1970-01-01";
 const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "ALL"] as const;
 const TYPES = ["cash", "investment", "other", "credit", "loan"] as const;

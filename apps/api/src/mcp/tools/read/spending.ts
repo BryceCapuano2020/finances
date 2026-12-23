@@ -11,6 +11,7 @@ import {
   pageLimit,
   paginate,
   periodLimits,
+  periodOf,
   readCursor,
   type Snapshot,
   arg as s,
@@ -27,7 +28,7 @@ import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
 const MAX_DAYS = 731;
 
-const periodOf = ({ month, from, to }: { month?: string; from?: string; to?: string }) => {
+const askedRange = ({ month, from, to }: { month?: string; from?: string; to?: string }) => {
   if (month !== undefined && from === undefined && to === undefined)
     return { from: `${month}-01`, to: monthEnd(month) };
   if (month === undefined && from !== undefined && to !== undefined) return { from, to };
@@ -120,11 +121,30 @@ const yearSectionOf = (
   };
 };
 
+const isScreenPeriod = (from: string, to: string) =>
+  PACE_KINDS.some((kind) => {
+    const period = periodOf(kind, from);
+    return period.start === from && period.end === to;
+  });
+
+const breakdownFor = async (ctx: ToolContext, history: Snapshot, from: string, to: string) => {
+  const app = await loadSnapshot(ctx);
+  const { first } = periodLimits(app, ctx.today);
+  const view = breakdownView(to >= first ? app : history, from, to, EXACT);
+  return {
+    total_cents: view.totalCents,
+    slices: view.slices.map((x) => ({
+      ...sliceOf(x),
+      ...(x.inside ? { inside: x.inside.map(sliceOf) } : {}),
+    })),
+  };
+};
+
 export const getSpending = readTool({
   name: "get_spending",
   title: "Spending by category",
   description:
-    "Spending by category for a month or a date range, with usual so far and drift (spent minus usual) in exact cents. With a month, adds Breakdown and calendar day totals.",
+    "Spending by category for a month or a date range, with usual so far and drift (spent minus usual) in exact cents. A day, week, month or year adds its Breakdown, and a month its calendar day totals.",
   input: s.obj({
     month: s.describe(s.opt(s.month()), "A month like 2030-12. Give this, or from and to."),
     from: s.describe(s.opt(s.date()), "First day of a range at most two years long."),
@@ -157,7 +177,7 @@ export const getSpending = readTool({
     const paged = [category, merchant, year, input.pace].some((v) => v !== undefined);
     const bare = input.month === undefined && input.from === undefined && input.to === undefined;
     const asked = paged && bare ? { month: monthOf(ctx.today) } : input;
-    const { from, to } = periodOf(asked);
+    const { from, to } = askedRange(asked);
     if (from > to)
       throw invalidInput("from is after to", "Pass from on or before to.", {
         from: "2030-01-01",
@@ -201,11 +221,12 @@ export const getSpending = readTool({
       });
     const monthly = month
       ? {
-          breakdown: breakdownView(snapshot, `${month}-01`, monthEnd(month), EXACT),
           calendar: calendarView(snapshot, month, ctx.today, EXACT),
         }
       : null;
+    const shares = isScreenPeriod(from, to) ? await breakdownFor(ctx, snapshot, from, to) : null;
     return {
+      ...(shares ? { breakdown: shares } : {}),
       ...(year === undefined
         ? {}
         : { year_view: yearSectionOf(ctx, recent, snapshot, year, input.month) }),
@@ -213,17 +234,10 @@ export const getSpending = readTool({
       currency: CURRENCY,
       from,
       to,
-      total_cents: monthly ? monthly.breakdown.totalCents : totals.spentCents,
+      total_cents: month && shares ? shares.total_cents : totals.spentCents,
       usual_total_cents: totals.usualCents,
       ...(monthly
         ? {
-            breakdown: {
-              total_cents: monthly.breakdown.totalCents,
-              slices: monthly.breakdown.slices.map((x) => ({
-                ...sliceOf(x),
-                ...(x.inside ? { inside: x.inside.map(sliceOf) } : {}),
-              })),
-            },
             calendar: {
               total_cents: monthly.calendar.totalCents,
               future_bill_cents: monthly.calendar.futureBillCents,

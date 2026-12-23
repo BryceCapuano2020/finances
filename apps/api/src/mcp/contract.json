@@ -6384,6 +6384,9 @@
                 "count_as_spending": {
                   "type": "boolean"
                 },
+                "never_posted": {
+                  "type": "boolean"
+                },
                 "splits": {
                   "type": "array",
                   "items": {
@@ -8269,6 +8272,11 @@
           "series": {
             "type": "boolean",
             "description": "Add each month's last value, and SPY's"
+          },
+          "interval": {
+            "type": "string",
+            "enum": ["day", "month"],
+            "description": "day for every series point, one year at most"
           },
           "cursor": {
             "type": "string"

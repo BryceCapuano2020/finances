@@ -1,4 +1,5 @@
 import {
+  addDays,
   analyzeRules,
   demoSnapshot,
   duplicatesView,
@@ -141,5 +142,23 @@ describe("the investment chart", () => {
     );
     const bare = await call(getInvestments, { from, to });
     expect(bare.data.series).toBeUndefined();
+  });
+
+  it("gives every day of both lines on request, for up to a year", async () => {
+    const to = demoSnapshot().asOf;
+    const from = addDays(to, -365);
+    const { data } = await call(getInvestments, { from, to, series: true, interval: "day" });
+    const perf = investmentPerformance(await investmentInput(fakeLedger(), from, to), from, to);
+    const days = (rows: { date: string; valueCents: number }[] = []) =>
+      rows.map((p) => ({ date: p.date, value_cents: p.valueCents }));
+    expect(data.series).toEqual(days(perf.series));
+    expect(data.benchmark_series).toEqual(days(perf.benchmark?.series));
+    const long = await call(getInvestments, {
+      from: addDays(to, -367),
+      to,
+      series: true,
+      interval: "day",
+    });
+    expect(long.isError).toBe(true);
   });
 });
