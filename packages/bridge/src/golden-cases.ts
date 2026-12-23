@@ -12,7 +12,7 @@ export const viewInputs = (): Record<string, object> => {
   const snapshot = demoSnapshot();
   const period = periodOf("month", DEMO_TODAY);
   return {
-    account: { id: snapshot.accounts[0]?.id },
+    account: { id: snapshot.accounts[0]?.id, demo: true },
     accounts: {},
     budget: { period },
     categories: {},
@@ -28,6 +28,6 @@ export const viewInputs = (): Record<string, object> => {
     rules: {},
     transaction: { id: snapshot.transactions[0]?.id },
     transactions: { limit: 60 },
-    wealth: {},
+    wealth: { demo: true },
   };
 };

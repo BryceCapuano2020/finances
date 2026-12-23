@@ -1,5 +1,5 @@
 import { views as shared } from "@finances/views";
-import { account, accounts, wealth } from "./accounts.ts";
+import { accounts } from "./accounts.ts";
 import { budget } from "./budget.ts";
 import type { View } from "./context.ts";
 import { firstRow } from "./first-row.ts";
@@ -7,7 +7,7 @@ import { categories, category, rule, rules } from "./library.ts";
 import { periodLimits } from "./period.ts";
 
 export const views: Record<string, View> = {
-  account,
+  account: shared.account as View,
   accounts,
   budget,
   categories,
@@ -23,5 +23,5 @@ export const views: Record<string, View> = {
   rules,
   transaction: shared.transaction as View,
   transactions: shared.transactions as View,
-  wealth,
+  wealth: shared.wealth as View,
 };

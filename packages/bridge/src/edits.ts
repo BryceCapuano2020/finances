@@ -1,3 +1,4 @@
+import { accountMakers } from "./account-edits.ts";
 import type { Change } from "./change.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
@@ -27,6 +28,7 @@ const patch = ({ world, today }: Making, input: Input): Change => {
 };
 
 export const makers: Record<string, (making: Making, input: Input) => Change> = {
+  ...accountMakers,
   patch,
   review: ({ world }, input) =>
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),

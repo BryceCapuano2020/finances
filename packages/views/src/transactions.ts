@@ -31,7 +31,10 @@ interface Heading {
   partial: ReadonlySet<string>;
 }
 
-const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet<string>) => {
+export const listRows = (
+  { snapshot, accounts, money }: Prepared,
+  inReview: ReadonlySet<string>,
+) => {
   const title = titles(accounts);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const tagNames = new Map((snapshot.tags ?? []).map((t) => [t.id, t.name]));
@@ -91,7 +94,7 @@ const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet
   };
 };
 
-const total = ({ money }: Prepared, cents: number): Text | null =>
+export const total = ({ money }: Prepared, cents: number): Text | null =>
   cents === 0 ? null : { text: money.formatNet(cents), tone: inTone(cents < 0) };
 
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
