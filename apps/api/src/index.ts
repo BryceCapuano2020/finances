@@ -2,6 +2,7 @@ import { type OutcomeLabel, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
+import { syncThenCheck } from "./checks/run.ts";
 import { sameOriginWrites } from "./csrf.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
@@ -53,16 +54,24 @@ export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = a
   return monarchOn(env) ? app.route("/auth/monarch", monarchAuthRoutes()) : app;
 };
 
-const scheduledJobs = (env: Env) => {
+const scheduledJobs = (env: Env, at: Date) => {
   const today = todayIso(new Date(), env.APP_TIME_ZONE);
+  const ledger = d1Ledger(env.DB);
   return {
-    sync: () => runSync(d1Ledger(env.DB), sourcesFor(env), today),
+    sync: () =>
+      syncThenCheck({ db: env.DB, ledger, at, timeZone: env.APP_TIME_ZONE }, () =>
+        runSync(ledger, sourcesFor(env), today),
+      ),
     prices: () => syncPrices(env, env.DB, today).then(() => undefined),
     mcp: () => pruneMcp(env.DB, new Date()),
   };
 };
 
-export const runScheduled = async (env: Env, jobs?: Record<string, () => Promise<void>>) => {
+export const runScheduled = async (
+  env: Env,
+  jobs?: Record<string, () => Promise<void>>,
+  at = new Date(),
+) => {
   const scoped = meterEnv(env).env;
   const telemetry = bindTelemetry(
     createTelemetry({ traceId: crypto.randomUUID() }),
@@ -73,7 +82,7 @@ export const runScheduled = async (env: Env, jobs?: Record<string, () => Promise
   let outcome: OutcomeLabel = "ok";
   try {
     const results = await Promise.allSettled(
-      Object.values(jobs ?? scheduledJobs(scoped)).map((job) => job()),
+      Object.values(jobs ?? scheduledJobs(scoped, at)).map((job) => job()),
     );
     items = results.length;
     for (const r of results)
@@ -97,7 +106,7 @@ const worker = withMcp(
 
 export default {
   fetch: (request, env, ctx) => staticMiss(request, env.ASSETS) ?? worker(request, env, ctx),
-  scheduled: async (_event, env, ctx) => {
-    ctx.waitUntil(runScheduled(env));
+  scheduled: async (event, env, ctx) => {
+    ctx.waitUntil(runScheduled(env, undefined, new Date(event.scheduledTime)));
   },
 } satisfies ExportedHandler<Env>;

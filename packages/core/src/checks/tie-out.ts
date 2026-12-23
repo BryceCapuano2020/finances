@@ -58,7 +58,7 @@ const isStale = ({ today, feed, snapshots }: BalanceCheckInput) => {
 };
 
 export const tieOutOutcome = (input: BalanceCheckInput): TieOutOutcome => {
-  if (input.type === "investment") return "skipped";
+  if (input.type !== "cash" && input.type !== "credit") return "skipped";
   if (isStale(input)) return "stale";
   const { movedOn } = input;
   const usable = input.snapshots.filter((s) => movedOn === null || s.date > movedOn);
