@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 cloud_jobs=("check" "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)")
+ios_jobs=("touched" "build")
 cloud_api="repos/{owner}/{repo}/actions"
 
+touches_ios() { grep -E '^(apps/ios|packages/(bridge|views))/' >/dev/null; }
+
 judge_jobs() {
-  local sha="$1" lines name status conclusion job_sha red="" open=false odd=false
+  local sha="$1" want=("${cloud_jobs[@]}") lines name status conclusion job_sha red="" open=false odd=false
   lines="$(grep . || true)"
+  if [ "${2:-ci.yml}" = ios.yml ]; then want=("${ios_jobs[@]}") lines="$(grep -v '^report|' <<<"$lines" || true)"; fi
   while IFS='|' read -r name status conclusion job_sha; do
     [ -n "$name" ] || continue
     [ "$job_sha" = "$sha" ] || odd=true
@@ -15,24 +19,25 @@ judge_jobs() {
       *) open=true ;;
     esac
   done <<<"$lines"
-  if [ "$(cut -d'|' -f1 <<<"$lines" | sort)" != "$(printf '%s\n' "${cloud_jobs[@]}" | sort)" ]; then odd=true; fi
+  if [ "$(cut -d'|' -f1 <<<"$lines" | sort)" != "$(printf '%s\n' "${want[@]}" | sort)" ]; then odd=true; fi
   if [ -n "$red" ]; then echo "red ${red#, }"
-  elif $open || [ -z "$lines" ]; then echo running
+  elif $open || [ -z "$lines" ] || [ "${2:-}:$lines" = "ios.yml:touched|completed|success|$sha" ]; then echo running
   elif $odd; then echo incomplete
   else echo pass; fi
 }
 
 cloud_run_id() {
-  gh api "$cloud_api/workflows/ci.yml/runs?head_sha=$1&event=$2&per_page=50" \
-    --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")] | max_by(.run_number) | .id // empty' 2>/dev/null
+  local workflow="${3:-ci.yml}"
+  gh api "$cloud_api/workflows/$workflow/runs?head_sha=$1&event=$2&per_page=50" \
+    --jq "[.workflow_runs[] | select(.path == \".github/workflows/$workflow\")] | max_by(.run_number) | .id // empty" 2>/dev/null
 }
 
 cloud_state() {
   local run jobs
-  run="$(cloud_run_id "$1" "$2")" || { echo unreadable; return; }
+  run="$(cloud_run_id "$1" "$2" "${3:-ci.yml}")" || { echo unreadable; return; }
   [ -n "$run" ] || { echo none; return; }
   jobs="$(gh api "$cloud_api/runs/$run/jobs?per_page=100" --jq '.jobs[] | "\(.name)|\(.status)|\(.conclusion)|\(.head_sha)"' 2>/dev/null)" || { echo unreadable; return; }
-  judge_jobs "$1" <<<"$jobs"
+  judge_jobs "$1" "${3:-ci.yml}" <<<"$jobs"
 }
 
 cloud_outage() {
@@ -44,7 +49,7 @@ cloud_outage() {
 cloud_settled() {
   local state deadline="$3" refused=0
   while :; do
-    state="$(cloud_state "$1" "$2")"
+    state="$(cloud_state "$1" "$2" "${4:-ci.yml}")"
     case "$state" in pass | red* | incomplete) break ;; none) [ "$2" = push ] || break ;; unreadable) refused=$((refused + 1)); [ "$refused" -lt 3 ] || break ;; esac
     [ "$SECONDS" -lt "$deadline" ] || break
     sleep "${CLOUD_POLL:-20}"
@@ -77,7 +82,7 @@ cloud_safe_files() {
     ! is_gate_file "$file" || return 1
     case "$file" in
       */package.json | */package-lock.json | apps/web/src/boot/plugin.ts | apps/web/src/boot/closure.ts) return 1 ;;
-      packages/*/src/* | apps/*/src/* | apps/web/e2e/* | apps/api/migrations/* | docs/*) ;;
+      packages/*/src/* | apps/*/src/* | apps/web/e2e/* | apps/api/migrations/* | apps/ios/* | docs/*) ;;
       apps/api/test/arch/*.ts | apps/api/test/changes/*.ts | apps/api/test/mcp/*.ts | apps/api/test/plaid/*.ts | apps/api/test/sync/*.ts) ;;
       *) return 1 ;;
     esac
