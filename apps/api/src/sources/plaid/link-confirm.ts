@@ -396,7 +396,7 @@ const nextStep = (db: D1Database, itemId: string) =>
     .bind(itemId)
     .first<{ seq: number; command: Command; input_json: string; total: number }>();
 
-const setError = (db: D1Database, itemId: string, error: string | null) =>
+export const setError = (db: D1Database, itemId: string, error: string | null) =>
   db.prepare("UPDATE plaid_items SET link_error = ? WHERE item_id = ?").bind(error, itemId).run();
 
 const finishLink = async (

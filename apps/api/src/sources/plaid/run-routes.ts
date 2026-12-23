@@ -12,7 +12,7 @@ import { syncNow } from "./sync-now.ts";
 const clock = (deps: PlaidDeps) => (deps.now ?? (() => new Date()))();
 
 const REFUSALS: Record<
-  Exclude<UndoResult["kind"], "done" | "nothing_restored">,
+  Exclude<UndoResult["kind"], "done" | "nothing_restored" | "edited">,
   [string, 404 | 409]
 > = {
   unknown_item: ["Unknown item", 404],
@@ -43,6 +43,7 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
             { error: "Nothing was restored: every row was edited since", skipped: result.skipped },
             409,
           );
+        if (result.kind === "edited") return c.json({ error: result.message }, 409);
         const [error, status] = REFUSALS[result.kind];
         return c.json({ error }, status);
       }),
