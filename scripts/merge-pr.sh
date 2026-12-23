@@ -429,23 +429,29 @@ if ! $dry && [ -d "$verify_dir/.git" ]; then
   start_heartbeat
 fi
 
+look_at() {
+  local now
+  why=""
+  if ! $2 || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$1]}" --jq '"\(if .merged then "merged" else .state end) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
+    why="cannot be checked, since GitHub cannot be read. Left out until the next round"
+    return 0
+  fi
+  case "$now" in
+    "open ${heads[$1]} false false") [ "$(verdict_of "${heads[$1]}")" = PASS ] || why="no longer has a PASS at ${heads[$1]}. Left out" ;;
+    "open ${heads[$1]} true "*) why="became a draft. Left out" ;;
+    "open ${heads[$1]} "*) why="got the needs-lead label. Left out" ;;
+    "open "*) why="has a new head. Left out" ;;
+    "merged "*) why="is already merged. Left out" ;;
+    *) why="is no longer open. Left out" ;;
+  esac
+  [ -z "$why" ] || $dry || [ -z "${MERGE_PR_STATE:-}" ] || : >"$MERGE_PR_STATE/changed"
+}
+
 look_again() {
-  local i now why fetched=true left=()
+  local i why fetched=true left=()
   git -C "$root" fetch -q origin main || fetched=false
   for i in "${queue[@]}"; do
-    why=""
-    if ! $fetched || ! now="$(gh api "repos/{owner}/{repo}/pulls/${prs[$i]}" --jq '"\(.state) \(.head.sha) \(.draft) \([.labels[].name] | index("needs-lead") != null)"')" || [ -z "$now" ]; then
-      why="cannot be checked, since GitHub cannot be read. Left out until the next round"
-    else
-      case "$now" in
-        "open ${heads[$i]} false false") [ "$(verdict_of "${heads[$i]}")" = PASS ] || why="no longer has a PASS at ${heads[$i]}. Left out" ;;
-        "open ${heads[$i]} true "*) why="became a draft. Left out" ;;
-        "open ${heads[$i]} "*) why="got the needs-lead label. Left out" ;;
-        "open "*) why="has a new head. Left out" ;;
-        *) why="is no longer open. Left out" ;;
-      esac
-      [ -z "$why" ] || $dry || [ -z "${MERGE_PR_STATE:-}" ] || : >"$MERGE_PR_STATE/changed"
-    fi
+    look_at "$i" "$fetched"
     if [ -n "$why" ]; then
       echo "PR ${prs[$i]} $why."
     else
@@ -901,8 +907,33 @@ stage() {
   return "$code"
 }
 
+forget_tried() {
+  [ -n "${MERGE_PR_STATE:-}" ] || return 0
+  grep -vx "$1" "$MERGE_PR_STATE/tried" >"$MERGE_PR_STATE/tried.left" || true
+  mv "$MERGE_PR_STATE/tried.left" "$MERGE_PR_STATE/tried"
+}
+
 merge_kept() {
-  local i tries
+  local i tries why synced=true left=()
+  ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
+  for i in "$@"; do
+    look_at "$i" "$synced"
+    if [ -z "$why" ]; then
+      left+=("$i")
+      continue
+    fi
+    echo "PR ${prs[$i]} $why."
+    case "$why" in
+      "is already merged"*) resolve "${heads[$i]}" success "Check and Playwright passed. The PR is already merged" ;;
+      *) resolve "${heads[$i]}" error "Left out of this merge run. No test failed" ;;
+    esac
+    forget_tried "${heads[$i]}"
+  done
+  if [ ${#left[@]} -lt $# ]; then
+    [ ${#left[@]} -eq 0 ] || echo "Testing the rest again without it."
+    land ${left[@]+"${left[@]}"}
+    return 0
+  fi
   git -C "$root" fetch -q origin main
   if [ "$(git -C "$root" rev-parse origin/main)" != "$base" ]; then
     git -C "$work" -c user.name=local-ci -c user.email=local-ci@localhost merge -q --no-edit origin/main >/dev/null 2>&1 ||

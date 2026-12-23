@@ -420,7 +420,7 @@ git_in() { git -C "$BOX/$1" -c user.name=t -c user.email=t@t "${@:2}"; }
 land_elsewhere() {
   git_in run fetch -q origin main && git_in run checkout -q --detach origin/main &&
     git_in run merge -q --no-ff --no-edit "$(cat "$BOX/head$1")" && git_in run push -q origin HEAD:main && git_in run checkout -q main
-  set_pr "$1" '.state = "closed"'
+  set_pr "$1" '.state = "closed" | .merged = true'
 }
 LIB
   cat >"$box/bin/sleep" <<'SLEEP'
@@ -448,6 +448,7 @@ case "$all" in
   "api repos/{owner}/{repo}/pulls/"*)
     n="${all#*pulls/}"; n="${n%% *}"
     [ ! -e "$BOX/unreadable/$n" ] || exit 1
+    [ ! -e "$BOX/unreadable/$n.once" ] || { rm "$BOX/unreadable/$n.once"; exit 1; }
     jq -r "$filter" "$BOX/pr/$n.json" ;;
   *) exit 1 ;;
 esac
@@ -457,7 +458,15 @@ GH
 case "$*" in *process.execPath*) echo "$3" >>"$BOX/node"; echo "$BOX/bin/node" ;; esac
 NPX
   printf '#!/usr/bin/env bash\nexit 1\n' >"$box/bin/node"
-  printf '#!/usr/bin/env bash\n[ "$1 $2" != "run check" ] || echo "tested $(echo file*)" >>"$BOX/calls"\n' >"$box/bin/npm"
+  cat >"$box/bin/npm" <<'NPM'
+#!/usr/bin/env bash
+[ "$1 $2" = "run check" ] || exit 0
+. "$BOX/lib"
+echo "tested $(echo file*)" >>"$BOX/calls"
+n="$(grep -c '^tested' "$BOX/calls")"
+event="DURING$n"
+eval "${!event:-}" >/dev/null 2>&1
+NPM
   printf '#!/usr/bin/env bash\necho "load averages: 0.00"\n' >"$box/bin/uptime"
   chmod +x "$box/bin/"*
   touch "$box/calls"
@@ -482,7 +491,7 @@ run="$(lock_wait : 1 2)"
 expect "PRs that did not change during the wait both land" "$(head -n 1 <<<"$run")" "$both_land"
 run="$(lock_wait 'land_elsewhere 1' 1)"
 expect "a PR merged during the lock wait is not tested or given a status" "$(head -n 1 <<<"$run")" "$untouched"
-expect "a PR merged during the lock wait is named" "$(said '^PR 1 is no longer open\. Left out\.$')" 1
+expect "a PR merged during the lock wait is named" "$(said '^PR 1 is already merged\. Left out\.$')" 1
 run="$(lock_wait 'set_pr 1 ".head.sha = \"feedface\""' 1)"
 expect "a PR whose head moved during the lock wait is not tested" "$(head -n 1 <<<"$run")" "$untouched"
 expect "a moved head is named" "$(said '^PR 1 has a new head\. Left out\.$')" 1
@@ -513,4 +522,36 @@ run="$(lock_wait 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"; touch "$BOX/unr
 expect "--ready tries an unreadable PR again in the next round" "$(said 'PR 2 was already tested')" 0
 run="$(lock_wait 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"' --dry-run --ready)"
 expect "a dry --ready run stops after one round though a PR changed" "$(head -n 1 <<<"$run" | cut -d' ' -f1) $(said '^Dry run passed\. Would merge #2\.$') $(said 'already tested')" "rc=0 1 0"
+during() { DURING1="$1" lock_wait : "${@:2}"; }
+both_tested="status head1 pending;status head2 pending;tested file1 file2;"
+rest_again="rc=0 locks=free ${both_tested}status head1 error;tested file2;status head2 success;merge 2;"
+fail_elsewhere='command git clone -q "$BOX/verify-remote.git" "$BOX/reviewer"; echo "Verdict: FAIL" >"$BOX/reviewer/verdicts/$(cat "$BOX/head1").md"; git_in reviewer commit -qam fail; git_in reviewer push -q'
+
+run="$(during 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"' 1)"
+expect "a PR labelled needs-lead while it was tested is not merged" "$(head -n 1 <<<"$run")" "rc=0 locks=free status head1 pending;tested file1;status head1 error;"
+run="$(during 'set_pr 1 ".labels = [{name: \"needs-lead\"}]"' 1 2)"
+expect "the rest of the batch is tested again without it" "$(head -n 1 <<<"$run")" "$rest_again"
+run="$(during 'set_pr 1 ".draft = true"' 1 2)"
+expect "a PR turned into a draft while tested is left out" "$(head -n 1 <<<"$run") $(said '^PR 1 became a draft\. Left out\.$')" "$rest_again 1"
+run="$(during 'set_pr 1 ".head.sha = \"feedface\""' 1 2)"
+expect "a PR whose head moved while tested is left out" "$(head -n 1 <<<"$run") $(said '^PR 1 has a new head\. Left out\.$')" "$rest_again 1"
+run="$(during "$fail_elsewhere" 1 2)"
+expect "a FAIL written by a reviewer while tested is pulled and obeyed" "$(head -n 1 <<<"$run") $(said '^PR 1 no longer has a PASS')" "$rest_again 1"
+run="$(during 'touch "$BOX/unreadable/1"' 1 2)"
+expect "a PR GitHub cannot show after the test is left out" "$(head -n 1 <<<"$run") $(said '^PR 1 cannot be checked')" "$rest_again 1"
+run="$(during 'land_elsewhere 1' 1 2)"
+expect "a PR merged elsewhere while tested gets no red status" "$(head -n 1 <<<"$run")" "rc=0 locks=free ${both_tested}status head1 success;tested file1 file2;status head2 success;merge 2;"
+run="$(during 'set_pr 1 ".state = \"closed\""' 1 2)"
+expect "a PR closed without merging while tested gets no green status" "$(head -n 1 <<<"$run")" "$rest_again"
+run="$(during 'git -C "$BOX/verify" remote set-url origin "$BOX/gone.git"' 1)"
+expect "nothing merges when the verdicts cannot be read after the test" "$(head -n 1 <<<"$run" | cut -d' ' -f3-)" "status head1 pending;tested file1;status head1 error;"
+run="$(DURING2='set_pr 2 ".draft = true"' during 'set_pr 1 ".draft = true"' 1 2)"
+expect "a batch that keeps losing PRs comes to an end" "$(head -n 1 <<<"$run")" "rc=0 locks=free ${both_tested}status head1 error;tested file2;status head2 error;"
+run="$(during 'set_pr 1 ".draft = true"; set_pr 2 ".draft = true"' --ready)"
+expect "--ready goes on after every PR changed while tested" "$(said '^No open PRs are ready\.$')" 1
+run="$(during 'touch "$BOX/unreadable/1" "$BOX/unreadable/2"' --ready)"
+expect "--ready does not spin when GitHub cannot be read after the test" "$(grep -o 'tested' <<<"$(head -n 1 <<<"$run")" | wc -l | tr -d ' ') $(said '^Looking for more ready PRs\.$')" "1 0"
+run="$(during 'touch "$BOX/unreadable/1.once"' --ready)"
+expect "--ready looks at a PR left out after the test again" "$(head -n 1 <<<"$run" | grep -c 'merge 1;') $(said 'PR 1 was already tested')" "1 0"
+
 exit $fails
