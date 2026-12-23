@@ -335,6 +335,16 @@ describe("split_transaction", () => {
     expect(JSON.stringify(refused)).not.toContain("find_duplicates");
   });
 
+  it("keeps the error short for a long category name", async () => {
+    const f = await writeFixture();
+    const refused = await f.call("split_transaction", {
+      id: "t6",
+      lines: [{ category: "x".repeat(5000), amount_cents: -100 }, { category: null }],
+    });
+    expect(refused).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect((refused as { error: { message: string } }).error.message.length).toBeLessThan(300);
+  });
+
   it("shows the lines and their categories in search_transactions detailed", async () => {
     const f = await writeFixture();
     value(

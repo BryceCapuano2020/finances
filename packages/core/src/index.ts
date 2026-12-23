@@ -53,6 +53,7 @@ export {
   signedFor,
   yearlyEntryCents,
 } from "./schedule/index.ts";
+export { shortMessage } from "./short-message.ts";
 export * from "./splits/amount-change.ts";
 export * from "./splits/index.ts";
 export * from "./statements/index.ts";

@@ -1,5 +1,6 @@
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
 import type { Op } from "../commands/types.ts";
+import { shortMessage } from "../short-message.ts";
 import { dropState, type RowState, type Steps, without } from "./carry.ts";
 import { type MergeConflict, mergeFields, type OnConflict } from "./merge-fields.ts";
 import { type LinkRow, relinkMerged } from "./merge-links.ts";
@@ -23,7 +24,10 @@ export interface MergeResult {
 
 export type MergeFailure = { code: "not_found" | "amount_mismatch"; message: string };
 
-const failure = (code: MergeFailure["code"], message: string): MergeFailure => ({ code, message });
+const failure = (code: MergeFailure["code"], message: string): MergeFailure => ({
+  code,
+  message: shortMessage(message),
+});
 
 export const checkPairs = (pairs: MergePair[], states: Map<string, RowState>) => {
   const missing = pairs

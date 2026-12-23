@@ -1,3 +1,4 @@
+import { shortMessage } from "../short-message.ts";
 import type { Property } from "./define.ts";
 import { propertySchema } from "./schema.ts";
 import { propertyError, type Validated } from "./validate.ts";
@@ -97,7 +98,7 @@ export const validateArgs = <T = Record<string, unknown>>(
 ): Validated<T> => {
   if (!isRecord(raw)) return { ok: false, error: "arguments must be an object" };
   const error = fieldsError("", args, raw);
-  return error ? { ok: false, error } : { ok: true, value: raw as T };
+  return error ? { ok: false, error: shortMessage(error) } : { ok: true, value: raw as T };
 };
 
 const INPUT_ONLY = new Set([

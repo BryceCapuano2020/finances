@@ -1,3 +1,5 @@
+import { shortMessage } from "../short-message.ts";
+
 interface Described {
   label: string;
   description: string;
@@ -94,7 +96,7 @@ export const parsePreferencePatch = (body: unknown): PatchResult => {
   const entries = Object.entries(body);
   if (entries.length === 0) return { ok: false, error: "body needs at least one preference" };
   for (const [key, value] of entries) {
-    if (!isKey(key)) return { ok: false, error: `${key} is not a preference` };
+    if (!isKey(key)) return { ok: false, error: shortMessage(`${key} is not a preference`) };
     const error = preferenceError(PREFERENCES[key] as PreferenceSpec, value);
     if (error) return { ok: false, error: `${key} ${error}` };
   }

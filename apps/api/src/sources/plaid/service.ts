@@ -1,3 +1,4 @@
+import { shortMessage } from "@finances/core";
 import type { Env } from "../../env.ts";
 import {
   type AgentLedger,
@@ -17,7 +18,7 @@ import { syncNow } from "./sync-now.ts";
 const missing = (id: string) =>
   fail({
     code: "not_found",
-    message: `No connection ${id}`,
+    message: shortMessage(`No connection ${id}`),
     fix: "Pick an id from list_connections",
   });
 
