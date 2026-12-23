@@ -176,17 +176,8 @@ const byHand = (tbl: string, key: string, wrote = "1") => `EXISTS (
 const PUT_TAG = `instr(w.after_json, '"' || g.tag_id || '"')
   AND NOT instr(COALESCE(w.before_json, ''), '"' || g.tag_id || '"')`;
 
-/** Rows the run made and nobody else has rewritten since, so the undo takes them away. */
-const GOING = `SELECT json_extract(r.key_json, '$[0]') FROM change_rows r
-  JOIN change_batches b ON b.id = r.batch_id
-  WHERE b.session_id = ?1 AND b.undone_by IS NULL AND r.tbl = 'transactions'
-    AND r.before_json IS NULL
-    AND NOT EXISTS (SELECT 1 FROM change_rows n JOIN change_batches a ON a.id = n.batch_id
-      WHERE n.tbl = r.tbl AND n.key_json = r.key_json AND a.seq > b.seq
-        AND a.session_id IS NOT ?1 AND a.undone_by IS NULL AND a.undoes IS NULL)`;
-
 /** Hand tags and links that would go with those rows. A link the run only moved is put back. */
-const LOST_WITH_RUN = `WITH going(id) AS (${GOING}), links AS (
+const LOST_WITH_RUN = `WITH going(id) AS (SELECT value FROM json_each(?2)), links AS (
     SELECT 'transfer_pairs' AS tbl, id, out_id AS a, in_id AS z FROM transfer_pairs
       WHERE confirmed = 1 AND dismissed = 0
     UNION ALL SELECT 'payback_links', id, charge_id, payback_id FROM payback_links
@@ -203,22 +194,22 @@ const LOST_WITH_RUN = `WITH going(id) AS (${GOING}), links AS (
           AND r.before_json IS NOT NULL)
   ORDER BY 3, 2`;
 
-export const lostWithRun = async (db: D1Database, run: string, drop: number) =>
-  judged(await rows<Found>(db, LOST_WITH_RUN, run), "sync", drop);
+export const lostWithRun = async (db: D1Database, run: string, going: string, drop: number) =>
+  judged(await rows<Found>(db, LOST_WITH_RUN, run, going), "sync", drop);
 
-export const guardLost = (db: D1Database, run: string, drop: number) =>
-  guardCounted(db, LOST_WITH_RUN, [run], drop);
+export const guardLost = (db: D1Database, run: string, going: string, drop: number) =>
+  guardCounted(db, LOST_WITH_RUN, [run, going], drop);
 
 /** Rows going whose hand edits are stored by id, so they return with the row. */
-export const waitingAfter = async (db: D1Database, run: string) =>
+export const waitingAfter = async (db: D1Database, going: string) =>
   (
     await rows(
       db,
-      `WITH going(id) AS (${GOING}) SELECT 1 FROM going WHERE
+      `WITH going(id) AS (SELECT value FROM json_each(?1)) SELECT 1 FROM going WHERE
          EXISTS (SELECT 1 FROM transaction_overrides o WHERE o.transaction_id = going.id
            AND ${byHand("'transaction_overrides'", "going.id")})
          OR EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = going.id
            AND ${byHand("'transaction_splits'", "going.id")})`,
-      run,
+      going,
     )
   ).length;

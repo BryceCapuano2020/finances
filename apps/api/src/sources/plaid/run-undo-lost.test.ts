@@ -119,6 +119,37 @@ describe("undoing a sync run", () => {
     expect(await world.undo()).not.toHaveProperty("edits");
   });
 
+  it("counts a row changed and then changed back, which the undo takes", async () => {
+    const world = await start();
+    await world.tag("plaid:l1");
+    for (const merchant of ["Grocer", "Corner Grocer"]) {
+      await world.ledger.createRule({
+        criteria: { merchant: { op: "contains", value: "Grocer" } },
+        actions: { setMerchant: merchant },
+      } as never);
+      await world.ledger.applyRuleToExisting(null, "2030-11-10");
+      for (const rule of await world.ledger.rules()) await world.ledger.deleteRule(rule.id);
+    }
+    expect(await world.undo()).toMatchObject({ status: 409, edits: 1 });
+  });
+
+  it("asks again when a tag lands just before the write", async () => {
+    const world = await start();
+    await world.tag("plaid:l1");
+    const late = await world.ledger.createTag("Late");
+    const batch = world.db.batch.bind(world.db);
+    world.db.batch = (async (statements: D1PreparedStatement[]) => {
+      world.db.batch = batch;
+      await world.ledger.run(updateTransactions, {
+        ids: ["plaid:l2"],
+        set: {},
+        addTags: [late.id],
+      });
+      return batch(statements);
+    }) as D1Database["batch"];
+    expect(await world.undo(1)).toMatchObject({ status: 409, edits: 2 });
+  });
+
   it("says how many edited rows wait to come back", async () => {
     const world = await start();
     await world.ledger.setOverride("plaid:l1", { notes: "mine" });
