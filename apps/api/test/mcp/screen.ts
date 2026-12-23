@@ -8,7 +8,7 @@ import { call } from "../mcp-read.ts";
 import { writeFixture } from "./write-fixture.ts";
 
 export const TODAY = "2030-02-15";
-export const NOW = new Date(`${TODAY}T12:00:00Z`);
+const NOW = new Date(`${TODAY}T12:00:00Z`);
 
 const MONTHS = [
   "2029-02",

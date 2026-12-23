@@ -65,7 +65,17 @@ describe("the Overview pace chart", () => {
       projected_cents: curve && end !== null ? landedCurve(curve, end) : curve,
       plan_cents: hero.flexPlanCents,
       left_cents: hero.flexLeftCents,
+      days_left: hero.daysLeft,
     });
+  });
+});
+
+describe("a pace date the screen cannot reach", () => {
+  it.each(["day", "week", "month", "year"])("is refused for a %s", async (kind) => {
+    const w = await screenWorld();
+    await expect(w.read(getSpending, { pace: kind, date: "2090-12-31" })).rejects.toThrow(
+      "invalid_input",
+    );
   });
 });
 

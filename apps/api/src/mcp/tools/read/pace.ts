@@ -10,6 +10,7 @@ import {
   monthOf,
   type PeriodKind,
   periodCompareAvailability,
+  periodLimits,
   periodOf,
   periodThrough,
   projectedCurve,
@@ -35,6 +36,7 @@ export const pace = s.obj({
   projected_cents: s.opt(s.arr(s.cents())),
   plan_cents: s.opt(s.cents()),
   left_cents: s.opt(s.cents()),
+  days_left: s.opt(s.int(0)),
 });
 
 export const paceOf = async (
@@ -46,11 +48,15 @@ export const paceOf = async (
 ) => {
   const period = periodOf(kind, date);
   const since = historyFrom(ctx);
-  if (period.end < since)
-    throw invalidInput("the pace chart covers the last 12 months", "Pass a later date.", {
-      pace: "month",
-      date: "2030-01-15",
-    });
+  if (period.end < since || period.start > periodLimits(snapshot, ctx.today).last)
+    throw invalidInput(
+      "the pace chart covers the last 12 months up to next month",
+      "Pass a date in that range.",
+      {
+        pace: "month",
+        date: "2030-01-15",
+      },
+    );
   const wanted = compare ?? (await ctx.ledger.preferences()).compareTo;
   const to = periodCompareAvailability(snapshot, period, ctx.today, since)[wanted]
     ? wanted
@@ -76,6 +82,7 @@ export const paceOf = async (
       ? { difference_cents: differenceCents(cmp.current[last] ?? 0, reference[last] ?? 0, false) }
       : {}),
     ...(curve ? { projected_cents: end === null ? curve : landedCurve(curve, end) } : {}),
+    ...(hero ? { days_left: hero.daysLeft } : {}),
     ...(hero && hero.flexPlanCents > 0
       ? { plan_cents: hero.flexPlanCents, left_cents: hero.flexLeftCents }
       : {}),
