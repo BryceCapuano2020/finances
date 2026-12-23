@@ -20,6 +20,14 @@ export const loadSnapshot = (ctx: ToolContext, from?: IsoDate): Promise<Snapshot
   return scoped(ctx, scheduledSnapshot(ctx.ledger, from && from < start ? from : start, ctx.today));
 };
 
+export const loadPageSnapshot = (ctx: ToolContext): Promise<Snapshot> => {
+  const shown = scheduledSnapshot(ctx.ledger, historyFrom(ctx), ctx.today).then((s) => ({
+    ...s,
+    accounts: s.accounts.filter((a) => !a.hidden),
+  }));
+  return scoped(ctx, shown);
+};
+
 export const loadReference = (ctx: ToolContext): Promise<Snapshot> =>
   scoped(ctx, ctx.ledger.snapshot(ctx.today, ctx.today));
 

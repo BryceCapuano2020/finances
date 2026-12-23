@@ -61,4 +61,27 @@ describe("breakingChanges", () => {
     const now = nested(["key"], { key: { type: "string" } });
     expect(breakingChanges([was], [now])).toEqual(["t changed an output"]);
   });
+
+  const settings = (fields: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    tool({}, { properties: { values: { type: "object", ...extra, properties: fields } } });
+
+  it("lets an input object take a new optional field", () => {
+    const was = settings({ a: { type: "string" } });
+    const now = settings({ a: { type: "string" }, b: { type: "boolean" } });
+    expect(breakingChanges([was], [now])).toEqual([]);
+  });
+
+  it("flags an input object that drops, retypes, narrows or requires a field", () => {
+    const was = settings({ a: { type: "string" }, b: { type: "string" } });
+    const a = { type: "string" };
+    const changed = [
+      settings({ a }),
+      settings({ a, b: { type: "integer" } }),
+      settings({ a, b: { type: "string", enum: ["x"] } }),
+      settings({ a, b: a, c: a }, { required: ["c"] }),
+      settings({ a, b: a }, { additionalProperties: false }),
+    ];
+    for (const now of changed)
+      expect(breakingChanges([was], [now])).toEqual(["t changed an input"]);
+  });
 });

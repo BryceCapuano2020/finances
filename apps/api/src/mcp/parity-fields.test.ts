@@ -69,12 +69,12 @@ const ROUTES: Record<string, Coverage> = {
 
   "GET /api/accounts": { tool: "list_accounts" },
   "PATCH /api/accounts/:id": { tool: "update_account", as: { userName: "name" } },
-  "GET /api/account-history": { exempt: "Gap: no balance history per account yet" },
+  "GET /api/account-history": { tool: "get_net_worth" },
   "GET /api/net-worth": {
     tool: "get_net_worth",
     not: {
-      backfill: "Gap: the before-connected switch is not settable",
-      accounts: "Gap: no series per account yet",
+      backfill: "Follows the netWorthBackfill preference, set with set_preferences",
+      accounts: "Per account balances come from the account argument",
     },
   },
   "GET /api/investments/performance": { tool: "get_investments" },
@@ -242,7 +242,7 @@ const ROUTES: Record<string, Coverage> = {
 };
 
 const STORAGE: Record<string, string> = {
-  "finances-backfill": "Gap: the before-connected switch is a choice the owner makes",
+  "finances-backfill": "The old choice, moved to the netWorthBackfill preference and removed",
   "cashflow-view": "Which columns this tab shows, no figure changes",
   "cashflow:": "Opened rows and sorting on this tab",
   "finances-demo-edits": "Demo data only",

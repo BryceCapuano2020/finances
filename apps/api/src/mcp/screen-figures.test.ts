@@ -149,7 +149,7 @@ describe("a bulk write over rows still to review", () => {
       Array.from({ length: n }, (_, i) => makeTransaction({ id: `${prefix}${i}`, date, pending }));
     await f.ledger.upsertTransactions([
       ...rows(510, "n", "2030-01-20", false),
-      ...rows(100, "w", "2030-01-30", true),
+      ...rows(120, "w", "2030-01-30", true),
     ]);
     const out = await f.call("update_transactions", {
       query: { reviewed: false },

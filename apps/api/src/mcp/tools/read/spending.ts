@@ -6,6 +6,7 @@ import {
   historyStart,
   invalidInput,
   monthEnd,
+  monthOf,
   pageLimit,
   paginate,
   readCursor,
@@ -13,7 +14,8 @@ import {
   usualByCategory,
   usualTotals,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { loadPageSnapshot, loadSnapshot } from "./load.ts";
+import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
 const MAX_DAYS = 731;
@@ -71,6 +73,8 @@ export const getSpending = readTool({
     month: s.describe(s.opt(s.month()), "A month like 2030-12. Give this, or from and to."),
     from: s.describe(s.opt(s.date()), "First day of a range at most two years long."),
     to: s.opt(s.date()),
+    category: s.describe(s.opt(s.str()), "Add this category's page for the month"),
+    merchant: s.describe(s.opt(s.str()), "Add this merchant's page, as of today"),
     ...PAGING,
     response_format: FORMAT,
   }),
@@ -82,10 +86,16 @@ export const getSpending = readTool({
     usual_total_cents: s.cents(),
     breakdown: s.opt(breakdown),
     calendar: s.opt(calendar),
+    category_page: s.opt(categoryPage),
+    merchant_page: s.opt(merchantPage),
     ...pageOf(row),
   }),
   async run(input, ctx) {
-    const { from, to } = periodOf(input);
+    const { category, merchant } = input;
+    const paged = category !== undefined || merchant !== undefined;
+    const bare = input.month === undefined && input.from === undefined && input.to === undefined;
+    const asked = paged && bare ? { month: monthOf(ctx.today) } : input;
+    const { from, to } = periodOf(asked);
     if (from > to)
       throw invalidInput("from is after to", "Pass from on or before to.", {
         from: "2030-01-01",
@@ -98,6 +108,7 @@ export const getSpending = readTool({
       });
     // The usual for `from` is made of the months before it, so those load too.
     const snapshot = await loadSnapshot(ctx, historyStart(from));
+    const pages = paged ? await loadPageSnapshot(ctx) : snapshot;
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -115,7 +126,12 @@ export const getSpending = readTool({
       drift_cents: f.driftCents,
       ...(detailed ? { group: names.get(f.categoryId)?.group ?? f.categoryId, tone: f.tone } : {}),
     }));
-    const month = input.month;
+    const month = asked.month;
+    if (category !== undefined && !month)
+      throw invalidInput("a category page is for one month", "Pass month, not from and to.", {
+        month: "2030-12",
+        category: "groceries",
+      });
     const monthly = month
       ? {
           breakdown: breakdownView(snapshot, `${month}-01`, monthEnd(month), EXACT),
@@ -150,6 +166,10 @@ export const getSpending = readTool({
             },
           }
         : {}),
+      ...(category !== undefined && month
+        ? { category_page: categoryPageOf(ctx, pages, category, month) }
+        : {}),
+      ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, pages, merchant) }),
       ...paginate(rows, { limit, offset, query }),
     };
   },
