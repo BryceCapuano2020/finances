@@ -250,23 +250,35 @@ out_of_time() {
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="$note the merge run did not finish inside its time limit and no test failed. The PASS stands." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
 
+held_by_github() {
+  if ! $cloud_down && ! grep -q '^\.github/' <<<"$4" && hold_for_cloud "$1" "$2" "$3"; then return 0; fi
+  touches_ios <<<"$4" && hold_for_cloud "$1" "$2" "$3" ios.yml
+}
 hold_for_cloud() {
-  local pr="$1" head="$2" state tests note
-  state="$(cloud_settled "$head" pull_request "$3")"
+  local pr="$1" head="$2" workflow="${4:-ci.yml}" run="cloud run" state tests="" note
+  state="$(cloud_settled "$head" pull_request "$3" "$workflow")"
   [ "$state" != pass ] || return 1
-  [ "$state" != unreadable ] || { echo "WARNING: cannot read GitHub's runs, so PR $pr is not held for its cloud run. The full run here decides."; return 1; }
-  [ ! -f "$verify_dir/shadow/off" ] || { echo "WARNING: shadow/off is set, so PR $pr is not held. Its cloud run: $state."; return 1; }
+  if [ "$workflow" = ios.yml ]; then
+    run="iPhone run"
+  elif [ "$state" = unreadable ]; then
+    echo "WARNING: cannot read GitHub's runs, so PR $pr is not held for its cloud run. The full run here decides."
+    return 1
+  elif [ -f "$verify_dir/shadow/off" ]; then
+    echo "WARNING: shadow/off is set, so PR $pr is not held. Its cloud run: $state."
+    return 1
+  fi
   case "$state" in
-    red*) tests="$(cloud_failed_tests "$head" pull_request | paste -sd ';' - || true)"; note="failed in ${state#red }${tests:+: $tests}" ;;
+    red*) [ "$workflow" = ios.yml ] || tests="$(cloud_failed_tests "$head" pull_request | paste -sd ';' - || true)"; note="failed in ${state#red }${tests:+: $tests}" ;;
     late) note="is still running" ;;
+    unreadable) note="cannot be read right now" ;;
     *) note="is missing or incomplete. Push again, or close and reopen the PR, to start one" ;;
   esac
-  skip "$pr" "PR $pr is held: its cloud run at ${head:0:7} $note."
-  $dry || [ "$state" = late ] || {
-    status "$head" failure "Held: the cloud run ${note:0:80}"
+  skip "$pr" "PR $pr is held: its $run at ${head:0:7} $note."
+  case "$dry:$state" in true:* | *:late | *:unreadable) ;; *)
+    status "$head" failure "Held: the $run ${note:0:80}"
     gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "Held at ${head:0:7}:" ||
-      gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Held at ${head:0:7}: the cloud run $note." >/dev/null 2>&1 || true
-  }
+      gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Held at ${head:0:7}: the $run $note." >/dev/null 2>&1 || true ;;
+  esac
 }
 
 sync_verify
@@ -318,7 +330,8 @@ for i in "${!prs[@]}"; do
     *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
   esac
   verdicts[i]="$verdict"
-  if ! $cloud_down && ! git -C "$root" diff --no-renames --name-only "$fork_point" "$head" | grep -q '^\.github/' && hold_for_cloud "$pr" "$head" "$cloud_deadline"; then continue; fi
+  changed="$(git -C "$root" diff --no-renames --name-only "$fork_point" "$head")"
+  if held_by_github "$pr" "$head" "$cloud_deadline" "$changed"; then continue; fi
   feature="$(feature_of "$pr" | tr '\n' ' ')"
   missing=""
   for name in $feature; do

@@ -1,0 +1,100 @@
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: Screens to photograph on demo data, separated by spaces
+        default: ""
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  touched:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          from=origin/main
+          [ "$EVENT" != push ] || from="$BEFORE"
+          files="$(git diff --no-renames --name-only "$from...HEAD")"
+          if [ "$EVENT" = workflow_dispatch ] || grep -qE '^(apps/ios/|packages/|package(-lock)?\.json$|\.nvmrc$|\.github/workflows/ios\.yml$)' <<<"$files"; then
+            echo "ios=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >>"$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: touched
+    if: ${{ needs.touched.outputs.ios == 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:bridge -w @finances/bridge
+      - run: npm test -w @finances/bridge
+        env:
+          UPDATE_GOLDEN: "1"
+      - name: The Swift tests have the bundle and the goldens to run on
+        run: test -s packages/bridge/dist/shared.js && compgen -G "packages/bridge/golden/*.json" >/dev/null
+      - run: swift test
+        working-directory: apps/ios/FinancesKit
+      - run: xcodebuild build -quiet -project apps/ios/Finances.xcodeproj -scheme Finances -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - if: ${{ inputs.screens != '' }}
+        env:
+          SCREENS: ${{ inputs.screens }}
+        run: |
+          read -ra screens <<<"$SCREENS"
+          apps/ios/scripts/preview.sh "${screens[@]}"
+      - if: ${{ inputs.screens != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: private/preview-ios
+          retention-days: 7
+
+  report:
+    needs: build
+    if: ${{ failure() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "The iPhone app does not build on main"
+          BODY: "First seen at ${{ github.sha }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          open="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
+          [ -n "$open" ] || gh issue create --title "$TITLE" --body "$BODY" --label bug
