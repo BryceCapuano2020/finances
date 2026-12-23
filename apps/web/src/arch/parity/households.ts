@@ -46,8 +46,20 @@ const toHousehold = ({
         ...(venmo && i === 0 ? { institution: "Venmo" } : {}),
         ...(hidden && i === 1 ? { hidden: true } : {}),
       })),
+      tags: [{ id: "g1", name: "Trip" }],
+      rules: [
+        {
+          id: "r1",
+          criteria: { merchant: { op: "contains", value: "Shop" } },
+          actions: { setCategoryId: "food" },
+        },
+        { id: "r2", criteria: { statementContains: "CAFE" }, actions: { setCategoryId: "fun" } },
+        { id: "r3", criteria: { accountIds: ["a2", "gone"] }, actions: { setCategoryId: "rent" } },
+      ],
       transactions: snapshot.transactions.map((t, i) => ({
         ...t,
+        ...(i % 6 === 0 ? { tagIds: ["g1", "missing"] } : {}),
+        ...(i % 7 === 0 ? { sourceMerchant: `${t.merchant} #${i}` } : {}),
         reviewed: i % 3 !== 0,
         notes: i % 5 === 0 ? "note" : "",
         ...(venmo && i % 4 === 0

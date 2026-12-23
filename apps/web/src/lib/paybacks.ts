@@ -1,14 +1,11 @@
-import { addDays, type PaybackLink, type TransferPair } from "@finances/core";
+import { addDays, type PaybackLink } from "@finances/core";
+import { paybackFor } from "@finances/views/paybacks";
 import type { Transaction } from "./merchant.ts";
 
-export const transferIds = (pairs: TransferPair[] | undefined): Set<string> =>
-  new Set((pairs ?? []).flatMap((p) => [p.outId, p.inId]));
+export { paybackFor, transferIds } from "@finances/views/paybacks";
 
 const LOOKBACK_DAYS = 90;
 const MAX_CHARGES = 50;
-
-export const paybackFor = (credit: Transaction, links: PaybackLink[]): PaybackLink | undefined =>
-  links.find((l) => l.confirmed && l.paybackId === credit.id);
 
 const chargesBefore = (transactions: Transaction[], credit: Transaction): Transaction[] => {
   const since = addDays(credit.date, -LOOKBACK_DAYS);
