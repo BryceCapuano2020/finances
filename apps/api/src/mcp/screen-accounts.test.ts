@@ -7,6 +7,7 @@ import { testContext } from "../../test/mcp.ts";
 import { call } from "../../test/mcp-read.ts";
 import { isWrite, type ReadToolDef } from "./contract.ts";
 import { TOOLS } from "./registry.ts";
+import { getOverview } from "./tools/read/overview.ts";
 
 const NOW = new Date("2030-02-01T12:00:00Z");
 
@@ -80,5 +81,35 @@ describe("an older read with a hidden and a closed account", () => {
       expect(await answer(t, args, false), JSON.stringify(args)).toEqual(
         await answer(t, args, true),
       );
+  });
+});
+
+describe("a lapsed bank behind hidden accounts", () => {
+  it("still asks a limited connection to reconnect it", async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertAccounts([
+      makeAccount({ id: "a5", source: "plaid", externalId: "x5", institution: "Lapsed Bank" }),
+    ]);
+    await f.db.prepare("UPDATE accounts SET hidden = 1 WHERE id = 'a5'").run();
+    await f.ledger.recordSync({
+      source: "plaid",
+      startedAt: "2030-02-01T06:00:00Z",
+      finishedAt: "2030-02-01T06:00:00Z",
+      ok: true,
+      counts: {},
+    });
+    const { ctx } = testContext({ db: f.db, now: NOW, accountIds: ["a5"] });
+    const lapsed = {
+      institution: "Lapsed Bank",
+      error: "ITEM_LOGIN_REQUIRED",
+      last_checked: "2030-01-05T00:00:00Z",
+    };
+    ctx.plaid = {
+      connections: async () => ({ ok: true, value: [lapsed] }),
+    } as unknown as NonNullable<typeof ctx.plaid>;
+    const { data } = await call(getOverview, {}, ctx);
+    expect(data.sync).toContainEqual(
+      expect.objectContaining({ source: "plaid", needs_reconnect: ["Lapsed Bank"] }),
+    );
   });
 });
