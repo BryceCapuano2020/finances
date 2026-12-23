@@ -33,7 +33,15 @@ export const heldActions = (env: Env, deps: PlaidDeps = {}) => {
     const item = await at.items.get(itemId);
     return item ? work(at, item) : refused(404, "Unknown item");
   };
+  const discardable = (itemId: string) =>
+    withItem(itemId, async (at) => {
+      if (await matchingSession(at.db, itemId)) return refused(409, "Linking is running");
+      const waiting = await waitingAccounts(at.db, itemId);
+      if (!waiting.size) return refused(409, "Nothing is waiting");
+      return { ok: true as const, waiting: [...waiting], db: at.db, now: at.now };
+    });
   return {
+    discardable,
     preview: (itemId: string) =>
       withItem(itemId, async (at, item) => ({
         ok: true as const,
@@ -50,19 +58,17 @@ export const heldActions = (env: Env, deps: PlaidDeps = {}) => {
         const started = await startHeldLink(at, item, body);
         return started.ok ? started : refused(409, started.error);
       }),
-    discard: (itemId: string) =>
-      withItem(itemId, async (at) => {
-        if (await matchingSession(at.db, itemId)) return refused(409, "Linking is running");
-        const waiting = await waitingAccounts(at.db, itemId);
-        if (!waiting.size) return refused(409, "Nothing is waiting");
-        await at.db
-          .prepare(
-            `UPDATE plaid_held_accounts SET dismissed_at = ?
-             WHERE account_id IN (SELECT value FROM json_each(?))`,
-          )
-          .bind(at.now.toISOString(), JSON.stringify([...waiting]))
-          .run();
-        return { ok: true as const };
-      }),
+    discard: async (itemId: string) => {
+      const found = await discardable(itemId);
+      if (!found.ok) return found;
+      await found.db
+        .prepare(
+          `UPDATE plaid_held_accounts SET dismissed_at = ?
+           WHERE account_id IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(found.now.toISOString(), JSON.stringify(found.waiting))
+        .run();
+      return { ok: true as const };
+    },
   };
 };

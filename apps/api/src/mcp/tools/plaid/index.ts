@@ -326,6 +326,58 @@ interface Decision {
   picks: MatchPicks | null;
 }
 
+interface Decided {
+  id: string;
+  name: string;
+  after: string;
+}
+
+const confirmable = async (
+  plaid: PlaidPort,
+  id: string,
+  picks: MatchPicks,
+): Promise<Outcome<Decided[]>> => {
+  const read = await plaid.bankMatches(id);
+  if (!read.ok) return read;
+  const known = new Set(read.value.accounts.map((a) => a.plaidAccount));
+  const unknown = Object.keys(picks.matches ?? {}).filter((key) => !known.has(key));
+  if (unknown.length)
+    return fail({
+      code: "invalid_input",
+      message: `Not a waiting bank account: ${unknown.join(", ")}`,
+      fix: "Key matches by plaid_account from get_bank_matches",
+    });
+  const checked = await plaid.checkMatches(id, picks);
+  if (!checked.ok) return checked;
+  const someOnly = ["live", "paused"].includes(read.value.status);
+  return ok(
+    read.value.accounts
+      .filter((a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount))
+      .map((a) => ({
+        id: a.plaidAccount,
+        name: a.name,
+        after: picks.matches[a.plaidAccount] ?? "new account",
+      })),
+  );
+};
+
+const discardable = async (
+  plaid: PlaidPort,
+  id: string,
+  ctx: ToolContext,
+): Promise<Outcome<Decided[]>> => {
+  const waiting = await plaid.discardableMatches(id);
+  if (!waiting.ok) return waiting;
+  const names = new Map((await ctx.ledger.accounts()).map((a) => [a.id, a.name]));
+  return ok(
+    waiting.value.map((account) => ({
+      id: account,
+      name: names.get(account) ?? account,
+      after: "discarded",
+    })),
+  );
+};
+
 const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
   name: "decide_bank_matches",
   title: "Decide bank matches",
@@ -364,32 +416,24 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
     const picks = {
       matches: args.matches,
       ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
-    };
-    if (confirm) {
-      const checked = await plaid.value.checkMatches(args.connection, picks as MatchPicks);
-      if (!checked.ok) return checked;
-    }
-    const read = await plaid.value.bankMatches(args.connection);
-    if (!read.ok) return read;
-    const chosen = (picks as MatchPicks).matches;
-    const held = read.value.status !== "preview";
-    const accounts = read.value.accounts.filter(
-      (a) => !confirm || !held || a.plaidAccount in chosen,
-    );
-    if (!accounts.length)
-      return fail({ code: "conflict", message: "Nothing is waiting", fix: "Nothing to do" });
+    } as MatchPicks;
+    const listed = confirm
+      ? await confirmable(plaid.value, args.connection, picks)
+      : await discardable(plaid.value, args.connection, ctx);
+    if (!listed.ok) return listed;
+    const accounts = listed.value;
     return ok({
-      ops: { connection: args.connection, picks: confirm ? (picks as MatchPicks) : null },
+      ops: { connection: args.connection, picks: confirm ? picks : null },
       preview: accounts.map((a) => ({
         entity: "account",
-        entityId: a.plaidAccount,
+        entityId: a.id,
         field: "match",
         before: null,
-        after: confirm ? (chosen[a.plaidAccount] ?? null) : "discarded",
+        after: a.after,
         label: a.name,
       })),
       rows: accounts.length,
-      summary: `${confirm ? "Matched" : "Discarded"} ${counted(accounts.length, "account")}`,
+      summary: `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
     });
   },
   async apply({ connection, picks }, ctx) {

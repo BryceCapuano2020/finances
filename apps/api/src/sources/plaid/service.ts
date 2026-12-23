@@ -8,10 +8,10 @@ import {
   type PlaidPort,
   type RunView,
 } from "../../mcp/contract.ts";
-import { type PlaidConfig, type PlaidDeps, plaidConfig } from "./client.ts";
+import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
-import { linkRefusal } from "./link-confirm.ts";
+import { linkRefusal, linkState } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { repairItem, resumeItem, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
@@ -68,7 +68,17 @@ export const plaidService = (
   const clock = () => (deps.now ?? (() => new Date()))();
   const use = async <T>(run: (config: PlaidConfig) => Promise<Outcome<T>>): Promise<Outcome<T>> => {
     const config = await plaidConfig(env, deps);
-    return config ? run(config) : notConfigured();
+    if (!config) return notConfigured();
+    try {
+      return await run(config);
+    } catch (e) {
+      if (!(e instanceof PlaidError)) throw e;
+      return fail({
+        code: "conflict",
+        message: `The bank answered with an error: ${e.code}`,
+        fix: "Check list_connections. The owner may need to reconnect the bank",
+      });
+    }
   };
   const onItem = <T>(
     id: string,
@@ -92,7 +102,7 @@ export const plaidService = (
               status: i.status,
               history_ready: i.historyReady,
               last_checked: i.lastSyncedAt,
-              error: i.error,
+              error: i.error ?? (await linkState(env.DB, i.itemId))?.error ?? null,
               newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
               consent_expires_at: i.consentExpiresAt,
               new_accounts: i.newAccounts,
@@ -189,6 +199,11 @@ export const plaidService = (
         if (!started.ok) return refusedMatch(started.error);
         waitUntil(runLink(env, deps, config, id));
         return ok(null);
+      }),
+    discardableMatches: (id) =>
+      onItem(id, async () => {
+        const found = await heldActions(env, deps).discardable(id);
+        return found.ok ? ok(found.waiting) : refusedMatch(found.error);
       }),
     discardMatches: (id) =>
       onItem(id, async () => {

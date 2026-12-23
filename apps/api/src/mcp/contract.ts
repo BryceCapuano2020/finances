@@ -117,6 +117,7 @@ export interface PlaidPort {
   bankMatches(connectionId: string): Promise<Outcome<BankMatches>>;
   checkMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
   confirmMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
+  discardableMatches(connectionId: string): Promise<Outcome<string[]>>;
   discardMatches(connectionId: string): Promise<Outcome<null>>;
 }
 

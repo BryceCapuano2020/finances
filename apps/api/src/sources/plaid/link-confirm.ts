@@ -290,9 +290,14 @@ export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
     const planned = await planSteps(deps, item, body);
     return planned.ok ? null : planned.error;
   }
-  if (await matchingSession(deps.db, item.itemId)) return "Linking is running";
+  if (item.status === "linking") return null;
   const waiting = await waitingAccounts(deps.db, item.itemId);
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
+  const running = await matchingSession(deps.db, item.itemId);
+  if (running) {
+    const claimed = await sessionAccounts(deps.db, running);
+    return [...named].every((id) => claimed.includes(id)) ? null : "Linking is running";
+  }
   if (!named.size) return "Nothing is waiting";
   const planned = await planSteps(deps, item, body, named);
   return planned.ok ? null : planned.error;

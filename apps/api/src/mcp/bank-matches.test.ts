@@ -6,6 +6,7 @@ import { arrival, NOW as HELD_NOW, heldWorld } from "../../test/plaid/held-world
 import { NOW as LINK_NOW, linkWorld, PICKS } from "../../test/plaid/link-world.ts";
 import type { Env } from "../env.ts";
 import type { PlaidDeps } from "../sources/plaid/client.ts";
+import { startLink } from "../sources/plaid/link-confirm.ts";
 import { plaidService } from "../sources/plaid/service.ts";
 import type { Scope } from "./contract.ts";
 import { limitStore } from "./limits.ts";
@@ -166,5 +167,109 @@ describe("decide_bank_matches", () => {
         ok: false,
         error: { code: "account_not_allowed" },
       });
+  });
+});
+
+const status = async (db: D1Database) =>
+  (await db.prepare("SELECT status FROM plaid_items").first<{ status: string }>())?.status;
+
+const moved = "SELECT COUNT(*) n FROM transactions WHERE account_id LIKE 'monarch:%'";
+
+describe("a match that stalled", () => {
+  it("is finished by confirming again, for a first link", async () => {
+    const { world, call } = await first();
+    const item = await world.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(world.deps(), item, PICKS);
+    expect(await status(world.db)).toBe("linking");
+    const out = await call("decide_bank_matches", snake(PICKS.matches));
+    expect(out).toMatchObject({ ok: true });
+    expect(await status(world.db)).toBe("live");
+  });
+
+  it("is finished by confirming again, for held accounts", async () => {
+    const { world, call } = await held();
+    await world.claim({ matches: ONE });
+    const out = await call("decide_bank_matches", snake(ONE));
+    expect(out).toMatchObject({ ok: true });
+    expect((await world.db.prepare(moved).first())?.n).toBe(3);
+  });
+
+  it("shows its error on the connection", async () => {
+    const { world, call } = await held();
+    await world.db.prepare("UPDATE plaid_items SET link_error = 'boom'").run();
+    const out = await call("list_connections", {});
+    expect(out.value.rows).toMatchObject([{ error: "boom" }]);
+  });
+
+  it("reports a start, since the rows move after the reply", async () => {
+    const { call } = await held();
+    const out = await call("decide_bank_matches", snake(ONE));
+    expect(out.value.summary).toBe("Started matching 1 account");
+  });
+});
+
+describe("what a confirm will do", () => {
+  it("lists every account, the new ones too", async () => {
+    const { call } = await first();
+    const out = await call("decide_bank_matches", { ...snake({}), dry_run: true });
+    expect(out.value.rows.map((r: { after: string }) => r.after)).toEqual([
+      "new account",
+      "new account",
+    ]);
+  });
+
+  it.each([
+    ["a list", ["monarch:m1"]],
+    ["an unknown account", { "plaid:typo": "monarch:m1" }],
+    ["an id without its prefix", { acc_chk: "monarch:m1" }],
+    ["a prototype key", JSON.parse('{"__proto__":"monarch:m1"}')],
+  ])("refuses %s", async (_, matches) => {
+    const { world, call } = await first();
+    for (const dry_run of [true, false])
+      expect(
+        await call("decide_bank_matches", { ...snake(matches as never), dry_run }),
+      ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await status(world.db)).toBe("preview");
+  });
+});
+
+const broken = () => async () =>
+  Response.json({ error_code: "ITEM_LOGIN_REQUIRED", error_message: "login" }, { status: 400 });
+
+describe("a bank that answers with an error", () => {
+  const discard = { connection: "item-1", action: "discard" };
+
+  it("still lets the held review be discarded, as the app does", async () => {
+    const { world } = await held();
+    const call = assistant(world.db, world.env, { ...world.deps, fetch: broken() }, HELD_NOW);
+    for (const dry_run of [true, false])
+      expect(await call("decide_bank_matches", { ...discard, dry_run })).toMatchObject({
+        ok: true,
+      });
+  });
+
+  it("is an error the assistant can read", async () => {
+    const { world } = await held();
+    const call = assistant(world.db, world.env, { ...world.deps, fetch: broken() }, HELD_NOW);
+    for (const [name, args] of [
+      ["get_bank_matches", { connection: "item-1" }],
+      ["decide_bank_matches", snake(ONE)],
+    ] as const)
+      expect(await call(name, args)).toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining("ITEM_LOGIN_REQUIRED") },
+      });
+  });
+});
+
+describe("a discard while a match runs", () => {
+  it("is refused on a dry run too", async () => {
+    const { world, call } = await held();
+    await world.claim({ matches: ONE });
+    for (const dry_run of [true, false])
+      expect(
+        await call("decide_bank_matches", { connection: "item-1", action: "discard", dry_run }),
+      ).toMatchObject({ ok: false });
   });
 });
