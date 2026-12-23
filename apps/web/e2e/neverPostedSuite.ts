@@ -145,6 +145,79 @@ export const defineNeverPostedTests = () => {
     await expect(tag).toHaveCount(1);
   });
 
+  for (const saveDuringRead of [false, true])
+    test(`a tag holds after the newest bank row behind it is deleted${saveDuringRead ? ", with a save during the re-read" : ""}`, async ({
+      page,
+    }) => {
+      const whole = withHold();
+      const hold = whole.transactions.find((t) => t.id === HOLD);
+      const later = whole.transactions.find((t) => t.id === "plaid:later");
+      if (!hold || !later) throw new Error("fixture lost a row");
+      const bank = { ...later, merchant: "Harbor Depot" };
+      const older = [
+        { ...hold, date: "2025-11-01" },
+        { ...bank, id: "plaid:first", date: "2025-01-02" },
+        { ...bank, id: "plaid:second", date: "2025-11-06" },
+        { ...bank, id: "plaid:newest", date: "2025-11-07" },
+      ];
+      // The loaded year has no bank row of its own, so the older ones decide the tag.
+      const own = whole.transactions.filter((t) => t.id !== HOLD && !t.id.startsWith("plaid:"));
+      const full = { ...whole, transactions: [...own, ...older] };
+      const after = {
+        ...full,
+        transactions: full.transactions.filter((t) => t.id !== "plaid:newest"),
+      };
+      let saved = full;
+      let reads = 0;
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const loaded = () => windowed(saved as never, "2026-01-01");
+      await openLive(page, "/spending/transactions?q=Harbor", {
+        // The second read is the one after the delete. It answers with what was saved when asked.
+        "GET /api/snapshot": async (r) => {
+          const json = loaded();
+          reads += 1;
+          if (saveDuringRead && reads === 2) await held;
+          await r.fulfill({ json });
+        },
+        "GET /api/transactions": (r) => r.fulfill({ json: saved.transactions }),
+        "DELETE /api/transactions": (r: Route) => {
+          saved = after;
+          return r.fulfill({ json: {} });
+        },
+        [`PATCH /api/transactions/${HOLD}`]: (r: Route) => {
+          const filed = (t: (typeof saved.transactions)[number]) =>
+            t.id === HOLD ? { ...t, categoryId: "restaurants" } : t;
+          saved = { ...saved, transactions: saved.transactions.map(filed) };
+          return r.fulfill({ json: {} });
+        },
+      });
+      const newest = page.locator('.tx-block[data-tx-id="plaid:newest"]');
+      const tag = page
+        .locator(`.tx-block[data-tx-id="${HOLD}"]`)
+        .getByText("Never posted", { exact: true });
+      await newest.locator(".tx-main").click();
+      // The delete is sent when its Undo toast leaves, so wait for the read it causes.
+      const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
+      await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
+      if (saveDuringRead) {
+        await reread;
+        await expect.poll(() => reads).toBe(2);
+        const hold = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
+        await hold.locator(".tx-main").click();
+        const saved = page.waitForResponse((r) => r.request().method() === "PATCH");
+        await pick(page.locator(".drawer:not(.leaving)"), "Category", "Restaurants");
+        await saved;
+        release();
+        await expect.poll(() => reads).toBe(3);
+        await expect(hold).toContainText("Restaurants");
+      } else await reread;
+      await expect(newest).toHaveCount(0);
+      await expect(tag).toHaveCount(1);
+    });
+
   test("a never posted charge changes no figure on any screen", async ({ page, context }) => {
     const without = await figures(page, false);
     const other = await context.newPage();

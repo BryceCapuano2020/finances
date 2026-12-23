@@ -6,7 +6,7 @@ import { addDays } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { merchantRows } from "../merchant/index.ts";
 import { countedTransactions } from "./counted.ts";
-import { withoutTransactions } from "./deletion.ts";
+import { deletionNeedsReread, withoutTransactions } from "./deletion.ts";
 import { editWithEvidence } from "./evidence.ts";
 import { neverPostedIds } from "./never-posted.ts";
 
@@ -96,6 +96,33 @@ describe("a verdict in the loaded year follows an edit at once", () => {
   });
 });
 
+// The app's part: a delete that needs rows never sent ends in a fresh read of the loaded year.
+const deleted = (loaded: Snapshot, full: Snapshot, id: string) => {
+  const next = withoutTransactions(full, new Set([id]));
+  return deletionNeedsReread(loaded, id)
+    ? windowed(next, FROM)
+    : editWithEvidence(loaded, (all) => withoutTransactions(all, new Set([id])));
+};
+
+it("tags as a fresh read does after the last bank rows are deleted", () => {
+  const older = row("plaid:older", 5);
+  const newest = row("plaid:newest", 6);
+  const full = snapshot([FIRST, hold(1, { amountCents: -200 }), older, newest, LAST]);
+  const once = withoutTransactions(full, new Set([LAST.id]));
+  const loaded = deleted(windowed(full, FROM), full, LAST.id);
+  expect(judged(loaded)).toEqual(["monarch:hold"]);
+  const after = deleted(loaded, once, newest.id);
+  expect(judged(after)).toEqual(judged(withoutTransactions(once, new Set([newest.id]))));
+  expect(judged(after)).toEqual(["monarch:hold"]);
+});
+
+it("reads again only for a bank row, when older rows travel with the year", () => {
+  const held = windowed(snapshot([FIRST, hold(1), LAST]), FROM);
+  expect(deletionNeedsReread(held, LAST.id)).toBe(true);
+  expect(deletionNeedsReread(held, "monarch:hold")).toBe(false);
+  expect(deletionNeedsReread(snapshot([LAST]), LAST.id)).toBe(false);
+});
+
 it("reads the budget again after it changes", () => {
   const first = snapshot([FIRST, hold(31), LAST]);
   expect(withoutBillMoney(first).budget).toBe(first.budget);
@@ -180,8 +207,7 @@ const applied = (of: Snapshot, full: Snapshot, { kind, pick, other, value }: Edi
       }),
     };
   }
-  // The earliest bank row is left alone: the next one was never sent, so it takes a reload.
-  if (kind === "delete") return t.id === FIRST.id ? of : withoutTransactions(of, new Set([t.id]));
+  if (kind === "delete") return withoutTransactions(of, new Set([t.id]));
   // A date or amount moved on a row older than the loaded year can need rows never sent.
   if (kind === "amount")
     return older ? of : set({ amountCents: [-100, -200, 100][value % 3] ?? -100 });
@@ -204,7 +230,11 @@ it("judges a loaded year after any edits as a fresh read of everything does", ()
       let loaded = windowed(start, FROM);
       expect(judged(loaded)).toEqual(judged(full));
       for (const edit of edits) {
-        loaded = editWithEvidence(loaded, (all) => applied(all, full, edit));
+        const gone =
+          edit.kind === "delete" && full.transactions[edit.pick % full.transactions.length];
+        loaded = gone
+          ? deleted(loaded, full, gone.id)
+          : editWithEvidence(loaded, (all) => applied(all, full, edit));
         full = applied(full, full, edit);
         expect(judged(loaded)).toEqual(judged(full));
       }
