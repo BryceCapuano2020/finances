@@ -82,6 +82,29 @@ describe("an account that replaced an imported one", () => {
     );
   });
 
+  it("follows a confirmed bank link between two names", async () => {
+    const w = await screenWorld();
+    await w.ledger.upsertAccounts([
+      makeAccount({ id: "monarch:old", externalId: "old", name: "Old Card", mask: "1111" }),
+      makeAccount({ id: "plaid:new", externalId: "new", source: "plaid", name: "New Card" }),
+    ]);
+    await w.db
+      .prepare("UPDATE accounts SET closed_on = '2029-06-30' WHERE id = 'monarch:old'")
+      .run();
+    await w.db
+      .prepare(
+        `INSERT INTO plaid_account_links (plaid_account_id, item_id, monarch_account_id, confirmed_at)
+         VALUES (?, 'item-1', ?, '2029-06-30')`,
+      )
+      .bind("plaid:new", "monarch:old")
+      .run();
+    const { rows } = await w.read(listAccounts, {});
+    expect(rows.find((r: { id: string }) => r.id === "plaid:new").history_account_ids).toEqual([
+      "monarch:old",
+      "plaid:new",
+    ]);
+  });
+
   it("does not name an account a limited connection cannot see", async () => {
     const w = await replaced();
     const call = assistant(
