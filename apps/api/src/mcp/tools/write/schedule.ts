@@ -6,6 +6,7 @@ import {
   decideScheduleEntry,
   deleteScheduleArgs,
   deleteScheduleEntry,
+  type IsoMonth,
   MAX_SCHEDULE_ITEMS,
   monthOf,
   type SaveSchedule,
@@ -83,7 +84,10 @@ const named = (item: Item, ref: Reference, ctx: ToolContext): Outcome<Item> => {
   return ok(resolved);
 };
 
-export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedule>({
+export const saveScheduleEntryTool = commandTool<
+  { entries: Item[]; plan_month?: IsoMonth },
+  SaveSchedule
+>({
   name: "save_schedule_entry",
   title: "Save schedule entries",
   description:
@@ -94,10 +98,15 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
       add_payees: scheduleInputArgs.payees,
       ...snakeFields(scheduleInputArgs),
     }),
+    plan_month: {
+      kind: "month",
+      optional: true,
+      description: "Month whose plan follows a new amount. Default now",
+    },
   },
   example: EXAMPLE,
   command: saveScheduleEntry,
-  async prepare({ entries }, ctx) {
+  async prepare({ entries, plan_month: month }, ctx) {
     const stored = await reachable(
       ctx,
       entries.map((e) => e.id),
@@ -127,7 +136,7 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
     const amounts = items.flatMap(({ create, id, amountCents }) =>
       create || amountCents === undefined ? [] : [{ id: id as string, amountCents }],
     );
-    const lines = await planMoves(ctx.ledger, amounts, monthOf(ctx.today), ctx.today);
+    const lines = await planMoves(ctx.ledger, amounts, month ?? monthOf(ctx.today), ctx.today);
     return ok({ entries: items, suggestionIds, lines, today: ctx.today });
   },
   summary: ({ entries }) => `Saved ${counted(entries.length, "schedule item")}`,

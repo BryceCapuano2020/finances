@@ -7599,6 +7599,7 @@
           "currency",
           "month",
           "lines",
+          "off_category_ids",
           "sections",
           "top",
           "bills",
@@ -7683,6 +7684,12 @@
               }
             }
           },
+          "off_category_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "sections": {
             "type": "array",
             "items": {
@@ -7761,7 +7768,8 @@
                     "due_date",
                     "paid",
                     "plan_cents",
-                    "paid_cents"
+                    "paid_cents",
+                    "entry_ids"
                   ],
                   "properties": {
                     "category_id": {
@@ -7789,6 +7797,12 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "entry_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   }
                 }
@@ -8738,6 +8752,10 @@
               }
             },
             "maxItems": 500
+          },
+          "clear_counts_as_spending": {
+            "type": "boolean",
+            "description": "Spending flag back to undecided. Use with ids or query"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -10807,7 +10825,7 @@
           "bill_id": {
             "type": "string",
             "minLength": 1,
-            "description": "A bill from get_plan (category id) or get_recurring (stream_key)"
+            "description": "An entry_ids value from get_plan, or a get_recurring stream_key"
           },
           "is_bill": {
             "type": "boolean"
@@ -11022,6 +11040,11 @@
               }
             },
             "maxItems": 100
+          },
+          "plan_month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "description": "Month whose plan follows a new amount. Default now"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

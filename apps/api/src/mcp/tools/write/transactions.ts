@@ -53,6 +53,7 @@ interface UpdateArgs {
   query?: TransactionsQuery;
   set?: TransactionsSet;
   updates?: { id: string; set: TransactionsSet }[];
+  clear_counts_as_spending?: boolean;
 }
 
 const props = transactionObject.properties;
@@ -107,6 +108,11 @@ const UPDATE = {
     of: { kind: "object", fields: { id: { kind: "id" }, set: SET } },
     maxItems: MAX_ROWS_PER_CALL,
     optional: true,
+  },
+  clear_counts_as_spending: {
+    kind: "boolean",
+    optional: true,
+    description: "Spending flag back to undecided. Use with ids or query",
   },
 } as const satisfies Args;
 
@@ -210,7 +216,13 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
   async prepare(args, ctx) {
     const given = [args.ids, args.query, args.updates].filter((v) => v !== undefined).length;
     if (given !== 1) return refuse("invalid_input", "Give exactly one of ids, query or updates");
-    if (!args.updates && !args.set)
+    const clear = args.clear_counts_as_spending === true;
+    if (clear && (args.updates || args.set?.counts_as_spending !== undefined))
+      return refuse(
+        "invalid_input",
+        "clear_counts_as_spending takes ids or query and no counts_as_spending",
+      );
+    if (!args.updates && !args.set && !clear)
       return refuse("invalid_input", "set is required with ids or query");
     const ref = await reference(ctx);
     if (args.updates) {
@@ -227,8 +239,9 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
         today: ctx.today,
       });
     }
-    const edit = toEdit(ref, args.set as TransactionsSet);
+    const edit = toEdit(ref, args.set ?? {});
     if (!edit.ok) return edit;
+    if (clear) edit.value.set = { ...edit.value.set, countAsSpending: null };
     const ids = await selected(ctx, ref, args);
     if (!ids.ok) return ids;
     return withoutSplitCategories(ctx, {

@@ -212,7 +212,6 @@ const ROUTES: Record<string, Coverage> = {
         ].map((field) => [field, `entries[].${snake(field)}`]),
       ),
     },
-    not: { planMonth: "Gap: the tool always edits the current month" },
   },
   "POST /api/schedule/decide": { tool: "decide_schedule_entry" },
   "DELETE /api/schedule/:id": { tool: "delete_schedule_entry" },
