@@ -9,23 +9,6 @@ public struct CategoryRef: Codable, Sendable, Equatable, Identifiable {
     public var kind: CategoryKind
 }
 
-public struct BudgetView: Codable, Sendable, Equatable {
-    public struct Section: Codable, Sendable, Equatable {
-        public struct Line: Codable, Sendable, Equatable, Identifiable {
-            public var id: String
-            public var name: String
-            public var planned: String?
-            public var category: CategoryRef?
-        }
-
-        public var key: String
-        public var label: String
-        public var rows: [Line]
-    }
-
-    public var sections: [Section]
-}
-
 public struct AccountLine: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var name: String

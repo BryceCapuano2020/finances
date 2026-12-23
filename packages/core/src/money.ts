@@ -60,6 +60,11 @@ export const formatBalance = (cents: number, options: MoneyOptions = {}): string
   return cents < 0 && shown(cents, options.cents ?? false) !== 0 ? `-${text}` : text;
 };
 
+export const centsToInput = (cents: number): string => String(cents / 100);
+
+export const plannedLabel = (cents: number): string =>
+  formatCents(cents, { cents: cents % 100 !== 0 });
+
 export interface AmountRange {
   min: number;
   max: number;
@@ -91,4 +96,10 @@ export const searchAmountRange = (text: string): AmountRange | null => {
   return { min: Math.max(0, cents - 50), max: cents + 99 };
 };
 
-export const centsToInput = (cents: number): string => String(cents / 100);
+export const groupMoney = (text: string): string => {
+  const [whole = "", ...rest] = text.replace(/[^\d.]/g, "").split(".");
+  const digits = whole.replace(/^0+(?=\d)/, "");
+  if (!digits && rest.length === 0) return "";
+  const grouped = (digits || "0").replace(/\B(?=(\d{3})+$)/g, ",");
+  return `$${grouped}${rest.length ? `.${rest.join("").slice(0, 2)}` : ""}`;
+};

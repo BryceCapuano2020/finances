@@ -1,8 +1,12 @@
 import { amount } from "./amount.ts";
+import { bill } from "./bill.ts";
+import { budget } from "./budget.ts";
+import { budgetSuggest } from "./budget-suggest.ts";
 import type { View } from "./context.ts";
 import { overview } from "./overview/index.ts";
 import { review, reviewCount } from "./review/index.ts";
 import { savedFilters } from "./saved-filters.ts";
+import { schedule, scheduleDraft } from "./schedule.ts";
 import { splitDraft } from "./split-draft.ts";
 import { transaction } from "./transaction.ts";
 import { categoryChoices, tagChoices } from "./transaction-choices.ts";
@@ -22,4 +26,9 @@ export const views: Record<string, View> = {
   tagChoices,
   review,
   reviewCount,
+  budget,
+  budgetSuggest,
+  schedule,
+  scheduleDraft,
+  bill,
 };

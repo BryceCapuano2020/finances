@@ -1,5 +1,6 @@
 import type { TransactionQuery } from "@finances/core";
 import { addBillChange, recurringChange } from "./bills.ts";
+import { budgetMakers } from "./budget-edits.ts";
 import type { Change } from "./change.ts";
 import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
@@ -9,6 +10,7 @@ import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { sampleChange } from "./sample.ts";
+import { scheduleMakers } from "./schedule-edits.ts";
 import { splitChange } from "./split.ts";
 import { addTag, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
@@ -34,6 +36,8 @@ const patch = ({ world, today }: Making, input: Input): Change => {
 };
 
 export const makers: Record<string, (making: Making, input: Input) => Change> = {
+  ...budgetMakers,
+  ...scheduleMakers,
   patch,
   delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>
