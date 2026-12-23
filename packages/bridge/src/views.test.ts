@@ -56,7 +56,7 @@ describe("cents", () => {
     expect(amounts()).toEqual(["$12", "$12", "$2,500", "$2,500", "$300"]);
     open(household({ preferences: { showCents: true } as never }));
     expect(amounts()).toEqual(["$12.34", "$12.34", "$2,500.00", "$2,500.00", "$300.00"]);
-    expect(view("overview", { period: JANUARY }).spent).toBe("$24.68");
+    expect(view("overview", { period: JANUARY }).headline.value).toBe("$24.68");
   });
 });
 

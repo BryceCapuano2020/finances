@@ -9,25 +9,6 @@ public struct CategoryRef: Codable, Sendable, Equatable, Identifiable {
     public var kind: CategoryKind
 }
 
-public struct OverviewView: Codable, Sendable, Equatable {
-    public struct Flexible: Codable, Sendable, Equatable {
-        public var ofLabel: String?
-        public var leftLabel: String?
-        public var daysLabel: String?
-        public var usedFraction: Double?
-        public var over: Bool
-    }
-
-    public struct Bills: Codable, Sendable, Equatable {
-        public var left: String
-        public var nextLabel: String?
-    }
-
-    public var spent: String
-    public var flexible: Flexible?
-    public var bills: Bills?
-}
-
 public struct BudgetView: Codable, Sendable, Equatable {
     public struct Section: Codable, Sendable, Equatable {
         public struct Line: Codable, Sendable, Equatable, Identifiable {

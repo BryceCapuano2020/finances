@@ -1,6 +1,9 @@
 import {
   breakdownView,
   clampPeriod,
+  gapChart,
+  gapSeries,
+  monthBarFigures,
   monthOf,
   neverPostedIds,
   type Period,
@@ -27,6 +30,7 @@ import { type Params, type Prepared, prepare, text, type View } from "../context
 import { longDay, mondayRow } from "../dates.ts";
 import { groupByDay } from "../group-by-day.ts";
 import { CHARTS, tintFor } from "../hero.ts";
+import { indexTicks, tickLabel } from "../hero-hover.ts";
 import { PERIOD_KINDS, periodLabel, withKind } from "../period.ts";
 import { inTone, type Text, titles, toneName } from "../row.ts";
 import {
@@ -41,6 +45,8 @@ import {
 import { type DayData, dayHolds, dayParts, dayRowAmount } from "./day.ts";
 import { chartEnds, type HeroModel, heroAt, heroModel, tipRows } from "./hero.ts";
 import { changeRows, yearBars, yearFigures } from "./year.ts";
+
+const X_TICKS = 4;
 
 const KIND_LABELS: Record<PeriodKind, string> = {
   day: "Day",
@@ -118,6 +124,8 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
   const { cmp, reference, projection, planCents, difference, upcoming, name } = model;
   const current = cmp.current;
   const length = Math.max(reference.length, current.length, 2);
+  const gap = difference ? gapSeries(current, reference, projection !== null) : null;
+  const flat = gap && gapChart(gap.line, gap.projection, length);
   const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
   const drawn = paceChart({ current, reference, projection, axis, planCents });
   const from = Math.max(0, model.first - 1);
@@ -127,8 +135,16 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
     versus: model.versus,
     referenceName: name,
     current,
-    reference,
+    reference: difference ? [] : reference,
     projection,
+    line: gap?.line ?? current,
+    projected: gap ? gap.projection : projection,
+    low: flat ? (flat.ticks[0]?.cents ?? 0) : drawn.bottom,
+    high: flat ? (flat.ticks.at(-1)?.cents ?? 0) : drawn.top,
+    xTicks: indexTicks(length - 1, X_TICKS).map((index) => ({
+      index,
+      label: tickLabel(period, index),
+    })),
     planCents,
     first: model.first,
     partial: periodThrough(period, today) === today && periodContains(period, today),
@@ -145,6 +161,7 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
       partial: periodContains(period, today),
       upcoming,
     }).map((e) => ({
+      on: e.on,
       name: e.name,
       cents: e.cents,
       value: e.on === "plan" ? money.formatDollars(e.cents) : money.formatNet(e.cents),
@@ -153,8 +170,10 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
       const index = from + 1 + i;
       const chart = { period, current, reference, projection, name, upcoming, difference };
       const tip = tipRows(money, chart, index);
+      const { label: title, value, moneyIn } = heroAt(money, model, index);
       return {
         index,
+        headline: { label: title, value, tone: inTone(moneyIn) },
         date: tip.date,
         rows: tip.rows.map(({ label, value }) => ({ label, value })),
       };
@@ -309,14 +328,23 @@ const yearSection = (
   const year = Number(period.start.slice(0, 4));
   const selected = period.kind === "month" ? monthOf(period.start) : undefined;
   const view = yearView(snapshot, year, today, historyFrom, selected, { whole: money.whole });
+  const sizes = monthBarFigures({
+    cents: view.months.map((m) => m.cents),
+    avgCents: view.avgCents,
+    projectedCents: view.avgCents,
+  });
   return {
     title: String(year),
     figures: yearFigures(money, view, period.kind === "year"),
     avgCents: view.avgCents,
+    avgAt: sizes.avg,
     current: monthOf(today).startsWith(String(year)) ? monthOf(today) : null,
     selected: selected ?? null,
-    bars: yearBars(money, view.months).map((bar) => ({
+    bars: yearBars(money, view.months).map((bar, i) => ({
       ...bar,
+      height: sizes.bars[i] ?? 0,
+      outline: sizes.outlines[i] ?? 0,
+      over: sizes.over[i] ?? false,
       off: `${bar.key}-31` < limits.first || `${bar.key}-01` > limits.last,
     })),
     changesAgainst: `vs ${year - 1}`,
@@ -328,11 +356,14 @@ export const overview: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { snapshot, today, historyFrom, money } = view;
   const limits = periodLimits(snapshot, today);
-  const period = clampPeriod(parsePeriod(text(params, "p"), today), limits);
+  const held = params.period as Period | undefined;
+  const asked = text(params, "p") ?? (held ? periodParam(held) : null);
+  const period = clampPeriod(parsePeriod(asked, today), limits);
   const preferences = withDefaults(snapshot.preferences ?? {});
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const to = parseCompareTo(text(params, "cmp") ?? preferences.compareTo, available);
-  const picked = preferences.spendingChart;
+  const picked =
+    CHARTS.find((c) => c.value === text(params, "chart"))?.value ?? preferences.spendingChart;
   const model = heroModel(snapshot, period, today, { to, picked, historyFrom, money });
   const { bills, reviewCount, reviewLabel } = model.strip;
   return {

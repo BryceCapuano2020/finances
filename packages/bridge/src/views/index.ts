@@ -4,7 +4,6 @@ import { budget } from "./budget.ts";
 import type { View } from "./context.ts";
 import { firstRow } from "./first-row.ts";
 import { categories, category, rule, rules } from "./library.ts";
-import { overview } from "./overview.ts";
 import { periodLimits } from "./period.ts";
 
 export const views: Record<string, View> = {
@@ -14,7 +13,7 @@ export const views: Record<string, View> = {
   categories,
   category,
   firstRow,
-  overview,
+  overview: shared.overview as View,
   periodLimits,
   review: shared.review as View,
   reviewCount: shared.reviewCount as View,

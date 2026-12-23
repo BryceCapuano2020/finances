@@ -48,12 +48,14 @@ Launch arguments open any screen on demo data with no taps.
 - Add `/first` to open the first row's detail, for example `spending/transactions/first`.
 - `-tab <id>` picks a tab: `spending`, `review`, `budget`, `wealth` or `settings`.
 
-`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves `light.png`, `dark.png` and `large.png` per screen in `private/preview-ios/<screen>/`. Add `+key=value` to a screen to pass a launch argument.
+`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves a light, a dark and a large text screenshot per screen in `private/preview-ios/<screen>/`. Add `,key=value` to pass a launch argument, and `,size=narrow` to use a 375 pt phone.
 
-Transactions reads `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` and `sample=YES`, which adds a split row and a long name to demo data. Review reads `reviewState=payback|done|undo|review`.
+- Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `overview.chart` and `overview.compare`.
+- Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` and `sample=YES`, which adds a split row and a long name to demo data.
+- Review takes `reviewState=payback|done|undo|review`.
 
 ```bash
-apps/ios/scripts/preview.sh spending/overview spending/transactions+txOpen=split+sample=YES review+reviewState=done
+apps/ios/scripts/preview.sh spending/overview,period=year spending/transactions,txOpen=split,sample=YES review,reviewState=done
 ```
 
 ## Run

@@ -56,6 +56,14 @@ struct PeriodStateTests {
         #expect(state.period?.start == "2030-01-28")
     }
 
+    @Test func opensThePeriodHoldingADateWithinTheLimits() async throws {
+        let state = try await ready()
+        try await state.open(.month, on: "2030-02-09")
+        #expect(state.period?.start == "2030-02-01")
+        try await state.open(.month, on: "2031-07-01")
+        #expect(state.period?.start == "2030-02-01")
+    }
+
     @Test func newDataKeepsTheShownPeriod() async throws {
         let state = try await ready()
         try await state.step(1)
