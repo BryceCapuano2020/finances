@@ -59,9 +59,9 @@ export const statusesFrom = (
   const to = range?.to ?? addDays(today, YEAR_AND_A_BIT);
   const dues = duesIn(from, to);
   const [back, ahead] = [addDays(today, -YEAR_AND_A_BIT), addDays(today, YEAR_AND_A_BIT)];
-  const paid = duesIn(from < back ? from : back, to > ahead ? to : ahead).filter(
-    (d) => d.status === "paid",
-  );
+  const [wideFrom, wideTo] = [from < back ? from : back, to > ahead ? to : ahead];
+  const wide = wideFrom === from && wideTo === to ? dues : duesIn(wideFrom, wideTo);
+  const paid = wide.filter((d) => d.status === "paid");
   const statuses = new Map<string, EntryStatus>();
   for (const entry of entries) {
     const own = dues.filter((d) => d.entryId === entry.id);
