@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Account, Holding, Transaction } from "../domain.ts";
 import { account, tx } from "../insights/testkit.ts";
-import { accountHoldings, accountTransactions } from "./account-rows.ts";
+import { accountHoldings, accountRowIds, accountTransactions } from "./account-rows.ts";
 
 const card = (id: string, more: Partial<Account> = {}): Account =>
   account({
@@ -76,6 +76,37 @@ describe("accountTransactions", () => {
     const expected = ["plaid:new", "monarch:moved", "monarch:left"];
     expect(ids(accountTransactions(snapshot, "bank"))).toEqual(expected);
     expect(ids(accountTransactions(snapshot, "imp"))).toEqual(expected);
+    expect(accountRowIds(snapshot, "imp")).toEqual(["bank", "imp"]);
+  });
+
+  it("follows a replaced import that has another name", () => {
+    const snapshot = {
+      accounts: [{ ...imported, name: "Old Visa" }, card("bank")],
+      transactions: [
+        row("new", "bank", "2030-03-02"),
+        row("left", "imp", "2030-01-01", { amountCents: -700 }),
+      ],
+    };
+    expect(ids(accountTransactions(snapshot, "bank"))).toEqual(["new", "left"]);
+    expect(accountRowIds(snapshot, "bank")).toEqual(["bank", "imp"]);
+  });
+
+  it("does not mix two banks whose cards share a name and last four digits", () => {
+    const snapshot = {
+      accounts: [card("a"), card("b", { institution: "Other Bank" })],
+      transactions: [row("mine", "a", "2030-01-05"), row("theirs", "b", "2030-01-05")],
+    };
+    expect(ids(accountTransactions(snapshot, "a"))).toEqual(["mine"]);
+    expect(accountRowIds(snapshot, "b")).toEqual(["b"]);
+  });
+
+  it("merges a Monarch and Plaid copy of one account", () => {
+    const snapshot = {
+      accounts: [card("m", { source: "monarch" }), card("p")],
+      transactions: [row("one", "m", "2030-01-05"), row("two", "p", "2030-01-06")],
+    };
+    expect(ids(accountTransactions(snapshot, "p"))).toEqual(["two", "one"]);
+    expect(accountRowIds(snapshot, "p")).toEqual(["m", "p"]);
   });
 
   it("is empty for an account with no rows and for an unknown id", () => {
