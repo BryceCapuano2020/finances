@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { isRefusal } from "../api.ts";
 import { flushDelayedCommits } from "../lib/delayedCommit.ts";
 import { exitMs } from "../lib/motion.ts";
 import { restoreFocus } from "../lib/restoreFocus.ts";
@@ -65,19 +66,10 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const exit = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = useRef<ToastState | null>(null);
+  const waiting = useRef<ToastState[]>([]);
+  const closing = useRef((_id: number, _expired: boolean) => {});
 
-  const close = useCallback((id: number, expired: boolean) => {
-    const current = live.current;
-    if (current?.id !== id) return;
-    live.current = null;
-    clearTimeout(expiry.current);
-    setToast(null);
-    setLeaving(current);
-    exit.current = setTimeout(() => setLeaving(null), exitMs());
-    if (expired) current.action?.onExpire?.();
-  }, []);
-
-  const dismiss = useCallback((id: number) => close(id, true), [close]);
+  const dismiss = useCallback((id: number) => closing.current(id, true), []);
 
   const pause = useCallback(() => clearTimeout(expiry.current), []);
   const resume = useCallback(() => {
@@ -85,6 +77,43 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     const id = live.current?.id;
     if (id !== undefined) expiry.current = setTimeout(() => dismiss(id), TOAST_MS);
   }, [pause, dismiss]);
+
+  const present = useCallback(
+    (next: ToastState) => {
+      const previous = live.current;
+      live.current = next;
+      setToast(next);
+      clearTimeout(exit.current);
+      setLeaving(null);
+      resume();
+      previous?.action?.onExpire?.();
+    },
+    [resume],
+  );
+
+  const close = useCallback(
+    (id: number, expired: boolean) => {
+      const current = live.current;
+      const closed = current?.id === id ? current : waiting.current.find((t) => t.id === id);
+      if (!closed) return;
+      if (closed !== current) {
+        waiting.current = waiting.current.filter((t) => t !== closed);
+      } else {
+        live.current = null;
+        clearTimeout(expiry.current);
+        const next = waiting.current.shift();
+        if (next) present(next);
+        else {
+          setToast(null);
+          setLeaving(closed);
+          exit.current = setTimeout(() => setLeaving(null), exitMs());
+        }
+      }
+      if (expired) closed.action?.onExpire?.();
+    },
+    [present],
+  );
+  closing.current = close;
 
   useEffect(
     () => () => {
@@ -98,8 +127,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onLeave = () => {
       flushDelayedCommits();
-      const current = live.current;
-      if (current?.action?.onExpire) dismiss(current.id);
+      for (const held of [...waiting.current, live.current]) {
+        if (held?.action?.onExpire) dismiss(held.id);
+      }
     };
     window.addEventListener("pagehide", onLeave);
     return () => window.removeEventListener("pagehide", onLeave);
@@ -111,16 +141,20 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       const code = codeFromMessage(message);
       if (code !== "unknown") reportError(code, { surface: "toast" });
       const next = { id: counter, message, ...(action && { action }) };
-      const previous = live.current;
-      live.current = next;
-      setToast(next);
-      clearTimeout(exit.current);
-      setLeaving(null);
-      resume();
-      previous?.action?.onExpire?.();
+      const shown = live.current?.message;
+      if (shown === undefined || shown === message || !isRefusal(shown)) present(next);
+      else {
+        const refusals = waiting.current.filter(
+          (t) => isRefusal(t.message) && t.message !== message,
+        );
+        const success = waiting.current.find((t) => !isRefusal(t.message));
+        const held = success ? [success] : [];
+        waiting.current = isRefusal(message) ? [...refusals, next, ...held] : [...refusals, next];
+        if (!isRefusal(message)) success?.action?.onExpire?.();
+      }
       return next.id;
     },
-    [resume],
+    [present],
   );
 
   const card = useCallback(
@@ -153,9 +187,10 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
-      if (!undoes || e.altKey || !toast?.action || isTyping(e.target)) return;
+      const offered = toast?.action ? toast : waiting.current.find((t) => t.action);
+      if (!undoes || e.altKey || !offered || isTyping(e.target)) return;
       e.preventDefault();
-      undo(toast);
+      undo(offered);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
