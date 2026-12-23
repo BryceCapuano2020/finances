@@ -52,12 +52,10 @@ describe("stopping one bill", () => {
     expect(await states(f)).toEqual({ "Water Works": "dismissed", "Gas Works": "confirmed" });
   });
 
-  it("refuses a category that holds two bills and names both", async () => {
+  it("stops every bill of a category id, as the category's bill page does", async () => {
     const f = await twoBills();
-    const out = await f.call("set_bill", { bill_id: "c2", is_bill: false });
-    expect(out).toMatchObject({ ok: false, error: { code: "ambiguous_name" } });
-    expect(JSON.stringify(out)).toContain("Gas Works");
-    expect(await states(f)).toEqual({ "Water Works": "confirmed", "Gas Works": "confirmed" });
+    await done(f, "set_bill", { bill_id: "c2", is_bill: false });
+    expect(await states(f)).toEqual({ "Water Works": "dismissed", "Gas Works": "dismissed" });
   });
 });
 

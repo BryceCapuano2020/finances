@@ -6862,6 +6862,11 @@
             "format": "date",
             "description": "Defaults to today."
           },
+          "range": {
+            "type": "string",
+            "enum": ["1M", "3M", "6M", "YTD", "1Y", "ALL"],
+            "description": "Replaces from and to and adds change"
+          },
           "interval": {
             "type": "string",
             "enum": ["day", "month"]
@@ -6970,6 +6975,35 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          "change": {
+            "type": "object",
+            "required": ["start_date", "start_cents", "current_cents", "change_cents", "left_out"],
+            "properties": {
+              "start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "start_cents": {
+                "type": "integer"
+              },
+              "current_cents": {
+                "type": "integer"
+              },
+              "change_cents": {
+                "type": "integer"
+              },
+              "left_out": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -7180,6 +7214,8 @@
                 "dismissed_edits",
                 "next_due",
                 "status",
+                "problem",
+                "range",
                 "yearly_cents",
                 "suggested"
               ],
@@ -7287,7 +7323,47 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["paid", "part-paid", "due", "late"]
+                      "enum": ["paid", "part-paid", "due", "late", "ended"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "problem": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["type", "date"],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": ["quiet", "once"]
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "range": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["low_cents", "high_cents"],
+                      "properties": {
+                        "low_cents": {
+                          "type": "integer"
+                        },
+                        "high_cents": {
+                          "type": "integer"
+                        }
+                      }
                     },
                     {
                       "type": "null"
@@ -7472,6 +7548,7 @@
           "twr_annualized_pct",
           "benchmark",
           "net_contributions_cents",
+          "returns_trusted",
           "holdings",
           "next_cursor"
         ],
@@ -7523,6 +7600,9 @@
           },
           "net_contributions_cents": {
             "type": "integer"
+          },
+          "returns_trusted": {
+            "type": "boolean"
           },
           "holdings": {
             "type": "array",

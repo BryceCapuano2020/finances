@@ -1,4 +1,5 @@
 import {
+  accountCheckAt,
   daysBetween,
   invalidInput,
   investmentPerformance,
@@ -6,10 +7,12 @@ import {
   paginate,
   type Return,
   readCursor,
+  returnsShown,
   arg as s,
   valueAtRangeEnd,
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
+import { bankChecks } from "./banks.ts";
 import { loadReference } from "./load.ts";
 import { CURRENCY, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
@@ -38,7 +41,7 @@ export const getInvestments = readTool({
   name: "get_investments",
   title: "Investments",
   description:
-    "Holdings of open investment accounts, portfolio value, time-weighted return, S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. Hidden accounts left out.",
+    "Holdings of open investment accounts, portfolio value, time-weighted return, S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. returns_trusted false: the screen shows only value and holdings, so report no return or contributions. Hidden accounts left out.",
   input: s.obj({
     ...YEAR_RANGE,
     cursor: s.opt(s.str()),
@@ -51,6 +54,7 @@ export const getInvestments = readTool({
     twr_annualized_pct: s.nullable(s.num()),
     benchmark: s.nullable(s.obj({ symbol: s.str(), twr_pct: s.num() })),
     net_contributions_cents: s.cents(),
+    returns_trusted: s.bool(),
     holdings: s.arr(holding),
     next_cursor: s.nullable(s.str()),
   }),
@@ -86,8 +90,12 @@ export const getInvestments = readTool({
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
     const page = paginate(held.slice(offset, offset + limit + 1), { limit, offset, query });
-    const total = returns(perf.twr);
-    const bench = returns(perf.benchmark?.twr);
+    const checks = await bankChecks(ctx);
+    const trusted = returnsShown(perf.availability.flows, snapshot.accounts, ctx.today, (a) =>
+      accountCheckAt(a, checks),
+    );
+    const total = trusted ? returns(perf.twr) : null;
+    const bench = trusted ? returns(perf.benchmark?.twr) : null;
     return {
       currency: CURRENCY,
       portfolio_value_cents: valueAtRangeEnd(found, perf),
@@ -96,6 +104,7 @@ export const getInvestments = readTool({
       benchmark:
         perf.benchmark && bench ? { symbol: perf.benchmark.symbol, twr_pct: bench.twr_pct } : null,
       net_contributions_cents: perf.contributions.netCents,
+      returns_trusted: trusted,
       holdings: page.rows,
       next_cursor: page.next_cursor,
     };

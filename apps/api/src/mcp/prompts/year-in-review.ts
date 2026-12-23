@@ -15,7 +15,7 @@ Report how a calendar year went. Use only the Ingot tools. If the user did not n
 ## Steps
 
 1. Call get_cash_flow from January to December of the year. Sum income_cents and spending_cents. Saved is income minus spending. Savings rate is saved divided by income.
-2. Call get_net_worth from the first of January to the thirty-first of December with interval month. Net worth change is the last point minus the first.
+2. Call get_net_worth from the first of January to the thirty-first of December with interval month. For the year ending today, pass range 1Y and report change. For a past year, say that the last point minus the first counts newly linked accounts as gains.
 3. Call get_spending with the period set to the whole year. Take the five categories with the largest spent_cents.
 4. Call get_cash_flow for the year before. Compare income, spending and saved.
 5. Call get_investments for the year if the user has investment accounts. Note the return and the benchmark return.

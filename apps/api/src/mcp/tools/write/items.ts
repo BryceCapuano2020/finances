@@ -21,8 +21,9 @@ import {
   setPreferencesArgs,
   updateAccount,
   updateAccountArgs,
+  writtenGroup,
 } from "@finances/core";
-import { fail, ok } from "../../contract.ts";
+import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { loadSnapshot } from "../read/load.ts";
@@ -127,17 +128,25 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     `Changed ${counted(rows, "plan row")} for ${month}${copyNote(copyReports.get(input))}`,
 });
 
+type CategoryArgs = Pick<Input<typeof saveCategory>, "name" | "group"> & { id?: string };
+
 export const saveCategoryTool = commandTool({
   name: "save_category",
   title: "Save category",
   description: "Creates, renames, regroups or disables a category.",
   input: saveCategoryArgs,
   command: saveCategory,
-  async prepare(args: { id?: string; name?: string }, ctx) {
-    const taken = nameTaken((await reference(ctx)).categories, args.name, args.id);
+  async prepare(args: CategoryArgs, ctx) {
+    const { categories } = await reference(ctx);
+    const taken = nameTaken(categories, args.name, args.id);
     return taken
       ? refuse("invalid_input", `A category named ${taken.name} exists`)
-      : ok(created(args));
+      : ok(
+          created({
+            ...args,
+            ...(args.group === undefined ? {} : { group: writtenGroup(args.group, categories) }),
+          }),
+        );
   },
   summary: (args) => (args.id ? "Edited a category" : "Created a category"),
 });
@@ -263,13 +272,6 @@ export const setBillTool = commandTool({
       { ...(charge ? { charge } : {}), ...(args.bill_id ? { billId: args.bill_id } : {}) },
       args.is_bill,
     );
-    if (!args.is_bill && entries.length > 1 && entries.every((e) => e.categoryId === args.bill_id))
-      return fail({
-        code: "ambiguous_name",
-        message: `That category holds ${entries.length} bills`,
-        fix: "Give one of the candidate ids as bill_id",
-        candidates: entries.map((e) => ({ id: e.id, name: e.name })),
-      });
     return entries.length > 0
       ? ok({ ...args, entries })
       : refuse("not_found", "No bill or recurring charge matches", {
