@@ -1,0 +1,33 @@
+import FinancesKit
+import SwiftUI
+
+enum Destination: Hashable {
+    case transaction(String)
+    case account(String)
+    case category(String)
+    case rule(String)
+    case categories, rules, connections, signIn
+}
+
+struct DestinationView: View {
+    let destination: Destination
+
+    var body: some View {
+        switch destination {
+        case .transaction(let id): TransactionDetailScreen(id: id)
+        case .account(let id): AccountDetailScreen(id: id)
+        case .category(let id): CategoryDetailScreen(id: id)
+        case .rule(let id): RuleDetailScreen(id: id)
+        case .categories: CategoriesScreen()
+        case .rules: RulesScreen()
+        case .connections: ConnectionsScreen()
+        case .signIn: SignInScreen()
+        }
+    }
+}
+
+extension View {
+    func destinations() -> some View {
+        navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
+    }
+}
