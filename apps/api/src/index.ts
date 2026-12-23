@@ -15,6 +15,7 @@ import { metricsRoutes } from "./routes/metrics.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidService, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
+import { staticMiss } from "./static-miss.ts";
 import { runSync } from "./sync.ts";
 import { bindTelemetry } from "./telemetry/context.ts";
 import { createTelemetry } from "./telemetry/logger.ts";
@@ -88,12 +89,14 @@ export const runScheduled = async (env: Env, jobs?: Record<string, () => Promise
   }
 };
 
+const worker = withMcp(
+  async (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
+  TOOLS,
+  (env, ledger, waitUntil) => plaidService(env, {}, ledger, waitUntil),
+);
+
 export default {
-  fetch: withMcp(
-    async (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
-    TOOLS,
-    (env, ledger, waitUntil) => plaidService(env, {}, ledger, waitUntil),
-  ),
+  fetch: (request, env, ctx) => staticMiss(request, env.ASSETS) ?? worker(request, env, ctx),
   scheduled: async (_event, env, ctx) => {
     ctx.waitUntil(runScheduled(env));
   },
