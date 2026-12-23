@@ -30,7 +30,7 @@ export type * from "./ports.ts";
 export * from "./preferences/index.ts";
 export * from "./review/index.ts";
 export {
-  addedAnchor,
+  addedCountsFrom,
   beforeNextPaycheck,
   type CadenceChoice,
   cadenceChoices,

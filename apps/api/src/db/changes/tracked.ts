@@ -427,6 +427,7 @@ export const TRACKED: Tracked[] = [
       "amount_from",
       "cadence_json",
       "anchor",
+      "counts_from",
       "ends_on",
       "state",
       "strength",

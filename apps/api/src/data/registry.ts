@@ -111,7 +111,7 @@ export const REGISTRY: TableEntry[] = [
   user("schedule_carry", "id through keys_json entries_json"),
   user(
     "schedule_entries",
-    "id kind name payees_json category_id account_id amount_cents amount_varies amount_from cadence_json anchor ends_on state strength updated_at dismissed_edits_json",
+    "id kind name payees_json category_id account_id amount_cents amount_varies amount_from cadence_json anchor ends_on state strength updated_at dismissed_edits_json counts_from",
   ),
   user(
     "statement_imports",

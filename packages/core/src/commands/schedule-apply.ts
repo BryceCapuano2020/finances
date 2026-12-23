@@ -48,6 +48,7 @@ export const withFields = (
   next.name = next.name.trim();
   const repriced = current && next.amountCents !== current.amountCents;
   if (repriced && input.amountFrom === undefined) next.amountFrom = today;
+  if (next.countsFrom && next.countsFrom <= next.anchor) next.countsFrom = null;
   const listed = input.payees ?? (current ? next.payees : [next.name]);
   next.payees = [...new Set([...listed, ...addPayees].map((p) => p.trim()))];
   return next;

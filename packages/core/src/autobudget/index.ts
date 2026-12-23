@@ -3,6 +3,7 @@ import { liveEntries } from "../budget/dues.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "../budget/spend.ts";
 import { median, roundTo, sum } from "../budget/stats.ts";
 import type { BudgetLine, Category, IsoMonth, Snapshot } from "../domain.ts";
+import { owedFrom } from "../schedule/index.ts";
 import { shownCents, sumCents } from "../views/rounding.ts";
 
 const FLEX_MONTHS = 6;
@@ -21,7 +22,7 @@ const latestAmount = (
 ): number | undefined => {
   const latest = liveEntries(snapshot, month)
     .filter((e) => e.categoryId === categoryId && e.kind !== "paycheck")
-    .sort((a, b) => a.anchor.localeCompare(b.anchor))
+    .sort((a, b) => owedFrom(a).localeCompare(owedFrom(b)))
     .at(-1);
   return latest && Math.abs(latest.amountCents);
 };

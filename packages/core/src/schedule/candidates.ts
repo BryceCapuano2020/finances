@@ -1,7 +1,7 @@
 import { dayNumber } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { cycleDays, graceDays, lateDays, windowDays } from "./cadence.ts";
+import { cycleDays, graceDays, lateDays, owedFrom, windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
 import type { DueCalendar, DueDay } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
@@ -214,7 +214,7 @@ export const candidates = (
         const paidAfter = paidDay > due.day;
         const paidSince = firstPaid.get(entry) ?? payment.date;
         if (paidSince === payment.date) firstPaid.set(entry, payment.date);
-        const owed = due.dueOn >= entry.anchor || paidSince <= due.dueOn;
+        const owed = due.dueOn >= owedFrom(entry) || paidSince <= due.dueOn;
         const candidate = { entry, due, payment, byCategory, offAmount, shared, rank, distance };
         for (const turn of turnsFor(term, paidDay - due.day, owed, bonus)) {
           all.push({ ...candidate, paidAfter, turn });

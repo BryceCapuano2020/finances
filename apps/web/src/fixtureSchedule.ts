@@ -1,5 +1,5 @@
 import {
-  addedAnchor,
+  addedCountsFrom,
   type BudgetLine,
   billAmountEdit,
   type Snapshot as CoreSnapshot,
@@ -81,8 +81,8 @@ export const demoSchedule = (snapshot: CoreSnapshot, commit: Commit): ScheduleCl
       const id = `manual:${crypto.randomUUID()}`;
       const typed = withFields(undefined, id, fields, DEMO_TODAY);
       return write((entries) => {
-        const anchor = addedAnchor(typed, entries, latest.transactions, DEMO_TODAY);
-        const added = { ...typed, anchor };
+        const countsFrom = addedCountsFrom(typed, entries, latest.transactions, DEMO_TODAY);
+        const added = { ...typed, countsFrom };
         return [...entries.filter((e) => !replaces([added], e)), added];
       });
     },
