@@ -7,9 +7,8 @@ import {
   type MerchantSpend,
   monthEnd,
   monthOf,
-  neverPostedIds,
 } from "@finances/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
@@ -22,27 +21,25 @@ import { useActivity } from "../../hooks/useActivity.ts";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
-import { breakdownHref, dayShown } from "../../lib/countedList.ts";
+import { breakdownHref } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
-import { groupByDay } from "../../lib/groupByDay.ts";
 import { categoryHref, objectPath, panelKey } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
-import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
+import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { mergedInto } from "../../lib/mergedCategories.ts";
 import { merchantLogos } from "../../lib/objectData.ts";
 import { overLabel } from "../../lib/planView.ts";
-import { reviewIdsOf } from "../../lib/reviewCount.ts";
 import { readLocation, replace, setParams, useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
-import { TxDrawer } from "../cashflow/TxDrawer.tsx";
 import { mergeTargets } from "../categories/model.ts";
-import { DayGroup, NO_IDS } from "../transactions/DayGroup.tsx";
+import { NO_IDS } from "../transactions/DayGroup.tsx";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
 import { CategoryDelete } from "./CategoryDelete.tsx";
 import { CategoryEdit } from "./CategoryEdit.tsx";
 import { CategoryMissing } from "./CategoryMissing.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
+import { useTxList } from "./useTxList.tsx";
 
 const NO_NETS: ReadonlyMap<string, null> = new Map();
 
@@ -95,7 +92,7 @@ const Merchants = ({
 };
 
 export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
-  const { snapshot, today, patchTransaction } = useData();
+  const { snapshot, today } = useData();
   const toast = useToast();
   const editors = useBudgetEditors();
   const asked = useLocation().params.get("month");
@@ -105,7 +102,6 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const months = useMemo(() => categoryMonthly(core, id, current), [core, id, current]);
   const [picked, setPicked] = useState<string | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
-  const [openTx, setOpenTx] = useState<string | null>(null);
   const [step, setStep] = useState<"edit" | "delete" | null>(null);
   const categoryEdits = useCategoryEdits();
   const target = useMemo(() => ({ kind: "category" as const, id }), [id]);
@@ -126,28 +122,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
       ),
     [core, id, month],
   );
-  const shown = useMemo(() => dayShown(snapshot, rows), [snapshot, rows]);
-  const groups = useMemo(() => groupByDay(rows), [rows]);
-  const names = useMemo(
-    () => new Map(snapshot.categories.map((c) => [c.id, c])),
-    [snapshot.categories],
-  );
-  const tagNames = useMemo(
-    () => new Map((snapshot.tags ?? []).map((t) => [t.id, t.name])),
-    [snapshot.tags],
-  );
-  const toggleReviewed = useCallback(
-    (t: Transaction) => {
-      void patchTransaction(t.id, { reviewed: !t.reviewed });
-      if (!t.reviewed)
-        toast.show("Marked reviewed", {
-          label: "Undo",
-          run: () => patchTransaction(t.id, { reviewed: false }),
-        });
-    },
-    [patchTransaction, toast],
-  );
-  const noPick = useCallback(() => {}, []);
+  const list = useTxList(rows, NO_NETS, NO_IDS);
   const into = category ? undefined : mergedInto(id);
   const intoExists = into !== undefined && snapshot.categories.some((c) => c.id === into);
   useEffect(() => {
@@ -270,30 +245,8 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           }
         >
           <div className="obj-tx" data-category-transactions>
-            {groups.length === 0 ? <span className="muted small">None this month</span> : null}
-            {groups.map((g) => (
-              <DayGroup
-                key={g.date}
-                group={g}
-                spendCents={g.items.length > 1 ? (shown.totals.get(g.date) ?? 0) : 0}
-                shown={shown.rows}
-                partial={shown.partial}
-                names={names}
-                tagNames={tagNames}
-                nets={NO_NETS}
-                transfers={NO_IDS}
-                neverPosted={neverPostedIds(coreSnapshot(snapshot))}
-                reviewIds={reviewIdsOf(snapshot)}
-                categories={snapshot.categories}
-                selectedId={openTx}
-                leaving={NO_IDS}
-                pickerId={null}
-                onSelect={setOpenTx}
-                onToggleReviewed={toggleReviewed}
-                onPick={noPick}
-                onClosePicker={noPick}
-              />
-            ))}
+            {rows.length === 0 ? <span className="muted small">None this month</span> : null}
+            {list.days}
           </div>
         </ObjectSection>
         <ObjectSection title="History">
@@ -316,7 +269,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         ) : null}
       </ObjectLayout>
       {step === "edit" ? <CategoryEdit category={category} onDone={() => setStep(null)} /> : null}
-      {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
+      {list.drawer}
     </>
   );
 };

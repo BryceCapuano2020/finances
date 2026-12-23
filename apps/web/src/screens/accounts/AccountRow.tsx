@@ -1,51 +1,17 @@
-import { type Account, accountRowName, type IsoDate, isDebt } from "@finances/core";
+import { type Account, accountRowName } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sparkline } from "../../charts/Sparkline.tsx";
-import { dataAge } from "../../lib/accountData.ts";
-import { formatBalance, formatCents } from "../../lib/format.ts";
-import { sourceLabel } from "../../lib/labels.ts";
+import { accountBalance } from "../../lib/format.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
+import { type AccountChecks, AgeCell } from "./AgeFigure.tsx";
 import { NotListed } from "./NotListed.tsx";
+import { RenameField, renamedTo } from "./RenameField.tsx";
 
-export interface AccountActions {
+export interface AccountActions extends AccountChecks {
   rename(id: string, name: string | null): void;
   setHidden(id: string, hidden: boolean, name: string): void;
-  today: IsoDate;
-  nowMs: number;
-  checkedAt(account: Account): string;
-  needsSignIn(account: Account): boolean;
-  linkedOn(account: Account): IsoDate | undefined;
 }
-
-const RenameField = ({
-  value,
-  label,
-  onSave,
-  onCancel,
-}: {
-  value: string;
-  label: string;
-  onSave: (name: string, byKey: boolean) => void;
-  onCancel: () => void;
-}) => {
-  const [draft, setDraft] = useState(value);
-  return (
-    <input
-      className="cell-input account-name-input"
-      aria-label={label}
-      value={draft}
-      maxLength={80}
-      ref={(el) => el?.focus()}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => onSave(draft, false)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onSave(draft, true);
-        if (e.key === "Escape") onCancel();
-      }}
-    />
-  );
-};
 
 export const AccountRow = ({
   account,
@@ -62,13 +28,6 @@ export const AccountRow = ({
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const name = accountRowName(account);
-  const age = dataAge(
-    account,
-    actions.nowMs,
-    actions.today,
-    actions.checkedAt(account),
-    actions.needsSignIn(account),
-  );
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
@@ -78,9 +37,8 @@ export const AccountRow = ({
   const finish = (next: string, byKey: boolean) => {
     restoreFocus.current = byKey;
     setEditing(false);
-    const trimmed = next.trim();
-    if (trimmed === name) return;
-    actions.rename(account.id, trimmed === "" ? null : trimmed);
+    const userName = renamedTo(next, name);
+    if (userName !== undefined) actions.rename(account.id, userName);
   };
   return (
     <tr className={account.hidden ? "account-hidden" : undefined}>
@@ -123,27 +81,13 @@ export const AccountRow = ({
       <td className="muted institution" title={account.institution}>
         {account.institution}
       </td>
-      <td
-        className="age num"
-        title={`${sourceLabel(account.source)}, ${age.stale ? "stale" : "current"}`}
-      >
-        <span
-          className="age-figure"
-          role="img"
-          aria-label={`${age.live ? "Synced" : "Imported"} ${age.figure}${age.stale ? ", stale" : ""}`}
-        >
-          <span className={age.stale ? "age-dot" : "age-dot clear"} />
-          {age.figure}
-        </span>
-      </td>
+      <AgeCell account={account} checks={actions} />
       <td className="spark">
         {series.length > 1 ? (
           <Sparkline values={series} width={64} height={16} label={`${name} balance, 90 days`} />
         ) : null}
       </td>
-      <td className="num r balance">
-        {(isDebt(account) ? formatCents : formatBalance)(shownCents)}
-      </td>
+      <td className="num r balance">{accountBalance(account, shownCents)}</td>
       <td className="r account-actions">
         <button
           type="button"
