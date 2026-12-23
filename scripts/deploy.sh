@@ -7,7 +7,7 @@ for arg in "$@"; do
   case "$arg" in
     --yes) assume_yes=1 ;;
     --dry-run) dry_run=1 ;;
-    *) echo "usage: [DEPLOY_SHA=<tested sha on main>] scripts/deploy.sh [--yes] [--dry-run]" >&2; exit 2 ;;
+    *) echo "usage: [DEPLOY_SHA=<tested sha on main>] [OVER_LIVE=<live version>] scripts/deploy.sh [--yes] [--dry-run]" >&2; exit 2 ;;
   esac
 done
 
@@ -28,9 +28,20 @@ remote() {
 }
 
 reader_fix=6b05a35809a8c3bd32aa21c1d6543a0a7403fee3
+deploy_tags() { git for-each-ref --sort=-creatordate --format='%(refname:short) %(contents:subject)' 'refs/tags/deploy-*'; }
+
+live_version() {
+  local status
+  status=$(cd "$root/apps/api" && "${wrangler[@]}" deployments status --json) || return 1
+  ${node_run[@]+"${node_run[@]}"} node -e '
+    const { versions } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    console.log(versions.find((v) => v.percentage === 100).version_id);
+  ' <<<"$status"
+}
+
 live_survives_new_rows() {
   local live
-  live=$(git for-each-ref --sort=-creatordate --count=1 --format='%(refname)' 'refs/tags/deploy-*')
+  live=$(deploy_tags | awk -v v="$before" '$(NF-1) == "version" && $NF == v && !found { print $1; found = 1 }')
   [ -n "$live" ] && git merge-base --is-ancestor "$reader_fix" "$live" 2>/dev/null
 }
 
@@ -52,10 +63,21 @@ plan_rollback() {
 }
 
 rollback_hint() {
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha failed, roll back: $undo ($effect)" >>"$log"
-  echo "Deploy did not finish. Roll back: $undo ($effect)" >&2
-  echo "  (cd apps/api && npx wrangler rollback)" >&2
-  if [ "$undo" = "worker only" ]; then
+  local now logged="$undo" database=1
+  now=$(live_version) || now=""
+  [ "$undo" = "worker and database" ] || database=0
+  if [ "$now" = "$before" ]; then
+    if [ "$database" = 1 ]; then logged="database"; else logged="nothing"; fi
+  fi
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha failed, roll back: $logged ($effect)" >>"$log"
+  echo "Deploy did not finish. Roll back: $logged ($effect)" >&2
+  if [ "$now" = "$before" ]; then
+    echo "  The app was not replaced. Version $before is still live, so do not roll the app back." >&2
+  else
+    [ -n "$now" ] || echo "  Cannot read the live version. Run the next line only if the app is no longer version $before." >&2
+    echo "  (cd apps/api && npx wrangler rollback $before)" >&2
+  fi
+  if [ "$database" = 0 ]; then
     echo "  Leave the database alone. Its restore point is $bookmark." >&2
   else
     echo "  (cd apps/api && npx wrangler d1 time-travel restore finances --bookmark=$bookmark)" >&2
@@ -74,6 +96,16 @@ short=$(git rev-parse --short HEAD)
 
 app_origin=$(grep -m1 '"APP_ORIGIN"' apps/api/wrangler.jsonc | sed -E 's/.*"APP_ORIGIN" *: *"([^"]+)".*/\1/')
 [ -n "$app_origin" ] || fail "APP_ORIGIN not found in wrangler.jsonc"
+
+if [ "$dry_run" = 1 ]; then
+  remote "${wrangler[@]}" deployments status --json
+else
+  before=$(live_version) || fail "cannot read the live version, so nothing was changed"
+  read -r tag _ _ _ tagged <<<"$(deploy_tags | head -n1)"
+  if [ -n "$tag" ] && [ "$tagged" != "$before" ] && [ "${OVER_LIVE:-}" != "$before" ]; then
+    fail "the live app is version $before, not ${tagged:-a known version} from $tag, so nothing was changed: check why, then rerun with OVER_LIVE=$before"
+  fi
+fi
 
 echo "Migrations not yet applied:"
 pending=$(remote "${wrangler[@]}" d1 migrations list DB --remote)
@@ -126,6 +158,7 @@ for _ in 1 2 3 4 5; do
 done
 [ "$healthy" = 1 ] || exit 1
 trap - EXIT
+[ -n "$version" ] || version=$(live_version) || version=""
 
 tag="deploy-$(date -u +%Y%m%d-%H%M)-$short"
 git tag -a "$tag" -m "Deploy $short${version:+ version $version}"
