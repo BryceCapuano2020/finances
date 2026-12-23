@@ -7,3 +7,9 @@ export const Skeleton = () => (
     <div className="skeleton-block short" />
   </div>
 );
+
+export const PlaceSkeleton = ({ size }: { size: "chart" | "short" }) => (
+  <div className="skeleton" aria-hidden="true">
+    <div className={`skeleton-block ${size}`} />
+  </div>
+);

@@ -5,6 +5,7 @@ import {
   categoryTopMerchants,
   type IsoMonth,
   type MerchantSpend,
+  merchantsLackRows,
   monthEnd,
   monthOf,
 } from "@finances/core";
@@ -12,14 +13,17 @@ import { useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
+import { ErrorText } from "../../components/ErrorText.tsx";
 import { HistoryList } from "../../components/object/HistoryList.tsx";
 import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayout.tsx";
 import { PropertyRow } from "../../components/object/PropertyRow.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
+import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
@@ -110,11 +114,13 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const month = [picked, asked].find((m) => m && months.some((x) => x.month === m)) ?? current;
   const pace = useMemo(() => categoryPace(core, id, month, today), [core, id, month, today]);
   const avgMonthCents = pace.avgMonthCents;
-  const top = useMemo(() => categoryTopMerchants(core, id, month), [core, id, month]);
-  const logos = useMemo(
-    () => merchantLogos(snapshot.transactions, id),
-    [snapshot.transactions, id],
+  const { longer, loading, failed } = useLongerSnapshot(merchantsLackRows(core, month));
+  const ranked = longer ?? snapshot;
+  const top = useMemo(
+    () => categoryTopMerchants(coreSnapshot(ranked), id, month),
+    [ranked, id, month],
   );
+  const logos = useMemo(() => merchantLogos(ranked.transactions, id), [ranked.transactions, id]);
   const rows = useMemo(
     () =>
       brandTransactions(categoryActivity(core, id, `${month}-01`, monthEnd(month))).sort((a, b) =>
@@ -230,12 +236,22 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           logos={logos}
           variant={variant}
         />
-        <Merchants
-          title="Top merchants 12 months"
-          rows={top.year}
-          logos={logos}
-          variant={variant}
-        />
+        {loading || failed ? (
+          <ObjectSection title="Top merchants 12 months">
+            {loading ? (
+              <PlaceSkeleton size="short" />
+            ) : (
+              <ErrorText message="Could not load the top merchants" />
+            )}
+          </ObjectSection>
+        ) : (
+          <Merchants
+            title="Top merchants 12 months"
+            rows={top.year}
+            logos={logos}
+            variant={variant}
+          />
+        )}
         <ObjectSection
           title="Transactions"
           aside={

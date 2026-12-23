@@ -1,0 +1,59 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { historyStart } from "../agent/usual.ts";
+import { addMonths, monthOf } from "../dates.ts";
+import type { IsoDate, Snapshot } from "../domain.ts";
+import { tx } from "../insights/testkit.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
+import { holds, snapshotArb } from "../testkit/snapshot.ts";
+import { categoryTopMerchants } from "./category-view.ts";
+import { longerStart, merchantsLackRows, usualLacksRows } from "./longer.ts";
+import { windowed } from "./older.ts";
+
+const everyMonth = (snapshot: Snapshot, today: IsoDate): Snapshot => {
+  const first = snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? monthOf(today);
+  const filler = [];
+  for (let month = first; month < monthOf(today); month = addMonths(month, 1))
+    filler.push(tx({ id: `hidden-${month}`, date: `${month}-01`, countAsSpending: false }));
+  return { ...snapshot, transactions: [...snapshot.transactions, ...filler] };
+};
+
+const household = fc.record({ drawn: snapshotArb, back: fc.integer({ min: 0, max: 12 }) });
+
+describe("a past month near the start of the loaded rows", () => {
+  it("has the full usual line once the longer read is used", () => {
+    holds(household, ({ drawn: { snapshot, today }, back }) => {
+      const full = everyMonth(snapshot, today);
+      const loaded = windowed(full, historyStart(today));
+      const period = periodOf("month", `${addMonths(monthOf(today), -back)}-01`);
+      const long = usualLacksRows(loaded, period);
+      const shown = long ? windowed(full, longerStart(today)) : loaded;
+      const since = long ? longerStart(today) : historyStart(today);
+      expect(comparePeriod(shown, period, today, "usual", since)).toEqual(
+        comparePeriod(full, period, today, "usual", longerStart(today)),
+      );
+    });
+  });
+
+  it("has the full top merchants once the longer read is used", () => {
+    holds(household, ({ drawn: { snapshot, today }, back }) => {
+      const full = everyMonth(snapshot, today);
+      const loaded = windowed(full, historyStart(today));
+      const month = addMonths(monthOf(today), -back);
+      const shown = merchantsLackRows(loaded, month) ? windowed(full, longerStart(today)) : loaded;
+      for (const { id } of full.categories)
+        expect(categoryTopMerchants(shown, id, month)).toEqual(
+          categoryTopMerchants(full, id, month),
+        );
+    });
+  });
+
+  it("asks for nothing when the month being read is the current one", () => {
+    holds(snapshotArb, ({ snapshot, today }) => {
+      const loaded = windowed(snapshot, historyStart(today));
+      expect(usualLacksRows(loaded, periodOf("month", today))).toBe(false);
+      expect(merchantsLackRows(loaded, monthOf(today))).toBe(false);
+    });
+  });
+});

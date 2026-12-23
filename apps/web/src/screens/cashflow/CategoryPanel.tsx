@@ -1,6 +1,8 @@
 import { activityOrder } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { ErrorText } from "../../components/ErrorText.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -36,6 +38,8 @@ export interface PanelProps {
   avgCents: number | null;
   usualCents: number | null;
   rows: Transaction[];
+  loading: boolean;
+  failed: boolean;
   upcoming: UpcomingBill[];
   sort: FlowSort;
   focusOnMount: boolean;
@@ -53,6 +57,8 @@ export const CategoryPanel = ({
   avgCents,
   usualCents,
   rows,
+  loading,
+  failed,
   upcoming,
   sort,
   focusOnMount,
@@ -101,6 +107,8 @@ export const CategoryPanel = ({
           </div>
         ) : null}
       </div>
+      {loading ? <PlaceSkeleton size="short" /> : null}
+      {failed ? <ErrorText message="Could not load the transactions" /> : null}
       {listed ? (
         <>
           <div className="flow-tx-head">

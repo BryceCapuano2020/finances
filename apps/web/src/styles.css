@@ -2909,6 +2909,9 @@ h1:focus {
 .skeleton-block.short {
   height: 120px;
 }
+.skeleton-block.chart {
+  height: 244px;
+}
 .route-slot > .skeleton.leaving {
   position: absolute;
   inset: 0 0 auto;

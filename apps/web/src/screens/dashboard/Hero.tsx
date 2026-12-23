@@ -2,15 +2,19 @@ import {
   breakdownView,
   heroFigures,
   landedCurve,
+  longerStart,
   overviewStrip,
   periodCompareAvailability,
   projectedCurve,
   projectedFlexibleCents,
+  usualLacksRows,
 } from "@finances/core";
 import { memo, useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import { useData } from "../../data.tsx";
+import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, versusName } from "../../lib/compare.ts";
@@ -34,12 +38,15 @@ export const Hero = memo(() => {
   const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);
   const strip = overviewStrip(snapshot, period, today, viewOptions());
-  const available = periodCompareAvailability(snapshot, period, today, historyFrom);
+  const { longer, loading, failed } = useLongerSnapshot(usualLacksRows(snapshot, period));
+  const compared = longer ? coreSnapshot(longer) : snapshot;
+  const since = longer ? longerStart(today) : historyFrom;
+  const available = periodCompareAvailability(compared, period, today, since);
   const { chart: picked, to, setChart, setTo, error } = useSpendingChoice(available);
-  const cmp = spendingView(snapshot, period, today, to, historyFrom);
+  const cmp = spendingView(compared, period, today, to, since);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const versus = versusName(name);
-  const hasReference = cmp.referenceComplete;
+  const hasReference = cmp.referenceComplete && !loading && !failed;
   const upcoming = period.start > today;
   const chart = hasReference ? picked : picked === "difference" ? "flexible" : picked;
   const difference = chart === "difference";
@@ -94,24 +101,28 @@ export const Hero = memo(() => {
           onTo={setTo}
         />
       </Strip>
-      <ErrorText message={error} />
-      <PaceChart
-        current={cmp.current}
-        reference={hasReference ? cmp.reference : []}
-        projection={projection}
-        period={period}
-        hover={hover}
-        onHover={setHovered}
-        referenceName={name}
-        versus={versus}
-        label={`Spent and ${name}`}
-        chart={chart}
-        first={firstDataIndex(
-          period,
-          period.kind === "year" ? (snapshot.older?.firstDate ?? historyFrom) : historyFrom,
-        )}
-        planCents={planned ? figures.flexPlanCents : null}
-      />
+      <ErrorText message={failed ? "Could not load the usual line" : error} />
+      {loading ? (
+        <PlaceSkeleton size="chart" />
+      ) : (
+        <PaceChart
+          current={cmp.current}
+          reference={hasReference ? cmp.reference : []}
+          projection={projection}
+          period={period}
+          hover={hover}
+          onHover={setHovered}
+          referenceName={name}
+          versus={versus}
+          label={`Spent and ${name}`}
+          chart={chart}
+          first={firstDataIndex(
+            period,
+            period.kind === "year" ? (snapshot.older?.firstDate ?? historyFrom) : historyFrom,
+          )}
+          planCents={planned ? figures.flexPlanCents : null}
+        />
+      )}
       {period.kind === "year" ? (
         <div className="spend-lower solo">{breakdown}</div>
       ) : (

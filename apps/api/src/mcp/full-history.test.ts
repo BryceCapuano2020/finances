@@ -6,12 +6,14 @@ import {
   comparePeriod,
   historyStart,
   includedFlexible,
+  longerStart,
   periodOf,
   planView,
   planViews,
   reviewQueueIn,
   type Snapshot,
   unpairedPaybacks,
+  usualLacksRows,
   withoutBillMoney,
   yearView,
 } from "@finances/core";
@@ -158,6 +160,22 @@ describe("a question about the past is answered from the whole history", () => {
     expect(out.compare).toBe(compare);
     expect(out.current_cents).toEqual(cmp.current);
     expect(out.reference_cents).toEqual(cmp.reference);
+  });
+
+  it("draws the usual line of an early loaded month as the Overview does", async () => {
+    const { ledger, tool } = await setup();
+    const period = periodOf("month", "2030-02-01");
+    const start = historyStart(TODAY);
+    const loaded = await ledger.snapshot(start, TODAY);
+    expect(usualLacksRows(loaded, period)).toBe(true);
+    const longer = await ledger.snapshot(longerStart(TODAY), TODAY);
+    const lineOf = (snapshot: Snapshot, since: string) =>
+      comparePeriod(includedFlexible(snapshot), period, TODAY, "usual", since).reference;
+    const screen = lineOf(longer, longerStart(TODAY));
+    expect(screen).not.toEqual(lineOf(loaded, start));
+    const args = { pace: "month", date: period.start, compare: "usual" };
+    const out = (await tool(getSpending, args)).pace;
+    expect(out.reference_cents).toEqual(screen);
   });
 
   it("averages a category page at the edge of the year from the months before", async () => {
