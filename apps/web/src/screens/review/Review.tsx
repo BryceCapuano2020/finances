@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef } from "react";
+import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { leaveRef } from "../../lib/motion.ts";
@@ -108,7 +108,8 @@ export const Review = () => {
     pickerTx.current = r.tx?.id;
   }, [r.mode, r.tx?.id]);
 
-  useEffect(() => {
+  // A layout effect, so the keys work as soon as the card is on screen, not after a later flush.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const chord = e.timeStamp - lastG.current < CHORD_MS;
       lastG.current = e.key === "g" && !isTyping(e.target) ? e.timeStamp : Number.NEGATIVE_INFINITY;
