@@ -20,6 +20,7 @@ import {
   arg as s,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
+import { historyFrom } from "./load.ts";
 
 export const PACE_KINDS = ["day", "week", "month", "year"] as const;
 export const COMPARE_TO = ["usual", "previous", "lastYear"] as const;
@@ -38,15 +39,17 @@ export const pace = s.obj({
   days_left: s.opt(s.int(0)),
 });
 
+/** A period the app can open is drawn from its window, so it matches. An older one reads all history. */
 export const paceOf = async (
   ctx: ToolContext,
-  snapshot: Snapshot,
+  app: Snapshot,
+  history: Snapshot,
   kind: PeriodKind,
   date: IsoDate,
   compare: CompareTo | undefined,
 ) => {
   const period = periodOf(kind, date);
-  const limits = periodLimits(snapshot, ctx.today);
+  const limits = periodLimits(history, ctx.today);
   if (period.end < limits.first || period.start > limits.last)
     throw invalidInput(
       "the pace chart runs from the first transaction to next month",
@@ -56,9 +59,14 @@ export const paceOf = async (
         date: "2030-01-15",
       },
     );
+  const onApp = period.end >= periodLimits(app, ctx.today).first;
+  const snapshot = onApp ? app : history;
+  const since = onApp ? historyFrom(ctx) : undefined;
   const wanted = compare ?? (await ctx.ledger.preferences()).compareTo;
-  const to = periodCompareAvailability(snapshot, period, ctx.today)[wanted] ? wanted : "usual";
-  const cmp = comparePeriod(includedFlexible(snapshot), period, ctx.today, to);
+  const to = periodCompareAvailability(snapshot, period, ctx.today, since)[wanted]
+    ? wanted
+    : "usual";
+  const cmp = comparePeriod(includedFlexible(snapshot), period, ctx.today, to, since);
   const reference = cmp.referenceComplete ? cmp.reference : [];
   const last = cmp.current.length - 1;
   const month = monthOf(period.start);
@@ -67,7 +75,7 @@ export const paceOf = async (
     hero && hero.daysLeft > 0 && projectionShown(periodThrough(period, ctx.today))
       ? projectedCurve(cmp.current, reference)
       : null;
-  const end = curve ? projectedFlexibleCents(snapshot, month, ctx.today, to) : null;
+  const end = curve ? projectedFlexibleCents(snapshot, month, ctx.today, to, since) : null;
   return {
     from: period.start,
     to: period.end,

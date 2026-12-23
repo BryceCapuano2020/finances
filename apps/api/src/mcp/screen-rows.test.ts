@@ -11,6 +11,7 @@ import {
   netCents,
   otherByDay,
   paybackNet,
+  periodCompareAvailability,
   periodOf,
   projectedCurve,
   projectedFlexibleCents,
@@ -68,6 +69,40 @@ describe("the Overview pace chart", () => {
       left_cents: hero.flexLeftCents,
       days_left: hero.daysLeft,
     });
+  });
+});
+
+describe("the pace chart with more history than the app loads", () => {
+  // Three years of rows, each month dearer than the next, so an older month moves every average.
+  const older = Array.from({ length: 30 }, (_, i) => {
+    const month = `${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+    return ["04", "13", "22"].map((day) =>
+      makeTransaction({
+        id: `old-${month}-${day}`,
+        date: `${month}-${day}`,
+        categoryId: "c1",
+        amountCents: -40_000 + 500 * i,
+      }),
+    );
+  }).flat();
+
+  it.each([
+    ["year", "2030-01-01", "usual"],
+    ["month", "2030-01-10", "lastYear"],
+    ["month", "2029-04-10", "usual"],
+    ["week", "2029-03-12", "usual"],
+    ["month", "2030-02-10", "usual"],
+  ] as const)("matches the screen for the %s of %s against %s", async (kind, date, compare) => {
+    const w = await screenWorld(older);
+    const snapshot = await w.screen();
+    const period = periodOf(kind, date);
+    const available = periodCompareAvailability(snapshot, period, TODAY, HISTORY);
+    const to = available[compare] ? compare : "usual";
+    const cmp = comparePeriod(includedFlexible(snapshot), period, TODAY, to, HISTORY);
+    const out = await w.read(getSpending, { pace: kind, date, compare });
+    expect(out.pace.compare).toBe(to);
+    expect(out.pace.current_cents).toEqual(cmp.current);
+    expect(out.pace.reference_cents).toEqual(cmp.referenceComplete ? cmp.reference : []);
   });
 });
 
@@ -262,6 +297,22 @@ describe("Transactions", () => {
     const search = (text: string) => w.read(searchTransactions, { counted_month: "2030-02", text });
     expect((await search("zed")).rows).toEqual([]);
     expect((await search("big box")).rows.map((r: { id: string }) => r.id)).toEqual(["cut"]);
+  });
+
+  it("searches a counted month by the name the list shows", async () => {
+    const w = await screenWorld([
+      makeTransaction({
+        id: "masked",
+        date: "2030-02-06",
+        categoryId: "c1",
+        merchant: "ACME (...1234) STORE",
+      }),
+    ]);
+    const out = await w.read(searchTransactions, {
+      counted_month: "2030-02",
+      text: "Acme Store",
+    });
+    expect(out.rows.map((r: { id: string }) => r.id)).toEqual(["masked"]);
   });
 
   it("says which rule set a row", async () => {

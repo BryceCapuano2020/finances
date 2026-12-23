@@ -63,3 +63,4 @@ export * from "./sync/index.ts";
 export * from "./telemetry/index.ts";
 export * from "./views/index.ts";
 export * from "./views/list-filter.ts";
+export * from "./views/row-title.ts";

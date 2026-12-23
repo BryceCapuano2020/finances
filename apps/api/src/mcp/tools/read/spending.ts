@@ -159,7 +159,7 @@ export const getSpending = readTool({
         to: "2030-12-31",
       });
     const snapshot = await loadHistory(ctx);
-    const recent = merchant === undefined ? snapshot : await loadSnapshot(ctx);
+    const recent = merchant === undefined && !input.pace ? snapshot : await loadSnapshot(ctx);
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -180,7 +180,7 @@ export const getSpending = readTool({
     const month = asked.month;
     const transfers = month ? transfersByDay(snapshot, month) : new Map();
     const chart = input.pace
-      ? await paceOf(ctx, snapshot, input.pace, input.date ?? ctx.today, input.compare)
+      ? await paceOf(ctx, recent, snapshot, input.pace, input.date ?? ctx.today, input.compare)
       : null;
     if (category !== undefined && !month)
       throw invalidInput("a category page is for one month", "Pass month, not from and to.", {

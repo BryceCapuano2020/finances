@@ -1,4 +1,5 @@
 import {
+  type Account,
   categoryRuleId,
   countedByParent,
   countedSpentCents,
@@ -14,12 +15,12 @@ import {
   paybackNet,
   readCursor,
   requireRef,
+  rowTitle,
   type Snapshot,
   arg as s,
   sourceMerchantOf,
   type Transaction,
   transactionObject,
-  venmoRow,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
@@ -152,13 +153,15 @@ const inCountedList = (
   month: IsoMonth,
   categoryIds: string[] | undefined,
   text: string | undefined,
+  accounts: readonly Account[],
 ) => {
+  const institutions = new Map(accounts.map((a) => [a.id, a.institution]));
   const counted = countedByParent(snapshot, [month]);
   return filterTransactions(
     rows.filter((t) => counted.has(t.id)),
     { ...(categoryIds ? { categoryIds } : {}), ...(text ? { text } : {}) },
     snapshot.categories,
-    { titleOf: (t) => venmoRow({ ...t, merchant: t.merchant }, undefined)?.person ?? "" },
+    { titleOf: (t) => rowTitle(t, institutions.get(t.accountId)).title },
   );
 };
 
@@ -237,7 +240,14 @@ export const searchTransactions = readTool({
       const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const month = args.counted_month;
       const matched = month
-        ? inCountedList(snapshot, ofName, month, categoryIds, args.text)
+        ? inCountedList(
+            snapshot,
+            ofName,
+            month,
+            categoryIds,
+            args.text,
+            await ctx.ledger.accounts(),
+          )
         : ofName;
       const present = toRow(snapshot, format === "detailed");
       const page = matched.slice(offset, offset + limit + 1).map(present);
