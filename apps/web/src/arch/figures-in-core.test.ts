@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { isScanned, moneyMath } from "./moneyMath.ts";
 
 const SRC = join(import.meta.dirname, "..");
+const VIEWS = join(SRC, "../../../packages/views");
 
 const ALLOWLIST: string[] = [];
 
@@ -14,10 +15,14 @@ const sources = (dir: string): string[] =>
     return /\.tsx?$/.test(entry.name) ? [path] : [];
   });
 
-const offenders = () =>
-  sources(SRC)
+const scanned = () =>
+  [SRC, join(VIEWS, "src"), join(VIEWS, "scripts")]
+    .flatMap(sources)
     .map((path) => relative(SRC, path))
-    .filter(isScanned)
+    .filter(isScanned);
+
+const offenders = () =>
+  scanned()
     .map((file) => ({ file, hits: moneyMath(readFileSync(join(SRC, file), "utf8")) }))
     .filter(({ hits }) => hits.length > 0);
 
@@ -40,9 +45,7 @@ const minMaxOverCents = (source: string): { line: number; text: string }[] => {
 };
 
 const minMaxOffenders = () =>
-  sources(SRC)
-    .map((path) => relative(SRC, path))
-    .filter(isScanned)
+  scanned()
     .filter((file) => !ALLOWLIST.includes(file))
     .flatMap((file) =>
       minMaxOverCents(readFileSync(join(SRC, file), "utf8")).map(
@@ -59,11 +62,15 @@ const show = (list: ReturnType<typeof offenders>) =>
     .join("\n");
 
 describe("figures come from core", () => {
+  it("scans the shared views as well as web", () => {
+    expect(scanned().some((file) => file.includes("packages/views/src/"))).toBe(true);
+  });
+
   it("has no money math in files off the allowlist", () => {
     const fresh = offenders().filter(({ file }) => !ALLOWLIST.includes(file));
     expect(
       show(fresh),
-      "Move this math into packages/core and show what core returns. Web only lays out and formats.",
+      "Move this math into packages/core and show what core returns. Web and views only lay out and format.",
     ).toBe("");
   });
 

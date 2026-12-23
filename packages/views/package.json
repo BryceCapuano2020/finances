@@ -1,0 +1,21 @@
+{
+  "name": "@finances/views",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "print-view": "node scripts/print-view.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --isolate=false"
+  },
+  "dependencies": {
+    "@finances/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  }
+}
