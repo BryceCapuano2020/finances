@@ -112,7 +112,7 @@ cleanup() {
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
     rm -rf "$work-e2e" "$work-e2e2"
   fi
-  [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null; rm -rf "$verify_dir.beat-$$"; }
+  [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null || true; rm -rf "$verify_dir.beat-$$"; }
   ! $holding_remote || release_remote_lock
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
@@ -361,7 +361,10 @@ take_remote_lock() {
 
 refresh_remote_lock() {
   $holding_remote || return 0
-  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 && write_remote_lock || echo "Could not refresh the merge lock." >&2
+  local held
+  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 &&
+    { ! held="$(cat "$(lock_file)" 2>/dev/null)" || [ "${held#* }" = "$merge_id" ]; } &&
+    write_remote_lock || echo "Could not refresh the merge lock." >&2
 }
 
 beat_clone() {
@@ -383,10 +386,15 @@ start_heartbeat() {
   heartbeat_pid=$!
 }
 release_remote_lock() {
+  local n
   holding_remote=false
-  git -C "$verify_dir" pull -q --rebase || true
-  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
-  git -C "$verify_dir" rm -q locks/merge && git -C "$verify_dir" commit -qm "merge unlock: $merge_id" && git -C "$verify_dir" push -q
+  for n in 1 2 3; do
+    git -C "$verify_dir" pull -q --rebase || true
+    [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
+    git -C "$verify_dir" rm -q locks/merge && git -C "$verify_dir" commit -qm "merge unlock: $merge_id" || return 0
+    git -C "$verify_dir" push -q && return 0
+    git -C "$verify_dir" reset -q --hard HEAD~1
+  done
 } >/dev/null 2>&1
 
 process_start() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }

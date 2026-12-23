@@ -554,4 +554,31 @@ expect "--ready does not spin when GitHub cannot be read after the test" "$(grep
 run="$(during 'touch "$BOX/unreadable/1.once"' --ready)"
 expect "--ready looks at a PR left out after the test again" "$(head -n 1 <<<"$run" | grep -c 'merge 1;') $(said 'PR 1 was already tested')" "1 0"
 
+dead_beat() {
+  {
+    echo 'set -euo pipefail; stage_pid="" watchdog_pid="" work="" pending=" " logmain=x holding_lock=true holding_remote=true remote_lock_ttl=600'
+    sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p; /^cleanup()/,/^}/p' "$here/merge-pr.sh"
+    echo "lock=$tmp/local.lock verify_dir=$tmp/a merge_id=a"
+    echo 'mkdir -p "$lock"; true & heartbeat_pid=$!; wait; trap cleanup EXIT'
+    echo "${1:-}"
+  } >"$tmp/dead.sh"
+  bash "$tmp/dead.sh" >/dev/null 2>&1
+  echo "rc=$? local=$([ -e "$tmp/local.lock" ] && echo held || echo free) remote=$(remote_has)"
+}
+seed_lock "$(date +%s) a"
+expect "an ended heartbeat does not keep the locks held" "$(dead_beat)" "rc=0 local=free remote=none"
+seed_lock "$(date +%s) b"
+expect "an ended heartbeat leaves another lane's lock alone" "$(dead_beat)" "rc=0 local=free remote=b"
+seed_lock "$(date +%s) b"
+expect "a refresh never takes back a lock another lane holds" "$(dead_beat refresh_remote_lock)" "rc=0 local=free remote=b"
+seed_lock "$(date +%s) a"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/lock.git/hooks/pre-receive" && chmod +x "$tmp/lock.git/hooks/pre-receive"
+expect "a refused unlock still frees the local lock" "$(dead_beat)" "rc=0 local=free remote=a"
+expect "a refused unlock leaves no unpushed commit behind" "$(command git -C "$tmp/a" rev-list --count origin/main..HEAD)" 0
+rm -f "$tmp/lock.git/hooks/pre-receive"
+command git -C "$tmp/a" pull -q --rebase
+seed_lock "$(date +%s) a"
+printf '#!/bin/sh\n[ -e refused ] || { touch refused; exit 1; }\n' >"$tmp/lock.git/hooks/pre-receive" && chmod +x "$tmp/lock.git/hooks/pre-receive"
+expect "an unlock refused once is tried again" "$(dead_beat)" "rc=0 local=free remote=none"
+rm -f "$tmp/lock.git/hooks/pre-receive"
 exit $fails
