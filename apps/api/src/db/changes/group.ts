@@ -3,6 +3,7 @@ import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
 import { guardedUndo, stopped, undoGuards } from "./guard.ts";
 import { linkGuards } from "./links.ts";
+import { withMergedLines, withoutMovedLines } from "./merged-lines.ts";
 import {
   changeBatch,
   parseRecord,
@@ -78,7 +79,9 @@ export const undoGroup = async (
   for (const [i, rows] of batchRows.entries())
     for (const tbl of new Set(rows.map((r) => r.tbl)))
       for (const [k, v] of await currentJson(db, found[i]?.id ?? "", tbl)) current.set(k, v);
-  const changed = netRows(batchRows).filter((r) => r.before_json !== r.after_json);
+  const changed = netRows(batchRows.map(withoutMovedLines)).filter(
+    (r) => r.before_json !== r.after_json,
+  );
   const stale = (r: StoredRow) =>
     r.tbl === RETIRED_TABLE ||
     isStale(
@@ -86,11 +89,15 @@ export const undoGroup = async (
       parseRecord(r.after_json),
       parseRecord(current.get(rowKey(r)) ?? null),
     );
-  const fresh = withoutStranded(
+  const kept = withoutStranded(
     changed.filter((r) => !stale(r)),
     changed,
   );
   const skipped = changed.filter(stale).flatMap(toChangeRows);
+  const fresh = await withMergedLines(
+    db,
+    kept.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
+  );
   if (!fresh.length) return changed.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
   if (dryRun)
     return {
@@ -107,11 +114,7 @@ export const undoGroup = async (
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
   const down = await writeDownBeforeUndo(db, openMonth, batchRows, fresh);
-  const guards = await undoGuards(
-    db,
-    ids,
-    fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
-  );
+  const guards = await undoGuards(db, ids, fresh);
   const links = linkGuards(db, fresh);
   const write = () =>
     log.write(
