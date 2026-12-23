@@ -24,7 +24,7 @@ const AccountName = ({ account }: { account: Account }) => {
         open(target);
       }}
     >
-      {name}
+      <span>{name}</span>
     </a>
   );
 };

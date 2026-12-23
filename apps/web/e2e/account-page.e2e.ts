@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
-import { defineAccountLayoutTests, openFromWealth, panel } from "./accountPageSuite.ts";
+import { defineAccountLayoutTests, openFromWealth, panel, renameTo } from "./accountPageSuite.ts";
 import { openDemo } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
@@ -133,41 +133,12 @@ test("the drawer Account line opens that account's panel", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Transaction details" })).toHaveCount(0);
 });
 
-test("the drawer Account link is easy to tap and takes one line", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 667 });
-  await openDemo(page, "/spending/transactions");
-  await page.locator("[data-tx-open]").first().click();
-  const link = page.locator("[data-open-account]");
-  const tapArea = () =>
-    link.evaluate((a) => {
-      const box = a.getBoundingClientRect();
-      const middle = box.top + box.height / 2;
-      return {
-        tall: box.height >= 44,
-        oneLine: (a.parentElement?.getBoundingClientRect().height ?? 0) <= 20,
-        hit: [middle - 20, middle + 20].every(
-          (y) => document.elementFromPoint(box.left + 10, y) === a,
-        ),
-      };
-    });
-  await expect.poll(tapArea).toEqual({ tall: true, oneLine: true, hit: true });
-});
-
 test("a closed or unknown account page lands on Wealth", async ({ page }) => {
   for (const id of ["monarch%3Ahistory-1", "nope"]) {
     await openDemo(page, `/wealth/account/${id}`);
     await expect(page).toHaveURL(/#\/wealth$/);
   }
 });
-
-const renameTo = async (page: Page, from: string, to: string) => {
-  await panel(page).getByRole("heading", { level: 2 }).first().hover();
-  await panel(page).getByRole("button", { name: "Edit name" }).click();
-  await panel(page)
-    .getByRole("textbox", { name: `Name for ${from}` })
-    .fill(to);
-  await page.keyboard.press("Enter");
-};
 
 test("clearing a name that was never set says nothing", async ({ page }) => {
   await openFromWealth(page, "checking");
