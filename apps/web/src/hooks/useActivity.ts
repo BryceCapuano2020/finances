@@ -25,6 +25,7 @@ import {
   type UndoResult,
   undoRefusal,
 } from "../lib/activity.ts";
+import { useBankRows } from "../lib/listEdits.ts";
 import type { SyncRunView } from "../lib/syncRuns.ts";
 import { inBackground } from "../telemetry/index.ts";
 
@@ -168,6 +169,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       return;
     }
   }, [demo, connection, object]);
+  useBankRows(syncWithServer);
 
   const finish = useCallback(
     (result: UndoResult, key: string, message: string) => {

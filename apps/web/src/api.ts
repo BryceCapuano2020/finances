@@ -21,15 +21,20 @@ export class NetworkError extends TypeError {
 
 export const REQUEST_TIMEOUT_MS = 20_000;
 
+interface SendOptions {
+  caller?: AbortSignal | undefined;
+  headOnly?: boolean;
+  timeoutMs?: number | undefined;
+}
+
 const send = async (
   method: string,
   path: string,
   body?: unknown,
-  caller?: AbortSignal,
-  headOnly = false,
+  { caller, headOnly, timeoutMs = REQUEST_TIMEOUT_MS }: SendOptions = {},
 ) => {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const stop = () => controller.abort();
   caller?.addEventListener("abort", stop);
   const finishRequest = trackRequest();
@@ -99,25 +104,25 @@ const request = async <T>(
   method: string,
   path: string,
   body?: unknown,
-  caller?: AbortSignal,
+  options?: SendOptions,
 ): Promise<T> => {
   if (method !== "GET") writes += 1;
-  const { res, text } = await send(method, path, body, caller);
+  const { res, text } = await send(method, path, body, options);
   refuse(method, path, res, text);
   return (text ? JSON.parse(text) : undefined) as T;
 };
 
 export const checkDownload = async (path: string): Promise<void> => {
-  const { res, text } = await send("GET", path, undefined, undefined, true);
+  const { res, text } = await send("GET", path, undefined, { headOnly: true });
   refuse("GET", path, res, text);
 };
 
 export const getJson = <T>(path: string, caller?: AbortSignal): Promise<T> =>
-  request<T>("GET", path, undefined, caller);
+  request<T>("GET", path, undefined, { caller });
 export const patchJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PATCH", path, body);
-export const postJson = <T>(path: string, body: unknown = {}): Promise<T> =>
-  request<T>("POST", path, body);
+export const postJson = <T>(path: string, body: unknown = {}, timeoutMs?: number): Promise<T> =>
+  request<T>("POST", path, body, { timeoutMs });
 export const putJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PUT", path, body);
 export const deleteJson = <T>(path: string, body?: unknown): Promise<T> =>

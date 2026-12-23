@@ -10,6 +10,7 @@ import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import { viewOptions } from "../lib/format.ts";
+import { useBankRows } from "../lib/listEdits.ts";
 
 export type DuplicatesStatus = "loading" | "ready" | "failed";
 
@@ -45,6 +46,7 @@ export const useDuplicates = () => {
   useEffect(() => {
     void load();
   }, [load]);
+  useBankRows(load);
 
   const reload = useCallback(async () => {
     await Promise.all([load(), refresh().catch(() => {})]);
