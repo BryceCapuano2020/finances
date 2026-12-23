@@ -1,4 +1,4 @@
-import { gapChart, gapSeries, type Period, paceAxis, paceChart } from "@finances/core";
+import { gapChart, gapSeries, heldAxis, type Period, paceChart } from "@finances/core";
 import { chartEnds, tipRows } from "@finances/views/overview/hero";
 import {
   type KeyboardEvent,
@@ -44,6 +44,8 @@ export const PaceChart = ({
   chart: mode,
   first,
   planCents,
+  reserveCents,
+  note,
 }: {
   current: number[];
   reference: number[];
@@ -57,6 +59,8 @@ export const PaceChart = ({
   chart: SpendingChart;
   first: number;
   planCents: number | null;
+  reserveCents: number | null;
+  note: string | null;
 }) => {
   const { today } = useData();
   const [plotRef, width] = useWidth();
@@ -69,7 +73,7 @@ export const PaceChart = ({
   const difference = mode === "difference" && reference.length > 0;
   const gap = gapSeries(current, reference, projection !== null);
   const flat = gapChart(gap.line, gap.projection, length);
-  const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
+  const axis = heldAxis([...current, ...(projection ?? [])], reference, reserveCents, planCents);
   const chart = paceChart({ current, reference, projection, axis, planCents });
   const fullLine = scaled(difference ? flat.line : chart.line);
   const line = fullLine.slice(from);
@@ -92,6 +96,7 @@ export const PaceChart = ({
     reference,
     projection,
     planCents,
+    reserveCents,
     partial,
     upcoming,
   });
@@ -101,11 +106,14 @@ export const PaceChart = ({
     spent: chart.end.y,
     plan: chart.planY ?? 0,
   };
-  const endYs = ends.map((e) => endY[e.on] * PLOT_HEIGHT);
+  const waitingY = (cents: number) =>
+    paceChart({ current, reference: [cents], projection, axis, planCents }).referenceLine[0]?.y ??
+    1;
+  const endYs = ends.map((e) => (e.waiting ? waitingY(e.cents) : endY[e.on]) * PLOT_HEIGHT);
   const half = END_LABEL_GAP / 2;
-  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => {
-    const { name, cents, on } = ends[i] as (typeof ends)[number];
-    return { name, cents, ...(on === "plan" ? { plan: true } : {}), y };
+  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).flatMap((y, i) => {
+    const { name, cents, on, waiting } = ends[i] as (typeof ends)[number];
+    return waiting ? [] : [{ name, cents, ...(on === "plan" ? { plan: true } : {}), y }];
   });
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -151,15 +159,7 @@ export const PaceChart = ({
       ? null
       : tipRows(
           shownFormat(),
-          {
-            period,
-            current,
-            reference,
-            projection,
-            name: referenceName,
-            upcoming,
-            difference,
-          },
+          { period, current, reference, projection, name: referenceName, upcoming, difference },
           hover,
         );
   const tipRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +259,11 @@ export const PaceChart = ({
           </span>
         ) : null}
         <EndLabels labels={endLabels} />
+        {note ? (
+          <span className="spend-note" role="alert">
+            {note}
+          </span>
+        ) : null}
         {difference ? (
           <>
             <span className="spend-side top">More than {versus}</span>

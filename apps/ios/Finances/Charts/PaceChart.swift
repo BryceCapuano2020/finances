@@ -26,6 +26,14 @@ struct PaceChart: View {
     }
 
     var body: some View {
+        if chart.waiting {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+        } else {
+            plot
+        }
+    }
+
+    private var plot: some View {
         Chart {
             ForEach(spots(chart.reference)) { spot in
                 LineMark(x: .value("Day", spot.index), y: .value(chart.referenceName, spot.cents), series: .value("Line", "reference"))
@@ -89,6 +97,11 @@ struct PaceChart: View {
             }
         }
         .chartOverlay(alignment: .topLeading) { _ in sides }
+        .overlay(alignment: .top) {
+            if let note = chart.note {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+        }
         .chartXSelection(value: $selected)
         .sensoryFeedback(.selection, trigger: point?.index) { _, new in new != nil }
         .frame(height: 200)

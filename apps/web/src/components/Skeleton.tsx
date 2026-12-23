@@ -7,3 +7,9 @@ export const Skeleton = () => (
     <div className="skeleton-block short" />
   </div>
 );
+
+export const PlaceSkeleton = ({ height }: { height: number }) => (
+  <div className="skeleton" aria-hidden="true">
+    <div className="skeleton-block" style={{ height }} />
+  </div>
+);

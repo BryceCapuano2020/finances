@@ -39,6 +39,10 @@ public struct OverviewView: Codable, Sendable, Equatable {
         public var flexible: Flexible?
     }
 
+    public struct Longer: Codable, Sendable, Equatable {
+        public var from: String
+    }
+
     public struct Bills: Codable, Sendable, Equatable {
         public var label: String
         public var value: String
@@ -105,6 +109,8 @@ public struct OverviewView: Codable, Sendable, Equatable {
 
         public var label: String
         public var mode: String
+        public var waiting: Bool
+        public var note: String?
         public var versus: String
         public var referenceName: String
         public var current: [Int]
@@ -252,6 +258,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
     }
 
     public var period: PeriodBarView
+    public var longer: Longer?
     public var upcoming: String?
     public var headline: Headline
     public var bills: Bills?
