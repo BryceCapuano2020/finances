@@ -12,6 +12,18 @@ const IN_IDS = "IN (SELECT value FROM json_each(?1))";
 export const editedSinceMatch = async (db: D1Database, session: string) =>
   editedSince(db, JSON.stringify(await sessionAccounts(db, session)), session, "match");
 
+export const heldBlocker = async (db: D1Database, itemId: string, session: string) => {
+  const accounts = await sessionAccounts(db, session);
+  if (!accounts.length) return "unknown" as const;
+  const running = await matchingSession(db, itemId);
+  if (running && running !== session) return "linking" as const;
+  if (await addedByHand(db, JSON.stringify(accounts), JSON.stringify([session])))
+    return "added_by_hand" as const;
+  if (running) return null;
+  const edited = await editedSinceMatch(db, session);
+  return edited ? { edited } : null;
+};
+
 const holdAgain = (db: D1Database, itemId: string, ids: string, error: string | null) => [
   db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
   db

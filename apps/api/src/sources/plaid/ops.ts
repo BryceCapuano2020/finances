@@ -1,9 +1,9 @@
 import type { ChangeRow } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
-import { undoHeld } from "./held-undo.ts";
+import { heldBlocker, undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
-import { undoLink, withLinkLock } from "./link-drive.ts";
-import { tryLock, unlock } from "./locks.ts";
+import { linkBlocker, linkLock, undoLink, withLinkLock } from "./link-drive.ts";
+import { isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
 
 const LINK_PREFIX = "link:";
@@ -23,6 +23,39 @@ export type UndoResult =
     }
   | { kind: "edited"; message: string };
 
+const refusal = (
+  found: "unknown" | "added_by_hand" | "linking" | { edited: string },
+): Exclude<UndoResult, { kind: "done" | "nothing_restored" }> => {
+  if (found === "unknown") return { kind: "unknown_run" };
+  if (typeof found === "string") return { kind: found };
+  return { kind: "edited", message: found.edited };
+};
+
+const sessionUndone = async (db: D1Database, session: string, itemId: string) =>
+  (
+    await db
+      .prepare(
+        `SELECT MIN(undone_by IS NOT NULL) AS undone FROM change_batches
+         WHERE session_id = ?1 AND undoes IS NULL
+           AND NOT EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ?2 AND status = 'linking')`,
+      )
+      .bind(session, itemId)
+      .first<{ undone: number | null }>()
+  )?.undone === 1;
+
+export const linkUndoRefusal = async (
+  db: D1Database,
+  id: string,
+  now: Date,
+): Promise<Exclude<UndoResult, { kind: "done" | "nothing_restored" }> | null> => {
+  const [, itemId = "", held] = id.split(":");
+  if (await isLocked(db, now)) return { kind: "sync_running" };
+  if (await isLocked(db, now, linkLock(itemId))) return { kind: "linking" };
+  if (await sessionUndone(db, id, itemId)) return { kind: "undone" };
+  const found = held ? await heldBlocker(db, itemId, id) : await linkBlocker(db, itemId);
+  return found ? refusal(found) : null;
+};
+
 const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<UndoResult> => {
   const [, itemId = "", held] = id.split(":");
   const found = await db
@@ -35,10 +68,8 @@ const undoLinkSession = async (db: D1Database, id: string, now: Date): Promise<U
     const skipped = await withLinkLock(db, itemId, now, async () =>
       held ? undoHeld(db, itemId, id, now.toISOString()) : undoLink(db, itemId, now.toISOString()),
     );
-    if (skipped === "unknown") return { kind: "unknown_run" };
-    if (skipped === "added_by_hand" || skipped === "linking") return { kind: skipped };
-    if (skipped && "edited" in skipped) return { kind: "edited", message: skipped.edited };
-    return skipped ? { kind: "done", skipped, batchId: null } : { kind: "linking" };
+    if (!skipped) return { kind: "linking" };
+    return Array.isArray(skipped) ? { kind: "done", skipped, batchId: null } : refusal(skipped);
   } finally {
     await unlock(db);
   }

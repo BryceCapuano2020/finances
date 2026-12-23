@@ -1,4 +1,5 @@
 import { type ChangeRow, arg as s, snakeKeys } from "@finances/core";
+import { plainObject } from "../../../parse.ts";
 import {
   type ConnectionView,
   defineTool,
@@ -59,13 +60,15 @@ const connectionRow = s.obj({
   newest_run_id: s.nullable(s.str()),
   consent_expires_at: s.nullable(s.str()),
   new_accounts: s.bool(),
+  waiting: s.bool(),
+  matching: s.bool(),
 });
 
 const listConnections = defineTool<Record<string, never>, { rows: ConnectionView[] }>({
   name: "list_connections",
   title: "List connections",
   description:
-    "Bank connections: status, history ready, last check, error and newest run_id for undo_sync_run. No tokens.",
+    "Bank connections: status, history ready, last check, error, accounts waiting for a match, a running match and newest run_id for undo_sync_run. No tokens.",
   input: {},
   output: s.obj({ rows: s.arr(connectionRow) }).fields,
   annotations: hints(true, true),
@@ -175,7 +178,7 @@ const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
   name: "undo_sync_run",
   title: "Undo sync run",
   description:
-    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Dry run shows counts. Rows edited since are skipped.",
+    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts a link or account match session from list_changes, like link:<connection id>. Dry run shows counts. Rows edited since are skipped.",
   input: {
     run_id: {
       kind: "text",
@@ -252,12 +255,34 @@ const resumeConnectionTool = defineWriteTool<{ connection: string }, string>({
   },
 });
 
-const markRepairedTool = defineWriteTool<{ connection: string }, string>({
+const accountRow = (
+  field: "added" | "waiting_for_match",
+  account: { id: string; name: string },
+): ChangeRow => ({
+  entity: "account",
+  entityId: account.id,
+  field,
+  before: null,
+  after: account.name,
+  label: account.name,
+});
+
+const markRepairedTool = defineWriteTool<
+  { connection: string; added_accounts?: boolean },
+  { connection: string; addedAccounts: boolean; preview: ChangeRow[]; summary: string }
+>({
   name: "mark_repaired",
   title: "Mark repaired",
   description:
-    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser.",
-  input: { connection: { ...CONNECTION } },
+    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser. Answers with accounts waiting for a match.",
+  input: {
+    connection: { ...CONNECTION },
+    added_accounts: {
+      kind: "boolean",
+      optional: true,
+      description: "The owner added accounts at the bank. The answer lists them",
+    },
+  },
   annotations: hints(false, true),
   limits: "exempt",
   async plan(args, ctx) {
@@ -265,18 +290,51 @@ const markRepairedTool = defineWriteTool<{ connection: string }, string>({
     if (!plaid.ok) return plaid;
     const found = await find(plaid.value, args.connection);
     if (!found.ok) return found;
+    const preview = connectionRows([found.value], "error", () => found.value.error, null);
+    const summary = `Marked ${found.value.institution} repaired`;
     return ok({
-      ops: args.connection,
-      preview: connectionRows([found.value], "error", () => found.value.error, null),
+      ops: {
+        connection: args.connection,
+        addedAccounts: args.added_accounts === true,
+        preview,
+        summary,
+      },
+      preview,
       rows: 1,
-      summary: `Marked ${found.value.institution} repaired`,
+      summary,
     });
   },
-  async apply(connection, ctx) {
+  async apply(ops, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
-    const done = await plaid.value.markRepaired(connection);
-    return done.ok ? ok({ changeId: null }) : done;
+    const done = await plaid.value.markRepaired(ops.connection, ops.addedAccounts);
+    if (!done.ok) return done;
+    const { added, waiting } = done.value;
+    const read = waiting.length
+      ? await plaid.value.bankMatches(ops.connection).catch(() => null)
+      : null;
+    const names = new Map([
+      ...(await accountNamesById(ctx)),
+      ...(added ?? []).map((a) => [a.id, a.name] as const),
+      ...(read?.ok ? read.value.accounts.map((a) => [a.plaidAccount, a.name] as const) : []),
+    ]);
+    const found =
+      added === null
+        ? "the bank's account list could not be read"
+        : `${counted(added.length, "account")} new at the bank`;
+    const report = ops.addedAccounts ? [found] : [];
+    if (added !== null && waiting.some((id) => !names.has(id)))
+      report.push("the bank's account list could not be read, so some show as ids");
+    if (waiting.length) report.push(`${waiting.length} waiting for a match, see get_bank_matches`);
+    return ok({
+      changeId: null,
+      preview: [
+        ...ops.preview,
+        ...(added ?? []).map((a) => accountRow("added", a)),
+        ...waiting.map((id) => accountRow("waiting_for_match", { id, name: names.get(id) ?? id })),
+      ],
+      summary: [ops.summary, ...report].join(", "),
+    });
   },
 });
 
@@ -453,6 +511,12 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
         code: "conflict",
         message: "Discarding a first link removes the bank, which stays with the owner",
         fix: "Ask the owner to discard it in the app",
+      });
+    if (confirm && !plainObject(args.matches))
+      return fail({
+        code: "invalid_input",
+        message: "matches is required",
+        fix: "Fix the argument named in the message and retry",
       });
     const picks = {
       matches: args.matches,

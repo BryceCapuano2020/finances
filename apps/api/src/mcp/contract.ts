@@ -83,6 +83,8 @@ export interface ConnectionView {
   newest_run_id: string | null;
   consent_expires_at: string | null;
   new_accounts: boolean;
+  waiting: boolean;
+  matching: boolean;
 }
 
 interface SyncRunView {
@@ -114,7 +116,10 @@ export interface PlaidPort {
   run(runId: string): Promise<Outcome<RunView>>;
   undoRun(runId: string): Promise<Outcome<UndoneRun>>;
   resume(connectionId: string): Promise<Outcome<null>>;
-  markRepaired(connectionId: string): Promise<Outcome<null>>;
+  markRepaired(
+    connectionId: string,
+    addedAccounts: boolean,
+  ): Promise<Outcome<{ added: { id: string; name: string }[] | null; waiting: string[] }>>;
   bankMatches(connectionId: string): Promise<Outcome<BankMatches>>;
   checkMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
   confirmMatches(connectionId: string, picks: MatchPicks): Promise<Outcome<null>>;
