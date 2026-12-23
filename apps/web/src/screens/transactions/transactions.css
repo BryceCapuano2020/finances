@@ -112,6 +112,9 @@
   gap: var(--s3);
   margin: 0;
 }
+.panel-source a {
+  color: var(--accent-text);
+}
 .panel-source dt {
   font-size: 12px;
   line-height: 16px;

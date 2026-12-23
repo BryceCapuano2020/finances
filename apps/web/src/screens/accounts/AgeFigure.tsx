@@ -22,7 +22,7 @@ const ageOf = (account: Account, checks: AccountChecks) =>
 const titleOf = (account: Account, stale: boolean): string =>
   `${sourceLabel(account.source)}, ${stale ? "stale" : "current"}`;
 
-const AgeFigure = ({ account, checks }: { account: Account; checks: AccountChecks }) => {
+export const AgeFigure = ({ account, checks }: { account: Account; checks: AccountChecks }) => {
   const age = ageOf(account, checks);
   return (
     <span

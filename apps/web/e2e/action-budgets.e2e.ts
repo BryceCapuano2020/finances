@@ -341,6 +341,15 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       await idle(page);
     },
   },
+  "account.open": {
+    route: "/wealth",
+    drive: async (page) => {
+      await page.locator("a[data-account-id]").first().click();
+      await expect(page.locator(".obj-panel")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".obj-panel")).toHaveCount(0);
+    },
+  },
   "bill.open": {
     route: "/budget",
     drive: async (page) => {

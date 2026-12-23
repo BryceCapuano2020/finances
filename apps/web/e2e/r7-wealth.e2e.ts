@@ -89,10 +89,10 @@ test("banking rows name the product, not the institution twice", async ({ page }
   await expect(row(page, "Checking 1001")).toContainText("Example Bank");
 });
 
-test("an account name opens its transactions", async ({ page }) => {
+test("an account name opens its panel", async ({ page }) => {
   await openDemo(page, "/wealth");
   await page.getByRole("link", { name: "Checking 1001" }).click();
-  await expect(page).toHaveURL(/#\/spending\/transactions\?.*acct=checking/);
+  await expect(page).toHaveURL(/#\/wealth\?account=checking/);
 });
 
 test("group totals sit under Balance", async ({ page }) => {
