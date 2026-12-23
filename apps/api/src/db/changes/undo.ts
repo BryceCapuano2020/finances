@@ -147,23 +147,116 @@ const DEPENDENTS = [
   { table: "statement_imports", keys: "id AS k0" },
 ] as const;
 
-const removedAccounts = (fresh: StoredRow[]) =>
+const removed = (fresh: StoredRow[], table: string) =>
   fresh
-    .filter((r) => r.tbl === "accounts" && r.before_json === null)
-    .map((r) => (JSON.parse(r.key_json) as string[])[0]);
+    .filter((r) => r.tbl === table && r.before_json === null)
+    .map((r) => (JSON.parse(r.key_json) as string[])[0] as string);
 
-const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
-  const removed = removedAccounts(fresh);
-  if (!removed.length) return { captures: [], deletes: [] };
-  const ids = JSON.stringify(removed);
-  const owned = "account_id IN (SELECT value FROM json_each(?))";
+const mergesRedone = (fresh: StoredRow[]) => {
+  const gone = new Set(removed(fresh, "categories"));
+  return fresh.flatMap((r) => {
+    const into = r.tbl === "category_merges" ? parseRecord(r.before_json)?.into_id : undefined;
+    const [from = ""] = JSON.parse(r.key_json) as string[];
+    return into && gone.has(from) ? [[from, String(into)] as const] : [];
+  });
+};
+
+const NEVER_SET = `category_id IN (SELECT value FROM json_each(?)) AND NOT EXISTS (
+  SELECT 1 FROM change_rows r JOIN change_batches b ON b.id = r.batch_id
+  WHERE r.tbl = 'budget_lines' AND b.undoes IS NULL
+    AND r.key_json = json_array(budget_lines.month, budget_lines.category_id))`;
+
+const NEVER_MERGED_INTO = `NOT EXISTS (SELECT 1 FROM change_rows m
+  WHERE m.tbl = 'category_merges' AND budget_lines.category_id IN
+    (json_extract(m.before_json, '$.into_id'), json_extract(m.after_json, '$.into_id')))`;
+
+const UNRESTORED = `${NEVER_SET} AND month NOT IN (SELECT value FROM json_each(?))`;
+
+const restoredMonths = (fresh: StoredRow[], categories: readonly string[]) =>
+  JSON.stringify(
+    fresh
+      .filter((r) => r.tbl === "budget_lines")
+      .map((r) => JSON.parse(r.key_json) as [string, string])
+      .filter(([, category]) => categories.includes(category))
+      .map(([month]) => month),
+  );
+
+const movedCopies = (db: D1Database, fresh: StoredRow[]) => {
+  const merges = mergesRedone(fresh);
   return {
-    captures: DEPENDENTS.map(({ table, keys }) =>
-      capture(table, `SELECT ${keys} FROM ${table} WHERE ${owned}`, ids),
+    captures: merges.map(([from, into]) =>
+      capture(
+        "budget_lines",
+        `SELECT DISTINCT month AS k0, value AS k1 FROM budget_lines, json_each(?)
+         WHERE month IN (SELECT month FROM budget_lines WHERE ${UNRESTORED})`,
+        JSON.stringify([from, into]),
+        JSON.stringify([from]),
+        restoredMonths(fresh, [from, into]),
+      ),
     ),
-    deletes: DEPENDENTS.map(({ table }) =>
-      db.prepare(`DELETE FROM ${table} WHERE ${owned}`).bind(ids),
-    ),
+    deletes: merges.flatMap(([from, into]) => {
+      const restored = restoredMonths(fresh, [from, into]);
+      return [
+        db
+          .prepare(
+            `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
+           SELECT month, ?, planned_cents, rollover_cents FROM budget_lines WHERE ${UNRESTORED}
+           ON CONFLICT(month, category_id) DO UPDATE SET
+             planned_cents = planned_cents + excluded.planned_cents,
+             rollover_cents = rollover_cents + excluded.rollover_cents,
+             source = NULL`,
+          )
+          .bind(into, JSON.stringify([from]), restored),
+        db
+          .prepare(`DELETE FROM budget_lines WHERE ${UNRESTORED}`)
+          .bind(JSON.stringify([from]), restored),
+      ];
+    }),
+  };
+};
+
+const owned = (fresh: StoredRow[]) => {
+  const accounts = removed(fresh, "accounts");
+  const merged = new Set(mergesRedone(fresh).map(([from]) => from));
+  const categories = removed(fresh, "categories").filter((id) => !merged.has(id));
+  return [
+    ...(accounts.length
+      ? DEPENDENTS.map(({ table, keys }) => ({
+          table,
+          keys,
+          where: "account_id IN (SELECT value FROM json_each(?))",
+          ids: JSON.stringify(accounts),
+        }))
+      : []),
+    ...(categories.length
+      ? [
+          {
+            table: "budget_lines",
+            keys: "month AS k0, category_id AS k1",
+            where: `${NEVER_SET} AND ${NEVER_MERGED_INTO}`,
+            ids: JSON.stringify(categories),
+          },
+        ]
+      : []),
+  ];
+};
+
+export const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
+  const found = owned(fresh);
+  const moved = movedCopies(db, fresh);
+  return {
+    captures: [
+      ...moved.captures,
+      ...found.map(({ table, keys, where, ids }) =>
+        capture(table, `SELECT ${keys} FROM ${table} WHERE ${where}`, ids),
+      ),
+    ],
+    deletes: [
+      ...moved.deletes,
+      ...found.map(({ table, where, ids }) =>
+        db.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(ids),
+      ),
+    ],
   };
 };
 

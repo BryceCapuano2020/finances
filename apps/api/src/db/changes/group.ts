@@ -14,7 +14,7 @@ import {
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
-import { RETIRED_TABLE, withoutStranded } from "./undo.ts";
+import { dependentsOf, RETIRED_TABLE, withoutStranded } from "./undo.ts";
 
 export type GroupUndoOutcome =
   | { kind: "missing" }
@@ -113,6 +113,7 @@ export const undoGroup = async (
     fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
   );
   const links = linkGuards(db, fresh);
+  const dependents = dependentsOf(db, fresh);
   const write = () =>
     log.write(
       [
@@ -122,8 +123,10 @@ export const undoGroup = async (
             fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
           ),
         ),
+        ...dependents.captures,
       ],
       [
+        ...dependents.deletes,
         ...restoreStatements(db, restores),
         db
           .prepare(
