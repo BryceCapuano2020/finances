@@ -20,6 +20,7 @@ const SERVER = "The server sets it";
 
 const GAP_HISTORY = "Gap: list_changes cannot filter by one object yet";
 const GAP_REVIEW = "Gap: no matching review tool yet";
+const GAP_EXPORT = "Gap: no export tool yet";
 
 const snake = (path: string) => path.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -62,6 +63,9 @@ const ROUTES: Record<string, Coverage> = {
   "POST /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
   "POST /api/plaid/items/:id/resume": { tool: "resume_connection" },
   "POST /api/plaid/items/:id/repaired": { tool: "mark_repaired" },
+
+  "GET /api/data/export.json": { exempt: GAP_EXPORT },
+  "GET /api/data/transactions.csv": { exempt: GAP_EXPORT },
 
   "GET /api/accounts": { tool: "list_accounts" },
   "PATCH /api/accounts/:id": { tool: "update_account", as: { userName: "name" } },
