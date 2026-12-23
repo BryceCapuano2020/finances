@@ -359,6 +359,15 @@ describe("PATCH /transactions with a category and bad ids", () => {
 });
 
 describe("PUT /transactions/:id/split", () => {
+  it("keeps the error short for a long category id", async () => {
+    const { send } = await setup();
+    const res = await send("PUT", "/transactions/t1/split", {
+      lines: [{ categoryId: "x".repeat(5000), amountCents: -5000 }],
+    });
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(await res.json()).length).toBeLessThan(300);
+  });
+
   const lines = [{ categoryId: "c1", amountCents: -1_000 }, { categoryId: "c2" }];
 
   it("splits a row and returns it with its lines", async () => {

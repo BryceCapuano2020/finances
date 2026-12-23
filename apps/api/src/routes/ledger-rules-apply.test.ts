@@ -56,6 +56,14 @@ it("rejects a restore body that is not a list of states", async () => {
   expect((await send("POST", "/rules/restore", { rows: [{ id: 5 }] })).status).toBe(400);
 });
 
+it("keeps the error short for a long id in a restore", async () => {
+  const { send } = await setup();
+  const rows = [{ id: "x".repeat(5000), merchant: "m", categoryId: null }];
+  const res = await send("POST", "/rules/restore", { rows });
+  expect(res.status).toBe(400);
+  expect(JSON.stringify(res.body).length).toBeLessThan(300);
+});
+
 it("applies only the saved rule and keeps a manual category", async () => {
   const { store, send, rows } = await setup();
   const cafe = await store.createRule({

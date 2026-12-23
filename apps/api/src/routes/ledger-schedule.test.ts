@@ -3,6 +3,22 @@ import { describe, expect, it } from "vitest";
 import { POWER, scheduleFixture } from "../../test/schedule.ts";
 
 describe("schedule routes", () => {
+  it.each([
+    ["DELETE", `/schedule/${"a".repeat(5000)}`, undefined, 404],
+    [
+      "POST",
+      "/schedule/decide",
+      { decisions: [{ id: "n".repeat(5000), decision: "dismiss" }] },
+      404,
+    ],
+    ["POST", "/schedule", { entries: [{ ...POWER, ["k".repeat(5000)]: 1 }] }, 400],
+  ])("keeps the %s %# error short", async (method, path, body, status) => {
+    const f = await scheduleFixture();
+    const res = await f.send(method, path, body);
+    expect(res.status).toBe(status);
+    expect(JSON.stringify(res.body).length).toBeLessThan(300);
+  });
+
   it("adds, lists, edits, decides and deletes", async () => {
     const f = await scheduleFixture();
     const { ids } = await f.add(POWER);

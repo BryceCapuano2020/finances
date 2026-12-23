@@ -1,4 +1,5 @@
 import { isIsoMonth } from "../dates.ts";
+import { shortMessage } from "../short-message.ts";
 import type { ObjectDefinition, Property } from "./define.ts";
 
 export type Validated<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -56,7 +57,8 @@ export const validatePatch = (
   if (entries.length === 0) return { ok: false, error: "body must set at least one field" };
   for (const [name, value] of entries) {
     const property = definition.properties[name];
-    if (!property?.editable) return { ok: false, error: `${name} is not an editable field` };
+    if (!property?.editable)
+      return { ok: false, error: shortMessage(`${name} is not an editable field`) };
     const error = propertyError(name, property, value);
     if (error) return { ok: false, error };
   }

@@ -1,6 +1,7 @@
 import type { ChangeRecord, ChangeRow, JsonValue } from "../changes/types.ts";
 import type { ObjectName } from "../objects/define.ts";
 import type { Validated } from "../objects/validate.ts";
+import { shortMessage } from "../short-message.ts";
 
 export interface RowRef {
   table: string;
@@ -61,4 +62,10 @@ export const refused = (
   code: CommandErrorCode,
   message: string,
   details?: CommandError["details"],
-) => ({ ok: false, code, message, ...(details ? { details } : {}) }) as const;
+) =>
+  ({
+    ok: false,
+    code,
+    message: shortMessage(message),
+    ...(details ? { details } : {}),
+  }) as const;

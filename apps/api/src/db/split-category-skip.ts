@@ -1,4 +1,4 @@
-import { isSplit, type Transaction } from "@finances/core";
+import { isSplit, shortMessage, type Transaction } from "@finances/core";
 
 interface Reader {
   transactionById(id: string): Promise<Transaction | null>;
@@ -68,7 +68,8 @@ export const skipSplitCategories = async <E extends object>(
   };
 };
 
-export const skippedNote = (skipped: SplitSkip[]) =>
-  `Skipped ${skipped.length} split transaction${skipped.length === 1 ? "" : "s"} (${skipped
-    .map((s) => s.merchant)
-    .join(", ")}): set the category on its lines`;
+export const skippedNote = (skipped: SplitSkip[]) => {
+  // The list is cut on its own, so the instruction after it always survives.
+  const merchants = shortMessage(skipped.map((s) => s.merchant).join(", "), 100);
+  return `Skipped ${skipped.length} split transaction${skipped.length === 1 ? "" : "s"} (${merchants}): set the category on its lines`;
+};

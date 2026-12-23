@@ -1,4 +1,4 @@
-import { validateArgs } from "@finances/core";
+import { shortMessage, validateArgs } from "@finances/core";
 import {
   type Applied,
   fail,
@@ -249,7 +249,7 @@ const invalidInput = (tool: ToolDef, message: string) =>
     ...(tool.example ? { example: tool.example } : {}),
   });
 
-export const runTool = async (
+const dispatch = async (
   tool: ToolDef,
   raw: Record<string, unknown>,
   context: CallContext,
@@ -277,4 +277,11 @@ export const runTool = async (
       details: { retry_after_seconds: call.retryAfterSeconds },
     });
   return isWrite(tool) ? runWrite(tool, args, context, limits) : tool.run(args, ctx);
+};
+
+export const runTool = async (...args: Parameters<typeof dispatch>): Promise<Outcome<unknown>> => {
+  const outcome = await dispatch(...args);
+  return outcome.ok
+    ? outcome
+    : fail({ ...outcome.error, message: shortMessage(outcome.error.message) });
 };
