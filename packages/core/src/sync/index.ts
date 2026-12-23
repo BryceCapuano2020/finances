@@ -7,6 +7,7 @@ export {
   claimsFor,
   claimWindow,
   handSet,
+  isUnset,
   keptCategories,
   type LoggedRow,
 } from "./kept.ts";

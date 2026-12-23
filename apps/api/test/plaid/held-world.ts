@@ -115,10 +115,11 @@ export const heldWorld = async (arrivals: Arrival[], later: PlaidTransaction[] =
 
   const listed = [EXISTING, ...arrivals];
   const invested = arrivals.filter((a) => a.type === "investment");
+  const gone: { transaction_id: string }[] = [];
   const page = (added: PlaidTransaction[]) => ({
     added,
     modified: [],
-    removed: [],
+    removed: gone,
     next_cursor: "c1",
     has_more: false,
     transactions_update_status: "HISTORICAL_UPDATE_COMPLETE",
@@ -223,6 +224,7 @@ export const heldWorld = async (arrivals: Arrival[], later: PlaidTransaction[] =
   };
 
   return {
+    gone,
     db,
     ledger,
     items,

@@ -316,3 +316,37 @@ it("drops a hand link with the removed row, as before", async () => {
   expect((await world.state()).transfers).toEqual([]);
   expect(await noted(world)).toEqual([["plaid:q1", "with friends"]]);
 });
+
+it.each([
+  ["note", { notes: "newer" }],
+  ["name", { merchant: "Deli" }],
+  ["reviewed", { reviewed: true }],
+  ["excluded", { countAsSpending: false }],
+  ["category", { categoryId: "food" }],
+])("keeps every other stored field when %s is set before the retry", async (_, set) => {
+  const world = await edited("category");
+  await world.edit("p1", { notes: "older", merchant: "Lunch" });
+  await world.sync({ removed: ["p1"] });
+  await world.db
+    .prepare(
+      "CREATE TRIGGER halt BEFORE DELETE ON kept_pending_edits BEGIN SELECT RAISE(ABORT, 'cut'); END",
+    )
+    .run();
+  await expect(world.sync({ added: [posted("q1")] })).rejects.toThrow();
+  await world.db.prepare("DROP TRIGGER halt").run();
+  await world.edit("q1", set);
+  await world.sync({ added: [posted("q1")] });
+  const [row] = (await world.state()).overrides;
+  expect(row).toMatchObject({
+    notes: "notes" in set ? "newer" : "older",
+    merchant: "merchant" in set ? "Deli" : "Lunch",
+    category_id: "categoryId" in set ? "food" : "fun",
+  });
+  const shown = await world.all(
+    "SELECT category_id, category_override FROM transaction_overrides WHERE transaction_id = 'plaid:q1'",
+  );
+  expect(shown).toEqual([
+    { category_id: "categoryId" in set ? "food" : "fun", category_override: 1 },
+  ]);
+  expect(await world.kept()).toEqual([]);
+});

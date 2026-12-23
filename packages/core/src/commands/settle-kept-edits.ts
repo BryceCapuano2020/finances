@@ -9,7 +9,7 @@ import {
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
-import { type KeptState, keptRead } from "../sync/kept.ts";
+import { isUnset, type KeptState, keptRead } from "../sync/kept.ts";
 import { KEPT_TABLE } from "../sync/types.ts";
 import type { Command, Op } from "./types.ts";
 
@@ -103,7 +103,7 @@ export const settleKeptEdits: Command<SettleKeptEdits> = {
       );
       const override = {
         ...picked(target.override ?? {}, (f) => !(f in moved) || !free(f)),
-        ...picked(kept.override ?? {}, (f, v) => v !== null && free(f)),
+        ...picked(kept.override ?? {}, (f) => !isUnset(kept.override ?? {}, f) && free(f)),
       };
       const steps = emptySteps();
       moveState(

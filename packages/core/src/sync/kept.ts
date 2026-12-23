@@ -124,6 +124,17 @@ export interface LoggedRow {
   after_json: string | null;
 }
 
+/** A category and the flag that says it was chosen move together. */
+const CATEGORY = ["category_id", "category_override"];
+
+/** What a column holds when nothing set it, so writing it along with another field is no edit. */
+const unset = (field: string) => (field === "category_override" ? 0 : null);
+
+export const isUnset = (record: ChangeRecord, field: string) =>
+  CATEGORY.includes(field)
+    ? !record.category_override && (record.category_id ?? null) === null
+    : (record[field] ?? null) === null;
+
 /** The fields of each row that a person changed, from their change log rows. A split counts whole. */
 export const handSet = (logged: LoggedRow[]) => {
   const found = new Map<string, Set<string>>();
@@ -137,7 +148,8 @@ export const handSet = (logged: LoggedRow[]) => {
     const before = JSON.parse(before_json ?? "{}") as ChangeRecord;
     const after = JSON.parse(after_json ?? "{}") as ChangeRecord;
     for (const [field, value] of Object.entries(after))
-      if (value !== (before[field] ?? null)) fields.add(field);
+      if (value !== (before[field] ?? unset(field)))
+        for (const set of CATEGORY.includes(field) ? CATEGORY : [field]) fields.add(set);
   }
   return found;
 };
