@@ -1,3 +1,4 @@
+export { addedAnchor } from "./added.ts";
 export { SETTLES_PERCENT, within } from "./amounts.ts";
 export { dueDates } from "./cadence.ts";
 export { SHIFT_DAYS } from "./calendar.ts";

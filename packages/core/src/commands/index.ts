@@ -56,6 +56,7 @@ export {
   type SaveSchedule,
   saveScheduleEntry,
 } from "./schedule.ts";
+export { asAdded } from "./schedule-added.ts";
 export {
   type Decision,
   decided,

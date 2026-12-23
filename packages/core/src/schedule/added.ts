@@ -1,0 +1,38 @@
+import type { IsoDate, Transaction } from "../domain.ts";
+import { countingFrom } from "./cadence.ts";
+import { payeeMatches } from "./payee.ts";
+import { settle } from "./settle.ts";
+import type { ScheduleEntry } from "./types.ts";
+
+const FIRST_DAY = "1970-01-01";
+
+const hasPayment = (
+  entry: ScheduleEntry,
+  stored: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+) =>
+  transactions.some(
+    (t) =>
+      !t.pending &&
+      t.date <= today &&
+      Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
+      payeeMatches(entry.payees, t),
+  ) ||
+  settle([...stored, entry], transactions, FIRST_DAY, today, today).some(
+    (due) => due.entryId === entry.id && due.payments.length > 0,
+  );
+
+export const addedAnchor = (
+  entry: ScheduleEntry,
+  stored: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+): IsoDate => {
+  if (entry.endsOn !== null) return entry.anchor;
+  const anchor = countingFrom(entry, today);
+  if (anchor === entry.anchor || hasPayment(entry, stored, transactions, today)) {
+    return entry.anchor;
+  }
+  return anchor;
+};

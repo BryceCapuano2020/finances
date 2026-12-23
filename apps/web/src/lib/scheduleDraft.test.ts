@@ -122,3 +122,20 @@ describe("schedule draft", () => {
     expect(inputOf(early, row, TODAY)).toEqual({ error: "Ends is before the first date" });
   });
 });
+
+describe("a typed amount", () => {
+  const sent = (amount: string) => inputOf({ ...draftOf(row, TODAY), amount }, row, TODAY);
+
+  it.each(["$10,000,000.01", "$99,999,999,999", "10000001"])("says %s is too large", (amount) => {
+    expect(sent(amount)).toEqual({ error: "Amount is too large" });
+  });
+
+  it.each(["", "$0", "$0.00"])("says %j is needed", (amount) => {
+    expect(sent(amount)).toEqual({ error: "Amount is needed" });
+  });
+
+  it("takes the largest amount and cents with separators", () => {
+    expect(sent("$10,000,000")).toEqual({ input: { amountCents: -1_000_000_000 } });
+    expect(sent("$12,345.67")).toEqual({ input: { amountCents: -1_234_567 } });
+  });
+});

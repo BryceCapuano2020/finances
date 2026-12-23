@@ -69,7 +69,7 @@ describe("entryStatuses", () => {
 it("never names a date before the first one", () => {
   const later = { ...bill, anchor: "2032-03-05" };
   const next = entryStatuses([later], [], TODAY).get(later.id);
-  expect(next).toEqual({ nextDue: null, status: null });
+  expect(next).toEqual({ nextDue: "2032-03-05", status: null });
   const january = { from: "2030-01-01", to: "2030-01-31" };
   const starting = { ...bill, anchor: "2030-04-05" };
   expect(entryStatuses([starting], [], TODAY, january).size).toBe(0);

@@ -1,3 +1,4 @@
+import { MAX_MONEY_CENTS } from "../money.ts";
 import type { Arg, Args } from "../objects/args.ts";
 import type { Property } from "../objects/define.ts";
 import { propertyError } from "../objects/validate.ts";
@@ -102,7 +103,8 @@ export const dismissedEdit = (reason: unknown, value: unknown): DismissedEdit | 
 
 /** What the argument types cannot say. */
 export const inputProblem = (input: Record<string, unknown>): string | null => {
-  const { name, payees, cadence } = input as ScheduleInput;
+  const { name, payees, cadence, amountCents } = input as ScheduleInput;
+  if (Math.abs(amountCents ?? 0) > MAX_MONEY_CENTS) return "amountCents is too large";
   if (name !== undefined && !name.trim()) return "name cannot be blank";
   if (payees !== undefined && (!payees.length || !payees.every(usable)))
     return "payees needs at least one name, each with a letter or number";

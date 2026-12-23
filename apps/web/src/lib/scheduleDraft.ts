@@ -10,7 +10,7 @@ import {
   secondDayOf,
   signedFor,
 } from "@finances/core";
-import { centsToInput, dollarsToCents, groupMoney } from "./moneyInput.ts";
+import { centsToInput, dollarsToCents, groupMoney, parsePlanned } from "./moneyInput.ts";
 
 export interface Draft {
   kind: ScheduleEntry["kind"];
@@ -90,7 +90,9 @@ export const inputOf = (
   today: IsoDate,
 ): { input: ScheduleInput } | { error: string } => {
   if (!draft.name.trim()) return { error: "Name is needed" };
-  const cents = dollarsToCents(draft.amount);
+  const parsed = parsePlanned(draft.amount);
+  if (!parsed.ok && parsed.error === "Too large") return { error: "Amount is too large" };
+  const cents = parsed.ok ? parsed.cents : 0;
   if (!cents) return { error: "Amount is needed" };
   if (!draft.choice) return { error: "How often is needed" };
   const fields = fieldsOf(draft, Math.abs(cents), row);

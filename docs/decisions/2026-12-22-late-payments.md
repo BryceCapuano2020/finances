@@ -6,7 +6,7 @@
 - A payment within 7 days of a due date pays that date, the seventh day included. A payment on Nov 26 for a bill due Dec 3 pays December. One on Nov 25 pays an unpaid November.
 - For cadences under two weeks it is half the cycle, rounded down, and that last day is included too.
 - Exactly halfway between two dates pays the earlier one when it is unpaid. For every 2 weeks that is day seven: pay on Nov 10 settles an unpaid Nov 3, not Nov 17.
-- Only a date that was owed counts as unpaid: on or after the first date of the entry, or after its first payment.
+- Only a date that was owed counts as unpaid: on or after the first date of the entry, or after its first payment. Lead's pick, not the owner's: a new entry with no matching payment and a first date more than one full cycle back is owed from its next due date.
 - A payment pays one date.
 
 ## Pay

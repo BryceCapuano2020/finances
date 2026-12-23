@@ -5,8 +5,13 @@ import { Chip, type ChipTone } from "../../components/Chip.tsx";
 import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
 import { usePhone } from "../../hooks/usePhone.ts";
-import { sinceDate } from "../../lib/dates.ts";
-import { amountText, cadenceText, dueDate, editText, problemText } from "../../lib/scheduleText.ts";
+import {
+  amountText,
+  cadenceText,
+  dateText,
+  editText,
+  problemText,
+} from "../../lib/scheduleText.ts";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
 
 export interface RowActions {
@@ -43,18 +48,12 @@ const offerName: Record<ProposedEdit["reason"], string> = {
 export const EntryRow = ({ row, actions }: { row: ScheduleRow; actions: RowActions }) => {
   const { snapshot, today } = useData();
   const phone = usePhone();
-  const { entry, title, nextDue, edits } = row;
+  const { entry, title, edits } = row;
   const category = snapshot.categories.find((c) => c.id === entry.categoryId);
   const problem = problemText(row, today);
   const status = statusOf(row);
   const suggested = entry.state === "suggested" && row.status !== "ended";
   const quiet = row.problem?.type === "quiet";
-  const when =
-    row.status === "ended" && entry.endsOn
-      ? sinceDate(entry.endsOn, today)
-      : nextDue
-        ? dueDate(nextDue, today)
-        : "?";
   const edit = (
     <button
       type="button"
@@ -82,7 +81,7 @@ export const EntryRow = ({ row, actions }: { row: ScheduleRow; actions: RowActio
           className={`num sched-amount${entry.amountCents > 0 ? " pos" : ""}`}
           text={amountText(row)}
         />
-        <span className="num sched-date">{when}</span>
+        <span className="num sched-date">{dateText(row, today)}</span>
         <span className="sched-status">
           {status ? <Chip tone={status[1]}>{status[0]}</Chip> : null}
           {phone ? edit : null}

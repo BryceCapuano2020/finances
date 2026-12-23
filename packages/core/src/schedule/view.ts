@@ -1,5 +1,5 @@
 import { daysBetween } from "../dates.ts";
-import type { IsoDate, Transaction } from "../domain.ts";
+import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { editsFrom } from "./edits.ts";
 import { scheduleRows } from "./rows.ts";
 import { settler } from "./settle.ts";
@@ -28,9 +28,10 @@ export const scheduleView = (
   transactions: Transaction[],
   { from, to }: DateRange,
   today: IsoDate,
+  categories: Category[] = [],
 ) => {
   const dues = settler(entries, transactions, today);
-  const edits = editsFrom(entries, transactions, today, dues);
+  const edits = editsFrom(entries, transactions, today, dues, categories);
   return {
     entries,
     dues: dues(from, to),

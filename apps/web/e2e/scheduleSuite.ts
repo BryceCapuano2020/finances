@@ -9,7 +9,13 @@ const DEMO = withExamples(demoSnapshot());
 const SEED = DEMO.schedule ?? [];
 const open = (page: Page, route: string) => openDemo(page, route, "examples");
 const viewOf = (entries = SEED) =>
-  scheduleView(entries, DEMO.transactions, { from: "2026-12-01", to: "2026-12-31" }, DEMO_TODAY);
+  scheduleView(
+    entries,
+    DEMO.transactions,
+    { from: "2026-12-01", to: "2026-12-31" },
+    DEMO_TODAY,
+    DEMO.categories,
+  );
 
 const rowOf = (page: Page, name: string) => page.locator(".sched-item").filter({ hasText: name });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -160,6 +166,29 @@ export const defineScheduleTests = (engine: string) => {
       ).toContainText([/Parking Permit/]);
       await undo(page).click();
       await expect(rowOf(page, "Parking Permit")).toHaveCount(0);
+    });
+
+    test("counts an old first date from the next one", async ({ page }) => {
+      await open(page, ROUTE);
+      await button(page, "Add").click();
+      await panel(page).getByLabel("Name").fill("Parking Permit");
+      await panel(page).getByLabel("Amount").fill("10000000.01");
+      await save(page).click();
+      await expect(panel(page).getByRole("alert")).toHaveText("Amount is too large");
+      await panel(page).getByLabel("Amount").fill("1234.56");
+      await panel(page).getByLabel("Next date").click();
+      await panel(page).getByLabel("Next date").fill("2019-01-05");
+      await save(page).click();
+      const row = rowOf(page, "Parking Permit");
+      await expect(row.locator(".sched-date")).toHaveText("Jan 5");
+      await expect(row).not.toContainText("Late");
+    });
+
+    test("leaves the date blank when there is none", async ({ page }) => {
+      await open(page, ROUTE);
+      await expect(rowOf(page, "Harbor Cable").locator(".sched-date")).toHaveText("");
+      await expect(rowOf(page, "Lakeside Cabin").locator(".sched-date")).toHaveText("");
+      await expect(page.locator(".sched")).not.toContainText("?");
     });
 
     test("dismisses, ends and deletes, each with Undo", async ({ page }) => {

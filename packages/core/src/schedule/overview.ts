@@ -70,7 +70,9 @@ export const statusesFrom = (
     const settled = own.length > 0;
     // Nothing is owed before the first date.
     const start = range ? from : today;
-    const dates = settled ? [] : dueDates(entry, start > entry.anchor ? start : entry.anchor, to);
+    const first = start > entry.anchor ? start : entry.anchor;
+    const last = range ? to : addDays(first, YEAR_AND_A_BIT);
+    const dates = settled ? [] : dueDates(entry, first, last);
     if (range && !settled && dates.length === 0) continue;
     const paidThrough = paid.findLast((d) => d.entryId === entry.id)?.dueOn ?? "";
     const owed = dates.find((date) => date > paidThrough);
