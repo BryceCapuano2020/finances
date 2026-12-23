@@ -66,13 +66,13 @@ rollback_hint() {
   local now logged="$undo" database=1
   now=$(live_version) || now=""
   [ "$undo" = "worker and database" ] || database=0
-  if [ "$now" = "$before" ]; then
+  if [ "$uploading" = 0 ] || [ "$now" = "$before" ]; then
     if [ "$database" = 1 ]; then logged="database"; else logged="nothing"; fi
   fi
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha failed, roll back: $logged ($effect)" >>"$log"
   echo "Deploy did not finish. Roll back: $logged ($effect)" >&2
-  if [ "$now" = "$before" ]; then
-    echo "  The app was not replaced. Version $before is still live, so do not roll the app back." >&2
+  if [ "$uploading" = 0 ] || [ "$now" = "$before" ]; then
+    echo "  This release did not replace the app, so do not roll the app back. Live version: ${now:-unreadable}." >&2
   else
     [ -n "$now" ] || echo "  Cannot read the live version. Run the next line only if the app is no longer version $before." >&2
     echo "  (cd apps/api && npx wrangler rollback $before)" >&2
@@ -131,6 +131,7 @@ else
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha $bookmark" >>"$log"
 fi
 
+uploading=0
 [ "$dry_run" = 1 ] || trap rollback_hint EXIT
 remote "${wrangler[@]}" d1 migrations apply DB --remote
 if [ "$dry_run" = 1 ]; then
@@ -142,6 +143,9 @@ fi
 
 "${node_run[@]}" npm run build -w @finances/web
 
+now=$(live_version) || fail "cannot read the live version, so the app was not replaced"
+[ "$now" = "$before" ] || fail "the live app changed from $before to $now during this release, so it was not replaced"
+uploading=1
 deploy_out=$(cd apps/api && "${wrangler[@]}" deploy 2>&1 | tee /dev/stderr)
 version=$(grep -oE 'Current Version ID: *[0-9a-f-]+' <<<"$deploy_out" | awk '{print $NF}' || true)
 echo "Version: ${version:-unknown}"
