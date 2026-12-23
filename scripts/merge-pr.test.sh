@@ -427,6 +427,7 @@ LIB
 #!/usr/bin/env bash
 case "$1" in
   60) exec /bin/sleep 20 >/dev/null 2>&1 ;;
+  7) echo waited >>"$BOX/calls"; touch "$BOX/ios_done" ;;
   10 | 30)
     . "$BOX/lib"
     [ -e "$BOX/waited" ] || eval "$EVENT"
@@ -441,10 +442,13 @@ SLEEP
 . "$BOX/lib"
 all="$*" filter=""
 while [ $# -gt 0 ]; do [ "$1" != --jq ] || filter="$2"; shift; done
+sha="${all#*head_sha=}" sha="${sha%%&*}"
 case "$all" in
-  *workflows/ios.yml/runs*) echo 7 ;;
-  *actions/runs/7/jobs*)
-    sha="$(cat "$BOX/head1")"
+  *workflows/ios.yml/runs*) echo "ios-$sha" ;;
+  *workflows/ci.yml/runs*) [ -n "${IOS:-}" ] || exit 1; echo "web-$sha" ;;
+  *actions/runs/web-*) sha="${all#*runs/web-}"; for job in check "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)"; do echo "$job|completed|success|${sha%%/*}"; done ;;
+  *actions/runs/ios-*)
+    sha="${all#*runs/ios-}"; sha="${sha%%/*}"
     echo "touched|completed|success|$sha"
     if [ -e "$BOX/ios_done" ]; then echo "build|completed|success|$sha"; else echo "build|in_progress||$sha"; fi ;;
   *"pulls?state=open&per_page"*)
@@ -490,7 +494,7 @@ NPM
   touch "$box/calls"
   case " $* " in *" --dry-run "*) mkdir "$box/run/.git/merge-pr.lock" && echo "$$ $(ps -o lstart= -p $$ | sed 's/^ *//; s/ *$//')" >"$box/run/.git/merge-pr.lock/pid" ;; esac
   (. "$box/lib" && eval "${BEFORE:-}") >/dev/null 2>&1
-  cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT=0 CLOUD_POLL=0 \
+  cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT="$([ -n "${IOS:-}" ] && echo 600 || echo 0)" CLOUD_POLL="$([ -n "${IOS:-}" ] && echo 7 || echo 0)" \
     bash scripts/merge-pr.sh "${@:2}" 2>&1 | cat >"$box/out"
   code="${PIPESTATUS[0]}"
   g verify pull -q >/dev/null 2>&1
@@ -621,6 +625,9 @@ run="$(IOS=1 lock_wait : --ready)"
 expect "a late iPhone run holds its PR without a status and lets the other land" "$(first) $(said '^PR 1 is held: its iPhone run at [0-9a-f]+ is still running\.$')" "rc=1 locks=free status head2 pending;tested file2;status head2 success;merge 2; 2"
 run="$(IOS=1 during 'touch "$BOX/ios_done"' --ready)"
 expect "a late iPhone run is read again in the next round" "$(first)" "rc=0 locks=free status head2 pending;tested file2;status head2 success;merge 2;status head1 pending;tested file1 file2;status head1 success;merge 1;"
+
+run="$(IOS=1 lock_wait : 1 2)"
+expect "a running iPhone build holds up no other PR" "$(head -n 1 <<<"$run")" "rc=1 locks=free status head2 pending;tested file2;status head2 success;merge 2;"
 
 dead_beat() {
   {
