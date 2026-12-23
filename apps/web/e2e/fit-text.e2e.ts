@@ -114,3 +114,37 @@ test("a glued name is refit when the font arrives after the first fit", async ({
   const size = await expectWhole(title);
   expect(size).toBeGreaterThanOrEqual(15);
 });
+
+test("a width change refits many shrunk names in a few layouts, not one per row", async ({
+  page,
+}) => {
+  const snapshot = demoSnapshot();
+  snapshot.transactions = snapshot.transactions.map((t) => ({
+    ...t,
+    merchant: "Harbor Valley Northern Community Credit Family Dental",
+  }));
+  await page.setViewportSize({ width: 375, height: 6000 });
+  await openLive(
+    page,
+    "/spending/transactions",
+    {
+      "GET /api/snapshot": (r) => r.fulfill({ json: snapshot }),
+      "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
+    },
+    "shifted",
+  );
+  const shrunk = page.locator('.merchant-name[style*="font-size"]');
+  await expect.poll(() => shrunk.count()).toBeGreaterThan(60);
+  const client = await page.context().newCDPSession(page);
+  await client.send("Performance.enable");
+  const layouts = async () => {
+    const { metrics } = await client.send("Performance.getMetrics");
+    return metrics.find((m) => m.name === "LayoutCount")?.value ?? 0;
+  };
+  const before = await layouts();
+  await page.setViewportSize({ width: 376, height: 6000 });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect((await layouts()) - before).toBeLessThanOrEqual(60);
+});
