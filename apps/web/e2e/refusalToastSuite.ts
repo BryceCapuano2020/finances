@@ -37,7 +37,55 @@ const refuseThenHide = async (page: Page) => {
   return { hidden, toast };
 };
 
+const retryThenMove = async (page: Page) => {
+  const sent = { apply: 0, order: 0 };
+  await openLive(page, "/settings/rules", {
+    "POST /api/rules/apply": async (r) => {
+      sent.apply += 1;
+      await r.fulfill({ status: 500, json: {} });
+    },
+    "PUT /api/rules/order": async (r) => {
+      sent.order += 1;
+      await r.fulfill({ json: {} });
+    },
+  });
+  await page.locator("[data-rule]").first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Past transactions not updated");
+  const moved = page.waitForResponse((r) => r.url().endsWith("/api/rules/order"));
+  await page.locator(".rule-handle").first().press("ArrowDown");
+  await moved;
+  return { sent, toast };
+};
+
 export const refusalToastSuite = () => {
+  test("the undo shortcut never presses a refusal's Retry", async ({ page }) => {
+    const { sent, toast } = await retryThenMove(page);
+    await page.locator("main h1").click();
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => sent.order).toBe(2);
+    await expect(toast).toContainText("Past transactions not updated");
+    expect(sent.apply).toBe(1);
+  });
+
+  for (const how of ["a double click", "Enter twice"]) {
+    test(`Retry by ${how} does not press the next toast's Undo`, async ({ page }) => {
+      if (how === "a double click") await page.setViewportSize({ width: 390, height: 844 });
+      const { sent, toast } = await retryThenMove(page);
+      const retry = toast.getByRole("button", { name: "Retry" });
+      if (how === "a double click") await retry.dblclick();
+      else {
+        await retry.focus();
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("Enter");
+      }
+      await expect.poll(() => sent.apply).toBe(2);
+      await page.clock.runFor(1_000);
+      expect(sent.order).toBe(1);
+    });
+  }
+
   test("a success waits for a refusal and then keeps its Undo", async ({ page }) => {
     const { hidden, toast } = await refuseThenHide(page);
     await page.clock.runFor(5_000);

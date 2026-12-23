@@ -192,7 +192,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
-      const offered = toast?.action ? toast : waiting.current.find((t) => t.action);
+      const offered = [toast, ...waiting.current].find((t) => t?.action && !t.refusal);
       if (!undoes || e.altKey || !offered || isTyping(e.target)) return;
       e.preventDefault();
       undo(offered);
@@ -212,7 +212,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           <div className={toast ? "toast" : "toast leaving"} ref={card}>
             <span>{shown.message}</span>
             {shown.action ? (
-              <button type="button" className="toast-action" onClick={() => undo(shown)}>
+              <button
+                key={shown.id}
+                type="button"
+                className="toast-action"
+                onClick={(e) => e.detail <= 1 && undo(shown)}
+              >
                 {shown.action.label}
               </button>
             ) : null}
