@@ -49,8 +49,8 @@ jobs:
   build:
     needs: touched
     if: ${{ needs.touched.outputs.ios == 'true' }}
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +59,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: xcodebuild -version
       - run: npm ci --no-audit --no-fund
       - run: npm run build:bridge -w @finances/bridge
       - run: npm test -w @finances/bridge
@@ -72,6 +73,7 @@ jobs:
       - if: ${{ inputs.screens != '' }}
         env:
           SCREENS: ${{ inputs.screens }}
+          PREVIEW_SETTLE_SECONDS: "9"
         run: |
           read -ra screens <<<"$SCREENS"
           apps/ios/scripts/preview.sh "${screens[@]}"
