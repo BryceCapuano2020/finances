@@ -302,6 +302,32 @@ own_fault() (
 expect "scripts that fail on main too stop the run and fail no PR" "$(own_fault 1 1 | sed 's/ kept$//')" "rc=70 status error"
 expect "a PR that breaks a script test is still failed" "$(own_fault 0 1 | grep -c 'FAIL on 7')" 1
 expect "checking the scripts on main leaves the batch in place" "$(own_fault 0 1 | grep -c 'kept$')" 1
+fix_behind_fault() (
+  eval "$(sed -n '/^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^land()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+  box="$(mktemp -d)" && work="$box/work" root="$box/work" logbase="$box/log" logmain="$box/log" dry=false
+  command git init -q -b main "$work" && mkdir "$work/scripts" && cd "$work" || exit
+  echo "exit 1" >scripts/a.test.sh && command git add -A && command git -c user.name=t -c user.email=t@t commit -qm base
+  command git update-ref refs/remotes/origin/main HEAD
+  prs=(7 8) heads=(h7 h8) failed_prs="" merged="" fixer="$1"
+  pr_files() { [ "$1" = 1 ] && echo scripts/a.test.sh || echo apps/web/src/a.ts; }
+  stack() { kept=("$@"); }
+  stage() {
+    case " ${kept[*]} " in *" $fixer "*) return 0 ;; esac
+    echo check >"$logbase.failed"
+    echo "FAIL a script test" >"$logbase.check.log"
+    return 1
+  }
+  verified_on_main() { return 1; }
+  flaky_batch() { return 1; }
+  resolve() { :; }
+  (
+    land_fast_first 0 1 >/dev/null 2>&1
+    echo "merged$merged, not merged$failed_prs"
+  )
+  echo "rc=$?"
+)
+expect "a fix for broken script tests still lands behind the fast batch" "$(fix_behind_fault 1 | tr '\n' ' ')" "merged 1, not merged 7 rc=0 "
+expect "broken script tests with no fix queued still stop the run" "$(fix_behind_fault 9 | tr '\n' ' ')" "rc=70 "
 expect "--ready stops at once when the lane itself is broken" "$(grep -c '"\$code" -ne 70 \] || exit 70' "$here/merge-pr.sh")" 1
 for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
 shadow_run() (

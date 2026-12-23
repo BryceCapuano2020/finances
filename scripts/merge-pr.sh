@@ -910,9 +910,12 @@ land() {
   fi
   if lane_fault; then
     for i in "${list[@]}"; do resolve "${heads[$i]}" error "The merge scripts fail on main too. Not about this PR."; done
-    echo "The merge scripts fail their own tests on main too, so no PR is to blame. Stopping:" >&2
+    echo "The merge scripts fail their own tests on main too, so no PR is to blame:" >&2
     grep '^FAIL ' "$logbase.scripts-on-main.log" >&2 || true
-    exit 70
+    [ "${later:-0}" -gt 0 ] || exit 70
+    for i in "${list[@]}"; do failed_prs="$failed_prs ${prs[$i]}"; done
+    echo "A later batch may hold the fix. Trying it." >&2
+    return 0
   fi
   local files=""
   if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
@@ -1009,7 +1012,9 @@ land_fast_first() {
   local i fast=() rest=()
   base="$(git -C "$root" rev-parse origin/main)"
   for i in "$@"; do if pr_files "$i" | cloud_safe_files; then fast+=("$i"); else rest+=("$i"); fi; done
+  later=${#rest[@]}
   land ${fast[@]+"${fast[@]}"}
+  later=0
   land ${rest[@]+"${rest[@]}"}
 }
 
