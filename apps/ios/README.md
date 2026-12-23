@@ -56,7 +56,7 @@ Launch arguments open any screen on demo data with no taps.
 - Wealth takes `wealthRange`, `wealthPoint`, `wealthInvestPoint`, `wealthScroll=chart|investments|<group>`, `wealthTable=YES`, `wealthHide=<account id>`, `wealthRename=YES`, `account=<id>` and `accountRename=YES`.
 - `only=light` in `preview.sh` skips the dark and large text pictures.
 - Cash flow, `spending/cashflow`, takes `period`, `steps`, `projected`, `flowCompare`, `flowTable`, `flowAll` and `flowNode=<node id>`.
-- `merchant=<name>`, with `%20` for a space in `preview.sh`, opens a merchant page and takes `merchantState=weekly|rename|excluded`. `category=<id>` opens a category page and takes `categorySheet=edit|merge|delete|bottom`.
+- `merchant=<name>`, with `%20` for a space in `preview.sh`, opens a merchant page and takes `merchantState=weekly|rename|excluded|bottom`. `category=<id>` opens a category page and takes `categorySheet=edit|merge|delete|bottom`.
 - Categories takes `categoryState=add|edit|merge|undo`.
 - Rules takes `ruleState=editor|new|unused|reorder`, for example `settings/rules,ruleState=editor`.
 - Activity takes `activityState=expanded|skipped|paused|undone|filtered`.

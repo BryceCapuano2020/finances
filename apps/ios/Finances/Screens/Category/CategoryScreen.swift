@@ -62,7 +62,6 @@ struct CategoryScreen: View {
 
     @ViewBuilder private func content(_ view: CategoryPageView) -> some View {
         Section {
-            Text(view.name ?? "").font(.headline)
             ObjectHeading(icon: view.icon, figure: view.figure, chip: view.chip, over: view.over)
         }
         Section {
