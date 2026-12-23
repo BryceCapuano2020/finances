@@ -6,7 +6,7 @@ import { type TipSpot, useMerchantTip } from "./useMerchantTip.ts";
 
 const MerchantTip = ({ spot }: { spot: TipSpot }) => {
   const { snapshot, today } = useData();
-  const { values, avgMonthCents } = merchantTrend(snapshot.transactions, spot.key, today);
+  const { values, avgMonthCents } = merchantTrend(snapshot, spot.key, today);
   return (
     <TrendTip
       values={values}

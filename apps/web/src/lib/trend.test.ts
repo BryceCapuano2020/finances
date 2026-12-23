@@ -1,7 +1,7 @@
 import { merchantAverageCents } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { DEMO_TODAY, demoSnapshot } from "../fixtures.ts";
-import { brandSnapshot, coreTransactions } from "./merchant.ts";
+import { brandSnapshot } from "./merchant.ts";
 import { categoryTrend, hasHistory, merchantId, merchantTrend } from "./trend.ts";
 
 describe("categoryTrend", () => {
@@ -20,24 +20,26 @@ describe("categoryTrend", () => {
 
 describe("merchantTrend", () => {
   it("returns twelve months and their average", () => {
-    const { transactions } = brandSnapshot(demoSnapshot());
+    const snapshot = brandSnapshot(demoSnapshot());
+    const { transactions } = snapshot;
     const spent = transactions.find((t) => t.amountCents < 0);
-    const trend = merchantTrend(transactions, spent ? merchantId(spent) : "", DEMO_TODAY);
+    const trend = merchantTrend(snapshot, spent ? merchantId(spent) : "", DEMO_TODAY);
     expect(trend.values).toHaveLength(12);
     expect(Math.max(...trend.values)).toBeGreaterThan(0);
   });
   it("reads the same average as the merchant page for every demo merchant", () => {
-    const { transactions } = brandSnapshot(demoSnapshot());
+    const snapshot = brandSnapshot(demoSnapshot());
+    const { transactions } = snapshot;
     const ids = new Set(transactions.map(merchantId));
     expect(ids.size).toBeGreaterThan(20);
     for (const id of ids) {
-      const core = merchantAverageCents(coreTransactions(transactions), id, DEMO_TODAY);
-      expect(merchantTrend(transactions, id, DEMO_TODAY).avgMonthCents, id).toBe(core || undefined);
+      const core = merchantAverageCents(demoSnapshot(), id, DEMO_TODAY);
+      expect(merchantTrend(snapshot, id, DEMO_TODAY).avgMonthCents, id).toBe(core || undefined);
     }
   });
   it("is flat zero for an unknown merchant", () => {
-    const { transactions } = brandSnapshot(demoSnapshot());
-    expect(merchantTrend(transactions, "Nowhere", DEMO_TODAY).avgMonthCents).toBeUndefined();
+    const snapshot = brandSnapshot(demoSnapshot());
+    expect(merchantTrend(snapshot, "Nowhere", DEMO_TODAY).avgMonthCents).toBeUndefined();
   });
 });
 

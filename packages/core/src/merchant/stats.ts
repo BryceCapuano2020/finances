@@ -1,9 +1,12 @@
 import { vsAverageCents } from "../budget/figures.ts";
+import { expenseTransactions, inMonth, isExcluded, spentCents } from "../budget/spend.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { neverPostedIds, pinUnposted } from "../flows/never-posted.ts";
+import { onlyCounted } from "../flows/counted.ts";
+import { neverPostedIds } from "../flows/never-posted.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { parentId } from "../splits/index.ts";
 import { sourceMerchantOf } from "./source.ts";
 
 export const MERCHANT_MONTHS = 12;
@@ -18,73 +21,65 @@ export interface WeekdaySpend {
   cents: Cents;
 }
 
-const spend = (t: Transaction): Cents => (t.amountCents < 0 ? -t.amountCents : 0);
-
 const ofMerchant = (transactions: Transaction[], name: string): Transaction[] =>
   transactions.filter((t) => sourceMerchantOf(t) === name);
 
 const windowStart = (asOf: IsoDate): IsoMonth => addMonths(monthOf(asOf), 1 - MERCHANT_MONTHS);
+
+const countedOf = (snapshot: Snapshot, name: string): Transaction[] =>
+  ofMerchant(expenseTransactions(snapshot, true), name).filter((t) => !isExcluded(t));
 
 export const merchantRows = (snapshot: Snapshot): Transaction[] => {
   const never = neverPostedIds(snapshot);
   return snapshot.transactions.filter((t) => !never.has(t.id));
 };
 
-export const merchantMonthly = (
-  transactions: Transaction[],
-  name: string,
-  asOf: IsoDate,
-): MonthSpend[] => {
-  const mine = ofMerchant(transactions, name);
+export const merchantMonthly = (snapshot: Snapshot, name: string, asOf: IsoDate): MonthSpend[] => {
+  const mine = countedOf(snapshot, name);
   const first = windowStart(asOf);
   return Array.from({ length: MERCHANT_MONTHS }, (_, i) => {
     const month = addMonths(first, i);
-    return {
-      month,
-      cents: mine.reduce((sum, t) => (monthOf(t.date) === month ? sum + spend(t) : sum), 0),
-    };
+    return { month, cents: spentCents(inMonth(mine, month)) };
   });
 };
 
-export const merchantAverageCents = (
-  transactions: Transaction[],
-  name: string,
-  asOf: IsoDate,
-): Cents => {
-  const prior = merchantMonthly(transactions, name, asOf).slice(0, -1);
-  const first = prior.findIndex((m) => m.cents > 0);
+export const merchantAverageCents = (snapshot: Snapshot, name: string, asOf: IsoDate): Cents => {
+  const prior = merchantMonthly(snapshot, name, asOf).slice(0, -1);
+  const charged = new Set(
+    countedOf(snapshot, name)
+      .filter((t) => t.amountCents < 0)
+      .map((t) => monthOf(t.date)),
+  );
+  const first = prior.findIndex((m) => charged.has(m.month));
   if (first < 0) return 0;
   const counted = prior.slice(first);
   return Math.round(counted.reduce((sum, m) => sum + m.cents, 0) / counted.length);
 };
 
-export const merchantSpentCents = (
-  transactions: Transaction[],
-  name: string,
-  asOf: IsoDate,
-): Cents => merchantMonthly(transactions, name, asOf).at(-1)?.cents ?? 0;
+export const merchantSpentCents = (snapshot: Snapshot, name: string, asOf: IsoDate): Cents =>
+  merchantMonthly(snapshot, name, asOf).at(-1)?.cents ?? 0;
 
 export const merchantWeekday = (
-  transactions: Transaction[],
+  snapshot: Snapshot,
   name: string,
   asOf: IsoDate,
 ): WeekdaySpend[] => {
   const from = `${windowStart(asOf)}-01`;
   const totals = Array.from({ length: 7 }, () => 0);
-  for (const t of ofMerchant(transactions, name)) {
+  for (const t of countedOf(snapshot, name)) {
     if (t.date < from || t.date > asOf) continue;
     const monday = (new Date(`${t.date}T00:00:00Z`).getUTCDay() + 6) % 7;
-    totals[monday] = (totals[monday] ?? 0) + spend(t);
+    totals[monday] = (totals[monday] ?? 0) - t.amountCents;
   }
   return totals.map((cents, weekday) => ({ weekday, cents }));
 };
 
 export const merchantWeekdayAverageCents = (
-  transactions: Transaction[],
+  snapshot: Snapshot,
   name: string,
   asOf: IsoDate,
 ): Cents => {
-  const days = merchantWeekday(transactions, name, asOf);
+  const days = merchantWeekday(snapshot, name, asOf);
   return Math.round(days.reduce((sum, d) => sum + d.cents, 0) / days.length);
 };
 
@@ -106,14 +101,14 @@ export interface VersusUsual {
 
 const chargesOnceAMonth = (mine: Transaction[], today: IsoDate): boolean => {
   const thisMonth = monthOf(today);
-  const byMonth = new Map<IsoMonth, number[]>();
+  const byMonth = new Map<IsoMonth, Set<string>>();
   for (const t of mine) {
     const month = monthOf(t.date);
     if (t.amountCents >= 0 || month >= thisMonth || month < windowStart(today)) continue;
-    byMonth.set(month, [...(byMonth.get(month) ?? []), Number(t.date.slice(8, 10))]);
+    byMonth.set(month, (byMonth.get(month) ?? new Set()).add(parentId(t.id)));
   }
   const months = [...byMonth.values()];
-  const single = months.filter((days) => days.length === 1);
+  const single = months.filter((charges) => charges.size === 1);
   return months.length >= 2 && single.length * 2 > months.length;
 };
 
@@ -122,11 +117,9 @@ export const merchantVersusUsual = (
   name: string,
   today: IsoDate,
 ): VersusUsual => {
-  const never = neverPostedIds(snapshot);
-  const rows = snapshot.transactions.filter((t) => !never.has(t.id));
-  const mine = ofMerchant(rows, name);
+  const mine = countedOf(snapshot, name);
   const cmp = comparePeriod(
-    { ...pinUnposted(snapshot), transactions: mine },
+    onlyCounted(snapshot, mine),
     periodOf("month", `${monthOf(today)}-01`),
     today,
     "usual",

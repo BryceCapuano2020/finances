@@ -235,7 +235,7 @@ describe("a never posted charge and the schedule", () => {
 describe("a never posted charge on the merchant page", () => {
   it("counts on no figure", () => {
     const whole = snapshot([FIRST(), hold(), feed(5, -4_300), feed(20, -900)]);
-    expect(merchantSpentCents(merchantRows(whole), "Gas Station", "2030-11-25")).toBe(5_300);
+    expect(merchantSpentCents(whole, "Gas Station", "2030-11-25")).toBe(5_300);
   });
 });
 
