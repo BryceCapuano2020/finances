@@ -131,7 +131,10 @@ const household = async () => {
   await own("save_schedule_entry", { entries: [entry("Gym", "a1", -3_000)] });
   await own("update_transactions", { ids: ["t8"], set: { notes: "mine" } });
   await own("save_schedule_entry", { entries: [entry("Zzyx dues", H1, -7_131_317)] });
-  await own("update_transactions", { ids: ["zzyx-t6"], set: { notes: "zzyx" } });
+  const onHiddenRow = await own("update_transactions", {
+    ids: ["zzyx-t6"],
+    set: { notes: "zzyx" },
+  });
   await own("update_transactions", {
     ids: ["t2", "zzyx-t6"],
     set: { reviewed: true },
@@ -173,6 +176,8 @@ const household = async () => {
     changes,
     tagId: tag.id,
     hiddenFilter: filterId("Zzyx view"),
+    hiddenChange: onHiddenRow.value.change_id as string,
+    hiddenBill: (await ledger.scheduleEntries()).find((e) => e.name === "Zzyx dues")?.id ?? "",
     mixedFilter: filterId("Both"),
   };
 };
@@ -217,6 +222,7 @@ const CASES: Record<string, (w: World) => object[]> = {
   get_overview: () => [{}, { response_format: "detailed" }],
   list_accounts: () => [{}, { include_hidden: true, response_format: "detailed" }],
   get_reference: () => [
+    { preview_rule: { id: "r-hidden", criteria: match("a"), actions: recat } },
     {},
     { response_format: "detailed" },
     { preview_rule: { criteria: match("a"), actions: recat } },
@@ -271,6 +277,8 @@ const CASES: Record<string, (w: World) => object[]> = {
   get_bank_matches: () => [{ connection: "item-zzyx" }],
   start_run: () => [{ run_id: "job-1", name: "Job" }],
   update_transactions: () => [
+    { updates: [{ id: "zzyx-t1", set: { notes: "seen" } }] },
+    { ids: ["zzyx-t6", "zzyx-t1"], set: { reviewed: true } },
     { ids: ["zzyx-t1"], set: { category: "c2" } },
     { ids: ["t1", "zzyx-t1"], set: { notes: "seen" } },
     { ids: ["t1"], set: { account: H1 } },
@@ -359,13 +367,22 @@ const CASES: Record<string, (w: World) => object[]> = {
     { bill_id: `zzyx club|${H1}`, is_bill: false },
     { transaction_id: "t1", is_bill: true },
   ],
-  save_schedule_entry: () => [
+  save_schedule_entry: (w) => [
+    { entries: [{ id: w.hiddenBill, name: "Water" }] },
+    { entries: [{ id: w.hiddenBill, amount_cents: -100 }] },
     { entries: [entry("Water", H1, -100)] },
     { entries: [entry("Water", "a1", -100)] },
     { entries: [{ id: "nothing", name: "Water" }] },
   ],
-  decide_schedule_entry: () => [{ decisions: [{ id: `zzyx club|${H1}`, decision: "dismiss" }] }],
-  delete_schedule_entry: () => [{ ids: [`zzyx club|${H1}`] }, { ids: ["nothing"] }],
+  decide_schedule_entry: (w) => [
+    { decisions: [{ id: `zzyx club|${H1}`, decision: "dismiss" }] },
+    { decisions: [{ id: w.hiddenBill, decision: "dismiss" }] },
+  ],
+  delete_schedule_entry: (w) => [
+    { ids: [`zzyx club|${H1}`] },
+    { ids: [w.hiddenBill] },
+    { ids: ["nothing"] },
+  ],
   import_statement: () => [csv("a3"), csv(H2), csv("Zzyx Reserve"), csv("nothing")],
   delete_item: (w) => [
     { kind: "rule", id: "r-hidden" },
@@ -376,6 +393,7 @@ const CASES: Record<string, (w: World) => object[]> = {
     { kind: "tag", id: w.tagId },
   ],
   undo_change: (w) => [
+    { change_id: w.hiddenChange },
     ...w.changes.map((change_id) => ({ change_id })),
     ...w.changes.map((session_id) => ({ session_id })),
     { change_ids: w.changes },
@@ -414,7 +432,81 @@ const withoutAsked = (reply: string, args: object) => {
     .reduce((text, s) => text.split(s).join("?"), reply);
 };
 
+const madeUp = (w: World, args: object): object =>
+  JSON.parse(
+    JSON.stringify(args)
+      .replaceAll("zzyx", "qqqq")
+      .replaceAll("Zzy", "Qqq")
+      .replaceAll("r-hidden", "r-absent")
+      .replaceAll(w.hiddenFilter, "manual:absent-filter")
+      .replaceAll(w.hiddenBill, "manual:absent-bill")
+      .replaceAll(w.hiddenChange, "absent-change"),
+  );
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
+const wording = (replies: unknown, args: object) => {
+  const asked: string[] = [];
+  JSON.stringify(args, (_, v) => {
+    if (typeof v === "string") asked.push(v);
+    return v;
+  });
+  return asked
+    .filter((s) => s.length > 2)
+    .sort((a, b) => b.length - a.length)
+    .reduce((text, s) => text.split(s).join("?"), JSON.stringify(replies))
+    .replace(UUID, "U");
+};
+
+const send = async (w: World, name: string, scope: string, args: object) => {
+  if (scope === "ledger:read") return [await w.call(name, args)];
+  const dry = await w.call(name, { ...args, dry_run: true });
+  const handle = dry.preview_handle ?? dry.data?.preview_handle;
+  const commit = { ...args, dry_run: false, ...(handle ? { preview_handle: handle } : {}) };
+  return [dry, await w.call(name, commit)];
+};
+
+const NOTHING_HIDDEN_TO_NAME = [
+  "save_tag",
+  "get_overview",
+  "list_accounts",
+  "get_cash_flow",
+  "get_recurring",
+  "get_schedule",
+  "get_investments",
+  "get_plan",
+  "get_review_queue",
+  "get_paybacks",
+  "get_spending",
+  "get_run",
+  "start_run",
+  "reorder_rules",
+  "set_plan",
+  "save_category",
+  "merge_categories",
+  "set_preferences",
+  "export_data",
+  "list_connections",
+  "sync_now",
+  "undo_sync_run",
+  "resume_connection",
+  "mark_repaired",
+  "get_bank_matches",
+  "decide_bank_matches",
+];
+
 describe("a connection limited to some accounts, over every tool", () => {
+  it.each(TOOLS.map((t) => t.name).filter((name) => !NOTHING_HIDDEN_TO_NAME.includes(name)))(
+    "%s is asked for something hidden",
+    async (name) => {
+      const w = await household();
+      const twins = (CASES[name]?.(w) ?? []).filter((args) =>
+        /qqqq|Qqq|absent/.test(JSON.stringify(madeUp(w, args))),
+      );
+      expect(twins).not.toEqual([]);
+    },
+  );
+
   it("has a case for every tool in the registry", () => {
     expect(TOOLS.map((t) => t.name).filter((name) => !CASES[name])).toEqual([]);
   });
@@ -431,22 +523,17 @@ describe("a connection limited to some accounts, over every tool", () => {
         const rows = async () =>
           (await w.hiddenRows()).filter((r) => !given || /zzyx/i.test(r.split(given).join("?")));
         const before = await rows();
-        const replies = [];
-        if (scope === "ledger:read") replies.push(await w.call(name, args));
-        else {
-          const dry = await w.call(name, { ...args, dry_run: true });
-          const handle = dry.preview_handle ?? dry.data?.preview_handle;
-          const done = await w.call(name, {
-            ...args,
-            dry_run: false,
-            ...(handle ? { preview_handle: handle } : {}),
-          });
-          replies.push(dry, done);
-          if (done.ok) written++;
-        }
+        const replies = await send(w, name, scope, args);
+        if (scope !== "ledger:read" && replies.at(-1).ok) written++;
         const said = JSON.stringify(args);
         expect.soft(withoutAsked(JSON.stringify(replies), args), said).not.toMatch(HIDDEN);
         expect.soft(await rows(), said).toEqual(before);
+        const other = await household();
+        const absent = madeUp(other, CASES[name]?.(other)[i] as object);
+        if (!/qqqq|Qqq|absent/.test(JSON.stringify(absent))) continue;
+        expect
+          .soft(wording(replies, args), `${said} answers like an unknown id`)
+          .toEqual(wording(await send(other, name, scope, absent), absent));
       }
       if (MUST_WRITE.includes(name))
         expect(written, "commits that went through").toBeGreaterThan(0);

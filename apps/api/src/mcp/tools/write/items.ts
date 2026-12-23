@@ -30,6 +30,7 @@ import {
   limited,
   reachesOutside,
   staysInside,
+  visibleFilters,
 } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
@@ -304,7 +305,10 @@ export const deleteItemTool = commandTool({
       return staysInside(ctx, rule?.criteria.accountIds) ? ok(args) : fail(HOUSEHOLD_RULE);
     }
     if (args.kind === "saved_filter") {
-      const filter = (await ctx.ledger.savedFilters()).find((f) => f.id === args.id);
+      const filters = await ctx.ledger.savedFilters();
+      if (!visibleFilters(ctx, filters).some((f) => f.id === args.id))
+        return refuse("not_found", "saved filter not found");
+      const filter = filters.find((f) => f.id === args.id);
       return reachesOutside(ctx, filter?.query.accountIds) ? fail(HOUSEHOLD_RULE) : ok(args);
     }
     if (limited(ctx)) return fail(HOUSEHOLD_WIDE);
