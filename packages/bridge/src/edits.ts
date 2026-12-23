@@ -6,6 +6,7 @@ import { flag, type Input, num, text } from "./input.ts";
 import { linkChange } from "./link.ts";
 import { deleteFilterChange, dismissInsightChange, saveFilterChange } from "./lists.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
+import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { sampleChange } from "./sample.ts";
 import { splitChange } from "./split.ts";
@@ -64,6 +65,10 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
     ),
   rule: ({ world, localId }, input) =>
     ruleChange(world, text(input, "id"), list<Visit>(input, "visit"), localId),
+  preferences: (_, input) => {
+    if (!input.set) throw new Error("set must be an object");
+    return preferencesChange(input.set as Parameters<typeof preferencesChange>[0]);
+  },
   sample: ({ world }) => sampleChange(world),
   undo: ({ undo }, input) => undo(num(input, "token")),
 };

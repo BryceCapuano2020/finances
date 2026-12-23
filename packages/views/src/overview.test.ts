@@ -1,6 +1,14 @@
-import { DEMO_TODAY, demoSnapshot, gapSeries, monthBarFigures, periodOf } from "@finances/core";
+import {
+  DEMO_TODAY,
+  demoSnapshot,
+  gapSeries,
+  monthBarFigures,
+  periodOf,
+  withDefaults,
+} from "@finances/core";
 import { describe, expect, test } from "vitest";
 import { overview } from "./overview/index.ts";
+import { transactions } from "./transactions.ts";
 
 type Shown = Exclude<ReturnType<typeof ask>, undefined>;
 
@@ -24,6 +32,15 @@ const ask = (params: Record<string, unknown> = {}) =>
     year: { avgAt: number; avgCents: number; bars: { cents: number; height: number }[] };
   };
 
+interface Row {
+  id: string;
+  amount: unknown;
+  net: unknown;
+  tags: string[];
+}
+type Recent = { calendar: { recent: { rows: Row[] }[] } };
+type Listed = { groups: { rows: Row[] }[] };
+
 const extent = (v: Shown) => [...v.chart.line, ...v.chart.reference, ...(v.chart.projected ?? [])];
 
 describe("overview for a phone", () => {
@@ -41,8 +58,9 @@ describe("overview for a phone", () => {
     expect(view.chart.ends.map((e) => e.on)).toContain("reference");
   });
 
-  test("draws the difference when asked, whatever the saved chart is", () => {
-    const view = ask({ chart: "difference" });
+  test("draws the difference when that is the saved chart", () => {
+    const saved = { ...snapshot, preferences: withDefaults({ spendingChart: "difference" }) };
+    const view = overview({ snapshot: saved, today: DEMO_TODAY }) as never as Shown;
     const gap = gapSeries(view.chart.current, ask().chart.reference, view.chart.projected !== null);
     expect(view.chart.mode).toBe("difference");
     expect(view.chart.line).toEqual(gap.line);
@@ -71,5 +89,18 @@ describe("overview for a phone", () => {
     });
     expect(year.bars.map((b) => b.height)).toEqual(figures.bars);
     expect(year.avgAt).toBe(figures.avg);
+  });
+
+  test("gives the transaction list's row, with Overview's amount", () => {
+    const context = { snapshot, today: DEMO_TODAY };
+    const mine = (overview(context) as never as Recent).calendar.recent[0]?.rows[0];
+    const list = (transactions(context) as never as Listed).groups.flatMap((g) => g.rows);
+    const {
+      amount: _,
+      net: __,
+      tags: ___,
+      ...same
+    } = list.find((r) => r.id === mine?.id) ?? list[0]!;
+    expect(mine).toMatchObject({ ...same, net: null });
   });
 });

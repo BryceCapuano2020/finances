@@ -2,22 +2,20 @@ import FinancesKit
 import SwiftUI
 
 struct RecentSection: View {
-    @Environment(Navigator.self) private var navigator
     let days: [OverviewView.DayRows]
+    let open: (String) -> Void
+    let showAll: () -> Void
 
     var body: some View {
         Section {
             if days.isEmpty { EmptyLine(text: "No transactions") }
             ForEach(days, id: \.date) { day in
-                Text(day.title)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(day.rows) { OverviewRow(row: $0) }
+                DayHeading(text: day.title)
+                ForEach(day.rows) { RowButton(row: $0, open: open) }
             }
         } header: {
             SectionTitle(title: "Recent") {
-                Button("All transactions") { navigator.spendingPage = .transactions }
+                Button("All transactions", action: showAll)
                     .frame(minHeight: 44)
             }
         }
@@ -28,12 +26,13 @@ struct RecentSection: View {
 struct DaySection: View {
     let day: OverviewView.Calendar.DayList
     var close: (() -> Void)?
+    let open: (String) -> Void
     @State private var showsTransfers = false
 
     var body: some View {
         Section {
             if let empty = day.empty { EmptyLine(text: empty) }
-            ForEach(day.rows) { OverviewRow(row: $0) }
+            ForEach(day.rows) { RowButton(row: $0, open: open) }
             if let other = day.notSpending { notSpending(other) }
         } header: {
             SectionTitle(title: day.title) {
@@ -50,17 +49,23 @@ struct DaySection: View {
     }
 
     @ViewBuilder private func notSpending(_ other: OverviewView.Calendar.DayList.NotSpending) -> some View {
-        Text(other.label)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
-        ForEach(other.rows) { OverviewRow(row: $0) }
+        DayHeading(text: other.label)
+        ForEach(other.rows) { RowButton(row: $0, open: open) }
         ForEach(other.bills, id: \.billId) { bill in
-            IconLine(icon: bill.icon, title: bill.name, tag: bill.tag) { Text(bill.amount) }
+            HStack(spacing: 12) {
+                CategoryIcon(key: bill.icon)
+                Text(bill.name).lineLimit(2)
+                Mark(text: bill.tag)
+                Spacer(minLength: 8)
+                Text(bill.amount).monospacedDigit().fixedSize()
+            }
+            .frame(minHeight: 44)
+            .listRowInsets(.row)
+            .accessibilityElement(children: .combine)
         }
         if let transfers = other.transfers {
             DisclosureGroup(isExpanded: $showsTransfers) {
-                ForEach(transfers.rows) { OverviewRow(row: $0) }
+                ForEach(transfers.rows) { RowButton(row: $0, open: open) }
             } label: {
                 HStack(spacing: 12) {
                     Text(transfers.label)
@@ -72,4 +77,36 @@ struct DaySection: View {
             }
         }
     }
+}
+
+private struct DayHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .listRowSeparator(.hidden, edges: .bottom)
+            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 0, trailing: 16))
+    }
+}
+
+private struct RowButton: View {
+    let row: TransactionRowData
+    let open: (String) -> Void
+
+    var body: some View {
+        Button { open(row.id) } label: {
+            TransactionRow(row: row)
+                .foregroundStyle(.primary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(.row)
+    }
+}
+
+extension EdgeInsets {
+    static let row = EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
 }

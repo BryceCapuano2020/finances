@@ -52,6 +52,12 @@ struct TransactionsScreen: View {
         .environment(\.editMode, $editMode)
         .listSectionSpacing(.compact)
         .contentMargins(.top, 4, for: .scrollContent)
+        .onAppear {
+            guard let asked = navigator.transactionsRequest else { return }
+            navigator.transactionsRequest = nil
+            query = asked.query
+            group = asked.group
+        }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
         .toolbar { toolbar }
         .onChange(of: editMode.isEditing ? "\(selection.count) selected" : nil) { _, title in

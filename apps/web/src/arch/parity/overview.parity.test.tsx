@@ -51,7 +51,7 @@ const shared = (house: Household, chosen: Record<string, string>): Overview =>
 const present = (...list: unknown[]): string[] =>
   list.filter((t) => t !== null && t !== undefined && t !== "").map(String);
 
-const row = (r: Overview) => present(r.title, r.memo, r.tag, r.amount.text);
+const row = (r: Overview) => present(r.title, r.memo, ...(r.tags ?? [r.tag]), r.amount.text);
 
 const stripTokens = (v: Overview) =>
   present(
