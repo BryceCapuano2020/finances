@@ -9,6 +9,7 @@ import {
   type RunView,
 } from "../../mcp/contract.ts";
 import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { accountsAdded, heldAccounts } from "./held.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
 import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
@@ -217,12 +218,14 @@ export const plaidService = (
         const done = await heldActions(env, deps).discard(id);
         return done.ok ? ok(null) : refusedMatch(done.error);
       }),
-    markRepaired: (id) =>
-      use(async ({ vault }) => {
-        if (!(await repairItem(plaidItems(env.DB, vault), id, clock().toISOString())))
-          return missing(id);
+    markRepaired: (id, addedAccounts) =>
+      use(async ({ api, vault }) => {
+        const items = plaidItems(env.DB, vault);
+        if (!(await repairItem(items, id, clock().toISOString()))) return missing(id);
+        const added = addedAccounts ? await accountsAdded(api, env.DB, items, id, clock()) : [];
+        const waiting = [...(await heldAccounts(env.DB, id))];
         waitUntil(runPlaidSync(env, deps));
-        return ok(null);
+        return ok({ added, waiting });
       }),
   };
 };

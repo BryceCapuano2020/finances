@@ -13754,6 +13754,10 @@
             "maxLength": 200,
             "description": "Connection id from list_connections"
           },
+          "added_accounts": {
+            "type": "boolean",
+            "description": "The owner added accounts at the bank. The answer lists them"
+          },
           "dry_run": {
             "type": "boolean",
             "description": "Preview only, writes nothing"

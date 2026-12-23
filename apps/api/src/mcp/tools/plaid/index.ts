@@ -252,12 +252,34 @@ const resumeConnectionTool = defineWriteTool<{ connection: string }, string>({
   },
 });
 
-const markRepairedTool = defineWriteTool<{ connection: string }, string>({
+const accountRow = (
+  field: "added" | "waiting_for_match",
+  account: { id: string; name: string },
+): ChangeRow => ({
+  entity: "account",
+  entityId: account.id,
+  field,
+  before: null,
+  after: account.name,
+  label: account.name,
+});
+
+const markRepairedTool = defineWriteTool<
+  { connection: string; added_accounts?: boolean },
+  { connection: string; addedAccounts: boolean; preview: ChangeRow[]; summary: string }
+>({
   name: "mark_repaired",
   title: "Mark repaired",
   description:
-    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser.",
-  input: { connection: { ...CONNECTION } },
+    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser. Answers with accounts waiting for a match.",
+  input: {
+    connection: { ...CONNECTION },
+    added_accounts: {
+      kind: "boolean",
+      optional: true,
+      description: "The owner added accounts at the bank. The answer lists them",
+    },
+  },
   annotations: hints(false, true),
   limits: "exempt",
   async plan(args, ctx) {
@@ -265,18 +287,47 @@ const markRepairedTool = defineWriteTool<{ connection: string }, string>({
     if (!plaid.ok) return plaid;
     const found = await find(plaid.value, args.connection);
     if (!found.ok) return found;
+    const preview = connectionRows([found.value], "error", () => found.value.error, null);
+    const summary = `Marked ${found.value.institution} repaired`;
     return ok({
-      ops: args.connection,
-      preview: connectionRows([found.value], "error", () => found.value.error, null),
+      ops: {
+        connection: args.connection,
+        addedAccounts: args.added_accounts === true,
+        preview,
+        summary,
+      },
+      preview,
       rows: 1,
-      summary: `Marked ${found.value.institution} repaired`,
+      summary,
     });
   },
-  async apply(connection, ctx) {
+  async apply(ops, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
-    const done = await plaid.value.markRepaired(connection);
-    return done.ok ? ok({ changeId: null }) : done;
+    const done = await plaid.value.markRepaired(ops.connection, ops.addedAccounts);
+    if (!done.ok) return done;
+    const { added, waiting } = done.value;
+    const read = waiting.length ? await plaid.value.bankMatches(ops.connection) : null;
+    const names = new Map([
+      ...(await accountNamesById(ctx)),
+      ...(added ?? []).map((a) => [a.id, a.name] as const),
+      ...(read?.ok ? read.value.accounts.map((a) => [a.plaidAccount, a.name] as const) : []),
+    ]);
+    const found =
+      added === null
+        ? "the bank's account list could not be read"
+        : `${counted(added.length, "account")} added`;
+    const report = ops.addedAccounts ? [found] : [];
+    if (waiting.length) report.push(`${waiting.length} waiting for a match, see get_bank_matches`);
+    return ok({
+      changeId: null,
+      preview: [
+        ...ops.preview,
+        ...(added ?? []).map((a) => accountRow("added", a)),
+        ...waiting.map((id) => accountRow("waiting_for_match", { id, name: names.get(id) ?? id })),
+      ],
+      summary: [ops.summary, ...report].join(", "),
+    });
   },
 });
 

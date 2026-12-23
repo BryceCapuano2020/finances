@@ -386,3 +386,43 @@ describe("a match that is already running", () => {
     );
   });
 });
+
+describe("mark_repaired", () => {
+  const rowsOf = (out: Reply, field: string) =>
+    out.value.rows
+      .filter((r: { field: string }) => r.field === field)
+      .map((r: { after: string }) => r.after);
+  const added = { connection: "item-1", added_accounts: true };
+  const world = () => heldWorld([arrival("new"), arrival("fresh", { mask: "4444", twin: false })]);
+
+  it("answers with the added accounts and the ones waiting for a match", async () => {
+    const w = await world();
+    const call = assistant(w.db, w.env, w.deps, HELD_NOW);
+    const out = await call("mark_repaired", added);
+    const review = (await (await w.send("/items/item-1/preview")).json()) as {
+      accounts: { name: string }[];
+    };
+    expect(rowsOf(out, "added")).toEqual(["Account new", "Account fresh"]);
+    expect(rowsOf(out, "waiting_for_match")).toEqual(review.accounts.map((a) => a.name));
+    expect(out.value.summary).toContain("2 accounts added, 1 waiting for a match");
+  });
+
+  it("lists what still waits when no accounts were added", async () => {
+    const { world: w, call } = await held();
+    const out = await call("mark_repaired", { connection: "item-1" });
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(rowsOf(out, "waiting_for_match")).toEqual(["Account new", "Account too"]);
+    expect(await w.db.prepare("SELECT new_accounts FROM plaid_items").first()).toEqual({
+      new_accounts: 0,
+    });
+  });
+
+  it("asks the bank nothing on a dry run", async () => {
+    const w = await world();
+    const call = assistant(w.db, w.env, w.deps, HELD_NOW);
+    const before = await ledgerState(w.db);
+    const out = await call("mark_repaired", { ...added, dry_run: true });
+    expect(rowsOf(out, "added")).toEqual([]);
+    expect(await ledgerState(w.db)).toEqual(before);
+  });
+});

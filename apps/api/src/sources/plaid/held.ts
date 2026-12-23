@@ -54,6 +54,9 @@ const forgetUnlisted = (db: D1Database, itemId: string, listed: Account[]) =>
     .bind(itemId, JSON.stringify(listed.map((a) => a.id)))
     .run();
 
+const knownAccounts = (db: D1Database) =>
+  idsOf(db, "SELECT id FROM accounts UNION SELECT account_id FROM plaid_item_accounts");
+
 export const holdNewTwins = async (
   db: D1Database,
   itemId: string,
@@ -62,10 +65,7 @@ export const holdNewTwins = async (
 ) => {
   if (listed.length) await forgetUnlisted(db, itemId, listed);
   const held = await heldAccounts(db, itemId);
-  const known = await idsOf(
-    db,
-    "SELECT id FROM accounts UNION SELECT account_id FROM plaid_item_accounts",
-  );
+  const known = await knownAccounts(db);
   const arriving = listed.filter((a) => !held.has(a.id) && !known.has(a.id));
   if (!arriving.length) return held;
   const twins = importedTwins(arriving.map(matchable), await allEarlierAccounts(db));
@@ -95,15 +95,19 @@ export const accountsAdded = async (
   now: Date,
 ) => {
   const item = await items.get(itemId);
-  if (!item) return;
+  if (!item) return null;
   await items.patch(itemId, { newAccounts: false }, now.toISOString());
   await db
     .prepare("UPDATE plaid_held_accounts SET dismissed_at = NULL WHERE item_id = ?")
     .bind(itemId)
     .run();
-  await fetchAccounts(api, item, now)
-    .then((listed) => holdNewTwins(db, itemId, listed, now.toISOString()))
-    .catch(() => undefined);
+  const before = await knownAccounts(db);
+  return fetchAccounts(api, item, now)
+    .then(async (listed) => {
+      await holdNewTwins(db, itemId, listed, now.toISOString());
+      return listed.filter((a) => !before.has(a.id)).map(({ id, name }) => ({ id, name }));
+    })
+    .catch(() => null);
 };
 
 export const withoutHeld = <T extends { account_id: string }>(rows: T[], held: Set<string>) =>
