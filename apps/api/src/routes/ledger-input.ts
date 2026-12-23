@@ -7,6 +7,7 @@ import type {
   RuleCriteria,
   Variability,
 } from "@finances/core";
+import { MAX_ACCOUNT_NAME } from "@finances/core";
 import type { AccountPatch } from "../db/ledger-edit.ts";
 import { isoDate } from "../parse.ts";
 import {
@@ -63,8 +64,6 @@ const categoryFields: Fields<Omit<Category, "id" | "defaultName">> = {
   emoji: (v): v is string => isString(v) && v.length <= 16,
   disabled: isBoolean,
 };
-
-const MAX_ACCOUNT_NAME = 80;
 
 const ruleFields: Fields<Omit<Rule, "id">> = {
   criteria: shaped(criteriaFields),

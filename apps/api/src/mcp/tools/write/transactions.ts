@@ -23,6 +23,7 @@ import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
+import { onScreen, snapshotFor } from "../read/listed.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
@@ -167,7 +168,7 @@ const matching = async (
   );
   if (accounts.value.length && !accountIds.length) return ok([]);
   const found = await ctx.ledger.transactions({
-    limit: q.reviewed === false ? EVERY_ROW : MAX_ROWS_PER_CALL + 1,
+    limit: EVERY_ROW,
     ...(q.text ? { text: q.text } : {}),
     ...(accountIds.length ? { accountIds } : {}),
     ...(categories.value.length ? { categoryIds: categories.value } : {}),
@@ -179,7 +180,8 @@ const matching = async (
     ...(q.to ? { to: q.to } : {}),
     ...(q.reviewed === undefined ? {} : { reviewed: q.reviewed }),
   });
-  return ok((q.reviewed === false ? found.filter(inReviewQueue) : found).map((t) => t.id));
+  const listed = onScreen(await snapshotFor(ctx, found), found, q.direction);
+  return ok((q.reviewed === false ? listed.filter(inReviewQueue) : listed).map((t) => t.id));
 };
 
 const selected = async (

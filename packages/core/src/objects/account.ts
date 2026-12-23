@@ -1,5 +1,7 @@
 import type { ObjectDefinition } from "./define.ts";
 
+export const MAX_ACCOUNT_NAME = 100;
+
 export const accountObject = {
   name: "account",
   table: "accounts",
@@ -33,7 +35,13 @@ export const accountObject = {
       nullable: true,
       editable: false,
     },
-    userName: { column: "user_name", kind: "text", maxLength: 100, nullable: true, editable: true },
+    userName: {
+      column: "user_name",
+      kind: "text",
+      maxLength: MAX_ACCOUNT_NAME,
+      nullable: true,
+      editable: true,
+    },
     hidden: { column: "hidden", kind: "boolean", editable: true },
   },
   internal: [

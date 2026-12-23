@@ -6,6 +6,7 @@ import {
   ruleActionsArgs,
   arg as s,
   snakeKeys,
+  type TransactionQuery,
 } from "@finances/core";
 import { loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -59,6 +60,20 @@ const output = s.obj({
   saved_filters: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), query: s.json() }))),
   preferences: s.opt(s.arr(preference)),
 });
+
+const asSavedArgs = ({
+  accountIds: account,
+  categoryIds: category,
+  tagIds: tag,
+  minCents: min_cents,
+  maxCents: max_cents,
+  ...rest
+}: TransactionQuery) =>
+  Object.fromEntries(
+    Object.entries({ ...rest, min_cents, max_cents, account, category, tag }).filter(
+      ([, v]) => v !== undefined,
+    ),
+  );
 
 const describedPreference = (p: PreferenceInfo) => ({
   key: p.key,
@@ -120,7 +135,7 @@ export const getReference = readTool({
             saved_filters: filters.map((f) => ({
               id: f.id,
               name: f.name,
-              query: f.query as never,
+              query: asSavedArgs(f.query) as never,
             })),
           }
         : {}),
