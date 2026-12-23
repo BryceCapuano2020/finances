@@ -12,6 +12,7 @@ import {
   windowed,
 } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { demoPlaidItems } from "../src/fixtures.ts";
 import { categoryHref } from "../src/lib/hashRoute.ts";
 import { openLive } from "./liveApi.ts";
 
@@ -196,6 +197,74 @@ test("a failed older read says so inside the chart and moves nothing", async ({ 
   await expect(page.locator("section.breakdown")).toBeVisible();
   await page.screenshot({ path: shot("usual-failed") });
   await onPhones(page, "section.hero .spend-chart", "usual-failed");
+});
+
+const average = (page: Page) =>
+  page.locator(`${PLOT} .spend-end`, { hasText: "Avg month" }).locator("b").innerText();
+
+const charge = full.transactions.find(
+  (t) => t.categoryId === groceries && t.amountCents < 0 && !t.splits && !t.pending,
+);
+if (!charge) throw new Error("demo has no plain groceries charge");
+const synced: Snapshot = {
+  ...full,
+  transactions: [
+    ...Array.from({ length: 7 }, (_, back) => ({
+      ...charge,
+      id: `plaid:synced-${back}`,
+      date: `${addMonths(early, -back)}-10`,
+      amountCents: -100_000,
+    })),
+    ...full.transactions,
+  ],
+};
+
+test("a refresh drops the older average until it is read with the new rows", async ({
+  page,
+  browser,
+}) => {
+  const whole = await browser.newPage({ timezoneId: "UTC", reducedMotion: "reduce" });
+  await open(whole, EARLY_VIEW, synced);
+  const wanted = await average(whole);
+  await whole.close();
+  const sync = gate();
+  const reread = gate();
+  let brought = false;
+  await open(page, "/spending", loaded, undefined, {
+    "GET /api/snapshot": async (r) => {
+      const older = new URL(r.request().url()).searchParams.get("from") === longerStart(DEMO_TODAY);
+      if (!older)
+        return r.fulfill({
+          json: brought ? windowed(synced, `${addMonths(MONTH, -3)}-01`) : loaded,
+        });
+      if (!brought) return r.fulfill({ json: full });
+      await reread.held;
+      await r.fulfill({ json: synced });
+    },
+    "GET /api/plaid/items": (r) => r.fulfill({ json: { items: demoPlaidItems() } }),
+    "POST /api/plaid/sync": async (r) => {
+      await sync.held;
+      await r.fulfill({ json: { status: "done", ok: true, error: null, runs: [] } });
+    },
+  });
+  const refresh = page.getByRole("button", { name: "Refresh", exact: true }).first();
+  await refresh.click();
+  await expect(refresh).toHaveAttribute("aria-busy", "true");
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#${EARLY_VIEW}`);
+  await expect(page.locator(`${PLOT} path.spend-ref`)).toHaveCount(1);
+  const before = await average(page);
+  expect(before).not.toBe(wanted);
+  const spent = page.locator("section.hero .hero-number");
+  const spentBefore = await spent.innerText();
+  brought = true;
+  sync.release();
+  await expect(spent).not.toHaveText(spentBefore);
+  await expect(page.locator(`${PLOT} path.spend-ref`)).toHaveCount(0);
+  await expect(page.locator(PLOT)).not.toContainText("Avg month");
+  reread.release();
+  await expect.poll(() => average(page)).toBe(wanted);
 });
 
 test("a past month's top merchants of 12 months count the older rows", async ({ page }) => {
