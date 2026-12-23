@@ -192,6 +192,18 @@ describe("an edit made after the match", () => {
     expect(await state(world)).toEqual(kept);
   });
 
+  it("stops the undo for a rule naming the new account", async () => {
+    const world = await matched();
+    await world.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Shop 2030-" }, accountIds: ["plaid:new"] },
+      actions: { setMerchant: "Grocer" },
+    });
+    const kept = await state(world);
+    const answer = await world.undo();
+    expect(answer.error).toMatch(/^Edited after the match: 1 edit, Rule /);
+    expect(await state(world)).toEqual(kept);
+  });
+
   it("lets the undo run once the edit is undone", async () => {
     const world = await matched();
     await world.sync(tx("l1"));

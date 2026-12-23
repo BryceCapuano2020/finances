@@ -6,6 +6,15 @@ const ANY_OF = "IN (SELECT value FROM json_each(?))";
 
 const BANK_ROWS = `SELECT id FROM transactions WHERE account_id ${ANY_OF} AND id LIKE '${PLAID_PREFIX}%'`;
 
+/** Ids the bank has had on these accounts and no other account holds now. */
+export const PAST_BANK_ROWS = (
+  ids: string,
+) => `SELECT json_extract(key_json, '$[0]') FROM change_rows
+  WHERE tbl = 'transactions' AND json_extract(key_json, '$[0]') LIKE '${PLAID_PREFIX}%'
+    AND json_extract(COALESCE(after_json, before_json), '$.account_id') IN (SELECT value FROM json_each(${ids}))
+    AND json_extract(key_json, '$[0]') NOT IN
+      (SELECT id FROM transactions WHERE account_id NOT IN (SELECT value FROM json_each(${ids})))`;
+
 const removal = (db: D1Database, table: string, key: string, where: string, ids: string) => {
   const params = Array<string>(where.split("?").length - 1).fill(ids);
   return {
@@ -26,6 +35,7 @@ export const bankData = (db: D1Database, ids: string) => {
     removal(db, "transfer_pairs", "id AS k0", ends("out_id", "in_id"), ids),
     removal(db, "payback_links", "id AS k0", ends("charge_id", "payback_id"), ids),
     removal(db, "transactions", "id AS k0", `id IN (${BANK_ROWS})`, ids),
+    removal(db, "schedule_entries", "id AS k0", `${owned} AND state = 'suggested'`, ids),
     removal(db, "account_balances", "account_id AS k0, date AS k1", owned, ids),
     removal(db, "holdings", "account_id AS k0, symbol AS k1", owned, ids),
     removal(db, "investment_flows", "plaid_id AS k0", owned, ids),
