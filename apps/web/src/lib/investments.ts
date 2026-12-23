@@ -56,7 +56,7 @@ export const hasHistory = (points: ValuePoint[] | undefined): boolean =>
 
 const MIN_RETURN_DAYS = 30;
 
-export const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
+const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
   const valued = (points ?? []).filter((p) => p.valueCents > 0);
   const first = valued[0];
   const last = points?.[points.length - 1];

@@ -1,7 +1,7 @@
 import type { PaybackLink, TransferPair } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { chargesBefore, paybackFor, transferIds } from "./paybacks.ts";
+import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
 
 const tx = (id: string, amountCents: number, over: Partial<Transaction> = {}): Transaction => ({
   id,
@@ -39,7 +39,7 @@ describe("transferIds", () => {
   });
 });
 
-describe("chargesBefore", () => {
+describe("chargesFor", () => {
   const charge = (id: string, date: string, over: Partial<Transaction> = {}) =>
     tx(id, -2000, { date, categoryId: "food", ...over });
   const credit = tx("credit", 1000, { date: "2030-12-10" });
@@ -55,7 +55,7 @@ describe("chargesBefore", () => {
   ];
 
   it("lists categorized settled charges on or before the credit, newest first", () => {
-    expect(chargesBefore(list, credit).map((t) => t.id)).toEqual(["same", "older"]);
+    expect(chargesFor(list, credit, []).map((t) => t.id)).toEqual(["same", "older"]);
   });
 });
 

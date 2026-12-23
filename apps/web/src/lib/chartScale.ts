@@ -1,4 +1,4 @@
-import { addDays, daysBetween, niceTicks, valueAxis } from "@finances/core";
+import { addDays, daysBetween, valueAxis } from "@finances/core";
 import type { SeriesPoint } from "./networth.ts";
 
 export interface Scale {
@@ -80,6 +80,3 @@ export const nearestByTime = (series: SeriesPoint[], s: Scale, x: number): numbe
   });
   return best;
 };
-
-export const axisTicks = (top: number, count = 3): number[] =>
-  niceTicks(top, count).filter((cents) => cents <= top);

@@ -7,8 +7,8 @@ interface Entry {
   traceId: string;
 }
 
-export const REQUEST_WINDOW_MS = 1500;
-export const ERROR_WINDOW_MS = 30_000;
+const REQUEST_WINDOW_MS = 1500;
+const ERROR_WINDOW_MS = 30_000;
 const SAME_EVENT_MS = 50;
 
 export const createTraceLog = (

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createTraceLog, ERROR_WINDOW_MS, REQUEST_WINDOW_MS } from "./trace.ts";
+import { createTraceLog } from "./trace.ts";
+
+const REQUEST_WINDOW_MS = 1500;
+const ERROR_WINDOW_MS = 30_000;
 
 const setup = () => {
   let now = 1000;

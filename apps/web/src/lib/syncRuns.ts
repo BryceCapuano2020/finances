@@ -39,7 +39,7 @@ const addCounts = (a: SyncCounts, b: SyncCounts): SyncCounts => ({
   removed: a.removed + b.removed,
 });
 
-export const runCounts = (batches: ChangeBatch[]): SyncCounts =>
+const runCounts = (batches: ChangeBatch[]): SyncCounts =>
   batches.reduce<SyncCounts>((sum, b) => addCounts(sum, b.counts ?? rowCounts(b.rows)), {
     added: 0,
     updated: 0,

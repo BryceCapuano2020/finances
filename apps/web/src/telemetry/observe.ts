@@ -25,7 +25,7 @@ interface Seen {
 // so it is complete by the time its request window is read after the settle time. An entry that
 // arrives after the point was already emitted updates the object but never emits a second,
 // partial point, because the id is already known.
-export const createInteractionCollector = (onInteractions: (found: Interaction[]) => void) => {
+const createInteractionCollector = (onInteractions: (found: Interaction[]) => void) => {
   const seen = new Map<number, Seen>();
   return (batch: readonly EventSample[]): void => {
     const ids = new Set(batch.filter((e) => e.interactionId > 0).map((e) => e.interactionId));

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { createInputLog, declares, resolveShortcut, shortcutOf } from "./inputs.ts";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createInputLog, watchInputs } from "./inputs.ts";
 
-const press = (key: string, extra: Partial<Parameters<typeof shortcutOf>[0]> = {}) => ({
+type Button = ReturnType<typeof button>;
+
+const press = (key: string, extra: Record<string, boolean> = {}) => ({
   key,
   ctrlKey: false,
   altKey: false,
@@ -15,38 +17,54 @@ const button = (action: string, shortcuts: string, disabled = false) => ({
   closest: () => ({ getAttribute: () => action }),
 });
 
-describe("shortcutOf", () => {
-  it("lowercases the key and orders modifiers", () => {
-    expect(shortcutOf(press("E"))).toBe("e");
-    expect(shortcutOf(press("z", { metaKey: true }))).toBe("meta+z");
-    expect(shortcutOf(press("z", { metaKey: true, ctrlKey: true }))).toBe("control+meta+z");
-    expect(shortcutOf(press("ArrowRight"))).toBe("arrowright");
-  });
-});
+// The action logged for a key pressed on a page with these elements.
+const actionFor = (elements: Button[], key: ReturnType<typeof press>) => {
+  const listeners = new Map<string, (e: unknown) => void>();
+  const page = {
+    addEventListener: (type: string, listener: (e: unknown) => void) =>
+      listeners.set(type, listener),
+    document: { querySelectorAll: () => elements },
+  };
+  const log = createInputLog(1);
+  watchInputs(page as unknown as Window, log);
+  listeners.get("keydown")?.({ ...key, timeStamp: 1, target: null });
+  return log.actionAt(1);
+};
 
-describe("declares", () => {
+describe("a shortcut press", () => {
+  beforeAll(() => {
+    vi.stubGlobal("HTMLElement", class {});
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const names = (declared: string, key: ReturnType<typeof press>) =>
+    actionFor([button("review.confirm", declared)], key) === "review.confirm";
+
+  it("ignores the case of the key and the order of modifiers", () => {
+    expect(names("e", press("E"))).toBe(true);
+    expect(names("Meta+Z", press("z", { metaKey: true }))).toBe(true);
+    expect(names("Meta+Control+Z", press("z", { metaKey: true, ctrlKey: true }))).toBe(true);
+    expect(names("ArrowRight", press("ArrowRight"))).toBe(true);
+  });
+
   it("matches any alternative in the attribute", () => {
-    expect(declares("ArrowRight ArrowDown J", "j")).toBe(true);
-    expect(declares("Meta+Z Control+Z", "control+z")).toBe(true);
-    expect(declares("Control+Meta+Z", "meta+control+z")).toBe(false);
-    expect(declares("E", "r")).toBe(false);
-    expect(declares(null, "e")).toBe(false);
+    expect(names("ArrowRight ArrowDown J", press("j"))).toBe(true);
+    expect(names("Meta+Z Control+Z", press("z", { ctrlKey: true }))).toBe(true);
+    expect(names("Control+Meta+Z", press("z", { ctrlKey: true }))).toBe(false);
+    expect(names("E", press("r"))).toBe(false);
   });
-});
-
-describe("resolveShortcut", () => {
-  const page = (...found: ReturnType<typeof button>[]) => ({ querySelectorAll: () => found });
 
   it("names the action of the element that declares the shortcut", () => {
-    expect(
-      resolveShortcut(page(button("review.confirm", "E"), button("review.exclude", "X")), "x"),
-    ).toBe("review.exclude");
+    const page = [button("review.confirm", "E"), button("review.exclude", "X")];
+    expect(actionFor(page, press("x"))).toBe("review.exclude");
   });
 
   it("skips disabled elements and unknown actions", () => {
-    expect(resolveShortcut(page(button("review.next", "J", true)), "j")).toBeNull();
-    expect(resolveShortcut(page(button("made.up", "J")), "j")).toBeNull();
-    expect(resolveShortcut(page(), "j")).toBeNull();
+    expect(actionFor([button("review.next", "J", true)], press("j"))).toBeNull();
+    expect(actionFor([button("made.up", "J")], press("j"))).toBeNull();
+    expect(actionFor([], press("j"))).toBeNull();
   });
 });
 

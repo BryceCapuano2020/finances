@@ -68,15 +68,6 @@ export const toInteraction = (entries: EventSample[]): Interaction | null => {
   };
 };
 
-export const toInteractions = (entries: readonly EventSample[]): Interaction[] => {
-  const groups = new Map<number, EventSample[]>();
-  for (const entry of entries) {
-    if (entry.interactionId > 0)
-      groups.set(entry.interactionId, [...(groups.get(entry.interactionId) ?? []), entry]);
-  }
-  return [...groups.values()].flatMap((group) => toInteraction(group) ?? []);
-};
-
 export const splitInteraction = (i: Interaction): Split => {
   const processingStart = Math.max(i.startTime, i.processingStart);
   const processingEnd = Math.max(processingStart, i.processingEnd);

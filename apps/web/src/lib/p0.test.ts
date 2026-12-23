@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kindLabel, variabilityLabel } from "./labels.ts";
 import { parsePlanned } from "./moneyInput.ts";
-import { recentByDate } from "./recent.ts";
 
 describe("parsePlanned", () => {
   it("accepts plain and formatted dollars", () => {
@@ -29,16 +28,5 @@ describe("labels", () => {
     expect(variabilityLabel("flexible")).toBe("Flex");
     expect(variabilityLabel("non_monthly")).toBe("Non-monthly");
     expect(variabilityLabel(null)).toBe("");
-  });
-});
-
-describe("recentByDate", () => {
-  it("sorts newest first and keeps order within a day", () => {
-    const t = (id: string, date: string) => ({ id, date }) as never;
-    const out = recentByDate(
-      [t("a", "2030-12-05"), t("b", "2030-12-10"), t("c", "2030-12-10"), t("d", "2030-12-06")],
-      3,
-    );
-    expect(out.map((x: { id: string }) => x.id)).toEqual(["b", "c", "d"]);
   });
 });

@@ -6,7 +6,6 @@ import {
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
-import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { type FlowNode, flowShown, incomeActivity } from "../lib/cashflow.ts";
@@ -254,14 +253,4 @@ export const CashFlowSection = () => {
   const [period] = usePeriod();
   const key = `${period.kind}${period.start}`;
   return <CashFlow key={key} stateKey={key} />;
-};
-
-export const CashFlowScreen = () => {
-  const [period] = usePeriod();
-  return (
-    <>
-      <PageHead title={`Cash flow ${periodLabel(period)}`} />
-      <CashFlowSection />
-    </>
-  );
 };

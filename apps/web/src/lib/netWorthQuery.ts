@@ -1,6 +1,6 @@
 const KEY = "finances-backfill";
 
-export const netWorthPath = (from: string, to: string, backfill?: boolean): string =>
+const netWorthPath = (from: string, to: string, backfill?: boolean): string =>
   `/api/net-worth?from=${from}&to=${to}&backfill=${backfill === undefined ? "saved" : backfill ? 1 : 0}`;
 
 export const netWorthByAccountPath = (from: string, to: string, backfill?: boolean): string =>

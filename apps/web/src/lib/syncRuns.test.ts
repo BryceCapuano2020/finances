@@ -1,6 +1,6 @@
 import { type ChangeBatch, WHOLE_RECORD } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { newestRunIds, runCounts, runView, type SyncRunView } from "./syncRuns.ts";
+import { newestRunIds, runView, type SyncRunView } from "./syncRuns.ts";
 
 const tx = (id: string, field: string, before: unknown, after: unknown) => ({
   entity: "transaction" as const,
@@ -20,7 +20,9 @@ const batch = (over: Partial<ChangeBatch>): ChangeBatch => ({
   ...over,
 });
 
-describe("runCounts", () => {
+describe("run counts", () => {
+  const runCounts = (batches: ChangeBatch[]) =>
+    runView("run1", batches, batches, () => undefined).counts;
   it("counts added, removed and updated rows", () => {
     const rows = [
       tx("a", WHOLE_RECORD, null, { amount: 1 }),

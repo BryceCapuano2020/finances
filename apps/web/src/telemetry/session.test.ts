@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { SESSION_KEY, sessionIdIn } from "./session.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const KEY = "ingot-session";
 
 const memoryStore = () => {
   const data = new Map<string, string>();
@@ -9,17 +10,27 @@ const memoryStore = () => {
   };
 };
 
-describe("sessionIdIn", () => {
-  it("creates one id and reuses it", () => {
-    const store = memoryStore();
-    let n = 0;
-    const next = () => `id-${++n}`;
-    expect(sessionIdIn(store, next)).toBe("id-1");
-    expect(sessionIdIn(store, next)).toBe("id-1");
-    expect(store.getItem(SESSION_KEY)).toBe("id-1");
+// A new page load: the module remembers its id, so each one imports it again.
+const load = async (storage: unknown) => {
+  vi.resetModules();
+  vi.stubGlobal("sessionStorage", storage);
+  return (await import("./session.ts")).sessionId;
+};
+
+describe("sessionId", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("still returns an id when storage throws or is missing", () => {
+  it("creates one id and reuses it", async () => {
+    const store = memoryStore();
+    const id = (await load(store))();
+    expect(id).not.toBe("");
+    expect(store.getItem(KEY)).toBe(id);
+    expect((await load(store))()).toBe(id);
+  });
+
+  it("still returns an id when storage throws or is missing", async () => {
     const broken = {
       getItem: () => {
         throw new Error("blocked");
@@ -28,7 +39,11 @@ describe("sessionIdIn", () => {
         throw new Error("blocked");
       },
     };
-    expect(sessionIdIn(broken, () => "a")).toBe("a");
-    expect(sessionIdIn(null, () => "b")).toBe("b");
+    for (const storage of [broken, undefined]) {
+      const sessionId = await load(storage);
+      const id = sessionId();
+      expect(id).not.toBe("");
+      expect(sessionId()).toBe(id);
+    }
   });
 });

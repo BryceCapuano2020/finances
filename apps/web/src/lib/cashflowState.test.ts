@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialFlowState, loadFlowState, saveFlowState } from "./cashflowState.ts";
+import { loadFlowState, saveFlowState } from "./cashflowState.ts";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -9,7 +9,21 @@ const memory = () => {
   };
 };
 
+// What a period with nothing saved opens with.
+const initialFlowState = loadFlowState("never saved", memory());
+
 describe("cash flow state", () => {
+  it("opens closed, unprojected and newest first", () => {
+    expect(initialFlowState).toEqual({
+      projected: false,
+      opened: [],
+      all: false,
+      compare: false,
+      table: false,
+      selected: null,
+      sort: "newest",
+    });
+  });
   it("restores what was saved for a period", () => {
     const store = memory();
     const state = { ...initialFlowState, selected: "cat:groceries", opened: ["group:Food"] };

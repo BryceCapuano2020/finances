@@ -1,17 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   actionOf,
+  type EventSample,
   requestWindowEnd,
   requestWindowStart,
   splitInteraction,
-  toInteractions,
+  toInteraction,
 } from "./interactions.ts";
 
 const target = (action: string | null) => ({
   closest: () => (action === null ? null : { getAttribute: () => action }),
 });
 
-const entry = (over: Partial<Parameters<typeof toInteractions>[0][number]> = {}) => ({
+const toInteractions = (entries: EventSample[]) => {
+  const ids = new Set(entries.map((e) => e.interactionId).filter((id) => id > 0));
+  return [...ids].flatMap(
+    (id) => toInteraction(entries.filter((e) => e.interactionId === id)) ?? [],
+  );
+};
+
+const entry = (over: Partial<EventSample> = {}) => ({
   interactionId: 1,
   startTime: 100,
   duration: 80,

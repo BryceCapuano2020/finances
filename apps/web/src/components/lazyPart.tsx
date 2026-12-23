@@ -7,7 +7,7 @@ export interface LazyPart<P> {
   open: () => Promise<ComponentType<P>>;
 }
 
-export const RETRY_AFTER_MS = 1000;
+const RETRY_AFTER_MS = 1000;
 
 export const loadFailures = new WeakSet<object>();
 
