@@ -86,19 +86,20 @@ test("Transactions match the Transactions screen for that account", async ({ pag
   expect((await ids(page, "main")).slice(0, listed.length)).toEqual(listed);
 });
 
-test("an account with no rows shows holdings and no Transactions", async ({ page }) => {
+test("an account with no loaded rows still offers All transactions", async ({ page }) => {
   await openFromWealth(page, "brokerage");
   await expect(panel(page).locator("[data-holding] .obj-row-main")).toHaveText([
     "VTI",
     "VXUS",
     "BND",
   ]);
-  await expect(panel(page).getByRole("region", { name: "Transactions" })).toHaveCount(0);
-  await expect(panel(page).getByRole("link", { name: "All transactions" })).toHaveCount(0);
+  await expect(panel(page).locator("[data-account-transactions] .tx-main")).toHaveCount(0);
+  await panel(page).getByRole("link", { name: "All transactions" }).click();
+  await expect(page).toHaveURL(/transactions\?acct=brokerage/);
   await openDemo(page, "/wealth/account/auto");
   await expect(page.locator(".obj-figure .value")).toBeVisible();
   await expect(page.getByRole("region", { name: "Holdings" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Transactions" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "All transactions" })).toBeVisible();
 });
 
 test("a rename shows in Wealth and the drawer, and Undo restores it", async ({ page }) => {

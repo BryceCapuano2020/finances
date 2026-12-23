@@ -161,27 +161,25 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
             </ul>
           </ObjectSection>
         ) : null}
-        {rows.length > 0 ? (
-          <ObjectSection
-            title="Transactions"
-            aside={
-              <a
-                className="obj-all"
-                href={buildHash(
-                  "/spending/transactions",
-                  queryToParams({ accountIds: accountRowIds(source, id) }),
-                )}
-                data-all-transactions
-              >
-                All transactions
-              </a>
-            }
-          >
-            <div className="obj-tx" data-account-transactions>
-              {list.days}
-            </div>
-          </ObjectSection>
-        ) : null}
+        <ObjectSection
+          title="Transactions"
+          aside={
+            <a
+              className="obj-all"
+              href={buildHash(
+                "/spending/transactions",
+                queryToParams({ accountIds: accountRowIds(source, id) }),
+              )}
+              data-all-transactions
+            >
+              All transactions
+            </a>
+          }
+        >
+          <div className="obj-tx" data-account-transactions>
+            {list.days}
+          </div>
+        </ObjectSection>
         <ObjectSection title="History">
           <HistoryList
             batches={history.batches}

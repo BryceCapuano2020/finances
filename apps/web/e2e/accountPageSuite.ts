@@ -18,7 +18,37 @@ const noSideScroll = async (page: Page) => {
   expect(wide).toHaveLength(0);
 };
 
+const headerButtonsLineUp = async (page: Page) => {
+  const off = await page.locator(".obj-head").evaluate((head) => {
+    const middle = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const name = middle(head.querySelector("h1, h2") ?? head);
+    return [...head.querySelectorAll("button, a.btn")]
+      .filter((el) => Math.abs(middle(el) - name) > 2)
+      .map((el) => el.getAttribute("aria-label"));
+  });
+  expect(off).toEqual([]);
+};
+
+const OBJECT_PAGES = [
+  "/wealth/account/checking",
+  "/spending/category/groceries",
+  "/spending/merchant/Corner%20Market",
+];
+
 export const defineAccountLayoutTests = (engine: string) => {
+  test(`${engine}: header buttons line up with the name on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of OBJECT_PAGES) {
+      await openDemo(page, path);
+      await expect(page.locator(".obj-page .obj-head h1")).toBeVisible();
+      await headerButtonsLineUp(page);
+    }
+    await openFromWealth(page, "checking");
+    await headerButtonsLineUp(page);
+  });
   for (const width of [375, 390, 1440]) {
     test(`${engine}: the account panel and page fit ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
