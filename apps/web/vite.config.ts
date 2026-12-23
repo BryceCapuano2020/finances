@@ -1,12 +1,13 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { bootScript } from "./src/boot/plugin.ts";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), bootScript()],
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: "shared", minShareCount: 2, test: /\.(js|ts|tsx)$/ }] },
+        codeSplitting: { groups: [{ name: "shared", minShareCount: 2, test: /\.(m?js|ts|tsx)$/ }] },
       },
     },
   },

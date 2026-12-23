@@ -29,12 +29,30 @@ export const defineLeavingPageTests = (browser: string) => {
   test(`${browser}: a download that fails while the page is being left does not reload it`, async ({
     page,
   }) => {
-    await openDemo(page, "/budget");
-    const reloaded = await page.evaluate(() => {
-      window.dispatchEvent(new Event("beforeunload"));
-      window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
-      return sessionStorage.getItem("finances-reloaded");
+    let documents = 0;
+    page.on("request", (r) => {
+      if (r.resourceType() === "document") documents += 1;
     });
-    expect(reloaded).toBeNull();
+    let fail = () => {};
+    const failing = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    await page.route(/\/assets\/Rules-[^/]+\.js$/, async (route) => {
+      await failing;
+      await route.abort();
+    });
+    await openLive(page, "/budget");
+    await expect(page.locator("main h1")).toBeVisible();
+
+    await page.evaluate(() => {
+      window.location.hash = "#/settings/rules";
+      window.dispatchEvent(new Event("beforeunload"));
+    });
+    fail();
+
+    await expect(page.getByRole("alert")).toContainText("Something broke");
+    await page.waitForLoadState("networkidle");
+    expect(documents).toBe(1);
+    expect(await page.evaluate(() => sessionStorage.getItem("finances-reloaded"))).toBeNull();
   });
 };

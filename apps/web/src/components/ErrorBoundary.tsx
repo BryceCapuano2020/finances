@@ -1,7 +1,8 @@
 import { Component, type ReactNode, useEffect } from "react";
-import { canReloadPage } from "../lib/reload.ts";
+import { canReloadPage, RELOAD_KEY, reloadForNewBuild } from "../lib/reload.ts";
 import { errorClassOf } from "../telemetry/errors.ts";
 import { reportError } from "../telemetry/index.ts";
+import { loadFailures } from "./lazyPart.tsx";
 
 interface Props {
   resetKey: string;
@@ -52,7 +53,12 @@ export class ErrorBoundary extends Component<Props, State> {
         <button
           type="button"
           className="btn primary"
-          onClick={() => this.setState({ error: null }, focusHeading)}
+          onClick={() => {
+            if (loadFailures.has(error)) {
+              sessionStorage.removeItem(RELOAD_KEY);
+              reloadForNewBuild();
+            } else this.setState({ error: null }, focusHeading);
+          }}
         >
           Retry
         </button>

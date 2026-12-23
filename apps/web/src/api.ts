@@ -1,4 +1,5 @@
 import { isFlushing } from "./lib/delayedCommit.ts";
+import { takeEarly } from "./lib/earlyReads.ts";
 import { codeFromStatus } from "./telemetry/errors.ts";
 import { reportError, requestHeaders, trackRequest } from "./telemetry/index.ts";
 
@@ -28,7 +29,7 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
   const finishRequest = trackRequest();
   try {
     if (caller?.aborted) throw new DOMException("The request was replaced", "AbortError");
-    const res = await fetch(path, {
+    const init: RequestInit = {
       method,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...requestHeaders() },
       body: body ? JSON.stringify(body) : null,
@@ -36,7 +37,9 @@ const send = async (method: string, path: string, body?: unknown, caller?: Abort
       // WebKit drops a request from a page that is unloading unless it is kept alive. Only then,
       // because the browser refuses a large body on a kept-alive request.
       keepalive: isFlushing(),
-    });
+    };
+    const early = takeEarly(method, path, controller.signal);
+    const res = await (early ? early.catch(() => fetch(path, init)) : fetch(path, init));
     const text = await res.text();
     finishRequest(res);
     return { res, text };

@@ -1,22 +1,14 @@
 import { isIsoMonth, type TransactionQuery } from "@finances/core";
 import { getJson, writesSent } from "../api.ts";
+import { PAGE_SIZE, transactionsPath } from "./firstReads.ts";
 import { paramsToQuery } from "./hashRoute.ts";
 import type { Transaction } from "./merchant.ts";
 import { queryParams } from "./transactionFilters.ts";
 
-export const PAGE_SIZE = 500;
-const FROM = "2000-01-01";
 const TRANSACTIONS_ROUTE = "/spending/transactions";
 const MAX_AGE_MS = 60_000;
 
-export const transactionsPath = (key: string, today: string, after?: Transaction): string => {
-  const p = new URLSearchParams(key);
-  if (!p.has("from")) p.set("from", FROM);
-  if (!p.has("to")) p.set("to", today);
-  p.set("limit", String(PAGE_SIZE));
-  if (after) p.set("before", `${after.date}|${after.id}`);
-  return `/api/transactions?${p}`;
-};
+export { PAGE_SIZE, transactionsPath };
 
 interface Started {
   path: string;
