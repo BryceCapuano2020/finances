@@ -6,6 +6,7 @@ import { preferencesObject } from "./preferences.ts";
 import { ruleObject } from "./rule.ts";
 import { transactionObject } from "./transaction.ts";
 
+export { accountHoldings, accountTransactions } from "./account-rows.ts";
 export {
   type AnyArg,
   type Arg,
