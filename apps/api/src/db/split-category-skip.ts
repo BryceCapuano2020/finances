@@ -41,7 +41,8 @@ export const skipSplitCategories = async <E extends object>(
 ): Promise<{ edit: E | null; skipped: SplitSkip[] }> => {
   const edit = given as Edit;
   const rows = edit.updates ?? (edit.ids ?? []).map((id) => ({ id, set: edit.set }));
-  const wanted = rows.filter((r) => hasCategory(r.set));
+  // A bad id is left for the command to refuse, not bound to a query.
+  const wanted = rows.filter((r) => typeof r.id === "string" && hasCategory(r.set));
   if (!wanted.length) return { edit: given, skipped: [] };
   const found = await Promise.all(wanted.map((r) => ledger.transactionById(r.id)));
   const skipped = found.flatMap((t) =>
