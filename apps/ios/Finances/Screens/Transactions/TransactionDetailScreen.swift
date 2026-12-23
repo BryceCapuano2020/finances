@@ -11,6 +11,7 @@ struct TransactionDetailScreen: View {
     @State private var notes = ""
     @State private var picksCategory = false
     @State private var picksTags = false
+    @State private var splitting = false
     @FocusState private var focus: Field?
 
     private enum Field { case name, notes }
@@ -59,6 +60,7 @@ struct TransactionDetailScreen: View {
                 patch(RowPatch(categoryId: .some(category)))
             }
         }
+        .sheet(isPresented: $splitting) { SplitEditorSheet(id: id) }
         .sheet(isPresented: $picksTags) {
             TagPickerSheet(id: id, selected: view?.tags?.map(\.id) ?? [])
         }
@@ -110,6 +112,7 @@ struct TransactionDetailScreen: View {
                     }
                 }
                 .tint(.primary)
+                Button("Split", systemImage: "arrow.triangle.branch") { splitting = true }
             }
         }
     }
@@ -124,6 +127,12 @@ struct TransactionDetailScreen: View {
                     Text(line.amount).monospacedDigit()
                 }
             }
+            HStack(spacing: 20) {
+                Button("Edit split") { splitting = true }
+                Button("Remove split") { Task { try? await store.split(id, []) } }
+            }
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
         }
     }
 

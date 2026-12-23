@@ -341,3 +341,42 @@ describe("bills", () => {
     expect(view("transaction", { id: "t1" }).addBill).toBe("Add bill");
   });
 });
+
+describe("splits", () => {
+  const whole = () =>
+    open(household({ categories, transactions: [row("t1", { amountCents: -2501 })] }));
+
+  test("drafts the lines web drafts and only saves a settled split", () => {
+    whole();
+    const first = view("splitDraft", { id: "t1" });
+    expect(first.lines.map((l: { name: string; text: string }) => [l.name, l.text])).toEqual([
+      ["Groceries", "12.5"],
+      ["Uncategorized", ""],
+    ]);
+    expect([first.rest, first.save?.length]).toEqual(["$12.51", 2]);
+    const over = view("splitDraft", {
+      id: "t1",
+      draft: [
+        { categoryId: "c1", text: "30" },
+        { categoryId: null, text: "" },
+      ],
+    });
+    expect([over.rest, over.caution, over.save]).toEqual(["$4.99 over", true, null]);
+  });
+
+  test("saves with web's request and undo puts the old lines back", () => {
+    whole();
+    const lines = [
+      { categoryId: "c1", amountCents: -1000 },
+      { categoryId: "c2", amountCents: -1501 },
+    ];
+    const made = edit("split", { id: "t1", lines });
+    expect(made.label).toBe("Split saved");
+    expect(sent(made)).toEqual([["PUT", "api/transactions/t1/split", { lines }]]);
+    expect(shownRow("t1").category.text).toBe("Split");
+    session.confirm(made.token, []);
+    expect(sent(edit("undo", { token: made.token }))).toEqual([
+      ["PUT", "api/transactions/t1/split", { lines: [] }],
+    ]);
+  });
+});

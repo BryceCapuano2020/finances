@@ -90,3 +90,5 @@ export const searchAmountRange = (text: string): AmountRange | null => {
   if (clean.includes(".")) return { min: cents, max: cents };
   return { min: Math.max(0, cents - 50), max: cents + 99 };
 };
+
+export const centsToInput = (cents: number): string => String(cents / 100);

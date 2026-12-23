@@ -96,6 +96,10 @@ public final class AppStore {
         return reply?.id ?? made.id
     }
 
+    public func split(_ id: String, _ lines: [SplitLineSave]) async throws {
+        try await edit("split", SplitInput(id: id, lines: lines))
+    }
+
     public func addBill(_ id: String) async throws {
         try await edit("addBill", IdParams(id))
     }
@@ -375,6 +379,11 @@ private struct PaybackInput: Encodable, Sendable {
     let id: String
     let chargeId: String
     let paybackId: String
+}
+
+private struct SplitInput: Encodable, Sendable {
+    let id: String
+    let lines: [SplitLineSave]
 }
 
 private struct RecurringInput: Encodable, Sendable {

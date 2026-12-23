@@ -6,6 +6,7 @@ import { linkChange } from "./link.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
 import { sampleChange } from "./sample.ts";
+import { splitChange } from "./split.ts";
 import { addTag, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
 
@@ -36,6 +37,7 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  split: ({ world }, input) => splitChange(world, text(input, "id"), list(input, "lines")),
   addBill: ({ world }, input) => addBillChange(world, text(input, "id")),
   recurring: ({ world }, input) => recurringChange(world, text(input, "id"), flag(input, "on")),
   link: ({ world, localId }, input) =>

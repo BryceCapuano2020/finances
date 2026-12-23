@@ -21,6 +21,7 @@ export const views: Record<string, View> = {
   tagChoices: shared.tagChoices as View,
   rule,
   rules,
+  splitDraft: shared.splitDraft as View,
   transaction: shared.transaction as View,
   transactions: shared.transactions as View,
   wealth,
