@@ -78,6 +78,7 @@ for (const size of SIZES) {
         "/settings/activity",
         "/settings/display",
         "/settings/agents",
+        "/settings/data",
       ]) {
         await openDemo(page, route);
         await expect(page.locator("main h1").first()).toBeVisible();

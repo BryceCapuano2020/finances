@@ -20,6 +20,7 @@ const ROUTES = [
   "/settings/activity",
   "/settings/display",
   "/settings/agents",
+  "/settings/data",
 ];
 
 const watch = (page: Page) => {
