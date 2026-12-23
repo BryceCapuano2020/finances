@@ -6,17 +6,21 @@ import {
   invalidInput,
   monthEnd,
   monthOf,
+  netCents,
+  otherByDay,
   pageLimit,
   paginate,
   readCursor,
   type Snapshot,
   arg as s,
+  splitTransfers,
   usualByCategory,
   usualTotals,
   yearView,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
 import { loadHistory, loadSnapshot } from "./load.ts";
+import { COMPARE_TO, PACE_KINDS, pace, paceOf } from "./pace.ts";
 import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
@@ -61,10 +65,29 @@ const sliceOf = (x: BreakdownSlice) => ({
 const calendar = s.obj({
   total_cents: s.cents(),
   future_bill_cents: s.cents(),
-  days: s.arr(s.obj({ date: s.date(), spent_cents: s.cents(), future_bill_cents: s.cents() })),
+  days: s.arr(
+    s.obj({
+      date: s.date(),
+      spent_cents: s.cents(),
+      future_bill_cents: s.cents(),
+      transfer_count: s.opt(s.int(1)),
+      transfer_net_cents: s.opt(s.cents()),
+    }),
+  ),
 });
 
 const EXACT = { whole: false };
+
+const transfersByDay = (snapshot: Snapshot, month: string) => {
+  const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
+  return new Map(
+    [...otherByDay(snapshot, month)].flatMap(([date, rows]) => {
+      const { transfers } = splitTransfers(rows, kinds);
+      const found = { transfer_count: transfers.length, transfer_net_cents: netCents(transfers) };
+      return transfers.length ? [[date, found] as const] : [];
+    }),
+  );
+};
 
 const yearSection = s.obj({
   total_cents: s.cents(),
@@ -99,6 +122,9 @@ export const getSpending = readTool({
     category: s.describe(s.opt(s.str()), "Add this category's page for the month"),
     merchant: s.describe(s.opt(s.str()), "Add this merchant's page, as of today"),
     year: s.describe(s.opt(s.int(2000)), "Add that year's flexible spending"),
+    pace: s.describe(s.opt(s.oneOf(PACE_KINDS)), "Add the Overview pace chart for one period"),
+    date: s.describe(s.opt(s.date()), "A day in the pace period. Defaults to today"),
+    compare: s.opt(s.oneOf(COMPARE_TO)),
     ...PAGING,
     response_format: FORMAT,
   }),
@@ -113,11 +139,12 @@ export const getSpending = readTool({
     year_view: s.opt(yearSection),
     category_page: s.opt(categoryPage),
     merchant_page: s.opt(merchantPage),
+    pace: s.opt(pace),
     ...pageOf(row),
   }),
   async run(input, ctx) {
     const { category, merchant, year } = input;
-    const paged = category !== undefined || merchant !== undefined || year !== undefined;
+    const paged = [category, merchant, year, input.pace].some((v) => v !== undefined);
     const bare = input.month === undefined && input.from === undefined && input.to === undefined;
     const asked = paged && bare ? { month: monthOf(ctx.today) } : input;
     const { from, to } = periodOf(asked);
@@ -132,7 +159,7 @@ export const getSpending = readTool({
         to: "2030-12-31",
       });
     const snapshot = await loadHistory(ctx);
-    const recent = merchant === undefined ? snapshot : await loadSnapshot(ctx);
+    const recent = merchant === undefined && !input.pace ? snapshot : await loadSnapshot(ctx);
     const names = new Map(snapshot.categories.map((c) => [c.id, c]));
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
@@ -151,6 +178,10 @@ export const getSpending = readTool({
       ...(detailed ? { group: names.get(f.categoryId)?.group ?? f.categoryId, tone: f.tone } : {}),
     }));
     const month = asked.month;
+    const transfers = month ? transfersByDay(snapshot, month) : new Map();
+    const chart = input.pace
+      ? await paceOf(ctx, recent, snapshot, input.pace, input.date ?? ctx.today, input.compare)
+      : null;
     if (category !== undefined && !month)
       throw invalidInput("a category page is for one month", "Pass month, not from and to.", {
         month: "2030-12",
@@ -164,6 +195,7 @@ export const getSpending = readTool({
       : null;
     return {
       ...(year === undefined ? {} : { year_view: yearSectionOf(ctx, snapshot, year, input.month) }),
+      ...(chart ? { pace: chart } : {}),
       currency: CURRENCY,
       from,
       to,
@@ -187,6 +219,7 @@ export const getSpending = readTool({
                   date: d.date,
                   spent_cents: d.spentCents,
                   future_bill_cents: d.futureBillCents,
+                  ...transfers.get(d.date),
                 })),
             },
           }

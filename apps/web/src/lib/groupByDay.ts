@@ -44,10 +44,4 @@ export const otherInRange = (
   return days;
 };
 
-export const splitOther = <T extends { categoryId: string | null }>(
-  rows: T[],
-  kinds: Map<string, string>,
-): { transfers: T[]; rest: T[] } => ({
-  transfers: rows.filter((t) => kinds.get(t.categoryId ?? "") === "transfer"),
-  rest: rows.filter((t) => kinds.get(t.categoryId ?? "") !== "transfer"),
-});
+export { splitTransfers as splitOther } from "@finances/core";

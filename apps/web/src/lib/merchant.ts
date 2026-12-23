@@ -6,7 +6,8 @@ import {
   type DuplicatePair,
   type DuplicateSide,
   isNeverPosted,
-  venmoRow,
+  type RowTitle,
+  rowTitle as titleOfRow,
 } from "@finances/core";
 import { sortCategories } from "../screens/categories/model.ts";
 
@@ -72,22 +73,12 @@ export const filterCategories = (categories: Category[], text: string): Category
   return q ? matches.sort((a, b) => starts(a) - starts(b)) : matches;
 };
 
-export interface RowTitle {
-  title: string;
-  memo: string | null;
-  venmo: boolean;
-}
+export type { RowTitle };
 
 export const rowTitle = (
   tx: { merchant: Merchant; rawDescription: string; notes?: string },
   institution = "",
-): RowTitle => {
-  const merchant = merchantKey(tx.merchant);
-  const row = venmoRow({ ...tx, merchant }, institution);
-  return row
-    ? { title: row.person, memo: row.memo, venmo: true }
-    : { title: cleanMerchant(merchant), memo: null, venmo: false };
-};
+): RowTitle => titleOfRow({ ...tx, merchant: merchantKey(tx.merchant) }, institution);
 
 export const displayName = (
   tx: { merchant: Merchant; rawDescription: string; notes?: string; accountId: string },

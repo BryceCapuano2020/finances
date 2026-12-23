@@ -1,13 +1,7 @@
-import {
-  type Category,
-  searchAmountRange,
-  type TransactionQuery,
-  withoutPostedPending,
-} from "@finances/core";
-import { coreTransaction, merchantKey, type Transaction } from "./merchant.ts";
+import { type TransactionQuery, withoutPostedPending } from "@finances/core";
+import { coreTransaction, type Transaction } from "./merchant.ts";
 
-const has = (list: string[] | undefined, value: string): boolean =>
-  !list || list.length === 0 || list.includes(value);
+export { filterTransactions } from "@finances/core";
 
 export const isEmptyQuery = (q: TransactionQuery): boolean =>
   !q.text?.trim() &&
@@ -36,11 +30,6 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
   if (q.direction) p.set("direction", q.direction);
   return p;
 };
-
-export interface FilterExtras {
-  titleOf?: (t: Transaction) => string;
-  reviewQueueIds?: ReadonlySet<string>;
-}
 
 export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>
   queryParams(a).toString() === queryParams(b).toString();
@@ -116,42 +105,6 @@ export const knownIdsOnly = (
   };
   const { accountIds, categoryIds, tagIds, ...rest } = q;
   return { ...rest, ...keep("accountIds"), ...keep("categoryIds"), ...keep("tagIds") };
-};
-
-export const filterTransactions = (
-  transactions: Transaction[],
-  q: TransactionQuery,
-  categories: Category[],
-  extras: FilterExtras = {},
-): Transaction[] => {
-  const names = new Map(categories.map((c) => [c.id, c.name]));
-  const transferCategories = new Set(
-    categories.filter((c) => c.kind === "transfer").map((c) => c.id),
-  );
-  const text = q.text?.trim().toLowerCase() ?? "";
-  const amount = searchAmountRange(text);
-  return transactions.filter((t) => {
-    const size = Math.abs(t.amountCents);
-    return (
-      (q.reviewed === undefined || t.reviewed === q.reviewed) &&
-      (q.reviewed !== false || !extras.reviewQueueIds || extras.reviewQueueIds.has(t.id)) &&
-      has(q.accountIds, t.accountId) &&
-      has(q.categoryIds, t.categoryId ?? "") &&
-      (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
-      (q.minCents === undefined || size >= q.minCents) &&
-      (q.maxCents === undefined || size <= q.maxCents) &&
-      (q.direction === undefined ||
-        (!transferCategories.has(t.categoryId ?? "") &&
-          (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0))) &&
-      (!q.from || t.date >= q.from) &&
-      (!q.to || t.date <= q.to) &&
-      (!text ||
-        (amount !== null && size >= amount.min && size <= amount.max) ||
-        `${merchantKey(t.merchant)} ${t.sourceMerchant ?? ""} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
-          .toLowerCase()
-          .includes(text))
-    );
-  });
 };
 
 export const neighborId = (ids: string[], current: string | null, delta: 1 | -1): string | null => {

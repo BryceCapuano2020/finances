@@ -38,7 +38,4 @@ export const monthOnly = (period: Period, today: IsoDate): Period => {
   return periodOf("month", period.end < today ? period.end : period.start);
 };
 
-export const periodThrough = (period: Period, today: IsoDate): IsoDate => {
-  if (today < period.start) return period.start;
-  return today > period.end ? period.end : today;
-};
+export { periodThrough } from "@finances/core";

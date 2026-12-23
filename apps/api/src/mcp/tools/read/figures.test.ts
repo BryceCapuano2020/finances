@@ -8,7 +8,10 @@ import {
   DEMO_TODAY,
   demoSnapshot,
   monthEnd,
+  netCents,
+  otherByDay,
   planView,
+  splitTransfers,
 } from "@finances/core";
 import { expect, it } from "vitest";
 import { validateOutput } from "../../../../test/mcp/validate-output.ts";
@@ -103,6 +106,14 @@ it("get_spending for a month returns the breakdown and calendar day totals", asy
     slices: breakdown.slices.map(slice),
   });
   const calendar = calendarView(snapshot, MONTH, DEMO_TODAY, exact);
+  const other = otherByDay(snapshot, MONTH);
+  const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
+  const transfersOn = (date: string) => {
+    const { transfers } = splitTransfers(other.get(date) ?? [], kinds);
+    return transfers.length
+      ? { transfer_count: transfers.length, transfer_net_cents: netCents(transfers) }
+      : {};
+  };
   expect(data.calendar).toEqual({
     total_cents: calendar.totalCents,
     future_bill_cents: calendar.futureBillCents,
@@ -112,6 +123,7 @@ it("get_spending for a month returns the breakdown and calendar day totals", asy
         date: d.date,
         spent_cents: d.spentCents,
         future_bill_cents: d.futureBillCents,
+        ...transfersOn(d.date),
       })),
   });
   expect(validateOutput(getSpending, data)).toBeNull();

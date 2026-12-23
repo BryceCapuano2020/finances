@@ -1,4 +1,10 @@
 import {
+  type Account,
+  categoryRuleId,
+  countedByParent,
+  countedSpentCents,
+  filterTransactions,
+  type IsoMonth,
   inReviewQueue,
   invalidInput,
   listedSpentCents,
@@ -6,8 +12,10 @@ import {
   type PaybackLink,
   pageLimit,
   paginate,
+  paybackNet,
   readCursor,
   requireRef,
+  rowTitle,
   type Snapshot,
   arg as s,
   sourceMerchantOf,
@@ -40,6 +48,12 @@ const links = s.obj({
   paid_back_by: s.opt(s.arr(s.str())),
 });
 
+export const netCost = s.obj({
+  gross_cents: s.cents(),
+  paid_back_cents: s.cents(),
+  net_cents: s.cents(),
+});
+
 const row = s.obj({
   ...fields,
   category_id: s.nullable(s.str()),
@@ -47,6 +61,8 @@ const row = s.obj({
   source_merchant: s.opt(s.str()),
   notes: s.opt(s.str()),
   links: s.opt(links),
+  payback: s.opt(netCost),
+  rule_id: s.opt(s.str()),
   raw_description: s.opt(s.str()),
   counterparty: s.opt(s.str()),
   provider_category: s.opt(s.str()),
@@ -89,6 +105,7 @@ const input = s.obj({
     s.opt(s.bool()),
     "Defaults to true. False hides rows of closed accounts unless an account is named.",
   ),
+  counted_month: s.describe(s.opt(s.month()), "Only what this month counts, with its total"),
   ids: s.describe(
     s.opt(s.arr(s.str(), MAX_IDS)),
     "Look up these transaction ids. Other filters are ignored.",
@@ -109,7 +126,47 @@ const pairsOf = (snapshot: Snapshot, id: string) => {
   return Object.keys(found).length > 0 ? { links: found } : {};
 };
 
+const ruleOf = (snapshot: Snapshot, t: Transaction) => {
+  const rule = t.splits ? null : categoryRuleId(snapshot.rules ?? [], t);
+  return rule ? { rule_id: rule } : {};
+};
+
+export const paidBackOf = (snapshot: Snapshot) => {
+  const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
+  return (t: Transaction) => {
+    const net = paybackNet(t, snapshot.paybackLinks ?? [], byId);
+    return net
+      ? {
+          payback: {
+            gross_cents: net.grossCents,
+            paid_back_cents: net.paybackCents,
+            net_cents: net.netCents,
+          },
+        }
+      : {};
+  };
+};
+
+const inCountedList = (
+  snapshot: Snapshot,
+  rows: Transaction[],
+  month: IsoMonth,
+  categoryIds: string[] | undefined,
+  text: string | undefined,
+  accounts: readonly Account[],
+) => {
+  const institutions = new Map(accounts.map((a) => [a.id, a.institution]));
+  const counted = countedByParent(snapshot, [month]);
+  return filterTransactions(
+    rows.filter((t) => counted.has(t.id)),
+    { ...(categoryIds ? { categoryIds } : {}), ...(text ? { text } : {}) },
+    snapshot.categories,
+    { titleOf: (t) => rowTitle(t, institutions.get(t.accountId)).title },
+  );
+};
+
 const toRow = (snapshot: Snapshot, detailed: boolean) => {
+  const paidBack = paidBackOf(snapshot);
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const unposted = neverPostedIds(snapshot);
   return (t: Transaction) => ({
@@ -126,6 +183,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     pending: t.pending,
     ...(t.notes === "" ? {} : { notes: t.notes }),
     ...pairsOf(snapshot, t.id),
+    ...paidBack(t),
     // A split or excluded charge does not count as its row reads, so both always show.
     ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
     ...(unposted.has(t.id) ? { count_as_spending: false } : {}),
@@ -145,6 +203,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
           ...(t.providerCategory ? { provider_category: t.providerCategory } : {}),
           ...(t.categoryConfidence ? { category_confidence: t.categoryConfidence } : {}),
           category_from_user: t.categoryFromUser === true,
+          ...ruleOf(snapshot, t),
         }
       : {}),
   });
@@ -178,12 +237,29 @@ export const searchTransactions = readTool({
       const snapshot = await snapshotFor(ctx, found);
       const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
       const named = args.merchant;
-      const matched = args.ids || !named ? listed : ofOneMerchant(listed, named);
+      const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
+      const month = args.counted_month;
+      const matched = month
+        ? inCountedList(
+            snapshot,
+            ofName,
+            month,
+            categoryIds,
+            args.text,
+            await ctx.ledger.accounts(),
+          )
+        : ofName;
       const present = toRow(snapshot, format === "detailed");
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
         currency: CURRENCY,
-        spent_total_cents: listedSpentCents(snapshot, matched, categoryIds),
+        spent_total_cents: month
+          ? countedSpentCents(
+              snapshot,
+              matched.map((t) => t.id),
+              month,
+            )
+          : listedSpentCents(snapshot, matched, categoryIds),
         ...paginate(page, { limit, offset, query }),
       };
     };
@@ -204,9 +280,9 @@ export const searchTransactions = readTool({
     const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
     const matched = await ctx.ledger.transactions({
       limit: EVERY_ROW,
-      ...(args.text ? { text: args.text } : {}),
+      ...(args.text && !args.counted_month ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),
-      ...(categoryIds ? { categoryIds } : {}),
+      ...(categoryIds && !args.counted_month ? { categoryIds } : {}),
       ...(tagIds ? { tagIds } : {}),
       ...(args.amount?.min_cents === undefined ? {} : { minCents: args.amount.min_cents }),
       ...(args.amount?.max_cents === undefined ? {} : { maxCents: args.amount.max_cents }),

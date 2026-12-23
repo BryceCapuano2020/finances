@@ -208,3 +208,8 @@ export const landedCurve = (curve: number[], endCents: number): number[] => {
   const off = endCents - (curve.at(-1) ?? 0);
   return curve.map((cents, i) => cents + Math.round((off * i) / steps));
 };
+
+const PROJECTION_MIN_DAYS = 7;
+
+export const projectionShown = (day: IsoDate): boolean =>
+  Number(day.slice(8, 10)) >= PROJECTION_MIN_DAYS;
