@@ -14,6 +14,7 @@ import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
 import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
+import { isLocked } from "./locks.ts";
 import { linkUndoRefusal, repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
@@ -142,7 +143,7 @@ export const plaidService = (
         if (runId.startsWith("link:")) {
           const item = await itemOf(runId.split(":")[1] ?? "");
           if (!item) return REFUSALS.unknown_item();
-          const refused = await linkUndoRefusal(env.DB, runId);
+          const refused = await linkUndoRefusal(env.DB, runId, clock());
           if (refused) return refusedUndo(refused);
           return ok({
             run_id: runId,
@@ -156,6 +157,7 @@ export const plaidService = (
         if (!run) return REFUSALS.unknown_run();
         if (run.undoneAt) return REFUSALS.undone();
         if ((await runs.newest(run.itemId))?.id !== run.id) return REFUSALS.not_newest();
+        if (await isLocked(env.DB, clock())) return REFUSALS.sync_running();
         return ok({
           run_id: run.id,
           connection_id: run.itemId,

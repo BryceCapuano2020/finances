@@ -1,10 +1,9 @@
 import type { ChangeRow } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
-import { matchingSession } from "./held.ts";
 import { heldBlocker, undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
-import { linkBlocker, undoLink, withLinkLock } from "./link-drive.ts";
-import { tryLock, unlock } from "./locks.ts";
+import { linkBlocker, linkLock, undoLink, withLinkLock } from "./link-drive.ts";
+import { isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
 
 const LINK_PREFIX = "link:";
@@ -32,24 +31,28 @@ const refusal = (
   return { kind: "edited", message: found.edited };
 };
 
-const sessionUndone = async (db: D1Database, session: string) =>
+const sessionUndone = async (db: D1Database, session: string, itemId: string) =>
   (
     await db
       .prepare(
-        "SELECT MIN(undone_by IS NOT NULL) AS undone FROM change_batches WHERE session_id = ? AND undoes IS NULL",
+        `SELECT MIN(undone_by IS NOT NULL) AS undone FROM change_batches
+         WHERE session_id = ?1 AND undoes IS NULL
+           AND NOT EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ?2 AND status = 'linking')`,
       )
-      .bind(session)
+      .bind(session, itemId)
       .first<{ undone: number | null }>()
   )?.undone === 1;
 
 export const linkUndoRefusal = async (
   db: D1Database,
   id: string,
+  now: Date,
 ): Promise<Exclude<UndoResult, { kind: "done" | "nothing_restored" }> | null> => {
   const [, itemId = "", held] = id.split(":");
-  if (held && (await matchingSession(db, itemId))) return null;
-  if (await sessionUndone(db, id)) return { kind: "undone" };
-  const found = held ? await heldBlocker(db, id) : await linkBlocker(db, itemId);
+  if (await isLocked(db, now)) return { kind: "sync_running" };
+  if (await isLocked(db, now, linkLock(itemId))) return { kind: "linking" };
+  if (await sessionUndone(db, id, itemId)) return { kind: "undone" };
+  const found = held ? await heldBlocker(db, itemId, id) : await linkBlocker(db, itemId);
   return found ? refusal(found) : null;
 };
 

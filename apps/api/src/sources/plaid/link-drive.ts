@@ -16,7 +16,7 @@ import { SYNC_ACTOR } from "./writes.ts";
 const BUDGET_MS = 20_000;
 const LOCK_MINUTES = 2;
 
-const linkLock = (itemId: string) => `link:${itemId}`;
+export const linkLock = (itemId: string) => `link:${itemId}`;
 
 const ITEM_ACCOUNTS = "SELECT account_id AS k0 FROM plaid_item_accounts WHERE item_id = ?";
 

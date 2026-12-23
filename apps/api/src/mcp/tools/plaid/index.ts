@@ -1,4 +1,5 @@
 import { type ChangeRow, arg as s, snakeKeys } from "@finances/core";
+import { plainObject } from "../../../parse.ts";
 import {
   type ConnectionView,
   defineTool,
@@ -510,6 +511,12 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
         code: "conflict",
         message: "Discarding a first link removes the bank, which stays with the owner",
         fix: "Ask the owner to discard it in the app",
+      });
+    if (confirm && !plainObject(args.matches))
+      return fail({
+        code: "invalid_input",
+        message: "matches is required",
+        fix: "Fix the argument named in the message and retry",
       });
     const picks = {
       matches: args.matches,

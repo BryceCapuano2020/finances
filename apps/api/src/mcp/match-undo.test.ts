@@ -5,6 +5,8 @@ import { assistant } from "../../test/mcp/bank.ts";
 import { arrival, NOW as HELD_NOW, heldWorld } from "../../test/plaid/held-world.ts";
 import { NOW as LINK_NOW, linkWorld, PICKS } from "../../test/plaid/link-world.ts";
 import { d1Ledger } from "../db/ledger.ts";
+import { startLink } from "../sources/plaid/link-confirm.ts";
+import { tryLock } from "../sources/plaid/locks.ts";
 
 const ledgerState = async (db: D1Database) => {
   const { accounts, transactions, account_balances, transaction_overrides } = await dump(db);
@@ -95,5 +97,69 @@ describe("a match session with nothing to undo", () => {
         ok: false,
         error: { code },
       });
+  });
+});
+
+const besideARunningMatch = async () => {
+  const w = await heldWorld([arrival("new"), arrival("too", { mask: "3333" })]);
+  await w.sync();
+  await w.send("/items/item-1/confirm", { matches: { "plaid:new": "monarch:new" } });
+  const link = (await (await w.send("/items/item-1/link")).json()) as { linkSession: string };
+  return { ...w, older: link.linkSession, call: assistant(w.db, w.env, w.deps, HELD_NOW) };
+};
+
+describe("an undo the app would refuse now", () => {
+  it.each(["the older match", "link:item-1:held:nothing"])(
+    "is refused on a dry run while another match runs: %s",
+    async (name) => {
+      const w = await besideARunningMatch();
+      await w.claim({ matches: { "plaid:too": "monarch:too" } });
+      const run_id = name === "the older match" ? w.older : name;
+      const app = await w.send(`/runs/${run_id}/undo`, {});
+      expect(app.ok).toBe(false);
+      expect(await w.call("undo_sync_run", { run_id, dry_run: true })).toMatchObject({
+        ok: false,
+      });
+    },
+  );
+
+  it.each(["sync", "link:item-1"])("is refused on a dry run while %s is locked", async (lock) => {
+    const w = await besideARunningMatch();
+    await tryLock(w.db, HELD_NOW, lock, 2);
+    const app = (await (await w.send(`/runs/${w.older}/undo`, {})).json()) as { error: string };
+    expect(await w.call("undo_sync_run", { run_id: w.older, dry_run: true })).toMatchObject({
+      ok: false,
+      error: { message: app.error },
+    });
+  });
+});
+
+describe("a first link claimed again after its undo", () => {
+  it("can be undone before its first step, as in the app", async () => {
+    const w = await linkWorld(12);
+    await w.send("/items/item-1/confirm", PICKS);
+    await w.sync();
+    await w.send("/runs/link:item-1/undo", {});
+    const item = await w.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(w.deps(), item, PICKS);
+    const call = assistant(w.db, w.env, w.plaidDeps, LINK_NOW);
+    for (const dry_run of [true, false])
+      expect(await call("undo_sync_run", { run_id: "link:item-1", dry_run })).toMatchObject({
+        ok: true,
+      });
+  });
+});
+
+describe("a confirm without matches on a running match", () => {
+  it.each(["monarch:new", null])("is an input error: %s", async (pick) => {
+    const w = await heldWorld([arrival("new")]);
+    await w.sync();
+    await w.claim({ matches: { "plaid:new": pick } });
+    const call = assistant(w.db, w.env, w.deps, HELD_NOW);
+    for (const dry_run of [true, false])
+      expect(
+        await call("decide_bank_matches", { connection: "item-1", action: "confirm", dry_run }),
+      ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });
