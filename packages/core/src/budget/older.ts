@@ -26,37 +26,48 @@ const totalsBefore = (full: Snapshot, months: IsoMonth[]): OlderSpend["totals"] 
 };
 
 // Netting the loaded rows alone misses a payback, transfer or posted row that is older than them.
-const correctionsFor = (full: Snapshot, loaded: Snapshot): Record<string, number | null> => {
-  const whole = new Map(countedTransactions(full, true).map((t) => [t.id, t.amountCents]));
-  return Object.fromEntries(
-    countedTransactions(loaded, true)
-      .filter((t) => whole.get(t.id) !== t.amountCents)
-      .map((t) => [t.id, whole.get(t.id) ?? null]),
-  );
+// Without it they can match a row the full history counts, so those rows are named to stand alone.
+const alignedWith = (
+  full: Snapshot,
+  loaded: Snapshot,
+  older: OlderSpend,
+): Pick<OlderSpend, "unmatched" | "corrections"> => {
+  const whole = countedTransactions(full, true);
+  const kept = whole.filter((t) => t.date >= older.before);
+  const alone = new Set<string>();
+  for (;;) {
+    const unmatched = alone.size ? { unmatched: [...alone] } : {};
+    const counted = countedTransactions({ ...loaded, older: { ...older, ...unmatched } }, true);
+    const found = new Set(counted.map((t) => t.id));
+    const lost = kept.filter((t) => !found.has(t.id) && !alone.has(t.splitOf ?? t.id));
+    if (lost.length) {
+      for (const t of lost) alone.add(t.splitOf ?? t.id);
+      continue;
+    }
+    const cents = new Map(whole.map((t) => [t.id, t.amountCents]));
+    const wrong = counted.filter((t) => cents.get(t.id) !== t.amountCents);
+    const corrections = Object.fromEntries(wrong.map((t) => [t.id, cents.get(t.id) ?? null]));
+    return { ...unmatched, ...(wrong.length ? { corrections } : {}) };
+  }
 };
 
 /** `full` cut down to the rows dated `from` or later, with the older spending as totals. */
 export const windowed = (full: Snapshot, from: IsoDate): Snapshot => {
   const transactions = full.transactions.filter((t) => t.date >= from);
   if (transactions.length === full.transactions.length) return full;
-  const older = full.transactions.filter((t) => t.date < from).map((t) => t.date);
-  const firstDate = older.reduce((first, date) => (date < first ? date : first));
+  const earlier = full.transactions.filter((t) => t.date < from).map((t) => t.date);
+  const firstDate = earlier.reduce((first, date) => (date < first ? date : first));
   // A range that starts inside a month gets that month's total too, for rollover.
   const partial = from.endsWith("-01") ? [] : [monthOf(from)];
-  const months = [...new Set([...older.map(monthOf), ...partial])].sort();
+  const months = [...new Set([...earlier.map(monthOf), ...partial])].sort();
   const evidence = postingEvidence(full, from);
   const held = evidence.length ? { evidence } : {};
-  const corrections = correctionsFor(full, { ...full, transactions, ...held });
+  const older = { before: from, firstDate, totals: totalsBefore(full, months) };
   return {
     ...full,
     transactions,
     ...held,
-    older: {
-      before: from,
-      firstDate,
-      totals: totalsBefore(full, months),
-      ...(Object.keys(corrections).length ? { corrections } : {}),
-    },
+    older: { ...older, ...alignedWith(full, { ...full, transactions, ...held }, older) },
   };
 };
 

@@ -14,7 +14,8 @@ const isPersonTransfer = (t: Transaction): boolean =>
 // transfer one, it cannot be told apart from moving money around.
 const countable = (snapshot: Snapshot): Transaction[] => {
   const filed = new Set(snapshot.categories.filter((c) => !isTransfer(c)).map((c) => c.id));
-  const counted = withoutPostedPending(netTransactions(snapshot)).filter(
+  const alone = new Set(snapshot.older?.unmatched);
+  const counted = withoutPostedPending(netTransactions(snapshot), alone).filter(
     (t) => !isPersonTransfer(t) || filed.has(t.categoryId ?? ""),
   );
   const corrections = snapshot.older?.corrections;

@@ -18,7 +18,10 @@ const bucketKey = (t: Transaction): string =>
  * arrives, so two feed rows side by side are two charges. One posted row cancels one pending row,
  * same day first. Posted rows are grouped and each date is read once, so a long list stays cheap.
  */
-export const withoutPostedPending = (rows: Transaction[]): Transaction[] => {
+export const withoutPostedPending = (
+  rows: Transaction[],
+  alone: ReadonlySet<string> = new Set(),
+): Transaction[] => {
   const posted = new Map<string, Posted[]>();
   for (const t of rows) {
     if (t.pending) continue;
@@ -28,7 +31,8 @@ export const withoutPostedPending = (rows: Transaction[]): Transaction[] => {
     posted.set(key, bucket);
   }
   const waiting = rows.flatMap((t) => {
-    const bucket = t.pending ? posted.get(bucketKey(t)) : undefined;
+    const open = t.pending && !alone.has(t.splitOf ?? t.id);
+    const bucket = open ? posted.get(bucketKey(t)) : undefined;
     return bucket ? [{ t, bucket, day: dayNumber(t.date) }] : [];
   });
   const replaced = new Set<Transaction>();
