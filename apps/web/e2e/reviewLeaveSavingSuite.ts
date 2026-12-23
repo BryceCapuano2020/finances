@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { METRICS_URL } from "../src/telemetry/constants.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const card = (page: Page) => page.locator(".rv-card:not(.leaving)").first();
@@ -14,11 +15,12 @@ const gate = () => {
   return { held, open };
 };
 
+// The app's writes. The telemetry beacon is left out: it goes once enough timings queue up.
 const sentTo = (page: Page) => {
   const sent: string[] = [];
   page.on("request", (r) => {
     const { pathname } = new URL(r.url());
-    if (r.method() !== "GET" && pathname.startsWith("/api/"))
+    if (r.method() !== "GET" && pathname.startsWith("/api/") && pathname !== METRICS_URL)
       sent.push(`${r.method()} ${pathname} ${r.postData() ?? ""}`);
   });
   return {
