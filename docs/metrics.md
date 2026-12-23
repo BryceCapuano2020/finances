@@ -167,6 +167,9 @@ The browser sets `x-ingot-trace` (one id per user action) and `x-ingot-session` 
 | `sync.run` | itemRef, added, removed, outcome | each Plaid item sync. `outcome` is `ok`, `error` or the Plaid item error code |
 | `webhook.received` | type (`TRANSACTIONS:SYNC_UPDATES_AVAILABLE`) | the Plaid webhook, after verification |
 | `cron.run` | items (jobs run), outcome | the scheduled handler, always, even when a job throws |
+| `check.tie_out` | tenant, accountRef, outcome (`ties`, `differs`, `unsettled`, `skipped`, `stale`) | the daily checks, one per checked account. Operator data, never exposed through MCP or a user route |
+| `check.duplicates` | tenant, accountRef, sure, likely | the daily checks, one per checked account |
+| `alert.raised` | tenant, kind, ref, count | the scheduled handler, once per cause until it clears. Also a `console.error` of `alert:<kind>` |
 | `mcp.tool` | tool, ok, ms | each MCP tool call |
 | `undo.batch` | kind (`change`, `session`), rows | the undo routes, on success |
 | `action.done` | action, durationMs, settledMs, requests, serverMs, backgroundRequests | decoded from `POST /api/metrics`, once per valid action point. Operator data, never exposed through MCP or a user route |

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TOOL_ORDER } from "./contract.ts";
 import { getRun } from "./tools/read/run.ts";
 
-const OPERATOR_DATA = /perf|metric|telemetr|analytic|trace|latenc|log/i;
+const OPERATOR_DATA = /perf|metric|telemetr|analytic|trace|latenc|log|check|alert|tie_out/i;
 
 describe("the MCP server", () => {
   it("exposes no operator data such as metrics, traces or logs", () => {

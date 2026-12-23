@@ -95,6 +95,11 @@ describe("balance tie-out", () => {
 
   it.each<[string, Day[], Partial<BalanceCheckInput>]>([
     ["an account linked today", [[100_000, 0]], {}],
+    [
+      "a loan, which accrues without rows",
+      [...clean, ...same(6, [120_000, -5_000])],
+      { type: "loan" },
+    ],
     ["an investment account", [...clean, ...same(6, [120_000, -5_000])], { type: "investment" }],
     ["the history backfill of a new account", [[100_000, 0], ...same(3, [100_000, -90_000])], {}],
   ])("skips %s", (_, days, over) => {

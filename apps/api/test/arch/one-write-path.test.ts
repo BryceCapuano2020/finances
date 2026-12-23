@@ -19,6 +19,7 @@ const INFRA_TABLES = new Set([
   "prices",
   "sync_runs",
   "check_snapshots",
+  "check_alerts",
   "mcp_connections",
   "mcp_auth_requests",
   "mcp_usage",
