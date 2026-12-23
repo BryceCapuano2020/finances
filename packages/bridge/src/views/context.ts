@@ -1,9 +1,10 @@
-import { accountDisplayName, type Snapshot, withDefaults } from "@finances/core";
+import { accountDisplayName, type Snapshot, type Transaction, withDefaults } from "@finances/core";
 import type { Input } from "../input.ts";
 
 export interface ViewContext {
   snapshot: Snapshot;
   today: string;
+  older?: Transaction[];
 }
 
 export type View = (context: ViewContext, params: Input) => object;

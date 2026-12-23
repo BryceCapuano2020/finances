@@ -61,8 +61,8 @@ const PERIODS = {
   year: { kind: "year", start: "2030-01-01", end: "2030-12-31" },
 };
 const VIEWS: [string, string, object][] = [
-  ["transactions, month", "transactions", { period: PERIODS.month }],
-  ["transactions, year", "transactions", { period: PERIODS.year }],
+  ["transactions, first 100", "transactions", { limit: 100 }],
+  ["transactions, all", "transactions", {}],
   ["overview", "overview", { period: PERIODS.month }],
   ["review", "review", {}],
   ["budget", "budget", { period: PERIODS.month }],

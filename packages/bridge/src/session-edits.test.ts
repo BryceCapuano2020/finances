@@ -1,0 +1,223 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { account, category, household, row } from "./household.ts";
+import * as session from "./session.ts";
+
+const TODAY = "2030-01-15";
+const json = (text: string) => JSON.parse(text);
+const open = (snapshot: object) => json(session.open(JSON.stringify(snapshot), TODAY));
+const edit = (name: string, input: object) => json(session.edit(name, JSON.stringify(input)));
+const view = (name: string, params: object = {}) =>
+  json(session.view(name, JSON.stringify(params)));
+const held = () => json(session.text());
+const rows = () =>
+  view("transactions").groups.flatMap((g: { rows: { id: string }[] }) => g.rows.map((r) => r.id));
+const shownRow = (id: string) =>
+  view("transactions")
+    .groups.flatMap((g: { rows: { id: string }[] }) => g.rows)
+    .find((r: { id: string }) => r.id === id);
+const sent = (made: { requests: { method: string; path: string; body?: string }[] }) =>
+  made.requests.map((r) => [r.method, r.path, r.body === undefined ? null : json(r.body)]);
+const categories = [category("c1"), category("c2", { name: "Dining" })];
+
+beforeEach(() => {
+  session.close();
+  open(household({ categories }));
+});
+
+describe("patch", () => {
+  test("shows a category at once, sends what web sends and takes it back", () => {
+    const made = edit("patch", { ids: ["t1"], set: { categoryId: "c2" } });
+    expect(sent(made)).toEqual([["PATCH", "api/transactions/t1", { categoryId: "c2" }]]);
+    expect(made.label).toBe("Market set to Dining");
+    expect(shownRow("t1").category.text).toBe("Dining");
+    session.confirm(made.token, []);
+    expect(held().transactions[0]).toMatchObject({ categoryId: "c2", categoryFromUser: true });
+    const back = edit("undo", { token: made.token });
+    expect(sent(back)).toEqual([
+      ["PATCH", "api/transactions/t1", { categoryId: "c1", categoryFromUser: false }],
+    ]);
+    expect(back.label).toBeNull();
+    session.confirm(back.token, []);
+    expect(held().transactions[0]).toMatchObject({ categoryId: "c1", categoryFromUser: false });
+  });
+
+  test("undoes an edit only once", () => {
+    const made = edit("patch", { ids: ["t1"], set: { reviewed: true } });
+    edit("undo", { token: made.token });
+    expect(edit("undo", { token: made.token })).toEqual({ error: "Nothing to undo" });
+  });
+
+  test("sends several rows as one change and undoes it by its change id", () => {
+    const made = edit("patch", { ids: ["t1", "t2"], set: { reviewed: true } });
+    expect(sent(made)).toEqual([
+      ["PATCH", "api/transactions", { ids: ["t1", "t2"], set: { reviewed: true } }],
+    ]);
+    session.confirm(made.token, ['{"changeId":"ch1","skipped":0}']);
+    const back = edit("undo", { token: made.token });
+    expect(sent(back)).toEqual([["POST", "api/changes/ch1/undo", null]]);
+    expect(shownRow("t1").reviewed).toBe(false);
+  });
+
+  test("leaves split rows out of a category change", () => {
+    const splits = [
+      { categoryId: "c1", amountCents: -1000 },
+      { categoryId: "c2", amountCents: -234 },
+    ];
+    open(household({ categories, transactions: [row("t1", { splits }), row("t2")] }));
+    const made = edit("patch", { ids: ["t1", "t2"], set: { categoryId: "c2" } });
+    expect(sent(made)).toEqual([["PATCH", "api/transactions/t2", { categoryId: "c2" }]]);
+    expect(edit("patch", { ids: ["t1"], set: { categoryId: "c2" } })).toEqual({
+      error: "Split rows keep their categories",
+    });
+  });
+
+  test("sends nothing when nothing changes", () => {
+    const made = edit("patch", { ids: ["t1"], set: { reviewed: false } });
+    expect(made.requests).toEqual([]);
+    expect(made.label).toBeNull();
+  });
+
+  test("includes an excluded row again by removing the mark on undo", () => {
+    const made = edit("patch", { ids: ["t1"], set: { countAsSpending: false } });
+    expect(made.label).toBe("Excluded Market");
+    expect(shownRow("t1").tags).toContain("Excluded");
+    session.confirm(made.token, []);
+    expect(sent(edit("undo", { token: made.token }))).toEqual([
+      ["PATCH", "api/transactions/t1", { countAsSpending: null }],
+    ]);
+    expect(shownRow("t1").tags).not.toContain("Excluded");
+  });
+
+  test("refuses a date after today", () => {
+    expect(edit("patch", { ids: ["t1"], set: { date: "2030-02-01" } })).toHaveProperty("error");
+  });
+});
+
+describe("tags", () => {
+  test("adds a tag, takes the server id and sets it on the row", () => {
+    const added = edit("addTag", { name: "#Trip" });
+    expect(sent(added)).toEqual([["POST", "api/tags", { name: "Trip" }]]);
+    session.confirm(added.token, ['{"id":"manual:tag1","name":"Trip"}']);
+    const made = edit("tags", { id: "t1", tagIds: ["manual:tag1"] });
+    expect(sent(made)).toEqual([
+      ["PUT", "api/transactions/t1/tags", { tagIds: ["manual:tag1"] }],
+    ]);
+    expect(made.label).toBe("Tagged #Trip");
+    expect(shownRow("t1").tags).toEqual(["#Trip"]);
+    session.confirm(made.token, []);
+    expect(sent(edit("undo", { token: made.token }))).toEqual([
+      ["PUT", "api/transactions/t1/tags", { tagIds: [] }],
+    ]);
+  });
+});
+
+describe("payback", () => {
+  const snapshot = household({
+    categories,
+    transactions: [
+      row("charge", { amountCents: -8000, date: "2030-01-08" }),
+      row("back", { amountCents: 4000, merchant: "Dana", rawDescription: "Venmo from Dana" }),
+    ],
+  });
+  const link = { id: "back", chargeId: "charge", paybackId: "back" };
+
+  test("links and reviews at once, and undo removes the link the server made", () => {
+    open(snapshot);
+    const made = edit("payback", link);
+    expect(sent(made)).toEqual([
+      ["POST", "api/payback-links", { chargeId: "charge", paybackId: "back" }],
+      ["PATCH", "api/transactions/back", { reviewed: true }],
+    ]);
+    expect(shownRow("back").reviewed).toBe(true);
+    expect(view("transaction", { id: "back" }).payback.linked.id).toBe("charge");
+    session.confirm(made.token, ['{"id":"manual:link1"}', "{}"]);
+    expect(held().paybackLinks).toEqual([
+      { id: "manual:link1", chargeId: "charge", paybackId: "back", confirmed: true },
+    ]);
+    const undo = edit("undo", { token: made.token });
+    expect(sent(undo)).toEqual([
+      ["PATCH", "api/transactions/back", { reviewed: false }],
+      ["DELETE", "api/payback-links/manual:link1", null],
+    ]);
+    expect(held().transactions[1].reviewed).toBe(true);
+    expect(view("transaction", { id: "back" }).payback.linked).toBeNull();
+  });
+
+  test("does not come back as an open card while the link is saving (#1130)", () => {
+    open(snapshot);
+    const before = view("review");
+    edit("payback", link);
+    const after = view("review", { visit: before.visit });
+    const at = before.visit.findIndex((v: { id: string }) => v.id === "back");
+    expect(after.progress[at]).toBe("done");
+    expect(after.card?.id).not.toBe("back");
+  });
+
+  test("brings the card back when the save fails", () => {
+    open(snapshot);
+    const made = edit("payback", link);
+    session.revert(made.token);
+    expect(view("review").visit.map((v: { id: string }) => v.id)).toContain("back");
+    expect(held().paybackLinks ?? []).toEqual([]);
+  });
+});
+
+describe("rule", () => {
+  test("saves a rule, confirms the matching cards and undoes both", () => {
+    open(household({ categories }));
+    const made = edit("rule", { id: "t1", visit: view("review").visit });
+    expect(made.requests.map((r: { method: string; path: string }) => [r.method, r.path])).toEqual([
+      ["POST", "api/rules"],
+      ["PATCH", "api/transactions/t1"],
+      ["PATCH", "api/transactions/t2"],
+    ]);
+    expect(made.label).toBe("Rule saved for Market. 1 updated");
+    expect(view("review").count).toBeNull();
+    session.confirm(made.token, ['{"id":"manual:rule1"}', "{}", "{}"]);
+    expect(held().rules.map((r: { id: string }) => r.id)).toEqual(["manual:rule1"]);
+    const undo = edit("undo", { token: made.token });
+    expect(sent(undo).at(-1)).toEqual(["DELETE", "api/rules/manual:rule1", null]);
+    expect(view("review").count.value).toBe(2);
+  });
+});
+
+describe("older rows", () => {
+  const old = row("old", { date: "2026-03-02", reviewed: true });
+
+  test("asks for the rows before the loaded year, page by page", () => {
+    const first = json(session.olderRequest("{}"));
+    expect(first.request.method).toBe("GET");
+    expect(first.request.path).toMatch(
+      /^api\/transactions\?from=2000-01-01&to=\d{4}-\d{2}-\d{2}&limit=500$/,
+    );
+    json(session.addOlder("{}", JSON.stringify([old])));
+    expect(rows()).toEqual(["t2", "t1", "old"]);
+    expect(json(session.olderRequest("{}"))).toEqual({ request: null });
+    expect(held().transactions).toHaveLength(2);
+  });
+
+  test("carries the filter to the server and edits an older row", () => {
+    const query = { query: { text: "a & b", categoryIds: ["c1"], reviewed: true } };
+    expect(json(session.olderRequest(JSON.stringify(query))).request.path).toContain(
+      "text=a%20%26%20b&categoryId=c1&reviewed=true&",
+    );
+    session.addOlder("{}", JSON.stringify([old]));
+    const made = edit("patch", { ids: ["old"], set: { reviewed: false } });
+    expect(shownRow("old").reviewed).toBe(false);
+    expect(view("transaction", { id: "old" }).id).toBe("old");
+    session.revert(made.token);
+    expect(shownRow("old").reviewed).toBe(true);
+  });
+
+  test("does not put an older row in Review", () => {
+    session.addOlder("{}", JSON.stringify([{ ...old, reviewed: false }]));
+    expect(view("reviewCount").count).toBe(2);
+  });
+});
+
+describe("accounts", () => {
+  test("lists the account filter as web does", () => {
+    open(household({ accounts: [account("a1", { userName: "Joint" })] }));
+    expect(view("transactions").filters.accounts[0].name).toBe("Joint");
+  });
+});

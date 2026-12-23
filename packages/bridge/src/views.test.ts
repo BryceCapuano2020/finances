@@ -8,7 +8,14 @@ const JANUARY = { kind: "month", start: "2030-01-01", end: "2030-01-31" };
 const open = (snapshot: object, today = TODAY) => session.open(JSON.stringify(snapshot), today);
 const view = (name: string, params: object = {}) =>
   JSON.parse(session.view(name, JSON.stringify(params)));
-const list = () => view("transactions", { period: JANUARY }).rows;
+const list = () =>
+  view("transactions").groups.flatMap((g: { rows: object[] }) => g.rows) as {
+    id: string;
+    title: string;
+    amount: { text: string; tone: string | null };
+    category: { text: string };
+  }[];
+const queue = () => view("review").visit;
 
 beforeEach(() => session.close());
 
@@ -22,7 +29,7 @@ describe("names", () => {
         ],
       }),
     );
-    expect(view("transaction", { id: "t1" }).transaction.account).toBe("Joint");
+    expect(view("transaction", { id: "t1" }).source[0].value).toBe("Joint");
     const names = view("wealth").groups.flatMap((g: { accounts: { name: string }[] }) =>
       g.accounts.map((a) => a.name),
     );
@@ -31,14 +38,14 @@ describe("names", () => {
 
   test("shows the name a list shows on web", () => {
     open(household({ transactions: [row("t1", { merchant: "SQ *CORNER CAFE 0042" })] }));
-    expect(list()[0].title).not.toContain("SQ *");
+    expect(list()[0]?.title).not.toContain("SQ *");
   });
 });
 
 describe("cents", () => {
   const amounts = () => [
-    list()[0].amount.text,
-    view("transaction", { id: "t2" }).transaction.amount.text,
+    list()[0]?.amount.text,
+    view("transaction", { id: "t2" }).amount.text,
     view("wealth").netWorth,
     view("account", { id: "a1" }).account.balance,
     view("budget", { period: JANUARY }).sections[0].rows[0].planned,
@@ -65,7 +72,7 @@ describe("lists", () => {
         ],
       }),
     );
-    expect(list().map((r: { id: string }) => r.id)).toEqual(["t2", "t1"]);
+    expect(list().map((r) => r.id)).toEqual(["t1", "t2", "old"]);
   });
 
   test("marks money in, transfers and excluded rows", () => {
@@ -84,13 +91,13 @@ describe("lists", () => {
         ],
       }),
     );
-    expect(list().map((r: { amount: object }) => r.amount)).toEqual([
-      { text: "+$50", tone: "positive" },
+    expect(list().map((r) => r.amount)).toEqual([
+      { text: "+$50", tone: "in" },
       { text: "$50", tone: "muted" },
       { text: "$12", tone: "muted" },
-      { text: "$12", tone: "neutral" },
+      { text: "$12", tone: null },
     ]);
-    expect(list()[3].categoryName).toBe("Uncategorized");
+    expect(list()[3]?.category.text).toBe("Uncategorized");
   });
 
   test("leaves hidden, closed and imported total accounts out", () => {
@@ -130,16 +137,19 @@ describe("lists", () => {
     open(household({ accounts: [], categories: [], transactions: [], budget: [] }));
     expect(list()).toEqual([]);
     expect(view("wealth").groups).toEqual([]);
-    expect(view("review").rows).toEqual([]);
+    expect(queue()).toEqual([]);
     expect(view("firstRow", { page: "review" })).toEqual({ kind: null, id: null });
-    expect(view("transaction", { id: "t1" })).toEqual({ transaction: null });
+    expect(view("transaction", { id: "t1" })).toEqual({
+      id: "t1",
+      missing: "Transaction not found",
+    });
   });
 
   test("answers again after an edit", () => {
     open(household());
-    expect(view("review").rows).toHaveLength(2);
+    expect(queue()).toHaveLength(2);
     session.edit("review", '{"id":"t1","reviewed":true}');
-    expect(view("review").rows).toHaveLength(1);
+    expect(queue()).toHaveLength(1);
   });
 });
 
@@ -154,8 +164,8 @@ describe("as web shows it", () => {
         paybackLinks: [{ id: "l", chargeId: "out", paybackId: "back", confirmed: true }],
       }),
     );
-    expect(list()[0].amount).toEqual({ text: "+$40", tone: "muted" });
-    expect(view("transaction", { id: "back" }).transaction.amount.tone).toBe("positive");
+    expect(list()[0]?.amount).toEqual({ text: "+$40", tone: "muted" });
+    expect(view("transaction", { id: "back" }).amount.tone).toBe("in");
   });
 
   test("rounds a day's rows the way the list on web does", () => {
@@ -164,7 +174,7 @@ describe("as web shows it", () => {
         transactions: [row("a", { amountCents: -1050 }), row("b", { amountCents: -1050 })],
       }),
     );
-    expect(list().map((r: { amount: { text: string } }) => r.amount.text)).toEqual(["$11", "$11"]);
+    expect(list().map((r) => r.amount.text)).toEqual(["$11", "$11"]);
   });
 
   test("orders categories by group and name whatever the case", () => {

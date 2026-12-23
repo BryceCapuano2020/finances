@@ -97,7 +97,10 @@ export const transaction: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { snapshot, money } = view;
   const id = text(params, "id");
-  const tx = snapshot.transactions.find((t) => t.id === parentId(id ?? ""));
+  const wanted = parentId(id ?? "");
+  const tx =
+    snapshot.transactions.find((t) => t.id === wanted) ??
+    context.older?.find((t) => t.id === wanted);
   if (!tx) return { id, missing: "Transaction not found" };
   const category = categoryOf(snapshot, tx.categoryId);
   const amount = txAmount(money, tx, category, transferIds(snapshot.transferPairs).has(tx.id));
@@ -121,6 +124,7 @@ export const transaction: View = (context, params: Params = {}) => {
     ],
     merchant: tx.merchant,
     date: tx.date,
+    today: view.today,
     dateLabel: fullDate(tx.date),
     manualAmount: account?.source === "manual",
     category: tx.splits?.length

@@ -8,7 +8,7 @@ const open = (snapshot: object, since?: number) =>
   json(session.open(JSON.stringify(snapshot), TODAY, since));
 const review = (id: string, reviewed = true) =>
   json(session.edit("review", JSON.stringify({ id, reviewed })));
-const rows = () => json(session.view("review", "{}")).rows.map((r: { id: string }) => r.id);
+const rows = () => json(session.view("review", "{}")).visit.map((v: { id: string }) => v.id);
 const held = () => json(session.text());
 const reviewedOf = (snapshot: { transactions: { id: string; reviewed: boolean }[] }) =>
   Object.fromEntries(snapshot.transactions.map((t) => [t.id, t.reviewed]));
@@ -60,7 +60,8 @@ describe("edit", () => {
     expect(review("t1")).toEqual({
       token: expect.any(Number),
       label: "Marked reviewed",
-      request: { method: "PATCH", path: "api/transactions/t1", body: '{"reviewed":true}' },
+      requests: [{ method: "PATCH", path: "api/transactions/t1", body: '{"reviewed":true}' }],
+      id: null,
       reread: false,
     });
     expect(rows()).toEqual(["t2"]);
@@ -132,8 +133,8 @@ describe("edit", () => {
     session.confirm(token);
     open(household({ transactions: [row("t1", { reviewed: true }), row("t9")] }));
     const undo = json(session.edit("undo", JSON.stringify({ token })));
-    expect(undo.label).toBe("Marked unreviewed");
-    expect(undo.request.body).toBe('{"reviewed":false}');
+    expect(undo.label).toBeNull();
+    expect(undo.requests[0].body).toBe('{"reviewed":false}');
     expect(rows()).toEqual(["t9", "t1"]);
   });
 

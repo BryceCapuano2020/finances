@@ -1,9 +1,11 @@
+import { reviewQueue, withoutPostedPending } from "@finances/core";
 import { text } from "../input.ts";
 import { firstAccount } from "./accounts.ts";
 import type { View, ViewContext } from "./context.ts";
-import { listed, queued } from "./transactions.ts";
 
-const newest = (context: ViewContext) => listed(context, "0000-01-01", "9999-12-31")[0];
+
+const newest = ({ snapshot }: ViewContext) =>
+  withoutPostedPending(snapshot.transactions).sort((a, b) => b.date.localeCompare(a.date))[0];
 const expense = ({ snapshot }: ViewContext) =>
   snapshot.categories.find((c) => c.kind === "expense");
 
@@ -11,7 +13,7 @@ const PAGES: Record<string, [string, (context: ViewContext) => { id: string } | 
   spending: ["transaction", newest],
   overview: ["transaction", newest],
   transactions: ["transaction", newest],
-  review: ["transaction", (context) => queued(context)[0]],
+  review: ["transaction", ({ snapshot }) => reviewQueue(snapshot)[0]?.transaction],
   budget: ["category", expense],
   categories: ["category", expense],
   wealth: ["account", firstAccount],

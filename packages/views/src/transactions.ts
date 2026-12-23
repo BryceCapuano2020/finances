@@ -18,7 +18,7 @@ import { categorySections } from "./category-sections.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { countedRows } from "./counted-rows.ts";
 import { datePresets, isRealIsoDate } from "./date-presets.ts";
-import { longDay, monthLabel } from "./dates.ts";
+import { dateInputLabel, longDay, monthLabel, shortDate } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
 import { transferIds } from "./paybacks.ts";
@@ -59,6 +59,7 @@ const listRows = ({ snapshot, accounts, money }: Prepared, inReview: ReadonlySet
     return {
       id: tx.id,
       ...name,
+      date: shortDate(tx.date),
       icon: category ? iconFor(snapshot.categories, category.name, category.group) : null,
       initials: initials(name.title),
       logoUrl: tx.logoUrl ?? null,
@@ -123,26 +124,66 @@ const filtersOf = (view: Prepared, asked: TransactionQuery) => {
     categoryIds: new Set(snapshot.categories.map((c) => c.id)),
     tagIds: new Set(tags.map((t) => t.id)),
   });
+  const presets = datePresets(today);
+  const nameOf = (ids: string[], known: { id: string; name: string }[], word: string) =>
+    ids.length > 1
+      ? `${ids.length} ${word}`
+      : (known.find((k) => k.id === ids[0])?.name ?? `1 ${word}`);
+  const account = accounts.find(
+    (a) =>
+      a.accountIds.length === query.accountIds?.length &&
+      a.accountIds.every((id) => query.accountIds?.includes(id)),
+  );
+  const preset = presets.find((p) => p.from === query.from && p.to === query.to);
+  const range = [
+    query.from ? dateInputLabel(query.from) : null,
+    query.to ? dateInputLabel(query.to) : null,
+  ];
+  const thisYear = `, ${today.slice(0, 4)}`;
+  const [from, to] = range.map((d) => d?.replace(thisYear, "") ?? null);
+  const dates = from && to ? `${from} to ${to}` : from ? `From ${from}` : to ? `To ${to}` : null;
+  const chips = [
+    query.accountIds && {
+      key: "accountIds",
+      label: account?.name ?? `${query.accountIds.length} accounts`,
+    },
+    query.categoryIds && {
+      key: "categoryIds",
+      label: nameOf(query.categoryIds, snapshot.categories, "categories"),
+    },
+    query.tagIds && { key: "tagIds", label: `#${nameOf(query.tagIds, tags, "tags")}` },
+    query.direction && { key: "direction", label: query.direction === "in" ? "In" : "Out" },
+    query.reviewed === false && { key: "reviewed", label: "To review" },
+    dates && { key: "dates", label: preset?.name ?? dates },
+  ].filter((c) => !!c);
   return {
     query,
     active: !isEmptyQuery(query),
+    chips,
     accounts,
     categories: snapshot.categories.map((c) => ({ id: c.id, name: c.name })),
     tags: tags.map((t) => ({ id: t.id, name: t.name })),
-    presets: datePresets(today).map((p) => ({
+    presets: presets.map((p) => ({
       ...p,
       selected: query.from === p.from && query.to === p.to,
     })),
   };
 };
 
-const listed = (view: Prepared, query: TransactionQuery, month: string | null) => {
+const listed = (
+  view: Prepared,
+  query: TransactionQuery,
+  month: string | null,
+  older: Transaction[],
+) => {
   const { snapshot, accounts } = view;
   const title = titles(accounts);
   const inReview = new Set(reviewQueue(snapshot).map((i) => i.transaction.id));
   const source: Snapshot["transactions"] = month
     ? countedRows(snapshot, month)
-    : snapshot.transactions;
+    : older.length
+      ? [...snapshot.transactions, ...older]
+      : snapshot.transactions;
   const rows = filterTransactions(withoutPostedTwins(source), query, snapshot.categories, {
     titleOf: (t) => title(t).title,
     reviewQueueIds: inReview,
@@ -155,6 +196,7 @@ const groupsOf = (
   rows: Transaction[],
   grouping: "day" | "category",
   inReview: ReadonlySet<string>,
+  limit: number,
 ) => {
   const { snapshot, money } = view;
   const options = { whole: money.whole };
@@ -167,8 +209,18 @@ const groupsOf = (
       total: total(view, s.group.cents),
       rows: s.items.map((t) => row(t, s)),
     }));
-  const days = dayTotals(snapshot, rows, options);
-  return groupByDay(rows).map((g) => ({
+  let listedCount = 0;
+  const shown = groupByDay(rows).filter((g) => {
+    const wanted = listedCount < limit;
+    listedCount += g.items.length;
+    return wanted;
+  });
+  const days = dayTotals(
+    snapshot,
+    shown.flatMap((g) => g.items),
+    options,
+  );
+  return shown.map((g) => ({
     key: g.date,
     title: longDay(g.date),
     count: null,
@@ -184,7 +236,7 @@ export const transactions: View = (context, params: Params = {}) => {
   const counted = text(params, "counted");
   const month = counted && isIsoMonth(counted) ? counted : null;
   const grouping = text(params, "group") === "category" ? "category" : "day";
-  const { rows, inReview } = listed(view, filters.query, month);
+  const { rows, inReview } = listed(view, filters.query, month, context.older ?? []);
   const spent = month
     ? countedSpentCents(
         snapshot,
@@ -192,7 +244,9 @@ export const transactions: View = (context, params: Params = {}) => {
         month,
       )
     : 0;
-  const groups = groupsOf(view, rows, grouping, inReview);
+  const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
+  const groups = groupsOf(view, rows, grouping, inReview, limit);
+  const more = grouping === "day" && groups.reduce((n, g) => n + g.rows.length, 0) < rows.length;
   return {
     title: "Transactions",
     toReview: inReview.size > 0 ? `${inReview.size} to review` : null,
@@ -208,6 +262,7 @@ export const transactions: View = (context, params: Params = {}) => {
     filters,
     grouping,
     groups,
+    more,
     empty: groups.length === 0 ? "No results" : null,
   };
 };

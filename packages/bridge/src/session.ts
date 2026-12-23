@@ -1,22 +1,33 @@
-import { editNeedsReread, type Snapshot } from "@finances/core";
+import { historyStart, type Snapshot, type Transaction, type TransactionQuery } from "@finances/core";
+import { olderPath, OLDER_PAGE, type PageCursor } from "@finances/views/transaction-pages";
 import { answer, failure } from "./answer.ts";
-import { findRow, type Reviewed, reviewRequest, withReviewed } from "./edits.ts";
+import type { Change, Reply } from "./change.ts";
+import { makers } from "./edits.ts";
 import { encode } from "./encode.ts";
-import { flag, type Input, num, parseInput, text as textOf } from "./input.ts";
+import { type Input, parseInput } from "./input.ts";
 import { views } from "./views/index.ts";
+import { applied, type World } from "./world.ts";
 
-interface Edit extends Reviewed {
+interface Made {
   token: number;
-  before: boolean;
+  change: Change;
   confirmed: number | null;
+  replies: Reply[];
+  undone: boolean;
+}
+
+interface Pages {
+  after?: PageCursor;
+  done: boolean;
 }
 
 interface Held {
-  saved: Snapshot;
-  shown: Snapshot;
+  saved: World;
+  shown: World;
   today: string;
-  edits: Edit[];
+  edits: Made[];
   answers: Map<string, string>;
+  pages: Map<string, Pages>;
 }
 
 let held: Held | null = null;
@@ -35,23 +46,28 @@ const parseSnapshot = (json: string): Snapshot => {
   return value as unknown as Snapshot;
 };
 
-const withPending = (saved: Snapshot, edits: Edit[]): Snapshot =>
-  edits.filter((e) => e.confirmed === null).reduce(withReviewed, saved);
+const replay = (world: World, edits: Made[]): World =>
+  edits.reduce((w, e) => applied(w, e.change.apply), world);
 
-const show = (state: Held, shown: Snapshot) => {
-  state.shown = shown;
+const pending = (edits: Made[]) => edits.filter((e) => e.confirmed === null);
+
+const show = (state: Held) => {
+  state.shown = replay(state.saved, pending(state.edits));
   state.answers.clear();
 };
 
 export const open = (json: string, today: string, since?: number): string =>
   answer(() => {
-    const fresh = parseSnapshot(json);
+    const snapshot = parseSnapshot(json);
     const edits = held?.edits ?? [];
     const missed = edits.filter(
       (e) => e.confirmed !== null && since !== undefined && e.confirmed > since,
     );
-    const saved = missed.reduce(withReviewed, fresh);
-    held = { saved, shown: withPending(saved, edits), today, edits, answers: new Map() };
+    const loaded = new Set(snapshot.transactions.map((t) => t.id));
+    const older = (held?.saved.older ?? []).filter((t) => !loaded.has(t.id));
+    const saved = replay({ snapshot, older }, missed);
+    const pages = held?.pages ?? new Map();
+    held = { saved, shown: replay(saved, pending(edits)), today, edits, answers: new Map(), pages };
     return { changed: missed.length > 0 };
   });
 
@@ -67,7 +83,8 @@ export const view = (name: string, params: string): string => {
     if (known !== undefined) return known;
     const make = Object.hasOwn(views, name) ? views[name] : undefined;
     if (!make) throw new Error(`Unknown view: ${name}`);
-    const made = encode(make({ snapshot: state.shown, today: state.today }, parseInput(params)));
+    const { snapshot, older } = state.shown;
+    const made = encode(make({ snapshot, older, today: state.today }, parseInput(params)));
     state.answers.set(key, made);
     return made;
   } catch (error) {
@@ -75,46 +92,99 @@ export const view = (name: string, params: string): string => {
   }
 };
 
-const changes: Record<string, (state: Held, input: Input) => Reviewed> = {
-  review: (_, input) => ({ id: textOf(input, "id"), reviewed: flag(input, "reviewed") }),
-  undo: ({ edits }, input) => {
-    const token = num(input, "token");
-    const made = edits.find((e) => e.token === token);
-    if (!made) throw new Error("Nothing to undo");
-    return { id: made.id, reviewed: made.before };
-  },
+const undoing = (state: Held, token: number): Change => {
+  const made = state.edits.find((e) => e.token === token && !e.undone);
+  if (!made?.change.undo) throw new Error("Nothing to undo");
+  made.undone = true;
+  return made.change.undo(made.replies, state.shown);
 };
 
 export const edit = (name: string, input: string): string =>
   answer(() => {
     const state = current();
-    const change = Object.hasOwn(changes, name) ? changes[name] : undefined;
-    if (!change) throw new Error(`Unknown edit: ${name}`);
-    const next = change(state, parseInput(input));
-    const row = findRow(state.shown, next.id);
-    if (!row) throw new Error("Transaction not found");
-    const made = { ...next, token: ++tokens, before: row.reviewed, confirmed: null };
-    state.edits.push(made);
-    show(state, withReviewed(state.shown, made));
-    return { token: made.token, ...reviewRequest(made), reread: editNeedsReread(state.shown) };
+    const make = Object.hasOwn(makers, name) ? makers[name] : undefined;
+    if (!make) throw new Error(`Unknown edit: ${name}`);
+    const token = tokens + 1;
+    const change = make(
+      {
+        world: state.shown,
+        today: state.today,
+        localId: `local-${token}`,
+        undo: (of) => undoing(state, of),
+      },
+      parseInput(input) as Input,
+    );
+    tokens = token;
+    state.edits.push({ token, change, confirmed: null, replies: [], undone: false });
+    show(state);
+    const { label, requests, id, reread = false } = change;
+    return { token, label, requests, id: id ?? null, reread };
   });
 
-export const confirm = (token: number): void => {
+const parsedReply = (text: string): Reply => {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? (value as Reply) : {};
+  } catch {
+    return {};
+  }
+};
+
+export const confirm = (token: number, replies: string[] = []): void => {
   const made = held?.edits.find((e) => e.token === token && e.confirmed === null);
   if (!held || !made) return;
-  const inOrder = held.edits.find((e) => e.confirmed === null) === made;
+  made.replies = replies.map(parsedReply);
+  if (made.change.settle) made.change.apply = made.change.settle(made.replies);
   made.confirmed = ++confirmations;
-  held.saved = withReviewed(held.saved, made);
-  if (!inOrder) show(held, withPending(held.saved, held.edits));
+  held.saved = applied(held.saved, made.change.apply);
+  show(held);
 };
 
 export const revert = (token: number): void => {
   const at = held?.edits.findIndex((e) => e.token === token && e.confirmed === null) ?? -1;
   if (!held || at < 0) return;
   held.edits.splice(at, 1);
-  show(held, withPending(held.saved, held.edits));
+  show(held);
 };
+
+const queryOf = (params: string): TransactionQuery =>
+  (parseInput(params).query ?? {}) as TransactionQuery;
+
+const nextPage = (state: Held, params: string): string | null => {
+  const query = queryOf(params);
+  const pages = state.pages.get(JSON.stringify(query));
+  if (pages?.done) return null;
+  return olderPath(query, historyStart(state.today), pages?.after);
+};
+
+export const olderRequest = (params: string): string =>
+  answer(() => {
+    const path = nextPage(current(), params);
+    return { request: path ? { method: "GET", path } : null };
+  });
+
+export const addOlder = (params: string, json: string): string =>
+  answer(() => {
+    const state = current();
+    const page: unknown = JSON.parse(json);
+    if (!Array.isArray(page)) throw new Error("Not a list of transactions");
+    const rows = page as Transaction[];
+    const last = rows.at(-1);
+    state.pages.set(JSON.stringify(queryOf(params)), {
+      ...(last ? { after: { date: last.date, id: last.id } } : {}),
+      done: rows.length < OLDER_PAGE,
+    });
+    const known = new Set(
+      [...state.saved.snapshot.transactions, ...state.saved.older].map((t) => t.id),
+    );
+    state.saved = {
+      ...state.saved,
+      older: [...state.saved.older, ...rows.filter((t) => !known.has(t.id))],
+    };
+    show(state);
+    return { added: true };
+  });
 
 export const mark = (): string => encode({ mark: confirmations });
 
-export const text = (): string => answer(() => current().saved);
+export const text = (): string => answer(() => current().saved.snapshot);

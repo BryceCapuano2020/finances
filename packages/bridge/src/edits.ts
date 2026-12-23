@@ -1,20 +1,47 @@
-import { editWithEvidence, type Snapshot } from "@finances/core";
+import type { Change } from "./change.ts";
+import { flag, type Input, num, text } from "./input.ts";
+import { patchChange, type TxPatch, type Verb } from "./patch.ts";
+import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
+import { sampleChange } from "./sample.ts";
+import { addTag, tagsChange } from "./tags.ts";
+import type { World } from "./world.ts";
 
-export interface Reviewed {
-  id: string;
-  reviewed: boolean;
+export interface Making {
+  world: World;
+  today: string;
+  localId: string;
+  undo: (token: number) => Change;
 }
 
-export const withReviewed = (snapshot: Snapshot, { id, reviewed }: Reviewed): Snapshot =>
-  editWithEvidence(snapshot, (all) => ({
-    ...all,
-    transactions: all.transactions.map((t) => (t.id === id ? { ...t, reviewed } : t)),
-  }));
+const list = <T>(input: Input, key: string): T[] => {
+  const value = input[key];
+  if (!Array.isArray(value)) throw new Error(`${key} must be a list`);
+  return value as T[];
+};
 
-export const findRow = (snapshot: Snapshot, id: string) =>
-  snapshot.transactions.find((t) => t.id === id) ?? snapshot.evidence?.find((t) => t.id === id);
+const patch = ({ world, today }: Making, input: Input): Change => {
+  const set = input.set as TxPatch | undefined;
+  if (!set) throw new Error("set must be an object");
+  if (set.date !== undefined && set.date > today) throw new Error("date cannot be after today");
+  return patchChange(world, list<string>(input, "ids"), set, input.verb as Verb | undefined);
+};
 
-export const reviewRequest = ({ id, reviewed }: Reviewed) => ({
-  label: reviewed ? "Marked reviewed" : "Marked unreviewed",
-  request: { method: "PATCH", path: `api/transactions/${id}`, body: JSON.stringify({ reviewed }) },
-});
+export const makers: Record<string, (making: Making, input: Input) => Change> = {
+  patch,
+  review: ({ world }, input) =>
+    patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
+  tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
+  addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  payback: ({ world, localId }, input) =>
+    paybackChange(
+      world,
+      text(input, "id"),
+      text(input, "chargeId"),
+      text(input, "paybackId"),
+      localId,
+    ),
+  rule: ({ world, localId }, input) =>
+    ruleChange(world, text(input, "id"), list<Visit>(input, "visit"), localId),
+  sample: ({ world }) => sampleChange(world),
+  undo: ({ undo }, input) => undo(num(input, "token")),
+};

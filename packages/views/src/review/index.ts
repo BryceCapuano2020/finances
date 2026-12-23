@@ -158,6 +158,10 @@ const nextFor = (
   });
 };
 
+export const reviewCount: View = (context, params: Params = {}) => ({
+  count: reviewQueue(prepare(context, params).snapshot).length,
+});
+
 export const review: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { snapshot, today, historyFrom, money } = view;

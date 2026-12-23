@@ -21,10 +21,13 @@ export const viewInputs = (): Record<string, object> => {
     overview: { period },
     periodLimits: {},
     review: {},
+    reviewCount: {},
+    categoryChoices: {},
+    tagChoices: {},
     rule: { id: snapshot.rules[0]?.id },
     rules: {},
     transaction: { id: snapshot.transactions[0]?.id },
-    transactions: { period },
+    transactions: { limit: 60 },
     wealth: {},
   };
 };
