@@ -4,6 +4,7 @@ import {
   categoryAverages,
   categoryPace,
   comparePeriod,
+  historyStart,
   includedFlexible,
   periodOf,
   planView,
@@ -100,21 +101,27 @@ describe("a question about the past is answered from the whole history", () => {
     );
   });
 
-  it("gives a past month's flexible gap against its average", async () => {
-    const { full, ledger, tool } = await setup();
-    await ledger.setBudgetLine("2029-02", "c1", 5_000);
-    const month = "2029-02";
-    const tile = planViews(full, month, {
-      ...EXACT,
-      showUnused: false,
-      keep: categoriesWithHistory(full, month, TODAY),
-      averages: true,
-      today: TODAY,
-    }).shown.flexibleTile;
-    const out = await tool(getPlan, { month });
-    expect(tile?.avgMonthCents).toBeGreaterThan(0);
-    expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
-  });
+  it.each(["2029-02", "2030-02", "2030-12"])(
+    "compares %s with its average as the Budget screen does",
+    async (month) => {
+      const { ledger, tool } = await setup();
+      await ledger.setBudgetLine(month, "c1", 5_000);
+      const start = historyStart(TODAY);
+      const loaded = await ledger.snapshot(start, TODAY);
+      const screen = { ...loaded, accounts: loaded.accounts.filter((a) => !a.hidden) };
+      const tile = planViews(screen, month, {
+        ...EXACT,
+        showUnused: false,
+        keep: categoriesWithHistory(screen, month, TODAY),
+        averages: true,
+        today: TODAY,
+        historyFrom: start,
+      }).shown.flexibleTile;
+      const out = await tool(getPlan, { month });
+      const average = month < "2030-12" ? tile?.avgMonthCents : tile?.avgToDateCents;
+      expect(out.flexible_vs_avg_cents).toBe(average ? tile?.vsAvgCents : undefined);
+    },
+  );
 
   it.each([2028, 2029])("gives the spending year section of %i", async (year) => {
     const { full, tool } = await setup();

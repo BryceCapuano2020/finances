@@ -21,7 +21,7 @@ import {
   usualByCategory,
   withoutBillMoney,
 } from "@finances/core";
-import { loadHistory } from "./load.ts";
+import { historyFrom, loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
 
 const NO_SETTINGS: BudgetSettings = { savingsTargetCents: 0, offCategoryIds: [], sinkingFunds: [] };
@@ -109,12 +109,14 @@ export const getPlan = readTool({
     const snapshot = await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
-    const tile = planViews(snapshot, month, {
+    const screen = await loadSnapshot(ctx);
+    const tile = planViews(screen, month, {
       ...EXACT,
       showUnused: month >= monthOf(ctx.today) && !budgetFor(snapshot, month).length,
-      keep: categoriesWithHistory(snapshot, month, ctx.today),
+      keep: categoriesWithHistory(screen, month, ctx.today),
       averages: true,
       today: ctx.today,
+      historyFrom: historyFrom(ctx),
     }).shown.flexibleTile;
     const reference = !tile
       ? 0
