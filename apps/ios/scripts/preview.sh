@@ -42,6 +42,7 @@ shot() {
   xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
   xcrun simctl launch "$udid" dev.finances.app -demo YES "$@" >/dev/null
   sleep "$settle"
+  [[ " $* " != *" -txOpen "* && " $* " != *" -txFilters "* && " $* " != *" -reviewState "* ]] || sleep "$settle"
   xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
   echo "$out"
 }
@@ -68,8 +69,8 @@ for spec in "$@"; do
   if [[ $installed != *"$udid"* ]]; then
     build "$udid"
     xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
-sleep "$settle"
+    xcrun simctl launch "$udid" dev.finances.app -demo YES >/dev/null
+    sleep "$settle"
     installed+=" $udid"
   fi
   out=$repo/private/preview-ios/$screen

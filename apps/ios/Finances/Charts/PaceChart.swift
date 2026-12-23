@@ -132,7 +132,8 @@ struct PaceChart: View {
                 }
                 .fixedSize()
                 .padding(8)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(.separator)))
             }
         if point.index < chart.line.count {
             PointMark(x: .value("Day", point.index), y: .value("Spent", chart.line[point.index]))

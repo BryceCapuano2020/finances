@@ -6,6 +6,7 @@ struct TransactionDetailScreen: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     var startsAtBottom = false
+    var startsSplitting = false
     @State private var view: TransactionPageView?
     @State private var name = ""
     @State private var notes = ""
@@ -40,6 +41,7 @@ struct TransactionDetailScreen: View {
             }
             .onChange(of: view?.id) {
                 if startsAtBottom { scroll.scrollTo("bottom", anchor: .bottom) }
+                splitting = startsSplitting
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -295,10 +297,11 @@ struct TransactionSheet: View {
     @Environment(\.dismiss) private var dismiss
     let id: String
     var startsAtBottom = false
+    var startsSplitting = false
 
     var body: some View {
         NavigationStack {
-            TransactionDetailScreen(id: id, startsAtBottom: startsAtBottom)
+            TransactionDetailScreen(id: id, startsAtBottom: startsAtBottom, startsSplitting: startsSplitting)
                 .destinations()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

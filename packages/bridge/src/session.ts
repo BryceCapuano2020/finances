@@ -24,8 +24,17 @@ interface Made {
 }
 
 interface Pages {
+  query: TransactionQuery;
   after?: PageCursor;
   done: boolean;
+  count: number;
+}
+
+interface Reread {
+  queue: { query: TransactionQuery; left: number }[];
+  rows: Transaction[];
+  pages: Map<string, Pages>;
+  mark: number;
 }
 
 interface Held {
@@ -35,6 +44,7 @@ interface Held {
   edits: Made[];
   answers: Map<string, string>;
   pages: Map<string, Pages>;
+  reread?: Reread;
 }
 
 let held: Held | null = null;
@@ -194,17 +204,28 @@ export const olderRequest = (params: string): string =>
     return { request: path ? { method: "GET", path } : null };
   });
 
+const rowsOf = (json: string): Transaction[] => {
+  const page: unknown = JSON.parse(json);
+  if (!Array.isArray(page)) throw new Error("Not a list of transactions");
+  return page as Transaction[];
+};
+
+const turned = (pages: Map<string, Pages>, query: TransactionQuery, rows: Transaction[]) => {
+  const key = JSON.stringify(query);
+  const last = rows.at(-1);
+  pages.set(key, {
+    query,
+    ...(last ? { after: { date: last.date, id: last.id } } : {}),
+    done: rows.length < OLDER_PAGE,
+    count: (pages.get(key)?.count ?? 0) + 1,
+  });
+};
+
 export const addOlder = (params: string, json: string): string =>
   answer(() => {
     const state = current();
-    const page: unknown = JSON.parse(json);
-    if (!Array.isArray(page)) throw new Error("Not a list of transactions");
-    const rows = page as Transaction[];
-    const last = rows.at(-1);
-    state.pages.set(JSON.stringify(queryOf(params)), {
-      ...(last ? { after: { date: last.date, id: last.id } } : {}),
-      done: rows.length < OLDER_PAGE,
-    });
+    const rows = rowsOf(json);
+    turned(state.pages, queryOf(params), rows);
     const known = new Set(
       [...state.saved.snapshot.transactions, ...state.saved.older].map((t) => t.id),
     );
@@ -214,6 +235,61 @@ export const addOlder = (params: string, json: string): string =>
     };
     show(state);
     return { added: true };
+  });
+
+const swapOlder = (state: Held, { rows, pages, mark }: Reread) => {
+  const skipped = new Set(state.saved.snapshot.transactions.map((t) => t.id));
+  const older = rows.filter((t) => !skipped.has(t.id) && skipped.add(t.id));
+  const missed = state.edits.filter((e) => e.confirmed !== null && e.confirmed > mark);
+  state.saved = {
+    ...state.saved,
+    older: replay({ snapshot: state.saved.snapshot, older }, missed).older,
+  };
+  state.pages = pages;
+  show(state);
+};
+
+const rereadNext = (state: Held): { request: { method: string; path: string } | null } => {
+  const { reread } = state;
+  const next = reread?.queue[0];
+  if (!reread || !next) {
+    if (reread?.pages.size) swapOlder(state, reread);
+    delete state.reread;
+    return { request: null };
+  }
+  const after = reread.pages.get(JSON.stringify(next.query))?.after;
+  const path = olderPath(next.query, historyStart(state.today), after);
+  if (path === null) {
+    reread.queue.shift();
+    return rereadNext(state);
+  }
+  return { request: { method: "GET", path } };
+};
+
+export const rereadStart = (): string =>
+  answer(() => {
+    const state = current();
+    state.reread = {
+      queue: [...state.pages.values()].map((p) => ({ query: p.query, left: p.count })),
+      rows: [],
+      pages: new Map(),
+      mark: confirmations,
+    };
+    return rereadNext(state);
+  });
+
+export const rereadAdd = (json: string): string =>
+  answer(() => {
+    const state = current();
+    const { reread } = state;
+    const next = reread?.queue[0];
+    if (!reread || !next) return { request: null };
+    const rows = rowsOf(json);
+    reread.rows.push(...rows);
+    turned(reread.pages, next.query, rows);
+    next.left -= 1;
+    if (next.left <= 0 || rows.length < OLDER_PAGE) reread.queue.shift();
+    return rereadNext(state);
   });
 
 export const mark = (): string => encode({ mark: confirmations });

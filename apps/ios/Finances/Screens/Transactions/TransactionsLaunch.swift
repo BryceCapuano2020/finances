@@ -11,6 +11,8 @@ struct TransactionsLaunch {
     let undo: Bool
     let selects: Bool
     let sample: Bool
+    let splitting: Bool
+    let saved: Bool
 
     init?(defaults: UserDefaults) {
         search = defaults.string(forKey: "txSearch")
@@ -22,6 +24,8 @@ struct TransactionsLaunch {
         undo = defaults.bool(forKey: "txUndo")
         selects = defaults.bool(forKey: "txSelect")
         sample = defaults.bool(forKey: "sample")
+        splitting = defaults.bool(forKey: "txSplitting")
+        saved = defaults.bool(forKey: "txSaved")
     }
 
     static func row(_ wanted: String, in rows: [TransactionRowData]) -> TransactionRowData? {

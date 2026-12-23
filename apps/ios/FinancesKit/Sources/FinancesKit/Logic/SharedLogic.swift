@@ -114,6 +114,14 @@ public actor SharedLogic: FinanceLogic {
         _ = try run("addOlder", [json(params), page])
     }
 
+    public func rereadStart() throws -> OlderPage {
+        try decoded(run("rereadStart", []))
+    }
+
+    public func rereadAdd(_ page: String) throws -> OlderPage {
+        try decoded(run("rereadAdd", [page]))
+    }
+
     public func put(_ name: String, _ list: String) throws {
         _ = try run("put", [name, list])
     }

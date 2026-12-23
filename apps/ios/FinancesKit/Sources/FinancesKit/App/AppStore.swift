@@ -40,6 +40,7 @@ public final class AppStore {
     private var failure = Sync.idle
     private var writes: Task<Void, Never>?
     private var loadingOlder = false
+    private var readAt: ContinuousClock.Instant?
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
         self.logic = logic
@@ -75,6 +76,12 @@ public final class AppStore {
             result = Self.sync(for: error)
         }
         if current == loads { sync = result == .idle && failures != seen ? failure : result }
+    }
+
+    public func returned(at now: ContinuousClock.Instant = .now) async {
+        let fresh = readAt.map { now - $0 < .seconds(300) } ?? false
+        guard !demo, sync != .syncing, sync != .idle || !fresh else { return }
+        await load(demo: false)
     }
 
     public func review(_ id: String, _ reviewed: Bool) async throws {
@@ -372,7 +379,23 @@ public final class AppStore {
         } else {
             await snapshots.save(fresh)
         }
+        try await rereadOlder(current)
+        readAt = .now
         return .idle
+    }
+
+    private func rereadOlder(_ current: Int) async throws {
+        guard !loadingOlder else { return }
+        loadingOlder = true
+        defer { loadingOlder = false }
+        var step = try await logic.rereadStart()
+        guard step.request != nil else { return }
+        while let request = step.request {
+            let data = try await writer.send(ApiRequest(method: request.method, path: request.path, body: nil))
+            guard current == loads else { return }
+            step = try await logic.rereadAdd(String(decoding: data, as: UTF8.self))
+        }
+        revision += 1
     }
 
     static func sync(for error: Error) -> Sync {
