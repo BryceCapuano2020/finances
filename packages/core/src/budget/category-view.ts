@@ -5,6 +5,7 @@ import { categoryAverages } from "./averages.ts";
 import { vsAverageCents } from "./figures.ts";
 import { budgetFor } from "./for-month.ts";
 import { monthLines } from "./month-lines.ts";
+import { monthSpendByCategory } from "./older.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
 export const CATEGORY_MONTHS = 12;
@@ -44,7 +45,7 @@ export const categoryMonthly = (
     const m = addMonths(month, i + 1 - CATEGORY_MONTHS);
     return {
       month: m,
-      cents: spentCents(ofCategory(snapshot, categoryId, m)),
+      cents: monthSpendByCategory(snapshot, m, true).get(categoryId) ?? 0,
       plannedCents: monthLines(snapshot.budget, m)
         .filter((l) => l.categoryId === categoryId)
         .reduce((sum, l) => sum + l.plannedCents, 0),

@@ -1,7 +1,11 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { addMonths } from "../dates.ts";
 import { tx } from "../insights/testkit.ts";
+import { holds, snapshotArb } from "../testkit/snapshot.ts";
 import { categoryMonthly, categoryPace, categoryTopMerchants } from "./category-view.ts";
 import { HALF_YEAR, income, ledger, monthly, spend } from "./fixtures.ts";
+import { windowed } from "./older.ts";
 
 const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
 
@@ -24,6 +28,31 @@ describe("categoryMonthly", () => {
       cents: 30000,
       plannedCents: 0,
     });
+  });
+});
+
+describe("categoryMonthly on a loaded year", () => {
+  it("shows the months older than the loaded rows", () => {
+    const full = snapshot();
+    expect(categoryMonthly(windowed(full, "2026-10-01"), "dining", "2026-11")).toEqual(
+      categoryMonthly(full, "dining", "2026-11"),
+    );
+  });
+
+  it("matches the full history for any household, category and month", () => {
+    holds(
+      fc.record({
+        household: snapshotArb,
+        back: fc.integer({ min: 0, max: 20 }),
+        shown: fc.integer({ min: 0, max: 24 }),
+      }),
+      ({ household: { snapshot: full, today }, back, shown }) => {
+        const loaded = windowed(full, `${addMonths(today.slice(0, 7), -back)}-01`);
+        const month = addMonths(today.slice(0, 7), -shown);
+        for (const { id } of full.categories)
+          expect(categoryMonthly(loaded, id, month)).toEqual(categoryMonthly(full, id, month));
+      },
+    );
   });
 });
 
