@@ -17,6 +17,7 @@ const INFRA_TABLES = new Set([
   "institution_logos",
   "prices",
   "sync_runs",
+  "check_snapshots",
   "mcp_connections",
   "mcp_auth_requests",
   "mcp_usage",

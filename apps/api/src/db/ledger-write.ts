@@ -1,4 +1,5 @@
 import type { LedgerStore, LedgerWriter, TransferPair } from "@finances/core";
+import { recordCheckSnapshots } from "../checks/snapshots.ts";
 import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
@@ -179,6 +180,9 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
             )
             .bind(b.accountId, b.date, b.balanceCents),
         ),
+      );
+      await recordCheckSnapshots(db, balances).catch((e: unknown) =>
+        console.error("check snapshot failed", e),
       );
     },
     async closeAccounts(ids, on) {
