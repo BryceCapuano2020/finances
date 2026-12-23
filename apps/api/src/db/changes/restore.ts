@@ -41,9 +41,7 @@ const statements = (db: D1Database, def: Tracked, { key, from, to }: Restore) =>
     const values = [...columns.map(() => "?"), ...fill.map(([, sql]) => sql)].join(", ");
     return [
       db
-        .prepare(
-          `INSERT ${def.replaces ? "OR REPLACE " : ""}INTO ${def.table} (${names}) VALUES (${values})`,
-        )
+        .prepare(`INSERT INTO ${def.table} (${names}) VALUES (${values})`)
         .bind(...columns.map((c) => to[c] ?? null)),
     ];
   }

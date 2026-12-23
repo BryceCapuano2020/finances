@@ -105,6 +105,7 @@ export const undoSession = async (
     db,
     openMonth,
     plans.map((p) => p.fresh),
+    plans.flatMap((p) => p.fresh),
   );
   const statements = [
     ...down.statements,
