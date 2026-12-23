@@ -26,6 +26,8 @@ export const saveSavedFilterTool = commandTool({
   async prepare({ query, ...args }: FilterArgs, ctx) {
     const filters = await ctx.ledger.savedFilters();
     const held = filters.find((f) => f.id === args.id)?.query;
+    if (args.id && !visibleFilters(ctx, filters).some((f) => f.id === args.id))
+      return refuse("not_found", "saved filter not found");
     if (reachesOutside(ctx, held?.accountIds)) return fail(HOUSEHOLD_RULE);
     const taken = nameTaken(visibleFilters(ctx, filters), args.name, args.id);
     if (taken) return refuse("invalid_input", `A saved filter named ${taken.name} exists`);

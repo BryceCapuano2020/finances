@@ -46,9 +46,10 @@ export const HOUSEHOLD_WIDE = refusal(
 
 export const tiedOutside = async (ctx: ToolContext, ids: readonly string[]) => {
   if (!limited(ctx)) return false;
-  const others = await ctx.ledger.linkedTo([...ids]);
-  const seen = await Promise.all(others.map((id) => ctx.ledger.transactionById(id)));
-  return seen.some((t) => !t);
+  const read = (id: string) => ctx.ledger.transactionById(id);
+  const mine = (await Promise.all(ids.map(read))).flatMap((t) => (t ? [t.id] : []));
+  const others = await ctx.ledger.linkedTo(mine);
+  return (await Promise.all(others.map(read))).some((t) => !t);
 };
 
 export const TIED_OUTSIDE = refusal(
