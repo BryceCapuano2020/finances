@@ -3,7 +3,11 @@ import { amount } from "./amount.ts";
 import { bill } from "./bill.ts";
 import { budget } from "./budget.ts";
 import { budgetSuggest } from "./budget-suggest.ts";
+import { cashFlow } from "./cash-flow.ts";
+import { categoryDraft, categoryPage } from "./category-page.ts";
+import { objectHistory } from "./category-page-history-view.ts";
 import type { View } from "./context.ts";
+import { merchantPage } from "./merchant.ts";
 import { overview } from "./overview/index.ts";
 import { review, reviewCount } from "./review/index.ts";
 import { savedFilters } from "./saved-filters.ts";
@@ -35,4 +39,9 @@ export const views: Record<string, View> = {
   bill,
   wealth,
   account,
+  cashFlow,
+  merchantPage,
+  categoryPage,
+  categoryDraft,
+  objectHistory,
 };

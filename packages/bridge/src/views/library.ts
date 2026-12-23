@@ -27,11 +27,6 @@ export const categories: View = ({ snapshot }) => {
   };
 };
 
-export const category: View = ({ snapshot }, params) => {
-  const id = text(params, "id");
-  return { category: categoryRef(snapshot.categories.find((c) => c.id === id)) };
-};
-
 const typed = (cents: number) => formatCents(cents, { cents: cents % 100 !== 0 });
 
 const amountText = ({ op, cents, toCents }: NonNullable<Rule["criteria"]["amount"]>) => {

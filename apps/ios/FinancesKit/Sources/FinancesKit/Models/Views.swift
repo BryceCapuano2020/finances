@@ -34,10 +34,6 @@ public struct CategoriesView: Codable, Sendable, Equatable {
     public var groups: [Group]
 }
 
-public struct CategoryView: Codable, Sendable, Equatable {
-    public var category: CategoryRef?
-}
-
 public struct RuleLine: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var summary: String

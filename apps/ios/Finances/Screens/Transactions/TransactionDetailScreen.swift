@@ -140,8 +140,26 @@ struct TransactionDetailScreen: View {
 
     @ViewBuilder
     private func links(_ view: TransactionPageView) -> some View {
-        if view.rule != nil || view.payback != nil || view.net != nil {
+        if view.merchantId != nil || view.category != nil || view.splits?.isEmpty == false
+            || view.rule != nil || view.payback != nil || view.net != nil {
             Section {
+                if let merchant = view.merchantId {
+                    NavigationLink(value: Destination.merchant(merchant)) {
+                        LabeledField("Merchant page") { Text(view.merchant ?? "") }
+                    }
+                }
+                if let id = view.category?.id {
+                    NavigationLink(value: Destination.category(id)) {
+                        LabeledField("Category page") { Text(view.category?.name ?? "") }
+                    }
+                }
+                ForEach(Array((view.splits ?? []).enumerated()), id: \.offset) { _, line in
+                    if let id = line.categoryId {
+                        NavigationLink(value: Destination.category(id)) {
+                            LabeledField("Category page") { Text(line.category) }
+                        }
+                    }
+                }
                 if let rule = view.rule {
                     NavigationLink(value: Destination.rule(rule.id)) {
                         LabeledField(rule.label) { Text(rule.name ?? "") }

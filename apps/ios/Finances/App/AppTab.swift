@@ -17,5 +17,5 @@ enum AppTab: String, CaseIterable, Identifiable {
 }
 
 enum SpendingPage: String, CaseIterable {
-    case overview, transactions
+    case overview, cashflow, transactions
 }

@@ -7,6 +7,7 @@ import { deleteChange } from "./delete.ts";
 import { flag, type Input, num, text } from "./input.ts";
 import { linkChange } from "./link.ts";
 import { deleteFilterChange, dismissInsightChange, saveFilterChange } from "./lists.ts";
+import { objectMakers } from "./object-edits.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
@@ -40,6 +41,7 @@ export const makers: Record<string, (making: Making, input: Input) => Change> = 
   ...budgetMakers,
   ...scheduleMakers,
   ...accountMakers,
+  ...objectMakers,
   patch,
   delete: ({ world }, input) => deleteChange(world, text(input, "id")),
   review: ({ world }, input) =>

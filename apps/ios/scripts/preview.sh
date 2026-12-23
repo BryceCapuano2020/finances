@@ -60,12 +60,16 @@ for spec in "$@"; do
   args=(-screen "$screen")
   label=""
   narrow=""
+  only=""
   for part in "${parts[@]:1}"; do
     label+="${label:+,}$part"
     if [ "$part" = size=narrow ]; then
       narrow=yes
+    elif [ "$part" = only=light ]; then
+      only=yes
     else
-      args+=("-${part%%=*}" "${part#*=}")
+      value=${part#*=}
+      args+=("-${part%%=*}" "${value//%20/ }")
     fi
   done
   if [ -n "$narrow" ]; then
@@ -85,6 +89,7 @@ for spec in "$@"; do
   mkdir -p "$out"
   stem=$out/${label:-screen}
   shot "$udid" "$stem.png" light large "${args[@]}"
+  [ -z "$only" ] || continue
   shot "$udid" "$stem-dark.png" dark large "${args[@]}"
   shot "$udid" "$stem-large.png" light extra-extra-extra-large "${args[@]}"
 done
