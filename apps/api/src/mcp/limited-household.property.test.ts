@@ -78,7 +78,13 @@ const invest = async (db: D1Database, ledger: ReturnType<typeof d1Ledger>, ids: 
       DAYS.map((date, i) => ({ accountId: id, date, balanceCents: size * (50_000 + i * 100) })),
     );
     await ledger.replaceHoldings(id, [
-      { symbol: "VTI", quantity: size, valueCents: size * 54_400, costBasisCents: size * 40_000 },
+      {
+        accountId: id,
+        symbol: "VTI",
+        quantity: size,
+        valueCents: size * 54_400,
+        costBasisCents: size * 40_000,
+      },
     ]);
     await db
       .prepare(
