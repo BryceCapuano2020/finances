@@ -13,3 +13,14 @@ export const mergedInto = (id: string): string | undefined => {
   for (let hops = 0; at && merged.has(at) && hops < merged.size; hops++) at = merged.get(at);
   return at;
 };
+
+export const inMergedCategory = <
+  T extends { categoryId: string | null; splits?: { categoryId: string | null }[] | undefined },
+>(
+  row: T,
+): T => {
+  if (!merged.size) return row;
+  const now = (id: string | null) => (id && mergedInto(id)) || id;
+  const splits = row.splits?.map((s) => ({ ...s, categoryId: now(s.categoryId) }));
+  return { ...row, categoryId: now(row.categoryId), ...(splits ? { splits } : {}) };
+};

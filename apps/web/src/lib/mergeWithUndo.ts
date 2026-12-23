@@ -26,12 +26,19 @@ export const mergeWithUndo = (
   const merged = (s: Snapshot) => mergeCategoryInto(s, from.id, into.id);
   editSnapshot(merged, () => Promise.resolve());
   const held = holdOverReads(merged);
+  const unmerge = (stale?: () => boolean) =>
+    editSnapshot(
+      (s) => unmergeCategory(s, before, from.id, into.id),
+      () => Promise.resolve(),
+      stale,
+    );
   const pending = delayedCommit(() => {
     if (demo) return;
     postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, async (e) => {
       held.drop();
       toast.show(errorMessage(e));
-      await refresh().catch(() => {});
+      forgetMerge(from.id);
+      await refresh().catch(() => unmerge());
     });
   });
   return toast.show(label, {
@@ -41,11 +48,7 @@ export const mergeWithUndo = (
       pending.cancel();
       held.drop();
       forgetMerge(from.id);
-      editSnapshot(
-        (s) => unmergeCategory(s, before, from.id, into.id),
-        () => Promise.resolve(),
-        () => true,
-      );
+      unmerge(() => true);
     },
   });
 };

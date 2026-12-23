@@ -7,6 +7,7 @@ import { countedRows } from "../../lib/countedList.ts";
 import { PAGE_SIZE, takeFirstTransactions, transactionsPath } from "../../lib/firstTransactions.ts";
 import { type ListEdit, useListEdits } from "../../lib/listEdits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
+import { inMergedCategory } from "../../lib/mergedCategories.ts";
 import { onlyTextNarrowed } from "../../lib/searchRefine.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import {
@@ -57,10 +58,10 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     );
   }, []);
   useListEdits(onListEdits);
-  const shownLive = useMemo(
-    () => (hiddenIds.size ? live.filter((t) => !hiddenIds.has(t.id)) : live),
-    [live, hiddenIds],
-  );
+  const shownLive = useMemo(() => {
+    const shown = hiddenIds.size ? live.filter((t) => !hiddenIds.has(t.id)) : live;
+    return snapshot.categories && shown.map(inMergedCategory);
+  }, [live, hiddenIds, snapshot.categories]);
 
   useEffect(() => {
     if (local) return;

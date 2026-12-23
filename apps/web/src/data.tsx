@@ -45,7 +45,7 @@ import { presentAccounts } from "./lib/presentAccounts.ts";
 import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
-import { createWriteTracker } from "./lib/writeTracker.ts";
+import { createWriteTracker, readBetweenSaves } from "./lib/writeTracker.ts";
 import { loadOpened } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
@@ -347,18 +347,17 @@ export const DataProvider = ({
     if (demo) return;
     setRefreshing(true);
     try {
-      const fresh = await fetchFresh();
-      if (fresh) {
+      await readBetweenSaves(tracker, fetchFresh, (fresh) => {
         shownBackfill.current = backfillOf(fresh.snapshot);
         commit(fresh);
         void syncSavedFilters();
-      }
+      });
     } catch (e) {
       if (!recover(e)) throw e;
     } finally {
       setRefreshing(false);
     }
-  }, [demo, fetchFresh, commit, syncSavedFilters]);
+  }, [demo, tracker, fetchFresh, commit, syncSavedFilters]);
 
   // After a failed save or a stale edit: read the server once no save is in flight. A save made
   // during the read means reading again. If the read fails (for example offline), undo the failed
