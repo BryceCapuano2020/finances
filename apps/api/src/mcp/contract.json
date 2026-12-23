@@ -7625,6 +7625,7 @@
                 "amount_from",
                 "cadence",
                 "anchor",
+                "counts_from",
                 "ends_on",
                 "state",
                 "strength",
@@ -7694,6 +7695,17 @@
                 "anchor": {
                   "type": "string",
                   "format": "date"
+                },
+                "counts_from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "ends_on": {
                   "anyOf": [

@@ -52,6 +52,7 @@ Not gaps, because the app cannot do them either: setting a budget buffer, and ne
 | Budget | Averages, suggested amounts, third paycheck | `get_plan` |
 | Budget | Set plan, turn off, funds, copy, bill amount | `set_plan`, `save_schedule_entry` |
 | Bills and paychecks | List, due dates, status, offers, add, edit, decide, delete | `get_schedule`, `save_schedule_entry`, `decide_schedule_entry`, `delete_schedule_entry` |
+| Bills and paychecks | The day a new entry is owed from | `get_schedule` as `counts_from`, read only |
 | Wealth | Net worth, change, series, groups, account history, include before connected | `get_net_worth`, `set_preferences` |
 | Wealth | Balances, rename, hide, close, keep by statement | `list_accounts`, `update_account` |
 | Wealth | Value, returns, holdings | `get_investments` |
