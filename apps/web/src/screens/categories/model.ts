@@ -31,14 +31,7 @@ export const settleDraft = (draft: Category, categories: Category[]): Category =
 export const isDirty = (saved: Category, draft: Category): boolean =>
   JSON.stringify(saved) !== JSON.stringify(draft);
 
-export const countTransactions = (
-  transactions: { categoryId: string | null }[],
-): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const t of transactions)
-    if (t.categoryId) counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
-  return counts;
-};
+export { countTransactions } from "@finances/core";
 
 export const mergeTargets = (from: Category, categories: Category[]): Category[] =>
   sortCategories(categories.filter((c) => c.id !== from.id && c.kind === from.kind));

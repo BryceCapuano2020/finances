@@ -154,3 +154,12 @@ export const dayTotals = (
   }
   return shown;
 };
+
+export const countTransactions = (
+  transactions: { categoryId: string | null }[],
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const t of transactions)
+    if (t.categoryId) counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
+  return counts;
+};

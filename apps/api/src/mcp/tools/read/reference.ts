@@ -2,6 +2,7 @@ import {
   analyzeRules,
   camelKeys,
   categoryObject,
+  countTransactions,
   describePreferences,
   type PreferenceInfo,
   ruleActionsArgs,
@@ -10,6 +11,7 @@ import {
   type TransactionQuery,
 } from "@finances/core";
 import { loadReference, loadSnapshot } from "./load.ts";
+import { previewOf } from "./preview.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
@@ -30,6 +32,7 @@ const category = s.obj({
   variability: s.opt(s.nullable(s.str())),
   rollover: s.opt(s.bool()),
   emoji: s.opt(s.str()),
+  transaction_count: s.opt(s.int(0)),
 });
 
 const preference = s.obj({
@@ -57,11 +60,14 @@ const output = s.obj({
         actions: s.describe(s.json(), "The save_rule actions shape"),
         matches: s.opt(s.int(0)),
         unused: s.opt(s.bool()),
+        duplicate_of: s.opt(s.str()),
+        blocked_by: s.opt(s.str()),
       }),
     ),
   ),
   saved_filters: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), query: s.json() }))),
   preferences: s.opt(s.arr(preference)),
+  preview: s.opt(s.obj({ matches: s.int(0), transaction_ids: s.arr(s.str()) })),
 });
 
 const asSavedArgs = ({
@@ -93,7 +99,14 @@ export const getReference = readTool({
   name: "get_reference",
   title: "Categories, tags, rules, filters and preferences",
   description: `Categories, tags, rules, saved filters and preferences with ids. Other tools take the ids, or names matched loosely. ${THIRD_PARTY_TEXT}`,
-  input: s.obj({ sections: s.opt(s.arr(s.oneOf(SECTIONS))), response_format: FORMAT }),
+  input: s.obj({
+    sections: s.opt(s.arr(s.oneOf(SECTIONS))),
+    preview_rule: s.describe(
+      s.opt(s.obj({ id: s.opt(s.str()), criteria: s.json(), actions: s.opt(s.json()) })),
+      "What an unsaved save_rule would match. id is the rule being edited",
+    ),
+    response_format: FORMAT,
+  }),
   output,
   async run(input, ctx) {
     const wanted = new Set(input.sections ?? SECTIONS);
@@ -109,12 +122,25 @@ export const getReference = readTool({
         ? new Map(
             analyzeRules(rules, (await loadSnapshot(ctx)).transactions).map((u) => [
               u.id,
-              { matches: u.matchIds.length, unused: u.unused },
+              {
+                matches: u.matchIds.length,
+                unused: u.unused,
+                ...(u.duplicateOf ? { duplicate_of: u.duplicateOf } : {}),
+                ...(u.blockedBy ? { blocked_by: u.blockedBy } : {}),
+              },
             ]),
           )
         : null;
+    const counts =
+      detailed && wanted.has("categories")
+        ? countTransactions((await loadSnapshot(ctx)).transactions)
+        : null;
+    const preview = input.preview_rule
+      ? await previewOf(ctx, await loadSnapshot(ctx), input.preview_rule)
+      : null;
     return {
       currency: CURRENCY,
+      ...(preview ? { preview } : {}),
       ...(wanted.has("categories")
         ? {
             categories: snapshot.categories.map((c) => ({
@@ -126,6 +152,7 @@ export const getReference = readTool({
               ...(detailed
                 ? { variability: c.variability, rollover: c.rollover, emoji: c.emoji }
                 : {}),
+              ...(counts ? { transaction_count: counts.get(c.id) ?? 0 } : {}),
             })),
           }
         : {}),

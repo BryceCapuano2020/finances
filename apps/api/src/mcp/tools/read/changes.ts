@@ -3,10 +3,12 @@ import {
   type ChangeBatch,
   type ChangeRow,
   invalidInput,
+  movedCents,
   OBJECT_KINDS,
   pageLimit,
   paginate,
   readCursor,
+  runCounts,
   arg as s,
 } from "@finances/core";
 import { TRACKED } from "../../../db/changes/tracked.ts";
@@ -19,6 +21,8 @@ const SCAN_PAGE = 100;
 const MAX_DETAIL_ROWS = 50;
 
 export const changeRow = s.obj({
+  moved_cents: s.opt(s.cents()),
+  sync_counts: s.opt(s.obj({ added: s.int(0), updated: s.int(0), removed: s.int(0) })),
   change_id: s.str(),
   at: s.timestamp(),
   actor: s.obj({ kind: s.oneOf(["user", "rule", "sync", "agent"]), name: s.opt(s.str()) }),
@@ -88,7 +92,13 @@ const countsByKind = (rows: readonly ChangeRow[]) => {
   return counts;
 };
 
+const movedOf = (b: ChangeBatch) => {
+  const cents = movedCents(b);
+  return cents === null ? {} : { moved_cents: cents };
+};
+
 export const toRow = (b: ChangeBatch, detailed: boolean, connectionId: string, skip = 0) => ({
+  ...movedOf(b),
   change_id: b.id,
   at: b.at,
   actor: {
@@ -121,6 +131,26 @@ export const scopedBatch =
     const { summary: _, ...rest } = b;
     return { ...rest, rows };
   };
+
+const SESSION_BATCHES = 200;
+
+const syncCounts = (ctx: ToolContext) => {
+  const sessions = new Map<string, Promise<ReturnType<typeof runCounts>>>();
+  return async (b: ChangeBatch) => {
+    const { sessionId } = b;
+    if (b.actor.kind !== "sync" || b.undoes || !sessionId) return {};
+    if (ctx.connection.accountIds !== "all") return {};
+    const run =
+      sessions.get(sessionId) ??
+      ctx.ledger
+        .changes(null, SESSION_BATCHES, { sessionId })
+        .then((page) =>
+          runCounts(page.batches.filter((x) => x.actor.kind === "sync" && !x.undoes)),
+        );
+    sessions.set(sessionId, run);
+    return { sync_counts: await run };
+  };
+};
 
 export const listChanges = readTool({
   name: "list_changes",
@@ -181,9 +211,13 @@ export const listChanges = readTool({
       before = Number(page.next);
     }
     const detailed = format === "detailed";
-    return paginate(
-      kept.slice(offset, wanted).map((b) => toRow(b, detailed, ctx.connection.id, skip)),
-      { limit, offset, query },
+    const counted = syncCounts(ctx);
+    const rows = await Promise.all(
+      kept.slice(offset, wanted).map(async (b) => ({
+        ...toRow(b, detailed, ctx.connection.id, skip),
+        ...(await counted(b)),
+      })),
     );
+    return paginate(rows, { limit, offset, query });
   },
 });

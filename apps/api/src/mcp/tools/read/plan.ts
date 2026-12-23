@@ -11,6 +11,7 @@ import {
   monthOf,
   monthSavingsRate,
   planView,
+  planViews,
   arg as s,
   savingsProgress,
   sinkingFunds,
@@ -75,6 +76,7 @@ export const getPlan = readTool({
       ),
     ),
     sections: s.arr(section),
+    flexible_vs_avg_cents: s.opt(s.cents()),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
     bills: s.obj({
       paid_cents: s.cents(),
@@ -106,6 +108,17 @@ export const getPlan = readTool({
     const snapshot = await loadHistory(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
+    const tile = planViews(snapshot, month, {
+      ...EXACT,
+      showUnused: false,
+      averages: true,
+      today: ctx.today,
+    }).shown.flexibleTile;
+    const reference = !tile
+      ? 0
+      : month < monthOf(ctx.today)
+        ? tile.avgMonthCents
+        : tile.avgToDateCents;
     const bills = billsView(snapshot, month, ctx.today, EXACT);
     const dues = billCardRows(snapshot, month, ctx.today);
     const card = billsCardFigures(
@@ -144,6 +157,7 @@ export const getPlan = readTool({
         : undefined;
     return {
       ...(averages ? { averages } : {}),
+      ...(tile && reference > 0 ? { flexible_vs_avg_cents: tile.vsAvgCents } : {}),
       ...(suggested ? { suggested } : {}),
       ...(third
         ? {

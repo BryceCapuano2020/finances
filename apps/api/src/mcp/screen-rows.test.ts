@@ -1,27 +1,42 @@
 import {
+  accountCheckAt,
+  analyzeRules,
+  billView,
   cashFlowViews,
   categoryRuleId,
   comparePeriod,
   countedByParent,
   countedSpentCents,
+  countTransactions,
   filterTransactions,
   heroFigures,
   includedFlexible,
   landedCurve,
+  movedCents,
+  needsSignIn,
   netCents,
   otherByDay,
   paybackNet,
   periodCompareAvailability,
   periodOf,
+  planViews,
   projectedCurve,
   projectedFlexibleCents,
+  runCounts,
+  staleAccounts,
   upcomingCategoryBills,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { makeCategory, makeRule, makeTransaction } from "../../test/builders.ts";
 import { screenWorld, TODAY } from "../../test/mcp/screen.ts";
+import { fakeApply, SYNC_ACTOR } from "../../test/sync/sync-command.ts";
+import { listAccounts } from "./tools/read/accounts.ts";
 import { getCashFlow } from "./tools/read/cashflow.ts";
+import { listChanges } from "./tools/read/changes.ts";
+import { getPlan } from "./tools/read/plan.ts";
+import { getRecurring } from "./tools/read/recurring.ts";
+import { getReference } from "./tools/read/reference.ts";
 import { getReviewQueue } from "./tools/read/review.ts";
 import { getSpending } from "./tools/read/spending.ts";
 import { searchTransactions } from "./tools/read/transactions.ts";
@@ -341,5 +356,237 @@ describe("Transactions", () => {
     const out = await w.read(getReviewQueue, {});
     const row = out.rows.find((r: { transaction_id: string }) => r.transaction_id === "dinner");
     expect(row.payback).toMatchObject({ gross_cents: 9_000, paid_back_cents: 3_000 });
+  });
+});
+
+describe("accounts", () => {
+  it("flags the accounts the net worth chart calls stale", async () => {
+    const w = await screenWorld();
+    const snapshot = await w.screen();
+    const stale = staleAccounts(
+      snapshot.accounts,
+      TODAY,
+      (a) => accountCheckAt(a, []),
+      (a) => needsSignIn(a, []),
+    ).map((a) => a.id);
+    expect(stale.length).toBeGreaterThan(0);
+    const out = await w.read(listAccounts, {});
+    const flagged = out.rows.filter((r: { stale?: boolean }) => r.stale);
+    expect(flagged.map((r: { id: string }) => r.id).sort()).toEqual(stale.sort());
+  });
+});
+
+describe("Budget, bills and categories", () => {
+  it("gives the gap between flexible spending and its average", async () => {
+    const w = await screenWorld();
+    const tile = planViews(await w.screen(), "2030-02", {
+      ...EXACT,
+      showUnused: false,
+      averages: true,
+      today: TODAY,
+      historyFrom: HISTORY,
+    }).shown.flexibleTile;
+    expect(tile?.avgToDateCents).toBeGreaterThan(0);
+    const out = await w.read(getPlan, { month: "2030-02" });
+    expect(out.flexible_vs_avg_cents).toBe(tile?.vsAvgCents);
+  });
+
+  it("lists a bill's last payments", async () => {
+    const w = await screenWorld([
+      makeTransaction({
+        id: "water",
+        date: "2030-02-07",
+        amountCents: -3_100,
+        categoryId: "c2",
+        merchant: "Water",
+      }),
+    ]);
+    await w.call("save_schedule_entry", {
+      entries: [
+        {
+          kind: "bill",
+          name: "Water",
+          amount_cents: -3_100,
+          category_id: "c2",
+          cadence: { every: "month", interval: 1, day: 7 },
+          anchor: "2030-02-07",
+        },
+      ],
+    });
+    const snapshot = await w.screen();
+    const entry = snapshot.schedule?.find((e) => e.name === "Water");
+    const paid = billView(snapshot, "2030-02", TODAY, entry?.id ?? "", EXACT)?.payments ?? [];
+    expect(paid.length).toBeGreaterThan(0);
+    const out = await w.read(getRecurring, { response_format: "detailed" });
+    const row = out.rows.find((r: { stream_key: string }) => r.stream_key === entry?.id);
+    expect(row.payments).toEqual(
+      paid.map((p) => ({ transaction_id: p.id, date: p.date, amount_cents: p.shownCents })),
+    );
+  });
+
+  it("counts each category's transactions", async () => {
+    const w = await screenWorld();
+    const counts = countTransactions((await w.screen()).transactions);
+    const out = await w.read(getReference, {
+      sections: ["categories"],
+      response_format: "detailed",
+    });
+    for (const c of out.categories) expect(c.transaction_count).toBe(counts.get(c.id) ?? 0);
+  });
+});
+
+describe("Rules", () => {
+  const rules = [
+    makeRule({
+      id: "r1",
+      criteria: { merchant: { op: "contains", value: "market" } },
+      actions: { setCategoryId: "c1" },
+    }),
+    makeRule({
+      id: "r2",
+      criteria: { merchant: { op: "contains", value: "market" } },
+      actions: { setCategoryId: "c1" },
+    }),
+    makeRule({
+      id: "r3",
+      criteria: { merchant: { op: "eq", value: "Market" } },
+      actions: { setCategoryId: "c2" },
+    }),
+  ];
+
+  it("names the duplicate and blocked rules", async () => {
+    const w = await screenWorld();
+    await w.ledger.replaceRules("manual", rules);
+    const stats = analyzeRules(rules, (await w.screen()).transactions);
+    expect(stats[1]?.duplicateOf).toBe("r1");
+    expect(stats[2]?.blockedBy).toBe("r1");
+    const out = await w.read(getReference, { sections: ["rules"], response_format: "detailed" });
+    expect(out.rules[1].duplicate_of).toBe("r1");
+    expect(out.rules[2].blocked_by).toBe("r1");
+    expect(out.rules[0].duplicate_of).toBeUndefined();
+  });
+
+  it.each([
+    ["a new rule, tried first", undefined],
+    ["an edit, tried in its place", "r3"],
+  ])("previews an unsaved rule as the editor does: %s", async (_, id) => {
+    const w = await screenWorld();
+    await w.ledger.replaceRules("manual", rules);
+    const snapshot = await w.screen();
+    const draft = makeRule({
+      id: id ?? "draft",
+      criteria: { statementContains: "food" },
+      actions: { setCategoryId: "c2" },
+    });
+    const candidate = id ? rules.map((r) => (r.id === id ? draft : r)) : [draft, ...rules];
+    const matches = analyzeRules(candidate, snapshot.transactions).find(
+      (r) => r.id === draft.id,
+    )?.matchIds;
+    const out = await w.read(getReference, {
+      sections: [],
+      preview_rule: {
+        ...(id ? { id } : {}),
+        criteria: { statement_contains: "food" },
+        actions: { set_category_id: "c2" },
+      },
+    });
+    expect(out.preview).toEqual({
+      matches: matches?.length,
+      transaction_ids: matches,
+    });
+  });
+});
+
+describe("previews and dates the screen cannot ask for", () => {
+  it.each([
+    { statment_contains: "food" },
+    "food",
+    { merchant: "Market" },
+    { merchant: { op: "contains" } },
+    { statement_contains: 5 },
+    {},
+    null,
+  ])("refuses the preview criteria save_rule refuses: %j", async (criteria) => {
+    const w = await screenWorld();
+    await expect(
+      w.read(getReference, { sections: [], preview_rule: { criteria } }),
+    ).rejects.toThrow("invalid_input");
+  });
+
+  it("previews a rule on a hidden account", async () => {
+    const w = await screenWorld([
+      makeTransaction({ id: "old", date: "2030-02-02", accountId: "a4" }),
+    ]);
+    await w.db.prepare("UPDATE accounts SET hidden = 1 WHERE id = 'a4'").run();
+    const out = await w.read(getReference, {
+      sections: [],
+      preview_rule: { criteria: { account_ids: ["a4"] }, actions: { set_category_id: "c2" } },
+    });
+    expect(out.preview).toEqual({ matches: 1, transaction_ids: ["old"] });
+  });
+
+  it.each(["day", "week", "month", "year"])("refuses a %s pace far ahead", async (kind) => {
+    const w = await screenWorld();
+    await expect(w.read(getSpending, { pace: kind, date: "2090-12-31" })).rejects.toThrow(
+      "invalid_input",
+    );
+  });
+});
+
+describe("Activity", () => {
+  it("gives the amount each change shows", async () => {
+    const w = await screenWorld();
+    const done = await w.call("update_transactions", {
+      ids: ["t1", "t2"],
+      set: { category: "c2" },
+    });
+    expect(done.ok ? "" : done.error.message).toBe("");
+    const [batch] = await w.batches();
+    const moved = batch ? movedCents(batch) : null;
+    expect(moved).not.toBeNull();
+    const out = await w.read(listChanges, {});
+    expect(out.rows[0].moved_cents).toBe(moved);
+  });
+
+  it("lists every match of a rule, as Show all does", async () => {
+    const many = Array.from({ length: 130 }, (_, i) =>
+      makeTransaction({ id: `bulk-${i}`, date: "2030-02-02", merchant: "Kiosk" }),
+    );
+    const w = await screenWorld(many);
+    const out = await w.read(getReference, {
+      sections: [],
+      preview_rule: {
+        criteria: { merchant: { op: "eq", value: "Kiosk" } },
+        actions: { set_category_id: "c2" },
+      },
+    });
+    expect(out.preview.transaction_ids).toHaveLength(130);
+  });
+
+  it("gives the counts a sync run shows", async () => {
+    const w = await screenWorld();
+    await w.ledger.run(fakeApply, { rows: [{ id: "n1", amount: -500 }] } as never, {
+      actor: SYNC_ACTOR,
+      sessionId: "run-1",
+    });
+    await w.ledger.run(fakeApply, { rows: [{ id: "n2", amount: -700 }] } as never, {
+      actor: SYNC_ACTOR,
+      sessionId: "run-1",
+    });
+    await w.ledger.replaceRules("manual", [
+      makeRule({
+        id: "r7",
+        criteria: { merchant: { op: "contains", value: "market" } },
+        actions: { setCategoryId: "c2" },
+      }),
+    ]);
+    await w.ledger.applyRuleToExisting(null, TODAY, { sessionId: "run-1" });
+    const { batches } = await w.ledger.changes(null, 10, { sessionId: "run-1" });
+    expect(batches.some((b) => b.actor.kind !== "sync")).toBe(true);
+    const counts = runCounts(batches.filter((b) => b.actor.kind === "sync"));
+    expect(counts.added).toBe(2);
+    const out = await w.read(listChanges, { session: "run-1" });
+    const synced = out.rows.filter((r: { actor: { kind: string } }) => r.actor.kind === "sync");
+    for (const row of synced) expect(row.sync_counts).toEqual(counts);
   });
 });

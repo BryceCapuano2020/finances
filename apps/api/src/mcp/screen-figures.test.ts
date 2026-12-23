@@ -47,6 +47,7 @@ describe("investment returns the screen hides", () => {
       twr_pct: null,
       twr_annualized_pct: null,
       benchmark: null,
+      net_contributions_untrusted: true,
     });
   });
 });

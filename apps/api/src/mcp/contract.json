@@ -5884,6 +5884,9 @@
                 "needs_reconnect": {
                   "type": "boolean"
                 },
+                "stale": {
+                  "type": "boolean"
+                },
                 "subtype": {
                   "type": "string"
                 },
@@ -5947,6 +5950,19 @@
               "enum": ["categories", "tags", "rules", "saved_filters", "preferences"]
             }
           },
+          "preview_rule": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["criteria"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "criteria": {},
+              "actions": {}
+            },
+            "description": "What an unsaved save_rule would match. id is the rule being edited"
+          },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
@@ -5998,6 +6014,9 @@
                 },
                 "emoji": {
                   "type": "string"
+                },
+                "transaction_count": {
+                  "type": "integer"
                 }
               }
             }
@@ -6040,6 +6059,12 @@
                 },
                 "unused": {
                   "type": "boolean"
+                },
+                "duplicate_of": {
+                  "type": "string"
+                },
+                "blocked_by": {
+                  "type": "string"
                 }
               }
             }
@@ -6092,6 +6117,21 @@
                 },
                 "max": {
                   "type": "number"
+                }
+              }
+            }
+          },
+          "preview": {
+            "type": "object",
+            "required": ["matches", "transaction_ids"],
+            "properties": {
+              "matches": {
+                "type": "integer"
+              },
+              "transaction_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               }
             }
@@ -7800,6 +7840,25 @@
                       "type": "null"
                     }
                   ]
+                },
+                "payments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["transaction_id", "date", "amount_cents"],
+                    "properties": {
+                      "transaction_id": {
+                        "type": "string"
+                      },
+                      "date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "amount_cents": {
+                        "type": "integer"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -8325,6 +8384,9 @@
           "net_contributions_cents": {
             "type": "integer"
           },
+          "net_contributions_untrusted": {
+            "type": "boolean"
+          },
           "returns_trusted": {
             "type": "boolean"
           },
@@ -8548,6 +8610,9 @@
                 }
               }
             }
+          },
+          "flexible_vs_avg_cents": {
+            "type": "integer"
           },
           "top": {
             "type": "object",
@@ -9089,6 +9154,24 @@
               "type": "object",
               "required": ["change_id", "at", "actor", "summary", "rows_count"],
               "properties": {
+                "moved_cents": {
+                  "type": "integer"
+                },
+                "sync_counts": {
+                  "type": "object",
+                  "required": ["added", "updated", "removed"],
+                  "properties": {
+                    "added": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "removed": {
+                      "type": "integer"
+                    }
+                  }
+                },
                 "change_id": {
                   "type": "string"
                 },
@@ -9379,6 +9462,24 @@
               "type": "object",
               "required": ["change_id", "at", "actor", "summary", "rows_count"],
               "properties": {
+                "moved_cents": {
+                  "type": "integer"
+                },
+                "sync_counts": {
+                  "type": "object",
+                  "required": ["added", "updated", "removed"],
+                  "properties": {
+                    "added": {
+                      "type": "integer"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "removed": {
+                      "type": "integer"
+                    }
+                  }
+                },
                 "change_id": {
                   "type": "string"
                 },
