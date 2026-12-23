@@ -2,6 +2,7 @@ import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import { plaidConfig } from "../../src/sources/plaid/client.ts";
 import { plaidItems } from "../../src/sources/plaid/items.ts";
 import { plaidRoutes } from "../../src/sources/plaid/routes.ts";
+import { runPlaidSync } from "../../src/sources/plaid/source.ts";
 import { makeAccount, makeCategory, makeTransaction } from "../builders.ts";
 import { testD1 } from "../d1.ts";
 import { executionCtx, fakePlaid, plaidEnv } from "./fake.ts";
@@ -79,9 +80,11 @@ export const linkWorld = async (rows: number) => {
     has_more: false,
     transactions_update_status: "HISTORICAL_UPDATE_COMPLETE",
   };
-  const empty = { ...page, added: [], next_cursor: "c1" };
+  const none = [] as unknown[];
+  const empty = { ...page, added: none, modified: none, removed: none, next_cursor: "c1" };
+  const listed = structuredClone(accountsResponse.accounts.slice(0, 2));
   const fake = fakePlaid({
-    "/accounts/get": { ...accountsResponse, accounts: accountsResponse.accounts.slice(0, 2) },
+    "/accounts/get": () => ({ ...accountsResponse, accounts: listed }),
     "/item/get": { item: { item_id: "item-1", products: ["transactions"] } },
     "/transactions/sync": (body: Record<string, unknown>) => (body.cursor ? empty : page),
   });
@@ -116,7 +119,24 @@ export const linkWorld = async (rows: number) => {
     timeZone: undefined,
     ...over,
   });
-  return { db, send, deps, items, env, plaidDeps: { fetch: fake.fetchFn, now: () => NOW } };
+  const ledgerFor = d1Ledger(db, () => NOW.toISOString());
+  const sync = async (events: Partial<typeof empty> = {}) => {
+    Object.assign(empty, { added: [], modified: [], removed: [] }, events);
+    await items.requestSync("item-1", NOW.toISOString());
+    const result = await runPlaidSync(env, { fetch: fake.fetchFn, now: () => NOW });
+    if (!result?.ok) throw new Error(result?.error ?? "sync failed");
+  };
+  return {
+    db,
+    send,
+    deps,
+    items,
+    listed,
+    sync,
+    ledger: ledgerFor,
+    env,
+    plaidDeps: { fetch: fake.fetchFn, now: () => NOW },
+  };
 };
 
 export const PICKS = { matches: { "plaid:acc_chk": "monarch:m1", "plaid:acc_sav": null } };

@@ -6,6 +6,15 @@ const ANY_OF = "IN (SELECT value FROM json_each(?))";
 
 const BANK_ROWS = `SELECT id FROM transactions WHERE account_id ${ANY_OF} AND id LIKE '${PLAID_PREFIX}%'`;
 
+/** Ids the bank has had on these accounts and no other account holds now. */
+export const PAST_BANK_ROWS = (
+  ids: string,
+) => `SELECT json_extract(key_json, '$[0]') FROM change_rows
+  WHERE tbl = 'transactions' AND json_extract(key_json, '$[0]') LIKE '${PLAID_PREFIX}%'
+    AND json_extract(COALESCE(after_json, before_json), '$.account_id') IN (SELECT value FROM json_each(${ids}))
+    AND json_extract(key_json, '$[0]') NOT IN
+      (SELECT id FROM transactions WHERE account_id NOT IN (SELECT value FROM json_each(${ids})))`;
+
 const removal = (db: D1Database, table: string, key: string, where: string, ids: string) => {
   const params = Array<string>(where.split("?").length - 1).fill(ids);
   return {

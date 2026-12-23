@@ -1,6 +1,8 @@
 import type { ChangeRow } from "@finances/core";
+import { changeLog } from "../../db/changes/capture.ts";
 import { byKey, capture } from "../../db/changes/index.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { bankAccounts, bankData } from "../../db/write/bank-removal.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
 import { heldSessionPrefix, matchingSession } from "./held.ts";
 import { undoHeld } from "./held-undo.ts";
@@ -8,6 +10,8 @@ import type { PlaidItems } from "./items.ts";
 import { advanceLink, type ConfirmDeps, linkSession, setError } from "./link-confirm.ts";
 import { tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
+import { addedByHand, editedSince, guardEdits, rows } from "./undo-blockers.ts";
+import { SYNC_ACTOR } from "./writes.ts";
 
 const BUDGET_MS = 20_000;
 const LOCK_MINUTES = 2;
@@ -18,6 +22,35 @@ const ITEM_ACCOUNTS = "SELECT account_id AS k0 FROM plaid_item_accounts WHERE it
 
 const ITEM_TRANSACTIONS = `SELECT transaction_id FROM plaid_raw_transactions
   WHERE '${PLAID_PREFIX}' || json_extract(json, '$.account_id') IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)`;
+
+const accountsMadeBy = async (db: D1Database, itemId: string, sessions: string, logged: boolean) =>
+  (
+    await rows<{ id: string }>(
+      db,
+      `SELECT a.account_id AS id FROM plaid_item_accounts a
+       WHERE ?3 AND a.item_id = ?1 AND a.account_id LIKE '${PLAID_PREFIX}%'
+       UNION SELECT json_extract(r.key_json, '$[0]') FROM change_rows r
+         JOIN change_batches b ON b.id = r.batch_id
+         WHERE r.tbl = 'accounts' AND r.before_json IS NULL AND b.undone_by IS NULL
+           AND b.session_id IN (SELECT value FROM json_each(?2))
+           AND json_extract(r.key_json, '$[0]') LIKE '${PLAID_PREFIX}%'`,
+      itemId,
+      sessions,
+      logged ? "1" : "",
+    )
+  ).map((a) => a.id);
+
+/** A bank linked before links were logged has no record of which accounts its link made. */
+const linkIsLogged = async (db: D1Database, itemId: string, session: string) =>
+  (
+    await rows(
+      db,
+      `SELECT 1 FROM change_batches WHERE session_id = ?2
+       UNION ALL SELECT 1 FROM plaid_items WHERE item_id = ?1 AND status = 'linking'`,
+      itemId,
+      session,
+    )
+  ).length > 0;
 
 export const undoLink = async (
   db: D1Database,
@@ -34,52 +67,67 @@ export const undoLink = async (
     )
     .bind(heldSessionPrefix(itemId))
     .all<{ id: string }>();
-  const outcome = await d1Ledger(db, () => stamp).undoSession(
-    [...known.map((run) => run.id), ...matches.results.map((m) => m.id), linkSession(itemId)],
-    {
-      allowSync: true,
-      alsoWhenStale: true,
-      also: [
-        ...known.map((run) => runs.undone(run.id, stamp)),
-        db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
+  const session = linkSession(itemId);
+  const sessions = [...known.map((run) => run.id), ...matches.results.map((m) => m.id), session];
+  const logged = await linkIsLogged(db, itemId, session);
+  const since = logged ? session : (matches.results.at(-1)?.id ?? session);
+  const made = JSON.stringify(await accountsMadeBy(db, itemId, JSON.stringify(sessions), logged));
+  if (await addedByHand(db, made, JSON.stringify(sessions))) return "added_by_hand" as const;
+  const edited = await editedSince(db, made, since, "link");
+  if (edited) return { edited };
+  const log = changeLog(db, SYNC_ACTOR, () => stamp);
+  const removed = (removals: ReturnType<typeof bankData>) =>
+    log.logged(
+      removals.map((r) => r.capture),
+      removals.map((r) => r.statement),
+      { connectionId: itemId },
+    );
+  const outcome = await d1Ledger(db, () => stamp).undoSession(sessions, {
+    allowSync: true,
+    alsoWhenStale: true,
+    first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, made, since)],
+    also: [
+      ...removed(bankData(db, made)),
+      ...removed(bankAccounts(db, made)),
+      ...known.map((run) => runs.undone(run.id, stamp)),
+      db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
+    ],
+    logged: {
+      captures: [
+        byKey("plaid_items", itemId),
+        capture("plaid_item_accounts", ITEM_ACCOUNTS, itemId),
+        capture("plaid_raw_accounts", ITEM_ACCOUNTS, itemId),
+        capture(
+          "plaid_raw_transactions",
+          `SELECT transaction_id AS k0 FROM (${ITEM_TRANSACTIONS})`,
+          itemId,
+        ),
       ],
-      logged: {
-        captures: [
-          byKey("plaid_items", itemId),
-          capture("plaid_item_accounts", ITEM_ACCOUNTS, itemId),
-          capture("plaid_raw_accounts", ITEM_ACCOUNTS, itemId),
-          capture(
-            "plaid_raw_transactions",
-            `SELECT transaction_id AS k0 FROM (${ITEM_TRANSACTIONS})`,
-            itemId,
-          ),
-        ],
-        statements: [
-          db
-            .prepare(
-              `DELETE FROM plaid_raw_transactions WHERE transaction_id IN (${ITEM_TRANSACTIONS})`,
-            )
-            .bind(itemId),
-          db
-            .prepare(
-              "DELETE FROM plaid_raw_accounts WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",
-            )
-            .bind(itemId),
-          db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
-          db.prepare("DELETE FROM plaid_held_accounts WHERE item_id = ?").bind(itemId),
-          db
-            .prepare(
-              "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
-            )
-            .bind(error, stamp, itemId),
-        ],
-      },
+      statements: [
+        db
+          .prepare(
+            `DELETE FROM plaid_raw_transactions WHERE transaction_id IN (${ITEM_TRANSACTIONS})`,
+          )
+          .bind(itemId),
+        db
+          .prepare(
+            "DELETE FROM plaid_raw_accounts WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",
+          )
+          .bind(itemId),
+        db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+        db.prepare("DELETE FROM plaid_held_accounts WHERE item_id = ?").bind(itemId),
+        db
+          .prepare(
+            "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
+          )
+          .bind(error, stamp, itemId),
+      ],
     },
-  );
+  });
   const skipped: ChangeRow[] = [];
   if (outcome.kind === "done") skipped.push(...outcome.skipped);
   if (outcome.kind === "stale") skipped.push(...outcome.rows);
-  return skipped;
+  return skipped.filter((r) => !r.entityId.includes(PLAID_PREFIX));
 };
 
 export const withLinkLock = async <T>(
@@ -110,11 +158,10 @@ export const driveLink = (
     if (!session) return item.status;
     return advanceLink(deps, item, session, until, async (message) => {
       const stamp = deps.now.toISOString();
-      if (first) await undoLink(deps.db, itemId, stamp, message);
-      else {
-        const undone = await undoHeld(deps.db, itemId, session, stamp, message);
-        if (typeof undone === "object" && "edited" in undone)
-          await setError(deps.db, itemId, undone.edited);
-      }
+      const undone = first
+        ? await undoLink(deps.db, itemId, stamp, message)
+        : await undoHeld(deps.db, itemId, session, stamp, message);
+      if (typeof undone === "object" && "edited" in undone)
+        await setError(deps.db, itemId, undone.edited);
     });
   });
