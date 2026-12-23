@@ -1,5 +1,6 @@
 import {
   accountHoldings,
+  accountLead,
   accountRowIds,
   accountRowName,
   accountTransactions,
@@ -18,10 +19,10 @@ import { SPARK_DAYS, useAccountHistory } from "../../hooks/useAccountHistory.ts"
 import { useActivity } from "../../hooks/useActivity.ts";
 import { balanceSeries } from "../../lib/accountData.ts";
 import { accountBalance, formatDollars, rowShown } from "../../lib/format.ts";
-import { buildHash, queryToParams } from "../../lib/hashRoute.ts";
+import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot, coreTransactions } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
-import { replace } from "../../router.ts";
+import { readLocation, replace, setParams } from "../../router.ts";
 import { AccountLogo } from "../accounts/AccountLogo.tsx";
 import { AgeFigure } from "../accounts/AgeFigure.tsx";
 import { RenameField, renamedTo } from "../accounts/RenameField.tsx";
@@ -45,16 +46,29 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
     () => ({ accounts: allAccounts, transactions: coreTransactions(snapshot.transactions) }),
     [allAccounts, snapshot.transactions],
   );
-  const rows = useMemo(
-    () => brandTransactions(accountTransactions(source, id).slice(0, LATEST)),
-    [source, id],
-  );
+  const all = useMemo(() => brandTransactions(accountTransactions(source, id)), [source, id]);
+  const rows = useMemo(() => all.slice(0, LATEST), [all]);
   const nets = useMemo(() => {
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
     return new Map(rows.map((t) => [t.id, paybackNet(t, snapshot.paybackLinks ?? [], byId)]));
   }, [rows, snapshot.transactions, snapshot.paybackLinks]);
-  const list = useTxList(rows, nets, transferIds(snapshot.transferPairs));
-  const gone = !account && variant === "page";
+  const list = useTxList(rows, nets, transferIds(snapshot.transferPairs), all);
+  const lead = accountLead(allAccounts, id);
+  const movedTo =
+    lead !== id && allAccounts.some((a) => a.id === lead && !a.closedOn) ? lead : null;
+  useEffect(() => {
+    if (!movedTo) return;
+    queueMicrotask(() => {
+      const to = { kind: "account" as const, id: movedTo };
+      if (variant === "page") replace(`#${objectPath(to)}`);
+      else {
+        const next = new URLSearchParams(readLocation().params);
+        next.set(panelKey(to), movedTo);
+        setParams(next, "replace");
+      }
+    });
+  }, [movedTo, variant]);
+  const gone = !account && !movedTo && variant === "page";
   useEffect(() => {
     if (gone) queueMicrotask(() => replace("#/wealth"));
   }, [gone]);
@@ -67,8 +81,8 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
     to: today,
     checkedOn: checks.checkedAt(account).slice(0, 10),
   });
-  const write = (userName: string | null) =>
-    save(id, { userName }).then(
+  const write = (userName: string | null, ifNamed?: string | null) =>
+    save(id, { userName }, ifNamed).then(
       () => {
         history.retry();
         return true;
@@ -80,10 +94,10 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
     );
   const rename = (draft: string) => {
     const userName = renamedTo(draft, name);
-    if (userName === undefined) return;
     const before = account.userName ?? null;
+    if (userName === undefined || userName === before) return;
     void write(userName).then((saved) => {
-      if (saved) toast.show("Renamed", { label: "Undo", run: () => void write(before) });
+      if (saved) toast.show("Renamed", { label: "Undo", run: () => void write(before, userName) });
     });
   };
 

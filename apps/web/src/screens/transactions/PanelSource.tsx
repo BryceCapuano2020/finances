@@ -1,16 +1,17 @@
 import { type Account, accountLead, accountRowName } from "@finances/core";
 import { useData } from "../../data.tsx";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
-import { objectOfPath, objectPath } from "../../lib/hashRoute.ts";
+import { objectOfPath, objectPath, panelObject } from "../../lib/hashRoute.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { useLocation } from "../../router.ts";
 import { action } from "../../telemetry/action.ts";
 
 const AccountName = ({ account }: { account: Account }) => {
   const open = useOpenObject();
-  const { path } = useLocation();
+  const { path, params } = useLocation();
   const name = accountRowName(account);
-  if (account.closedOn) return name;
+  const here = objectOfPath(path) ?? panelObject(params);
+  if (account.closedOn || (here?.kind === "account" && here.id === account.id)) return name;
   const target = { kind: "account" as const, id: account.id };
   return (
     <a

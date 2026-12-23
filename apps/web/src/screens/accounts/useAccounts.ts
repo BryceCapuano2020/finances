@@ -17,9 +17,15 @@ export const useAccountChecks = (): AccountChecks => {
 
 export const useSaveAccount = () => {
   const { editSnapshot } = useData();
-  return (id: string, patch: AccountPatch) =>
-    editSnapshot(
-      (s) => ({ ...s, accounts: patchAccount(s.accounts, id, patch) }),
-      () => patchJson(`/api/accounts/${id}`, patch),
+  return (id: string, patch: AccountPatch, ifNamed?: string | null) => {
+    let movedOn = false;
+    return editSnapshot(
+      (s) => {
+        const named = s.accounts.find((a) => a.id === id)?.userName ?? null;
+        movedOn = ifNamed !== undefined && named !== ifNamed;
+        return movedOn ? s : { ...s, accounts: patchAccount(s.accounts, id, patch) };
+      },
+      () => (movedOn ? Promise.resolve() : patchJson(`/api/accounts/${id}`, patch)),
     );
+  };
 };

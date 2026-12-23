@@ -15,11 +15,12 @@ export const useTxList = (
   rows: Transaction[],
   nets: ReadonlyMap<string, NetCost | null>,
   transfers: ReadonlySet<string>,
+  dayRows: Transaction[] = rows,
 ): { days: ReactNode; drawer: ReactNode } => {
   const { snapshot, patchTransaction } = useData();
   const toast = useToast();
   const [openTx, setOpenTx] = useState<string | null>(null);
-  const shown = useMemo(() => dayShown(snapshot, rows), [snapshot, rows]);
+  const shown = useMemo(() => dayShown(snapshot, dayRows), [snapshot, dayRows]);
   const names = useMemo(
     () => new Map(snapshot.categories.map((c) => [c.id, c])),
     [snapshot.categories],
@@ -44,7 +45,9 @@ export const useTxList = (
       <DayGroup
         key={g.date}
         group={g}
-        spendCents={g.items.length > 1 ? (shown.totals.get(g.date) ?? 0) : 0}
+        spendCents={
+          dayRows.filter((t) => t.date === g.date).length > 1 ? (shown.totals.get(g.date) ?? 0) : 0
+        }
         shown={shown.rows}
         partial={shown.partial}
         names={names}

@@ -49,9 +49,8 @@ for (const [label, width, height] of [
   });
 }
 
-test("an account link to an account with no transactions keeps its filter", async ({ page }) => {
-  await openDemo(page, "/wealth");
-  await row(page, "Brokerage 3001").getByRole("link", { name: "Brokerage 3001" }).click();
+test("an account address with no transactions keeps its filter", async ({ page }) => {
+  await openDemo(page, "/spending/transactions?acct=brokerage");
   await page.getByRole("heading", { name: "Transactions" }).waitFor();
   await expect(page).toHaveURL(/acct=brokerage/);
   await expect(page.getByRole("button", { name: "Account Brokerage 3001" })).toBeVisible();

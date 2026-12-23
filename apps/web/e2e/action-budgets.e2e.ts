@@ -344,10 +344,14 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "account.open": {
     route: "/wealth",
     drive: async (page) => {
-      await page.locator("a[data-account-id]").first().click();
-      await expect(page.locator(".obj-panel")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.locator(".obj-panel")).toHaveCount(0);
+      const link = page.locator("a[data-account-id]").first();
+      await hoverSettled(page, link);
+      await link.click();
+      await expect(page.locator(".drawer")).toBeVisible();
+      await idle(page);
+      await page.locator(".drawer-scrim").click({ position: { x: 5, y: 5 } });
+      await expect(page.locator(".drawer")).toHaveCount(0);
+      await idle(page);
     },
   },
   "bill.open": {

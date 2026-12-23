@@ -1,6 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { defineAccountLayoutTests, openFromWealth, panel } from "./accountPageSuite.ts";
 import { openDemo } from "./helpers.ts";
+import { openLive } from "./liveApi.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -112,7 +114,8 @@ test("a rename shows in Wealth and the drawer, and Undo restores it", async ({ p
   await expect(head).toHaveText("Daily money");
   await expect(page.locator('a[data-account-id="checking"]')).toHaveText("Daily money");
   await panel(page).locator("[data-account-transactions] .tx-main").first().click();
-  await expect(page.locator("[data-open-account]")).toHaveText("Daily money");
+  await expect(page.locator(".panel-source")).toContainText("Daily money");
+  await expect(page.locator("[data-open-account]")).toHaveCount(0);
   await page.getByRole("button", { name: "Close details" }).click();
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect(head).toHaveText("Checking 1001");
@@ -135,3 +138,52 @@ test("a closed or unknown account page lands on Wealth", async ({ page }) => {
     await expect(page).toHaveURL(/#\/wealth$/);
   }
 });
+
+const renameTo = async (page: Page, from: string, to: string) => {
+  await panel(page).getByRole("heading", { level: 2 }).first().hover();
+  await panel(page).getByRole("button", { name: "Edit name" }).click();
+  await panel(page)
+    .getByRole("textbox", { name: `Name for ${from}` })
+    .fill(to);
+  await page.keyboard.press("Enter");
+};
+
+test("clearing a name that was never set says nothing", async ({ page }) => {
+  await openFromWealth(page, "checking");
+  await renameTo(page, "Checking 1001", " ");
+  await expect(panel(page).getByRole("heading", { level: 2 }).first()).toHaveText("Checking 1001");
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("Undo leaves a later rename alone", async ({ page }) => {
+  await openFromWealth(page, "checking");
+  await renameTo(page, "Checking 1001", "Daily money");
+  await panel(page).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Rename Daily money" }).click();
+  await page.getByRole("textbox", { name: "Name for Daily money" }).fill("Bills money");
+  await page.keyboard.press("Enter");
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('a[data-account-id="checking"]')).toHaveText("Bills money");
+});
+
+const replacedTwice = () => {
+  const snapshot = demoSnapshot();
+  const old = snapshot.accounts.find((a) => a.id === "checking");
+  if (!old) throw new Error("No demo checking account");
+  snapshot.accounts.push(
+    { ...old, id: "older", name: "First", closedOn: "2026-01-01", replacedById: "middle" },
+    { ...old, id: "middle", name: "Second", closedOn: "2026-02-01", replacedById: "checking" },
+  );
+  return { "GET /api/snapshot": (r: Route) => r.fulfill({ json: snapshot }) };
+};
+
+for (const [address, lands] of [
+  ["/wealth/account/older", /#\/wealth\/account\/checking$/],
+  ["/wealth?account=older", /#\/wealth\?account=checking$/],
+] as const) {
+  test(`${address} ends at the account that is live now`, async ({ page }) => {
+    await openLive(page, address, replacedTwice());
+    await expect(page).toHaveURL(lands);
+    await expect(page.locator(".obj-figure .value")).toBeVisible();
+  });
+}
