@@ -15,8 +15,15 @@ const writes = (page: Page) => {
   return sent;
 };
 
+// The saved filter chips load after the rows and push them down. WebKit does not anchor the
+// scroll, so a click aimed before they arrive misses its row.
+const openList = async (page: Page, overrides?: Parameters<typeof openLive>[2]) => {
+  await openLive(page, "/spending/transactions", overrides);
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
+};
+
 const openRow = async (page: Page, text?: string) => {
-  await openLive(page, "/spending/transactions");
+  await openList(page);
   const rows = page.locator(".tx-block");
   const row = text ? rows.filter({ hasText: text }).first() : rows.first();
   await row.locator("[data-tx-open]").click();
@@ -85,7 +92,7 @@ test("a row the server reads as renamed still shows its rule and stream", async 
   );
   const body = (r: Route, value: unknown) =>
     r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
-  await openLive(page, "/spending/transactions", {
+  await openList(page, {
     "GET /api/snapshot": (r) => body(r, renamed),
     "GET /api/transactions": (r) => body(r, renamed.transactions),
   });
@@ -165,7 +172,7 @@ test("Undo while the hide is still saving ends included, also after a reload", a
   await expect(hide).toHaveAttribute("aria-pressed", "false");
   await page.waitForTimeout(2500);
   await page.reload();
-  await page.locator(".tx-block", { has: page.locator(`[data-tx-id="${id}"]`) }).count();
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
   await page.locator(`[data-tx-id="${id}"] [data-tx-open]`).click();
   await expect(
     page.locator(".drawer").getByRole("button", { name: "Exclude from reports" }),
@@ -271,7 +278,7 @@ test("a split saves lines that sum to the amount and can be removed", async ({ p
 
 test("a manual row's amount is editable and a bank row's is not", async ({ page }) => {
   const sent = writes(page);
-  await openLive(page, "/spending/transactions", manualGym);
+  await openList(page, manualGym);
   await page
     .locator(".tx-block", { hasText: "Ironworks Gym" })
     .first()
@@ -312,7 +319,7 @@ const refundGym = () => {
 test("split lines keep cents and the refund sign, and an overshoot reads as over", async ({
   page,
 }) => {
-  await openLive(page, "/spending/transactions", refundGym());
+  await openList(page, refundGym());
   await page
     .locator(".tx-block", { hasText: "Ironworks Gym" })
     .first()
@@ -353,7 +360,7 @@ test("saving and removing a split offer Undo", async ({ page }) => {
 
 test("a zero amount is not sent and keeps the split", async ({ page }) => {
   const sent = writes(page);
-  await openLive(page, "/spending/transactions", manualGym);
+  await openList(page, manualGym);
   await page
     .locator(".tx-block", { hasText: "Ironworks Gym" })
     .first()
