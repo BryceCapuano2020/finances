@@ -108,7 +108,7 @@ test("Connections Accounts expands inside a reveal", async ({ page }) => {
 test("settings page heads share one height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const heights = new Set<number>();
-  for (const room of ["Categories", "Rules", "Display", "Connections", "Agents", "Activity"]) {
+  for (const room of ["Categories", "Rules", "Display", "Connections", "Agents", "Activity", "Data"]) {
     await openDemo(page, `/settings/${room.toLowerCase()}`);
     const head = page.locator(".page-head");
     await expect(head).toHaveCount(1);

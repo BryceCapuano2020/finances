@@ -388,7 +388,7 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
       test("every Settings tab fits without scrolling", async ({ page }) => {
         await openDemo(page, "/settings/categories");
         const tabs = page.locator("nav.segmented a");
-        expect(await tabs.count()).toBe(6);
+        expect(await tabs.count()).toBe(7);
         const search = (await page.getByRole("button", { name: "Search" }).boundingBox()) as {
           x: number;
           y: number;
@@ -427,6 +427,7 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
           "/settings/activity",
           "/settings/display",
           "/settings/agents",
+          "/settings/data",
         ];
         for (const route of routes) {
           await openDemo(page, route);

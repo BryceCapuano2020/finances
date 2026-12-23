@@ -69,6 +69,7 @@ const KEYWORDS: Record<string, string> = {
   "/settings/connections": "banks sync plaid connect",
   "/settings/display": "cents money preferences",
   "/settings/agents": "agents mcp claude connections revoke",
+  "/settings/data": "export download csv json backup",
 };
 
 const entry = (item: PaletteItem, words = ""): Entry => ({ ...item, words });
