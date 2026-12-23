@@ -4,7 +4,7 @@ import SwiftUI
 struct UndoToast: View {
     @Environment(AppStore.self) private var store
     var lift: CGFloat = 64
-    static let shownFor = Duration.seconds(5)
+    static let shownFor = Duration.seconds(10)
 
     var body: some View {
         ZStack {
