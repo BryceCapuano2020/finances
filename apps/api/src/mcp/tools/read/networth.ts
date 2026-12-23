@@ -11,6 +11,7 @@ import {
   pageLimit,
   paginate,
   rangeSeries,
+  rangeStart,
   readCursor,
   arg as s,
 } from "@finances/core";
@@ -109,7 +110,11 @@ export const getNetWorth = readTool({
         to: "2030-12-31",
       });
     const interval = input.interval ?? "month";
-    if (interval === "day" && daysBetween(from, to) > MAX_DAY_RANGE)
+    const asked = input.account ? input.range : undefined;
+    const balancesFrom = asked ? (rangeStart(asked, ctx.today) ?? FIRST_DAY) : from;
+    const balancesTo = asked ? ctx.today : to;
+    const days = input.account ? daysBetween(balancesFrom, balancesTo) : 0;
+    if (interval === "day" && Math.max(daysBetween(from, to), days) > MAX_DAY_RANGE)
       throw invalidInput(
         "day points are limited to one year",
         "Use interval month, or a shorter range.",
@@ -119,7 +124,9 @@ export const getNetWorth = readTool({
           interval: "day",
         },
       );
-    const balances = input.account ? await balanceHistory(ctx, input.account, from, to) : undefined;
+    const balances = input.account
+      ? await balanceHistory(ctx, input.account, balancesFrom, balancesTo)
+      : undefined;
     const snapshot = await loadSnapshot(ctx);
     const open = openAccounts(snapshot.accounts);
     const current = headlineFigures(snapshot, ctx.today, historyFrom(ctx)).netWorthCents;
