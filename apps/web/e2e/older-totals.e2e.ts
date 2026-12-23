@@ -36,7 +36,6 @@ test("an edit saved during a read that fails is still read", async ({ page }) =>
   const held = new Promise<void>((resolve) => {
     fail = resolve;
   });
-  const saved = (r: Route) => r.fulfill({ json: {} });
   await openLive(page, "/spending/transactions", {
     "GET /api/snapshot": async (r) => {
       reads += 1;
@@ -45,9 +44,13 @@ test("an edit saved during a read that fails is still read", async ({ page }) =>
       await r.fulfill({ status: 500, json: {} });
     },
     "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
-    [`PATCH /api/transactions/${first.id}`]: saved,
-    [`PATCH /api/transactions/${second.id}`]: saved,
   });
+  await page.locator(".tx-block").first().waitFor();
+  const drawn = await page
+    .locator(".tx-block")
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-tx-id")));
+  const [one, two] = picked.filter((t) => drawn.includes(t.id));
+  if (!one || !two) throw new Error("the list draws too few posted charges");
   const redate = async (id: string, date: string) => {
     await page.locator(`.tx-block[data-tx-id="${id}"] .tx-main`).click();
     const drawer = page.locator(".drawer:not(.leaving)");
@@ -59,9 +62,9 @@ test("an edit saved during a read that fails is still read", async ({ page }) =>
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
   };
-  await redate(first.id, "2025-06-10");
+  await redate(one.id, "2025-06-10");
   await expect.poll(() => reads).toBe(2);
-  await redate(second.id, "2025-06-11");
+  await redate(two.id, "2025-06-11");
   fail();
   await expect.poll(() => reads).toBe(3);
 });
