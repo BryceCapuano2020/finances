@@ -115,6 +115,18 @@
 .panel-source a {
   color: var(--accent-text);
 }
+@media (max-width: 640px) {
+  .panel-source dd:has(a) {
+    display: flow-root;
+    overflow: visible;
+  }
+  .panel-source a {
+    position: relative;
+    display: flex;
+    width: fit-content;
+    margin-block: -14px;
+  }
+}
 .panel-source dt {
   font-size: 12px;
   line-height: 16px;

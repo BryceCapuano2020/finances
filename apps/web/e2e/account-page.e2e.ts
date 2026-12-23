@@ -133,6 +133,26 @@ test("the drawer Account line opens that account's panel", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Transaction details" })).toHaveCount(0);
 });
 
+test("the drawer Account link is easy to tap and takes one line", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openDemo(page, "/spending/transactions");
+  await page.locator("[data-tx-open]").first().click();
+  const link = page.locator("[data-open-account]");
+  const tapArea = () =>
+    link.evaluate((a) => {
+      const box = a.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      return {
+        tall: box.height >= 44,
+        oneLine: (a.parentElement?.getBoundingClientRect().height ?? 0) <= 20,
+        hit: [middle - 20, middle + 20].every(
+          (y) => document.elementFromPoint(box.left + 10, y) === a,
+        ),
+      };
+    });
+  await expect.poll(tapArea).toEqual({ tall: true, oneLine: true, hit: true });
+});
+
 test("a closed or unknown account page lands on Wealth", async ({ page }) => {
   for (const id of ["monarch%3Ahistory-1", "nope"]) {
     await openDemo(page, `/wealth/account/${id}`);
