@@ -6030,6 +6030,12 @@
                 },
                 "actions": {
                   "description": "The save_rule actions shape"
+                },
+                "matches": {
+                  "type": "integer"
+                },
+                "unused": {
+                  "type": "boolean"
                 }
               }
             }
@@ -6517,6 +6523,9 @@
                 "type": "null"
               }
             ]
+          },
+          "total_cents": {
+            "type": "integer"
           }
         }
       }
@@ -7933,6 +7942,10 @@
             "format": "date",
             "description": "Defaults to today."
           },
+          "series": {
+            "type": "boolean",
+            "description": "Add each month's last value, and SPY's"
+          },
           "cursor": {
             "type": "string"
           },
@@ -8001,6 +8014,48 @@
                 "type": "null"
               }
             ]
+          },
+          "benchmark_annualized_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benchmark_series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "value_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "value_cents": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "value_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "value_cents": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "net_contributions_cents": {
             "type": "integer"

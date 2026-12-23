@@ -1,4 +1,5 @@
 import {
+  analyzeRules,
   camelKeys,
   categoryObject,
   describePreferences,
@@ -8,7 +9,7 @@ import {
   snakeKeys,
   type TransactionQuery,
 } from "@finances/core";
-import { loadReference } from "./load.ts";
+import { loadPageSnapshot, loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
@@ -54,6 +55,8 @@ const output = s.obj({
         position: s.int(0),
         criteria: s.describe(s.json(), "The save_rule criteria shape"),
         actions: s.describe(s.json(), "The save_rule actions shape"),
+        matches: s.opt(s.int(0)),
+        unused: s.opt(s.bool()),
       }),
     ),
   ),
@@ -101,6 +104,15 @@ export const getReference = readTool({
       wanted.has("saved_filters") ? ctx.ledger.savedFilters() : [],
       wanted.has("preferences") ? ctx.ledger.preferences() : null,
     ]);
+    const used =
+      detailed && rules.length
+        ? new Map(
+            analyzeRules(rules, (await loadPageSnapshot(ctx)).transactions).map((u) => [
+              u.id,
+              { matches: u.matchIds.length, unused: u.unused },
+            ]),
+          )
+        : null;
     return {
       currency: CURRENCY,
       ...(wanted.has("categories")
@@ -123,6 +135,7 @@ export const getReference = readTool({
       ...(wanted.has("rules")
         ? {
             rules: rules.map((r, position) => ({
+              ...used?.get(r.id),
               id: r.id,
               position,
               criteria: snakeKeys(r.criteria) as never,

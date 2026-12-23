@@ -25,7 +25,7 @@ const FIRST_DAY = "1970-01-01";
 const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "ALL"] as const;
 const TYPES = ["cash", "investment", "other", "credit", "loan"] as const;
 
-const monthEnds = <T extends { date: string }>(rows: T[]) =>
+export const monthEnds = <T extends { date: string }>(rows: T[]) =>
   rows.filter((r, i) => r.date.slice(0, 7) !== rows[i + 1]?.date.slice(0, 7));
 
 const balanceHistory = async (ctx: ToolContext, account: string, from: string, to: string) => {
