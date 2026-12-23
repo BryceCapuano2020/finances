@@ -13,8 +13,14 @@ const typescript = (dir: string) =>
     .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
     .map((file) => join(dir, file));
 
+// A commented-out import is not a user.
+const code = (file: string) =>
+  readFileSync(file, "utf8")
+    .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
 const imports = (file: string) =>
-  [...readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)/g)].map((m) =>
+  [...code(file).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)/g)].map((m) =>
     join(dirname(file), m[1] ?? ""),
   );
 
