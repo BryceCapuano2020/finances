@@ -61,31 +61,8 @@ public struct AccountPageView: Codable, Sendable, Equatable {
     public var account: Page?
 }
 
-public struct CategoriesView: Codable, Sendable, Equatable {
-    public struct Group: Codable, Sendable, Equatable {
-        public var title: String
-        public var rows: [CategoryRef]
-    }
-
-    public var groups: [Group]
-}
-
 public struct CategoryView: Codable, Sendable, Equatable {
     public var category: CategoryRef?
-}
-
-public struct RuleLine: Codable, Sendable, Equatable, Identifiable {
-    public var id: String
-    public var summary: String
-    public var category: String
-}
-
-public struct RulesView: Codable, Sendable, Equatable {
-    public var rows: [RuleLine]
-}
-
-public struct RuleView: Codable, Sendable, Equatable {
-    public var rule: RuleLine?
 }
 
 public struct FirstRowView: Codable, Sendable, Equatable {

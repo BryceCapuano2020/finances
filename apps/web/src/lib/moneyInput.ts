@@ -1,13 +1,11 @@
-import { formatCents, parseMoneyInput } from "@finances/core";
+import { parseMoneyInput } from "@finances/core";
 
 export const dollarsToCents = (text: string): number | null => {
   const parsed = parseMoneyInput(text);
   return parsed.ok ? parsed.cents : null;
 };
 
-export { centsToInput } from "@finances/core";
-export const plannedLabel = (cents: number): string =>
-  formatCents(cents, { cents: cents % 100 !== 0 });
+export { centsToInput, plannedLabel } from "@finances/core";
 
 export const parsePlanned = parseMoneyInput;
 

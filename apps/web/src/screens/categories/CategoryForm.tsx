@@ -1,18 +1,15 @@
 import type { Category, Variability } from "@finances/core";
+import {
+  KIND_LABELS,
+  MAX_CATEGORY_NAME,
+  VARIABILITY_LABELS,
+} from "@finances/views/categories/model";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useLocation } from "../../router.ts";
 import { GroupField } from "./GroupField.tsx";
 import { duplicateOf, fitKind, mergeTargets } from "./model.ts";
-
-const VARIABILITY: { value: Variability; label: string }[] = [
-  { value: "fixed", label: "Fixed" },
-  { value: "flexible", label: "Flex" },
-  { value: "non_monthly", label: "Non-monthly" },
-];
-
-const MAX_NAME = 40;
 
 const Toggle = ({
   label,
@@ -88,7 +85,7 @@ export const CategoryForm = ({
           <input
             ref={name}
             value={draft.name}
-            maxLength={MAX_NAME}
+            maxLength={MAX_CATEGORY_NAME}
             aria-invalid={taken !== null}
             aria-describedby={taken === null ? undefined : "category-taken"}
             onChange={(e) => set("name", e.target.value)}
@@ -102,24 +99,20 @@ export const CategoryForm = ({
         <GroupField
           value={draft.group}
           groups={groups}
-          maxLength={MAX_NAME}
+          maxLength={MAX_CATEGORY_NAME}
           onChange={(group) => set("group", group)}
         />
         <Select
           label="Type"
           value={draft.kind}
-          options={[
-            { value: "expense", label: "Expense" },
-            { value: "income", label: "Income" },
-            { value: "transfer", label: "Transfer" },
-          ]}
+          options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))}
           onChange={(v) => onChange(fitKind({ ...draft, kind: v as Category["kind"] }))}
         />
         {draft.kind === "expense" ? (
           <Select
             label="Budget type"
             value={draft.variability ?? "flexible"}
-            options={VARIABILITY}
+            options={Object.entries(VARIABILITY_LABELS).map(([value, label]) => ({ value, label }))}
             onChange={(v) => set("variability", v as Variability)}
           />
         ) : null}

@@ -38,7 +38,7 @@ public final class AppStore {
     private var writing = 0
     private var failures = 0
     private var failure = Sync.idle
-    private var writes: Task<Void, Never>?
+    private(set) var writes: Task<Void, Never>?
     private var loadingOlder = false
 
     public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
@@ -302,7 +302,7 @@ public final class AppStore {
                 var replies: [String] = []
                 for request in pending.requests {
                     do {
-                        replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                        replies.append(String(decoding: try await writer.send(request.filled(from: replies)), as: UTF8.self))
                     } catch ApiError.status(404) where request.path.hasPrefix("api/insights/") {
                         replies.append("")
                     }

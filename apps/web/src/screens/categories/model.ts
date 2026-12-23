@@ -1,34 +1,12 @@
-import { type Category, fitCategory, writtenGroup } from "@finances/core";
+import { type Category, fitCategory } from "@finances/core";
 import { sortCategories } from "@finances/views/category-order";
-import { categoryIconKey } from "../../lib/categoryIcon.ts";
 
-const norm = (text: string) => text.trim().toLowerCase();
-
+export { duplicateOf, mergeTargets, settleDraft } from "@finances/views/categories/model";
 export { sortCategories };
 
 export const fitKind = (draft: Category): Category => fitCategory(draft);
-
-export const duplicateOf = (draft: Category, categories: Category[]): string | null =>
-  categories.find(
-    (c) =>
-      c.id !== draft.id && norm(c.name) === norm(draft.name) && norm(c.group) === norm(draft.group),
-  )?.group ?? null;
-
-export const settleDraft = (draft: Category, categories: Category[]): Category => {
-  const before = categories.find((c) => c.id === draft.id);
-  const renamed = before !== undefined && before.name !== draft.name.trim();
-  return {
-    ...draft,
-    name: draft.name.trim(),
-    group: writtenGroup(draft.group, categories),
-    emoji: renamed && draft.emoji === "" ? categoryIconKey(before.name, before.group) : draft.emoji,
-  };
-};
 
 export const isDirty = (saved: Category, draft: Category): boolean =>
   JSON.stringify(saved) !== JSON.stringify(draft);
 
 export { countTransactions } from "@finances/core";
-
-export const mergeTargets = (from: Category, categories: Category[]): Category[] =>
-  sortCategories(categories.filter((c) => c.id !== from.id && c.kind === from.kind));

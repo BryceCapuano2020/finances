@@ -19,7 +19,7 @@ import { splitChange } from "./split.ts";
 import { addTag, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
 
-export interface Making {
+interface Making {
   world: World;
   today: string;
   localId: string;

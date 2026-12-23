@@ -191,40 +191,6 @@ describe("as web shows it", () => {
     expect(groups.map((g: { title: string }) => g.title)).toEqual(["food", "Travel"]);
     expect(groups[0].rows.map((r: { name: string }) => r.name)).toEqual(["apples", "Zoo"]);
   });
-
-  test("tells two rules apart by their conditions", () => {
-    const merchant = { op: "contains", value: "Market" } as const;
-    open(
-      household({
-        rules: [
-          {
-            id: "r1",
-            criteria: { merchant, amount: { op: "lt", cents: 2000 } },
-            actions: { setCategoryId: "gone" },
-          },
-          {
-            id: "r2",
-            criteria: {
-              amount: { op: "between", cents: 2000, toCents: 2550 },
-              statementContains: "POS",
-              accountIds: ["a1"],
-            },
-            actions: {},
-          },
-          { id: "r3", criteria: {}, actions: {} },
-        ],
-      }),
-    );
-    expect(view("rules").rows).toEqual([
-      { id: "r1", summary: "contains Market and under $20", category: "Unknown" },
-      {
-        id: "r2",
-        summary: "statement POS and $20 to $25.50 and Everyday Checking",
-        category: "Unchanged",
-      },
-      { id: "r3", summary: "Any transaction", category: "Unchanged" },
-    ]);
-  });
 });
 
 describe("the demo household", () => {
@@ -236,7 +202,8 @@ describe("the demo household", () => {
     ["wealth", {}],
     ["accounts", {}],
     ["categories", {}],
-    ["rules", {}],
+    ["ruleList", {}],
+    ["ruleEditor", {}],
     ["periodLimits", {}],
   ];
 

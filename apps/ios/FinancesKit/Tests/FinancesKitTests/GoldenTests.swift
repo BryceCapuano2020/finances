@@ -34,6 +34,7 @@ private struct AnyParams: Encodable, Sendable {
     enum Value: Codable, Sendable {
         case text(String)
         case number(Int)
+        case flag(Bool)
         case period(Period)
         case query(TransactionsQuery)
 
@@ -41,6 +42,8 @@ private struct AnyParams: Encodable, Sendable {
             let container = try decoder.singleValueContainer()
             if let text = try? container.decode(String.self) {
                 self = .text(text)
+            } else if let flag = try? container.decode(Bool.self) {
+                self = .flag(flag)
             } else if let number = try? container.decode(Int.self) {
                 self = .number(number)
             } else if let period = try? container.decode(Period.self) {
@@ -55,6 +58,7 @@ private struct AnyParams: Encodable, Sendable {
             switch self {
             case .text(let text): try container.encode(text)
             case .number(let number): try container.encode(number)
+            case .flag(let flag): try container.encode(flag)
             case .period(let period): try container.encode(period)
             case .query(let query): try container.encode(query)
             }
@@ -68,15 +72,20 @@ private struct AnyParams: Encodable, Sendable {
 
 struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
-        "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
-        "categories": CategoriesView.self, "category": CategoryView.self, "firstRow": FirstRowView.self,
+        "agentCap": AgentCapView.self, "agents": AgentsView.self, "display": DisplayView.self,
+        "syncStatus": SyncStatusView.self,
+        "account": AccountPageView.self, "accounts": AccountsView.self,
+        "activity": ActivityView.self, "activityResult": ActivityResultView.self, "budget": BudgetView.self,
+        "categories": CategoryListView.self, "categoryEditor": CategoryEditorView.self,
+        "category": CategoryView.self, "firstRow": FirstRowView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,
         "amount": AmountView.self,
+        "connections": ConnectionsView.self, "duplicates": DuplicatesView.self, "linkReview": LinkReviewView.self,
         "savedFilters": SavedFiltersView.self,
         "splitDraft": SplitDraftView.self,
-        "rule": RuleView.self, "rules": RulesView.self, "transaction": TransactionPageView.self,
+        "ruleEditor": RuleEditorView.self, "ruleList": RuleListView.self, "transaction": TransactionPageView.self,
         "transactions": TransactionsView.self, "wealth": WealthView.self,
     ]
 

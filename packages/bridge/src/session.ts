@@ -7,6 +7,7 @@ import {
 import { OLDER_PAGE, olderPath, type PageCursor } from "@finances/views/transaction-pages";
 import { answer, failure } from "./answer.ts";
 import type { Change, Reply } from "./change.ts";
+import { keptBankEdits } from "./connection-edits.ts";
 import { makers } from "./edits.ts";
 import { encode } from "./encode.ts";
 import { type Input, parseInput } from "./input.ts";
@@ -76,7 +77,8 @@ export const open = (json: string, today: string, since?: number): string =>
     const lists = Object.fromEntries(
       LIST_NAMES.flatMap((name) => (before?.[name] ? [[name, before[name]]] : [])),
     );
-    const saved = replay({ snapshot: { ...lists, ...snapshot }, older }, missed);
+    const kept = { ...lists, ...keptBankEdits(before), ...snapshot };
+    const saved = replay({ snapshot: kept, older }, missed);
     const pages = held?.pages ?? new Map();
     held = { saved, shown: replay(saved, pending(edits)), today, edits, answers: new Map(), pages };
     return { changed: missed.length > 0 };

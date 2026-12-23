@@ -6,6 +6,7 @@ enum Destination: Hashable {
     case account(String)
     case category(String)
     case rule(String)
+    case connectionActivity(String)
     case categories, rules, connections, signIn
     case activity, display, agents, data
 }
@@ -24,6 +25,7 @@ struct DestinationView: View {
         case .connections: ConnectionsScreen()
         case .signIn: SignInScreen()
         case .activity: ActivityScreen()
+        case .connectionActivity(let id): ActivityScreen(connection: id)
         case .display: DisplayScreen()
         case .agents: AgentsScreen()
         case .data: DataScreen()

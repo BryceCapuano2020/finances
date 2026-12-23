@@ -52,7 +52,11 @@ Launch arguments open any screen on demo data with no taps.
 
 - Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `chart`, `compare` and `tap=categories`.
 - Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` and `sample=YES`, which adds a split row and a long name to demo data.
+- Categories takes `categoryState=add|edit|merge|undo`.
 - Review takes `reviewState=payback|done|undo|review`.
+- Rules takes `ruleState=editor|new|unused|reorder`, for example `settings/rules,ruleState=editor`.
+- Activity takes `activityState=expanded|skipped|paused|undone|filtered`.
+- Connections takes `connState=review|linking|duplicates|accounts`.
 
 ```bash
 apps/ios/scripts/preview.sh spending/overview,period=year spending/transactions,txOpen=split,sample=YES review,reviewState=done

@@ -20,6 +20,9 @@ export const formatCents = (cents: number, options: MoneyOptions = {}): string =
   return formatDollars(cents, options);
 };
 
+export const plannedLabel = (cents: number): string =>
+  formatCents(cents, { cents: cents % 100 !== 0 });
+
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
 

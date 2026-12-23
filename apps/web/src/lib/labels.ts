@@ -1,4 +1,5 @@
 import type { CategoryKind, SourceName, Variability } from "@finances/core";
+import { KIND_LABELS, VARIABILITY_LABELS } from "@finances/views/categories/model";
 
 const LABELS: Record<SourceName, string> = {
   monarch: "Imported",
@@ -9,19 +10,7 @@ const LABELS: Record<SourceName, string> = {
 
 export const sourceLabel = (source: SourceName): string => LABELS[source];
 
-const KINDS: Record<CategoryKind, string> = {
-  expense: "Expense",
-  income: "Income",
-  transfer: "Transfer",
-};
-
-const VARIABILITY: Record<Variability, string> = {
-  fixed: "Fixed",
-  flexible: "Flex",
-  non_monthly: "Non-monthly",
-};
-
-export const kindLabel = (kind: CategoryKind): string => KINDS[kind];
+export const kindLabel = (kind: CategoryKind): string => KIND_LABELS[kind];
 
 export const variabilityLabel = (variability: Variability | null): string =>
-  variability ? VARIABILITY[variability] : "";
+  variability ? VARIABILITY_LABELS[variability] : "";
