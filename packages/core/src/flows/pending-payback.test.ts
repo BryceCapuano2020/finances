@@ -51,9 +51,12 @@ describe("a waiting charge next to a payback", () => {
     },
   );
 
-  it("goes when its own posted charge is partly paid back", () => {
-    const rows = [row("waiting", -7504, { pending: true }), row("posted", -7504), back(331)];
-    expect(counted(home(rows, "posted"))).toEqual([["posted", -7173]]);
+  it.each([
+    ["partly", 331, -7173],
+    ["in full", 7504, 0],
+  ])("goes when its own posted charge is paid back %s", (_, paid, left) => {
+    const rows = [row("waiting", -7504, { pending: true }), row("posted", -7504), back(paid)];
+    expect(counted(home(rows, "posted"))).toEqual([["posted", left]]);
   });
 
   it("is counted once when the payback is linked to the waiting copy of a posted charge", () => {
