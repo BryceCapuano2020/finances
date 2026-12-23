@@ -10,7 +10,7 @@ export const peakCents = (values: number[]): number => Math.max(1, ...values);
 export const fraction = (cents: number, peak: number): number => (peak === 0 ? 0 : cents / peak);
 
 export const countUpCents = (cents: number, t: number): number =>
-  Math.round(cents * (1 - (1 - t) ** COUNT_UP_POWER));
+  Math.round(cents * (1 - (1 - Math.max(0, t)) ** COUNT_UP_POWER));
 
 export interface ValueAxis {
   lo: number;
@@ -74,11 +74,12 @@ export const monthBarFigures = (input: {
 }): MonthBarFigures => {
   const { cents, avgCents, projectedCents = 0, planCents = 0 } = input;
   const peak = peakCents([avgCents, projectedCents, planCents, ...cents]);
+  const inPlot = (value: number) => fraction(Math.max(0, value), peak);
   return {
-    avg: fraction(avgCents, peak),
-    plan: fraction(planCents, peak),
-    bars: cents.map((c) => fraction(c, peak)),
-    outlines: cents.map((c) => fraction(Math.max(projectedCents, c), peak)),
+    avg: inPlot(avgCents),
+    plan: inPlot(planCents),
+    bars: cents.map(inPlot),
+    outlines: cents.map((c) => inPlot(Math.max(projectedCents, c))),
     over: cents.map((c) => c > avgCents),
   };
 };

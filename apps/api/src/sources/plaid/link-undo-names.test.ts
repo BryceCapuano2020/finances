@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
 import { arrival, heldWorld } from "../../../test/plaid/held-world.ts";
 import { linkWorld, NOW, PICKS } from "../../../test/plaid/link-world.ts";
-import type { plaidTx } from "../../../test/plaid/rows.ts";
+import { plaidTx } from "../../../test/plaid/rows.ts";
 import { d1Ledger, type OverridableLedger } from "../../db/ledger.ts";
 
 const SCHEDULE = ["rules", "saved_filters", "schedule_entries"];
@@ -118,5 +118,34 @@ describe("rules and bills the link moved", () => {
     await world.send("/items/item-1/confirm", PICKS);
     expect(await world.ledger.reorderRules([other.id, moved.id])).toBeTruthy();
     expect((await world.send("/runs/link:item-1/undo", {})).status).toBe(200);
+  });
+});
+
+describe("a stored edit of a removed pending charge", () => {
+  const tx = plaidTx("p1", { account_id: "acc_chk", amount: 9, date: "2030-11-09", pending: true });
+
+  const removed = async (note: boolean) => {
+    const world = await linkWorld(5);
+    await world.send("/items/item-1/confirm", PICKS);
+    await world.sync({ added: [tx] });
+    if (note) await world.ledger.setOverride("plaid:p1", { notes: "mine" });
+    await world.sync({ removed: [{ transaction_id: "p1" }] });
+    return world;
+  };
+
+  it("stops the link undo, which changes nothing", async () => {
+    const world = await removed(true);
+    const kept = await everything(world.db);
+    const res = await world.send("/runs/link:item-1/undo", {});
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toContain(": 1 edit, ");
+    expect(await everything(world.db)).toEqual(kept);
+  });
+
+  it("goes with the link when nothing was set by hand", async () => {
+    const world = await removed(false);
+    expect((await world.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    const { results } = await world.db.prepare("SELECT 1 FROM kept_pending_edits").all();
+    expect(results).toEqual([]);
   });
 });

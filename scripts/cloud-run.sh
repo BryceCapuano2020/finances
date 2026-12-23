@@ -7,8 +7,8 @@ touches_ios() { grep -E '^(apps/ios|packages/(bridge|views))/' >/dev/null; }
 
 judge_jobs() {
   local sha="$1" want=("${cloud_jobs[@]}") lines name status conclusion job_sha red="" open=false odd=false
-  [ "${2:-ci.yml}" != ios.yml ] || want=("${ios_jobs[@]}")
   lines="$(grep . || true)"
+  if [ "${2:-ci.yml}" = ios.yml ]; then want=("${ios_jobs[@]}") lines="$(grep -v '^report|' <<<"$lines" || true)"; fi
   while IFS='|' read -r name status conclusion job_sha; do
     [ -n "$name" ] || continue
     [ "$job_sha" = "$sha" ] || odd=true

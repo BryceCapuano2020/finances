@@ -4,6 +4,7 @@ import {
   type Command,
   type CommandError,
   type JsonValue,
+  KEPT_TABLE,
   type Op,
   refused,
   type SyncCounts,
@@ -103,7 +104,7 @@ export const commandRunner = (
     const preview = touched.flatMap((t) => t.rows);
     const records = new Set(
       touched
-        .filter((t) => t.def.table !== TOMBSTONES_TABLE)
+        .filter((t) => t.def.table !== TOMBSTONES_TABLE && t.def.table !== KEPT_TABLE)
         .map((t) => `${t.def.entity}:${t.entityId}`),
     );
     const result = {

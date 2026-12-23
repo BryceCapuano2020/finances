@@ -180,6 +180,22 @@ describe("taking a match back", () => {
     expect(await previewed(world)).toEqual(["plaid:new"]);
   });
 
+  it("leaves no kept edits behind", async () => {
+    const { world } = await waiting();
+    await confirm(world);
+    await world.db
+      .prepare(
+        "INSERT INTO kept_pending_edits VALUES ('plaid:new-p', 'plaid:new', '2030-11-09', -100, 'Shop', 'SHOP', ?)",
+      )
+      .bind(
+        JSON.stringify({ base: {}, override: null, tags: [], flag: null, split: null, links: [] }),
+      )
+      .run();
+    expect((await undo(world)).status).toBe(200);
+    const left = await world.db.prepare("SELECT COUNT(*) AS n FROM kept_pending_edits").first();
+    expect(left).toEqual({ n: 0 });
+  });
+
   it("also removes what later syncs and edits added, and can confirm again", async () => {
     const { world, before } = await waiting();
     const imported = await rowsOn(world, "monarch:new");

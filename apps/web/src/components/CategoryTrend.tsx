@@ -2,7 +2,7 @@ import { categoryAverages, type IsoMonth } from "@finances/core";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { Sparkline } from "../charts/Sparkline.tsx";
 import { useData } from "../data.tsx";
-import { formatDollars } from "../lib/format.ts";
+import { formatNet } from "../lib/format.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { categoryTrend, hasHistory } from "../lib/trend.ts";
@@ -25,7 +25,7 @@ export const TrendTip = ({
       {avgMonthCents === undefined ? null : (
         <span className="trend-avg">
           <span className="spend-tip-date">Avg month</span>
-          <b className="num">{formatDollars(avgMonthCents)}</b>
+          <b className="num">{formatNet(avgMonthCents)}</b>
         </span>
       )}
     </span>

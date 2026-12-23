@@ -7,7 +7,12 @@ import {
   merchantMonthly,
   type Snapshot,
 } from "@finances/core";
-import { coreTransactions, sourceKey, type Transaction } from "./merchant.ts";
+import {
+  coreSnapshot,
+  type Snapshot as ShownSnapshot,
+  sourceKey,
+  type Transaction,
+} from "./merchant.ts";
 
 export const categoryTrend = (snapshot: Snapshot, categoryId: string, month: IsoMonth): number[] =>
   categoryMonthly(snapshot, categoryId, month).map((m) => m.cents);
@@ -22,11 +27,11 @@ export interface MerchantTrend {
 export const merchantId = (tx: Transaction): string => sourceKey(tx);
 
 export const merchantTrend = (
-  transactions: Transaction[],
+  snapshot: ShownSnapshot,
   merchantId: string,
   asOf: IsoDate,
 ): MerchantTrend => {
-  const core = coreTransactions(transactions);
+  const core = coreSnapshot(snapshot);
   const values = merchantMonthly(core, merchantId, asOf).map((m) => m.cents);
   return { values, avgMonthCents: merchantAverageCents(core, merchantId, asOf) || undefined };
 };

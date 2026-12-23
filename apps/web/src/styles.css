@@ -2506,15 +2506,23 @@ div.stale {
     button.chip,
     .btn.ghost,
     .btn.icon-only,
-    .sched-pencil
+    .sched-pencil,
+    .panel-source a
   ) {
     min-height: 44px;
     min-width: 44px;
   }
-  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only, .cal-day) {
+  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only, .cal-day, .panel-source a) {
     position: relative;
   }
-  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only, .cal-day)::after {
+  :is(
+    .segmented button,
+    button.chip,
+    .btn.ghost,
+    .btn.icon-only,
+    .cal-day,
+    .panel-source a
+  )::after {
     content: "";
     position: absolute;
     top: 50%;

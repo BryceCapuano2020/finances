@@ -188,7 +188,11 @@ describe("a merchant rename changes only what is shown", () => {
     expect(entryFor([cafe], renamed)).toBe(cafe);
     expect(sourceMerchantOf(renamed)).toBe("SQ CORNER CAFE");
     const plain = kit.tx({ id: "p1", merchant: "SQ CORNER CAFE" });
-    const months = merchantMonthly([renamed, plain], "SQ CORNER CAFE", "2026-12-31");
+    const months = merchantMonthly(
+      { ...demoSnapshot(), transactions: [renamed, plain] },
+      "SQ CORNER CAFE",
+      "2026-12-31",
+    );
     expect(months.at(-1)?.cents).toBe(2_000);
   });
 });

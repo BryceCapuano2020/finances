@@ -83,6 +83,10 @@ const EDITS = `WITH here AS (
     WHERE id IN (SELECT id FROM named WHERE tbl = 'schedule_entries') AND account_id ${IN_IDS}
       AND NOT EXISTS (SELECT 1 FROM moved_bills m
         WHERE m.id = schedule_entries.id AND m.given = schedule_entries.account_id)
+  UNION SELECT transaction_id, merchant, date FROM kept_pending_edits
+    WHERE account_id ${IN_IDS} AND (json_extract(state_json, '$.override') IS NOT NULL
+      OR json_extract(state_json, '$.split') IS NOT NULL OR json_array_length(state_json, '$.tags') > 0
+      OR json_extract(state_json, '$.base.notes') <> '' OR json_extract(state_json, '$.base.reviewed') = 1)
 `;
 
 const ONCE_EACH = `SELECT id, MAX(name) AS name, MAX(date) AS date FROM (${EDITS})

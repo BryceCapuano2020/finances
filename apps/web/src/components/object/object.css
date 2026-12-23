@@ -38,10 +38,10 @@
   flex: 1;
   min-width: 0;
 }
-.obj-name .obj-inplace {
+.obj-name.obj-inplace {
   position: relative;
 }
-.obj-name .obj-edit {
+.obj-name.obj-inplace .obj-edit {
   position: absolute;
   right: 0;
   top: 50%;

@@ -18,10 +18,12 @@ const KEYS: Record<string, string[]> = {
   plaid_account_links: ["plaid_account_id"],
   removed_bank_rows: ["transaction_id"],
   merged_imports: ["transaction_id"],
+  kept_pending_edits: ["transaction_id"],
   recurring_decisions: ["stream_key"],
   recurring_streams: ["id"],
   transaction_splits: ["transaction_id"],
   categories: ["id"],
+  category_merges: ["from_id"],
   schedule_entries: ["id"],
 };
 

@@ -1,5 +1,6 @@
 import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
+import { forgetKept } from "../../db/write/kept-removal.ts";
 import type { Env } from "../../env.ts";
 import { optionalString, plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
@@ -81,7 +82,10 @@ const removeItem = (deps: PlaidDeps) =>
     await removeAtPlaid(api, accessToken);
     if (session) await undoHeld(c.env.DB, itemId, session, clock(deps).toISOString());
     const closedOn = todayIso(clock(deps), c.env.APP_TIME_ZONE);
-    await ledgerFor(deps, c.env.DB).closeAccounts(await items.accountIds(itemId), closedOn);
+    const ledger = ledgerFor(deps, c.env.DB);
+    const accountIds = await items.accountIds(itemId);
+    await forgetKept(c.env.DB, accountIds);
+    await ledger.closeAccounts(accountIds, closedOn);
     await items.remove(itemId);
     return c.json({ ok: true });
   });

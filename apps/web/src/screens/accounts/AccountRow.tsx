@@ -2,7 +2,10 @@ import { type Account, accountRowName } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sparkline } from "../../charts/Sparkline.tsx";
+import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { accountBalance } from "../../lib/format.ts";
+import { objectPath } from "../../lib/hashRoute.ts";
+import { action } from "../../telemetry/action.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
 import { type AccountChecks, AgeCell } from "./AgeFigure.tsx";
 import { NotListed } from "./NotListed.tsx";
@@ -27,6 +30,7 @@ export const AccountRow = ({
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const open = useOpenObject();
   const name = accountRowName(account);
   useEffect(() => {
     if (!editing && restoreFocus.current) {
@@ -60,7 +64,13 @@ export const AccountRow = ({
               <a
                 className="account-link"
                 data-account-id={account.id}
-                href={`#/spending/transactions?acct=${encodeURIComponent(account.id)}`}
+                href={`#${objectPath({ kind: "account", id: account.id })}`}
+                {...action("account.open")}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  open({ kind: "account", id: account.id });
+                }}
               >
                 {name}
               </a>

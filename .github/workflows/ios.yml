@@ -83,7 +83,7 @@ jobs:
           retention-days: 7
 
   report:
-    needs: build
+    needs: [touched, build]
     if: ${{ failure() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

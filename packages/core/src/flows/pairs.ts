@@ -4,6 +4,7 @@ import { categoryRuleId } from "../categorize/source.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
+import { currentLinks } from "./replaced.ts";
 
 export const MAX_GAP_DAYS = 5;
 const CLOSE_GAP_DAYS = 2;
@@ -122,7 +123,7 @@ const byScoreThenIds = (a: Candidate, b: Candidate): number =>
 
 export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[] => {
   const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
-  const linked = (snapshot.paybackLinks ?? []).filter((l) => l.confirmed);
+  const linked = currentLinks(snapshot);
   const taken = new Set([
     ...confirmed.flatMap((p) => [p.outId, p.inId]),
     ...linked.flatMap((l) => [l.chargeId, l.paybackId]),

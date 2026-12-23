@@ -322,3 +322,31 @@ describe("a rollback with an edit in the way", () => {
     expect(await world.column("SELECT notes AS v FROM transaction_overrides")).toEqual(["mine"]);
   });
 });
+
+describe("a stored edit of a removed pending charge", () => {
+  const gone = async (note: string | null) => {
+    const world = await matched();
+    await world.sync(tx("p1", { pending: true }));
+    if (note) await world.ledger.setOverride("plaid:p1", { notes: note });
+    world.gone.push({ transaction_id: "p1" });
+    await world.sync();
+    return world;
+  };
+  const stored = async (world: World) =>
+    (await world.db.prepare("SELECT transaction_id FROM kept_pending_edits").all()).results;
+
+  it("stops the undo of the match, which changes nothing", async () => {
+    const world = await gone("mine");
+    const before = { ...(await state(world)), kept: await stored(world) };
+    const answer = await world.undo();
+    expect(answer.status).toBe(409);
+    expect(answer.error).toMatch(/^Edited after the match: 1 edit, /);
+    expect({ ...(await state(world)), kept: await stored(world) }).toEqual(before);
+  });
+
+  it("does not stop it when nothing was set by hand", async () => {
+    const world = await gone(null);
+    expect(await world.undo()).toMatchObject({ status: 200 });
+    expect(await stored(world)).toEqual([]);
+  });
+});

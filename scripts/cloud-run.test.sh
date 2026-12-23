@@ -39,15 +39,15 @@ shards="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "$workflow" | tr -d ' ' | tr ',' 
 expect "the five jobs are the ones ci.yml runs" "$(printf 'check\n%s\n' "$shards")" "$(printf '%s\n' "${cloud_jobs[@]}")"
 expect "ci.yml has no other job" "$(sed -n '/^jobs:/,$p' "$workflow" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | tr '\n' ' ')" "check e2e "
 
-ios_good=$'touched|completed|success|abc\nbuild|completed|success|abc'
+ios_good=$'touched|completed|success|abc\nbuild|completed|success|abc\nreport|completed|skipped|abc'
 judge_ios() { judge_jobs abc ios.yml <<<"$1"; }
 expect "both iPhone jobs green is a pass" "$(judge_ios "$ios_good")" pass
 expect "a failed iPhone build is red and named" "$(judge_ios "${ios_good/build|completed|success/build|completed|failure}")" "red build"
 expect "a skipped iPhone build is not a pass" "$(judge_ios "${ios_good/build|completed|success/build|completed|skipped}")" incomplete
-expect "an iPhone build GitHub has not listed yet is still running" "$(judge_ios "$(head -1 <<<"$ios_good")")" running
+expect "an iPhone build GitHub has not listed yet is still running" "$(judge_ios "$(grep -v '^build' <<<"$ios_good")") $(judge_ios "$(head -1 <<<"$ios_good")")" "running running"
 expect "an iPhone run on another commit is not a pass" "$(judge_ios "${ios_good//abc/def}")" incomplete
 expect "the five web jobs are not an iPhone pass" "$(judge_ios "$good")" incomplete
-expect "the iPhone jobs are the ones ios.yml runs" "$(sed -n '/^jobs:/,$p' "$here/../.github/workflows/ios.yml" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | grep -vx report | tr '\n' ' ')" "${ios_jobs[*]} "
+expect "the iPhone jobs are the ones ios.yml runs, and its report never counts" "$(sed -n '/^jobs:/,$p' "$here/../.github/workflows/ios.yml" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | tr '\n' ' ')" "${ios_jobs[*]} report "
 ios_touch() { printf '%s\n' "$@" | touches_ios && echo yes || echo no; }
 expect "the app, the bridge and the views need the iPhone run" "$(ios_touch docs/a.md apps/ios/x.swift) $(ios_touch packages/bridge/src/a.ts) $(ios_touch packages/views/package.json)" "yes yes yes"
 expect "core, web and docs do not wait for it" "$(ios_touch packages/core/src/a.ts apps/web/src/b.tsx docs/ios.md)" no

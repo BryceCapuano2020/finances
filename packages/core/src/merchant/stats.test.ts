@@ -33,6 +33,8 @@ const tx = (
   ...over,
 });
 
+const of = (transactions: Transaction[]) => ({ ...demoSnapshot(), transactions });
+
 const list = [
   tx("1", "2026-12-03", -1_000),
   tx("2", "2026-12-10", -2_000),
@@ -44,27 +46,27 @@ const list = [
 ];
 
 describe("merchantMonthly", () => {
-  it("returns twelve months ending at the as of month, spend as positive cents", () => {
-    const months = merchantMonthly(list, "Corner Market", "2026-12-14");
+  it("returns twelve months ending at the as of month, spend net of refunds", () => {
+    const months = merchantMonthly(of(list), "Corner Market", "2026-12-14");
     expect(months).toHaveLength(12);
     expect(months[0]).toEqual({ month: "2026-01", cents: 0 });
     expect(months.at(-1)).toEqual({ month: "2026-12", cents: 3_000 });
-    expect(months.at(-2)).toEqual({ month: "2026-11", cents: 900 });
+    expect(months.at(-2)).toEqual({ month: "2026-11", cents: 600 });
   });
 });
 
 describe("merchantSpentCents", () => {
   it("sums outflows in the as of month", () => {
-    expect(merchantSpentCents(list, "Corner Market", "2026-12-14")).toBe(3_000);
-    expect(merchantSpentCents(list, "Nobody", "2026-12-14")).toBe(0);
+    expect(merchantSpentCents(of(list), "Corner Market", "2026-12-14")).toBe(3_000);
+    expect(merchantSpentCents(of(list), "Nobody", "2026-12-14")).toBe(0);
   });
 });
 
 describe("merchantWeekday", () => {
   it("totals twelve months of spend by weekday, Monday first", () => {
-    const days = merchantWeekday(list, "Corner Market", "2026-12-14");
+    const days = merchantWeekday(of(list), "Corner Market", "2026-12-14");
     expect(days).toHaveLength(7);
-    expect(days.map((d) => d.cents)).toEqual([0, 0, 0, 3_500, 0, 400, 0]);
+    expect(days.map((d) => d.cents)).toEqual([0, 0, 0, 3_500, -300, 400, 0]);
   });
 });
 
@@ -140,26 +142,26 @@ describe("merchantAverageCents", () => {
       tx("g3", "2026-09-02", -3_000, { merchant: "Gym" }),
       tx("g4", "2026-12-02", -9_000, { merchant: "Gym" }),
     ];
-    expect(merchantAverageCents(gym, "Gym", "2026-12-14")).toBe(Math.round(9_000 / 5));
+    expect(merchantAverageCents(of(gym), "Gym", "2026-12-14")).toBe(Math.round(9_000 / 5));
   });
 
   it("is zero without charges", () => {
-    expect(merchantAverageCents([], "Gym", "2026-12-14")).toBe(0);
+    expect(merchantAverageCents(of([]), "Gym", "2026-12-14")).toBe(0);
   });
 });
 
 describe("merchantWeekdayAverageCents", () => {
   it("averages the seven weekday bars", () => {
     const week = [tx("w", "2026-12-02", -7_000)];
-    expect(merchantWeekdayAverageCents(week, "Corner Market", "2026-12-15")).toBe(1_000);
+    expect(merchantWeekdayAverageCents(of(week), "Corner Market", "2026-12-15")).toBe(1_000);
   });
   it("is zero with no spending", () => {
-    expect(merchantWeekdayAverageCents([], "Corner Market", "2026-12-15")).toBe(0);
+    expect(merchantWeekdayAverageCents(of([]), "Corner Market", "2026-12-15")).toBe(0);
   });
   it("matches the mean of merchantWeekday for the demo", () => {
-    const { transactions } = demoSnapshot();
-    const days = merchantWeekday(transactions, "Corner Market", "2026-12-15");
-    expect(merchantWeekdayAverageCents(transactions, "Corner Market", "2026-12-15")).toBe(
+    const snapshot = demoSnapshot();
+    const days = merchantWeekday(snapshot, "Corner Market", "2026-12-15");
+    expect(merchantWeekdayAverageCents(snapshot, "Corner Market", "2026-12-15")).toBe(
       Math.round(days.reduce((s, d) => s + d.cents, 0) / 7),
     );
   });

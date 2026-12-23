@@ -1,5 +1,6 @@
 import {
   type Category,
+  isExcluded,
   merchantAverageCents,
   merchantMonthly,
   merchantRows,
@@ -10,6 +11,7 @@ import {
   merchantWeekdayAverageCents,
   monthOf,
   neverPostedIds,
+  type Snapshot,
 } from "@finances/core";
 import { CalendarDays, TrendingUp, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -22,7 +24,7 @@ import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { monthLabel, shortDate } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
+import { formatNet } from "../../lib/format.ts";
 import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
 import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
@@ -44,23 +46,19 @@ const WEEKDAY_NAMES = [
   "Sunday",
 ];
 
-const monthBars = (core: ReturnType<typeof merchantRows>, name: string, asOf: string): BarDatum[] =>
+const monthBars = (core: Snapshot, name: string, asOf: string): BarDatum[] =>
   merchantMonthly(core, name, asOf).map((m) => ({
     key: m.month,
-    label: `${monthLabel(m.month)} ${formatDollars(m.cents)}`,
+    label: `${monthLabel(m.month)} ${formatNet(m.cents)}`,
     long: monthLabel(m.month).slice(0, 3),
     short: monthLabel(m.month).slice(0, 1),
     cents: m.cents,
   }));
 
-const weekdayBars = (
-  core: ReturnType<typeof merchantRows>,
-  name: string,
-  asOf: string,
-): BarDatum[] =>
+const weekdayBars = (core: Snapshot, name: string, asOf: string): BarDatum[] =>
   merchantWeekday(core, name, asOf).map((d) => ({
     key: String(d.weekday),
-    label: `${WEEKDAY_NAMES[d.weekday] ?? ""} ${formatDollars(d.cents)}`,
+    label: `${WEEKDAY_NAMES[d.weekday] ?? ""} ${formatNet(d.cents)}`,
     long: (WEEKDAY_NAMES[d.weekday] ?? "").slice(0, 3),
     short: (WEEKDAY_NAMES[d.weekday] ?? "").slice(0, 1),
     cents: d.cents,
@@ -77,13 +75,15 @@ const TxRowLink = ({
 }) => {
   const { snapshot, allAccounts } = useData();
   const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
-  const amount = txAmount(tx, category, false);
+  const excluded = isExcluded(tx);
+  const amount = txAmount(tx, category, false, tx.amountCents, excluded);
   return (
     <a className="obj-row" href={transactionHref(tx.id)} {...{ [attr]: tx.id }}>
       <span className="obj-row-main">
         <span>{displayName(tx, allAccounts)}</span>
         <span className="muted small num">{shortDate(tx.date)}</span>
         {neverPosted ? <span className="tag quiet">Never posted</span> : null}
+        {excluded ? <span className="tag quiet excluded">Excluded</span> : null}
       </span>
       <span className={`num ${amount.tone}`}>{amount.text}</span>
     </a>
@@ -99,9 +99,9 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     () => merchantTransactions(snapshot.transactions, id),
     [snapshot.transactions, id],
   );
-  const core = merchantRows(coreSnapshot(snapshot));
+  const core = coreSnapshot(snapshot);
   const categories = snapshot.categories;
-  const topId = merchantTopCategoryId(core, id);
+  const topId = merchantTopCategoryId(merchantRows(core), id);
   const top = categories.find((c) => c.id === topId);
   const latest = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
   const shownName = latest ? displayName(latest, allAccounts) : id;
@@ -116,7 +116,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
   const avgCents = rhythm
     ? merchantWeekdayAverageCents(core, id, today)
     : merchantAverageCents(core, id, today);
-  const versus = merchantVersusUsual(coreSnapshot(snapshot), id, today);
+  const versus = merchantVersusUsual(core, id, today);
   const chip = versus.complete ? heroChip(versus.gapCents, versus.usualToDateCents) : null;
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const hovered = bars.find((b) => b.key === scrubbed);
@@ -132,9 +132,12 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
       figure={{
         label: "Spent this month",
         cents: merchantSpentCents(core, id, today),
+        net: true,
         chip: chip ? <CompareChip chip={chip} versus="usual to date" /> : null,
       }}
-      scrub={hovered ? { label: hovered.label.replace(/ \$.*$/, ""), cents: hovered.cents } : null}
+      scrub={
+        hovered ? { label: hovered.label.replace(/ \+?\$.*$/, ""), cents: hovered.cents } : null
+      }
       onClose={onClose}
     >
       <div className="obj-props">

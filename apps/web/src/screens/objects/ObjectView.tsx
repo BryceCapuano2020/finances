@@ -1,5 +1,6 @@
 import { type ObjectTarget, objectOfPath, panelKey, panelObject } from "../../lib/hashRoute.ts";
 import { back, setParams, useLocation } from "../../router.ts";
+import { AccountObject } from "./AccountObject.tsx";
 import { BillObject } from "./BillObject.tsx";
 import { CategoryObject } from "./CategoryObject.tsx";
 import { MerchantObject } from "./MerchantObject.tsx";
@@ -12,7 +13,12 @@ export interface ObjectProps {
 
 const CATEGORY_EDITOR = "/settings/categories";
 
-const OBJECTS = { merchant: MerchantObject, category: CategoryObject, bill: BillObject };
+const OBJECTS = {
+  merchant: MerchantObject,
+  category: CategoryObject,
+  bill: BillObject,
+  account: AccountObject,
+};
 
 const ObjectBody = ({ target, ...rest }: Omit<ObjectProps, "id"> & { target: ObjectTarget }) => {
   const Body = OBJECTS[target.kind];
