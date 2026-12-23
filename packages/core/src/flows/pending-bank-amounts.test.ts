@@ -138,6 +138,25 @@ describe("a waiting row with a posted twin counts nowhere", () => {
   });
 });
 
+describe("a waiting row that never counts", () => {
+  const waiting = tx("plaid:waiting", "2030-06-05", -500, { pending: true });
+  const posted = tx("monarch:posted", "2030-06-06", -500);
+
+  it("leaves the posted row to the other one when excluded", () => {
+    const hidden = tx("h", "2030-06-05", -500, { pending: true, countAsSpending: false });
+    const snapshot = household([hidden, waiting, posted]);
+    expect(countedTransactions(snapshot, true).map((t) => t.id)).toEqual(["monarch:posted"]);
+  });
+
+  it("leaves the posted row to the other one when it never posted", () => {
+    const snapshot = {
+      ...household([tx("monarch:ghost", "2030-06-05", -500, { pending: true }), waiting, posted]),
+      unpostedIds: new Set(["monarch:ghost"]),
+    };
+    expect(countedTransactions(snapshot, true).map((t) => t.id)).toEqual(["monarch:posted"]);
+  });
+});
+
 const charge = fc.record({
   day: fc.integer({ min: 5, max: 7 }),
   cents: fc.constantFrom(-1_000, -1_200, -1_500),
