@@ -173,7 +173,10 @@ describe("cash flow before the loaded rows", () => {
     expect(viewsOf(open, "week", "2025-12-29")).toEqual(viewsOf(visible, "week", "2025-12-29"));
   });
 
-  it("matches the full history for any household, period and first loaded month", () => {
+  // 300 households take about 1 s alone and over 5 s, the default limit, on a loaded machine.
+  it("matches the full history for any household, period and first loaded month", {
+    timeout: 60_000,
+  }, () => {
     holds(
       fc.record({
         household: snapshotArb,
