@@ -65,3 +65,17 @@ test.describe("review flow", () => {
     await expect(page.locator(".drawer")).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   });
 });
+
+test("a key pressed the moment the first card appears is taken", async ({ page }) => {
+  // Pressed from inside the page: a key sent by the test runner only sometimes arrives this early.
+  await page.addInitScript(() => {
+    const watcher = new MutationObserver(() => {
+      if (!document.querySelector(".rv-card")) return;
+      watcher.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true }));
+    });
+    watcher.observe(document, { childList: true, subtree: true });
+  });
+  await openDemo(page, "/review");
+  await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+});
