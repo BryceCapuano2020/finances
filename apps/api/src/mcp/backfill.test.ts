@@ -1,3 +1,4 @@
+import { PREFERENCES, type PreferenceSpec } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { writeFixture } from "../../test/mcp/write-fixture.ts";
@@ -6,6 +7,7 @@ import { call } from "../../test/mcp-read.ts";
 import type { Env } from "../env.ts";
 import { buildApp } from "../index.ts";
 import { getNetWorth } from "./tools/read/networth.ts";
+import { getReference } from "./tools/read/reference.ts";
 
 const NOW = new Date("2030-02-01T12:00:00Z");
 const RANGE = { from: "2029-09-01", to: "2029-09-30", interval: "day" };
@@ -42,11 +44,28 @@ describe("the before-connected switch", () => {
     expect(on).not.toBe(off);
     expect(await screen("&backfill=saved")).toBe(on);
     expect(await screen()).toBe(off);
-    const set = await f.call("set_preferences", { net_worth_backfill: false });
+    const set = await f.call("set_preferences", { values: { netWorthBackfill: false } });
     expect(set.ok).toBe(true);
     expect(await screen("&backfill=saved")).toBe(off);
     expect(await tool()).toBe(off);
     await f.call("undo_change", { change_id: set.ok ? set.value.change_id : "" });
     expect(await screen("&backfill=saved")).toBe(on);
+  });
+
+  it("is set like every other preference in the registry", async () => {
+    const { f } = await setup();
+    const values = Object.fromEntries(
+      Object.entries(PREFERENCES).map(([key, spec]: [string, PreferenceSpec]) => {
+        if (spec.type === "boolean") return [key, !spec.default];
+        if (spec.type === "enum") return [key, spec.values.find((v) => v !== spec.default)];
+        return [key, spec.default === spec.max ? spec.min : spec.max];
+      }),
+    );
+    const set = await f.call("set_preferences", { values });
+    expect(set).toMatchObject({ ok: true });
+    const { ctx } = testContext({ db: f.db, now: NOW });
+    const { data } = await call(getReference, { sections: ["preferences"] }, ctx);
+    const read = data.preferences as { key: string; value: unknown }[];
+    expect(Object.fromEntries(read.map((p) => [p.key, p.value]))).toEqual(values);
   });
 });

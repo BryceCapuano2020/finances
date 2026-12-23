@@ -1,5 +1,4 @@
 import {
-  type Args,
   addMonths,
   type BudgetLine,
   billMarks,
@@ -296,37 +295,16 @@ export const deleteItemTool = commandTool({
   summary: ({ kind }) => `Deleted a ${kind.replace("_", " ")}`,
 });
 
-type ObjectArg = Extract<Args[string], { kind: "object" }>;
-
-const withoutBackfill = ({ fields: { netWorthBackfill: _, ...fields }, ...arg }: ObjectArg) => ({
-  ...arg,
-  fields,
-  optional: true,
-});
-
 export const setPreferencesTool = commandTool({
   name: "set_preferences",
   title: "Set preferences",
   description:
-    "Changes display and planning preferences. get_reference lists them; netWorthBackfill is net_worth_backfill here.",
-  input: {
-    values: withoutBackfill(setPreferencesArgs.values as ObjectArg),
-    net_worth_backfill: {
-      kind: "boolean",
-      optional: true,
-      description: "Net worth: include accounts before they connected",
-    },
-  },
+    "Changes display and planning preferences. get_reference lists them with allowed values.",
+  input: setPreferencesArgs,
   command: setPreferences,
-  prepare: async (args: Input<typeof setPreferences> & { net_worth_backfill?: boolean }) => {
-    const { net_worth_backfill: backfill, values } = args;
-    const set = {
-      ...values,
-      ...(backfill === undefined ? {} : { netWorthBackfill: backfill }),
-    };
-    return Object.keys(set).length
-      ? ok({ values: set })
-      : refuse("invalid_input", "values must set at least one preference");
-  },
+  prepare: async (args: Input<typeof setPreferences>) =>
+    Object.keys(args.values ?? {}).length
+      ? ok(args)
+      : refuse("invalid_input", "values must set at least one preference"),
   summary: (_, rows) => `Changed ${counted(rows, "preference")}`,
 });
