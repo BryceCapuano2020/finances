@@ -52,4 +52,22 @@ describe("withoutPostedPending", () => {
     expect(ids([...same, ...waiting])).toHaveLength(120);
     expect(dates.daysBetween).not.toHaveBeenCalled();
   });
+
+  it("reads no date of a posted row whose amount nothing is waiting on", () => {
+    let reads = 0;
+    const other = {
+      ...posted({ id: "other", amountCents: -900 }),
+      get date() {
+        reads += 1;
+        return "2026-12-08";
+      },
+    };
+    expect(ids([other, pending(), posted()])).toEqual(["other", "posted"]);
+    expect(reads).toBe(0);
+  });
+
+  it("gives a new list when nothing is waiting, so a caller may sort it", () => {
+    const rows = [posted()];
+    expect(withoutPostedPending(rows)).not.toBe(rows);
+  });
 });
