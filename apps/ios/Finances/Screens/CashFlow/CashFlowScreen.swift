@@ -62,8 +62,13 @@ struct CashFlowScreen: View {
     private func figures(_ view: CashFlowView) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Figure(label: view.lead.label) {
-                    Text(view.lead.value).foregroundStyle(view.lead.tone.color)
+                FigureStrip {
+                    Figure(label: view.lead.label) {
+                        Text(view.lead.value).foregroundStyle(view.lead.tone.color)
+                    }
+                    if let expected = view.expected {
+                        Figure(expected.label, text: expected.value)
+                    }
                 }
                 FigureStrip {
                     ForEach(view.figures, id: \.label) { Figure($0.label, text: $0.value) }
@@ -85,16 +90,6 @@ struct CashFlowScreen: View {
             if let empty = view.empty {
                 EmptyLine(text: empty)
             } else {
-                Picker("Level", selection: level) {
-                    Text("Groups").tag(false)
-                    Text("Categories").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
-                if let expected = view.expected {
-                    LabeledContent(expected.label) { Text(expected.value).monospacedDigit() }
-                        .font(.subheadline)
-                }
                 if listed {
                     FlowList(rows: view.table, averageLabel: view.averageLabel, compare: choices.compare) {
                         tap($0.id, $0.opens)
@@ -108,6 +103,10 @@ struct CashFlowScreen: View {
         } header: {
             SectionTitle(title: "Income to categories") {
                 Menu {
+                    Picker("Level", selection: level) {
+                        Text("Groups").tag(false)
+                        Text("Categories").tag(true)
+                    }
                     Toggle(view.compareLabel, isOn: $choices.compare)
                     Toggle("Table", isOn: $choices.table)
                 } label: {

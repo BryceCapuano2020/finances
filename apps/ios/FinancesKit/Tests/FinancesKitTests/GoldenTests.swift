@@ -37,7 +37,6 @@ private struct AnyParams: Encodable, Sendable {
         case period(Period)
         case flag(Bool)
         case query(TransactionsQuery)
-        case flag(Bool)
         case draft(CategoryDraft)
 
         init(from decoder: Decoder) throws {
@@ -65,7 +64,6 @@ private struct AnyParams: Encodable, Sendable {
             case .period(let period): try container.encode(period)
             case .flag(let flag): try container.encode(flag)
             case .query(let query): try container.encode(query)
-            case .flag(let flag): try container.encode(flag)
             case .draft(let draft): try container.encode(draft)
             }
         }
@@ -81,7 +79,7 @@ struct GoldenTests {
         "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
         "bill": BillPageView.self, "budgetSuggest": BudgetSuggestView.self, "schedule": ScheduleView.self,
         "scheduleDraft": ScheduleForm.self,
-        "categories": CategoriesView.self, "category": CategoryView.self, "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,
+        "categories": CategoriesView.self, "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,
         "merchantPage": MerchantPageView.self, "objectHistory": ObjectHistoryView.self, "firstRow": FirstRowView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,

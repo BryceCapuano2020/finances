@@ -69,7 +69,10 @@ struct ObjectHeading: View {
                 .background(Color.red.opacity(0.14), in: Capsule())
                 .fixedSize()
         } else if let chip {
-            Label(chip.amount, systemImage: chip.arrow == "down" ? "arrow.down" : "arrow.up")
+            HStack(spacing: 3) {
+                Image(systemName: chip.arrow == "down" ? "arrow.down" : "arrow.up")
+                Text(chip.amount)
+            }
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(chip.tone == "pos" ? Color.green : .primary)
@@ -77,6 +80,7 @@ struct ObjectHeading: View {
                 .padding(.vertical, 3)
                 .background(Color.primary.opacity(0.08), in: Capsule())
                 .fixedSize()
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(chip.arrow == "down" ? "Down" : "Up") \(chip.amount) versus \(chip.versus)")
         }
     }
