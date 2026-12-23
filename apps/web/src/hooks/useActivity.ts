@@ -26,7 +26,7 @@ import {
   undoRefusal,
 } from "../lib/activity.ts";
 import { useBankRows } from "../lib/listEdits.ts";
-import type { SyncRunView } from "../lib/syncRuns.ts";
+import type { RunRefusal, SyncRunView } from "../lib/syncRuns.ts";
 import { inBackground } from "../telemetry/index.ts";
 
 interface Page {
@@ -103,6 +103,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [next, setNext] = useState<string | null>(null);
   const [status, setStatus] = useState<ActivityStatus>("loading");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [refused, setRefused] = useState<(RunRefusal & { runId: string }) | null>(null);
   const [skipped, setSkipped] = useState<Record<string, number>>({});
   const loadingMore = useRef(false);
   const requestId = useRef(0);
@@ -292,9 +293,13 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     [demo, batches, demoUndone, finish, guarded, refresh],
   );
 
+  const [runInFlight, setRunInFlight] = useState(false);
+  const dismissRefusal = useCallback(() => setRefused(null), []);
+
   const undoRun = useCallback(
-    (run: SyncRunView) =>
+    (run: SyncRunView, dropEdits?: number) =>
       guarded(sessionKey(run.id), async () => {
+        setRunInFlight(true);
         try {
           if (demo) {
             const pending = batches.filter(
@@ -316,18 +321,27 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
             toast.show(`Undid sync for ${run.bank}`);
             return;
           }
-          const { skipped = [] } = await postJson<{ skipped?: ChangeRow[] }>(
-            `/api/plaid/runs/${run.id}/undo`,
-          );
+          const { skipped = [], dropped } = await postJson<{
+            skipped?: ChangeRow[];
+            dropped?: number;
+          }>(`/api/plaid/runs/${run.id}/undo`, dropEdits ? { dropEdits } : {});
+          setRefused(null);
           load();
           await refresh();
           toast.show(
-            skipped.length > 0
-              ? `Undid sync for ${run.bank}, ${skippedLabel(skipped.length)}`
-              : `Undid sync for ${run.bank}`,
+            [
+              `Undid sync for ${run.bank}`,
+              ...(dropped ? [`dropped ${dropped === 1 ? "1 edit" : `${dropped} edits`}`] : []),
+              ...(skipped.length > 0 ? [skippedLabel(skipped.length)] : []),
+            ].join(", "),
           );
         } catch (e) {
+          const why = e instanceof ApiError ? (e.body as Partial<RunRefusal> | undefined) : null;
+          if (why?.edits) return setRefused({ ...(why as RunRefusal), runId: run.id });
+          setRefused(null);
           toast.refuse(errorMessage(e));
+        } finally {
+          setRunInFlight(false);
         }
       }),
     [demo, batches, demoUndone, guarded, edit, refresh, load, toast],
@@ -345,6 +359,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     undoGroup,
     undoSession,
     undoRun,
+    refused,
+    runInFlight,
+    dismissRefusal,
     redo,
     redoGroup,
     retry: load,
