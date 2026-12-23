@@ -296,7 +296,7 @@ const redecided = (sources: MoveSources) => {
       const later = entry.state === "suggested" || at > updatedAt;
       const next = later ? decided(entry, old) : null;
       if (next) change.push({ entry: next, updatedAt });
-      const why = later ? (next ? "decided later" : "already there") : "your later change wins";
+      const why = later ? (next ? "decided later" : "already there") : "the later change wins";
       const outcome = next ? "changed" : "kept";
       lines.push({ key, merchant, old, outcome, why, entry: next ?? entry });
     }
@@ -348,12 +348,12 @@ export const scheduleMove = (sources: MoveSources): ScheduleMove => {
     const own = matches.length
       ? undefined
       : sources.entries.find((e) => isManual(e) && samePayee(e, candidate.history));
-    if (own) line(candidate, "kept", "your own entry wins", own);
+    if (own) line(candidate, "kept", "the manual entry wins", own);
     for (const { updatedAt, ...entry } of matches) {
       const later = entry.state === "suggested" || candidate.at > updatedAt;
       const next = later ? decided(entry, candidate.old) : null;
       if (next) change.push({ entry: next, updatedAt });
-      const why = later ? "already there" : "your later change wins";
+      const why = later ? "already there" : "the later change wins";
       line(candidate, next ? "changed" : "kept", next ? "decided later" : why, next ?? entry);
     }
     if (matches.length || own) continue;

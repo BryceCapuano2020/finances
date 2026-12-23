@@ -6258,7 +6258,7 @@
           },
           "spent_total_cents": {
             "type": "integer",
-            "description": "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines."
+            "description": "Counted spending across every match, not only this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines."
           },
           "rows": {
             "type": "array",

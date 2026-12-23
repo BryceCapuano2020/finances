@@ -224,7 +224,7 @@ export const searchTransactions = readTool({
     currency: s.str(),
     spent_total_cents: s.describe(
       s.cents(),
-      "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines.",
+      "Counted spending across every match, not only this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines.",
     ),
     ...pageOf(row),
   }),

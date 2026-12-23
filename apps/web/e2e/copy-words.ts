@@ -1,0 +1,55 @@
+const WORDS = [
+  "your",
+  "anyway",
+  "quietly",
+  "leverage",
+  "robust",
+  "seamless",
+  "comprehensive",
+  "meticulous",
+  "crucial",
+  "pivotal",
+  "delve",
+  "harness",
+  "showcase",
+  "streamline",
+  "empower",
+  "elevate",
+  "foster",
+  "ensure",
+  "unlock",
+  "navigate",
+  "landscape",
+  "journey",
+  "cutting-edge",
+  "innovative",
+  "powerful",
+  "notably",
+  "furthermore",
+  "moreover",
+  "additionally",
+  "genuinely",
+  "truly",
+  "thoughtful",
+  "tailored",
+  "holistic",
+  "just",
+  "simply",
+  "please",
+  "oops",
+  "successfully",
+  "great",
+  "awesome",
+  "easily",
+];
+
+export const FINE = ["just now"];
+
+export const SLOP = [
+  `\\b(?:${WORDS.join("|")})(?:s|d|ed|ing)?\\b`,
+  "\\w!(?:\\s|$)",
+  "\\p{L}[\\s\\S]*[\\u2013\\u2014]|[\\u2013\\u2014][\\s\\S]*\\p{L}",
+].join("|");
+
+export const isSlop = (text: string): boolean =>
+  new RegExp(SLOP, "iu").test(FINE.reduce((t, ok) => t.replaceAll(ok, ""), text.toLowerCase()));
