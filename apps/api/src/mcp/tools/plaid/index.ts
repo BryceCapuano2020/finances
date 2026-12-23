@@ -159,7 +159,7 @@ const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
         changeId: null,
         transient: true,
         preview: [],
-        summary: "A sync is already running. Yours joined it. Check list_connections later",
+        summary: "A sync is already running. This one joined it. Check list_connections later",
       });
     const { runs, ok: clean, error } = done.value;
     const changed = runs.reduce((n, r) => n + (r.counts.transactions ?? 0), 0);
