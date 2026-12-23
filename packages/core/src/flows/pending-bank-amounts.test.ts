@@ -111,6 +111,33 @@ describe("a waiting charge is matched on the amounts the bank sent", () => {
   });
 });
 
+describe("a waiting row with a posted twin counts nowhere", () => {
+  const pendingIn = tx("w", "2030-06-05", 3_000, { pending: true });
+  const postedIn = tx("p", "2030-06-06", 3_000);
+  const bought = tx("c", "2030-06-02", -9_000, { merchant: "Power Co" });
+
+  it("when the posted copy of money in is linked as a payback", () => {
+    const snapshot = household([bought, pendingIn, postedIn], [link("c", "p")]);
+    expect(amounts(snapshot)).toEqual([-6_000]);
+  });
+
+  it("when the waiting copy is the one linked as a payback", () => {
+    const snapshot = household([bought, pendingIn, postedIn], [link("c", "w")]);
+    expect(amounts(snapshot)).toEqual([-9_000, 3_000]);
+  });
+
+  it.each([
+    ["excluded", { countAsSpending: false }],
+    ["filed as a transfer", { categoryId: "move" }],
+  ])("when the posted row is %s", (_, over) => {
+    const snapshot = household([
+      tx("w", "2030-06-05", -5_000, { pending: true }),
+      tx("p", "2030-06-06", -5_000, over),
+    ]);
+    expect(amounts(snapshot)).toEqual([]);
+  });
+});
+
 const charge = fc.record({
   day: fc.integer({ min: 5, max: 7 }),
   cents: fc.constantFrom(-1_000, -1_200, -1_500),
@@ -137,6 +164,36 @@ describe("a payback on one charge", () => {
             .sort();
         const all = [...rows, friend("b", back)];
         expect(others(household(all, [link(target, "b")]))).toEqual(others(household(all)));
+      },
+    );
+  });
+});
+
+const moneyRow = fc.record({
+  day: fc.integer({ min: 5, max: 7 }),
+  cents: fc.constantFrom(-1_000, 1_000, -1_500),
+  pending: fc.boolean(),
+});
+
+describe("any link", () => {
+  it("never brings back a waiting row that has a posted twin", () => {
+    holds(
+      fc.record({
+        rows: fc.array(moneyRow, { minLength: 2, maxLength: 6 }),
+        ends: fc.tuple(fc.nat(), fc.nat()),
+      }),
+      ({ rows, ends }) => {
+        const all = rows.map((c, i) =>
+          tx(`c${i}`, `2030-06-0${c.day}`, c.cents, { pending: c.pending }),
+        );
+        const [chargeId, paybackId] = ends.map((n) => `c${n % all.length}`) as [string, string];
+        const pending = (snapshot: Snapshot) =>
+          countedTransactions(snapshot, true)
+            .filter((t) => t.pending)
+            .map((t) => t.id);
+        const plain = new Set(pending(household(all)));
+        const linked = pending(household(all, [link(chargeId, paybackId)]));
+        expect(linked.filter((id) => !plain.has(id))).toEqual([]);
       },
     );
   });

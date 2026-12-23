@@ -54,7 +54,7 @@ const foldPaybacks = (snapshot: Snapshot, rows: Transaction[]): Transaction[] =>
     });
 };
 
-export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] => {
+export const netRows = (snapshot: Snapshot, rows: Transaction[]): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
   const transfer = (t: Transaction) => isTransfer(categories.get(t.categoryId ?? ""));
@@ -65,7 +65,7 @@ export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] =
   );
   const nets = (t: Transaction) => paybacks.has(t.splitOf ?? t.id) || !transfer(t);
   const unposted = neverPostedIds(snapshot);
-  const kept = snapshot.transactions.filter(
+  const kept = rows.filter(
     (t) =>
       !paired.has(t.id) &&
       !unposted.has(t.id) &&
@@ -73,4 +73,8 @@ export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] =
       (t.splits?.length || nets(t)),
   );
   return foldPaybacks(snapshot, expandSplits(kept).filter(nets)).filter((t) => !transfer(t));
-});
+};
+
+export const netTransactions = perSnapshot((snapshot: Snapshot) =>
+  netRows(snapshot, snapshot.transactions),
+);
