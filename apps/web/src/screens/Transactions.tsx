@@ -172,7 +172,11 @@ export const Transactions = () => {
   );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
-  const unposted = new Set(transactions.filter((t) => neverPosted(snapshot, t)).map((t) => t.id));
+  // Every day group takes this set, so a new one on each render redraws every row.
+  const unposted = useMemo(
+    () => new Set(transactions.filter((t) => neverPosted(snapshot, t)).map((t) => t.id)),
+    [transactions, snapshot],
+  );
   const reviewQueueIds = reviewIdsOf(snapshot);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
