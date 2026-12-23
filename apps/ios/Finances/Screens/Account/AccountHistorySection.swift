@@ -8,6 +8,7 @@ struct AccountHistorySection: View {
     @State private var all = false
     @State private var refused: String?
     @State private var busy: String?
+    @State private var done: Set<String> = []
 
     private static let shown = 3
 
@@ -52,7 +53,7 @@ struct AccountHistorySection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if change.undone {
                 Text("Undone").font(.footnote).foregroundStyle(.secondary)
-            } else if change.canUndo {
+            } else if change.canUndo, !done.contains(change.id) {
                 Button("Undo") { undo(change) }
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
@@ -67,6 +68,7 @@ struct AccountHistorySection: View {
         Task {
             do {
                 try await store.undoChange(change.id)
+                done.insert(change.id)
             } catch ApiError.status(409) {
                 refused = "That item changed since. Nothing was undone."
             } catch {

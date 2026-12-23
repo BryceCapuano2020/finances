@@ -54,6 +54,11 @@ struct WealthNetWorthChart: View {
                     .accessibilityLabel(chart.days[index].date)
                     .accessibilityValue(spoken(index))
             }
+            if chart.days.count == 1 {
+                PointMark(x: .value("Day", 0), y: .value("Net worth", chart.net[0]))
+                    .foregroundStyle(Color.primary)
+                    .symbolSize(60)
+            }
             RuleMark(y: .value("Zero", chart.zero))
                 .foregroundStyle(Color.secondary.opacity(0.5))
                 .accessibilityHidden(true)

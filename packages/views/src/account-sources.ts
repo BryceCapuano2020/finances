@@ -87,7 +87,7 @@ export const sources = ({ snapshot, today }: ViewContext, params: Params): Sourc
       demo
         ? demoInvestments(from, today, null, hiddenInvestments(snapshot))
         : parsed(params, "investments"),
-    investmentsError: text(data, "investmentsError"),
+    investmentsError: demo ? null : text(data, "investmentsError"),
   };
 };
 

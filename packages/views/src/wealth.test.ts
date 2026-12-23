@@ -145,6 +145,14 @@ describe("account", () => {
     expect(history("savings")).toBeNull();
   });
 
+  it("keeps a failed load out of demo", () => {
+    const view = wealth(open(), {
+      demo: true,
+      data: { investmentsError: "Can't load" },
+    }) as Any;
+    expect(view.investments.error).toBeNull();
+  });
+
   it("is empty for a closed or unknown account", () => {
     expect(page("monarch:history-1").account).toBeNull();
     expect(page("nobody").account).toBeNull();

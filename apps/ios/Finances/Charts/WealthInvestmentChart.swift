@@ -50,6 +50,11 @@ struct WealthInvestmentChart: View {
                     .accessibilityLabel(chart.tips[offset].date)
                     .accessibilityValue(chart.tips[offset].value)
             }
+            if chart.points.count == 1 {
+                PointMark(x: .value("Day", chart.points[0].day), y: .value("Portfolio", Double(chart.points[0].cents)))
+                    .foregroundStyle(Color.accentColor)
+                    .symbolSize(60)
+            }
             if let index {
                 RuleMark(x: .value("Day", chart.points[index].day))
                     .foregroundStyle(Color.secondary.opacity(0.5))

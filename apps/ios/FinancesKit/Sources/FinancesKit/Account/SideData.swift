@@ -37,27 +37,42 @@ public final class SideData {
     public private(set) var nowMs = 0
     public private(set) var texts: [String: String] = [:]
     private var files: [String: String] = [:]
-    private var session: Int?
+    private var owner: Owner?
     private let cache: SideCache
+
+    private struct Owner: Equatable {
+        let session: Int
+        let credentials: Credentials?
+
+        @MainActor init(_ store: AppStore) {
+            session = store.session
+            credentials = store.storedCredentials()
+        }
+    }
 
     public init(cache: SideCache = SideCache()) {
         self.cache = cache
     }
 
+    public func texts(for store: AppStore) -> [String: String] {
+        owner == Owner(store) ? texts : [:]
+    }
+
     public func refresh(_ reads: [SideRead], from store: AppStore) async {
         guard store.hasData, !store.demo, !reads.isEmpty else { return }
-        let opened = store.session
-        if session != opened {
-            session = opened
+        let opened = Owner(store)
+        if owner != opened {
+            owner = opened
             texts = [:]
             files = [:]
         }
         var found = false
         for read in reads where files[read.key] != read.file {
             let cached = await cache.load(read.file)
-            guard opened == store.session else { return }
+            guard opened == Owner(store) else { return }
             files[read.key] = read.file
-            texts[read.key] = cached
+            texts["\(read.key)Error"] = nil
+            if let cached { texts[read.key] = cached }
             found = true
         }
         if found { publish() }
@@ -77,18 +92,19 @@ public final class SideData {
             for await answer in group { all.append(answer) }
             return all
         }
-        guard !Task.isCancelled, opened == store.session else { return }
+        guard !Task.isCancelled, opened == Owner(store) else { return }
         for (read, answer) in answers {
             switch answer {
             case .success(let text):
+                guard opened == Owner(store) else { return }
                 texts[read.key] = text
                 texts["\(read.key)Error"] = nil
                 await cache.save(text, read.file)
             case .failure:
-                if texts[read.key] == nil { texts["\(read.key)Error"] = "Can't load" }
+                if await cache.load(read.file) == nil { texts["\(read.key)Error"] = "Can't load" }
             }
         }
-        guard opened == store.session else { return }
+        guard opened == Owner(store) else { return }
         publish()
     }
 
@@ -100,18 +116,18 @@ public final class SideData {
 
 extension WealthParams {
     @MainActor
-    public func filled(_ side: SideData) -> WealthParams {
+    public func filled(_ side: SideData, for store: AppStore) -> WealthParams {
         var params = self
-        (params.data, params.nowMs, params.stamp) = (side.texts, side.nowMs, side.stamp)
+        (params.data, params.nowMs, params.stamp) = (side.texts(for: store), side.nowMs, side.stamp)
         return params
     }
 }
 
 extension AccountParams {
     @MainActor
-    public func filled(_ side: SideData) -> AccountParams {
+    public func filled(_ side: SideData, for store: AppStore) -> AccountParams {
         var params = self
-        (params.data, params.nowMs, params.stamp) = (side.texts, side.nowMs, side.stamp)
+        (params.data, params.nowMs, params.stamp) = (side.texts(for: store), side.nowMs, side.stamp)
         return params
     }
 }

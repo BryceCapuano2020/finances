@@ -36,9 +36,11 @@ struct AccountDaySection: View {
 
 struct AccountTransactionsScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     let id: String
     let accountIds: [String]
     @State private var view: AccountPageView?
+    @State private var shown: String?
     @State private var opened: Opened?
     @State private var older = Older.more
     @State private var pages = 0
@@ -59,13 +61,22 @@ struct AccountTransactionsScreen: View {
                     AccountDaySection(day: day) { opened = Opened(id: $0) }
                 }
                 footer
-            } else {
+            } else if view == nil, store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
+            } else {
+                EmptyLine(text: "Account not found")
             }
         }
         .navigationTitle(view?.account?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .loading($view, from: "account", with: AccountParams(id: id, all: true, demo: store.demo))
+        .loading($view, from: "account", with: AccountParams(id: shown ?? id, all: true, demo: store.demo))
+        .onChange(of: view) {
+            if let movedTo = view?.movedTo {
+                shown = movedTo
+            } else if view != nil, view?.account == nil {
+                dismiss()
+            }
+        }
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
     }
 

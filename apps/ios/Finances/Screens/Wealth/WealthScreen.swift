@@ -21,7 +21,7 @@ struct WealthScreen: View {
     }
 
     private var params: WealthParams {
-        WealthParams(range: range, investmentRange: investmentRange, showHidden: showHidden, demo: store.demo).filled(side)
+        WealthParams(range: range, investmentRange: investmentRange, showHidden: showHidden, demo: store.demo).filled(side, for: store)
     }
 
     var body: some View {

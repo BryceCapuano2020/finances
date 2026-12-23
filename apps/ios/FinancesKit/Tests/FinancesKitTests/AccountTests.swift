@@ -59,4 +59,27 @@ struct AccountTests {
         #expect(side.texts["investmentsError"] == "Can't load")
         #expect(side.texts["netWorth"] == nil)
     }
+
+    @Test(.enabled(if: Golden.ready)) func anotherRangeKeepsTheOldFiguresAndGoingBackDropsTheError() async throws {
+        let store = try await store(ReplyWriter(failing: [2, 3]))
+        let side = SideData(cache: SideCache(folder: folder(), protection: []))
+        let year = SideRead(key: "investments", path: "api/a", file: "investments-1Y")
+        let longer = SideRead(key: "investments", path: "api/b", file: "investments-3Y")
+        await side.refresh([year], from: store)
+        let first = side.texts["investments"]
+        await side.refresh([longer], from: store)
+        #expect(side.texts["investments"] == first)
+        #expect(side.texts["investmentsError"] == "Can't load")
+        await side.refresh([year], from: store)
+        #expect(side.texts["investmentsError"] == nil)
+    }
+
+    @Test(.enabled(if: Golden.ready)) func whatOneSignInReadIsNotHandedToAnother() async throws {
+        let store = try await store(ReplyWriter())
+        let side = SideData(cache: SideCache(folder: folder(), protection: []))
+        await side.refresh([SideRead(key: "banks", path: "api/a", file: "banks")], from: store)
+        #expect(!side.texts(for: store).isEmpty)
+        try store.save(Credentials(baseURL: URL(string: "https://other.example")!, clientId: "x", clientSecret: "y"))
+        #expect(side.texts(for: store).isEmpty)
+    }
 }

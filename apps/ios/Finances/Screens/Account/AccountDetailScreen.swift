@@ -22,7 +22,7 @@ struct AccountDetailScreen: View {
     }
 
     private var params: AccountParams {
-        AccountParams(id: shown ?? id, demo: store.demo).filled(side)
+        AccountParams(id: shown ?? id, demo: store.demo).filled(side, for: store)
     }
 
     var body: some View {
@@ -33,7 +33,7 @@ struct AccountDetailScreen: View {
                 holdings(account)
                 transactions(account)
                 AccountHistorySection(history: account.history, failed: side.texts["changes-\(shown ?? id)Error"] != nil)
-            } else if view == nil {
+            } else if view == nil, store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
                 EmptyLine(text: "Account not found")
