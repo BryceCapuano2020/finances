@@ -37,12 +37,13 @@ private struct DayCell: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            HStack(spacing: 1) {
+            HStack(spacing: 2) {
                 Text("\(day.number)")
-                    .font(.caption)
-                    .fontWeight(day.today ? .bold : .regular)
-                Spacer(minLength: 0)
+                    .font(.footnote)
+                    .fontWeight(day.today ? .bold : .medium)
+                    .fixedSize()
                 marks
+                Spacer(minLength: 0)
             }
             Spacer(minLength: 0)
             amount
@@ -57,13 +58,18 @@ private struct DayCell: View {
 
     private var marks: some View {
         HStack(spacing: 1) {
-            ForEach(Array(day.billIcons.enumerated()), id: \.offset) { _, icon in
-                Image(systemName: IconSymbol.name(for: icon))
-            }
-            if day.transfers { Image(systemName: IconSymbol.name(for: "swap")) }
+            ForEach(Array(day.billIcons.enumerated()), id: \.offset) { _, icon in mark(icon) }
+            if day.transfers { mark("swap") }
         }
-        .font(.system(size: 8, weight: .semibold))
-        .foregroundStyle(strong ? ink : .secondary)
+        .fontWeight(.semibold)
+        .foregroundStyle(strong ? ink : .accentColor)
+    }
+
+    private func mark(_ icon: String) -> some View {
+        Image(systemName: CategorySymbol.name(forKey: icon))
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: 11, maxHeight: 11)
     }
 
     @ViewBuilder private var amount: some View {
@@ -78,7 +84,7 @@ private struct DayCell: View {
 
     private func line(_ text: String) -> some View {
         Text(text)
-            .font(.caption2)
+            .font(.caption2.weight(day.amount == nil ? .medium : .semibold))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)

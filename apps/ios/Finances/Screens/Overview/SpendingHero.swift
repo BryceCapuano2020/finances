@@ -4,8 +4,7 @@ import SwiftUI
 struct SpendingHero: View {
     let view: OverviewView
     @Binding var point: Int?
-    @Binding var compare: String?
-    @Binding var chart: String?
+    let choose: (PreferencePatch) -> Void
 
     private var hovered: OverviewView.Chart.Point? {
         point.flatMap { index in view.chart.points.first { $0.index == max(index, view.chart.first) } ?? view.chart.points.last }
@@ -31,7 +30,7 @@ struct SpendingHero: View {
             Figure(label: hovered?.headline.label ?? view.headline.label) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(hovered?.headline.value ?? view.headline.value)
-                        .foregroundStyle((hovered.map(\.headline.tone) ?? view.headline.tone).style)
+                        .foregroundStyle((hovered.map(\.headline.tone) ?? view.headline.tone).color)
                     if hovered == nil, let of = view.headline.of {
                         Text(of).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -39,6 +38,8 @@ struct SpendingHero: View {
             }
             if let block = view.headline.flexible {
                 ShareBar(fraction: block.usedFraction, tick: block.monthFraction, color: block.tone == .over ? .red : .accentColor)
+                    .padding(.top, 3)
+                    .padding(.bottom, 4)
                 VStack(alignment: .leading, spacing: 0) {
                     if let left = block.leftLabel {
                         Text(left).foregroundStyle(block.tone == .over ? .red : .secondary)
@@ -66,10 +67,10 @@ struct SpendingHero: View {
 
     private var customize: some View {
         Menu {
-            Picker("Chart", selection: choice(view.customize.charts.first(where: \.selected)?.value, $chart)) {
+            Picker("Chart", selection: choice(view.customize.charts.first(where: \.selected)?.value) { .init(spendingChart: $0) }) {
                 ForEach(view.customize.charts, id: \.value) { Text($0.label).tag($0.value) }
             }
-            Picker("Compare to", selection: choice(view.customize.compare.first(where: \.selected)?.value, $compare)) {
+            Picker("Compare to", selection: choice(view.customize.compare.first(where: \.selected)?.value) { .init(compareTo: $0) }) {
                 ForEach(view.customize.compare, id: \.value) { option in
                     Text(option.label).tag(option.value).selectionDisabled(!option.available)
                 }
@@ -82,7 +83,7 @@ struct SpendingHero: View {
         .accessibilityLabel("Customize")
     }
 
-    private func choice(_ shown: String?, _ stored: Binding<String?>) -> Binding<String> {
-        Binding(get: { shown ?? "" }, set: { stored.wrappedValue = $0 })
+    private func choice(_ shown: String?, patch: @escaping (String) -> PreferencePatch) -> Binding<String> {
+        Binding(get: { shown ?? "" }, set: { choose(patch($0)) })
     }
 }

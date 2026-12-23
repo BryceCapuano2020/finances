@@ -28,7 +28,7 @@ struct PeriodBar: View {
                                 .accessibilityHidden(true)
                         }
                         if periods.isUpcoming {
-                            Text("Upcoming").font(.caption).foregroundStyle(.secondary)
+                            Text("Upcoming").font(.caption).foregroundStyle(Color(.secondaryLabel))
                         }
                     }
                 }

@@ -34,6 +34,7 @@ public final class AppStore {
     private var loads = 0
     private(set) var session = 0
     private var latest: Int?
+    private var held: PendingEdit?
     private var writing = 0
     private var failures = 0
     private var failure = Sync.idle
@@ -62,6 +63,7 @@ public final class AppStore {
         loads += 1
         let current = loads
         let switched = demo != self.demo
+        if switched { flush() }
         self.demo = demo
         sync = .syncing
         if switched { await drop() }
@@ -95,12 +97,33 @@ public final class AppStore {
         return reply?.id ?? made.id
     }
 
+    public func split(_ id: String, _ lines: [SplitLineSave]) async throws {
+        try await edit("split", SplitInput(id: id, lines: lines))
+    }
+
+    public func addBill(_ id: String) async throws {
+        try await edit("addBill", IdParams(id))
+    }
+
+    public func setRecurring(_ id: String, _ on: Bool) async throws {
+        try await edit("recurring", RecurringInput(id: id, on: on))
+    }
+
+    public func link(_ id: String, chargeId: String?) async throws {
+        await writes?.value
+        try await edit("link", LinkInput(id: id, chargeId: chargeId))
+    }
+
     public func payback(_ id: String, chargeId: String, paybackId: String, applied: Applied? = nil) async throws {
         try await edit("payback", PaybackInput(id: id, chargeId: chargeId, paybackId: paybackId), applied: applied)
     }
 
     public func rule(_ id: String, visit: [ReviewVisit], applied: Applied? = nil) async throws {
         try await edit("rule", RuleInput(id: id, visit: visit), applied: applied)
+    }
+
+    public func setPreferences(_ set: PreferencePatch) async throws {
+        try await edit("preferences", PreferencesInput(set: set), offersUndo: false)
     }
 
     public func sample() async throws {
@@ -113,8 +136,28 @@ public final class AppStore {
         try await undo(token: token)
     }
 
+    public func delete(_ id: String) async throws {
+        try await edit("delete", IdParams(id), holds: true)
+    }
+
+    @discardableResult
+    public func flush() -> Task<Void, Never>? {
+        guard let pending = held else { return nil }
+        held = nil
+        if undoable?.token == pending.token { undoable = nil }
+        let write = demo ? nil : enqueue(pending)
+        return Task { _ = try? await deliver(pending, write, undoing: nil) }
+    }
+
     public func undo(token: Int) async throws {
         if undoable?.token == token { undoable = nil }
+        if let pending = held, pending.token == token {
+            held = nil
+            await logic.revert(token)
+            undone = Undone(token: token, row: pending.row)
+            revision += 1
+            return
+        }
         await writes?.value
         try await edit("undo", UndoInput(token: token), offersUndo: false, undoing: token)
     }
@@ -134,8 +177,35 @@ public final class AppStore {
         return true
     }
 
+    public func loadLists() async {
+        guard hasData, !demo else { return }
+        let opened = session
+        let edited = latest
+        for (name, path) in [("savedFilters", "api/saved-filters"), ("insights", "api/insights")] {
+            guard let data = try? await writer.send(ApiRequest(method: .get, path: path, body: nil)),
+                  opened == session, edited == latest, writing == 0,
+                  (try? await logic.put(name, String(decoding: data, as: UTF8.self))) != nil
+            else { continue }
+            revision += 1
+        }
+    }
+
+    public func saveFilter(_ name: String, _ query: TransactionsQuery) async throws {
+        try await edit("saveFilter", SaveFilterInput(name: name, query: query))
+    }
+
+    public func deleteFilter(_ id: String) async throws {
+        await writes?.value
+        try await edit("deleteFilter", IdParams(id))
+    }
+
+    public func dismissInsight(_ key: String) async throws {
+        try await edit("dismissInsight", KeyInput(key: key), holds: true)
+    }
+
     public func dismissUndo() {
         undoable = nil
+        flush()
     }
 
     public func storedCredentials() -> Credentials? {
@@ -147,6 +217,8 @@ public final class AppStore {
     }
 
     public func signOut() async {
+        flush()
+        await writes?.value
         loads += 1
         sync = .needsCredentials
         try? credentials.clear()
@@ -157,12 +229,12 @@ public final class AppStore {
     @discardableResult
     func edit(
         _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil,
-        applied: Applied? = nil
+        holds: Bool = false, applied: Applied? = nil
     ) async throws -> Made? {
         guard hasData else { return nil }
+        flush()
         let opened = session
         let live = !demo
-        let seen = failures
         let pending = try await logic.edit(name, input)
         guard opened == session else { return nil }
         latest = pending.token
@@ -172,11 +244,27 @@ public final class AppStore {
         }
         if pending.label != nil { applied?(pending.token) }
         revision += 1
+        if holds {
+            flush()
+            held = pending
+            return nil
+        }
+        let write = live && !pending.requests.isEmpty ? enqueue(pending) : nil
+        return try await deliver(pending, write, undoing: undoing)
+    }
+
+    private func deliver(
+        _ pending: PendingEdit, _ write: Task<[String], any Error>?, undoing: Int?
+    ) async throws -> Made {
+        let opened = session
+        let seen = failures
         var replies: [String] = []
-        if live, !pending.requests.isEmpty {
+        if let write {
             sync = .syncing
+            writing += 1
             do {
-                replies = try await send(pending)
+                defer { writing -= 1 }
+                replies = try await write.value
             } catch {
                 if opened == session {
                     revision += 1
@@ -193,18 +281,18 @@ public final class AppStore {
         }
         let made = Made(token: pending.token, id: pending.id, replies: replies)
         guard opened == session else {
-            if live, !demo { await load(demo: false) }
+            if write != nil, !demo { await load(demo: false) }
             return made
         }
         if writing == 0, sync == .syncing { sync = .idle }
         if !replies.isEmpty { revision += 1 }
-        guard live, !pending.requests.isEmpty else { return made }
+        guard write != nil else { return made }
         await cache()
         if pending.reread, opened == session { await load(demo: false, unseen: seen) }
         return made
     }
 
-    private func send(_ pending: PendingEdit) async throws -> [String] {
+    private func enqueue(_ pending: PendingEdit) -> Task<[String], any Error> {
         let earlier = writes
         let writer = writer
         let logic = logic
@@ -213,7 +301,11 @@ public final class AppStore {
             do {
                 var replies: [String] = []
                 for request in pending.requests {
-                    replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                    do {
+                        replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                    } catch ApiError.status(404) where request.path.hasPrefix("api/insights/") {
+                        replies.append("")
+                    }
                 }
                 await logic.confirm(pending.token, replies)
                 return replies
@@ -223,9 +315,7 @@ public final class AppStore {
             }
         }
         writes = Task { _ = await write.result }
-        writing += 1
-        defer { writing -= 1 }
-        return try await write.value
+        return write
     }
 
     private func cache() async {
@@ -239,6 +329,7 @@ public final class AppStore {
         hasData = false
         undoable = nil
         undone = nil
+        held = nil
         revision += 1
         await logic.close()
     }
@@ -316,6 +407,10 @@ private struct PatchInput: Encodable, Sendable {
     let verb: String?
 }
 
+private struct PreferencesInput: Encodable, Sendable {
+    let set: PreferencePatch
+}
+
 private struct TagsInput: Encodable, Sendable {
     let id: String
     let tagIds: [String]
@@ -329,6 +424,30 @@ private struct PaybackInput: Encodable, Sendable {
     let id: String
     let chargeId: String
     let paybackId: String
+}
+
+private struct SaveFilterInput: Encodable, Sendable {
+    let name: String
+    let query: TransactionsQuery
+}
+
+private struct KeyInput: Encodable, Sendable {
+    let key: String
+}
+
+private struct SplitInput: Encodable, Sendable {
+    let id: String
+    let lines: [SplitLineSave]
+}
+
+private struct RecurringInput: Encodable, Sendable {
+    let id: String
+    let on: Bool
+}
+
+private struct LinkInput: Encodable, Sendable {
+    let id: String
+    let chargeId: String?
 }
 
 private struct RuleInput: Encodable, Sendable {

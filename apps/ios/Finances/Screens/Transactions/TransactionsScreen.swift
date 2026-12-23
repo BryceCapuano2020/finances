@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionsScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(Navigator.self) private var navigator
     @State private var view: TransactionsView?
     @State private var query = TransactionsQuery()
     @State private var group = "day"
@@ -49,8 +50,20 @@ struct TransactionsScreen: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 4, for: .scrollContent)
+        .onAppear {
+            guard let asked = navigator.transactionsRequest else { return }
+            navigator.transactionsRequest = nil
+            query = asked.query
+            group = asked.group
+        }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
         .toolbar { toolbar }
+        .onChange(of: editMode.isEditing ? "\(selection.count) selected" : nil) { _, title in
+            navigator.selecting = title
+        }
+        .onDisappear { navigator.selecting = nil }
         .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
         .loading($view, from: "transactions", with: TransactionsParams(query: query, group: group, limit: limit))
         .onChange(of: search) { query.text = search.isEmpty ? nil : search }
@@ -104,7 +117,6 @@ struct TransactionsScreen: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
-            .listSectionSpacing(.compact)
         }
     }
 
@@ -225,15 +237,13 @@ struct TransactionsScreen: View {
         }
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
-                Button("Reviewed", systemImage: "checkmark.circle") {
+                Button("Reviewed") {
                     review(selected, true)
                     finishSelecting()
                 }
                 .disabled(selection.isEmpty)
                 Spacer()
-                Text("\(selection.count) selected").font(.footnote).foregroundStyle(.secondary).fixedSize()
-                Spacer()
-                Button("Category", systemImage: "square.grid.2x2") {
+                Button("Category") {
                     picking = Picking(ids: selected)
                 }
                 .disabled(selection.isEmpty)

@@ -41,6 +41,8 @@ public struct TransactionsQuery: Codable, Sendable, Hashable {
     public var to: String?
     public var reviewed: Bool?
     public var direction: String?
+    public var minCents: Int?
+    public var maxCents: Int?
 
     public init() {}
 
@@ -52,6 +54,8 @@ public struct TransactionsQuery: Codable, Sendable, Hashable {
         case "direction": direction = nil
         case "reviewed": reviewed = nil
         case "dates": from = nil; to = nil
+        case "minCents": minCents = nil
+        case "maxCents": maxCents = nil
         default: break
         }
     }
@@ -147,7 +151,14 @@ public struct TransactionPageView: Codable, Sendable, Equatable {
 
     public struct Payback: Codable, Sendable, Equatable {
         public var label: String
+        public var choices: [Choice]?
         public var linked: Linked?
+    }
+
+    public struct Choice: Codable, Sendable, Equatable, Identifiable {
+        public var id: String
+        public var title: String
+        public var hint: String
     }
 
     public struct Net: Codable, Sendable, Equatable {

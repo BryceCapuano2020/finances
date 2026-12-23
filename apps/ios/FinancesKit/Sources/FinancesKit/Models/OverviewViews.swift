@@ -1,29 +1,3 @@
-public enum ViewTone: String, Codable, Sendable {
-    case moneyIn = "in"
-    case over, muted, caution, accent
-}
-
-public struct ViewText: Codable, Sendable, Equatable {
-    public var text: String
-    public var tone: ViewTone?
-}
-
-public struct LabelledValue: Codable, Sendable, Equatable {
-    public var label: String
-    public var value: String
-}
-
-public struct OverviewRowView: Codable, Sendable, Equatable, Identifiable {
-    public var id: String
-    public var title: String
-    public var memo: String?
-    public var venmo: Bool
-    public var icon: String
-    public var tag: String?
-    public var muted: Bool
-    public var amount: ViewText
-}
-
 public struct OverviewView: Codable, Sendable, Equatable {
     public struct PeriodBarView: Codable, Sendable, Equatable {
         public struct Kind: Codable, Sendable, Equatable {
@@ -45,11 +19,11 @@ public struct OverviewView: Codable, Sendable, Equatable {
         public struct Flexible: Codable, Sendable, Equatable {
             public var usedFraction: Double
             public var monthFraction: Double?
-            public var tone: ViewTone
+            public var tone: ChipTone
             public var leftLabel: String?
             public var daysLabel: String?
 
-            public init(usedFraction: Double, monthFraction: Double?, tone: ViewTone, leftLabel: String?, daysLabel: String?) {
+            public init(usedFraction: Double, monthFraction: Double?, tone: ChipTone, leftLabel: String?, daysLabel: String?) {
                 self.usedFraction = usedFraction
                 self.monthFraction = monthFraction
                 self.tone = tone
@@ -60,7 +34,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
 
         public var label: String
         public var value: String
-        public var tone: ViewTone?
+        public var tone: ChipTone?
         public var of: String?
         public var flexible: Flexible?
     }
@@ -120,13 +94,13 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public struct Headline: Codable, Sendable, Equatable {
                 public var label: String
                 public var value: String
-                public var tone: ViewTone?
+                public var tone: ChipTone?
             }
 
             public var index: Int
             public var headline: Headline
             public var date: String
-            public var rows: [LabelledValue]
+            public var rows: [LabeledValue]
         }
 
         public var label: String
@@ -155,7 +129,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public var title: String
             public var memo: String?
             public var venmo: Bool
-            public var amount: ViewText
+            public var amount: Amount
         }
 
         public struct Inside: Codable, Sendable, Equatable {
@@ -163,7 +137,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public var name: String
             public var icon: String
             public var fill: Double
-            public var amount: ViewText
+            public var amount: Amount
             public var rows: [Item]
         }
 
@@ -172,7 +146,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public var name: String
             public var icon: String
             public var fill: Double
-            public var amount: ViewText
+            public var amount: Amount
             public var tint: Int
             public var rows: [Item]
             public var inside: [Inside]
@@ -185,7 +159,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
     public struct DayRows: Codable, Sendable, Equatable {
         public var date: String
         public var title: String
-        public var rows: [OverviewRowView]
+        public var rows: [TransactionRowData]
     }
 
     public struct Calendar: Codable, Sendable, Equatable {
@@ -194,7 +168,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
                 public var date: String
                 public var number: Int
                 public var label: String
-                public var amount: ViewText?
+                public var amount: Amount?
                 public var due: String?
                 public var billIcons: [String]
                 public var transfers: Bool
@@ -224,11 +198,11 @@ public struct OverviewView: Codable, Sendable, Equatable {
                     public var label: String
                     public var count: Int
                     public var total: String
-                    public var rows: [OverviewRowView]
+                    public var rows: [TransactionRowData]
                 }
 
                 public var label: String
-                public var rows: [OverviewRowView]
+                public var rows: [TransactionRowData]
                 public var bills: [Bill]
                 public var transfers: Transfers?
             }
@@ -237,7 +211,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public var title: String
             public var total: String?
             public var empty: String?
-            public var rows: [OverviewRowView]
+            public var rows: [TransactionRowData]
             public var notSpending: NotSpending?
         }
 
@@ -267,7 +241,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
         }
 
         public var title: String
-        public var figures: [LabelledValue]
+        public var figures: [LabeledValue]
         public var avgCents: Int
         public var avgAt: Double
         public var current: String?
@@ -291,14 +265,20 @@ public struct OverviewView: Codable, Sendable, Equatable {
 
 public struct OverviewParams: Encodable, Sendable, Hashable {
     public var period: Period
-    public var cmp: String?
-    public var chart: String?
     public var day: String?
 
-    public init(period: Period, cmp: String? = nil, chart: String? = nil, day: String? = nil) {
+    public init(period: Period, day: String? = nil) {
         self.period = period
-        self.cmp = cmp
-        self.chart = chart
         self.day = day
+    }
+}
+
+public struct PreferencePatch: Encodable, Sendable, Equatable {
+    public var spendingChart: String?
+    public var compareTo: String?
+
+    public init(spendingChart: String? = nil, compareTo: String? = nil) {
+        self.spendingChart = spendingChart
+        self.compareTo = compareTo
     }
 }

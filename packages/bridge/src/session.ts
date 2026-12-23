@@ -10,6 +10,7 @@ import type { Change, Reply } from "./change.ts";
 import { makers } from "./edits.ts";
 import { encode } from "./encode.ts";
 import { type Input, parseInput } from "./input.ts";
+import { LIST_NAMES, type Lists } from "./lists.ts";
 import { views } from "./views/index.ts";
 import { applied, type World } from "./world.ts";
 
@@ -71,10 +72,27 @@ export const open = (json: string, today: string, since?: number): string =>
     );
     const loaded = new Set(snapshot.transactions.map((t) => t.id));
     const older = (held?.saved.older ?? []).filter((t) => !loaded.has(t.id));
-    const saved = replay({ snapshot, older }, missed);
+    const before = held?.saved.snapshot as Lists | undefined;
+    const lists = Object.fromEntries(
+      LIST_NAMES.flatMap((name) => (before?.[name] ? [[name, before[name]]] : [])),
+    );
+    const saved = replay({ snapshot: { ...lists, ...snapshot }, older }, missed);
     const pages = held?.pages ?? new Map();
     held = { saved, shown: replay(saved, pending(edits)), today, edits, answers: new Map(), pages };
     return { changed: missed.length > 0 };
+  });
+
+export const put = (name: string, json: string): string =>
+  answer(() => {
+    const state = current();
+    const list: unknown = JSON.parse(json);
+    if (!LIST_NAMES.some((n) => n === name) || !Array.isArray(list)) throw new Error("Not a list");
+    state.saved = {
+      ...state.saved,
+      snapshot: { ...state.saved.snapshot, [name]: list } as Lists,
+    };
+    show(state);
+    return { put: true };
   });
 
 export const close = (): void => {

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TransactionDetailScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     let id: String
     var startsAtBottom = false
     @State private var view: TransactionPageView?
@@ -10,6 +11,7 @@ struct TransactionDetailScreen: View {
     @State private var notes = ""
     @State private var picksCategory = false
     @State private var picksTags = false
+    @State private var splitting = false
     @FocusState private var focus: Field?
 
     private enum Field { case name, notes }
@@ -28,7 +30,8 @@ struct TransactionDetailScreen: View {
                             .focused($focus, equals: .notes)
                     }
                     toggles(view)
-                    Section { source(view) }.id("bottom")
+                    Section { source(view) }
+                    deletion(view).id("bottom")
                 } else if let missing = view?.missing {
                     EmptyLine(text: missing)
                 } else {
@@ -57,6 +60,7 @@ struct TransactionDetailScreen: View {
                 patch(RowPatch(categoryId: .some(category)))
             }
         }
+        .sheet(isPresented: $splitting) { SplitEditorSheet(id: id) }
         .sheet(isPresented: $picksTags) {
             TagPickerSheet(id: id, selected: view?.tags?.map(\.id) ?? [])
         }
@@ -101,12 +105,14 @@ struct TransactionDetailScreen: View {
                     picksCategory = true
                 } label: {
                     HStack {
-                        Text("Category").foregroundStyle(.primary)
+                        Text("Category")
                         Spacer()
                         Text(view.category?.name ?? "").foregroundStyle(.secondary)
                         Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.tertiary)
                     }
                 }
+                .tint(.primary)
+                Button("Split", systemImage: "arrow.triangle.branch") { splitting = true }
             }
         }
     }
@@ -121,28 +127,25 @@ struct TransactionDetailScreen: View {
                     Text(line.amount).monospacedDigit()
                 }
             }
+            HStack(spacing: 20) {
+                Button("Edit split") { splitting = true }
+                Button("Remove split") { Task { try? await store.split(id, []) } }
+            }
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
         }
     }
 
     @ViewBuilder
     private func links(_ view: TransactionPageView) -> some View {
-        if view.rule != nil || view.payback?.linked != nil || view.net != nil {
+        if view.rule != nil || view.payback != nil || view.net != nil {
             Section {
                 if let rule = view.rule {
                     NavigationLink(value: Destination.rule(rule.id)) {
                         LabeledField(rule.label) { Text(rule.name ?? "") }
                     }
                 }
-                if let payback = view.payback, let linked = payback.linked {
-                    LabeledField(payback.label) {
-                        HStack {
-                            Text(linked.title).lineLimit(2)
-                            Spacer()
-                            Text(linked.date).foregroundStyle(.secondary)
-                            Text(linked.amount).monospacedDigit()
-                        }
-                    }
-                }
+                if let payback = view.payback { paybackPicker(payback) }
                 if let net = view.net {
                     LabeledField(net.label) {
                         Text(net.value).font(.headline).monospacedDigit()
@@ -153,6 +156,23 @@ struct TransactionDetailScreen: View {
                 }
             }
         }
+    }
+
+    private func paybackPicker(_ payback: TransactionPageView.Payback) -> some View {
+        let chosen = Binding(get: { payback.linked?.id ?? "" }) { picked in
+            Task { try? await store.link(id, chargeId: picked.isEmpty ? nil : picked) }
+        }
+        return Picker(payback.label, selection: chosen) {
+            Text("None").tag("")
+            ForEach(payback.choices ?? []) { choice in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(choice.title).lineLimit(2)
+                    Text(choice.hint).font(.footnote).foregroundStyle(.secondary)
+                }
+                .tag(choice.id)
+            }
+        }
+        .pickerStyle(.navigationLink)
     }
 
     private func tags(_ view: TransactionPageView) -> some View {
@@ -174,8 +194,23 @@ struct TransactionDetailScreen: View {
         Section {
             ForEach(view.toggles ?? [], id: \.key) { toggle in
                 Toggle(toggle.label, isOn: binding(toggle))
-                    .disabled(toggle.key == "recurring")
             }
+            if let add = view.addBill {
+                Button(add, systemImage: "calendar.badge.plus") {
+                    Task { try? await store.addBill(id) }
+                }
+            }
+        }
+    }
+
+    private func deletion(_ view: TransactionPageView) -> some View {
+        Section {
+            Button("Delete", role: .destructive) {
+                Task { try? await store.delete(id) }
+                dismiss()
+            }
+        } footer: {
+            if let effects = view.deleteEffects { Text(effects) }
         }
     }
 
@@ -190,6 +225,7 @@ struct TransactionDetailScreen: View {
             switch toggle.key {
             case "reviewed": patch(RowPatch(reviewed: on))
             case "excluded": patch(RowPatch(countAsSpending: .some(!on)))
+            case "recurring": Task { try? await store.setRecurring(id, on) }
             default: break
             }
         }

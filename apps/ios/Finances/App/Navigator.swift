@@ -6,7 +6,9 @@ import Observation
 final class Navigator {
     var tab = AppTab.spending
     var spendingPage = SpendingPage.overview
+    var selecting: String?
     var paths: [AppTab: [Destination]] = [:]
+    var transactionsRequest: TransactionsRequest?
     private var launch: LaunchOptions?
 
     init(launch: LaunchOptions) {
@@ -22,6 +24,14 @@ final class Navigator {
         let first: FirstRowView? = await store.view("firstRow", PageParams(launch.page ?? tab.rawValue))
         guard let destination = first.flatMap(Destination.init) else { return }
         paths[tab, default: []].append(destination)
+    }
+
+    func openTransactions(group: String, from: String, to: String) {
+        var query = TransactionsQuery()
+        query.from = from
+        query.to = to
+        transactionsRequest = TransactionsRequest(group: group, query: query)
+        spendingPage = .transactions
     }
 
     func openSignIn() {
@@ -51,4 +61,9 @@ extension Destination {
         default: return nil
         }
     }
+}
+
+struct TransactionsRequest {
+    let group: String
+    let query: TransactionsQuery
 }

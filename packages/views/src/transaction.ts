@@ -1,5 +1,8 @@
 import {
   accountDisplayName,
+  accountLead,
+  accountRowName,
+  apportionShown,
   categoryRuleId,
   cleanMerchant,
   deletionEffects,
@@ -15,7 +18,7 @@ import { iconFor } from "./category-icon.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { fullDate, shortDate } from "./dates.ts";
 import { moneyFormat, signedBy } from "./format.ts";
-import { paybackFor, transferIds } from "./paybacks.ts";
+import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
 import { titles, toneName } from "./row.ts";
 import { txAmount } from "./tx-amount.ts";
 
@@ -53,8 +56,17 @@ const paybackOf = (view: Prepared, tx: Transaction) => {
   const charge = chargeKind === "income" || chargeKind === "transfer" ? undefined : linked;
   const kind = categoryOf(snapshot, tx.categoryId)?.kind;
   if (tx.amountCents <= 0 || kind === "income" || kind === "transfer") return null;
+  const offered = chargesFor(snapshot.transactions, tx, snapshot.paybackLinks ?? []).filter((c) => {
+    const k = categoryOf(snapshot, c.categoryId)?.kind;
+    return k !== "income" && k !== "transfer";
+  });
   return {
     label: "Payback",
+    choices: offered.map((c) => ({
+      id: c.id,
+      title: titles(view.accounts)(c).title,
+      hint: `${shortDate(c.date)} ${money.formatCents(Math.abs(c.amountCents))}`,
+    })),
     linked: charge
       ? {
           id: charge.id,
@@ -78,12 +90,18 @@ const netOf = ({ snapshot, money }: Prepared, tx: Transaction) => {
     : null;
 };
 
-const splitsOf = ({ snapshot, money }: Prepared, tx: Transaction) =>
-  (tx.splits ?? []).map((line) => ({
+const splitsOf = ({ snapshot, money }: Prepared, tx: Transaction) => {
+  const lines = tx.splits ?? [];
+  const shown = apportionShown(
+    lines.map((l) => l.amountCents),
+    money.whole,
+  );
+  return lines.map((line, i) => ({
     category: categoryOf(snapshot, line.categoryId)?.name ?? "Uncategorized",
     categoryId: line.categoryId,
-    amount: signedBy(line.amountCents, money.formatCents),
+    amount: signedBy(shown[i] ?? line.amountCents, money.formatCents),
   }));
+};
 
 const ruleOf = ({ snapshot }: Prepared, tx: Transaction) => {
   const id = tx.splits?.length ? undefined : categoryRuleId(snapshot.rules, tx);
@@ -104,7 +122,8 @@ export const transaction: View = (context, params: Params = {}) => {
   if (!tx) return { id, missing: "Transaction not found" };
   const category = categoryOf(snapshot, tx.categoryId);
   const amount = txAmount(money, tx, category, transferIds(snapshot.transferPairs).has(tx.id));
-  const account = view.accounts.find((a) => a.id === tx.accountId);
+  const lead = accountLead(view.accounts, tx.accountId);
+  const account = view.accounts.find((a) => a.id === lead);
   const unposted = isNeverPosted(snapshot, tx);
   const stream = entryFor(snapshot.schedule ?? [], tx);
   const name = titles(view.accounts)(tx);
@@ -119,7 +138,7 @@ export const transaction: View = (context, params: Params = {}) => {
     amount: { text: amount.text, tone: toneName(amount.tone) },
     badge: unposted ? "Never posted" : tx.pending ? "Pending" : null,
     source: [
-      ...(account ? [{ label: "Account", value: accountDisplayName(account) }] : []),
+      ...(account ? [{ label: "Account", value: accountRowName(account) }] : []),
       ...(tx.rawDescription ? [{ label: "Bank text", value: tx.rawDescription }] : []),
     ],
     merchant: tx.merchant,

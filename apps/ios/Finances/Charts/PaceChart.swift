@@ -61,7 +61,7 @@ struct PaceChart: View {
                 PointMark(x: .value("Day", chart.line.count - 1), y: .value("Spent", end))
                     .foregroundStyle(Color.accentColor)
                     .symbolSize(70)
-                    .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                    .annotation(position: .topLeading, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text("Today").font(.caption2).foregroundStyle(.secondary)
                     }
                     .accessibilityHidden(true)
@@ -72,7 +72,10 @@ struct PaceChart: View {
         .chartYScale(domain: chart.low...max(chart.high, chart.low + 1))
         .chartXAxis {
             AxisMarks(values: chart.xTicks.map(\.index)) { value in
-                AxisValueLabel(anchor: .top, collisionResolution: .greedy) {
+                AxisValueLabel(
+                    anchor: value.as(Int.self) == chart.xTicks.first?.index ? .topLeading : .top,
+                    collisionResolution: .greedy
+                ) {
                     if let tick = chart.xTicks.first(where: { $0.index == value.as(Int.self) }) { Text(tick.label) }
                 }
             }
@@ -143,20 +146,27 @@ struct ChartLegend: View {
     let ends: [OverviewView.Chart.End]
 
     var body: some View {
-        FigureStrip {
-            ForEach(ends.filter { $0.on != .spent }, id: \.on) { end in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Line()
-                            .stroke(color(end.on), style: StrokeStyle(lineWidth: 2, dash: dash(end.on)))
-                            .frame(width: 16, height: 2)
-                        Text(end.name).foregroundStyle(.secondary)
-                    }
-                    Text(end.value).monospacedDigit().fontWeight(.medium)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 20) { items }
+            VStack(alignment: .leading, spacing: 8) { items }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var items: some View {
+        ForEach(ends.filter { $0.on != .spent }, id: \.on) { end in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Line()
+                        .stroke(color(end.on), style: StrokeStyle(lineWidth: 2, dash: dash(end.on)))
+                        .frame(width: 16, height: 2)
+                    Text(end.name).foregroundStyle(.secondary)
                 }
-                .font(.footnote)
-                .accessibilityElement(children: .combine)
+                Text(end.value).monospacedDigit().fontWeight(.medium)
             }
+            .font(.footnote)
+            .fixedSize()
+            .accessibilityElement(children: .combine)
         }
     }
 

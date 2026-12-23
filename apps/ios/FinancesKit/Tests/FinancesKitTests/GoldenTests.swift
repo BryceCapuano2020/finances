@@ -36,6 +36,7 @@ private struct AnyParams: Encodable, Sendable {
         case number(Int)
         case period(Period)
         case flag(Bool)
+        case query(TransactionsQuery)
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
@@ -45,8 +46,10 @@ private struct AnyParams: Encodable, Sendable {
                 self = .flag(flag)
             } else if let number = try? container.decode(Int.self) {
                 self = .number(number)
+            } else if let period = try? container.decode(Period.self) {
+                self = .period(period)
             } else {
-                self = .period(try container.decode(Period.self))
+                self = .query(try container.decode(TransactionsQuery.self))
             }
         }
 
@@ -57,6 +60,7 @@ private struct AnyParams: Encodable, Sendable {
             case .number(let number): try container.encode(number)
             case .period(let period): try container.encode(period)
             case .flag(let flag): try container.encode(flag)
+            case .query(let query): try container.encode(query)
             }
         }
     }
@@ -73,6 +77,9 @@ struct GoldenTests {
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,
+        "amount": AmountView.self,
+        "savedFilters": SavedFiltersView.self,
+        "splitDraft": SplitDraftView.self,
         "rule": RuleView.self, "rules": RulesView.self, "transaction": TransactionPageView.self,
         "transactions": TransactionsView.self, "wealth": WealthView.self,
     ]

@@ -8,6 +8,7 @@ import { periodLimits } from "./period.ts";
 
 export const views: Record<string, View> = {
   account: shared.account as View,
+  amount: shared.amount as View,
   accounts,
   budget,
   categories,
@@ -21,6 +22,8 @@ export const views: Record<string, View> = {
   tagChoices: shared.tagChoices as View,
   rule,
   rules,
+  savedFilters: shared.savedFilters as View,
+  splitDraft: shared.splitDraft as View,
   transaction: shared.transaction as View,
   transactions: shared.transactions as View,
   wealth: shared.wealth as View,
