@@ -18,10 +18,6 @@ extension AppStore {
     public func includeBeforeConnected(_ on: Bool) async throws {
         try await edit("backfill", BackfillInput(on: on))
     }
-
-    public func undoChange(_ id: String) async throws {
-        try await edit("undoChange", IdParams(id))
-    }
 }
 
 private struct RenameInput: Encodable, Sendable {

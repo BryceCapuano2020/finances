@@ -67,7 +67,7 @@ struct AccountHistorySection: View {
         busy = change.id
         Task {
             do {
-                try await store.undoChange(change.id)
+                if try await !store.undoChange(change.id) { refused = "Some rows were not undone" }
                 done.insert(change.id)
             } catch ApiError.status(409) {
                 refused = "That item changed since. Nothing was undone."
