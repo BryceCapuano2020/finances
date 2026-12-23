@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/cloud-run.sh
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
-from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record
+from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land
 eval "$(sed -n '/^has_holdouts()/p; /^failed_files()/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -150,4 +150,40 @@ audit; lane_code=1 lane_failed=$'check\n'; go >/dev/null
 expect "an audit where only the lane fails switches it off" "$(cat "$tmp/result") $(switched)" "1  full off"
 audit; lane_code=1 lane_failed=$'holdout\n'; go >/dev/null
 expect "a hidden check GitHub never runs is no disagreement" "$(switched)" on
+audit; lane_code=1; rm -f "$tmp"/log.*; go >/dev/null
+expect "an audit that runs out of time here goes by GitHub" "$(cat "$tmp/result") $(decided 1) $(switched)" "0  full cloud on"
+audit; lane_code=1 features=("polish ") hidden_code=1; go >/dev/null
+expect "out of time with a failed hidden check does not merge" "$(cat "$tmp/result") $(switched)" "1  full hidden on"
+audit; lane_code=1 api_jobs="$red"; go >/dev/null
+expect "out of time with a red GitHub run does not merge" "$(cat "$tmp/result")" "1  full"
+fresh; files=scripts/a.sh lane_code=1; go >/dev/null
+expect "a script change out of time does not merge on GitHub's word" "$(cat "$tmp/result")" "1  full"
+audit; lane_code=1; echo '  1) [chromium] › e2e/a.e2e.ts:1:1 › a' >"$tmp/log.e2e1.log"; go >/dev/null
+expect "a browser failure seen before the limit still counts" "$(cat "$tmp/result")" "1  full"
+printf '  1) [chromium] › e2e/a.e2e.ts:1:1 › a\n  1 flaky\n  9 passed (1m)\n' >"$tmp/log.e2e1.log"; audit; lane_code=1; go >/dev/null
+expect "a flaky test in a finished half does not" "$(cat "$tmp/result")" "0  full"
+rm -f "$tmp"/log.*
+slow_pr() (
+  logbase="$tmp/slow" heads=(abcdef012345) prs=(12) features=("") failed_prs="" dry=false stage_limit=1200
+  rm -f "$logbase".*; [ -z "${1:-}" ] || echo "$1" >"$logbase.failed"
+  stack() { kept=("$@"); }
+  stage() { return 1; }
+  verified_on_main() { return 1; }
+  flaky_batch() { return 1; }
+  lane_fault() { return 1; }
+  resolve() { echo "status $2" >>"$tmp/said"; }
+  report_fail() { echo "verdict FAIL" >>"$tmp/said"; }
+  gh() {
+    case "$*" in
+      *--paginate*) cat "$tmp/comments" ;;
+      *"labels[]=needs-lead"*) echo "label" >>"$tmp/said" ;;
+      *body=*) echo "comment" >>"$tmp/said"; sed -n 's/.*body=//p' <<<"$*" >>"$tmp/comments" ;;
+    esac
+  }
+  : >"$tmp/said"; land 0 >/dev/null 2>&1; echo "$(paste -sd ' ' "$tmp/said")$failed_prs"
+)
+: >"$tmp/comments"
+expect "a PR out of time keeps its PASS and is told once" "$(slow_pr)" "status error comment 12"
+expect "a second time at the same commit goes to the lead" "$(slow_pr)" "status error label comment 12"
+expect "a PR that fails a test still gets a FAIL" "$(slow_pr check)" "status failure verdict FAIL 12"
 exit "$fails"

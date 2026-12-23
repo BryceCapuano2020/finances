@@ -224,6 +224,26 @@ $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
 
+ran_out() {
+  local log
+  [ ! -s "$logbase.failed" ] || return 1
+  for log in "$logbase.e2e1.log" "$logbase.e2e2.log"; do
+    if grep -qE '^ +[0-9]+ passed' "$log" 2>/dev/null && ! grep -qE '^ +[0-9]+ failed' "$log"; then continue; fi
+    ! perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" 2>/dev/null | grep -qE '^ +[0-9]+\) \[' || return 1
+  done
+}
+
+out_of_time() {
+  local pr="$1" head="$2" note
+  note="Out of time at ${head:0:7}:"
+  ! $dry || return 0
+  if gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "$note"; then
+    gh api -X POST "repos/{owner}/{repo}/issues/$pr/labels" -f 'labels[]=needs-lead' >/dev/null 2>&1 || true
+    note="Needs lead: out of time twice at ${head:0:7}."
+  fi
+  gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="$note the merge run stopped after ${stage_limit}s and no test failed. The PASS stands." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+}
+
 hold_for_cloud() {
   local pr="$1" head="$2" state tests note
   state="$(cloud_settled "$head" pull_request "$3")"
@@ -800,12 +820,19 @@ stage() {
   test_batch || code=$?
   result=none
   [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
+  if [ "$code" -ne 0 ] && [ "$mode" != local ] && [ "$result" = pass ] && ran_out; then
+    echo "The full run here ran out of time and no test failed. GitHub passed this commit."
+    if cloud_stage "$SECONDS"; then
+      shadow_record 0 $((SECONDS - started)) cloud pass || true
+      return 0
+    fi
+  fi
   case "$mode:$code:$result" in cloud:0:red*) echo "DISAGREEMENT: GitHub says $result and the full run here passes. The run here decides." ;; esac
   shadow_record "$code" $((SECONDS - started)) "$([ "$mode" = audit ] && echo audit || echo local)" "$result" || true
   if [ "$mode" = audit ]; then
     case "$code:$result" in
       0:red*) cloud_off "$shadow_branch passes here and GitHub says $result" ;;
-      [1-9]*:pass) only_hidden_failed || cloud_off "$shadow_branch fails here and passes on GitHub" ;;
+      [1-9]*:pass) ran_out || only_hidden_failed || cloud_off "$shadow_branch fails here and passes on GitHub" ;;
     esac
   fi
   return "$code"
@@ -877,6 +904,12 @@ land() {
   fi
   if [ ${#list[@]} -eq 1 ]; then
     failed_prs="$failed_prs ${prs[${list[0]}]}"
+    if ran_out; then
+      resolve "${heads[${list[0]}]}" error "The merge run ran out of time. No test failed."
+      echo "PR ${prs[${list[0]}]} ran out of time and no test failed. Its PASS stands." >&2
+      out_of_time "${prs[${list[0]}]}" "${heads[${list[0]}]}"
+      return 0
+    fi
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
     report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"
