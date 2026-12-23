@@ -14,7 +14,7 @@ import {
   staleAccounts,
 } from "@finances/core";
 import { bankChecks } from "./banks.ts";
-import { historyFrom, loadReference } from "./load.ts";
+import { historyFrom } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const row = s.obj({
@@ -86,7 +86,7 @@ export const listAccounts = readTool({
         (a) => needsSignIn(a, checks),
       ).map((a) => a.id),
     );
-    const linked = all.some((a) => a.closedOn) ? (await loadReference(ctx)).accounts : all;
+    const linked = await ctx.ledger.linkedAccounts();
     const pageOfRows = (id: string) => {
       const ids = accountRowIds({ accounts: linked, transactions: [] }, id);
       return ids.length > 1 ? { history_account_ids: ids } : {};
