@@ -99,10 +99,10 @@ export const demoTransactions = (): Transaction[] => {
   last("t-market-split");
   add("2026-09-15", "checking", "Lee Park", null, 4_500);
   last("t-market-lee");
-  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -475);
   list.at(-1)!.reviewed = true;
   last("t-cafe-posted");
-  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -475);
   last("t-cafe-pending");
   list.at(-1)!.pending = true;
   list.at(-1)!.reviewed = true;

@@ -27,12 +27,12 @@ describe("demo figures the Goals removal must not change", () => {
       netWorth: headline.netWorthCents,
     }).toMatchInlineSnapshot(`
       {
-        "expense": 277271,
+        "expense": 277583,
         "income": 960000,
-        "net": 682729,
+        "net": 682417,
         "netWorth": 16778500,
-        "rate": 0.7111760416666667,
-        "saved": 42700,
+        "rate": 0.7108510416666667,
+        "saved": 42400,
       }
     `);
   });
@@ -43,10 +43,10 @@ describe("demo figures the Goals removal must not change", () => {
       planSums(rows.map((r) => ({ plannedCents: r.plannedCents ?? 0, spentCents: r.spentCents }))),
     ).toMatchInlineSnapshot(`
       {
-        "leftCents": 152503,
+        "leftCents": 152191,
         "overCents": 0,
         "plannedCents": 414600,
-        "spentCents": 262097,
+        "spentCents": 262409,
       }
     `);
   });

@@ -100,7 +100,7 @@ test.describe("numbers agree", () => {
     const [x, y] = header.split(" of ").map(dollars);
     expect(y).toBe(sum(plans.map(dollars)));
     expect(Math.abs((x ?? 0) - sum(spent.map(dollars)))).toBeLessThanOrEqual(spent.length / 2);
-    await expect(aside(page, "Flexible")).toHaveText("$473 of $1,495 planned");
+    await expect(aside(page, "Flexible")).toHaveText("$476 of $1,495 planned");
 
     const heads = await page.locator("section.card .card-head .aside").allInnerTexts();
     const pairs = heads.map((h) => h.split(/ of | paid| planned/).filter(Boolean));

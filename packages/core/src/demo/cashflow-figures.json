@@ -3,8 +3,8 @@
     "soFar": {
       "headline": {
         "incomeCents": 320000,
-        "spentCents": 277300,
-        "savedCents": 42700,
+        "spentCents": 277600,
+        "savedCents": 42400,
         "ratePercent": 13
       },
       "expectedIncomeCents": 640000,
@@ -61,13 +61,13 @@
         },
         {
           "id": "group:Food",
-          "valueCents": 39300,
+          "valueCents": 39600,
           "projectedCents": 0,
-          "landedCents": 39300,
+          "landedCents": 39600,
           "usualCents": 21900,
           "avgCents": 76900,
           "compareCents": 21900,
-          "changeCents": 17400
+          "changeCents": 17700
         },
         {
           "id": "group:Health",
@@ -101,9 +101,9 @@
         },
         {
           "id": "saved",
-          "valueCents": 682700,
+          "valueCents": 682400,
           "projectedCents": 0,
-          "landedCents": 42700,
+          "landedCents": 42400,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -161,13 +161,13 @@
         },
         {
           "id": "cat:coffee",
-          "valueCents": 2200,
+          "valueCents": 2500,
           "projectedCents": 0,
-          "landedCents": 2200,
+          "landedCents": 2500,
           "usualCents": 2000,
           "avgCents": 6300,
           "compareCents": 2000,
-          "changeCents": 200
+          "changeCents": 500
         },
         {
           "id": "cat:gym",
@@ -201,9 +201,9 @@
         },
         {
           "id": "sum:spent",
-          "valueCents": 277300,
+          "valueCents": 277600,
           "projectedCents": 0,
-          "landedCents": 277300,
+          "landedCents": 277600,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -238,7 +238,7 @@
         {
           "source": "hub",
           "target": "group:Food",
-          "shownCents": 39300,
+          "shownCents": 39600,
           "sharePercent": 12
         },
         {
@@ -262,7 +262,7 @@
         {
           "source": "hub",
           "target": "saved",
-          "shownCents": 42700,
+          "shownCents": 42400,
           "sharePercent": 13
         },
         {
@@ -298,7 +298,7 @@
         {
           "source": "group:Food",
           "target": "cat:coffee",
-          "shownCents": 2200,
+          "shownCents": 2500,
           "sharePercent": 1
         },
         {
@@ -324,9 +324,9 @@
     "projected": {
       "headline": {
         "incomeCents": 960000,
-        "spentCents": 398200,
-        "savedCents": 561800,
-        "ratePercent": 59
+        "spentCents": 398500,
+        "savedCents": 561500,
+        "ratePercent": 58
       },
       "expectedIncomeCents": 640000,
       "nodes": [
@@ -372,13 +372,13 @@
         },
         {
           "id": "group:Food",
-          "valueCents": 94300,
+          "valueCents": 94600,
           "projectedCents": 55000,
-          "landedCents": 94300,
+          "landedCents": 94600,
           "usualCents": 21900,
           "avgCents": 76900,
           "compareCents": 76900,
-          "changeCents": 17400
+          "changeCents": 17700
         },
         {
           "id": "group:Transport",
@@ -432,9 +432,9 @@
         },
         {
           "id": "saved",
-          "valueCents": 561800,
+          "valueCents": 561500,
           "projectedCents": 0,
-          "landedCents": 561800,
+          "landedCents": 561500,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -492,13 +492,13 @@
         },
         {
           "id": "cat:coffee",
-          "valueCents": 6500,
+          "valueCents": 6800,
           "projectedCents": 4300,
-          "landedCents": 6500,
+          "landedCents": 6800,
           "usualCents": 2000,
           "avgCents": 6300,
           "compareCents": 6300,
-          "changeCents": 200
+          "changeCents": 500
         },
         {
           "id": "cat:insurance",
@@ -562,9 +562,9 @@
         },
         {
           "id": "sum:spent",
-          "valueCents": 398200,
+          "valueCents": 398500,
           "projectedCents": 120900,
-          "landedCents": 398200,
+          "landedCents": 398500,
           "usualCents": null,
           "avgCents": null,
           "compareCents": null,
@@ -593,7 +593,7 @@
         {
           "source": "hub",
           "target": "group:Food",
-          "shownCents": 94300,
+          "shownCents": 94600,
           "sharePercent": 10
         },
         {
@@ -629,8 +629,8 @@
         {
           "source": "hub",
           "target": "saved",
-          "shownCents": 561800,
-          "sharePercent": 59
+          "shownCents": 561500,
+          "sharePercent": 58
         },
         {
           "source": "group:Housing",
@@ -665,7 +665,7 @@
         {
           "source": "group:Food",
           "target": "cat:coffee",
-          "shownCents": 6500,
+          "shownCents": 6800,
           "sharePercent": 1
         },
         {
