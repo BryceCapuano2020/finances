@@ -69,12 +69,12 @@ const ROUTES: Record<string, Coverage> = {
 
   "GET /api/accounts": { tool: "list_accounts" },
   "PATCH /api/accounts/:id": { tool: "update_account", as: { userName: "name" } },
-  "GET /api/account-history": { exempt: "Gap: no balance history per account yet" },
+  "GET /api/account-history": { tool: "get_net_worth" },
   "GET /api/net-worth": {
     tool: "get_net_worth",
     not: {
       backfill: "Follows the netWorthBackfill preference, set with set_preferences",
-      accounts: "Gap: no series per account yet",
+      accounts: "Per account balances come from the account argument",
     },
   },
   "GET /api/investments/performance": { tool: "get_investments" },

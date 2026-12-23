@@ -6871,6 +6871,10 @@
             "type": "string",
             "enum": ["day", "month"]
           },
+          "account": {
+            "type": "string",
+            "description": "Also give this account's balances"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -6974,6 +6978,22 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "account_history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "balance_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "balance_cents": {
+                  "type": "integer"
                 }
               }
             }

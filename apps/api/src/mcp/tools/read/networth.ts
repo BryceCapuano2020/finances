@@ -24,6 +24,20 @@ const FIRST_DAY = "1970-01-01";
 const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "ALL"] as const;
 const TYPES = ["cash", "investment", "other", "credit", "loan"] as const;
 
+const monthEnds = <T extends { date: string }>(rows: T[]) =>
+  rows.filter((r, i) => r.date.slice(0, 7) !== rows[i + 1]?.date.slice(0, 7));
+
+const balanceHistory = async (ctx: ToolContext, account: string, from: string, to: string) => {
+  const known = (await ctx.ledger.accounts()).some((a) => a.id === account);
+  if (!known || !ctx.allows(account))
+    throw invalidInput("No account with that id", "Use an id from list_accounts.", {
+      account: "manual:checking",
+    });
+  return (await ctx.ledger.accountBalances()).filter(
+    (b) => b.accountId === account && b.date >= from && b.date <= to,
+  );
+};
+
 const group = s.obj({
   group: s.oneOf(TYPES),
   total_cents: s.cents(),
@@ -53,6 +67,7 @@ export const getNetWorth = readTool({
     ...YEAR_RANGE,
     range: s.describe(s.opt(s.oneOf(RANGES)), "Replaces from and to and adds change"),
     interval: s.opt(s.oneOf(["day", "month"])),
+    account: s.describe(s.opt(s.str()), "Also give this account's balances"),
     ...PAGING,
     response_format: FORMAT,
   }),
@@ -72,6 +87,7 @@ export const getNetWorth = readTool({
     ),
     next_cursor: s.nullable(s.str()),
     groups: s.arr(group),
+    account_history: s.opt(s.arr(s.obj({ date: s.date(), balance_cents: s.cents() }))),
     change: s.opt(
       s.obj({
         start_date: s.date(),
@@ -103,6 +119,7 @@ export const getNetWorth = readTool({
           interval: "day",
         },
       );
+    const balances = input.account ? await balanceHistory(ctx, input.account, from, to) : undefined;
     const snapshot = await loadSnapshot(ctx);
     const open = openAccounts(snapshot.accounts);
     const current = headlineFigures(snapshot, ctx.today, historyFrom(ctx)).netWorthCents;
@@ -117,13 +134,7 @@ export const getNetWorth = readTool({
     const bands = to < ctx.today ? history : alignBands(history, open);
     const bandRows = bands.length > 0 ? bands : [openBandPoint(open, ctx.today)];
     const rows = aligned.map((p, i) => ({ p, band: bandRows[i] }));
-    const kept =
-      interval === "day"
-        ? rows
-        : rows.filter(
-            (r, i) =>
-              i === rows.length - 1 || rows[i + 1]?.p.date.slice(0, 7) !== r.p.date.slice(0, 7),
-          );
+    const kept = interval === "day" ? rows : monthEnds(rows.map((r) => ({ ...r, date: r.p.date })));
     const query = JSON.stringify({ from, to, interval });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit, 100);
@@ -139,6 +150,14 @@ export const getNetWorth = readTool({
               change_cents: view.changeCents,
               left_out: view.leftOut,
             },
+          }
+        : {}),
+      ...(balances
+        ? {
+            account_history: (interval === "day" ? balances : monthEnds(balances)).map((b) => ({
+              date: b.date,
+              balance_cents: b.balanceCents,
+            })),
           }
         : {}),
       currency: CURRENCY,
