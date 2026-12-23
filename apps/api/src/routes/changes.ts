@@ -1,6 +1,7 @@
 import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { ROW_CHANGED } from "../db/write/preview.ts";
 import { boundedInt, isoDate, stringList } from "../parse.ts";
 import { emitFor } from "../telemetry/context.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
@@ -59,7 +60,10 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "undone":
         return conflict("session was already undone");
       case "stale":
-        return conflict("later changes edited every row of the session", outcome.rows);
+        return conflict(
+          outcome.raced ? ROW_CHANGED : "later changes edited every row of the session",
+          outcome.rows,
+        );
       case "done":
         emitFor(c.env, "undo.batch", {
           kind: "session",
@@ -82,7 +86,10 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "undone":
         return conflict("changes were already undone");
       case "stale":
-        return conflict("later changes edited the same fields", outcome.rows);
+        return conflict(
+          outcome.raced ? ROW_CHANGED : "later changes edited the same fields",
+          outcome.rows,
+        );
       case "preview":
         return badRequest("group undo has no preview here");
       case "done":
@@ -101,7 +108,10 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "undone":
         return conflict("change was already undone");
       case "stale":
-        return conflict("a later change edited the same fields", outcome.rows);
+        return conflict(
+          outcome.raced ? ROW_CHANGED : "a later change edited the same fields",
+          outcome.rows,
+        );
       case "preview":
         return c.json({ rows: outcome.rows, skipped: outcome.skipped });
       case "done":

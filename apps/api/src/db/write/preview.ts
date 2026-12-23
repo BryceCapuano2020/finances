@@ -199,5 +199,7 @@ export const guardStatements = (db: D1Database, guards: Guard[]) =>
         );
   });
 
+export const ROW_CHANGED = "a row changed while this write ran";
+
 export const isGuardFailure = (e: unknown) =>
   e instanceof Error && /write_guard_failed/.test(e.message);

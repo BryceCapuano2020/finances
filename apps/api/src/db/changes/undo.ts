@@ -7,6 +7,7 @@ import {
 } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
+import { guardedUndo, type SeenRow, undoGuards } from "./guard.ts";
 import { orphanedRows } from "./orphans.ts";
 import {
   changeBatch,
@@ -25,7 +26,7 @@ export type UndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -80,7 +81,7 @@ export const withoutStranded = (fresh: StoredRow[], all: StoredRow[]) => {
 
 const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
   const rows = await storedRows(db, id);
-  if (!readInFull(rows)) return { fresh: [], skipped: rows };
+  if (!readInFull(rows)) return { fresh: [] as SeenRow[], skipped: rows };
   const current = await currentRecords(db, id, rows);
   const now = (r: StoredRow) =>
     overlay.has(rowKey(r)) ? overlay.get(rowKey(r)) : current.get(rowKey(r));
@@ -89,10 +90,10 @@ const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
     r.tbl === RETIRED_TABLE ||
     orphans.has(r) ||
     isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
-  const fresh = withoutStranded(
+  const fresh: SeenRow[] = withoutStranded(
     rows.filter((r) => !stale(r)),
     rows,
-  );
+  ).map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null }));
   return { fresh, skipped: rows.filter(stale) };
 };
 
@@ -108,7 +109,7 @@ const refusesSync = (batch: ChangeBatch, options: UndoOptions) =>
 
 export interface UndoPlan {
   batch: ChangeBatch;
-  fresh: StoredRow[];
+  fresh: SeenRow[];
   skipped: ChangeRow[];
 }
 
@@ -212,8 +213,13 @@ export const undoChange = async (
     };
   const undoId = crypto.randomUUID();
   const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh], plan.fresh);
-  const extra = { first: down.statements, captures: [], statements: [] };
-  await db.batch(undoStatements(db, log, plan, undoId, extra));
+  const first = [...(await undoGuards(db, [id], plan.fresh)), ...down.statements];
+  const extra = { first, captures: [], statements: [] };
+  const result = await guardedUndo(db, [id], () =>
+    db.batch(undoStatements(db, log, plan, undoId, extra)),
+  );
+  if (result === "raced")
+    return { kind: "stale", rows: plan.fresh.flatMap(toChangeRows), raced: true };
   const undone = await changeBatch(db, undoId);
   return undone ? { kind: "done", batch: undone, skipped: plan.skipped } : { kind: "undone" };
 };

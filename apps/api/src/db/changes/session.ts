@@ -1,6 +1,8 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, netOutSession } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
+import { ROW_CHANGED } from "../write/preview.ts";
 import type { ChangeLog } from "./capture.ts";
+import { guardedUndo, undoGuards } from "./guard.ts";
 import { changeBatch, toChangeRows } from "./read.ts";
 import {
   type LoggedWrites,
@@ -16,7 +18,7 @@ export type SessionUndoOutcome =
   | { kind: "sync" }
   | { kind: "undone" }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
-  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true }
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
 
 export interface SessionUndoOptions extends UndoOptions {
@@ -58,15 +60,17 @@ export const undoSession = async (
   log: ChangeLog,
   openMonth: OpenMonth,
   sessionId: string | string[],
-  {
+  given: SessionUndoOptions = {},
+  attempt = 1,
+): Promise<SessionUndoOutcome> => {
+  const {
     also = [],
     logged,
     alsoWhenStale = false,
     allowBatch,
     dryRun = false,
     ...options
-  }: SessionUndoOptions = {},
-): Promise<SessionUndoOutcome> => {
+  } = given;
   const sessions = await Promise.all([sessionId].flat().map((id) => sessionBatches(db, id)));
   const all = sessions.flat();
   if (allowBatch) {
@@ -101,20 +105,31 @@ export const undoSession = async (
   const nothingRestored = !plans.length && skipped.length > 0;
   const last = plans.length - 1;
   const unlogged = [...also, ...(plans.length ? [] : (logged?.statements ?? []))];
+  const fresh = plans.flatMap((p) => p.fresh);
+  const undoing = plans.map((p) => p.batch.id);
   const down = await writeDownBeforeUndo(
     db,
     openMonth,
     plans.map((p) => p.fresh),
-    plans.flatMap((p) => p.fresh),
+    fresh,
   );
   const statements = [
+    ...(plans.length ? await undoGuards(db, undoing, fresh) : []),
     ...down.statements,
     ...plans.flatMap((plan, i) =>
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
     ),
     ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
   ];
-  if (statements.length) await db.batch(statements);
+  const result = statements.length
+    ? await guardedUndo(db, undoing, () => db.batch(statements))
+    : "written";
+  const rollback = options.allowSync && (alsoWhenStale || !also.length);
+  if (result !== "written" && rollback) {
+    if (attempt === 3) throw new Error(ROW_CHANGED);
+    return undoSession(db, log, openMonth, sessionId, given, attempt + 1);
+  }
+  if (result === "raced") return { kind: "stale", rows: fresh.flatMap(toChangeRows), raced: true };
   if (!all.length) return { kind: "missing" };
   const batches = (await Promise.all(undoIds.map((id) => changeBatch(db, id)))).filter(
     (b): b is ChangeBatch => b !== null,
