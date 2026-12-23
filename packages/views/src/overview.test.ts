@@ -36,6 +36,7 @@ interface Row {
   id: string;
   amount: unknown;
   net: unknown;
+  tags: string[];
 }
 type Recent = { calendar: { recent: { rows: Row[] }[] } };
 type Listed = { groups: { rows: Row[] }[] };
