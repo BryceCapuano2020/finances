@@ -274,6 +274,7 @@ export interface Snapshot {
   paybackLinks?: PaybackLink[];
   mergedKeepIds?: string[];
   evidence?: Transaction[];
+  serverJudged?: { groups: string[]; unposted: string[] };
   unpostedIds?: ReadonlySet<string>;
   tags?: Tag[];
   budgetSettings?: BudgetSettings;

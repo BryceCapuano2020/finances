@@ -227,6 +227,56 @@ export const defineNeverPostedTests = () => {
       await expect(tag).toHaveCount(1);
     });
 
+  test("a tag the server judged is read again after an edit", async ({ page }) => {
+    const whole = withHold();
+    const hold = whole.transactions.find((t) => t.id === HOLD);
+    if (!hold) throw new Error("fixture lost a row");
+    // An old held charge that does not fit leaves the server to judge it.
+    const old = { ...hold, id: "monarch:old", date: "2025-01-05", amountCents: -700 };
+    let saved = { ...whole, transactions: [...whole.transactions, old] };
+    const loaded = () => windowed(saved as never, "2026-01-01", 0);
+    expect(loaded().serverJudged).toBeDefined();
+    await openLive(page, "/spending/transactions?q=Harbor", {
+      "GET /api/snapshot": (r) => r.fulfill({ json: loaded() }),
+      "GET /api/transactions": (r) => r.fulfill({ json: saved.transactions }),
+      [`PATCH /api/transactions/${HOLD}`]: (r: Route) => {
+        const filed = (t: (typeof saved.transactions)[number]) =>
+          t.id === HOLD ? { ...t, categoryId: "restaurants" } : t;
+        saved = { ...saved, transactions: saved.transactions.map(filed) };
+        return r.fulfill({ json: {} });
+      },
+    });
+    const row = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
+    const tag = row.getByText("Never posted", { exact: true });
+    await expect(tag).toHaveCount(1);
+    await row.locator(".tx-main").click();
+    const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
+    await pick(page.locator(".drawer"), "Category", "Restaurants");
+    await reread;
+    await expect(row).toContainText("Restaurants");
+    await expect(tag).toHaveCount(1);
+  });
+
+  test("a charge paged in from an older year is tagged by the id the server sent", async ({
+    page,
+  }) => {
+    const whole = withHold();
+    const hold = whole.transactions.find((t) => t.id === HOLD);
+    const bank = whole.transactions.find((t) => t.id === "plaid:later");
+    if (!hold || !bank) throw new Error("fixture lost a row");
+    const old = { ...hold, id: "monarch:old", date: "2025-01-05", amountCents: -700 };
+    const feed = { ...bank, id: "plaid:long-ago", date: "2025-01-01" };
+    const full = { ...whole, transactions: [...whole.transactions, old, feed] };
+    const loaded = windowed(full as never, "2026-01-01", 0);
+    const held = [...loaded.transactions, ...(loaded.evidence ?? [])];
+    expect(held.map((t) => t.id)).not.toContain(old.id);
+    await openLive(page, "/spending/transactions?q=Harbor", {
+      "GET /api/snapshot": (r) => r.fulfill({ json: loaded }),
+      "GET /api/transactions": (r) => r.fulfill({ json: full.transactions }),
+    });
+    await tagged(page.locator(`.tx-block[data-tx-id="${old.id}"]`));
+  });
+
   test("a never posted charge changes no figure on any screen", async ({ page, context }) => {
     const without = await figures(page, false);
     const other = await context.newPage();

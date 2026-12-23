@@ -2,6 +2,7 @@ import {
   type Account,
   addDays,
   type Snapshot as CoreSnapshot,
+  editNeedsReread,
   editWithEvidence,
   type Insight,
   type NetWorthBandPoint,
@@ -378,7 +379,7 @@ export const DataProvider = ({
       stale?: (before: Snapshot) => boolean,
     ) => {
       const before = current.current;
-      const reread = !!before && !!stale?.(before.snapshot);
+      const reread = !!before && (editNeedsReread(before.snapshot) || !!stale?.(before.snapshot));
       update(change);
       const after = current.current;
       if (demo) return;

@@ -6,6 +6,7 @@ export { editWithEvidence } from "./evidence.ts";
 export { withoutHub, withoutSingleHub } from "./hub.ts";
 export { netTransactions } from "./net.ts";
 export {
+  editNeedsReread,
   isNeverPosted,
   mayNeverPost,
   neverPostedIds,
