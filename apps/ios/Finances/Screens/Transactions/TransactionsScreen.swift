@@ -92,36 +92,47 @@ struct TransactionsScreen: View {
         }
     }
 
-    @ViewBuilder
     private func chips(_ view: TransactionsView) -> some View {
-        if view.toReview != nil || !view.filters.chips.isEmpty {
-            Section {
+        Section {
+            HStack(spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         if let toReview = view.toReview, query.reviewed != false {
-                            Button(toReview) { query.reviewed = false }
+                            Button { query.reviewed = false } label: { chip(toReview) }
                         }
-                        ForEach(view.filters.chips, id: \.key) { chip in
+                        ForEach(view.filters.chips, id: \.key) { filter in
                             Button {
-                                query.remove(chip.key)
+                                query.remove(filter.key)
                             } label: {
                                 HStack(spacing: 6) {
-                                    Text(chip.label)
+                                    chip(filter.label)
                                     Image(systemName: "xmark").font(.caption2.weight(.bold))
                                 }
                             }
-                            .accessibilityLabel("Remove \(chip.label)")
+                            .accessibilityLabel("Remove \(filter.label)")
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .font(.subheadline)
-                    .frame(minHeight: 44)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                if !editMode.isEditing {
+                    Button { editMode = .active } label: { chip("Select") }
+                }
+                Button { filtering = true } label: {
+                    Image(systemName: view.filters.active
+                        ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .frame(minWidth: 24, minHeight: 30)
+                }
+                .accessibilityLabel("Filters")
             }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .font(.subheadline)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
+    }
+
+    private func chip(_ text: String) -> some View {
+        Text(text).lineLimit(1).frame(minHeight: 30)
     }
 
     private func section(_ section: TransactionsView.Group, _ view: TransactionsView) -> some View {
@@ -227,17 +238,10 @@ struct TransactionsScreen: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button(editMode.isEditing ? "Done" : "Select") {
-                if editMode.isEditing { finishSelecting() } else { editMode = .active }
+        if editMode.isEditing {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") { finishSelecting() }
             }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(
-                "Filters",
-                systemImage: view?.filters.active == true
-                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-            ) { filtering = true }
         }
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
