@@ -72,8 +72,9 @@ export const writeDown = (
   budget: BudgetLine[],
   months: IsoMonth[],
   openMonth: IsoMonth,
+  restores: (line: BudgetLine) => boolean = () => false,
 ) => {
-  const lines = writtenDown(budget, months, openMonth);
+  const lines = writtenDown(budget, months, openMonth).filter((l) => !restores(l));
   const statements = [...new Set(lines.map((l) => l.month))].map((month) =>
     writeOnce(
       db,
@@ -88,6 +89,7 @@ export const writeDownBeforeUndo = async (
   db: D1Database,
   openMonth: OpenMonth,
   batches: StoredRow[][],
+  restored: StoredRow[],
 ) => {
   const months = batches
     .filter((rows) => !rows.some((r) => r.tbl === "category_merges"))
@@ -95,7 +97,13 @@ export const writeDownBeforeUndo = async (
     .filter((r) => r.tbl === "budget_lines")
     .map((r) => (JSON.parse(r.key_json) as [IsoMonth])[0]);
   const open = openMonth();
-  return writeDown(db, await budgetLines(db, months, open), months, open);
+  const restoring = new Set(
+    restored.filter((r) => r.tbl === "budget_lines" && r.before_json).map((r) => r.key_json),
+  );
+  const budget = await budgetLines(db, months, open);
+  return writeDown(db, budget, months, open, (l) =>
+    restoring.has(JSON.stringify([l.month, l.categoryId])),
+  );
 };
 
 export const writePlan = async (

@@ -104,7 +104,7 @@ export const undoGroup = async (
     to: parseRecord(r.before_json),
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
-  const down = await writeDownBeforeUndo(db, openMonth, batchRows);
+  const down = await writeDownBeforeUndo(db, openMonth, batchRows, fresh);
   await log.write(
     [
       ...tables.map((t) =>

@@ -211,7 +211,7 @@ export const undoChange = async (
       skipped: plan.skipped,
     };
   const undoId = crypto.randomUUID();
-  const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh]);
+  const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh], plan.fresh);
   const extra = { first: down.statements, captures: [], statements: [] };
   await db.batch(undoStatements(db, log, plan, undoId, extra));
   const undone = await changeBatch(db, undoId);

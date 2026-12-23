@@ -9,7 +9,6 @@ export interface Tracked {
   columns: string[];
   prefix?: string;
   partial?: boolean;
-  replaces?: boolean;
   tagSet?: boolean;
   fill?: Record<string, string>;
   label?: Sql;
@@ -246,7 +245,6 @@ export const TRACKED: Tracked[] = [
     table: "budget_lines",
     entity: "budget_line",
     keys: ["month", "category_id"],
-    replaces: true,
     columns: ["month", "category_id", "planned_cents", "rollover_cents", "source"],
     label: ([, category]) => `(SELECT name FROM categories WHERE id = ${category})`,
     date: ([month]) => month as string,
