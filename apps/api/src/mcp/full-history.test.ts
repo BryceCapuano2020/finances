@@ -2,7 +2,9 @@ import {
   cashFlowViews,
   categoriesWithHistory,
   categoryAverages,
+  categoryMonthly,
   categoryPace,
+  categoryTopMerchants,
   comparePeriod,
   historyStart,
   includedFlexible,
@@ -183,6 +185,29 @@ describe("a question about the past is answered from the whole history", () => {
     const out = await tool(getSpending, { month: "2030-01", category: "c1" });
     const pace = categoryPace(full, "c1", "2030-01", TODAY);
     expect(out.category_page.avg_month_cents).toBe(pace.avgMonthCents);
+  });
+
+  it("gives the thirteenth month's category page as the screen draws it", async () => {
+    const { ledger, tool } = await setup();
+    const month = "2029-12";
+    const app = await ledger.snapshot(historyStart(TODAY), TODAY);
+    const longer = await ledger.snapshot(longerStart(TODAY), TODAY);
+    const out = (await tool(getSpending, { month, category: "c1" })).category_page;
+    const pace = categoryPace(app, "c1", month, TODAY);
+    const bars = categoryMonthly(app, "c1", "2030-12", month);
+    expect(bars).toHaveLength(13);
+    expect(out).toMatchObject({
+      spent_cents: pace.spentCents,
+      avg_month_cents: pace.avgMonthCents,
+      avg_to_date_cents: pace.avgToDateCents,
+      gap_cents: pace.gapCents,
+    });
+    expect(out.months.map((m: any) => [m.month, m.spent_cents])).toEqual(
+      bars.map((b) => [b.month, b.cents]),
+    );
+    expect(out.top_merchants_year.map((m: any) => m.spent_cents)).toEqual(
+      categoryTopMerchants(longer, "c1", month).year.map((m) => m.cents),
+    );
   });
 
   it("lists an old month's rows to review and refunds to pair", async () => {

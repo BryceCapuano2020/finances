@@ -8,7 +8,7 @@ import { type CompareTo, comparePeriod, periodCompareAvailability } from "../per
 import { heldAxis } from "../period/pace-axis.ts";
 import { periodOf } from "../period/period.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
-import { categoryTopMerchants } from "./category-view.ts";
+import { categoryMonthly, categoryPace, categoryTopMerchants } from "./category-view.ts";
 import { includedFlexible } from "./flexible.ts";
 import { longerStart, merchantsLackRows, referenceReserveCents, usualLacksRows } from "./longer.ts";
 import { windowed } from "./older.ts";
@@ -63,6 +63,34 @@ describe("a past month near the start of the loaded rows", () => {
         expect(categoryTopMerchants(shown, id, month)).toEqual(
           categoryTopMerchants(full, id, month),
         );
+    });
+  });
+
+  it("shows the thirteenth month of a category as the full history does", () => {
+    holds(snapshotArb, ({ snapshot, today }) => {
+      const full = everyMonth(snapshot, today);
+      const loaded = windowed(full, historyStart(today));
+      const current = monthOf(today);
+      const month = addMonths(current, -12);
+      for (const { id } of full.categories) {
+        const bars = categoryMonthly(loaded, id, current, month);
+        expect(bars.map((b) => b.month)).toContain(month);
+        expect(bars).toEqual(categoryMonthly(full, id, current, month));
+        expect(categoryPace(loaded, id, month, today)).toEqual(
+          categoryPace(full, id, month, today),
+        );
+      }
+    });
+  });
+
+  it("adds a thirteenth bar for that month alone", () => {
+    holds(fc.record({ drawn: snapshotArb, back: fc.integer({ min: 0, max: 14 }) }), (at) => {
+      const { snapshot, today } = at.drawn;
+      const current = monthOf(today);
+      const asked = addMonths(current, -at.back);
+      const bars = categoryMonthly(snapshot, "any", current, asked);
+      expect(bars).toHaveLength(at.back === 12 ? 13 : 12);
+      expect(bars.at(-1)?.month).toBe(current);
     });
   });
 

@@ -105,7 +105,10 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const current = monthOf(today);
   const category = snapshot.categories.find((c) => c.id === id);
   const core = useMemo(() => coreSnapshot(snapshot), [snapshot]);
-  const months = useMemo(() => categoryMonthly(core, id, current), [core, id, current]);
+  const months = useMemo(
+    () => categoryMonthly(core, id, current, asked),
+    [core, id, current, asked],
+  );
   const [picked, setPicked] = useState<string | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const [step, setStep] = useState<"edit" | "delete" | null>(null);
@@ -218,7 +221,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         </div>
         <div className="obj-chart-wrap">
           <div className="obj-chart-head">
-            <span className="label">Last 12 months</span>
+            <span className="label">Last {months.length} months</span>
           </div>
           <MonthBars
             bars={bars}

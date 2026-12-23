@@ -40,9 +40,12 @@ export const categoryMonthly = (
   snapshot: Snapshot,
   categoryId: string,
   month: IsoMonth,
-): CategoryMonth[] =>
-  Array.from({ length: CATEGORY_MONTHS }, (_, i) => {
-    const m = addMonths(month, i + 1 - CATEGORY_MONTHS);
+  asked?: string | null,
+): CategoryMonth[] => {
+  const before = asked === addMonths(month, -CATEGORY_MONTHS) ? 1 : 0;
+  const length = CATEGORY_MONTHS + before;
+  return Array.from({ length }, (_, i) => {
+    const m = addMonths(month, i + 1 - length);
     return {
       month: m,
       cents: monthSpendByCategory(snapshot, m, true).get(categoryId) ?? 0,
@@ -51,6 +54,7 @@ export const categoryMonthly = (
         .reduce((sum, l) => sum + l.plannedCents, 0),
     };
   });
+};
 
 export const categoryPace = (
   snapshot: Snapshot,
