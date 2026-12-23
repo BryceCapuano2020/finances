@@ -19,37 +19,48 @@ const needsFit = (el: HTMLElement) => {
   return isCut(text, box);
 };
 
-const fit = (el: HTMLElement, text: string) => {
-  const shrunk = el.style.fontSize !== "";
-  const before = widths(el);
-  if (!shrunk && !isCut(before.text, before.box)) return;
-  const current = shrunk ? FIT_SCALES.indexOf(Number(el.dataset.fit) as 1) : 0;
-  const step = fitStep(before.text, before.box, Math.max(current, 0));
-  reset(el);
-  const base = Number.parseFloat(getComputedStyle(el).fontSize);
-  const line = el.offsetHeight;
-  el.dataset.fit = String(FIT_SCALES[step]);
-  if (step > 0) {
-    el.style.fontSize = `${base * (FIT_SCALES[step] ?? 1)}px`;
+// Each step runs over every row before the next one starts, so the browser lays the list out a
+// few times in all and not once per row.
+const fitAll = (els: HTMLElement[]) => {
+  for (const el of els) reset(el);
+  const cut = els.flatMap((el) => {
+    const { text, box } = widths(el);
+    return isCut(text, box) ? [{ el, scale: FIT_SCALES[fitStep(text, box, 0)] ?? 1 }] : [];
+  });
+  const sized = cut.map(({ el, scale }) => ({
+    el,
+    size: Number.parseFloat(getComputedStyle(el).fontSize) * scale,
+    line: el.offsetHeight,
+  }));
+  for (const { el, size, line } of sized) {
+    el.style.fontSize = `${size}px`;
     el.style.lineHeight = `${line}px`;
   }
-  const after = widths(el);
-  if (isCut(after.text, after.box)) el.title = text;
+  const stillCut = sized.filter(({ el }) => {
+    const { text, box } = widths(el);
+    return isCut(text, box);
+  });
+  for (const { el } of stillCut) el.title = watched.get(el)?.text ?? "";
 };
 
 // One observer serves every FitText, so the browser keeps a single observation list
 // no matter how many rows are mounted.
-type Watched = { refit: () => void; width: number };
+type Watched = { text: string; width: number };
 const watched = new Map<Element, Watched>();
 let shared: ResizeObserver | null = null;
 let frame = 0;
+let windowWidth = 0;
 let pending = new Set<Element>();
 
 const flush = () => {
   const batch = pending;
   pending = new Set();
-  const cut = [...batch].filter((el) => el instanceof HTMLElement && needsFit(el));
-  for (const target of cut) watched.get(target)?.refit();
+  fitAll([...batch].filter((el) => el instanceof HTMLElement).filter(needsFit));
+};
+
+const schedule = () => {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(flush);
 };
 
 // A font that arrives after the first fit changes the text width but not the box, so the
@@ -57,13 +68,21 @@ const flush = () => {
 // WebKit can finish a batch without a loadingdone event, so ready is the signal.
 const refitAll = () => {
   for (const target of watched.keys()) pending.add(target);
-  cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(flush);
+  schedule();
 };
 
 const onFontsLoading = () => void document.fonts.ready.then(refitAll);
 
-const watch = (el: HTMLElement, refit: () => void) => {
+// A shrunk name can keep its box while its row widens, so the observer stays quiet.
+const onWindowResize = () => {
+  if (window.innerWidth === windowWidth) return;
+  windowWidth = window.innerWidth;
+  for (const target of watched.keys())
+    if (target instanceof HTMLElement && target.style.fontSize !== "") pending.add(target);
+  schedule();
+};
+
+const watch = (el: HTMLElement, text: string) => {
   // Read every row first and write only the few that are cut. A write between two reads
   // makes the browser lay out the whole list again, so mixing them costs more per row as the
   // list grows. Both wait for a frame: resizing an observed element inside the callback, or
@@ -76,22 +95,24 @@ const watch = (el: HTMLElement, refit: () => void) => {
       item.width = entry.contentRect.width;
       pending.add(entry.target);
     }
-    if (pending.size === 0) return;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(flush);
+    if (pending.size > 0) schedule();
   });
   // No width yet: the first observation always checks, so rows never read layout when they mount.
-  watched.set(el, { refit, width: -1 });
+  watched.set(el, { text, width: -1 });
   shared.observe(el);
   if (watched.size === 1) {
     document.fonts.addEventListener("loading", onFontsLoading);
+    windowWidth = window.innerWidth;
+    window.addEventListener("resize", onWindowResize);
     if (document.fonts.status === "loading") onFontsLoading();
   }
   return () => {
     watched.delete(el);
     pending.delete(el);
     shared?.unobserve(el);
-    if (watched.size === 0) document.fonts.removeEventListener("loading", onFontsLoading);
+    if (watched.size > 0) return;
+    document.fonts.removeEventListener("loading", onFontsLoading);
+    window.removeEventListener("resize", onWindowResize);
   };
 };
 
@@ -99,6 +120,6 @@ export const useFitText = (ref: RefObject<HTMLElement | null>, text: string) => 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return watch(el, () => fit(el, text));
+    return watch(el, text);
   }, [ref, text]);
 };
