@@ -8451,6 +8451,19 @@
           "connection": {
             "type": "string"
           },
+          "object": {
+            "type": "string",
+            "enum": ["transaction", "merchant", "category", "account", "rule"],
+            "description": "With object_id, one object's changes"
+          },
+          "object_id": {
+            "type": "string"
+          },
+          "row_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Detailed rows to skip, 50 a call"
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -8546,6 +8559,9 @@
                       }
                     }
                   }
+                },
+                "more_rows": {
+                  "type": "boolean"
                 }
               }
             }
@@ -8833,6 +8849,9 @@
                       }
                     }
                   }
+                },
+                "more_rows": {
+                  "type": "boolean"
                 }
               }
             }

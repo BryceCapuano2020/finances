@@ -2,6 +2,8 @@ import {
   type ChangeActor,
   type ChangeBatch,
   type ChangeRow,
+  invalidInput,
+  OBJECT_KINDS,
   pageLimit,
   paginate,
   readCursor,
@@ -42,6 +44,7 @@ export const changeRow = s.obj({
       }),
     ),
   ),
+  more_rows: s.opt(s.bool()),
 });
 
 const actorName = (actor: ChangeActor): string | undefined =>
@@ -85,7 +88,7 @@ const countsByKind = (rows: readonly ChangeRow[]) => {
   return counts;
 };
 
-export const toRow = (b: ChangeBatch, detailed: boolean, connectionId: string) => ({
+export const toRow = (b: ChangeBatch, detailed: boolean, connectionId: string, skip = 0) => ({
   change_id: b.id,
   at: b.at,
   actor: {
@@ -103,7 +106,8 @@ export const toRow = (b: ChangeBatch, detailed: boolean, connectionId: string) =
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(detailed
     ? {
-        rows: shownRows(b.rows).slice(0, MAX_DETAIL_ROWS),
+        rows: shownRows(b.rows).slice(skip, skip + MAX_DETAIL_ROWS),
+        ...(shownRows(b.rows).length > skip + MAX_DETAIL_ROWS ? { more_rows: true } : {}),
       }
     : {}),
 });
@@ -128,17 +132,27 @@ export const listChanges = readTool({
     tool: s.opt(s.str()),
     session: s.describe(s.opt(s.str()), "Only changes of this session id."),
     connection: s.opt(s.str()),
+    object: s.describe(s.opt(s.oneOf(OBJECT_KINDS)), "With object_id, one object's changes"),
+    object_id: s.opt(s.str()),
+    row_offset: s.describe(s.opt(s.int(0)), "Detailed rows to skip, 50 a call"),
     ...PAGING,
     response_format: FORMAT,
   }),
   output: s.obj({ ...pageOf(changeRow) }),
   async run(input, ctx) {
-    const { cursor, limit: asked, response_format: format, ...filters } = input;
+    const { cursor, limit: asked, response_format: format, row_offset: skip, ...filters } = input;
+    const { object: kind, object_id: id } = filters;
+    if (!kind !== !id)
+      throw invalidInput("give both object and object_id", "Pass the two together.", {
+        object: "transaction",
+        object_id: "manual:abc",
+      });
     const query = JSON.stringify(filters);
     const offset = readCursor(cursor, query);
     const limit = pageLimit(asked);
     const wanted = offset + limit + 1;
     const filter = {
+      ...(kind && id ? { object: { kind, id } } : {}),
       ...(filters.from ? { from: filters.from } : {}),
       ...(filters.to ? { to: filters.to } : {}),
       ...(filters.tool ? { tool: filters.tool } : {}),
@@ -163,7 +177,7 @@ export const listChanges = readTool({
     }
     const detailed = format === "detailed";
     return paginate(
-      kept.slice(offset, wanted).map((b) => toRow(b, detailed, ctx.connection.id)),
+      kept.slice(offset, wanted).map((b) => toRow(b, detailed, ctx.connection.id, skip)),
       { limit, offset, query },
     );
   },
