@@ -225,10 +225,12 @@ export const defineRefreshTests = () => {
           route: narrow(page) ? "/settings/connections" : "/spending",
         });
         if (!narrow(page)) await expect(pill(page)).toHaveText("4h");
-        await button(page).dblclick();
+        await button(page).focus();
+        await button(page).press("Enter");
+        await button(page).press("Enter");
         await running(page);
-        await button(page).click({ force: true });
         await expect(button(page)).toBeFocused();
+        await button(page).click({ force: true });
         await bank.release();
         if (!narrow(page)) await expect(pill(page)).toHaveText("now");
         await resting(page);
