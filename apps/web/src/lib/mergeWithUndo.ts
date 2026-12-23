@@ -15,7 +15,7 @@ type Named = { id: string; name: string };
  * Returns the toast id.
  */
 export const mergeWithUndo = (
-  { snapshot, demo, editSnapshot, refresh }: Data,
+  { snapshot, demo, editSnapshot }: Data,
   toast: ToastApi,
   from: Named,
   into: Named,
@@ -26,19 +26,20 @@ export const mergeWithUndo = (
   const merged = (s: Snapshot) => mergeCategoryInto(s, from.id, into.id);
   editSnapshot(merged, () => Promise.resolve());
   const held = holdOverReads(merged);
-  const unmerge = (stale?: () => boolean) =>
+  const revert = () => {
+    held.drop();
+    forgetMerge(from.id);
     editSnapshot(
       (s) => unmergeCategory(s, before, from.id, into.id),
       () => Promise.resolve(),
-      stale,
+      () => true,
     );
+  };
   const pending = delayedCommit(() => {
     if (demo) return;
-    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, async (e) => {
-      held.drop();
+    postJson(`/api/categories/${from.id}/merge`, { intoId: into.id }).then(held.sent, (e) => {
       toast.show(errorMessage(e));
-      forgetMerge(from.id);
-      await refresh().catch(() => unmerge());
+      revert();
     });
   });
   return toast.show(label, {
@@ -46,9 +47,7 @@ export const mergeWithUndo = (
     onExpire: pending.settle,
     run: () => {
       pending.cancel();
-      held.drop();
-      forgetMerge(from.id);
-      unmerge(() => true);
+      revert();
     },
   });
 };

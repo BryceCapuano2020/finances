@@ -79,13 +79,13 @@ test("the list shows the merged category while the merge is unsent", async ({ pa
   await expect(line).toContainText("Restaurants");
 });
 
-test("a refresh leaves the read after a failed save to finish", async ({ page }) => {
+test("two refused saves whose reads fail both go back", async ({ page }) => {
   let reads = 0;
   const save = gate();
   await openLive(page, "/wealth", {
-    "GET /api/snapshot": async (r) => {
+    "GET /api/snapshot": (r) => {
       reads += 1;
-      await r.fulfill(reads < 3 ? { json: demoSnapshot() } : { status: 500, json: {} });
+      return r.fulfill(reads === 1 ? { json: demoSnapshot() } : { status: 500, json: {} });
     },
     "PATCH /api/preferences": async (r) => {
       await save.passed;
@@ -99,8 +99,9 @@ test("a refresh leaves the read after a failed save to finish", async ({ page })
   await page.clock.runFor(12_000);
   await merged;
   save.open();
-  await expect.poll(() => reads).toBe(3);
   await expect(toggle(page)).toBeChecked();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.locator("main").getByText("Restaurants")).not.toHaveCount(0);
 });
 
 const redate = async (page: Page, date: string) => {
@@ -154,4 +155,77 @@ test("a refused date change does not wait for the read after it", async ({ page 
   });
   await redate(page, "2025-06-10");
   await expect(page.getByText("Could not save", { exact: false })).toBeVisible({ timeout: 3_000 });
+});
+
+test("a merge refused while another read starts still goes back", async ({ page }) => {
+  let reads = 0;
+  let refused = 0;
+  const first = gate();
+  const second = gate();
+  await openLive(page, "/settings/categories", {
+    "GET /api/snapshot": async (r) => {
+      reads += 1;
+      if (reads === 1) return r.fulfill({ json: demoSnapshot() });
+      if (reads === 2) {
+        await first.passed;
+        return r.fulfill({ json: demoSnapshot() });
+      }
+      if (reads === 3) await second.passed;
+      return r.fulfill({ status: 500, json: {} });
+    },
+    "POST /api/categories/restaurants/merge": async (r) => {
+      refused += 1;
+      await r.fulfill({ status: 500, json: {} });
+    },
+    "POST /api/categories/shopping/merge": async (r) => {
+      refused += 1;
+      await r.fulfill({ status: 500, json: {} });
+    },
+  });
+  await runPalette(page, "merge restaurants into groceries");
+  await runPalette(page, "merge shopping into groceries");
+  await page.clock.runFor(12_000);
+  await expect.poll(() => refused).toBe(2);
+  await page.clock.runFor(1_000);
+  const answered = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+  first.open();
+  await answered;
+  await page.clock.runFor(1_000);
+  second.open();
+  await expect(page.locator("main").getByText("Restaurants")).not.toHaveCount(0);
+  await expect(page.locator("main").getByText("Shopping")).not.toHaveCount(0);
+});
+
+test("a refused rule move keeps the order the next accepted move sent", async ({ page }) => {
+  let reads = 0;
+  const first = gate();
+  const sent: string[][] = [];
+  await openLive(page, "/settings/rules", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads === 1 ? { json: demoSnapshot() } : { status: 500, json: {} });
+    },
+    "PUT /api/rules/order": async (r) => {
+      sent.push(r.request().postDataJSON().ids);
+      if (sent.length > 1) return r.fulfill({ json: {} });
+      await first.passed;
+      return r.fulfill({ status: 500, json: {} });
+    },
+  });
+  const ids = () =>
+    page
+      .locator("[data-rule]")
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-rule")));
+  await expect(page.locator("[data-rule]").first()).toBeVisible();
+  const [a, , c] = await ids();
+  const press = (id: string | null | undefined) =>
+    page.locator(`[data-rule="${id}"] .rule-handle`).press("ArrowDown");
+  await press(a);
+  await expect.poll(async () => (await ids())[1]).toBe(a);
+  await press(c);
+  await expect.poll(async () => (await ids())[3]).toBe(c);
+  first.open();
+  await expect.poll(() => sent.length).toBe(2);
+  await page.clock.runFor(2_000);
+  await expect.poll(async () => (await ids()).slice(0, 4)).toEqual(sent[1]?.slice(0, 4));
 });
