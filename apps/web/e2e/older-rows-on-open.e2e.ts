@@ -94,14 +94,19 @@ const overlaps = (page: Page, within: string) =>
   });
 
 const PHONES = [390, 375];
+const PHONE_DATES = 4;
+const WIDE_DATES = 5;
 
 const onPhones = async (page: Page, within: string, name: string) => {
+  const dates = page.locator(`${within} .spend-xtick`);
   for (const width of PHONES) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(dates).toHaveCount(PHONE_DATES);
     expect(await overlaps(page, within)).toEqual([]);
     await page.screenshot({ path: shot(`${name}-${width}`) });
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(dates).toHaveCount(WIDE_DATES);
 };
 
 const lean: Snapshot = {
