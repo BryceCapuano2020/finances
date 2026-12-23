@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
+import { unpairedPaybacks } from "../review/unpaired.ts";
 import { holds } from "../testkit/snapshot.ts";
 import { categoryActivity } from "./category-activity.ts";
 import { countedTransactions } from "./counted.ts";
@@ -163,6 +164,49 @@ describe("a link that follows its posted row", () => {
     const snapshot = household(rows, [link("c", "w")]);
     const listed = categoryActivity(snapshot, "food", "2030-06-01", "2030-06-30");
     expect(listed.map((t) => t.id).sort()).toEqual(["c", "p"]);
+  });
+
+  it.each([
+    ["excluded", [{ countAsSpending: false }, []]],
+    ["a confirmed transfer", [{}, [{ id: "t", outId: "o", inId: "p", confirmed: true }]]],
+  ] as const)("does not list a posted row that is %s and so nets nothing", (_, [over, pairs]) => {
+    const out = tx("o", "2030-06-06", -3_000, { accountId: "s", merchant: "Bank" });
+    const snapshot = {
+      ...household(rows.map((t) => (t.id === "p" ? { ...t, ...over } : t)).concat(out), [
+        link("c", "w"),
+      ]),
+      transferPairs: [...pairs],
+    };
+    const listed = categoryActivity(snapshot, "food", "2030-06-01", "2030-06-30");
+    const counted = countedTransactions(snapshot, true).filter((t) => t.categoryId === "food");
+    expect(listed.filter((t) => t.id !== "o").reduce((sum, t) => sum + t.amountCents, 0)).toBe(
+      counted.filter((t) => t.id !== "o").reduce((sum, t) => sum + t.amountCents, 0),
+    );
+  });
+
+  it("is not offered in Review to be linked again", () => {
+    const venmo = { categoryId: null, providerCategory: "TRANSFER_IN_VENMO" };
+    const linked = household(
+      rows.map((t) => (t.id === "c" ? t : { ...t, ...venmo })),
+      [link("c", "w")],
+    );
+    const snapshot = {
+      ...linked,
+      accounts: [
+        {
+          id: "a",
+          source: "plaid" as const,
+          externalId: "a",
+          name: "Venmo",
+          institution: "Venmo",
+          type: "cash" as const,
+          subtype: "checking",
+          balanceCents: 0,
+          updatedAt: "2030-06-09T00:00:00Z",
+        },
+      ],
+    };
+    expect(unpairedPaybacks(snapshot, "2030-06").map((u) => u.transaction.id)).toEqual([]);
   });
 });
 

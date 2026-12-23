@@ -1,6 +1,8 @@
-import { spendingRowsIn } from "../budget/spend.ts";
+import { isExcluded, spendingRowsIn } from "../budget/spend.ts";
 import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { UNCATEGORIZED } from "./cash-flow.ts";
+import { pairedIds } from "./net.ts";
+import { neverPostedIds } from "./never-posted.ts";
 import { currentLinks } from "./replaced.ts";
 
 export const categoryActivity = (
@@ -10,8 +12,14 @@ export const categoryActivity = (
   to: IsoDate,
 ): Transaction[] => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
+  const paired = pairedIds(snapshot);
+  const unposted = neverPostedIds(snapshot);
+  const nets = (id: string) => {
+    const row = byId.get(id);
+    return row !== undefined && !isExcluded(row) && !paired.has(id) && !unposted.has(id);
+  };
   const folded = new Map<string, string[]>();
-  for (const link of currentLinks(snapshot)) {
+  for (const link of currentLinks(snapshot).filter((l) => nets(l.paybackId))) {
     folded.set(link.chargeId, [...(folded.get(link.chargeId) ?? []), link.paybackId]);
   }
   const known = new Set(snapshot.categories.map((c) => c.id));

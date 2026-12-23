@@ -22,3 +22,6 @@ export const currentLinks = perSnapshot((snapshot: Snapshot): PaybackLink[] => {
       paybackId: movedTo.get(l.paybackId) ?? l.paybackId,
     }));
 });
+
+export const linkedPaybackIds = (snapshot: Snapshot): string[] =>
+  [...(snapshot.paybackLinks ?? []), ...currentLinks(snapshot)].map((l) => l.paybackId);
