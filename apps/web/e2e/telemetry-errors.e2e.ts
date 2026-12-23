@@ -12,16 +12,17 @@ test("a runtime error records code, route, action and session without its messag
   await page.getByRole("button", { name: "Search" }).first().click();
   await page.evaluate(() => {
     setTimeout(() => {
-      throw new TypeError("private detail 4242");
+      // Letters outside hex: a random id or a timing can never contain them by chance.
+      throw new TypeError("private detail zqxj");
     });
   });
 
-  await expect
-    .poll(async () => (await points(page)).filter((p) => p.kind === "client-error").length)
-    .toBeGreaterThan(0);
+  // Wait for the thrown error itself: another client error can be recorded before it.
+  const thrown = async () =>
+    (await points(page)).find((p) => p.kind === "client-error" && p.errorClass === "TypeError");
+  await expect.poll(thrown).toBeDefined();
   const session = await sessionOf(page);
-  const error = (await points(page)).find((p) => p.kind === "client-error");
-  expect(error).toMatchObject({
+  expect(await thrown()).toMatchObject({
     kind: "client-error",
     code: "js_error",
     surface: "window",
@@ -30,7 +31,7 @@ test("a runtime error records code, route, action and session without its messag
     action: "search.open",
     sessionId: session,
   });
-  expect(JSON.stringify(await points(page))).not.toContain("4242");
+  expect(JSON.stringify(await points(page))).not.toContain("zqxj");
 });
 
 test("actions and errors in one tab share a session id", async ({ page }) => {
