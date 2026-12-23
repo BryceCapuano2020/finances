@@ -15,6 +15,7 @@ settle=${PREVIEW_SETTLE_SECONDS:-5}
 derived=${TMPDIR:-/tmp}/finances-preview
 app=$derived/Build/Products/Debug-iphonesimulator/Finances.app
 installed=""
+cut=""
 
 device() {
   local name=$1 type=$2 udid
@@ -52,7 +53,13 @@ shot() {
     [ "$(wc -c <"$out")" -lt 100000 ] || ! cmp -s "$out" "$derived/before.png" || break
   done
   echo "$out"
+  if [[ " $* " == *" -screen spending/"* ]] && ! [[ " $* " =~ \ -tx(Open|Filters|Select|Splitting)\  ]]; then
+    "$derived/uncut" "$out" Overview "Cash flow" Transactions || cut=yes
+  fi
 }
+
+mkdir -p "$derived"
+swiftc "$repo/apps/ios/scripts/uncut.swift" -o "$derived/uncut"
 
 for spec in "$@"; do
   IFS=,+ read -ra parts <<<"$spec"
@@ -93,3 +100,5 @@ for spec in "$@"; do
   shot "$udid" "$stem-dark.png" dark large "${args[@]}"
   shot "$udid" "$stem-large.png" light extra-extra-extra-large "${args[@]}"
 done
+
+[ -z "$cut" ] || { echo "A label on the Spending switch is cut or missing." >&2; exit 1; }
