@@ -7,6 +7,7 @@ import {
   pinUnposted,
   type Snapshot,
   scopeSnapshot,
+  windowed,
 } from "@finances/core";
 import { scheduledSnapshot } from "../../../db/scheduled-snapshot.ts";
 import type { ToolContext } from "../../contract.ts";
@@ -23,13 +24,15 @@ const asShown = (s: Snapshot): Snapshot => ({
   accounts: s.accounts.filter((a) => !a.hidden),
 });
 
-export const loadSnapshot = (ctx: ToolContext, from?: IsoDate): Promise<Snapshot> => {
-  const start = historyFrom(ctx);
-  const loaded = scheduledSnapshot(ctx.ledger, from && from < start ? from : start, ctx.today);
-  return scoped(ctx, loaded.then(asShown));
-};
-
 const ALL_HISTORY: IsoDate = "0000-01-01";
+
+export const loadSnapshot = async (ctx: ToolContext, from?: IsoDate): Promise<Snapshot> => {
+  const start = from && from < historyFrom(ctx) ? from : historyFrom(ctx);
+  const whole = ctx.connection.accountIds === "all";
+  const loaded = scheduledSnapshot(ctx.ledger, whole ? start : ALL_HISTORY, ctx.today);
+  const shown = await scoped(ctx, loaded.then(asShown));
+  return whole ? shown : windowed(shown, start);
+};
 
 /** For a question about a period, month or date: the app's window would cut its answer. */
 export const loadHistory = (ctx: ToolContext): Promise<Snapshot> => loadSnapshot(ctx, ALL_HISTORY);
