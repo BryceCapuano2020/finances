@@ -3,7 +3,7 @@ import type { Transaction } from "./merchant.ts";
 import { netWorthByAccountPath } from "./netWorthQuery.ts";
 
 export const PAGE_SIZE = 500;
-const ALL_HISTORY_FROM = "2000-01-01";
+export const ALL_HISTORY_FROM = "2000-01-01";
 
 export const transactionsPath = (key: string, today: IsoDate, after?: Transaction): string => {
   const p = new URLSearchParams(key);
@@ -14,7 +14,7 @@ export const transactionsPath = (key: string, today: IsoDate, after?: Transactio
   return `/api/transactions?${p}`;
 };
 
-export const firstReads = (now: Date, timeZone: string, backfill: boolean) => {
+export const firstReads = (now: Date, timeZone: string) => {
   const today = todayIso(now, timeZone);
   const historyFrom = historyStart(today);
   return {
@@ -23,7 +23,7 @@ export const firstReads = (now: Date, timeZone: string, backfill: boolean) => {
     snapshot: `/api/snapshot?from=${historyFrom}&to=${today}`,
     insights: "/api/insights",
     syncs: "/api/sync-status",
-    netWorth: netWorthByAccountPath(ALL_HISTORY_FROM, today, backfill),
+    netWorth: netWorthByAccountPath(ALL_HISTORY_FROM, today),
     banks: "/api/plaid/items",
   };
 };

@@ -1,5 +1,4 @@
 import { firstReads, transactionsPath } from "../lib/firstReads.ts";
-import { readBackfill } from "../lib/netWorthQuery.ts";
 import { sessionId } from "../telemetry/session.ts";
 
 const preload = (win: Window, href: string): void => {
@@ -16,11 +15,7 @@ export const boot = (win: Window, rooms: Record<string, string[]>): void => {
   if (!Object.hasOwn(rooms, room) || !win.navigator.onLine) return;
   for (const href of rooms[room] ?? []) preload(win, href);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const { today, historyFrom, ...reads } = firstReads(
-    new Date(),
-    zone,
-    readBackfill(win.localStorage),
-  );
+  const { today, historyFrom, ...reads } = firstReads(new Date(), zone);
   const paths = Object.values(reads);
   if (route === "/spending/transactions" && query === undefined)
     paths.push(transactionsPath("", today));

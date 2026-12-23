@@ -7,6 +7,7 @@ import {
   type NetWorthBandPoint,
   type SavedFilter,
   todayIso,
+  withDefaults,
   withoutTransactions,
 } from "@finances/core";
 import {
@@ -24,13 +25,18 @@ import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { delayedCommit } from "./lib/delayedCommit.ts";
-import { firstReads } from "./lib/firstReads.ts";
+import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
-import { readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
+import {
+  forgetBackfillChoice,
+  moveBackfillChoice,
+  netWorthByAccountPath,
+} from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
+import { savePreferences } from "./lib/preferenceWrites.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
 import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
@@ -49,7 +55,6 @@ export interface Loaded {
   plaidItemsFailed?: boolean;
   savedFilters: SavedFilter[];
   netWorth: NetWorthBandPoint[];
-  backfill: boolean;
   demo: boolean;
   today: string;
   historyFrom: string;
@@ -63,6 +68,7 @@ interface Loading {
 type Transactions = Snapshot["transactions"];
 
 export interface Data extends Loaded, Loading {
+  backfill: boolean;
   allAccounts: Account[];
   patchTransaction(id: string, patch: TxPatch, deferred?: boolean): Promise<void>;
   /**
@@ -122,9 +128,12 @@ const demoData = (f: typeof import("./fixtures.ts")) => {
   return mode === "examples" ? f.withExamples(f.demoSnapshot()) : f.demoSnapshot();
 };
 
-const loadDemo = async (backfill: boolean): Promise<Loaded> => {
+const backfillOf = (snapshot: Pick<CoreSnapshot, "preferences">) =>
+  withDefaults(snapshot.preferences ?? {}).netWorthBackfill;
+
+const loadDemo = async (): Promise<Loaded> => {
   const saved = readDemoEdits();
-  if (saved) return { ...saved, backfill };
+  if (saved) return saved;
   const f = await import("./fixtures.ts");
   return {
     snapshot: brandSnapshot(demoData(f)),
@@ -132,8 +141,7 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),
     savedFilters: f.demoSavedFilters(),
-    netWorth: f.demoNetWorthByAccount(backfill),
-    backfill,
+    netWorth: f.demoNetWorthByAccount(true),
     demo: true,
     today: f.DEMO_TODAY,
     historyFrom: addDays(f.DEMO_TODAY, -HISTORY_DAYS),
@@ -163,8 +171,8 @@ const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
 const fetchSavedFilters = (): Promise<SavedFilter[] | null> =>
   optional<SavedFilter[] | null>(getJson<SavedFilter[]>("/api/saved-filters"), null);
 
-const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise<Loaded> => {
-  const reads = firstReads(new Date(), TIME_ZONE, backfill);
+const loadLive = async (savedFilters: SavedFilter[]): Promise<Loaded> => {
+  const reads = firstReads(new Date(), TIME_ZONE);
   const { today, historyFrom } = reads;
   const [snapshot, insights, syncs, netWorth, banks] = await Promise.all([
     getJson<CoreSnapshot>(reads.snapshot).then(brandSnapshot),
@@ -184,7 +192,6 @@ const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise
     insights,
     syncs,
     netWorth,
-    backfill,
     plaidItems: banks.items,
     plaidItemsFailed: banks.failed,
     savedFilters,
@@ -201,12 +208,14 @@ const withoutPlan = (data: Loaded): Loaded => ({
 });
 
 const load = (): Promise<Loaded> => {
-  const backfill = readBackfill(localStorage);
   const variant = new URLSearchParams(window.location.search).get("demo");
-  if (variant === "no-plan" && !readDemoEdits()) return loadDemo(backfill).then(withoutPlan);
-  if (variant !== null) return loadDemo(backfill);
+  if (variant === "no-plan" && !readDemoEdits()) return loadDemo().then(withoutPlan);
+  if (variant !== null) return loadDemo();
   sessionStorage.removeItem(DEMO_EDITS_KEY);
-  return loadLive(backfill, []);
+  const moved = moveBackfillChoice(localStorage, (netWorthBackfill) =>
+    savePreferences({ netWorthBackfill }),
+  );
+  return moved ? moved.then(() => loadLive([])) : loadLive([]);
 };
 
 let firstLoad: Promise<Loaded> | null = null;
@@ -282,7 +291,7 @@ export const DataProvider = ({
           () => undefined,
         );
         pristine.current = data;
-        shownBackfill.current = data.backfill;
+        shownBackfill.current = backfillOf(data.snapshot);
         commit(data);
         if (!data.demo) void syncSavedFilters();
       },
@@ -324,7 +333,7 @@ export const DataProvider = ({
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
-    const fresh = await loadLive(readBackfill(localStorage), current.current?.savedFilters ?? []);
+    const fresh = await loadLive(current.current?.savedFilters ?? []);
     return refreshes.isLatest(token) ? fresh : null;
   }, [refreshes]);
 
@@ -334,7 +343,7 @@ export const DataProvider = ({
     try {
       const fresh = await fetchFresh();
       if (fresh) {
-        shownBackfill.current = fresh.backfill;
+        shownBackfill.current = backfillOf(fresh.snapshot);
         commit(fresh);
         void syncSavedFilters();
       }
@@ -355,17 +364,17 @@ export const DataProvider = ({
           const seen = tracker.started();
           const fresh = await fetchFresh();
           if (tracker.busy()) {
-            for (const undo of rollbacks) undo();
+            for (const undo of [...rollbacks].reverse()) undo();
             tracker.oweRead();
           } else if (tracker.started() !== seen) continue;
           else if (fresh) {
-            shownBackfill.current = fresh.backfill;
+            shownBackfill.current = backfillOf(fresh.snapshot);
             commit(fresh);
           }
           return;
         }
       } catch {
-        for (const undo of rollbacks) undo();
+        for (const undo of [...rollbacks].reverse()) undo();
       }
     },
     [fetchFresh, tracker, commit],
@@ -448,24 +457,37 @@ export const DataProvider = ({
   const setBackfill = useCallback(
     async (on: boolean) => {
       const token = netWorthRequests.next();
-      writeBackfill(localStorage, on);
-      update((d) => ({ ...d, backfill: on }));
+      forgetBackfillChoice(localStorage);
+      const write = (netWorthBackfill: boolean) =>
+        editSnapshot(
+          (s) => ({
+            ...s,
+            preferences: { ...withDefaults(s.preferences ?? {}), netWorthBackfill },
+          }),
+          () => savePreferences({ netWorthBackfill }),
+        );
+      const refused = write(on).then(
+        () => null,
+        (error: unknown) => ({ error }),
+      );
       try {
         const netWorth = demo
           ? (await import("./fixtures.ts")).demoNetWorthByAccount(on)
-          : await getJson<NetWorthBandPoint[]>(firstReads(new Date(), TIME_ZONE, on).netWorth);
+          : await getJson<NetWorthBandPoint[]>(
+              netWorthByAccountPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
+            );
+        const failure = await refused;
+        if (failure) throw failure.error;
         if (!netWorthRequests.isLatest(token)) return;
         shownBackfill.current = on;
         update((d) => ({ ...d, netWorth }));
       } catch (e) {
         if (!netWorthRequests.isLatest(token)) return;
-        const shown = shownBackfill.current;
-        writeBackfill(localStorage, shown);
-        update((d) => ({ ...d, backfill: shown }));
+        if (!(await refused)) await write(shownBackfill.current).catch(() => undefined);
         throw e;
       }
     },
-    [demo, update, netWorthRequests],
+    [demo, editSnapshot, update, netWorthRequests],
   );
 
   const dismissInsight = useCallback(
@@ -492,6 +514,7 @@ export const DataProvider = ({
     <DataContext.Provider
       value={{
         ...state.data,
+        backfill: backfillOf(state.data.snapshot),
         snapshot: presented ?? state.data.snapshot,
         allAccounts: state.data.snapshot.accounts,
         refreshing,

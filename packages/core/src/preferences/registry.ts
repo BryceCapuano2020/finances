@@ -41,6 +41,12 @@ export const PREFERENCES = {
     label: "Plan compares against",
     description: "Whether the Plan page compares spending to the average month or to the plan.",
   },
+  netWorthBackfill: {
+    type: "boolean",
+    default: true,
+    label: "Include accounts before they connected",
+    description: "Net worth backfill. Counts an account at its first balance before it connected.",
+  },
 } as const satisfies Record<string, PreferenceSpec>;
 
 type Registry = typeof PREFERENCES;

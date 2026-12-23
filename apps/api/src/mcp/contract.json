@@ -11910,7 +11910,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["values"],
         "properties": {
           "values": {
             "type": "object",
@@ -11932,6 +11931,10 @@
                 "enum": ["avg", "plan"]
               }
             }
+          },
+          "net_worth_backfill": {
+            "type": "boolean",
+            "description": "Net worth: include accounts before they connected"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
