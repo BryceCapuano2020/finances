@@ -245,6 +245,8 @@ const CASES: Record<string, (w: World) => object[]> = {
     { account: "Zzy" },
   ],
   get_spending: () => [
+    { from: "2030-01-10", to: "2030-01-10" },
+    { from: "2030-01-01", to: "2030-12-31" },
     { month: "2030-01" },
     { month: "2030-01", category: "c1" },
     { year: 2030, month: "2030-01" },
@@ -258,7 +260,7 @@ const CASES: Record<string, (w: World) => object[]> = {
   get_net_worth: () => [{}, { account: "a1" }, { account: H1 }],
   get_recurring: () => [{}, { include_dismissed: true, response_format: "detailed" }],
   get_schedule: () => [{}, { state: "all" }, window],
-  get_investments: () => [{}, { series: true }],
+  get_investments: () => [{}, { series: true }, { series: true, interval: "day", ...window }],
   get_plan: () => [
     { month: "2030-01", response_format: "detailed" },
     { month: "2030-02", response_format: "detailed" },
