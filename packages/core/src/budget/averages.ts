@@ -4,10 +4,10 @@ import { type CompareTo, comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { projectedCurve } from "./compare-pace.ts";
 import { includedFlexible } from "./flexible.ts";
+import { spendHistory } from "./history.ts";
 import { categoryNormals } from "./normals.ts";
 import { olderTotalsIn } from "./older-range.ts";
 import {
-  completeMonthsBefore,
   countedSpending,
   expenseTransactions,
   inMonth,
@@ -40,7 +40,7 @@ export const categoryAverages = (
 ): CategoryAverage[] => {
   const day = throughDay(month, today);
   const expenses = expenseTransactions(snapshot);
-  const months = completeMonthsBefore(snapshot, month, NORMAL_MONTHS);
+  const { months, spentIn } = spendHistory(snapshot, month, NORMAL_MONTHS);
   const average = (categoryId: string, own: Transaction[], normalCents: number) => {
     const toDate =
       day === null
@@ -53,7 +53,8 @@ export const categoryAverages = (
     return { categoryId, avgMonthCents: normalCents, avgToDateCents: toDate };
   };
   const lost = expenses.filter((t) => isUncategorized(snapshot, t));
-  const lostNormal = median(months.map((m) => spentCents(inMonth(lost, m))));
+  const known = new Set(snapshot.categories.map((c) => c.id));
+  const lostNormal = median(months.map((m) => spentIn(m, lost, (id) => !known.has(id))));
   return [
     ...categoryNormals(snapshot, month).map((n) =>
       average(
