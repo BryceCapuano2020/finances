@@ -18,7 +18,9 @@ describe("the run tools in the contract", () => {
   it("leaves undo_sync_run exactly as the baseline has it", () => {
     const was = file.baseline.find((t) => t.name === "undo_sync_run");
     const now = file.tools.find((t) => t.name === "undo_sync_run");
-    expect(now).toEqual(was);
+    const { drop_edits, ...kept } = now?.input.properties ?? {};
+    expect(drop_edits).toBeDefined();
+    expect({ ...now, input: { ...now?.input, properties: kept } }).toEqual(was);
     expect(now?.input.required).toEqual(["run_id"]);
   });
 

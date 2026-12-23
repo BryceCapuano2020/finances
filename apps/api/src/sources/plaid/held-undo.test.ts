@@ -152,6 +152,11 @@ describe("undoing a match after later syncs", () => {
 });
 
 const EDITS: Record<string, (world: World) => Promise<unknown>> = {
+  "a rule naming the new account": (w) =>
+    w.ledger.createRule({
+      criteria: { merchant: { op: "contains", value: "Shop 2030-" }, accountIds: ["plaid:new"] },
+      actions: { setMerchant: "Grocer" },
+    }),
   "a note on a later row": (w) => w.ledger.setOverride("plaid:l1", { notes: "mine" }),
   "a note on a matched row": (w) => w.ledger.setOverride("plaid:new-t2", { notes: "mine" }),
   "a split on a later row": (w) =>
@@ -188,7 +193,7 @@ describe("an edit made after the match", () => {
     const kept = await state(world);
     const answer = await world.undo();
     expect(answer.status).toBe(409);
-    expect(answer.error).toMatch(/^Edited after the match: 1 edit, .+ 2030-11-\d\d\./);
+    expect(answer.error).toMatch(/^Edited after the match: 1 edit, /);
     expect(await state(world)).toEqual(kept);
   });
 
@@ -348,5 +353,44 @@ describe("a stored edit of a removed pending charge", () => {
     const world = await gone(null);
     expect(await world.undo()).toMatchObject({ status: 200 });
     expect(await stored(world)).toEqual([]);
+  });
+});
+
+describe("dropping the edits made after a match", () => {
+  const run = async (edit?: (w: World) => Promise<unknown>) => {
+    const world = await matched();
+    await world.sync(tx("l1"), tx("in", { account_id: "chk", amount: -9, date: "2030-11-12" }));
+    if (edit) expect(await edit(world)).not.toMatchObject({ ok: false });
+    const asked = (await (await world.send(`/runs/${world.session}/undo`, {})).json()) as {
+      edits?: number;
+    };
+    if (edit) await world.send(`/runs/${world.session}/undo`, { dropEdits: asked.edits as number });
+    const kept = await dump(world.db);
+    return { ...(await state(world)), tags: kept.transaction_tags };
+  };
+
+  const byHand = (name: string) => /rule|filter|bill/.test(name);
+
+  it.each(Object.keys(EDITS).filter(byHand))("still refuses for %s", async (name) => {
+    const world = await matched();
+    await world.sync(tx("l1"));
+    await EDITS[name]?.(world);
+    const res = await world.send(`/runs/${world.session}/undo`, { dropEdits: 1 });
+    expect(res.status).toBe(409);
+  });
+
+  const droppable = Object.keys(EDITS).filter((name) => !byHand(name));
+
+  it.each(droppable)("leaves the books as an undo with no edit: %s", async (name) => {
+    expect(await run(EDITS[name])).toEqual(await run());
+  });
+
+  it.each(["plaid:new-t2", "plaid:l1"])("does so for %s deleted by hand", async (id) => {
+    expect(await run((w) => w.ledger.run(deleteTransactions, { ids: [id] }))).toEqual(await run());
+  });
+
+  it("does so for a renamed account", async () => {
+    const rename = (w: World) => w.ledger.updateAccount("plaid:new", { userName: "Mine" });
+    expect(await run(rename)).toEqual(await run());
   });
 });

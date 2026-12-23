@@ -107,14 +107,15 @@ export interface RunView {
 
 interface UndoneRun {
   skipped: number;
+  dropped?: number;
   change_id: string | null;
 }
 
 export interface PlaidPort {
   connections(): Promise<Outcome<ConnectionView[]>>;
   sync(connectionId: string | null): Promise<Outcome<SyncOutcome>>;
-  run(runId: string): Promise<Outcome<RunView>>;
-  undoRun(runId: string): Promise<Outcome<UndoneRun>>;
+  run(runId: string, dropEdits?: number): Promise<Outcome<RunView>>;
+  undoRun(runId: string, dropEdits?: number): Promise<Outcome<UndoneRun>>;
   resume(connectionId: string): Promise<Outcome<null>>;
   markRepaired(
     connectionId: string,
