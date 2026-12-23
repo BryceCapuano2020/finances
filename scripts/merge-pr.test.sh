@@ -234,7 +234,7 @@ expect "a unit file whose hook times out under load and passes alone passes chec
 expect "no PR waits on an owner flag" "$(grep -c 'Rerun with --owner-approved' "$here/merge-pr.sh")" 0
 expect "every PR needs a verifier PASS, scripts-only ones too" "$(grep -c 'touches_product' "$here/merge-pr.sh")" 0
 expect "--ready still accepts the retired flag" "$(grep -c 'never --owner-approved' "$here/merge-pr.sh")" 0
-expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
+expect "the merge path runs no Swift step, it only reads GitHub's iPhone run" "$(grep -ciE 'swift|xcodebuild|xcrun' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
 merge_id_line="$(grep '^merge_id=' "$here/merge-pr.sh")"
 expect "MERGE_HOST names the lock holder" "$(MERGE_HOST=lane-abc; eval "$merge_id_line"; echo "${merge_id%-*-*}")" lane-abc

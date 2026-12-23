@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/cloud-run.sh
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
-from_merge is_gate_file hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land part failed_tests audit_evidence audits_without_evidence
+from_merge is_gate_file held_by_github hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land part failed_tests audit_evidence audits_without_evidence
 eval "$(sed -n '/^has_holdouts()/p; /^failed_files()/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -39,8 +39,21 @@ shards="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "$workflow" | tr -d ' ' | tr ',' 
 expect "the five jobs are the ones ci.yml runs" "$(printf 'check\n%s\n' "$shards")" "$(printf '%s\n' "${cloud_jobs[@]}")"
 expect "ci.yml has no other job" "$(sed -n '/^jobs:/,$p' "$workflow" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | tr '\n' ' ')" "check e2e "
 
+ios_good=$'touched|completed|success|abc\nbuild|completed|success|abc\nreport|completed|skipped|abc'
+judge_ios() { judge_jobs abc ios.yml <<<"$1"; }
+expect "both iPhone jobs green is a pass" "$(judge_ios "$ios_good")" pass
+expect "a failed iPhone build is red and named" "$(judge_ios "${ios_good/build|completed|success/build|completed|failure}")" "red build"
+expect "a skipped iPhone build is not a pass" "$(judge_ios "${ios_good/build|completed|success/build|completed|skipped}")" incomplete
+expect "an iPhone build GitHub has not listed yet is still running" "$(judge_ios "$(grep -v '^build' <<<"$ios_good")") $(judge_ios "$(head -1 <<<"$ios_good")")" "running running"
+expect "an iPhone run on another commit is not a pass" "$(judge_ios "${ios_good//abc/def}")" incomplete
+expect "the five web jobs are not an iPhone pass" "$(judge_ios "$good")" incomplete
+expect "the iPhone jobs are the ones ios.yml runs, and its report never counts" "$(sed -n '/^jobs:/,$p' "$here/../.github/workflows/ios.yml" | grep -E '^  [a-z0-9_-]+:$' | tr -d ' :' | tr '\n' ' ')" "${ios_jobs[*]} report "
+ios_touch() { printf '%s\n' "$@" | touches_ios && echo yes || echo no; }
+expect "the app, the bridge and the views need the iPhone run" "$(ios_touch docs/a.md apps/ios/x.swift) $(ios_touch packages/bridge/src/a.ts) $(ios_touch packages/views/package.json)" "yes yes yes"
+expect "core, web and docs do not wait for it" "$(ios_touch packages/core/src/a.ts apps/web/src/b.tsx docs/ios.md)" no
+
 safe() { printf '%s\n' "$@" | cloud_safe_files && echo cloud || echo local; }
-expect "source, tests, migrations and docs may use GitHub" "$(safe packages/core/src/a.ts apps/web/src/b.tsx apps/web/e2e/c.e2e.ts apps/api/migrations/0123_x.sql docs/decisions/d.md)" cloud
+expect "source, tests, migrations and docs may use GitHub" "$(safe packages/core/src/a.ts apps/web/src/b.tsx apps/web/e2e/c.e2e.ts apps/api/migrations/0123_x.sql apps/ios/Finances/App.swift docs/decisions/d.md)" cloud
 expect "tests and test data for one part of the API may use GitHub" "$(safe apps/api/test/arch/a.test.ts apps/api/test/mcp/b.ts apps/api/test/plaid/c.ts apps/api/test/sync/d.ts apps/api/test/changes/e.ts)" cloud
 for f in .github/workflows/ci.yml scripts/merge-pr.sh package.json package-lock.json apps/web/package.json .nvmrc biome.json tsconfig.json apps/web/vite.config.ts apps/web/playwright.config.ts apps/web/e2e/playwright.config.ts apps/api/wrangler.jsonc apps/api/test/d1.ts apps/api/test/cloudflare-workers.ts apps/api/test/budgets/a.json apps/api/test/workers/smoke.sh apps/api/test/plaid/run.sh apps/web/bundle-baseline.json docs/lanes/fixer.md packages/core/src/package.json; do
   expect "$f runs here" "$(safe packages/core/src/a.ts "$f")" local
@@ -54,7 +67,7 @@ expect "the first 20 batches audit every fourth, then every tenth" "$(for n in $
 api_jobs="$good" run_id=7
 gh() {
   case "$*" in
-    *workflows/ci.yml/runs*) echo "$run_id" ;;
+    *workflows/*.yml/runs*) echo "$run_id" ;;
     *"/jobs?"*) printf '%s\n' "$api_jobs" ;;
     *) echo "$*" >>"$tmp/gh" ;;
   esac
@@ -91,6 +104,27 @@ eval "$cloud_run_id_real"
 run_id=7 api_jobs="$open"
 expect "a run still open holds the PR for this round" "$(held)" held
 expect "a slow run posts nothing" "$(cat "$tmp/gh")" ""
+held_ios() { : >"$tmp/gh"; SECONDS=0; hold_for_cloud 12 abc 1 ios.yml >"$tmp/note" 2>"$tmp/err" && echo held || echo free; }
+api_jobs="$ios_good"
+expect "a green iPhone run frees the PR" "$(held_ios)" free
+api_jobs="${ios_good/build|completed|success/build|completed|failure}"
+expect "a red iPhone run holds the PR" "$(held_ios)" held
+expect "the hold names the iPhone build" "$(grep -c 'body=Held at abc: the iPhone run failed in build\.' "$tmp/gh")" 1
+: >"$verify_dir/shadow/off"
+expect "shadow/off does not free a red iPhone run" "$(held_ios)" held
+rm "$verify_dir/shadow/off"
+asked() { (hold_for_cloud() { printf '%s ' "${4:-ci.yml}" >&3; return 1; }; cloud_down="$1"; held_by_github 12 abc 1 "$2") 3>&1; }
+expect "a web change asks for the web run only" "$(asked false apps/web/src/a.ts)" "ci.yml "
+expect "a core change does not wait for the iPhone run" "$(asked false packages/core/src/a.ts)" "ci.yml "
+expect "an app change asks for both runs" "$(asked false apps/ios/a.swift)" "ci.yml ios.yml "
+expect "an app change needs its iPhone run when the web runs are down" "$(asked true apps/ios/a.swift)" "ios.yml "
+run_id=""
+expect "a missing iPhone run holds the PR" "$(held_ios)" held
+cloud_run_id() { return 1; }
+expect "an iPhone run that cannot be read holds the PR, no other run builds it" "$(held_ios)" held
+expect "a run that cannot be read posts nothing" "$(cat "$tmp/gh")" ""
+eval "$cloud_run_id_real"
+run_id=7
 
 work="$tmp/work" verify_dir="$tmp/verify" base=main kept=(0) features=("") prs=(12)
 mkdir -p "$verify_dir/shadow"
