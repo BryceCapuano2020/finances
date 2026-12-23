@@ -21,8 +21,9 @@ import { useSettle } from "./useSettle.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
-const RETAP_MS = 120;
-const RETAP_TOUCH_MS = 300;
+// A second click on the same spot this soon is a double tap. A real mouse double click also
+// reports detail 2, but not every second click does.
+const RETAP_MS = 300;
 const RETAP_PX = 12;
 
 const isTyping = (target: EventTarget | null): boolean =>
@@ -36,7 +37,6 @@ export const Review = () => {
   const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
   const downId = useRef<string | undefined>(undefined);
   const repeating = useRef(false);
-  const pointerType = useRef("mouse");
   const stage = useRef<HTMLDivElement>(null);
   const settle = useSettle(stage, r.tx?.id);
   const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
@@ -45,12 +45,11 @@ export const Review = () => {
       const now = event.timeStamp;
       const last = lastClick.current;
       lastClick.current = { x: event.clientX, y: event.clientY, at: now };
-      const window = pointerType.current === "touch" ? RETAP_TOUCH_MS : RETAP_MS;
       const same = Math.hypot(event.clientX - last.x, event.clientY - last.y) < RETAP_PX;
       if (event.detail > 1) return;
       if (event.detail === 0 && repeating.current) return;
       if (downId.current !== undefined && downId.current !== r.tx?.id) return;
-      if (same && now - last.at < window) return;
+      if (same && now - last.at < RETAP_MS) return;
       if (settle.busy()) return;
       settle.acted(r.tx?.id);
     }
@@ -65,8 +64,7 @@ export const Review = () => {
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const down = (e: PointerEvent) => {
-      pointerType.current = e.pointerType;
+    const down = () => {
       downId.current = currentId.current;
     };
     const key = (e: KeyboardEvent) => {
