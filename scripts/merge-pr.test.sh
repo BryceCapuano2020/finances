@@ -4,7 +4,8 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 logmain="$tmp/main"
@@ -22,12 +23,15 @@ touches=false
 blame_passes() { return 0; }
 pr_files() { [ "$1" = "$suspect" ] && echo apps/web/src/a.ts || echo docs/n.md; }
 suspect=none
+timed_out=false
+ran_out() { $timed_out; }
 stage() {
   stages=$((stages + 1))
   logbase="$tmp/try$stages"
   rm -f "$logbase.failed"
   : >"$logbase.e2e.log"
   should_fail || return 0
+  ! $timed_out || return 1
   echo "$fail_part" >"$logbase.failed"
   printf ' FAIL  src/x.test.ts > a > b\n      Tests  1 failed | 9 passed (10)\n' >"$logbase.$fail_part.log"
   return 1
@@ -92,6 +96,26 @@ suspect=none
 should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
+
+should_fail() { return 0; }
+timed_out=true
+batch 8
+expect "a batch that ran out of time is not split" "$stages" 1
+expect "a batch that ran out of time merges nothing" "$merged" ""
+expect "a batch that ran out of time names all its PRs" "$(sorted "$failed_prs")" "$(all_but 8 -1 | tr ' ' '\n' | grep . | sed 's/^/100/' | tr '\n' ' ')"
+timed_out=false
+
+fast_first() (
+  heads=() root="$tmp" said=""
+  git() { echo main-sha; }
+  pr_files() { case "$1" in 1 | 4) echo scripts/a.sh ;; *) echo packages/core/src/a.ts ;; esac; }
+  land() { [ $# -eq 0 ] || said="$said[$*]"; }
+  land_fast_first "$@"
+  echo "$said"
+)
+expect "PRs GitHub may decide land before the rest" "$(fast_first 0 1 2 3 4)" "[0 2 3][1 4]"
+expect "a batch of one kind lands together" "$(fast_first 0 2 3)" "[0 2 3]"
+expect "a batch of only scripts lands together" "$(fast_first 1 4)" "[1 4]"
 
 eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
 report() {

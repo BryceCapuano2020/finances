@@ -943,6 +943,14 @@ land() {
     report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"
     return 0
   fi
+  if ran_out; then
+    echo "${names% } ran out of time together and no test failed. Not splitting them. Their PASS stands." >&2
+    for i in "${list[@]}"; do
+      failed_prs="$failed_prs ${prs[$i]}"
+      resolve "${heads[$i]}" error "The merge run ran out of time. No test failed."
+    done
+    return 0
+  fi
   local sus=() others=() n
   [ -n "$files" ] || while read -r n; do sus+=("$n"); done < <(suspects "${list[@]}")
   if [ ${#sus[@]} -gt 0 ] && [ ${#sus[@]} -lt ${#list[@]} ]; then
@@ -997,5 +1005,13 @@ land() {
   merge_kept "${kept[@]}" || land "${kept[@]}"
 }
 
-land "${queue[@]}"
+land_fast_first() {
+  local i fast=() rest=()
+  base="$(git -C "$root" rev-parse origin/main)"
+  for i in "$@"; do if pr_files "$i" | cloud_safe_files; then fast+=("$i"); else rest+=("$i"); fi; done
+  land ${fast[@]+"${fast[@]}"}
+  land ${rest[@]+"${rest[@]}"}
+}
+
+land_fast_first "${queue[@]}"
 [ -z "$failed_prs" ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
