@@ -383,8 +383,9 @@ describe("splits", () => {
 
 describe("amount range", () => {
   test("reads typed dollars and filters by them", () => {
-    expect(view("amount", { text: "12.50" })).toEqual({ cents: 1250 });
-    expect(view("amount", { text: "abc" })).toEqual({ cents: null });
+    expect(view("amount", { text: "12.50" })).toEqual({ cents: 1250, text: "12.5" });
+    expect(view("amount", { cents: 5000 })).toEqual({ cents: 5000, text: "50" });
+    expect(view("amount", { text: "abc" })).toEqual({ cents: null, text: "" });
     const out = view("transactions", { query: { minCents: 5000 } });
     expect(out.groups).toEqual([]);
     expect(out.filters.chips).toEqual([{ key: "minCents", label: "Min $50" }]);

@@ -23,12 +23,18 @@ public struct SavedFiltersParams: Encodable, Sendable, Hashable {
 
 public struct AmountView: Codable, Sendable, Equatable {
     public var cents: Int?
+    public var text: String
 }
 
 public struct AmountParams: Encodable, Sendable, Hashable {
-    public var text: String
+    public var text: String?
+    public var cents: Int?
 
     public init(_ text: String) {
         self.text = text
+    }
+
+    public init(cents: Int) {
+        self.cents = cents
     }
 }

@@ -63,6 +63,7 @@ public final class AppStore {
         loads += 1
         let current = loads
         let switched = demo != self.demo
+        if switched { flush() }
         self.demo = demo
         sync = .syncing
         if switched { await drop() }
@@ -109,6 +110,7 @@ public final class AppStore {
     }
 
     public func link(_ id: String, chargeId: String?) async throws {
+        await writes?.value
         try await edit("link", LinkInput(id: id, chargeId: chargeId))
     }
 
@@ -134,11 +136,13 @@ public final class AppStore {
         try await edit("delete", IdParams(id), holds: true)
     }
 
-    public func flush() {
-        guard let pending = held else { return }
+    @discardableResult
+    public func flush() -> Task<Void, Never>? {
+        guard let pending = held else { return nil }
         held = nil
+        if undoable?.token == pending.token { undoable = nil }
         let write = demo ? nil : enqueue(pending)
-        Task { try? await deliver(pending, write, undoing: nil) }
+        return Task { _ = try? await deliver(pending, write, undoing: nil) }
     }
 
     public func undo(token: Int) async throws {
@@ -172,9 +176,10 @@ public final class AppStore {
     public func loadLists() async {
         guard hasData, !demo else { return }
         let opened = session
+        let edited = latest
         for (name, path) in [("savedFilters", "api/saved-filters"), ("insights", "api/insights")] {
             guard let data = try? await writer.send(ApiRequest(method: .get, path: path, body: nil)),
-                  opened == session,
+                  opened == session, edited == latest, writing == 0,
                   (try? await logic.put(name, String(decoding: data, as: UTF8.self))) != nil
             else { continue }
             revision += 1
@@ -186,6 +191,7 @@ public final class AppStore {
     }
 
     public func deleteFilter(_ id: String) async throws {
+        await writes?.value
         try await edit("deleteFilter", IdParams(id))
     }
 
@@ -207,6 +213,8 @@ public final class AppStore {
     }
 
     public func signOut() async {
+        flush()
+        await writes?.value
         loads += 1
         sync = .needsCredentials
         try? credentials.clear()
@@ -233,6 +241,7 @@ public final class AppStore {
         if pending.label != nil { applied?(pending.token) }
         revision += 1
         if holds {
+            flush()
             held = pending
             return nil
         }
@@ -288,7 +297,11 @@ public final class AppStore {
             do {
                 var replies: [String] = []
                 for request in pending.requests {
-                    replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                    do {
+                        replies.append(String(decoding: try await writer.send(request), as: UTF8.self))
+                    } catch ApiError.status(404) where request.path.hasPrefix("api/insights/") {
+                        replies.append("")
+                    }
                 }
                 await logic.confirm(pending.token, replies)
                 return replies

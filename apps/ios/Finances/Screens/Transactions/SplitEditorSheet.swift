@@ -39,9 +39,9 @@ struct SplitEditorSheet: View {
             }
             .loading($view, from: "splitDraft", with: SplitDraftParams(id: id, draft: draft))
             .sheet(isPresented: picks) {
-                CategoryPickerSheet(current: picking.flatMap { view?.lines[$0].categoryId }) { category in
+                CategoryPickerSheet(current: picking.flatMap { lines.indices.contains($0) ? lines[$0].categoryId : nil }) { category in
                     guard let index = picking else { return }
-                    change { $0[index].categoryId = category }
+                    change { if $0.indices.contains(index) { $0[index].categoryId = category } }
                 }
             }
         }
@@ -76,14 +76,18 @@ struct SplitEditorSheet: View {
     }
 
     private func amount(_ index: Int) -> Binding<String> {
-        Binding(get: { (draft ?? view?.lines ?? [])[index].text }) { text in
-            change { $0[index].text = text }
+        Binding(get: { lines.indices.contains(index) ? lines[index].text : "" }) { text in
+            change { if $0.indices.contains(index) { $0[index].text = text } }
         }
     }
 
+    private var lines: [SplitDraftLine] {
+        draft ?? view?.lines ?? []
+    }
+
     private func change(_ edit: (inout [SplitDraftLine]) -> Void) {
-        var lines = draft ?? view?.lines ?? []
-        edit(&lines)
-        draft = lines
+        var next = lines
+        edit(&next)
+        draft = next
     }
 }

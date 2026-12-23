@@ -265,3 +265,70 @@ struct ListTests {
         #expect(writer.sent.withLock { $0.last } == "POST api/insights/k/dismiss")
     }
 }
+
+@MainActor
+struct HeldTests {
+    private func store(_ writer: any ApiWriter, snapshot: String = snapshotText()) async throws -> AppStore {
+        let store = try makeStore(snapshots: FakeSnapshots(fresh: .success(snapshot)), writer: writer)
+        await store.load(demo: false)
+        return store
+    }
+
+    private func settle(_ until: () -> Bool) async {
+        for _ in 0..<500 where !until() { await Task.yield() }
+    }
+
+    @Test func undoGoesAwayOnceTheDeleteIsSent() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        store.flush()
+        #expect(store.undoable == nil)
+    }
+
+    @Test func switchingToDemoStillSendsTheDelete() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        await store.load(demo: true)
+        await settle { !writer.lines.isEmpty }
+        #expect(writer.lines == ["DELETE api/transactions"])
+    }
+
+    @Test func signingOutStillSendsTheDelete() async throws {
+        let writer = ReplyWriter()
+        let store = try await store(writer)
+        try await store.delete("t2")
+        await store.signOut()
+        #expect(writer.lines == ["DELETE api/transactions"])
+    }
+
+    @Test func unlinkingWhileTheLinkSavesUsesTheServerId() async throws {
+        let writer = ReplyWriter(holding: true)
+        let store = try await store(writer, snapshot: payback)
+        let link = Task { try await store.link("t2", chargeId: "t1") }
+        await writer.gate.reached()
+        let unlink = Task { try await store.link("t2", chargeId: nil) }
+        for _ in 0..<50 { await Task.yield() }
+        await writer.gate.open()
+        try await link.value
+        try await unlink.value
+        #expect(writer.lines.last == "DELETE api/payback-links/manual:1")
+    }
+
+    @Test func anInsightAlreadyGoneStaysDismissed() async throws {
+        let store = try await store(GoneWriter())
+        await store.loadLists()
+        try await store.dismissInsight("k")
+        store.dismissUndo()
+        for _ in 0..<500 { await Task.yield() }
+        #expect(store.sync == .idle)
+    }
+}
+
+private struct GoneWriter: ApiWriter {
+    func send(_ request: ApiRequest) async throws -> Data {
+        if request.method != .get { throw ApiError.status(404) }
+        return try await ListWriter().send(request)
+    }
+}

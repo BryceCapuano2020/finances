@@ -64,8 +64,6 @@ struct TransactionFilterSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Clear") {
                         query = TransactionsQuery()
-                        minText = ""
-                        maxText = ""
                     }
                     .disabled(filters?.active != true)
                 }
@@ -73,6 +71,10 @@ struct TransactionFilterSheet: View {
             }
             .overlay(alignment: .bottom) { UndoToast(lift: 12) }
             .task { await store.loadLists() }
+            .task(id: [query.minCents, query.maxCents]) {
+                await show(query.minCents, in: $minText)
+                await show(query.maxCents, in: $maxText)
+            }
             .loading($saved, from: "savedFilters", with: SavedFiltersParams(query: query))
             .loading($named, from: "savedFilters", with: SavedFiltersParams(query: query, name: name))
             .alert("Name this filter", isPresented: $naming) {
@@ -135,9 +137,22 @@ struct TransactionFilterSheet: View {
         .onChange(of: text.wrappedValue) { _, typed in
             Task {
                 let read: AmountView? = await store.view("amount", AmountParams(typed))
-                if typed == text.wrappedValue { query[keyPath: path] = read?.cents }
+                if typed == text.wrappedValue, query[keyPath: path] != read?.cents {
+                    query[keyPath: path] = read?.cents
+                }
             }
         }
+    }
+
+    private func show(_ cents: Int?, in text: Binding<String>) async {
+        let typed: AmountView? = await store.view("amount", AmountParams(text.wrappedValue))
+        guard typed?.cents != cents else { return }
+        guard let cents else {
+            text.wrappedValue = ""
+            return
+        }
+        let shown: AmountView? = await store.view("amount", AmountParams(cents: cents))
+        text.wrappedValue = shown?.text ?? ""
     }
 
     private var presets: some View {

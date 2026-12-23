@@ -24,8 +24,17 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { UndoToast() }
         .task(id: demo) { await store.load(demo: demo) }
-        .onChange(of: phase) { if phase != .active { store.flush() } }
+        .onChange(of: phase) { if phase == .background { sendHeld() } }
         .task(id: store.revision) { await showData() }
+    }
+
+    private func sendHeld() {
+        let task = UIApplication.shared.beginBackgroundTask()
+        let sending = store.flush()
+        Task {
+            await sending?.value
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 
     private func showData() async {
