@@ -274,7 +274,7 @@ out_of_time() {
 
 held_by_github() {
   if ! $cloud_down && ! grep -q '^\.github/' <<<"$4" && hold_for_cloud "$1" "$2" "$3"; then return 0; fi
-  touches_ios <<<"$4" && hold_for_cloud "$1" "$2" "$3" ios.yml
+  touches_ios <<<"$4" && hold_for_cloud "$1" "$2" "$SECONDS" ios.yml
 }
 hold_for_cloud() {
   local pr="$1" head="$2" workflow="${4:-ci.yml}" run="cloud run" state tests="" note
@@ -297,7 +297,7 @@ hold_for_cloud() {
   esac
   skip "$pr" "PR $pr is held: its $run at ${head:0:7} $note."
   case "$dry:$state" in true:* | *:late | *:unreadable) ;; *)
-    status "$head" failure "Held: the $run ${note:0:80}"
+    case "$workflow:$state" in ci.yml:* | ios.yml:red*) status "$head" failure "Held: the $run ${note:0:80}" ;; esac
     gh api --paginate "repos/{owner}/{repo}/issues/$pr/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "Held at ${head:0:7}:" ||
       gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Held at ${head:0:7}: the $run $note." >/dev/null 2>&1 || true ;;
   esac
