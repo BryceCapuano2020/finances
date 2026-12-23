@@ -31,6 +31,7 @@ import { delayedCommit } from "./lib/delayedCommit.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
+import { withHeld } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import {
@@ -337,7 +338,8 @@ export const DataProvider = ({
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
     const fresh = await loadLive(current.current?.savedFilters ?? []);
-    return refreshes.isLatest(token) ? fresh : null;
+    if (!refreshes.isLatest(token)) return null;
+    return { ...fresh, snapshot: editWithEvidence(fresh.snapshot, withHeld) };
   }, [refreshes]);
 
   const refresh = useCallback(async () => {
@@ -369,7 +371,7 @@ export const DataProvider = ({
           const seen = tracker.started();
           const fresh = await fetchFresh().catch((e) => {
             // A save made during this read asked for none of its own, so read again.
-            if (tracker.started() === seen) throw e;
+            if (tracker.started() === seen || resyncing.current > 1) throw e;
             return null;
           });
           if (tracker.busy()) {
