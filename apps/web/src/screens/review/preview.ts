@@ -4,26 +4,7 @@ import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
 import type { ReviewPatch } from "./undo.ts";
 
-export const patchFor = (
-  command: Command,
-  item: ReviewItem,
-  tx: ReviewTransaction,
-): ReviewPatch | null => {
-  const refund = item.kind === "refund";
-  if (command.type === "confirm") {
-    if (refund) return { countAsSpending: true, reviewed: true };
-    return tx.categoryId ? { reviewed: true } : null;
-  }
-  if (command.type === "payback") return item.match ? { reviewed: true } : null;
-  if (command.type === "exclude") return { countAsSpending: false, reviewed: true };
-  if (command.type === "rule")
-    return !refund && tx.categoryId ? { categoryId: tx.categoryId, reviewed: true } : null;
-  if (command.type === "pick") {
-    const categoryId = refund ? undefined : item.suggestions[command.index];
-    return categoryId ? { categoryId, reviewed: true } : null;
-  }
-  return null;
-};
+export { patchFor } from "@finances/views/review/actions";
 
 export const linkFor = (command: Command, item: ReviewItem): PaybackLink | undefined =>
   command.type === "payback" && item.match

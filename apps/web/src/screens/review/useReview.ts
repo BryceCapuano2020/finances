@@ -1,4 +1,5 @@
 import type { Category, Rule } from "@finances/core";
+import { isDone } from "@finances/views/review/queue";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
@@ -48,9 +49,6 @@ interface Applied {
   pending?: Promise<unknown> | undefined;
   changes?: boolean;
 }
-
-const isDone = (item: ReviewItem | undefined, tx: ReviewTransaction): boolean =>
-  item?.kind === "refund" ? tx.countAsSpending !== undefined : tx.reviewed;
 
 export const useReview = () => {
   const { snapshot, allAccounts, demo, editSnapshot, latestTransactions } = useData();

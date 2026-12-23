@@ -1,5 +1,5 @@
 import * as core from "@finances/core";
-import { type MoneyFormat, moneyFormat } from "@finances/views/format";
+import { type MoneyFormat, moneyFormat, signedBy } from "@finances/views/format";
 
 const whole = moneyFormat(false);
 const exact = moneyFormat(true);
@@ -8,6 +8,8 @@ let shown: MoneyFormat = whole;
 export const setShowCents = (on: boolean): void => {
   shown = on ? exact : whole;
 };
+
+export const shownFormat = (): MoneyFormat => shown;
 
 export const moneyOptions = (): core.MoneyOptions => ({ cents: !shown.whole });
 
@@ -30,4 +32,4 @@ export const rowShown = (value: number): number => shown.rowShown(value);
 export const totalShown = (values: number[]): number => core.totalShownCents(values, shown.whole);
 
 export const signed = (value: number, format?: (v: number) => string): string =>
-  format ? (value > 0 ? `+${format(value)}` : format(value)) : formatSigned(value);
+  format ? signedBy(value, format) : formatSigned(value);

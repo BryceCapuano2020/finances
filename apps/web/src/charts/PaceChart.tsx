@@ -1,4 +1,5 @@
 import { gapChart, gapSeries, heldAxis, type Period, paceChart } from "@finances/core";
+import { chartEnds, tipRows } from "@finances/views/overview/hero";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -10,13 +11,13 @@ import {
 } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
-import { formatNet, formatSigned } from "../lib/format.ts";
-import { heroGap, type SpendingChart } from "../lib/hero.ts";
+import { shownFormat } from "../lib/format.ts";
+import type { SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { EndDot } from "./EndDot.tsx";
 import { Line, ReferenceLine, TodayRule } from "./Marks.tsx";
-import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
+import { EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
 import { useWidth } from "./useWidth.ts";
@@ -64,7 +65,6 @@ export const PaceChart = ({
   const { today } = useData();
   const [plotRef, width] = useWidth();
   const last = current.length - 1;
-  const projectedCents = projection?.at(-1) ?? null;
   const partial = period.start <= today && today <= period.end;
   const upcoming = period.start > today;
   const length = Math.max(reference.length, current.length, 2);
@@ -75,7 +75,6 @@ export const PaceChart = ({
   const flat = gapChart(gap.line, gap.projection, length);
   const axis = heldAxis([...current, ...(projection ?? [])], reference, reserveCents, planCents);
   const chart = paceChart({ current, reference, projection, axis, planCents });
-  const referenceTotal = reference.at(-1) ?? 0;
   const fullLine = scaled(difference ? flat.line : chart.line);
   const line = fullLine.slice(from);
   const fullReference = difference ? [] : scaled(chart.referenceLine);
@@ -90,39 +89,32 @@ export const PaceChart = ({
     x: i / (length - 1),
     label: tickLabel(period, i),
   }));
-  const ends: Omit<EndLabel, "y">[] = [];
-  const endYs: number[] = [];
-  const plans = new Set<string>();
-  const waiting = new Set<string>();
-  const addEnd = (name: string, cents: number, y: number) => {
-    ends.push({ name, cents });
-    endYs.push(y * PLOT_HEIGHT);
+  const ends = chartEnds({
+    difference,
+    name: referenceName,
+    current,
+    reference,
+    projection,
+    planCents,
+    reserveCents,
+    partial,
+    upcoming,
+  });
+  const endY = {
+    reference: chart.referenceLine.at(-1)?.y ?? 1,
+    projection: chart.projection?.at(-1)?.y ?? 1,
+    spent: chart.end.y,
+    plan: chart.planY ?? 0,
   };
-  if (!difference) {
-    if (referenceTotal > 0) {
-      addEnd(referenceName, referenceTotal, chart.referenceLine.at(-1)?.y ?? 1);
-    } else if (reference.length === 0 && reserveCents !== null && reserveCents > 0) {
-      const to = paceChart({ current, reference: [reserveCents], projection, axis, planCents });
-      addEnd(referenceName, reserveCents, to.referenceLine[0]?.y ?? 1);
-      waiting.add(referenceName);
-    }
-    if (chart.projection && projectedCents !== null) {
-      addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
-    }
-    if (!partial && !upcoming) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
-    if (planCents !== null && chart.planY !== null) {
-      addEnd("Plan", planCents, chart.planY);
-      plans.add("Plan");
-    }
-  }
+  const waitingY = (cents: number) =>
+    paceChart({ current, reference: [cents], projection, axis, planCents }).referenceLine[0]?.y ??
+    1;
+  const endYs = ends.map((e) => (e.waiting ? waitingY(e.cents) : endY[e.on]) * PLOT_HEIGHT);
   const half = END_LABEL_GAP / 2;
-  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half)
-    .map((y, i) => ({
-      ...(ends[i] as Omit<EndLabel, "y">),
-      ...(plans.has(ends[i]?.name ?? "") ? { plan: true } : {}),
-      y,
-    }))
-    .filter((l) => !waiting.has(l.name));
+  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).flatMap((y, i) => {
+    const { name, cents, on, waiting } = ends[i] as (typeof ends)[number];
+    return waiting ? [] : [{ name, cents, ...(on === "plan" ? { plan: true } : {}), y }];
+  });
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (steppable && box.width > 0) {
@@ -162,11 +154,14 @@ export const PaceChart = ({
       : ahead
         ? ((projectionLine ? aheadLine[hover - last] : aheadLine[hover]) ?? null)
         : (fullLine[hover] ?? null);
-  const refAt = hover === null ? undefined : reference[hover];
-  const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
-  const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
-  const tipReferenceName =
-    !upcoming && referenceName.startsWith("Avg ") ? "Avg to date" : referenceName;
+  const tip =
+    hover === null
+      ? null
+      : tipRows(
+          shownFormat(),
+          { period, current, reference, projection, name: referenceName, upcoming, difference },
+          hover,
+        );
   const tipRef = useRef<HTMLDivElement | null>(null);
   const attachTip = useCallback((el: HTMLDivElement | null) => {
     tipRef.current = el;
@@ -291,41 +286,15 @@ export const PaceChart = ({
               data-testid="spend-tip"
               style={{ left: tipLeft, top: tipTop }}
             >
-              <div className="spend-tip-date">{hoverLabel(period, hover)}</div>
-              {refAt !== undefined && difference && spentAt !== null ? (
-                <div className="spend-tip-row">
-                  <span>Difference</span>
-                  <b className="num" data-cents={heroGap(spentAt, refAt)}>
-                    {formatSigned(heroGap(spentAt, refAt))}
+              <div className="spend-tip-date">{tip?.date}</div>
+              {tip?.rows.map((row) => (
+                <div key={row.label} className="spend-tip-row">
+                  <span>{row.label}</span>
+                  <b className="num" data-cents={row.gapCents}>
+                    {row.value}
                   </b>
                 </div>
-              ) : null}
-              {spentAt === null ? null : (
-                <div className="spend-tip-row">
-                  <span>Spent</span>
-                  <b className="num">{formatNet(spentAt)}</b>
-                </div>
-              )}
-              {projectedAt === null ? null : (
-                <div className="spend-tip-row">
-                  <span>Projected</span>
-                  <b className="num">{formatNet(projectedAt)}</b>
-                </div>
-              )}
-              {refAt === undefined ? null : (
-                <div className="spend-tip-row">
-                  <span>{tipReferenceName}</span>
-                  <b className="num">{formatNet(refAt)}</b>
-                </div>
-              )}
-              {refAt !== undefined && !difference && spentAt !== null ? (
-                <div className="spend-tip-row">
-                  <span>Difference</span>
-                  <b className="num" data-cents={heroGap(spentAt, refAt)}>
-                    {formatSigned(heroGap(spentAt, refAt))}
-                  </b>
-                </div>
-              ) : null}
+              ))}
             </div>
           </>
         ) : null}

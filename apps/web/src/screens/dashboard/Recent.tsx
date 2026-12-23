@@ -1,4 +1,5 @@
 import { recentTransactions } from "@finances/core";
+import type { DayData } from "@finances/views/overview/day";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { longDay } from "../../lib/dates.ts";
@@ -6,7 +7,6 @@ import { rowShown } from "../../lib/format.ts";
 import { groupByDay } from "../../lib/groupByDay.ts";
 import { periodTransactionsHref } from "../../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
-import type { DayData } from "./DayList.tsx";
 import { DayRow } from "./DayRow.tsx";
 
 /** The latest rows in the period, newest first, grouped by day. */

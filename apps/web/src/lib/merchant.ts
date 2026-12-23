@@ -11,6 +11,8 @@ import {
 } from "@finances/core";
 import { sortCategories } from "../screens/categories/model.ts";
 
+export { initials } from "@finances/views/initials";
+
 declare const merchantBrand: unique symbol;
 
 export interface Merchant {
@@ -52,16 +54,6 @@ export const renamedTo = (tx: Transaction, name: string): Transaction => {
     merchant: asMerchant(name),
     ...(name === source ? {} : { sourceMerchant: source }),
   };
-};
-
-export const initials = (name: string): string => {
-  const letters = name
-    .trim()
-    .split(/\s+/)
-    .filter((w) => /[a-z0-9]/i.test(w))
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "");
-  return letters.join("") || "?";
 };
 
 export const filterCategories = (categories: Category[], text: string): Category[] => {

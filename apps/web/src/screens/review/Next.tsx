@@ -1,10 +1,10 @@
 import type { Category } from "@finances/core";
+import { nextEntries } from "@finances/views/review/queue";
 import { type ReactNode, useRef } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
 import { TxFitName } from "../transactions/TxTitle.tsx";
 import { Amount, Avatar, RefundChip } from "./Card.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
-import { nextUp } from "./cursor.ts";
 
 export const Next = ({
   items,
@@ -22,16 +22,7 @@ export const Next = ({
   onGo: (index: number) => void;
 }) => {
   const kept = useRef<ReactNode>(null);
-  const entries = (cursor === null ? [] : nextUp(done, cursor)).flatMap((index) => {
-    const item = items[index];
-    return item ? [{ item, index }] : [];
-  });
-  const queue = entries.flatMap((entry, i) => {
-    const group = entry.item.group;
-    if (group && entries[i - 1]?.item.group === group) return [];
-    const same = group ? entries.filter((e) => e.item.group === group) : [entry];
-    return [{ ...entry, count: same.length }];
-  });
+  const queue = nextEntries(items, done, cursor);
   if (queue.length > 0)
     kept.current = (
       <section className="rv-next" aria-label="Next">
