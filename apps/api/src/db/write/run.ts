@@ -88,13 +88,13 @@ export const commandRunner = (
     const refs = command.reads(parsed.value);
     const read = await budgetLines(db, planMonths(refs), openMonth());
     const rows = shownPlanRows(refs, await readRows(db, refs), read);
-    const planned = command.plan(rows, parsed.value, now());
-    if (!planned.ok) return planned;
     const blocked = outside(grant, command.accounts?.(rows, parsed.value) ?? []);
     if (blocked.length)
       return refused("account_not_allowed", "this connection cannot change that account", {
         account_ids: blocked,
       });
+    const planned = command.plan(rows, parsed.value, now());
+    if (!planned.ok) return planned;
     const budget = await budgetLines(db, planMonths(planned.plan.ops), openMonth());
     const ops = wholePlanOps(planned.plan.ops, budget);
     const down = writeDown(db, budget, planMonths(ops), openMonth());

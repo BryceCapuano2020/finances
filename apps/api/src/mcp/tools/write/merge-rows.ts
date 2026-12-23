@@ -7,7 +7,8 @@ import {
   mergeTransactionsArgs,
 } from "@finances/core";
 import { findPairs } from "../../../duplicates/pairing.ts";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
+import { TIED_OUTSIDE, tiedOutside } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
@@ -27,10 +28,9 @@ export const mergeTransactionsTool = commandTool<MergeArgs, MergeTransactions>({
   input: MERGE,
   command: mergeTransactions,
   async prepare(args, ctx) {
-    const links = await ctx.ledger.transactionLinks(
-      args.pairs.flatMap((p) => [p.keep_id, p.remove_id]),
-    );
-    return ok({ ...args, ...links });
+    const ids = args.pairs.flatMap((p) => [p.keep_id, p.remove_id]);
+    if (await tiedOutside(ctx, ids)) return fail(TIED_OUTSIDE);
+    return ok({ ...args, ...(await ctx.ledger.transactionLinks(ids)) });
   },
   rows: ({ pairs }) => pairs.length,
   summary: (_, __, input) => `Merged ${counted(input.pairs.length, "pair")}`,
@@ -95,10 +95,9 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
     );
     const tiedRows = tied.length + found.tied_account.length;
     const pairs = merged.map((p) => ({ keep_id: p.keep.id, remove_id: p.remove.id }));
-    const links = await ctx.ledger.transactionLinks([
-      ...pairs.flatMap((p) => [p.keep_id, p.remove_id]),
-      ...moved.map((r) => r.id),
-    ]);
+    const touched = [...pairs.flatMap((p) => [p.keep_id, p.remove_id]), ...moved.map((r) => r.id)];
+    if (await tiedOutside(ctx, touched)) return fail(TIED_OUTSIDE);
+    const links = await ctx.ledger.transactionLinks(touched);
     return ok({
       from_account: from.value,
       into_account: into.value,

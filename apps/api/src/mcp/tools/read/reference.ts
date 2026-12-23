@@ -10,6 +10,7 @@ import {
   snakeKeys,
   type TransactionQuery,
 } from "@finances/core";
+import { visibleFilters, visibleRules } from "../../limited.ts";
 import { loadReference, loadSnapshot } from "./load.ts";
 import { previewOf } from "./preview.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -113,8 +114,10 @@ export const getReference = readTool({
     const detailed = input.response_format === "detailed";
     const snapshot = await loadReference(ctx);
     const [rules, filters, preferences] = await Promise.all([
-      wanted.has("rules") ? ctx.ledger.rules() : [],
-      wanted.has("saved_filters") ? ctx.ledger.savedFilters() : [],
+      wanted.has("rules") ? ctx.ledger.rules().then((r) => visibleRules(ctx, r)) : [],
+      wanted.has("saved_filters")
+        ? ctx.ledger.savedFilters().then((f) => visibleFilters(ctx, f))
+        : [],
       wanted.has("preferences") ? ctx.ledger.preferences() : null,
     ]);
     const used =
