@@ -27,6 +27,7 @@ import {
   heldGuards,
   isGuardFailure,
   previewOps,
+  ROW_CHANGED,
 } from "./preview.ts";
 import { opCaptures, readRows } from "./sql.ts";
 
@@ -128,7 +129,7 @@ export const commandRunner = (
           ...(options.actor?.kind === "sync" ? { counts: syncCounts(ops) } : {}),
         });
     } catch (e) {
-      if (isGuardFailure(e)) return refused("stale", "a row changed while this write ran");
+      if (isGuardFailure(e)) return refused("stale", ROW_CHANGED);
       throw e;
     }
     return { ok: true, plan: { ...result, changeId } };

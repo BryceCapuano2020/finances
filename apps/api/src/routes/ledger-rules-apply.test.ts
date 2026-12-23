@@ -76,3 +76,22 @@ it("rejects an unknown rule id", async () => {
   const { send } = await setup();
   expect((await send("POST", "/rules/apply", { ruleId: "nope" })).status).toBe(404);
 });
+
+it("refuses a restore that would name a category merged away since", async () => {
+  const { store, send, rows } = await setup();
+  await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "c2" },
+  });
+  const applied = await send("POST", "/rules/apply", { today: "2030-06-01" });
+  await store.mergeCategory("c2", "c1");
+  const before = await rows();
+  const restored = await send("POST", "/rules/restore", {
+    rows: applied.body.after.map((t) => ({ ...t, categoryId: "c2" })),
+  });
+  expect(restored).toMatchObject({
+    status: 409,
+    body: { error: "This cannot be undone on its own" },
+  });
+  expect(await rows()).toEqual(before);
+});

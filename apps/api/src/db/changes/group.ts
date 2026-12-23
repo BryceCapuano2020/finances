@@ -1,6 +1,8 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
+import { guardedUndo, stopped, undoGuards } from "./guard.ts";
+import { linkGuards } from "./links.ts";
 import {
   changeBatch,
   parseRecord,
@@ -18,7 +20,7 @@ export type GroupUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -105,25 +107,36 @@ export const undoGroup = async (
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
   const down = await writeDownBeforeUndo(db, openMonth, batchRows, fresh);
-  await log.write(
-    [
-      ...tables.map((t) =>
-        byKeys(
-          t,
-          fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
-        ),
-      ),
-    ],
-    [
-      ...restoreStatements(db, restores),
-      db
-        .prepare(
-          "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
-        )
-        .bind(undoId, JSON.stringify(ids)),
-    ],
-    { undoes: newest.id, id: undoId, first: down.statements },
+  const guards = await undoGuards(
+    db,
+    ids,
+    fresh.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
   );
+  const links = linkGuards(db, fresh);
+  const write = () =>
+    log.write(
+      [
+        ...tables.map((t) =>
+          byKeys(
+            t,
+            fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
+          ),
+        ),
+      ],
+      [
+        ...restoreStatements(db, restores),
+        db
+          .prepare(
+            "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
+          )
+          .bind(undoId, JSON.stringify(ids)),
+        ...links.after,
+      ],
+      { undoes: newest.id, id: undoId, first: [...guards, ...links.before, ...down.statements] },
+    );
+  const result = await guardedUndo(db, ids, guards, write);
+  if (result === "raced" || result === "depends")
+    return stopped(result, fresh.flatMap(toChangeRows));
   const made = await changeBatch(db, undoId);
   return made ? { kind: "done", batch: made, skipped } : { kind: "undone" };
 };

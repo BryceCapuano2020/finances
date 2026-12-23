@@ -1,6 +1,7 @@
 import { isTransactionState, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { DEPENDS } from "../db/write/preview.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,8 +28,13 @@ export const ledgerRulesApplyRoutes = (store: () => OverridableLedger) => {
     const body = (await c.req.json().catch(() => null)) as { rows?: unknown } | null;
     if (!Array.isArray(body?.rows) || !body.rows.every(isTransactionState))
       return badRequest("rows must list transaction states");
-    const outcome = await store().restoreStates(body.rows);
-    return outcome.ok ? c.json({ ok: true }) : badRequest(outcome.message);
+    try {
+      const outcome = await store().restoreStates(body.rows);
+      return outcome.ok ? c.json({ ok: true }) : badRequest(outcome.message);
+    } catch (e) {
+      if (!(e instanceof Error && e.message.includes("FOREIGN KEY"))) throw e;
+      return Response.json({ error: DEPENDS }, { status: 409 });
+    }
   });
 
   return app;
