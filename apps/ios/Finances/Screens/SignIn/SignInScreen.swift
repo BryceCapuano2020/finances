@@ -6,11 +6,13 @@ struct SignInScreen: View {
     @State private var form = CredentialsForm()
     @State private var error: String?
     @State private var saved = false
+    @State private var checking = false
+    @AppStorage("demo") private var demo = false
 
     var body: some View {
         Form {
             Section("Server") {
-                TextField("https://finances.example.com", text: $form.address)
+                TextField("Address", text: $form.address, prompt: Text(verbatim: "https://finances.example.com"))
                     .keyboardType(.URL)
                     .textContentType(.URL)
             }
@@ -20,8 +22,10 @@ struct SignInScreen: View {
             }
             if let error { Section { ErrorLine(text: error) } }
             Section {
-                Button(saved ? "Saved" : "Save", action: save).disabled(form.credentials == nil)
-                Button("Sign out", role: .destructive, action: signOut)
+                Button(saved ? "Saved" : "Save", action: save).disabled(form.credentials == nil || checking)
+                if store.signedIn {
+                    Button("Sign out", role: .destructive, action: signOut).disabled(checking)
+                }
             }
         }
         .textInputAutocapitalization(.never)
@@ -29,17 +33,23 @@ struct SignInScreen: View {
         .navigationTitle("Sign-in")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { form = CredentialsForm(store.storedCredentials()) }
-        .onChange(of: form.address + form.clientId + form.clientSecret) { saved = false }
+        .onChange(of: form.address + form.clientId + form.clientSecret) {
+            saved = false
+            error = nil
+        }
     }
 
     private func save() {
         guard let credentials = form.credentials else { return }
-        do {
-            try store.save(credentials)
-            saved = true
-            Task { await store.load(demo: store.demo) }
-        } catch {
-            self.error = error.localizedDescription
+        checking = true
+        error = nil
+        Task {
+            let refusal = await store.signIn(credentials)
+            checking = false
+            if refusal == nil { demo = false }
+            guard form.credentials == credentials else { return }
+            saved = refusal == nil
+            error = refusal
         }
     }
 

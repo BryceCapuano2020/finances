@@ -27,6 +27,7 @@ public final class AppStore {
     public private(set) var undoable: Undo?
     public private(set) var undone: Undone?
     public private(set) var notice: String?
+    public private(set) var signedIn: Bool
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
@@ -50,6 +51,7 @@ public final class AppStore {
         exports: ExportFolder = ExportFolder()
     ) {
         exports.clear()
+        signedIn = (try? credentials.load()) != nil
         self.logic = logic
         self.credentials = credentials
         self.snapshots = snapshots
@@ -257,6 +259,28 @@ public final class AppStore {
 
     public func save(_ new: Credentials) throws {
         try credentials.save(new)
+        signedIn = true
+    }
+
+    public func signIn(_ new: Credentials) async -> String? {
+        do {
+            guard let keys = writer as? KeyChecking else { throw ApiError.offline }
+            try await keys.check(new)
+        } catch ApiError.expired {
+            return "Wrong key"
+        } catch ApiError.status(let code) {
+            return "The server answered \(code)"
+        } catch {
+            return "Cannot reach the server"
+        }
+        do { try save(new) } catch { return error.localizedDescription }
+        await load(demo: false)
+        return nil
+    }
+
+    public func show(demo: Bool) async {
+        guard demo != self.demo || !hasData else { return }
+        await load(demo: demo)
     }
 
     public func signOut() async {
@@ -265,6 +289,7 @@ public final class AppStore {
         loads += 1
         sync = .needsCredentials
         try? credentials.clear()
+        signedIn = false
         await drop()
         await snapshots.clear()
     }

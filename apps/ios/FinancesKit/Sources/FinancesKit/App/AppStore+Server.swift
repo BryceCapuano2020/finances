@@ -20,6 +20,8 @@ extension AppStore {
         await load(demo: demo)
     }
 
+    public var settled: Int? { sync == .syncing ? nil : revision }
+
     public var serverURL: URL? {
         storedCredentials()?.baseURL
     }
