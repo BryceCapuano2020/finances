@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -189,7 +190,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     );
   };
 
-  useEffect(() => {
+  // A layout effect, so the shortcut always acts on the toast that is on screen.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
       if (!undoes || e.altKey || !toast?.action || toast.refusal || isTyping(e.target)) return;

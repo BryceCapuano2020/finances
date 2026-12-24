@@ -107,4 +107,19 @@ export const refusalToastSuite = () => {
     await page.keyboard.press("Control+z");
     await expect.poll(() => hidden).toEqual([true, false]);
   });
+
+  test("the undo shortcut works the moment the Undo toast shows", async ({ page }) => {
+    const { hidden } = await refuseThenHide(page);
+    // Presses in the same task turn that puts the toast on screen, sooner than a test runner can.
+    await page.evaluate(() => {
+      const watch = new MutationObserver(() => {
+        if (!document.querySelector(".toast")?.textContent?.includes("Travel hidden")) return;
+        watch.disconnect();
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+      });
+      watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.clock.runFor(10_500);
+    await expect.poll(() => hidden).toEqual([true, false]);
+  });
 };
