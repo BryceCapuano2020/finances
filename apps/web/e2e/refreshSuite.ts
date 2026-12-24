@@ -547,6 +547,8 @@ export const defineRefreshLayoutTests = () => {
     test(`the phone header is as it was at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openBank(page);
+      // The loading frame draws its own header, which the loaded app replaces.
+      await expect(page.locator(".dash-bar")).toBeVisible();
       await expect(page.locator(".roomhead .segmented")).toBeVisible();
       const header = page.locator(".roomhead");
       await expect(header.locator(".roomhead-end > *")).toHaveCount(2);
