@@ -127,6 +127,8 @@ public struct CategoryPageView: Codable, Sendable, Equatable {
     public struct Merchants: Codable, Sendable, Equatable {
         public var title: String
         public var rows: [Merchant]
+        public var loading: Bool?
+        public var failed: String?
     }
 
     public struct Day: Codable, Sendable, Equatable {
@@ -169,6 +171,7 @@ public struct CategoryPageView: Codable, Sendable, Equatable {
     public var chart: ObjectChart?
     public var topMonth: Merchants?
     public var topYear: Merchants?
+    public var longer: OverviewView.Longer?
     public var empty: String?
     public var days: [Day]?
     public var edit: Edit?

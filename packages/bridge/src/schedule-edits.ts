@@ -14,7 +14,7 @@ import {
   withFields,
 } from "@finances/core";
 import { scheduleRow } from "@finances/views/schedule";
-import { type Draft, inputOf } from "@finances/views/schedule-draft";
+import { draftFrom, type FormDraft, inputOf } from "@finances/views/schedule-draft";
 import { endedText } from "@finances/views/schedule-text";
 import { type Change, type Reply, type Request, request } from "./change.ts";
 import type { Making } from "./edits.ts";
@@ -92,15 +92,7 @@ const rowOf = ({ world, today }: Making, id: string) => {
   return row;
 };
 
-const draftIn = (input: Input): Draft => {
-  const draft = object(input, "draft");
-  return {
-    ...(draft as unknown as Draft),
-    second: draft.second === "last" ? "last" : Number(draft.second),
-    accountId: (draft.accountId as string) || null,
-    categoryId: (draft.categoryId as string) || null,
-  };
-};
+const draftIn = (input: Input) => draftFrom(object(input, "draft") as unknown as FormDraft);
 
 const added = (making: Making, fields: ScheduleEdit): Change => {
   const { world, today, localId } = making;

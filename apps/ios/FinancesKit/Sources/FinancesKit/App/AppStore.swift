@@ -42,6 +42,7 @@ public final class AppStore {
     private(set) var writes: Task<Void, Never>?
     private var loadingOlder = false
     private var longerAt: Int?
+    private var longerFrom = ""
     private var readAt: ContinuousClock.Instant?
 
     public init(
@@ -191,15 +192,16 @@ public final class AppStore {
     }
 
     public func loadLonger(from: String) async {
-        guard hasData, !demo, longerAt != revision else { return }
+        guard hasData, !demo, longerAt != revision || from < longerFrom else { return }
         let opened = session
         await writes?.value
-        guard opened == session, longerAt != revision else { return }
+        guard opened == session, longerAt != revision || from < longerFrom else { return }
         let asked = revision
         longerAt = asked
+        longerFrom = from
         let request = ApiRequest(method: .get, path: "api/snapshot?from=\(from)&to=\(today)", body: nil)
         let data = try? await writer.send(request)
-        guard opened == session, asked == revision else { return }
+        guard opened == session, asked == revision, from == longerFrom else { return }
         let text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
         do {
             try await logic.putLonger(text)

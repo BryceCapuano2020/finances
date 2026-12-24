@@ -39,6 +39,7 @@ struct CategoryScreen: View {
             }
         }
         .loading($view, from: "categoryPage", with: CategoryPageParams(id: id, month: month))
+        .readsLonger(view?.longer)
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .sheet(isPresented: $editing) {
             if let edit = view?.edit {
@@ -98,7 +99,17 @@ struct CategoryScreen: View {
     }
 
     @ViewBuilder private func merchants(_ list: CategoryPageView.Merchants?) -> some View {
-        if let list, !list.rows.isEmpty {
+        if let list, list.loading == true || list.failed != nil {
+            Section {
+                if let failed = list.failed {
+                    ErrorLine(text: failed)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            } header: {
+                SectionTitle(list.title)
+            }
+        } else if let list, !list.rows.isEmpty {
             Section {
                 ForEach(list.rows) { merchant in
                     NavigationLink(value: Destination.merchant(merchant.id)) {

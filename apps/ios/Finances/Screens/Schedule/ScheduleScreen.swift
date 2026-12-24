@@ -42,6 +42,7 @@ struct ScheduleScreen: View {
             }
         }
         .loading($view, from: "schedule")
+        .readsLonger(view?.longer)
         .sheet(item: $editing) { EntrySheet(entry: $0.entry, launch: launch) }
         .task(id: view == nil) { await runLaunch() }
     }
