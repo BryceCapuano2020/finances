@@ -26,7 +26,7 @@ import {
   WHOLE_RECORD,
 } from "@finances/core";
 import { monthLabel, shortDate } from "../dates.ts";
-import { type MoneyFormat, signedBy } from "../format.ts";
+import type { MoneyFormat } from "../format.ts";
 
 const moneyOptions = (money: MoneyFormat) => ({ cents: !money.whole });
 
@@ -50,7 +50,7 @@ const moneyView = (
   cents === null || cents === undefined || tone === null
     ? null
     : {
-        text: tone === "neutral" ? money.formatCents(cents) : signedBy(cents, money.formatCents),
+        text: tone === "neutral" ? money.formatCents(cents) : money.formatSigned(cents),
         inflow: tone === "in",
       };
 

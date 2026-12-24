@@ -172,10 +172,10 @@ const kept = ({ base, draft }: Params, fresh: FormDraft): FormDraft =>
     : fresh;
 
 export const scheduleForm = (context: ViewContext, params: Params = {}) => {
-  const { snapshot, today } = withHistory(context, params).view;
+  const { snapshot, accounts: all, today } = withHistory(context, params).view;
   const row = scheduleRow(snapshot, today, text(params, "id"));
   const draft = draftOf(row, today);
-  const accounts = snapshot.accounts.filter((a) => !a.hidden || a.id === draft.accountId);
+  const accounts = all.filter((a) => !a.hidden || a.id === draft.accountId);
   const fields: FormDraft = {
     ...draft,
     second: String(draft.second),

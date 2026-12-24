@@ -52,3 +52,26 @@ describe("the schedule view", () => {
     expect(rowOf(loaded)).toEqual(rowOf(shown("schedule", full)));
   });
 });
+
+describe("the schedule form", () => {
+  test("keeps a linked hidden account among the choices, as web does", () => {
+    const [first, ...rest] = demo.accounts;
+    const account = { ...(first as Snapshot["accounts"][number]), hidden: true };
+    const snapshot: Snapshot = {
+      ...demo,
+      accounts: [account, ...rest],
+      schedule: [
+        entry({
+          id: "linked",
+          name: "Sample Water",
+          accountId: account.id,
+          amountCents: -5000,
+          anchor: today,
+        }),
+      ],
+    };
+    const choice = { value: account.id, label: account.name };
+    expect(shown("scheduleDraft", snapshot, { id: "linked" }).accounts).toContainEqual(choice);
+    expect(shown("scheduleDraft", snapshot, { id: null }).accounts).not.toContainEqual(choice);
+  });
+});
