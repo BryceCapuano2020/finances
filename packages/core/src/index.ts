@@ -52,6 +52,7 @@ export {
   type ScheduleView,
   scheduleView,
   secondDayOf,
+  settlingRows,
   signedFor,
   yearlyEntryCents,
 } from "./schedule/index.ts";

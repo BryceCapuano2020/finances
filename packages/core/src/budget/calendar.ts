@@ -3,7 +3,7 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../doma
 import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
-import { type ScheduleEntry, unpaidCents } from "../schedule/index.ts";
+import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
 import { withoutBillMoney } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
@@ -64,7 +64,7 @@ const paidBills = (
     monthEnd(addMonths(month, 1)),
     today,
   ).filter((d) => d.kind !== "paycheck");
-  const dates = new Map(snapshot.transactions.map((t) => [t.id, t.date]));
+  const dates = new Map(settlingRows(snapshot).map((t) => [t.id, t.date]));
   const paid = new Map<IsoDate, CalendarBill[]>();
   const bills = billIds(snapshot, month);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c.name]));

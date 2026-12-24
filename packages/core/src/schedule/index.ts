@@ -28,7 +28,7 @@ export {
 } from "./overview.ts";
 export { normalizePayee } from "./payee.ts";
 export type { ScheduleRow, ScheduleRows } from "./rows.ts";
-export { isCounted, settle, settler } from "./settle.ts";
+export { isCounted, settle, settler, settlingRows } from "./settle.ts";
 export { suggest, suggestions } from "./suggest.ts";
 export type {
   Cadence,
