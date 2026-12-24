@@ -14,11 +14,9 @@ struct RootView: View {
         TabView(selection: $navigator.tab) {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.symbol, value: tab) {
-                    NavigationStack(path: navigator.path(tab)) {
+                    PageStack(path: navigator.path(tab)) {
                         TabRoot(tab: tab, demo: $demo)
-                            .destinations()
                     }
-                    .environment(\.push) { navigator.paths[tab, default: []].append($0) }
                 }
                 .badge(tab == .review ? toReview : 0)
             }

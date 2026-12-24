@@ -10,7 +10,7 @@ struct AgentCapSheet: View {
     @State private var checked: AgentCapView?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 Section("Daily cap") {
                     TextField("Rows", text: $text)

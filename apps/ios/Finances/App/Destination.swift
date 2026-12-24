@@ -39,8 +39,22 @@ struct DestinationView: View {
     }
 }
 
+struct PageStack<Root: View>: View {
+    var path: Binding<[Destination]>?
+    @ViewBuilder let root: Root
+    @State private var own: [Destination] = []
+
+    var body: some View {
+        let pages = path ?? $own
+        NavigationStack(path: pages) {
+            root.destinations()
+        }
+        .environment(\.push) { pages.wrappedValue.append($0) }
+    }
+}
+
 extension View {
-    func destinations() -> some View {
+    fileprivate func destinations() -> some View {
         navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
     }
 }

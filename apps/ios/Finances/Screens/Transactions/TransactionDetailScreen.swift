@@ -353,17 +353,14 @@ struct TransactionSheet: View {
     let id: String
     var startsAtBottom = false
     var startsSplitting = false
-    @State private var path: [Destination] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
+        PageStack {
             TransactionDetailScreen(id: id, startsAtBottom: startsAtBottom, startsSplitting: startsSplitting)
-                .destinations()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
-        .environment(\.push) { path.append($0) }
         .overlay(alignment: .bottom) { UndoToast(lift: 12) }
         .presentationDragIndicator(.visible)
     }

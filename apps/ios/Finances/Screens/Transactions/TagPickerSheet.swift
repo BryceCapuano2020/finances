@@ -10,7 +10,7 @@ struct TagPickerSheet: View {
     @State private var view: TagChoicesView?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             List {
                 ForEach(view?.rows ?? []) { tag in
                     Button {

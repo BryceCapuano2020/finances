@@ -16,7 +16,7 @@ struct AmountSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 Section {
                     TextField("Amount", text: $text)

@@ -11,7 +11,7 @@ struct EntrySheet: View {
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 if let form, let draft = Binding($draft) {
                     fields(form, draft)

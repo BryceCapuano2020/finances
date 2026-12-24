@@ -10,7 +10,7 @@ struct CategoryEditorSheet: View {
     @State private var merging = false
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 if let view, !view.found {
                     EmptyLine(text: "Category not found")

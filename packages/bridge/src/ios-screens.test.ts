@@ -47,5 +47,16 @@ test("the merchant page does not repeat its name on each visit", () => {
 test("the transaction page links push onto the stack the tabs keep", () => {
   const screen = source("apps/ios/Finances/Screens/Transactions/TransactionDetailScreen.swift");
   expect(screen).not.toContain("navigationDestination(item:");
-  expect(screen).toContain("NavigationStack(path: $path)");
+  expect(screen).toContain("PageStack {");
+});
+
+test("every stack is a page stack, which sets destinations and push together", () => {
+  const container = "apps/ios/Finances/App/Destination.swift";
+  const rest = globSync("apps/ios/Finances/**/*.swift", { cwd: root }).filter(
+    (p) => p !== container,
+  );
+  const own = /NavigationStack|destinations\(\)|navigationDestination\(for:/;
+  expect(rest.filter((p) => own.test(source(p)))).toEqual([]);
+  expect(source(container)).toContain("root.destinations()");
+  expect(source(container)).toContain(".environment(\\.push)");
 });
