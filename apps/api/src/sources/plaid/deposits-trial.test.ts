@@ -1,4 +1,4 @@
-import { addDays, investmentReturns, todayIso } from "@finances/core";
+import { addDays, investmentReturns } from "@finances/core";
 import fc from "fast-check";
 import { expect, it } from "vitest";
 import { makeAccount } from "../../../test/builders.ts";
@@ -104,13 +104,7 @@ const run = async (h: History) => {
         total_investment_transactions: rows.length,
       } as never;
     };
-    await syncFlows(
-      api,
-      db,
-      "access",
-      ["a1", "a2"],
-      todayIso(new Date(`${day(at)}T12:00:00Z`)),
-    ).catch(() => 0);
+    await syncFlows(api, db, "access", ["a1", "a2"], day(at)).catch(() => 0);
   }
   return { ledger, balances };
 };
