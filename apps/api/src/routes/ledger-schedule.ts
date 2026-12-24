@@ -10,7 +10,6 @@ import {
   rangeProblem,
   saveScheduleEntry,
   scheduleView,
-  settlingRows,
 } from "@finances/core";
 import { type Context, Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
@@ -62,7 +61,7 @@ export const ledgerScheduleRoutes = (
     const snapshot = await ledger.snapshot(from < history ? from : history, day);
     const entries = await ledger.scheduleEntries();
     const range: DateRange = { from, to };
-    return c.json(scheduleView(entries, settlingRows(snapshot), range, day, snapshot.categories));
+    return c.json(scheduleView(entries, snapshot.transactions, range, day, snapshot.categories));
   });
 
   app.post("/schedule", async (c) => {

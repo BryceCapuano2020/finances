@@ -12,7 +12,6 @@ import {
   type ScheduleRow,
   arg as s,
   scheduleView,
-  settlingRows,
   yearlyEntryCents,
 } from "@finances/core";
 import { loadHistory, loadSnapshot } from "./load.ts";
@@ -130,7 +129,7 @@ export const getSchedule = readTool({
     );
     const byId = new Map(entries.map((e) => [e.id, e]));
     const suggested = (e: ScheduleEntry) => e.state === "suggested";
-    const statuses = entryStatuses(entries, settlingRows(snapshot), ctx.today, range);
+    const statuses = entryStatuses(entries, snapshot.transactions, ctx.today, range);
     const listed = entries.flatMap((e) => {
       const found = statuses.get(e.id);
       const wanted =
@@ -142,7 +141,7 @@ export const getSchedule = readTool({
     const screenFrom = range && range.from < history ? range.from : history;
     const view = scheduleView(
       entries,
-      settlingRows(snapshot).filter((t) => t.date >= screenFrom),
+      snapshot.transactions.filter((t) => t.date >= screenFrom),
       { from: `${month}-01`, to: monthEnd(month) },
       ctx.today,
       snapshot.categories,
@@ -151,7 +150,7 @@ export const getSchedule = readTool({
     const onScreen = new Map(
       [...screen.paychecks, ...screen.bills, ...screen.subscriptions].map((r) => [r.entry.id, r]),
     );
-    const before = beforeNextPaycheck(entries, settlingRows(snapshot), ctx.today);
+    const before = beforeNextPaycheck(entries, snapshot.transactions, ctx.today);
     const due = (d: (typeof before.unpaid)[number]) => {
       const entry = byId.get(d.entryId) as ScheduleEntry;
       return {

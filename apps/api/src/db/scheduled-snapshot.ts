@@ -10,9 +10,6 @@ export const scheduledSnapshot = async (
   from: IsoDate,
   to: IsoDate,
 ): Promise<Snapshot> => {
-  const [snapshot, entries] = await Promise.all([
-    store.snapshot(from, to),
-    store.scheduleEntries(),
-  ]);
-  return { ...snapshot, schedule: snapshot.schedule ?? entries };
+  const snapshot = await store.snapshot(from, to);
+  return snapshot.schedule ? snapshot : { ...snapshot, schedule: await store.scheduleEntries() };
 };

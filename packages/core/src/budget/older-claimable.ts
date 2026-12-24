@@ -1,6 +1,5 @@
 import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
-import { claimants } from "../schedule/candidates.ts";
-import { isCounted } from "../schedule/settle.ts";
+import { claimants, isCounted } from "../schedule/index.ts";
 
 export const claimableBefore = (full: Snapshot, from: IsoDate): Transaction[] => {
   const takers = claimants(full.schedule?.filter(isCounted) ?? []);

@@ -296,8 +296,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
       // Netting needs every row, so read them all and send the older ones as monthly totals.
-      const { schedule: _, ...loaded } = windowed({ ...full, schedule }, from);
-      return loaded;
+      return windowed({ ...full, schedule }, from);
     },
 
     async lastSync(source) {

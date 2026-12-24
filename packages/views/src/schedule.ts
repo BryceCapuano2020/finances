@@ -10,7 +10,6 @@ import {
   type ScheduleRows,
   type Snapshot,
   scheduleView,
-  settlingRows,
 } from "@finances/core";
 import { type IconKey, iconFor } from "./category-icon.ts";
 import { sortCategories } from "./category-order.ts";
@@ -75,7 +74,7 @@ export const scheduleRowsOf = (snapshot: Snapshot, today: IsoDate): ScheduleRows
   const month = monthOf(today);
   return scheduleView(
     snapshot.schedule ?? [],
-    settlingRows(snapshot),
+    snapshot.transactions,
     { from: `${month}-01`, to: monthEnd(month) },
     today,
     snapshot.categories,

@@ -39,7 +39,7 @@ describe("a loaded snapshot", () => {
     const ledger = await setup();
     const snapshot = await ledger.snapshot("2030-06-01", "2030-06-20");
     expect(snapshot.older?.claimable?.map((t) => t.id)).toEqual(["2030-05-31"]);
-    expect(snapshot.schedule).toBeUndefined();
+    expect(snapshot.schedule?.map((e) => e.id)).toEqual(["gym"]);
   });
 
   it("tells an assistant when the bill was last paid and is next due", async () => {
