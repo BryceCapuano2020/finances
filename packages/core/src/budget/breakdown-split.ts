@@ -12,11 +12,6 @@ export interface BreakdownSplit {
   inside: number[];
 }
 
-/**
- * Shown amounts for category totals ranked largest first. The named rows and Other add up to the
- * shown total, and the rows inside Other add up to Other. The Breakdown and Group by Category both
- * use this, so a heading always equals its slice.
- */
 export interface Ranked {
   cents: number;
   name: string;
@@ -26,6 +21,11 @@ export interface Ranked {
 export const bySpend = (a: Ranked, b: Ranked): number =>
   b.cents - a.cents || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
+/**
+ * Shown amounts for category totals ranked largest first. The named rows and Other add up to the
+ * shown total, and the rows inside Other add up to Other. The Breakdown and Group by Category both
+ * use this, so a heading always equals its slice.
+ */
 export const splitBreakdown = (ranked: number[], whole: boolean): BreakdownSplit => {
   const named = ranked.slice(0, BREAKDOWN_SIZE);
   const rest = ranked.slice(BREAKDOWN_SIZE);
