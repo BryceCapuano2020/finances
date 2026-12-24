@@ -1,9 +1,11 @@
 import { isTransfer } from "../categorize/category-kind.ts";
+import { daysBetween } from "../dates.ts";
 import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { expandSplits } from "../splits/index.ts";
 import { perSnapshot } from "./memo.ts";
 import { neverPostedIds } from "./never-posted.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
+import { compareIds } from "./pending.ts";
 
 const AUTO_PAIR_DAYS = 3;
 
@@ -30,11 +32,26 @@ const linesOf = (rows: Transaction[]): Map<string, Transaction[]> => {
   return lines;
 };
 
+// Which charge a shared payback nets first: the nearest date, then the same name, then by id.
+const nearestFirst = (links: PaybackLink[], lines: Map<string, Transaction[]>): PaybackLink[] => {
+  const far = ({ chargeId, paybackId }: PaybackLink): number => {
+    const [charge] = lines.get(chargeId) ?? [];
+    const [payback] = lines.get(paybackId) ?? [];
+    if (!charge || !payback) return 0;
+    const days = Math.abs(daysBetween(charge.date, payback.date));
+    return days * 2 + Number(charge.merchant !== payback.merchant);
+  };
+  return [...links].sort(
+    (a, b) =>
+      far(a) - far(b) || compareIds(a.chargeId, b.chargeId) || compareIds(a.paybackId, b.paybackId),
+  );
+};
+
 const foldPaybacks = (links: PaybackLink[], rows: Transaction[]): Transaction[] => {
   const lines = linesOf(rows);
   const amounts = new Map(rows.map((t) => [t.id, t.amountCents]));
   const left = new Map<string, number>();
-  for (const link of links) {
+  for (const link of nearestFirst(links, lines)) {
     const charge = lines.get(link.chargeId);
     const payback = lines.get(link.paybackId);
     if (!charge || !payback || link.chargeId === link.paybackId) continue;
