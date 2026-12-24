@@ -56,6 +56,7 @@ struct RulesScreen: View {
             PageStack {
                 RuleEditorScreen(id: target.rule, presented: true)
             }
+            .overlay(alignment: .bottom) { UndoToast(lift: 12) }
         }
     }
 
