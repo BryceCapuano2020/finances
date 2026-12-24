@@ -73,13 +73,16 @@ const refitAll = () => {
 
 const onFontsLoading = () => void document.fonts.ready.then(refitAll);
 
-// A shrunk name can keep its box while its row widens, so the observer stays quiet.
+// A name can need another size while its box keeps its width: a shrunk name whose row widens, or
+// a row content-visibility skipped through a resize. Observing again reports each once it is drawn.
 const onWindowResize = () => {
   if (window.innerWidth === windowWidth) return;
   windowWidth = window.innerWidth;
-  for (const target of watched.keys())
-    if (target instanceof HTMLElement && target.style.fontSize !== "") pending.add(target);
-  schedule();
+  for (const [target, item] of watched) {
+    item.width = -1;
+    shared?.unobserve(target);
+    shared?.observe(target);
+  }
 };
 
 const watch = (el: HTMLElement, text: string) => {
