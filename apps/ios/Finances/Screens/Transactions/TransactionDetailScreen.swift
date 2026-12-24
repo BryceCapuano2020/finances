@@ -13,6 +13,7 @@ struct TransactionDetailScreen: View {
     @State private var picksCategory = false
     @State private var picksTags = false
     @State private var splitting = false
+    @Environment(\.push) private var push
     @FocusState private var focus: Field?
 
     private enum Field { case name, notes }
@@ -23,7 +24,7 @@ struct TransactionDetailScreen: View {
                 if let view, view.missing == nil {
                     header(view)
                     fields(view)
-                    links(view)
+                    paybacks(view)
                     tags(view)
                     Section("Notes") {
                         TextField("Notes", text: $notes, axis: .vertical)
@@ -45,7 +46,7 @@ struct TransactionDetailScreen: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(view?.title ?? "")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -70,34 +71,84 @@ struct TransactionDetailScreen: View {
 
     private func header(_ view: TransactionPageView) -> some View {
         Section {
-            HStack(spacing: 12) {
-                CategoryIcon(key: view.icon, size: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(view.title ?? "").font(.headline)
-                    if let memo = view.memo {
-                        Text(memo).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        if let amount = view.amount {
-                            SignedChip(amount: amount, font: .headline)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    CategoryIcon(key: view.icon, size: 44)
+                    VStack(alignment: .leading, spacing: 3) {
+                        title(view)
+                        if let memo = view.memo {
+                            Text(memo).font(.subheadline).foregroundStyle(.secondary)
                         }
-                        if let badge = view.badge { Mark(text: badge) }
+                        HStack(spacing: 6) {
+                            if let amount = view.amount {
+                                SignedChip(amount: amount, font: .headline)
+                            }
+                            if let badge = view.badge { Mark(text: badge) }
+                        }
                     }
                 }
+                links(view)
             }
             .padding(.vertical, 4)
         }
     }
 
-    private func fields(_ view: TransactionPageView) -> some View {
-        Section {
-            if view.venmo != true {
-                LabeledField("Merchant") {
-                    TextField("Merchant", text: $name)
-                        .focused($focus, equals: .name)
-                        .submitLabel(.done)
+    @ViewBuilder
+    private func title(_ view: TransactionPageView) -> some View {
+        if view.venmo == true {
+            Text(view.title ?? "").font(.headline)
+        } else {
+            HStack(spacing: 6) {
+                TextField("Merchant", text: $name, axis: .vertical)
+                    .font(.headline)
+                    .focused($focus, equals: .name)
+                    .submitLabel(.done)
+                    .onChange(of: name) { _, typed in
+                        if typed.contains("\n") {
+                            name = typed.replacingOccurrences(of: "\n", with: "")
+                            focus = nil
+                        }
+                    }
+                Image(systemName: "pencil")
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                    .onTapGesture { focus = .name }
+            }
+            .frame(minHeight: 32)
+        }
+    }
+
+    @ViewBuilder
+    private func links(_ view: TransactionPageView) -> some View {
+        if view.merchantId != nil || view.category?.id != nil || view.rule != nil {
+            FlowLayout(spacing: 8) {
+                if let merchant = view.merchantId { link("Merchant", .merchant(merchant)) }
+                if let category = view.category?.id { link("Category", .category(category)) }
+                if let rule = view.rule {
+                    link(rule.label, .rule(rule.id))
+                        .accessibilityLabel([rule.label, rule.name].compactMap(\.self).joined(separator: " "))
                 }
             }
+        }
+    }
+
+    private func link(_ label: String, _ destination: Destination) -> some View {
+        Button { push(destination) } label: {
+            HStack(spacing: 4) {
+                Text(label)
+                Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+            }
+            .font(.footnote.weight(.medium))
+            .frame(minHeight: 28)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+    }
+
+    private func fields(_ view: TransactionPageView) -> some View {
+        Section {
             DatePicker("Date", selection: date(view), in: ...day(view.today), displayedComponents: .date)
                 .environment(\.timeZone, .gmt)
             if view.splits?.isEmpty == false {
@@ -123,11 +174,20 @@ struct TransactionDetailScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Split").font(.subheadline).foregroundStyle(.secondary)
             ForEach(Array((view.splits ?? []).enumerated()), id: \.offset) { _, line in
-                HStack {
-                    Text(line.category)
-                    Spacer()
-                    Text(line.amount).monospacedDigit()
+                Button { line.categoryId.map { push(.category($0)) } } label: {
+                    HStack {
+                        Text(line.category)
+                        if line.categoryId != nil {
+                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                        }
+                        Spacer()
+                        Text(line.amount).monospacedDigit()
+                    }
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(line.categoryId == nil)
             }
             HStack(spacing: 20) {
                 Button("Edit split") { splitting = true }
@@ -139,32 +199,9 @@ struct TransactionDetailScreen: View {
     }
 
     @ViewBuilder
-    private func links(_ view: TransactionPageView) -> some View {
-        if view.merchantId != nil || view.category != nil || view.splits?.isEmpty == false
-            || view.rule != nil || view.payback != nil || view.net != nil {
+    private func paybacks(_ view: TransactionPageView) -> some View {
+        if view.payback != nil || view.net != nil {
             Section {
-                if let merchant = view.merchantId {
-                    NavigationLink(value: Destination.merchant(merchant)) {
-                        LabeledField("Merchant page") { Text(view.merchant ?? "") }
-                    }
-                }
-                if let id = view.category?.id {
-                    NavigationLink(value: Destination.category(id)) {
-                        LabeledField("Category page") { Text(view.category?.name ?? "") }
-                    }
-                }
-                ForEach(Array((view.splits ?? []).enumerated()), id: \.offset) { _, line in
-                    if let id = line.categoryId {
-                        NavigationLink(value: Destination.category(id)) {
-                            LabeledField("Category page") { Text(line.category) }
-                        }
-                    }
-                }
-                if let rule = view.rule {
-                    NavigationLink(value: Destination.rule(rule.id)) {
-                        LabeledField(rule.label) { Text(rule.name ?? "") }
-                    }
-                }
                 if let payback = view.payback { paybackPicker(payback) }
                 if let net = view.net {
                     LabeledField(net.label) {
@@ -263,7 +300,7 @@ struct TransactionDetailScreen: View {
     }
 
     private func fill() {
-        if focus != .name { name = view?.merchant ?? "" }
+        if focus != .name { name = view?.title ?? "" }
         if focus != .notes { notes = view?.notes ?? "" }
     }
 
@@ -271,11 +308,11 @@ struct TransactionDetailScreen: View {
         guard let view, view.missing == nil else { return }
         switch field {
         case .name:
-            let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-            if trimmed.isEmpty {
-                name = view.merchant ?? ""
-            } else if trimmed != view.merchant {
-                patch(RowPatch(merchant: trimmed))
+            guard view.venmo != true else { return }
+            if let renamed = MerchantName.renamed(name, shown: view.title ?? "", stored: view.merchant ?? "") {
+                patch(RowPatch(merchant: renamed))
+            } else {
+                name = view.title ?? ""
             }
         case .notes:
             if notes != view.notes { patch(RowPatch(notes: notes)) }
@@ -316,15 +353,17 @@ struct TransactionSheet: View {
     let id: String
     var startsAtBottom = false
     var startsSplitting = false
+    @State private var path: [Destination] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             TransactionDetailScreen(id: id, startsAtBottom: startsAtBottom, startsSplitting: startsSplitting)
                 .destinations()
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .environment(\.push) { path.append($0) }
         .overlay(alignment: .bottom) { UndoToast(lift: 12) }
         .presentationDragIndicator(.visible)
     }

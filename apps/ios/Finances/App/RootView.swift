@@ -18,6 +18,7 @@ struct RootView: View {
                         TabRoot(tab: tab, demo: $demo)
                             .destinations()
                     }
+                    .environment(\.push) { navigator.paths[tab, default: []].append($0) }
                 }
                 .badge(tab == .review ? toReview : 0)
             }

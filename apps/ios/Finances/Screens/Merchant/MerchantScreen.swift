@@ -89,15 +89,20 @@ struct MerchantScreen: View {
             }
         }
         rows("Paybacks", view.paybacks ?? [])
-        rows("Visits", view.visits ?? [], limit: all ? nil : Self.shown)
+        rows("Visits", view.visits ?? [], limit: all ? nil : Self.shown, on: view)
         ObjectHistorySection(kind: "merchant", id: id).id("history")
     }
 
-    @ViewBuilder private func rows(_ title: String, _ rows: [TransactionRowData], limit: Int? = nil) -> some View {
+    @ViewBuilder private func rows(
+        _ title: String, _ rows: [TransactionRowData], limit: Int? = nil, on view: MerchantPageView? = nil
+    ) -> some View {
         if !rows.isEmpty {
             Section {
                 ForEach(limit.map { Array(rows.prefix($0)) } ?? rows) { row in
-                    ObjectRowButton(row: row, showsDate: true) { opened = OpenedTransaction(id: $0) }
+                    ObjectRowButton(
+                        row: row, showsDate: true, pageName: view?.name,
+                        pageCategory: view?.category?.name
+                    ) { opened = OpenedTransaction(id: $0) }
                 }
                 if let limit, rows.count > limit {
                     Button("Show all") { all = true }

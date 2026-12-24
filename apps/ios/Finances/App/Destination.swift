@@ -44,3 +44,7 @@ extension View {
         navigationDestination(for: Destination.self) { DestinationView(destination: $0) }
     }
 }
+
+extension EnvironmentValues {
+    @Entry var push: (Destination) -> Void = { _ in }
+}
