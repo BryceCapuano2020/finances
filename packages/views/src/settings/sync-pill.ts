@@ -1,7 +1,9 @@
 import {
   type Account,
   accountCheckAt,
+  banksToReconnect,
   type IsoDate,
+  itemFor,
   latestCheckAt,
   needsSignIn,
   type SyncResult,
@@ -13,7 +15,7 @@ export type Syncs = Partial<Record<"plaid" | "monarch", SyncResult | null>>;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const STALE_HOURS = 12;
+const STALE_HOURS = 18;
 
 export const syncPill = (
   finishedAt: string | null,
@@ -49,7 +51,7 @@ export const pillView = (
 ): PillView => {
   if (items.length === 0) return { text: "none", aria: "No linked sources", alert: false };
   const staleCount = staleAccounts(
-    accounts,
+    accounts.filter((a) => itemFor(a, items)),
     today,
     (a) => accountCheckAt(a, items),
     (a) => needsSignIn(a, items),
@@ -58,7 +60,7 @@ export const pillView = (
   if (syncs.plaid?.ok === false)
     return { text: "failed", aria: `Last sync failed${note}`, alert: true };
   const { label, stale } = syncPill(latestCheckAt(items), nowMs);
-  const reconnect = items.some((i) => i.error);
+  const reconnect = banksToReconnect(items).length > 0;
   const base = label === "never" ? "Never synced" : `Last sync ${label}`;
   return {
     text: label,
