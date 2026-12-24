@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Account, DatedBalance, InvestmentFlow } from "../domain.ts";
 import { account } from "../insights/testkit.ts";
+import { investmentPerformance } from "./performance.ts";
 import { investmentReturns } from "./returns.ts";
 import { shownReturns } from "./shown.ts";
 
@@ -17,7 +18,7 @@ const invest = (
     id,
     type: "investment",
     balanceCents: dollars * 100,
-    ...(since ? { depositsKnownSince: since } : {}),
+    ...(since ? { depositsKnownSince: since, depositsCheckedOn: TO } : {}),
     ...more,
   });
 const at = (accountId: string, date: string, dollars: number): DatedBalance => ({
@@ -96,14 +97,14 @@ describe("investmentReturns", () => {
     expect(figures(portfolio)).toEqual([1_900_000, 2_235_000, 335_000, 100_000, 235_000]);
   });
 
-  it("counts a flow dated after the last balance in market change and skips it in return", () => {
+  it("leaves out a flow dated after the last balance", () => {
     const late = input(
       [invest("a", 10_600)],
       [at("a", FROM, 10_000), at("a", "2030-12-20", 10_600)],
       [flow("a", "2030-12-28", 300)],
     );
     const [a] = investmentReturns(late, FROM, TO).accounts;
-    expect([a?.netContributionsCents, a?.marketChangeCents]).toEqual([30_000, 30_000]);
+    expect([a?.netContributionsCents, a?.marketChangeCents]).toEqual([0, 60_000]);
     expect(a?.twr?.total).toBeCloseTo(0.06, 10);
   });
 
@@ -178,8 +179,7 @@ describe("investmentReturns", () => {
 
 describe("shownReturns", () => {
   it("keeps a stale account's balance and drops its change, and the total's", () => {
-    const { accounts } = investmentReturns(together, FROM, TO);
-    const shown = shownReturns(accounts, new Set(["b"]));
+    const shown = shownReturns(investmentReturns(together, FROM, TO), new Set(["b"]));
     expect(shown.accounts[1]).toMatchObject({
       valueCents: 440_000,
       valueChangeCents: null,
@@ -228,4 +228,173 @@ describe("how far back deposits are known", () => {
     expect(read("2031-01-01")).toEqual(["2026-01-01", null, null]);
     expect(read("2030-06-01")).toEqual(["2030-12-31", 0, 0]);
   });
+});
+
+describe("how far up to date deposits are", () => {
+  const balances = [at("a", FROM, 5_000), at("a", "2030-06-30", 5_500), at("a", TO, 6_000)];
+  const read = (checkedOn: string | undefined, to = TO, more: Partial<Account> = {}) => {
+    const given = input(
+      [
+        invest(
+          "a",
+          6_000,
+          { ...(checkedOn ? { depositsCheckedOn: checkedOn } : {}), ...more },
+          null,
+        ),
+      ],
+      balances,
+      [],
+    );
+    const [row] = investmentReturns(
+      {
+        ...given,
+        accounts: given.accounts.map((a) => ({ ...a, depositsKnownSince: "2029-01-01" })),
+      },
+      FROM,
+      to,
+    ).accounts;
+    return [row?.valueChangeCents, row?.netContributionsCents, row?.marketChangeCents];
+  };
+
+  it.each([
+    ["2030-12-31", [100_000, 0, 100_000]],
+    ["2030-12-24", [50_000, 0, 50_000]],
+    ["2030-12-23", [100_000, null, null]],
+    [undefined, [100_000, null, null]],
+  ])("last read on %s", (checkedOn, expected) => {
+    expect(read(checkedOn)).toEqual(expected);
+  });
+
+  it("measures a past range against the balance it ends on", () => {
+    expect(read("2030-07-07", "2030-06-30")).toEqual([50_000, 0, 50_000]);
+    expect(read("2030-06-22", "2030-06-30")).toEqual([50_000, null, null]);
+  });
+
+  it("counts a balance newer than any dated row as the end", () => {
+    const newer = { updatedAt: "2031-01-20T00:00:00Z" };
+    expect(read("2030-12-31", "2031-01-31", newer)).toEqual([100_000, null, null]);
+  });
+});
+
+describe("two banks read on different days", () => {
+  const read = (id: string, checked: string, cents: number) =>
+    invest(id, cents, {
+      depositsKnownSince: "2029-01-01",
+      depositsCheckedOn: checked,
+      updatedAt: `${checked}T12:00:00Z`,
+    });
+  const balances = [
+    at("a", "2030-01-01", 1_000),
+    at("a", "2030-12-27", 1_200),
+    at("a", "2030-12-31", 1_300),
+    at("b", "2030-01-01", 2_000),
+    at("b", "2030-12-27", 2_100),
+  ];
+  const given = input([read("a", "2030-12-31", 1_300), read("b", "2030-12-27", 2_100)], balances, [
+    flow("a", "2030-12-29", 50),
+  ]);
+  const { accounts, portfolio } = investmentReturns(given, "2030-01-01", "2030-12-31");
+
+  it.each([
+    ["first bank, own page", accounts[0], "2030-12-31", 1_300, 50],
+    ["second bank, own page", accounts[1], "2030-12-27", 2_100, 0],
+    ["first bank, under the total", portfolio.accounts[0], "2030-12-27", 1_200, 0],
+    ["second bank, under the total", portfolio.accounts[1], "2030-12-27", 2_100, 0],
+    ["total", portfolio, "2030-12-27", 3_300, 0],
+  ])("%s", (_, row, asOf, value, deposits) => {
+    expect([row?.asOf, row?.valueCents, row?.netContributionsCents]).toEqual([
+      asOf,
+      value * 100,
+      deposits * 100,
+    ]);
+  });
+
+  it("is a dash, not a smaller sum, when one had no balance on the shared day", () => {
+    const fresh = input(
+      [read("a", "2030-12-31", 1_300), read("b", "2030-12-27", 2_100)],
+      [...balances.filter((x) => x.accountId === "b"), at("a", "2030-12-30", 1_300)],
+    );
+    const got = investmentReturns(fresh, "2030-01-01", "2030-12-31").portfolio;
+    expect([got.accounts[0]?.valueCents, got.valueCents]).toEqual([null, null]);
+  });
+
+  it("is a dash once a bank is more than a week behind", () => {
+    const late = input([read("a", "2030-12-31", 1_300), read("b", "2030-12-23", 2_100)], balances);
+    const got = investmentReturns(late, "2030-01-01", "2030-12-31");
+    expect(got.portfolio.accounts[1]?.marketChangeCents).toBeNull();
+    expect(got.portfolio.netContributionsCents).toBeNull();
+  });
+});
+
+describe("the portfolio when one account's deposits are not current or not complete", () => {
+  const balances = [
+    at("a", "2030-01-01", 1_000),
+    at("a", "2030-12-31", 1_300),
+    at("b", "2030-01-01", 2_000),
+    at("b", "2030-12-31", 2_100),
+  ];
+  const answer = (more: Partial<Account>, since?: null) =>
+    investmentPerformance(
+      input([invest("a", 1_300), invest("b", 2_100, more, since)], balances, [
+        flow("a", "2030-06-01", 240),
+      ]),
+      "2030-01-01",
+      "2030-12-31",
+    );
+
+  it.each<[string, Partial<Account>, null?]>([
+    ["more than a week behind", { depositsCheckedOn: "2030-12-01" }],
+    ["known from later", { depositsKnownSince: "2030-06-01" }],
+    ["never read", {}, null],
+  ])("gives no deposit figure at all when one is %s", (_, more, since) => {
+    const out = answer(more, since);
+    expect([
+      out.contributions,
+      out.marketChangeCents,
+      out.twr,
+      out.benchmark,
+      out.availability.flows,
+    ]).toEqual([null, null, null, null, false]);
+  });
+
+  it("gives them all when every account is current, deposits or none", () => {
+    const out = answer({});
+    expect([out.contributions?.netCents, out.marketChangeCents, out.availability.flows]).toEqual([
+      24_000,
+      16_000,
+      true,
+    ]);
+  });
+});
+
+it("keeps today's balance on a row that ends on an earlier shared day", () => {
+  const read = { depositsKnownSince: "2030-01-01", type: "investment" as const };
+  const make = (id: string, balanceCents: number, depositsCheckedOn: string) => ({
+    id,
+    source: "plaid" as const,
+    externalId: id,
+    name: id,
+    institution: "Test Broker",
+    subtype: "brokerage",
+    balanceCents,
+    updatedAt: `${depositsCheckedOn}T00:00:00Z`,
+    depositsCheckedOn,
+    ...read,
+  });
+  const balances = ["a", "b"].flatMap((accountId) => [
+    { accountId, date: "2030-01-01", balanceCents: 1_000 },
+    { accountId, date: "2030-03-01", balanceCents: 1_100 },
+  ]);
+  const { portfolio } = investmentReturns(
+    {
+      accounts: [make("a", 1_500, "2030-03-05"), make("b", 1_100, "2030-03-01")],
+      balances: [...balances, { accountId: "a", date: "2030-03-05", balanceCents: 1_500 }],
+      flows: [],
+      prices: [],
+    },
+    "2030-01-01",
+    "2030-03-05",
+  );
+  const a = portfolio.accounts.find((r) => r.accountId === "a");
+  expect([a?.asOf, a?.valueCents, a?.balanceCents]).toEqual(["2030-03-01", 1_100, 1_500]);
 });

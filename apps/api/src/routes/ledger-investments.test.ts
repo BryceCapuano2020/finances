@@ -46,12 +46,22 @@ const setup = async () => {
       )
       .bind(`${accountId}:${date}`, accountId, date, amountCents)
       .run();
+  const knowDeposits = (accountId: string, since: string, checkedOn: string) =>
+    db
+      .prepare(
+        "INSERT INTO plaid_account_listings (account_id, listed_on, deposits_known_since, deposits_checked_on) VALUES (?, ?, ?, ?)",
+      )
+      .bind(accountId, since, since, checkedOn)
+      .run();
   const addPrice = (date: string, closeCents: number) =>
     db
       .prepare("INSERT INTO prices (symbol, date, close_cents) VALUES ('SPY', ?, ?)")
       .bind(date, closeCents)
       .run();
-  return { store, get, live, addFlow, addPrice };
+  const read = async () => {
+    for (const id of ["i1", "i2"]) await knowDeposits(id, "2025-01-01", "2026-02-01");
+  };
+  return { store, get, live, addFlow, addPrice, knowDeposits, read };
 };
 
 const range = "from=2026-01-01&to=2026-02-01";
@@ -67,6 +77,7 @@ const seedGrowth = async (s: Awaited<ReturnType<typeof setup>>) => {
   await s.addFlow("i1", "2026-01-15", 5_000);
   await s.addPrice("2026-01-01", 40_000);
   await s.addPrice("2026-02-01", 44_000);
+  await s.read();
 };
 
 describe("GET /investments/performance", () => {
@@ -90,6 +101,16 @@ describe("GET /investments/performance", () => {
     expect(body.availability).toEqual({ balances: true, flows: true, prices: true });
   });
 
+  it("shows a market change once the sync says how far back deposits are known", async () => {
+    const s = await setup();
+    await s.store.recordBalances([balance("i1", "2026-01-01", 100_000)]);
+    await s.live(110_000);
+    const market = async () => (await s.get(range)).body.accounts[0].marketChangeCents;
+    expect(await market()).toBeNull();
+    await s.knowDeposits("i1", "2025-01-01", "2026-02-01");
+    expect(await market()).toBe(10_000);
+  });
+
   it("holds a disconnected account flat and leaves out closed and non-investment accounts", async () => {
     const s = await setup();
     await s.store.recordBalances([
@@ -107,6 +128,7 @@ describe("GET /investments/performance", () => {
 
   it("leaves out hidden accounts from every figure", async () => {
     const s = await setup();
+    await s.read();
     await s.store.recordBalances([
       balance("i1", "2026-01-01", 100_000),
       balance("i2", "2026-01-01", 50_000),
@@ -157,6 +179,7 @@ describe("GET /investments/performance", () => {
 
   it("reports no prices as a missing benchmark", async () => {
     const s = await setup();
+    await s.read();
     await s.store.recordBalances([
       balance("i1", "2026-01-01", 100_000),
       balance("i1", "2026-02-01", 110_000),
@@ -166,7 +189,7 @@ describe("GET /investments/performance", () => {
     expect(body.benchmark).toBeNull();
     expect(body.twr.total).toBeCloseTo(0.1, 6);
     expect(body.contributions).toEqual({ inCents: 0, outCents: 0, netCents: 0 });
-    expect(body.availability).toEqual({ balances: true, flows: false, prices: false });
+    expect(body.availability).toEqual({ balances: true, flows: true, prices: false });
   });
 
   it("returns an empty state with no investment balances", async () => {
@@ -178,13 +201,15 @@ describe("GET /investments/performance", () => {
       portfolioValueCents: 100_000,
       twr: null,
       benchmark: null,
-      contributions: { inCents: 0, outCents: 0, netCents: 0 },
+      contributions: null,
       availability: { balances: false, flows: false, prices: false },
     });
   });
 
   it("annualizes ranges longer than a year", async () => {
     const s = await setup();
+    await s.knowDeposits("i1", "2025-01-01", "2026-06-01");
+    await s.knowDeposits("i2", "2025-01-01", "2026-06-01");
     await s.store.recordBalances([
       balance("i1", "2025-01-01", 100_000),
       balance("i1", "2026-06-01", 121_000),

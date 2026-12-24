@@ -35,7 +35,7 @@ export interface InvestmentPerformance {
   portfolioValueCents: number;
   twr: Return | null;
   benchmark: { symbol: string; series: ValuePoint[]; twr: Return } | null;
-  contributions: { inCents: number; outCents: number; netCents: number };
+  contributions: { inCents: number; outCents: number; netCents: number } | null;
   availability: Availability;
 }
 

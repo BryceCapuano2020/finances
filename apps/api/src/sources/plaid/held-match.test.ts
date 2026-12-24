@@ -58,6 +58,17 @@ const ledgerState = async (world: World) => {
 };
 
 describe("matching an account that waits", () => {
+  it("records how far back its deposits go once it is added", async () => {
+    const { world } = await waiting([arrival("new", { type: "investment" })]);
+    const known = () =>
+      world.column(
+        "SELECT deposits_known_since AS v FROM plaid_account_listings WHERE account_id = 'plaid:new' AND deposits_checked_on IS NOT NULL",
+      );
+    expect(await known()).toEqual([]);
+    expect((await confirm(world)).status).toBe(202);
+    expect(await known()).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\d$/)]);
+  });
+
   it("previews only the accounts that wait", async () => {
     const { world } = await waiting();
     expect(await previewed(world)).toEqual(["plaid:new"]);

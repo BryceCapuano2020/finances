@@ -8306,6 +8306,7 @@
           "twr_annualized_pct",
           "benchmark",
           "net_contributions_cents",
+          "as_of",
           "returns_trusted",
           "holdings",
           "next_cursor"
@@ -8400,6 +8401,9 @@
           },
           "net_contributions_cents": {
             "type": "integer"
+          },
+          "as_of": {
+            "type": "string"
           },
           "net_contributions_untrusted": {
             "type": "boolean"
@@ -9612,8 +9616,7 @@
             "description": "Defaults to today."
           },
           "account": {
-            "type": "string",
-            "description": "Only this account id"
+            "type": "string"
           },
           "limit": {
             "type": "integer",
@@ -9639,11 +9642,19 @@
               "start_value_cents",
               "net_contributions_cents",
               "market_change_cents",
-              "twr_pct"
+              "twr_pct",
+              "as_of"
             ],
             "properties": {
               "value_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "start_value_cents": {
                 "anyOf": [
@@ -9684,6 +9695,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "as_of": {
+                "type": "string"
               }
             }
           },

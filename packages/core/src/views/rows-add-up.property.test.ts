@@ -6,6 +6,8 @@ import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Snapshot } from "../domain.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { account } from "../insights/testkit.ts";
+import { investmentReturns } from "../investments/returns.ts";
 import { netWorthView } from "../networth/view.ts";
 import { type Generated, holds, snapshotArb } from "../testkit/snapshot.ts";
 import { billsView } from "./bills.ts";
@@ -417,6 +419,58 @@ describe("rows add up: Wealth change", () => {
         same(view.startCents % 100, 0);
       },
       RUNS,
+    );
+  });
+});
+
+const banks = fc.array(
+  fc.record({
+    behind: fc.integer({ min: 0, max: 12 }),
+    opened: fc.integer({ min: 0, max: 40 }),
+    cents: fc.array(fc.integer({ min: 0, max: 9_000_000 }), { minLength: 41, maxLength: 41 }),
+    paidIn: fc.integer({ min: 0, max: 40 }),
+  }),
+  { minLength: 1, maxLength: 4 },
+);
+
+describe("rows add up: portfolio returns", () => {
+  it("the account rows under a total end on its day and add up to it, or it is a dash", () => {
+    const from = "2030-01-01";
+    const day = (i: number) => addDays(from, i);
+    fc.assert(
+      fc.property(banks, (given) => {
+        const input = {
+          accounts: given.map((b, i) => ({
+            ...account({ id: `a${i}`, balanceCents: b.cents[40 - b.behind] ?? 0 }),
+            type: "investment" as const,
+            depositsKnownSince: from,
+            depositsCheckedOn: day(40 - b.behind),
+            updatedAt: `${day(40 - b.behind)}T12:00:00Z`,
+          })),
+          balances: given.flatMap((b, i) =>
+            b.cents
+              .map((balanceCents, at) => ({ accountId: `a${i}`, date: day(at), balanceCents }))
+              .slice(b.opened, 41 - b.behind),
+          ),
+          flows: given.map((b, i) => ({ accountId: `a${i}`, date: day(b.paidIn), amountCents: 1 })),
+          prices: [],
+        };
+        const { portfolio } = investmentReturns(input, from, day(40));
+        expect(portfolio.accounts.map((a) => a.accountId)).toEqual(input.accounts.map((a) => a.id));
+        for (const row of portfolio.accounts) expect(row.asOf).toBe(portfolio.asOf);
+        for (const key of [
+          "valueCents",
+          "startValueCents",
+          "valueChangeCents",
+          "netContributionsCents",
+          "marketChangeCents",
+        ] as const) {
+          const rows = portfolio.accounts.map((a) => a[key]);
+          if (rows.includes(null)) expect(portfolio[key]).toBeNull();
+          else same(portfolio[key] ?? undefined, sumCents(rows as number[]));
+        }
+      }),
+      { numRuns: RUNS },
     );
   });
 });

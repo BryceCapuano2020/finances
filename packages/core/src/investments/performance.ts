@@ -7,7 +7,7 @@ import type {
   PricePoint,
 } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
-import { returnFlows } from "./arrivals.ts";
+import { newMoney, oneSidedMoves, returnFlows } from "./arrivals.ts";
 import { type Benchmark, benchmarkReturn, type ValuePoint } from "./benchmark.ts";
 import type { Return } from "./chain.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
@@ -29,10 +29,15 @@ export interface InvestmentPerformance {
   portfolioValueCents: Cents;
   twr: Return | null;
   benchmark: ({ symbol: string } & Benchmark) | null;
-  contributions: ContributionsSummary;
+  contributions: ContributionsSummary | null;
   startValueCents: Cents | null;
   marketChangeCents: Cents | null;
+  /** The day returns and contributions end. */
+  asOf: IsoDate;
+  /** Rows under the total, every one ending on `asOf`. */
   accounts: AccountReturn[];
+  /** Each account to its own last day, for its own page. */
+  ownAccounts: AccountReturn[];
   availability: { balances: boolean; flows: boolean; prices: boolean };
 }
 
@@ -60,35 +65,46 @@ export const investmentPerformance = (
       : history;
   const firstValued = joined.findIndex((p) => p.valueCents > 0);
   const series = firstValued < 0 ? [] : joined.slice(firstValued);
+  const { asOf } = returns.portfolio;
+  const known = balances.length > 0 && returns.depositsKnown;
   const base = {
     from,
     to,
     series,
     portfolioValueCents: portfolioValue(accounts),
-    contributions: contributionsSummary(flows, from, to),
+    asOf,
     startValueCents: returns.portfolio.startValueCents,
     marketChangeCents: returns.portfolio.marketChangeCents,
-    accounts: returns.accounts,
+    accounts: returns.portfolio.accounts,
+    ownAccounts: returns.accounts,
   };
   if (balances.length === 0) {
     return {
       ...base,
+      contributions: null,
       twr: null,
       benchmark: null,
-      availability: { balances: false, flows: flows.length > 0, prices: false },
+      availability: { balances: false, flows: known, prices: false },
     };
   }
   const start = series[0];
   const startDate = start?.date ?? from;
-  const moved = returnFlows(balances, flows, startDate, to);
+  const counted = known ? returnFlows(balances, flows, startDate, asOf) : null;
+  const drawn = counted && returnFlows(balances, flows, startDate, to);
+  const told = counted && oneSidedMoves(balances, flows, startDate, asOf).concerned.size === 0;
   return {
     ...base,
-    twr: moved && timeWeightedReturn(balances, moved, startDate, to),
+    contributions: told ? contributionsSummary(newMoney(balances, flows), from, asOf) : null,
+    twr: counted && timeWeightedReturn(balances, counted, startDate, asOf),
     benchmark:
-      !moved || prices.length === 0 || !start
+      !counted || !drawn || prices.length === 0 || !start
         ? null
-        : { symbol: BENCHMARK, ...benchmarkReturn(prices, moved, start.valueCents, startDate, to) },
-    availability: { balances: true, flows: flows.length > 0, prices: prices.length > 0 },
+        : {
+            symbol: BENCHMARK,
+            series: benchmarkReturn(prices, drawn, start.valueCents, startDate, to).series,
+            twr: benchmarkReturn(prices, counted, start.valueCents, startDate, asOf).twr,
+          },
+    availability: { balances: true, flows: known, prices: prices.length > 0 },
   };
 };
 

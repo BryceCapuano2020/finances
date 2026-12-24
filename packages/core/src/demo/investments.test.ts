@@ -45,7 +45,7 @@ describe("demo investment accounts", () => {
       expect(
         balances.filter((b) => b.date === point.date).reduce((s, b) => s + b.balanceCents, 0),
       ).toBe(point.valueCents);
-    expect(flows.reduce((s, f) => s + f.amountCents, 0)).toBe(contributions.netCents);
+    expect(flows.reduce((s, f) => s + f.amountCents, 0)).toBe(contributions?.netCents);
   });
 
   it("split the market change so the rows sum to the portfolio", () => {

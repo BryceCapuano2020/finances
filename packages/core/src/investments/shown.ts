@@ -1,8 +1,7 @@
 import { ownCheckAt } from "../accounts/checks.ts";
 import type { Account, IsoDate } from "../domain.ts";
 import { staleAccounts } from "../networth/stale.ts";
-import type { InvestmentInput } from "./performance.ts";
-import { type AccountReturn, type InvestmentReturns, totalReturns } from "./returns.ts";
+import type { AccountReturn, InvestmentReturns } from "./returns.ts";
 
 /**
  * Whether return and contribution figures can be trusted: deposits are known, so none reads as a
@@ -18,31 +17,25 @@ export const returnsShown = (
   return flowsAvailable && staleAccounts(included, today, lastCheck).length === 0;
 };
 
-export const shownReturns = (
-  accounts: AccountReturn[],
-  stale: ReadonlySet<string>,
-): InvestmentReturns => {
-  const shown = accounts.map((a) =>
-    stale.has(a.accountId)
-      ? {
-          ...a,
-          valueChangeCents: null,
-          netContributionsCents: null,
-          marketChangeCents: null,
-          twr: null,
-        }
-      : a,
-  );
-  return { accounts: shown, portfolio: totalReturns(shown) };
+const UNKNOWN = {
+  valueChangeCents: null,
+  netContributionsCents: null,
+  marketChangeCents: null,
 };
 
-/** Whether every account's deposits are known from the first day the total has it. */
-export const portfolioReturnCovered = (input: InvestmentInput, from: IsoDate): boolean =>
-  input.accounts.every((account) => {
-    const [first] = input.balances
-      .filter((b) => b.accountId === account.id && b.balanceCents > 0)
-      .map((b) => b.date)
-      .sort();
-    const since = account.depositsKnownSince;
-    return !first || (since !== undefined && since <= (first > from ? first : from));
-  });
+export const shownReturns = (
+  { accounts, portfolio, depositsKnown }: InvestmentReturns,
+  stale: ReadonlySet<string>,
+): InvestmentReturns => {
+  const hide = (a: AccountReturn) => (stale.has(a.accountId) ? { ...a, ...UNKNOWN, twr: null } : a);
+  const anyStale = accounts.some((a) => stale.has(a.accountId));
+  return {
+    depositsKnown,
+    accounts: accounts.map(hide),
+    portfolio: {
+      ...portfolio,
+      ...(anyStale ? UNKNOWN : {}),
+      accounts: portfolio.accounts.map(hide),
+    },
+  };
+};

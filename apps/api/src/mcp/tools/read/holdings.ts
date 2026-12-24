@@ -1,12 +1,12 @@
 import {
   accountCheckAt,
   holdingRows,
+  type IsoDate,
   invalidInput,
   investmentPerformance,
   investmentReturns,
   pageLimit,
   paginate,
-  portfolioReturnCovered,
   type ReturnFigures,
   readCursor,
   arg as s,
@@ -20,14 +20,16 @@ import { loadReference } from "./load.ts";
 import { CURRENCY, PAGING, readTool, YEAR_RANGE } from "./tool.ts";
 
 const figures = {
-  value_cents: s.cents(),
+  value_cents: s.nullable(s.cents()),
   start_value_cents: s.nullable(s.cents()),
   net_contributions_cents: s.nullable(s.cents()),
   market_change_cents: s.nullable(s.cents()),
   twr_pct: s.nullable(s.num()),
+  as_of: s.str(),
 };
 
-const shared = (r: ReturnFigures) => ({
+const shared = (r: ReturnFigures & { asOf: IsoDate }) => ({
+  as_of: r.asOf,
   value_cents: r.valueCents,
   start_value_cents: r.startValueCents,
   net_contributions_cents: r.netContributionsCents,
@@ -38,10 +40,10 @@ export const getHoldings = readTool({
   name: "get_holdings",
   title: "Holdings and returns",
   description:
-    "Open investment accounts over a range, in cents and percent. accounts and portfolio: value_cents, start_value_cents, net_contributions_cents, market_change_cents, twr_pct; accounts add account_id, twr_annualized_pct, cash_cents. holdings: account_id, symbol, quantity, value_cents, cost_basis_cents, gain_cents, gain_pct, share_of_account_pct. null: missing, never guess. Hidden accounts left out.",
+    "accounts, portfolio: value, start_value, net_contributions, market_change (all _cents), twr_pct, as_of; accounts add account_id, balance_cents (today), twr_annualized_pct, cash_cents, holdings_as_of. Account contributions: after first balance. holdings: account_id, symbol, quantity, value_cents, cost_basis_cents, gain_cents, gain_pct, share_of_account_pct. null: unknown",
   input: s.obj({
     ...YEAR_RANGE,
-    account: s.describe(s.opt(s.str()), "Only this account id"),
+    account: s.opt(s.str()),
     ...PAGING,
   }),
   output: s.obj({
@@ -67,19 +69,17 @@ export const getHoldings = readTool({
     const checks = await bankChecks(ctx);
     const lastCheck = (a: (typeof accounts)[number]) => accountCheckAt(a, checks);
     const stale = new Set(staleAccounts(accounts, ctx.today, lastCheck).map((a) => a.id));
-    const returns = shownReturns(
-      investmentReturns({ ...found, accounts }, from, to).accounts,
-      stale,
-    );
+    const returns = shownReturns(investmentReturns({ ...found, accounts }, from, to), stale);
 
     const perf = investmentPerformance(found, from, to);
     const total = input.account
       ? returns.accounts[0]?.twr
-      : returns.portfolio.marketChangeCents !== null && portfolioReturnCovered(found, from)
+      : returns.depositsKnown && stale.size === 0
         ? perf.twr
         : null;
 
     const { holdings } = await loadReference(ctx);
+    const heldOn = new Map(accounts.map((a) => [a.id, a.updatedAt.slice(0, 10)]));
     const rows = accounts.map((a) => ({
       id: a.id,
       rows: holdingRows(
@@ -115,11 +115,13 @@ export const getHoldings = readTool({
     return {
       currency: CURRENCY,
       portfolio: { ...shared(returns.portfolio), twr_pct: total ? percent(total.total) : null },
-      accounts: returns.accounts.map((r) => ({
+      accounts: returns.portfolio.accounts.map((r) => ({
         account_id: r.accountId,
+        balance_cents: r.balanceCents,
         ...shared(r),
         twr_pct: r.twr ? percent(r.twr.total) : null,
         twr_annualized_pct: r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
+        holdings_as_of: heldOn.get(r.accountId) ?? null,
         cash_cents:
           rows.find((x) => x.id === r.accountId)?.rows.find((x) => x.symbol === null)?.valueCents ??
           0,

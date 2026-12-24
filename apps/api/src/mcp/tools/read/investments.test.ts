@@ -18,7 +18,7 @@ it("returns the performance the Wealth screen shows", async () => {
   expect(data).toMatchObject({
     portfolio_value_cents: perf.portfolioValueCents,
     twr_pct: Math.round((perf.twr?.total ?? 0) * 10_000) / 100,
-    net_contributions_cents: perf.contributions.netCents,
+    net_contributions_cents: perf.contributions?.netCents,
     benchmark: {
       symbol: "SPY",
       twr_pct: Math.round((perf.benchmark?.twr.total ?? 0) * 10_000) / 100,

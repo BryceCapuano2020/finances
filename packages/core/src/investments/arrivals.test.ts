@@ -8,6 +8,9 @@ const TO = "2030-12-31";
 const invest = (id: string, balanceCents: number): Account => ({
   ...account({ id, balanceCents }),
   type: "investment",
+  depositsKnownSince: "2000-01-01",
+  depositsCheckedOn: TO,
+  updatedAt: TO,
 });
 const at = (accountId: string, date: string, balanceCents: number): DatedBalance => ({
   accountId,
@@ -41,14 +44,14 @@ describe("an account that arrives inside the range", () => {
     const out = perform(linked);
     expect(out.twr?.total).toBeCloseTo(0.1 * (10 / 15), 2);
     expect(out.benchmark?.twr.total).toBeCloseTo(0, 10);
-    expect(out.contributions.netCents).toBe(0);
+    expect(out.contributions?.netCents).toBe(0);
   });
 
   it.each(["2030-06-01", "2030-07-01"])("already holds a deposit dated %s", (date) => {
     const out = perform(linked, [flow("b", date, 200_000)]);
     expect(out.twr?.total).toBeCloseTo(perform(linked).twr?.total ?? Number.NaN, 10);
     expect(out.benchmark?.twr.total).toBeCloseTo(0, 10);
-    expect(out.contributions.netCents).toBe(200_000);
+    expect(out.contributions?.netCents).toBe(200_000);
   });
 
   it("still takes a deposit dated after its first balance out of the gain", () => {
@@ -71,13 +74,13 @@ describe("an account emptied inside the range", () => {
     const out = perform(closed);
     expect(out.twr?.total).toBeCloseTo(0.1, 2);
     expect(out.benchmark?.twr.total).toBeCloseTo(0, 10);
-    expect(out.contributions.netCents).toBe(0);
+    expect(out.contributions?.netCents).toBe(0);
   });
 
   it("does not take a reported withdrawal out twice", () => {
     const out = perform(closed, [flow("b", "2030-06-15", -500_000)]);
     expect(out.twr?.total).toBeCloseTo(perform(closed).twr?.total ?? Number.NaN, 10);
-    expect(out.contributions.netCents).toBe(-500_000);
+    expect(out.contributions?.netCents).toBe(-500_000);
   });
 });
 

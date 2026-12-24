@@ -165,7 +165,7 @@ const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
     captures: DEPENDENTS.map(({ table, keys }) =>
       capture(table, `SELECT ${keys} FROM ${table} WHERE ${owned}`, ids),
     ),
-    deletes: DEPENDENTS.map(({ table }) =>
+    deletes: [...DEPENDENTS, { table: "plaid_account_listings" }].map(({ table }) =>
       db.prepare(`DELETE FROM ${table} WHERE ${owned}`).bind(ids),
     ),
   };

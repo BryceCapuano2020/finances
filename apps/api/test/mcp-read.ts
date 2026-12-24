@@ -98,8 +98,14 @@ const netWorthPoints = (accounts: Account[]): NetWorthBandPoint[] => {
   });
 };
 
+const demoRead = (): Snapshot => {
+  const demo = demoSnapshot();
+  const read = { depositsKnownSince: "2000-01-01", depositsCheckedOn: DEMO_TODAY };
+  return { ...demo, accounts: demo.accounts.map((x) => ({ ...x, ...read })) };
+};
+
 export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
-  const all = { ...addDemoParts(demoSnapshot()), ...parts };
+  const all = { ...addDemoParts(demoRead()), ...parts };
   const sync: SyncResult = {
     source: "plaid",
     startedAt: "2026-12-10T07:55:00Z",
@@ -125,6 +131,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
     netWorth: async () => netWorthPoints(all.snapshot.accounts),
     accountBalances: async () => all.balances,
     investmentFlows: async () => all.flows,
+    depositsRead: async () => new Map(),
     prices: async () => all.prices,
     recurringDecisions: async () => [{ streamKey: "r-gym", decision: "rejected", decidedAt: NOW }],
     scheduleEntries: async () => [],

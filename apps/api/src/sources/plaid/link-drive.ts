@@ -144,6 +144,11 @@ export const undoLink = async (
             "DELETE FROM plaid_raw_accounts WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",
           )
           .bind(itemId),
+        db
+          .prepare(
+            "DELETE FROM plaid_account_listings WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",
+          )
+          .bind(itemId),
         db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
         db.prepare("DELETE FROM plaid_held_accounts WHERE item_id = ?").bind(itemId),
         db
