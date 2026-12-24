@@ -4541,8 +4541,10 @@ tr:focus-within .account-actions .btn.icon-only,
     opacity var(--dur) var(--ease);
 }
 .reveal-inner {
+  min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* Not hidden: a hidden box scrolls to a focused control, then moves it as the panel grows. */
+  overflow: clip;
 }
 .leaving {
   pointer-events: none;

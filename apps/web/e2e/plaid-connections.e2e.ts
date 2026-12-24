@@ -15,6 +15,21 @@ const SIZES = [
 const bank = (page: Page, name: string) =>
   page.locator(".brow", { has: page.getByText(name, { exact: true }) });
 
+// A scrolled panel slides back as it grows, so a button moves out from under the pointer.
+test("a control in a panel that is still opening does not scroll the panel", async ({ page }) => {
+  await openDemo(page, "/settings/connections");
+  // Long enough that the panel is still nearly shut when the button takes focus.
+  await page.addStyleTag({ content: ".reveal { transition-duration: 600s !important; }" });
+  const row = bank(page, "Example Bank");
+  await row.getByRole("button", { name: "Accounts, Example Bank" }).click();
+  await expect(row.locator(".reveal")).toHaveAttribute("data-open", "true");
+  const inner = row.locator(".reveal-inner");
+  // A panel that is already open would have nothing to scroll, and the check would prove nothing.
+  expect(await inner.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await row.getByRole("button", { name: "Remove bank" }).focus();
+  expect(await inner.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
 test.describe("states", () => {
   const spinning = (page: Page, name: string) =>
     bank(page, name)
