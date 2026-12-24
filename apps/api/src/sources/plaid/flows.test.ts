@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { addDays } from "@finances/core";
+import { describe, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import type { PlaidApi } from "./client.ts";
 import { investmentFlows, type PlaidInvestmentTransaction, syncFlows } from "./flows.ts";
@@ -65,4 +66,214 @@ it("prefixes ids and stores flows idempotently in a date range", async () => {
   expect(ids.results[0]).toEqual({ plaid_id: "plaid:cash-contribution", account_id: "plaid:a1" });
   expect(await investmentFlows(db, "2030-10-01", "2030-10-31")).toHaveLength(2);
   expect(await investmentFlows(db, "2030-11-01", "2030-11-30")).toEqual([]);
+});
+
+describe("how far back deposits are known", () => {
+  const TODAY = "2030-10-31";
+  const WIDE = "2028-10-31";
+  const paid = (account: string, date: string, id = date): PlaidInvestmentTransaction => ({
+    ...tx("cash", "contribution", -10),
+    investment_transaction_id: `${account}-${id}`,
+    account_id: account,
+    date,
+  });
+
+  const ACCOUNTS = `INSERT INTO accounts
+    (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at)
+    SELECT value, 'plaid', value, value, 'Bank', 'investment', 'ira', 0, '2030-01-01'
+    FROM json_each('["plaid:a1","plaid:a2","plaid:b1"]')`;
+  const bank = async () => {
+    const db = testD1();
+    await db.exec(ACCOUNTS);
+    const asked: string[] = [];
+    const run = (
+      today: string,
+      ids: string[],
+      ...pages: (PlaidInvestmentTransaction[] | Error)[]
+    ) => {
+      let page = 0;
+      const total = pages.reduce(
+        (n, p) => n + (Array.isArray(p) ? p.length || (pages.length > 1 ? 1 : 0) : 1),
+        0,
+      );
+      const api: PlaidApi = async (_, body) => {
+        if (page === 0) asked.push((body as { start_date: string }).start_date);
+        const rows = pages[page++] ?? [];
+        if (rows instanceof Error) throw rows;
+        return { investment_transactions: rows, total_investment_transactions: total } as never;
+      };
+      return syncFlows(api, db, "access", ids, today);
+    };
+    const known = async () =>
+      Object.fromEntries(
+        (
+          await db
+            .prepare("SELECT account_id, deposits_known_since AS d FROM plaid_account_listings")
+            .all<{ account_id: string; d: string | null }>()
+        ).results.map((r) => [r.account_id, r.d]),
+      );
+    return { db, asked, run, known };
+  };
+  const down = new Error("down");
+
+  const checked = async (db: D1Database) =>
+    (
+      await db
+        .prepare("SELECT deposits_checked_on AS d FROM plaid_account_listings")
+        .all<{ d: string | null }>()
+    ).results.map((r) => r.d);
+
+  it("notes the last day the call worked, and keeps it while calls fail", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    for (const day of ["2030-11-01", "2030-11-07"])
+      await expect(b.run(day, ["a1"], down)).rejects.toThrow("down");
+    await expect(b.run("2030-11-08", ["a1"], [paid("a1", "2030-11-02")], down)).rejects.toThrow();
+    expect(await checked(b.db)).toEqual([TODAY]);
+    await b.run("2030-11-09", ["a1"], []);
+    expect(await checked(b.db)).toEqual(["2030-11-09"]);
+  });
+
+  it("keeps two connections at one bank apart", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await expect(b.run("2030-11-30", ["b1"], down)).rejects.toThrow("down");
+    await b.run("2030-12-31", ["b1"], [paid("b1", "2030-12-01")]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-10-05", "plaid:b1": "2030-12-01" });
+    expect((await checked(b.db)).sort()).toEqual([TODAY, "2030-12-31"]);
+  });
+
+  it("is the day of the earliest row of any kind, never the day asked for", async () => {
+    const b = await bank();
+    const bought = { ...paid("a1", "2030-07-01", "buy"), type: "buy", subtype: "buy", quantity: 5 };
+    await b.run(TODAY, ["a1", "a2"], [paid("a1", "2030-10-05"), bought]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-07-01", "plaid:a2": null });
+  });
+
+  it("starts anew when an answer does not reach back to the last good read", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await b.run("2031-02-08", ["a1"], [paid("a1", "2031-01-02")]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2031-01-02" });
+    await b.run("2031-05-20", ["a1"], []);
+    expect(await b.known()).toEqual({ "plaid:a1": null });
+  });
+
+  it("starts anew when a bank that holds two weeks was last read before them", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await b.run("2030-11-20", ["a1"], [paid("a1", "2030-11-10")]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-11-10" });
+  });
+
+  it("keeps the date through a long outage when the answer does reach back", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await b.run("2031-02-08", ["a1"], [paid("a1", "2030-10-05"), paid("a1", "2031-01-02")]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-10-05" });
+  });
+
+  it("asks once a sync, for a month, when an account has never had a deposit", async () => {
+    const b = await bank();
+    let calls = 0;
+    const sync = async (today: string) => {
+      const api: PlaidApi = async (_, body) => {
+        calls += 1;
+        b.asked.push((body as { start_date: string }).start_date);
+        const rows = [paid("a1", today)];
+        return { investment_transactions: rows, total_investment_transactions: 1 } as never;
+      };
+      await syncFlows(api, b.db, "access", ["a1", "a2"], today);
+    };
+    await sync(TODAY);
+    await sync("2030-11-01");
+    expect(calls).toBe(2);
+    expect(b.asked).toEqual([WIDE, "2030-10-01"]);
+  });
+
+  it("moves earlier when the bank returns an older row", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await b.run("2030-11-01", ["a1"], [paid("a1", "2030-09-20")]);
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-09-20" });
+  });
+
+  it("writes no date for an account removed while the bank was answering", async () => {
+    const b = await bank();
+    const api: PlaidApi = async () => {
+      await b.db.exec("DELETE FROM accounts WHERE id = 'plaid:a1'");
+      const rows = [paid("a1", "2030-10-05")];
+      return { investment_transactions: rows, total_investment_transactions: 1 } as never;
+    };
+    await syncFlows(api, b.db, "access", ["a1"], TODAY);
+    expect(await b.known()).toEqual({});
+  });
+
+  it("stays unknown after a failed call, and the next one asks the whole way again", async () => {
+    const b = await bank();
+    await expect(b.run(TODAY, ["a1"], down)).rejects.toThrow("down");
+    expect(await b.known()).toEqual({});
+    await b.run(TODAY, ["a1"], []);
+    expect(b.asked).toEqual([WIDE, WIDE]);
+  });
+
+  it("does not move later, and a failed spell is asked for again", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await expect(b.run("2030-12-31", ["a1"], down)).rejects.toThrow("down");
+    await b.run("2030-11-20", ["a1"], [paid("a1", "2030-10-05")]);
+    expect(b.asked.at(-1)).toBe("2028-11-20");
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-10-05" });
+  });
+
+  it.each([7, 14, 30, 31, 90])(
+    "stays known through 120 good daily syncs with a row every %i days",
+    async (every) => {
+      const b = await bank();
+      const rows = Array.from({ length: Math.ceil(850 / every) }, (_, i) =>
+        paid("a1", addDays(WIDE, i * every)),
+      );
+      const seen = new Set<unknown>();
+      for (let i = 0; i < 120; i++) {
+        const today = addDays(TODAY, i);
+        const from = i === 0 ? WIDE : addDays(today, -31);
+        const answered = rows.filter((r) => r.date >= from && r.date <= today);
+        await b.run(today, ["a1"], answered);
+        seen.add((await b.known())["plaid:a1"]);
+      }
+      expect([...seen]).toEqual([WIDE]);
+    },
+  );
+
+  it("asks the whole way for an account with flows but no date yet", async () => {
+    const b = await bank();
+    await b.db
+      .prepare(
+        "INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES ('plaid:old', 'plaid:a1', '2030-10-01', 1)",
+      )
+      .run();
+    await b.run(TODAY, ["a1"], []);
+    expect(b.asked).toEqual([WIDE]);
+  });
+
+  it("gives an account added later its own two years", async () => {
+    const b = await bank();
+    await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await b.run("2030-11-30", ["a1", "a2"], [paid("a2", "2030-08-01")]);
+    expect(b.asked.at(-1)).toBe("2028-11-30");
+    expect(await b.known()).toEqual({ "plaid:a1": "2030-10-05", "plaid:a2": "2030-08-01" });
+  });
+
+  it("saves no page when a later one fails, so no gap hides behind a newer flow", async () => {
+    const b = await bank();
+    await expect(b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")], down)).rejects.toThrow("down");
+    expect(await investmentFlows(b.db, "2030-10-01", TODAY)).toEqual([]);
+  });
+
+  it("fails on an answer that stops short of its own total, and is not set", async () => {
+    const b = await bank();
+    const short = b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")], []);
+    await expect(short).rejects.toThrow("stopped short");
+    expect(await b.known()).toEqual({});
+  });
 });

@@ -113,7 +113,10 @@ const seriesReturn = (points: ValuePoint[], from: string, to: string) => {
   return timeWeightedReturn(balances, flows, from, to);
 };
 
-type Portfolio = Omit<InvestmentPerformance, "startValueCents" | "marketChangeCents" | "accounts">;
+type Portfolio = Omit<
+  InvestmentPerformance,
+  "startValueCents" | "marketChangeCents" | "asOf" | "accounts" | "ownAccounts"
+>;
 
 const demoInvested = (hiddenIds: readonly string[]) =>
   accounts.filter((a) => a.type === "investment" && !hiddenIds.includes(a.id));
@@ -204,7 +207,11 @@ const splitByAccount = (
   };
   return {
     accounts: availability.flows
-      ? held.map((a) => ({ ...a, depositsKnownSince: series[0]?.date ?? "" }))
+      ? held.map((a) => ({
+          ...a,
+          depositsKnownSince: series[0]?.date ?? "",
+          depositsCheckedOn: series.at(-1)?.date ?? "",
+        }))
       : held,
     balances: series.flatMap(({ date, valueCents }) =>
       split(valueCents, (accountId, balanceCents) => ({ accountId, date, balanceCents })),
@@ -237,6 +244,8 @@ export const demoInvestments = (
     ...portfolio,
     startValueCents: returns.portfolio.startValueCents,
     marketChangeCents: returns.portfolio.marketChangeCents,
-    accounts: returns.accounts,
+    asOf: returns.portfolio.asOf,
+    accounts: returns.portfolio.accounts,
+    ownAccounts: returns.accounts,
   };
 };

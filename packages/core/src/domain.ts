@@ -27,6 +27,8 @@ export interface Account {
   bankLastReportedOn?: IsoDate;
   /** Investment deposits and withdrawals are complete from this day on. Unset means unknown. */
   depositsKnownSince?: IsoDate;
+  /** The last day the bank answered with them. */
+  depositsCheckedOn?: IsoDate;
   mask?: string;
   officialName?: string;
   userName?: string;

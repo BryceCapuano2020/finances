@@ -12,6 +12,8 @@ const account = (id: string, balanceCents: number): Account => ({
   subtype: "brokerage",
   balanceCents,
   updatedAt: "2030-12-10T00:00:00Z",
+  depositsKnownSince: "2030-01-01",
+  depositsCheckedOn: "2030-12-10",
 });
 const bal = (accountId: string, date: string, balanceCents: number): DatedBalance => ({
   accountId,

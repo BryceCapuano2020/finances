@@ -19,6 +19,9 @@ const run = (accounts: Record<string, Balances>, flows: Flows = []) =>
         ([id, rows]): Account => ({
           ...account({ id, balanceCents: (rows.at(-1)?.[1] ?? 0) * 100 }),
           type: "investment",
+          depositsKnownSince: "2000-01-01",
+          depositsCheckedOn: TO,
+          updatedAt: TO,
         }),
       ),
       balances: Object.entries(accounts).flatMap(([accountId, rows]) =>

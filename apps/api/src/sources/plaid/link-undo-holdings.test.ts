@@ -184,3 +184,16 @@ it("undoes a link again after a redo", async () => {
   expect(await plaidRows(db)).toMatchObject({ itemAccounts: [], rawAccounts: [] });
   expect((await everything(db)).tables).toEqual(before.tables);
 });
+
+it("forgets how far back deposits were known when the link is undone", async () => {
+  const { db, send } = await world();
+  const known = async () =>
+    (
+      await db
+        .prepare("SELECT 1 FROM plaid_account_listings WHERE deposits_known_since IS NOT NULL")
+        .all()
+    ).results.length;
+  expect(await known()).toBeGreaterThan(0);
+  expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
+  expect(await known()).toBe(0);
+});

@@ -61,7 +61,7 @@ describe("get_holdings", () => {
     }
     expect(data.next_cursor).toBeNull();
     expect(Object.keys(data.accounts[0]).sort()).toEqual(
-      `account_id cash_cents market_change_cents net_contributions_cents start_value_cents
+      `account_id as_of balance_cents cash_cents holdings_as_of market_change_cents net_contributions_cents start_value_cents
         twr_annualized_pct twr_pct value_cents`.split(/\s+/),
     );
     expect(Object.keys(data.holdings[0]).sort()).toEqual(

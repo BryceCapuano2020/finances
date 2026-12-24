@@ -70,6 +70,9 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
     accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
+    depositsRead(): Promise<
+      ReadonlyMap<string, Pick<Account, "depositsKnownSince" | "depositsCheckedOn">>
+    >;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     recurringDecisions(): Promise<RecurringDecision[]>;
     tags(): Promise<Tag[]>;
@@ -170,6 +173,15 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
+    depositsRead: async () =>
+      new Map(
+        await all(
+          (r: { id: string; since: IsoDate; checked: IsoDate }) =>
+            [r.id, { depositsKnownSince: r.since, depositsCheckedOn: r.checked }] as const,
+          `SELECT account_id AS id, deposits_known_since AS since, deposits_checked_on AS checked
+           FROM plaid_account_listings WHERE deposits_known_since IS NOT NULL`,
+        ),
+      ),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
     recurringDecisions,
     tags,

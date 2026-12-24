@@ -4,6 +4,7 @@ import type { PlaidApi } from "./client.ts";
 const PAGE_SIZE = 500;
 const WINDOW_DAYS = 730;
 const OVERLAP_DAYS = 30;
+const GOOD_READ_DAYS = 7;
 
 export interface PlaidInvestmentTransaction {
   investment_transaction_id: string;
@@ -47,18 +48,40 @@ const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
       };
 };
 
-const saveFlows = async (db: D1Database, flows: StoredFlow[]) => {
-  if (flows.length === 0) return;
-  await db.batch(
-    flows.map((f) =>
-      db
-        .prepare(
-          `INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES (?, ?, ?, ?)
-           ON CONFLICT(plaid_id) DO UPDATE SET account_id = excluded.account_id,
-             date = excluded.date, amount_cents = excluded.amount_cents`,
-        )
-        .bind(f.plaidId, f.accountId, f.date, f.amountCents),
-    ),
+const flowWrites = (db: D1Database, flows: StoredFlow[]) =>
+  flows.map((f) =>
+    db
+      .prepare(
+        `INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES (?, ?, ?, ?)
+         ON CONFLICT(plaid_id) DO UPDATE SET account_id = excluded.account_id,
+           date = excluded.date, amount_cents = excluded.amount_cents`,
+      )
+      .bind(f.plaidId, f.accountId, f.date, f.amountCents),
+  );
+
+// A bank may return less than asked for, so known deposits start at its earliest row of any kind.
+// After more than a week without a good read they start anew, unless the answer reaches back to it.
+const depositReadWrites = (
+  db: D1Database,
+  accountIds: string[],
+  earliest: ReadonlyMap<string, IsoDate>,
+  today: IsoDate,
+) => {
+  const [answerStart = null] = [...earliest.values()].sort();
+  return accountIds.map((id) =>
+    db
+      .prepare(
+        `INSERT INTO plaid_account_listings
+           (account_id, listed_on, deposits_known_since, deposits_checked_on)
+         SELECT ?1, ?2, ?3, ?2 WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?1)
+         ON CONFLICT(account_id) DO UPDATE SET deposits_known_since =
+           CASE WHEN deposits_checked_on >= ?5 OR ?4 <= deposits_checked_on
+             THEN min(COALESCE(deposits_known_since, excluded.deposits_known_since),
+               COALESCE(excluded.deposits_known_since, deposits_known_since))
+             ELSE excluded.deposits_known_since END,
+           deposits_checked_on = excluded.deposits_checked_on`,
+      )
+      .bind(id, today, earliest.get(id) ?? null, answerStart, addDays(today, -GOOD_READ_DAYS)),
   );
 };
 
@@ -81,15 +104,24 @@ export const investmentFlows = async (
   }));
 };
 
+// An account read in the last week is asked from a month before. Any other is asked the whole way.
 const startDate = async (db: D1Database, accountIds: string[], today: IsoDate) => {
-  const latest = await db
+  const { results } = await db
     .prepare(
-      `SELECT MAX(date) AS date FROM investment_flows
-       WHERE account_id IN (${accountIds.map(() => "?").join(",")})`,
+      `SELECT l.deposits_checked_on AS checked
+       FROM json_each(?) a LEFT JOIN plaid_account_listings l ON l.account_id = a.value`,
     )
-    .bind(...accountIds.map((id) => `plaid:${id}`))
-    .first<{ date: string | null }>();
-  return latest?.date ? addDays(latest.date, -OVERLAP_DAYS) : addDays(today, -WINDOW_DAYS);
+    .bind(JSON.stringify(accountIds))
+    .all<{ checked: IsoDate | null }>();
+  const recent = addDays(today, -GOOD_READ_DAYS);
+  const [earliest] = results
+    .map((r) =>
+      r.checked && r.checked >= recent
+        ? addDays(r.checked, -OVERLAP_DAYS)
+        : addDays(today, -WINDOW_DAYS),
+    )
+    .sort();
+  return earliest as IsoDate;
 };
 
 export const syncFlows = async (
@@ -99,9 +131,12 @@ export const syncFlows = async (
   accountIds: string[],
   today: IsoDate,
 ): Promise<number> => {
-  const start = await startDate(db, accountIds, today);
-  let saved = 0;
-  for (let offset = 0, total = 1; offset < total; ) {
+  const ids = accountIds.map((id) => `plaid:${id}`);
+  const start = await startDate(db, ids, today);
+  const flows: StoredFlow[] = [];
+  const earliest = new Map<string, IsoDate>();
+  let offset = 0;
+  for (let total = 1; offset < total; ) {
     const page = await api<{
       investment_transactions: PlaidInvestmentTransaction[];
       total_investment_transactions: number;
@@ -111,12 +146,17 @@ export const syncFlows = async (
       end_date: today,
       options: { account_ids: accountIds, count: PAGE_SIZE, offset },
     });
-    const flows = page.investment_transactions.flatMap((t) => mapFlow(t) ?? []);
-    await saveFlows(db, flows);
-    saved += flows.length;
+    for (const t of page.investment_transactions) {
+      const id = `plaid:${t.account_id}`;
+      const first = earliest.get(id);
+      if (!first || t.date < first) earliest.set(id, t.date);
+    }
+    flows.push(...page.investment_transactions.flatMap((t) => mapFlow(t) ?? []));
     total = page.total_investment_transactions;
     offset += page.investment_transactions.length;
-    if (page.investment_transactions.length === 0) break;
+    if (page.investment_transactions.length === 0 && offset < total)
+      throw new Error("the bank's answer stopped short");
   }
-  return saved;
+  await db.batch([...flowWrites(db, flows), ...depositReadWrites(db, ids, earliest, today)]);
+  return flows.length;
 };
