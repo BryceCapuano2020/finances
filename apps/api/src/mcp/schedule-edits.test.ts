@@ -119,3 +119,24 @@ describe("get_schedule counts_from", () => {
     expect(out).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   });
 });
+
+describe("get_schedule with a from", () => {
+  it.each(["2029-01-01", "2027-03-01"])("says what the screen says from %s", async (from) => {
+    const f = await scheduleFixture();
+    await f.add({ ...POWER, anchor: "2027-06-05" });
+    await f.ledger.upsertTransactions([
+      makeTransaction({
+        id: "once",
+        date: "2028-01-05",
+        amountCents: POWER.amountCents,
+        merchant: POWER.name,
+        rawDescription: POWER.name,
+      }),
+    ]);
+    const rows = async (args: Record<string, string>) => {
+      const out = await f.call("get_schedule", args);
+      return ((out as any).value?.data ?? (out as any).value).entries;
+    };
+    expect(await rows({ from, to: "2030-03-01" })).toEqual(await rows({}));
+  });
+});
