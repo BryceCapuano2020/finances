@@ -53,7 +53,7 @@ it("sends few older rows however many repeat the same amounts, and keeps every t
     expect(truth.length).toBeGreaterThan(0);
     expect([...neverPostedIds(loaded)].sort()).toEqual(truth);
   }
-}, 120_000);
+});
 
 const day = (n: number) => addDays(FROM, n - 21);
 
@@ -223,36 +223,32 @@ const applied = (of: Snapshot, t: Transaction, u: Transaction, edit: Edit): Snap
 it.each([
   ["any limit", fc.integer({ min: 0, max: 12 })],
   ["the real limit", fc.constant(undefined)],
-])(
-  "tags as the full history does under %s",
-  (_, anyLimit) => {
-    fc.assert(
-      fc.property(
-        anyHousehold,
-        anyLimit,
-        fc.array(anyEdit, { maxLength: 5 }),
-        (start, limit, edits) => {
-          let full = start;
-          let loaded = windowed(start, FROM, limit);
-          if (limit === undefined) expect(loaded.serverJudged).toBeUndefined();
+])("tags as the full history does under %s", (_, anyLimit) => {
+  fc.assert(
+    fc.property(
+      anyHousehold,
+      anyLimit,
+      fc.array(anyEdit, { maxLength: 5 }),
+      (start, limit, edits) => {
+        let full = start;
+        let loaded = windowed(start, FROM, limit);
+        if (limit === undefined) expect(loaded.serverJudged).toBeUndefined();
+        expect(tags(loaded)).toEqual(tags(full));
+        for (const edit of edits) {
+          const t = full.transactions[edit.pick % full.transactions.length];
+          const u = full.transactions[edit.other % full.transactions.length];
+          if (!t || !u) continue;
+          const reread =
+            editNeedsReread(loaded) ||
+            (edit.kind === "delete" && deletionNeedsReread(loaded, t.id));
+          full = applied(full, t, u, edit);
+          loaded = reread
+            ? windowed(full, FROM, limit)
+            : editWithEvidence(loaded, (all) => applied(all, t, u, edit));
           expect(tags(loaded)).toEqual(tags(full));
-          for (const edit of edits) {
-            const t = full.transactions[edit.pick % full.transactions.length];
-            const u = full.transactions[edit.other % full.transactions.length];
-            if (!t || !u) continue;
-            const reread =
-              editNeedsReread(loaded) ||
-              (edit.kind === "delete" && deletionNeedsReread(loaded, t.id));
-            full = applied(full, t, u, edit);
-            loaded = reread
-              ? windowed(full, FROM, limit)
-              : editWithEvidence(loaded, (all) => applied(all, t, u, edit));
-            expect(tags(loaded)).toEqual(tags(full));
-          }
-        },
-      ),
-      { numRuns: 3_000 },
-    );
-  },
-  120_000,
-);
+        }
+      },
+    ),
+    { numRuns: 3_000 },
+  );
+});
