@@ -417,6 +417,10 @@ lock_wait() (
   cat >"$box/lib" <<'LIB'
 set_pr() { jq "$2" "$BOX/pr/$1.json" >"$BOX/pr/$1.new" && mv "$BOX/pr/$1.new" "$BOX/pr/$1.json"; }
 git_in() { git -C "$BOX/$1" -c user.name=t -c user.email=t@t "${@:2}"; }
+take_lock() {
+  git clone -q "$BOX/verify-remote.git" "$BOX/thief" && echo "$(date +%s) other-lane" >"$BOX/thief/locks/merge" &&
+    git_in thief commit -qam take && git_in thief push -q
+}
 land_elsewhere() {
   git_in run fetch -q origin main && git_in run checkout -q --detach origin/main &&
     git_in run merge -q --no-ff --no-edit "$(cat "$BOX/head$1")" && git_in run push -q origin HEAD:main && git_in run checkout -q main
@@ -455,7 +459,7 @@ case "$all" in
     [ ! -e "$BOX/unreadable/list" ] || exit 1
     jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
   *"pulls?state=open"*) jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
-  *"-X PUT"*/merge*) n="${all#*pulls/}"; echo "merge ${n%%/*}" >>"$BOX/calls"; land_elsewhere "${n%%/*}" >/dev/null 2>&1 ;;
+  *"-X PUT"*/merge*) n="${all#*pulls/}"; echo "merge ${n%%/*}" >>"$BOX/calls"; land_elsewhere "${n%%/*}" >/dev/null 2>&1; event="MERGING${n%%/*}"; eval "${!event:-}" >/dev/null 2>&1; true ;;
   *"-X POST"*statuses/*) sha="${all#*statuses/}"; state="${all#*state=}"; echo "status ${sha%% *} ${state%% *}" >>"$BOX/calls" ;;
   "api repos/{owner}/{repo}/pulls/"*)
     n="${all#*pulls/}"; n="${n%% *}"
@@ -468,7 +472,7 @@ GH
   cat >"$box/bin/npx" <<'NPX'
 #!/usr/bin/env bash
 case "$*" in
-  *process.execPath*) echo "$3" >>"$BOX/node"; echo "$BOX/bin/node" ;;
+  *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
     [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e "$BOX/ci_fails" ] || [ -d ../../node_modules ] || exit 1 ;;
@@ -580,6 +584,7 @@ expect "--ready does not spin when GitHub cannot be read after the test" "$(grep
 run="$(during 'touch "$BOX/unreadable/1.once"' --ready)"
 expect "--ready looks at a PR left out after the test again" "$(head -n 1 <<<"$run" | grep -c 'merge 1;') $(said 'PR 1 was already tested')" "1 0"
 
+waits2='set_pr 2 ".labels = [{name: \"needs-lead\"}]"'
 outcome() { sed -n '1p;3p' <<<"$run" | tr '\n' ' '; }
 run="$(lock_wait 'touch "$BOX/ci_fails"' 1)"
 expect "a failed install stops the run without a FAIL" "$(outcome)" "rc=70 locks=free status head1 pending;status head1 error; fails: 0 "
@@ -628,6 +633,25 @@ expect "a late iPhone run is read again in the next round" "$(first)" "rc=0 lock
 
 run="$(IOS=1 lock_wait : 1 2)"
 expect "a running iPhone build holds up no other PR" "$(head -n 1 <<<"$run")" "rc=1 locks=free status head2 pending;tested file2;status head2 success;merge 2;"
+
+run="$(during take_lock 1)"
+expect "a run that lost the merge lock during the test merges nothing" "$(outcome)" "rc=70 locks=held status head1 pending;tested file1;status head1 error; fails: 0 "
+run="$(AFTER_LOCK=take_lock lock_wait : 1)"
+expect "a run that lost the merge lock does not test" "$(outcome)" "rc=70 locks=held status head1 pending;status head1 error; fails: 0 "
+run="$(MERGING1=take_lock lock_wait : 1 2)"
+expect "a merge lock lost between two merges stops before the next" "$(first)" "rc=70 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error;"
+run="$(MERGING1="$waits2" lock_wait : 1 2)"
+expect "a hold put on a later PR while an earlier one merges counts" "$(first)" "rc=0 locks=free status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error;"
+run="$(MERGING1='echo "Verdict: FAIL" >"$BOX/verify/verdicts/$(cat "$BOX/head2").md"; git_in verify commit -qam fail; git_in verify push -q' lock_wait : 1 2)"
+expect "a FAIL written for a later PR while an earlier one merges counts" "$(first) $(said '^PR 2 no longer has a PASS')" "rc=0 locks=free status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error; 1"
+run="$(PRS=3 MERGING1="$waits2" lock_wait : 1 2 3)"
+expect "the PRs after a held one are tested again without it" "$(first)" "rc=0 locks=free status head1 pending;status head2 pending;status head3 pending;tested file1 file2 file3;status head1 success;merge 1;status head2 error;tested file1 file3;status head3 success;merge 3;"
+run="$(during 'land_elsewhere 1; exit 1' 1)"
+expect "a PR merged elsewhere during a failing test gets no red status" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 success; fails: 1 "
+run="$(during 'exit 1' 1)"
+expect "a failing PR that is still open stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+run="$(during 'land_elsewhere 1; touch "$BOX/unreadable/1"; exit 1' 1)"
+expect "a failing PR GitHub cannot show stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
 
 dead_beat() {
   {
