@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import type { Account, DatedBalance, InvestmentFlow } from "../domain.ts";
+import { account } from "../insights/testkit.ts";
+import { investmentReturns } from "./returns.ts";
+import { shownReturns } from "./shown.ts";
+
+const FROM = "2030-01-01";
+const TO = "2030-12-31";
+
+const invest = (id: string, dollars: number, more: Partial<Account> = {}): Account =>
+  account({ id, type: "investment", balanceCents: dollars * 100, ...more });
+const at = (accountId: string, date: string, dollars: number): DatedBalance => ({
+  accountId,
+  date,
+  balanceCents: dollars * 100,
+});
+const flow = (accountId: string, date: string, dollars: number): InvestmentFlow => ({
+  accountId,
+  date,
+  amountCents: dollars * 100,
+});
+
+const input = (accounts: Account[], balances: DatedBalance[], flows: InvestmentFlow[] = []) => ({
+  accounts,
+  balances,
+  flows,
+  prices: [],
+});
+
+const first = {
+  accounts: [invest("a", 12_650)],
+  balances: [at("a", FROM, 10_000), at("a", "2030-07-01", 11_500), at("a", TO, 12_650)],
+  flows: [flow("a", "2030-07-01", 1_000)],
+};
+const second = {
+  accounts: [invest("b", 4_400)],
+  balances: [at("b", FROM, 4_000), at("b", TO, 4_400)],
+  flows: [flow("b", "2030-03-01", 100), flow("b", "2030-04-01", -100)],
+};
+const opened = {
+  accounts: [invest("c", 5_300)],
+  balances: [at("c", "2030-03-01", 5_000), at("c", TO, 5_300)],
+  flows: [flow("c", "2030-03-01", 5_000)],
+};
+
+const all = [first, second, opened];
+const together = input(
+  all.flatMap((x) => x.accounts),
+  all.flatMap((x) => x.balances),
+  all.flatMap((x) => x.flows),
+);
+
+const figures = (r: ReturnType<typeof investmentReturns>["portfolio"]) => [
+  r.startValueCents,
+  r.valueCents,
+  r.valueChangeCents,
+  r.netContributionsCents,
+  r.marketChangeCents,
+];
+
+describe("investmentReturns", () => {
+  it("splits one account's change into deposits and market, and chains the return", () => {
+    const [a] = investmentReturns(
+      input(first.accounts, first.balances, first.flows),
+      FROM,
+      TO,
+    ).accounts;
+    expect(a).toMatchObject({
+      startDate: FROM,
+      startValueCents: 1_000_000,
+      valueChangeCents: 265_000,
+      netContributionsCents: 100_000,
+      marketChangeCents: 165_000,
+    });
+    expect(a?.twr?.total).toBeCloseTo(0.155, 10);
+  });
+
+  it("sums the accounts, starting a new one on its first day", () => {
+    const { portfolio, accounts } = investmentReturns(together, FROM, TO);
+    expect(accounts.map((a) => [a.accountId, a.startDate, a.marketChangeCents])).toEqual([
+      ["a", FROM, 165_000],
+      ["b", FROM, 40_000],
+      ["c", "2030-03-01", 30_000],
+    ]);
+    expect(figures(portfolio)).toEqual([1_900_000, 2_235_000, 335_000, 100_000, 235_000]);
+  });
+
+  it("counts a flow dated after the last balance in market change and skips it in return", () => {
+    const late = input(
+      [invest("a", 10_600)],
+      [at("a", FROM, 10_000), at("a", "2030-12-20", 10_600)],
+      [flow("a", "2030-12-28", 300)],
+    );
+    const [a] = investmentReturns(late, FROM, TO).accounts;
+    expect([a?.netContributionsCents, a?.marketChangeCents]).toEqual([30_000, 30_000]);
+    expect(a?.twr?.total).toBeCloseTo(0.06, 10);
+  });
+
+  it("ends a past range on the balance carried to that day", () => {
+    const past = input(
+      [invest("a", 99_000)],
+      [at("a", FROM, 100), at("a", "2030-03-01", 130), at("a", "2030-09-01", 990)],
+      [flow("a", "2030-02-01", 10)],
+    );
+    const [a] = investmentReturns(past, FROM, "2030-06-30").accounts;
+    expect([a?.valueCents, a?.valueChangeCents]).toEqual([13_000, 3_000]);
+  });
+
+  it.each([
+    ["a Plaid account", "plaid" as const],
+    ["a Monarch account", "monarch" as const],
+  ])("claims no market change or return for %s whose deposits are unknown", (_, source) => {
+    const bare = input([invest("m", 500, { source })], [at("m", FROM, 400), at("m", TO, 500)]);
+    const { portfolio, accounts } = investmentReturns(bare, FROM, TO);
+    expect(accounts[0]).toMatchObject({
+      valueChangeCents: 10_000,
+      netContributionsCents: null,
+      marketChangeCents: null,
+      twr: null,
+    });
+    expect(figures(portfolio)).toEqual([40_000, 50_000, 10_000, null, null]);
+  });
+
+  it("has no start and no change for an account with no balance yet", () => {
+    const none = input([invest("n", 700)], [], [flow("n", "2030-02-01", 1)]);
+    const { portfolio, accounts } = investmentReturns(none, FROM, TO);
+    expect(accounts[0]).toMatchObject({ startDate: null, startValueCents: null, twr: null });
+    expect(figures(portfolio)).toEqual([null, 70_000, null, null, null]);
+  });
+
+  it("totals no accounts as zero", () => {
+    expect(figures(investmentReturns(input([], []), FROM, TO).portfolio)).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
+describe("shownReturns", () => {
+  it("keeps a stale account's balance and drops its change, and the total's", () => {
+    const { accounts } = investmentReturns(together, FROM, TO);
+    const shown = shownReturns(accounts, new Set(["b"]));
+    expect(shown.accounts[1]).toMatchObject({
+      valueCents: 440_000,
+      valueChangeCents: null,
+      netContributionsCents: null,
+      marketChangeCents: null,
+      twr: null,
+    });
+    expect(shown.accounts[0]?.marketChangeCents).toBe(165_000);
+    expect(figures(shown.portfolio)).toEqual([1_900_000, 2_235_000, null, null, null]);
+  });
+});

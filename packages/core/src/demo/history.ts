@@ -1,7 +1,8 @@
 import { addDays, daysBetween } from "../dates.ts";
 import type { DatedBalance, IsoDate, NetWorthBandPoint } from "../domain.ts";
 import type { ValuePoint } from "../investments/benchmark.ts";
-import type { InvestmentPerformance } from "../investments/performance.ts";
+import type { InvestmentInput, InvestmentPerformance } from "../investments/performance.ts";
+import { investmentReturns } from "../investments/returns.ts";
 import { timeWeightedReturn } from "../investments/twr.ts";
 import { demoAccounts } from "./accounts.ts";
 import { DEMO_TODAY } from "./today.ts";
@@ -97,27 +98,33 @@ const INVESTMENT_START_CENTS = 9_000_000;
 const BENCHMARK_GAIN_RATIO = 1.05;
 const MONTHLY_DEPOSIT_CENTS = 100_000;
 
+const depositsOn = (points: ValuePoint[]) =>
+  points
+    .filter((_, i) => i > 0 && i % 30 === 0)
+    .map((p) => ({ accountId: "demo", date: p.date, amountCents: MONTHLY_DEPOSIT_CENTS }));
+
 const seriesReturn = (points: ValuePoint[], from: string, to: string) => {
   const balances = points.map((p) => ({
     accountId: "demo",
     date: p.date,
     balanceCents: p.valueCents,
   }));
-  const flows = points
-    .filter((_, i) => i > 0 && i % 30 === 0)
-    .map((p) => ({ accountId: "demo", date: p.date, amountCents: MONTHLY_DEPOSIT_CENTS }));
+  const flows = depositsOn(points);
   return timeWeightedReturn(balances, flows, from, to);
 };
 
-export const demoInvestments = (
+type Portfolio = Omit<InvestmentPerformance, "startValueCents" | "marketChangeCents" | "accounts">;
+
+const demoInvested = (hiddenIds: readonly string[]) =>
+  accounts.filter((a) => a.type === "investment" && !hiddenIds.includes(a.id));
+
+const demoPortfolio = (
   from: string,
   to: string,
-  scenario: string | null = null,
-  hiddenIds: readonly string[] = [],
-): InvestmentPerformance => {
-  const total = accounts
-    .filter((a) => a.type === "investment" && !hiddenIds.includes(a.id))
-    .reduce((sum, a) => sum + a.balanceCents, 0);
+  scenario: string | null,
+  hiddenIds: readonly string[],
+): Portfolio => {
+  const total = demoInvested(hiddenIds).reduce((sum, a) => sum + a.balanceCents, 0);
   if (scenario === "single-point") {
     const only = { date: to, valueCents: total };
     return {
@@ -178,5 +185,56 @@ export const demoInvestments = (
       flows: scenario !== "no-flows",
       prices: scenario !== "no-prices",
     },
+  };
+};
+
+const splitByAccount = (
+  { series, portfolioValueCents, availability }: Portfolio,
+  hiddenIds: readonly string[],
+): InvestmentInput => {
+  const held = demoInvested(hiddenIds);
+  const split = <T>(cents: number, row: (accountId: string, part: number) => T): T[] => {
+    let left = cents;
+    return held.map((a, i) => {
+      const part =
+        i === held.length - 1 ? left : Math.round((cents * a.balanceCents) / portfolioValueCents);
+      left -= part;
+      return row(a.id, part);
+    });
+  };
+  return {
+    accounts: held,
+    balances: series.flatMap(({ date, valueCents }) =>
+      split(valueCents, (accountId, balanceCents) => ({ accountId, date, balanceCents })),
+    ),
+    flows: availability.flows
+      ? depositsOn(series).flatMap(({ date, amountCents }) =>
+          split(amountCents, (accountId, part) => ({ accountId, date, amountCents: part })),
+        )
+      : [],
+    prices: [],
+  };
+};
+
+export const demoInvestmentInput = (
+  from: string,
+  to: string,
+  scenario: string | null = null,
+  hiddenIds: readonly string[] = [],
+): InvestmentInput => splitByAccount(demoPortfolio(from, to, scenario, hiddenIds), hiddenIds);
+
+export const demoInvestments = (
+  from: string,
+  to: string,
+  scenario: string | null = null,
+  hiddenIds: readonly string[] = [],
+): InvestmentPerformance => {
+  const portfolio = demoPortfolio(from, to, scenario, hiddenIds);
+  const returns = investmentReturns(splitByAccount(portfolio, hiddenIds), from, to);
+  return {
+    ...portfolio,
+    startValueCents: returns.portfolio.startValueCents,
+    marketChangeCents: returns.portfolio.marketChangeCents,
+    accounts: returns.accounts,
   };
 };
