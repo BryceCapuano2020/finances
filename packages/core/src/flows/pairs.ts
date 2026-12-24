@@ -109,14 +109,14 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
           into.amountCents === -out.amountCents &&
           into.accountId !== out.accountId &&
           pairGapDays(out, into) <= MAX_GAP_DAYS &&
-          !rejected.has(pairId(out, into)) &&
+          !rejected.has(pairId(out.id, into.id)) &&
           hasTransferSignal(out, into, categories, accounts, ownNames),
       )
       .map((into) => ({ out, into, score: score(out, into, categories, accounts) })),
   );
 };
 
-const pairId = (out: Transaction, into: Transaction): string => `pair:${out.id}:${into.id}`;
+export const pairId = (outId: string, inId: string): string => `pair:${outId}:${inId}`;
 
 const byScoreThenIds = (a: Candidate, b: Candidate): number =>
   a.score - b.score || compare(a.out.id, b.out.id) || compare(a.into.id, b.into.id);
@@ -137,7 +137,7 @@ export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[
     if (taken.has(out.id) || taken.has(into.id)) continue;
     taken.add(out.id);
     taken.add(into.id);
-    auto.push({ id: pairId(out, into), outId: out.id, inId: into.id, confirmed: false });
+    auto.push({ id: pairId(out.id, into.id), outId: out.id, inId: into.id, confirmed: false });
   }
   return [...confirmed, ...auto];
 });
