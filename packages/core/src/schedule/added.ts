@@ -33,7 +33,7 @@ export const addedCountsFrom = (
   transactions: Transaction[],
   today: IsoDate,
 ): IsoDate | null =>
-  entry.endsOn === null &&
+  (entry.endsOn === null || entry.endsOn >= today) &&
   datesPassed(entry, today) > 1 &&
   !hasPayment(entry, stored, transactions, today)
     ? today

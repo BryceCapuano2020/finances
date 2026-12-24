@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ScheduleEntry, settle } from "../schedule/index.ts";
+import { type ScheduleEntry, scheduleView, settle } from "../schedule/index.ts";
 import { row } from "../testkit/schedule.ts";
 import type { SaveSchedule } from "./schedule.ts";
 import { asAdded } from "./schedule-added.ts";
@@ -95,6 +95,35 @@ describe("a new entry with an old first date and no payment", () => {
     expect(asAdded(edit, [], [])).toMatchObject(edit);
     const bad = { entries: [{ ...fresh, name: 5 }], today: TODAY };
     expect(asAdded(bad, [], [])).toBe(bad);
+  });
+});
+
+const shown = (entry: ScheduleEntry) => {
+  const range = { from: "2030-01-01", to: "2030-12-31" };
+  const { rows, edits } = scheduleView([entry], [], range, TODAY);
+  const [at] = rows.bills;
+  return { nextDue: at?.nextDue, status: at?.status, edits };
+};
+
+describe("a new entry with an old first date that has not ended yet", () => {
+  it.each([
+    ["ends later", "2030-12-31", "2030-02-05", "due"],
+    ["ends on the next due date", "2030-02-05", "2030-02-05", "due"],
+    ["ends before the next due date", "2030-02-04", null, null],
+    ["ends today", TODAY, null, "ended"],
+  ])("owes nothing from before today when it %s", (_, endsOn, nextDue, status) => {
+    const entry = added({ endsOn });
+    expect(entry.countsFrom).toBe(TODAY);
+    expect(shown(entry)).toEqual({ nextDue, status, edits: [] });
+  });
+
+  it("owes today's date when it ends today", () => {
+    const entry = added({ anchor: "2027-01-01", cadence: monthly(1), endsOn: TODAY });
+    expect(owed(entry)).toEqual([[TODAY, "due"]]);
+  });
+
+  it("counts from the first date when it ended yesterday", () => {
+    expect(added({ endsOn: "2030-01-31" }).countsFrom).toBeUndefined();
   });
 });
 
