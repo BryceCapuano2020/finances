@@ -8,6 +8,7 @@ import {
   type RowPair,
   syncAccounts,
 } from "@finances/core";
+import { stillHolds } from "../../db/changes/spent.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
 import type { CommandOutcome } from "../../db/write/run.ts";
@@ -181,21 +182,13 @@ const COMMANDS = {
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
 
-const leftover = async (db: D1Database, itemId: string) =>
-  (await db
-    .prepare(
-      "SELECT 1 FROM change_batches WHERE session_id = ? AND undone_by IS NULL AND undoes IS NULL",
-    )
-    .bind(linkSession(itemId))
-    .first()) !== null;
-
 const planSteps = async (
   deps: ConfirmDeps,
   item: PlaidItem,
   body: Confirmation,
   only?: Set<string>,
 ): Promise<{ ok: false; error: string } | { ok: true; steps: Step[] }> => {
-  if (!only && (await leftover(deps.db, item.itemId)))
+  if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
   if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
