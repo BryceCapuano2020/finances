@@ -1,5 +1,5 @@
 import {
-  cadenceChoices,
+  type cadenceChoices,
   DEMO_TODAY,
   demoSnapshot,
   monthEnd,
@@ -14,7 +14,8 @@ import { draftFrom, type FormDraft, inputOf } from "@finances/views/schedule-dra
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { hooks, mount, one } from "./hooks.ts";
 
-const snapshot = presentAccounts(demoSnapshot());
+let snapshot = presentAccounts(demoSnapshot());
+let allAccounts = snapshot.accounts;
 const today = DEMO_TODAY;
 const month = monthOf(today);
 const rows = scheduleView(
@@ -50,7 +51,7 @@ beforeAll(async () => {
     patchJson: send,
   }));
   vi.doMock("../../data.tsx", () => ({
-    useData: () => ({ snapshot, allAccounts: snapshot.accounts, today }),
+    useData: () => ({ snapshot, allAccounts, today }),
   }));
   vi.doMock("../../components/Toast.tsx", () => ({
     useToast: () => ({ show: () => {}, refuse: () => {} }),
@@ -196,6 +197,35 @@ describe("a bill or paycheck saves what web saves", () => {
       expect(input).toEqual({});
     },
   );
+
+  it("offers web's accounts for an entry on a hidden one", async () => {
+    const [first] = snapshot.accounts;
+    const linked = { ...bill.entry, accountId: first?.id as string };
+    const raw = demoSnapshot();
+    const held = {
+      ...raw,
+      accounts: raw.accounts.map((a) => (a.id === first?.id ? { ...a, hidden: true } : a)),
+      schedule: (raw.schedule ?? []).map((e) => (e.id === linked.id ? linked : e)),
+    };
+    const before = snapshot;
+    snapshot = presentAccounts(held);
+    allAccounts = held.accounts;
+    const panel = mount(EntryPanel);
+    const tree = panel({
+      row: { ...bill, entry: linked },
+      busy: false,
+      onClose: () => {},
+      onSaved: () => {},
+      write: async () => {},
+    });
+    const web = one(tree, (n) => n.type === Select && n.props.label === "Account").props.options;
+    const view = views.scheduleDraft?.({ snapshot: held, today }, { id: linked.id }) as {
+      accounts: unknown[];
+    };
+    snapshot = before;
+    allAccounts = before.accounts;
+    expect(view.accounts).toEqual(web);
+  });
 
   it.each<[string, ScheduleRow | null, Change]>([
     ["no name", null, { amount: "5" }],
