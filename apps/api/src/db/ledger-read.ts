@@ -70,7 +70,6 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
     accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
-    heldAccountIds(): Promise<string[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     recurringDecisions(): Promise<RecurringDecision[]>;
     tags(): Promise<Tag[]>;
@@ -171,11 +170,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
-    heldAccountIds: () =>
-      all(
-        (r: { account_id: string }) => r.account_id,
-        "SELECT DISTINCT account_id FROM holdings WHERE account_id IN (SELECT id FROM accounts WHERE source <> 'snaptrade')",
-      ),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
     recurringDecisions,
     tags,

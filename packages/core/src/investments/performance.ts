@@ -18,7 +18,6 @@ export interface InvestmentInput {
   accounts: Account[];
   balances: DatedBalance[];
   flows: InvestmentFlow[];
-  heldAccountIds: string[];
   prices: PricePoint[];
 }
 

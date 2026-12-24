@@ -203,7 +203,9 @@ const splitByAccount = (
     });
   };
   return {
-    accounts: held,
+    accounts: availability.flows
+      ? held.map((a) => ({ ...a, depositsKnownSince: series[0]?.date ?? "" }))
+      : held,
     balances: series.flatMap(({ date, valueCents }) =>
       split(valueCents, (accountId, balanceCents) => ({ accountId, date, balanceCents })),
     ),
@@ -212,7 +214,6 @@ const splitByAccount = (
           split(amountCents, (accountId, part) => ({ accountId, date, amountCents: part })),
         )
       : [],
-    heldAccountIds: availability.flows ? held.map((a) => a.id) : [],
     prices: [],
   };
 };

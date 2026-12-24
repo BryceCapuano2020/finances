@@ -1,7 +1,8 @@
-import { addDays, FLOW_HISTORY_DAYS, type InvestmentFlow, type IsoDate } from "@finances/core";
+import { addDays, type InvestmentFlow, type IsoDate } from "@finances/core";
 import type { PlaidApi } from "./client.ts";
 
 const PAGE_SIZE = 500;
+const WINDOW_DAYS = 730;
 const OVERLAP_DAYS = 30;
 
 export interface PlaidInvestmentTransaction {
@@ -88,7 +89,7 @@ const startDate = async (db: D1Database, accountIds: string[], today: IsoDate) =
     )
     .bind(...accountIds.map((id) => `plaid:${id}`))
     .first<{ date: string | null }>();
-  return latest?.date ? addDays(latest.date, -OVERLAP_DAYS) : addDays(today, -FLOW_HISTORY_DAYS);
+  return latest?.date ? addDays(latest.date, -OVERLAP_DAYS) : addDays(today, -WINDOW_DAYS);
 };
 
 export const syncFlows = async (

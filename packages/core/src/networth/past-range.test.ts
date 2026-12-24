@@ -40,7 +40,6 @@ test("values a past range at what the accounts held on its last day", () => {
           { accountId: "inv", date: TODAY, balanceCents: now },
         ],
         flows: [],
-        heldAccountIds: [],
         prices: [],
       };
       const perf = investmentPerformance(input, "2029-01-01", "2029-12-31");

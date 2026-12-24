@@ -31,11 +31,7 @@ const messy = () => {
     bal("a1b2", "2030-12-08", 1_050_000),
   ];
   const prices = [px("2029-12-28", 40_000), px("2030-06-03", 44_000), px("2030-12-01", 46_000)];
-  return investmentPerformance(
-    { accounts, balances, flows: [], heldAccountIds: [], prices },
-    from,
-    to,
-  );
+  return investmentPerformance({ accounts, balances, flows: [], prices }, from, to);
 };
 
 describe("investmentPerformance on live shapes", () => {

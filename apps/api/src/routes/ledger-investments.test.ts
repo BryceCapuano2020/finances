@@ -90,21 +90,6 @@ describe("GET /investments/performance", () => {
     expect(body.availability).toEqual({ balances: true, flows: true, prices: true });
   });
 
-  it("counts no deposits for a held account with no flow", async () => {
-    const s = await setup();
-    await s.store.recordBalances([balance("i1", "2026-01-01", 100_000)]);
-    await s.live(110_000);
-    await s.store.replaceHoldings("i1", [
-      { accountId: "i1", symbol: "VTI", quantity: 1, valueCents: 110_000, costBasisCents: null },
-    ]);
-    const { body } = await s.get(range);
-    expect(body.accounts[0]).toMatchObject({
-      accountId: "i1",
-      netContributionsCents: 0,
-      marketChangeCents: 10_000,
-    });
-  });
-
   it("holds a disconnected account flat and leaves out closed and non-investment accounts", async () => {
     const s = await setup();
     await s.store.recordBalances([
