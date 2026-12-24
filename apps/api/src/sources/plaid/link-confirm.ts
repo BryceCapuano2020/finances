@@ -278,19 +278,21 @@ const movedOn = async (deps: ConfirmDeps, itemId: string) => {
 
 const decidedPicks = async (db: D1Database, itemId: string) => {
   const { undoing, picks } = await runningMatch(db, itemId);
-  if (undoing && !(await matchingSession(db, itemId))) return { decided: {}, running: true };
+  const session = undoing ? await matchingSession(db, itemId) : null;
+  if (undoing && !session) return { decided: {}, running: true, undoing };
   const { results } = await db
     .prepare(
       `SELECT plaid_account_id AS id, monarch_account_id AS pick FROM plaid_account_links
        WHERE item_id = ? AND plaid_account_id NOT IN
-         (SELECT account_id FROM plaid_held_accounts WHERE matched_at IS NULL)`,
+         (SELECT account_id FROM plaid_held_accounts WHERE matched_at IS NULL OR session_id = ?)`,
     )
-    .bind(itemId)
+    .bind(itemId, session)
     .all<{ id: string; pick: string | null }>();
   const saved = Object.fromEntries(results.map((r) => [r.id, r.pick]));
   return {
     decided: { ...saved, ...(undoing ? {} : picks) } as Record<string, string | null>,
     running: undoing || Object.keys(picks).length > 0,
+    undoing,
   };
 };
 
@@ -304,20 +306,24 @@ const matchedTo = async (db: D1Database, pick: string | null) => {
 };
 
 export const alreadyMatched = async (db: D1Database, itemId: string, body: Confirmation) => {
-  const { decided, running } = await decidedPicks(db, itemId);
+  const { decided, running, undoing } = await decidedPicks(db, itemId);
   const asked = Object.keys(body.matches);
+  const takenBack = undoing && asked.some((id) => !Object.hasOwn(decided, id));
   const other = asked.find(
     (id) => Object.hasOwn(decided, id) && decided[id] !== (body.matches[id] ?? null),
   );
   if (other !== undefined)
-    return { refusal: await matchedTo(db, decided[other] ?? null), done: false };
-  return { refusal: null, done: !running && (await allMatched(db, itemId, asked)) };
+    return { refusal: await matchedTo(db, decided[other] ?? null), done: false, takenBack };
+  return { refusal: null, done: !running && (await allMatched(db, itemId, asked)), takenBack };
 };
+
+const UNDER_UNDO = { ok: false as const, error: "Linking is running", stale: true };
 
 export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
   const join = async () => {
-    const { refusal } = await alreadyMatched(deps.db, item.itemId, body);
-    return refusal ? { ok: false as const, error: refusal, stale: true } : { ok: true as const };
+    const { refusal, takenBack } = await alreadyMatched(deps.db, item.itemId, body);
+    if (refusal) return { ok: false as const, error: refusal, stale: true };
+    return takenBack ? UNDER_UNDO : { ok: true as const };
   };
   if (item.status !== "preview") return join();
   const planned = await planSteps(deps, item, body);
@@ -376,8 +382,9 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
   // A first press may still be running, or may have finished while this one was on its way.
   const join = async () => {
-    const { refusal, done } = await alreadyMatched(deps.db, item.itemId, body);
+    const { refusal, done, takenBack } = await alreadyMatched(deps.db, item.itemId, body);
     if (refusal) return { ok: false as const, error: refusal, stale: true };
+    if (takenBack) return UNDER_UNDO;
     const running = await matchingSession(deps.db, item.itemId);
     if (!running) return done ? { ok: true as const } : null;
     const claimed = await sessionAccounts(deps.db, running);

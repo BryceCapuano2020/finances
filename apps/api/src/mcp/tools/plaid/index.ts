@@ -555,7 +555,10 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
     if (!listed.ok) return listed;
     const accounts = listed.value;
     return ok({
-      ops: { connection: args.connection, picks: confirm ? picks : null },
+      ops: {
+        connection: args.connection,
+        picks: confirm ? (accounts[0]?.after === UNDOING ? { matches: {} } : picks) : null,
+      },
       preview: accounts.map((a) => ({
         entity: "account",
         entityId: a.id,
