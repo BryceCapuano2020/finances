@@ -94,11 +94,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
             referenceLabel="SPY"
             referenceDashed={false}
             name="Portfolio"
-            label={
-              compared
-                ? "Portfolio value against SPY with the same contributions"
-                : "Portfolio value"
-            }
+            label={compared ? "Portfolio vs SPY, same contributions" : "Portfolio value"}
           />
           <div className="legend label">
             <span className="legend-solid">Portfolio</span>

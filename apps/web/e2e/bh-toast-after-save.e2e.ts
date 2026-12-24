@@ -35,7 +35,7 @@ test("a failed Reviewed save shows no success toast", async ({ page }) => {
   const drawer = page.locator(".drawer");
   await drawer.waitFor();
   await drawer.getByRole("button", { name: "Reviewed" }).click();
-  await expect(drawer).toContainText("Could not save. Try again.");
+  await expect(drawer).toContainText("Not saved. Try again");
   await page.waitForTimeout(500);
   await expect(page.getByText("Marked reviewed")).toHaveCount(0);
 });
@@ -51,7 +51,7 @@ test("a failed tag save shows an error and no page error", async ({ page }) => {
   await drawer.waitFor();
   await page.getByLabel("Add tag").fill(tag?.name ?? "");
   await page.keyboard.press("Enter");
-  await expect(drawer).toContainText("Could not save");
+  await expect(drawer).toContainText("Not saved. Try again");
   await page.waitForTimeout(300);
   expect(errors).toEqual([]);
   await expect(page.getByText(/^Tagged/)).toHaveCount(0);
@@ -85,7 +85,7 @@ test("a rejected split save reverts the panel to the single-category view", asyn
   await drawer.getByRole("button", { name: "Split" }).click();
   await page.getByLabel("Line 1 amount").fill("0.50");
   await page.getByRole("button", { name: "Save split" }).click();
-  await expect(drawer).toContainText("Could not save. Try again.");
+  await expect(drawer).toContainText("Not saved. Try again");
   await expect(drawer.getByRole("button", { name: "Remove split" })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "Edit split" })).toHaveCount(0);
 });

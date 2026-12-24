@@ -10,6 +10,7 @@ import {
 import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
 import { fitTickCount } from "../lib/chartScale.ts";
+import { NO_DATA } from "../lib/copy.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { formatWealthRow } from "../lib/format.ts";
 import { endTagMargin } from "../lib/networth.ts";
@@ -89,7 +90,7 @@ export const StackedAreaChart = ({
   const edge = (pick: (l: WealthLayers) => number): Pt[] =>
     layers.map((l, i) => ({ x: x(i), y: y(pick(l)) }));
   const lastLayers = layers.at(-1);
-  if (!last || !lastLayers) return <p className="muted pad">No data yet.</p>;
+  if (!last || !lastLayers) return <p className="muted pad">{NO_DATA}</p>;
 
   const { bands, splitFrom } = drawn;
   // Before per-account history only net worth is known: gray area, no bands.

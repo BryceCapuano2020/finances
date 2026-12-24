@@ -27,7 +27,7 @@ export const useDeleteTransaction = () => {
         )
           .then(
             () => announceListEdits([{ id, patch: {}, removed: true }]),
-            () => toast.refuse("Could not delete. Try again."),
+            () => toast.refuse("Not deleted. Try again"),
           )
           .finally(() => setHidden(id, false)),
     });

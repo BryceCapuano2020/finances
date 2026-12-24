@@ -170,7 +170,7 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   expect((await nodes(page)) - firstNodes).toBeLessThanOrEqual(GROWTH_NODES * 2);
   await scrollListToEnd(page);
   expect(await rows(page)).toBe(564);
-  await expect(page.getByRole("button", { name: "Load older transactions" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
 });
 
 test("each growth step stays inside the node and task budgets", { tag: "@timing" }, async ({

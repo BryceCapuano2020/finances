@@ -18,6 +18,7 @@ import { useData } from "../../data.tsx";
 import { SPARK_DAYS, useAccountHistory } from "../../hooks/useAccountHistory.ts";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { balanceSeries } from "../../lib/accountData.ts";
+import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
 import { accountBalance, formatDollars, rowShown } from "../../lib/format.ts";
 import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot, coreTransactions } from "../../lib/merchant.ts";
@@ -88,7 +89,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
         return true;
       },
       () => {
-        toast.refuse("Could not save. Try again.");
+        toast.refuse(NOT_SAVED_TRY_AGAIN);
         return false;
       },
     );

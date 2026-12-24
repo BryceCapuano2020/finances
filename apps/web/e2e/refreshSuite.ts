@@ -328,7 +328,7 @@ export const defineRefreshTests = () => {
         await bank.release();
         await resting(page);
         await notes.blur();
-        await expect(page.getByRole("status")).toContainText("This transaction no longer exists.");
+        await expect(page.getByRole("status")).toContainText("Transaction not found");
         await expect(page.getByRole("status")).not.toContainText("pending");
         expect(bank.patches[0]).toEqual({ id: mine.id, body: { notes: "receipt in car" } });
       });

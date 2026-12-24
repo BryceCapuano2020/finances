@@ -4,6 +4,7 @@ import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
+import { ADD_BANK } from "../lib/copy.ts";
 import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
 import { DuplicatesEntry } from "./connections/DuplicatesEntry.tsx";
@@ -36,7 +37,7 @@ export const Connections = () => {
           onClick={() => !unavailable && connect("banking")}
         >
           <Plus size={14} aria-hidden="true" strokeWidth={2} />
-          Add bank
+          {ADD_BANK}
         </Button>
       </PageHead>
       <DuplicatesEntry />

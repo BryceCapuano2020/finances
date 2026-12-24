@@ -15,7 +15,7 @@ test("an empty Wealth screen shows one $0 label and no change", async ({ page })
     "shifted",
   );
   const card = page.getByRole("region", { name: "Net worth" });
-  await expect(card.getByText("No data yet.")).toBeVisible();
+  await expect(card.getByText("No data")).toBeVisible();
   await expect(card.getByText(/^\$0$/)).toHaveCount(1);
   await expect(card.getByText("since")).toHaveCount(0);
   await expect(card.getByRole("img", { name: /^(Up|Down) / })).toHaveCount(0);

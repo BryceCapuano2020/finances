@@ -25,6 +25,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
 import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
+import { PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
@@ -178,7 +179,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         return true;
       })
       .catch(() => {
-        toast.refuse("Could not save the plan");
+        toast.refuse(PLAN_NOT_SAVED);
         return false;
       });
 

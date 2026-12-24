@@ -150,7 +150,7 @@ test("a failed hide drops the Excluded toast and shows the error", async ({ page
   );
   const hide = drawer.getByRole("button", { name: "Exclude from reports" });
   await hide.click();
-  await expect(drawer.getByRole("alert")).toContainText("Could not save");
+  await expect(drawer.getByRole("alert")).toContainText("Not saved. Try again");
   await expect(page.locator(".toast")).toHaveCount(0);
   await expect(hide).toHaveAttribute("aria-pressed", "false");
 });

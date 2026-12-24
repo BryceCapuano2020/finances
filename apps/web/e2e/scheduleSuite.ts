@@ -156,7 +156,7 @@ export const defineScheduleTests = (engine: string) => {
       await open(page, ROUTE);
       await button(page, "Add").click();
       await save(page).click();
-      await expect(panel(page).getByRole("alert")).toHaveText("Name is needed");
+      await expect(panel(page).getByRole("alert")).toHaveText("Name needed");
       await panel(page).getByLabel("Name").fill("Parking Permit");
       await panel(page).getByLabel("Amount").fill("40");
       await panel(page).getByRole("button", { name: "Subscription" }).click();
@@ -174,7 +174,7 @@ export const defineScheduleTests = (engine: string) => {
       await panel(page).getByLabel("Name").fill("Parking Permit");
       await panel(page).getByLabel("Amount").fill("10000000.01");
       await save(page).click();
-      await expect(panel(page).getByRole("alert")).toHaveText("Amount is too large");
+      await expect(panel(page).getByRole("alert")).toHaveText("Amount too large");
       await panel(page).getByLabel("Amount").fill("1234.56");
       await panel(page).getByLabel("Next date").click();
       await panel(page).getByLabel("Next date").fill("2019-01-05");
@@ -302,7 +302,7 @@ export const defineScheduleTests = (engine: string) => {
       await button(page, "Edit Harbor Cable").click();
       await pick(page, "How often", "Yearly");
       await save(page).click();
-      await expect(panel(page).getByRole("alert")).toHaveText("Next date is needed");
+      await expect(panel(page).getByRole("alert")).toHaveText("Next date needed");
       expect(sent).toHaveLength(1);
       await date.fill("2027-02-05");
       await save(page).click();
@@ -517,7 +517,7 @@ export const defineScheduleTests = (engine: string) => {
       await button(page, "Confirm Lakeside Cabin").click();
       await expect(panel(page).getByRole("button", { name: /^How often/ })).toContainText("Choose");
       await save(page).click();
-      await expect(panel(page).getByRole("alert")).toHaveText("How often is needed");
+      await expect(panel(page).getByRole("alert")).toHaveText("Pick how often");
       expect(sent).toEqual([]);
       await pick(page, "How often", "Yearly");
       await panel(page).getByLabel("Next date").fill("2027-02-05");

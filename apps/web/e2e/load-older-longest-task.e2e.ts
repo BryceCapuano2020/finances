@@ -55,7 +55,7 @@ test("each live Load older click keeps its longest task under budget at 1x CPU",
   // Only Chromium reports long tasks. Without the entry type every click would read 0 ms.
   expect(await page.evaluate(() => PerformanceObserver.supportedEntryTypes)).toContain("longtask");
   const button = page.getByRole("button", {
-    name: "Load older transactions",
+    name: "Load older",
   });
   const rows = page.locator(".tx-block");
   const longest: number[] = [];

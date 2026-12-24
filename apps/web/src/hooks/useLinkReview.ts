@@ -25,7 +25,7 @@ const DEMO_STOPPED: LinkProgress = {
   status: "linking",
   done: 3,
   total: 8,
-  error: "The bank took too long to answer",
+  error: "Bank timed out",
 };
 
 export const useLinkReview = (itemId: string) => {
