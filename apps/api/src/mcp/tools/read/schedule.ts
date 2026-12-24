@@ -11,6 +11,7 @@ import {
   type ScheduleEntry,
   type ScheduleRow,
   arg as s,
+  scheduleReadsFrom,
   scheduleView,
   yearlyEntryCents,
 } from "@finances/core";
@@ -18,7 +19,6 @@ import { loadHistory, loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const OPEN_RANGE_DAYS = 400;
-const HISTORY_DAYS = 730;
 
 const kind = s.oneOf(["paycheck", "bill", "subscription"]);
 const state = s.oneOf(["suggested", "confirmed", "dismissed"]);
@@ -122,8 +122,8 @@ export const getSchedule = readTool({
   }),
   async run(input, ctx) {
     const range = rangeOf(input.from, input.to);
-    const history = addDays(ctx.today, -HISTORY_DAYS);
-    const snapshot = await (range ? loadHistory(ctx) : loadSnapshot(ctx, history));
+    const screenFrom = scheduleReadsFrom(ctx.today, range?.from);
+    const snapshot = await (range ? loadHistory(ctx) : loadSnapshot(ctx, screenFrom));
     const entries = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.accountId === null || ctx.allows(e.accountId),
     );
@@ -138,7 +138,6 @@ export const getSchedule = readTool({
     });
     const shown = new Set(listed.map((l) => l.entry.id));
     const month = monthOf(ctx.today);
-    const screenFrom = range && range.from < history ? range.from : history;
     const view = scheduleView(
       entries,
       snapshot.transactions.filter((t) => t.date >= screenFrom),

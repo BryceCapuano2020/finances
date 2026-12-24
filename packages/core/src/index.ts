@@ -50,6 +50,7 @@ export {
   type ScheduleRow,
   type ScheduleRows,
   type ScheduleView,
+  scheduleReadsFrom,
   scheduleView,
   secondDayOf,
   signedFor,

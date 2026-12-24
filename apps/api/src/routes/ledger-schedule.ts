@@ -1,5 +1,4 @@
 import {
-  addDays,
   type Command,
   type DateRange,
   decideScheduleEntry,
@@ -9,6 +8,7 @@ import {
   monthOf,
   rangeProblem,
   saveScheduleEntry,
+  scheduleReadsFrom,
   scheduleView,
 } from "@finances/core";
 import { type Context, Hono } from "hono";
@@ -17,7 +17,6 @@ import { planMoves } from "../db/plan-moves.ts";
 import { isoDate, objectList, plainObject } from "../parse.ts";
 import { badRequest } from "./ledger-respond.ts";
 
-const HISTORY_DAYS = 730;
 const STATUS = { not_found: 404, stale: 409 } as const;
 
 const body = async (c: Context) => plainObject(await c.req.json().catch(() => null));
@@ -57,8 +56,7 @@ export const ledgerScheduleRoutes = (
     const problem = rangeProblem({ from, to });
     if (problem) return badRequest(problem);
     const ledger = store();
-    const history = addDays(day, -HISTORY_DAYS);
-    const snapshot = await ledger.snapshot(from < history ? from : history, day);
+    const snapshot = await ledger.snapshot(scheduleReadsFrom(day, from), day);
     const entries = await ledger.scheduleEntries();
     const range: DateRange = { from, to };
     return c.json(scheduleView(entries, snapshot.transactions, range, day, snapshot.categories));

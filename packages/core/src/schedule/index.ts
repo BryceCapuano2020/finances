@@ -38,4 +38,10 @@ export type {
   ProposedEdit,
   ScheduleEntry,
 } from "./types.ts";
-export { type DateRange, rangeProblem, type ScheduleView, scheduleView } from "./view.ts";
+export {
+  type DateRange,
+  rangeProblem,
+  type ScheduleView,
+  scheduleReadsFrom,
+  scheduleView,
+} from "./view.ts";
