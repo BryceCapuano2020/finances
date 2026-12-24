@@ -3471,9 +3471,12 @@ main:focus {
 .year-bar.over .year-fill {
   background: var(--accent);
 }
-.year-bar.selected .year-plot {
+.year-bar.selected:not(.current) .year-fill {
+  min-height: 8px;
   box-shadow: inset 0 0 0 2px var(--text);
-  border-radius: 4px;
+}
+.year-bar.selected:not(.current) .year-fill.none {
+  background: var(--surface);
 }
 .year-bar:hover:not(:disabled) .year-fill {
   background: var(--accent-line);

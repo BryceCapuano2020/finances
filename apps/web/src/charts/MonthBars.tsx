@@ -94,7 +94,7 @@ export const MonthBars = ({
             <>
               <span className="year-plot">
                 <span
-                  className="year-fill"
+                  className={figures.bars[index] ? "year-fill" : "year-fill none"}
                   style={{ height: percentOf(figures.bars[index] ?? 0) }}
                 />
                 {current === b.key ? (
