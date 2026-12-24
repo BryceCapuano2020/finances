@@ -291,6 +291,20 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   return { ok: true as const };
 };
 
+export const alreadyMatched = async (db: D1Database, item: PlaidItem, body: Confirmation) => {
+  const asked = Object.keys(body.matches);
+  if (await matchingSession(db, item.itemId)) return false;
+  if (!(await allMatched(db, item.itemId, asked))) return false;
+  const { results } = await db
+    .prepare(
+      "SELECT plaid_account_id, monarch_account_id FROM plaid_account_links WHERE item_id = ?",
+    )
+    .bind(item.itemId)
+    .all<{ plaid_account_id: string; monarch_account_id: string | null }>();
+  const linked = new Map(results.map((r) => [r.plaid_account_id, r.monarch_account_id]));
+  return asked.every((id) => linked.get(id) === (body.matches[id] ?? null));
+};
+
 export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
   if (item.status === "preview") {
     const planned = await planSteps(deps, item, body);

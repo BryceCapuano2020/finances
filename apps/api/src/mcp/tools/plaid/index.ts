@@ -493,7 +493,7 @@ const discardable = async (
   );
 };
 
-const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
+const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
   name: "decide_bank_matches",
   title: "Decide bank matches",
   description:
@@ -538,6 +538,17 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
       matches: args.matches,
       ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
     } as MatchPicks;
+    if (confirm) {
+      const done = await plaid.value.matchedAlready(args.connection, picks);
+      if (!done.ok) return done;
+      if (done.value)
+        return ok({
+          ops: null,
+          preview: [],
+          rows: 0,
+          summary: `Already matched ${counted(Object.keys(picks.matches).length, "account")}. Nothing changed`,
+        });
+    }
     const listed = confirm
       ? await confirmable(plaid.value, args.connection, picks, ctx)
       : await discardable(plaid.value, args.connection, ctx);
@@ -560,7 +571,9 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision>({
           : `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
     });
   },
-  async apply({ connection, picks }, ctx) {
+  async apply(decision, ctx) {
+    if (!decision) return ok({ changeId: null });
+    const { connection, picks } = decision;
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
     const done = picks

@@ -145,6 +145,47 @@ const status = async (db: D1Database) =>
 
 const moved = "SELECT COUNT(*) n FROM transactions WHERE account_id LIKE 'monarch:%'";
 
+describe("a second Confirm after the match finished", () => {
+  const finished = async (matches: Record<string, unknown> = ONE) => {
+    const { world, call } = await held();
+    expect(await call("decide_bank_matches", snake(matches))).toMatchObject({ ok: true });
+    return { world, call };
+  };
+
+  it.each([
+    ["an imported account", ONE],
+    ["a new account", { "plaid:new": null }],
+  ])("says it was already done for %s, and changes nothing", async (_, matches) => {
+    const { world, call } = await finished(matches);
+    const app = await world.send("/items/item-1/confirm", { matches });
+    expect(app.status).toBe(202);
+    const before = await ledgerState(world.db);
+    for (const dry_run of [true, false]) {
+      const out = await call("decide_bank_matches", { ...snake(matches), dry_run });
+      expect(out).toMatchObject({
+        ok: true,
+        value: { rows_changed: 0, summary: "Already matched 1 account. Nothing changed" },
+      });
+    }
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+
+  it.each([
+    ["another imported account", { "plaid:new": "monarch:too" }],
+    ["a new account instead", { "plaid:new": null }],
+    ["an account that was never held", { "plaid:typo": "monarch:new" }],
+    ["one done and one still waiting, differently", { ...ONE, "plaid:too": "monarch:new" }],
+  ])("still refuses %s", async (_, matches) => {
+    const { world, call } = await finished();
+    const before = await ledgerState(world.db);
+    for (const dry_run of [true, false])
+      expect(await call("decide_bank_matches", { ...snake(matches), dry_run })).toMatchObject({
+        ok: false,
+      });
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+});
+
 describe("a match that stalled", () => {
   it("is finished by confirming again, for a first link", async () => {
     const { world, call } = await first();
