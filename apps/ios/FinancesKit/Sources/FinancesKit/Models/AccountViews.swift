@@ -20,6 +20,7 @@ public struct WealthRow: Codable, Sendable, Equatable, Identifiable {
     public var statement: String?
     public var age: AccountAge
     public var spark: [Int?]
+    public var sparkLabel: String?
     public var balance: String
     public var hidden: Bool
     public var notListed: Bool
@@ -78,6 +79,7 @@ public struct WealthView: Codable, Sendable, Equatable {
         }
 
         public var label: String
+        public var spoken: String
         public var columns: [Column]
         public var days: [Day]
         public var net: [Double]
@@ -135,6 +137,7 @@ public struct WealthView: Codable, Sendable, Equatable {
             }
 
             public var label: String
+            public var spoken: String
             public var points: [Point]
             public var reference: [Point]
             public var legend: [String]
@@ -214,6 +217,7 @@ public struct AccountPageView: Codable, Sendable, Equatable {
         public var type: String
         public var age: AccountAge
         public var spark: [Int?]
+        public var sparkLabel: String?
         public var holdings: [Holding]
         public var days: [Day]
         public var accountIds: [String]

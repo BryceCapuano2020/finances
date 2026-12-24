@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WealthSparkline: View {
     let values: [Int?]
+    let label: String
 
     private struct Spot: Identifiable {
         let id: Int
@@ -41,5 +42,7 @@ struct WealthSparkline: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
     }
 }

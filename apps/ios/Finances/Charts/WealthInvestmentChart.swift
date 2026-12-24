@@ -35,20 +35,16 @@ struct WealthInvestmentChart: View {
             ForEach(chart.points, id: \.day) { point in
                 AreaMark(x: .value("Day", point.day), yStart: .value("Low", chart.low), yEnd: .value("Portfolio", Double(point.cents)), series: .value("Area", "portfolio"))
                     .foregroundStyle(Color.accentColor.opacity(0.12))
-                    .accessibilityHidden(true)
             }
             ForEach(chart.reference, id: \.day) { point in
                 LineMark(x: .value("Day", point.day), y: .value("SPY", Double(point.cents)), series: .value("Line", "reference"))
                     .foregroundStyle(Color.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
-                    .accessibilityHidden(true)
             }
-            ForEach(Array(chart.points.enumerated()), id: \.offset) { offset, point in
+            ForEach(chart.points, id: \.day) { point in
                 LineMark(x: .value("Day", point.day), y: .value("Portfolio", Double(point.cents)), series: .value("Line", "portfolio"))
                     .foregroundStyle(Color.accentColor)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .accessibilityLabel(chart.tips[offset].date)
-                    .accessibilityValue(chart.tips[offset].value)
             }
             if chart.points.count == 1 {
                 PointMark(x: .value("Day", chart.points[0].day), y: .value("Portfolio", Double(chart.points[0].cents)))
@@ -58,12 +54,14 @@ struct WealthInvestmentChart: View {
             if let index {
                 RuleMark(x: .value("Day", chart.points[index].day))
                     .foregroundStyle(Color.secondary.opacity(0.5))
-                    .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        tip(chart.tips[index])
-                    }
                 PointMark(x: .value("Day", chart.points[index].day), y: .value("Portfolio", Double(chart.points[index].cents)))
                     .foregroundStyle(Color.accentColor)
                     .symbolSize(60)
+                RuleMark(x: .value("Day", chart.points[index].day))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        tip(chart.tips[index])
+                    }
             }
         }
         .chartXScale(domain: 0...lastDay)
@@ -92,7 +90,8 @@ struct WealthInvestmentChart: View {
         .sensoryFeedback(.selection, trigger: index) { _, new in new != nil }
         .frame(height: 180)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(chart.label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(chart.spoken)
     }
 
     private func tip(_ tip: WealthView.Investments.Chart.Tip) -> some View {

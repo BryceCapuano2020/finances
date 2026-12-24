@@ -91,7 +91,7 @@ const groups = (
         rows: list.map((a) => ({
           ...identity(a, feed),
           age: accountAge(a, today, feed),
-          spark: spark(a, today, feed),
+          ...spark(money, a, today, feed),
           balance: balanceText(
             money,
             a,

@@ -48,9 +48,13 @@ export const wealthChart = (
   const values = (day: WealthDay) => wealthRows(day, timeline).map((r) => rowText(money, r));
   const from = splitFrom ?? 0;
   const table = wealthTableRows(days, range);
+  const ends = [...new Set([days[0], last])].flatMap((day) =>
+    day ? `${dateInputLabel(day.date)} ${money.formatBalance(day.netWorthCents)}` : [],
+  );
   return {
     chart: {
       label: chartName(range),
+      spoken: [chartName(range), ends.join(" to ")].join(", "),
       columns: columns.map((r, i) => ({
         key: r.key,
         name: r.name,

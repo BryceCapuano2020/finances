@@ -42,9 +42,8 @@ struct WealthAccountRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !wide {
                 if row.spark.count > 1 {
-                    WealthSparkline(values: row.spark)
+                    WealthSparkline(values: row.spark, label: row.sparkLabel ?? "")
                         .frame(width: 44, height: 18)
-                        .accessibilityLabel("\(row.name) balance, 90 days")
                 }
                 balance
             }
