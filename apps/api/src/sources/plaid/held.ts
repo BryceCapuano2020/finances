@@ -22,6 +22,15 @@ export const heldAccounts = (db: D1Database, itemId: string) => idsOf(db, UNMATC
 export const waitingAccounts = (db: D1Database, itemId: string) =>
   idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL`, itemId);
 
+export const allMatched = async (db: D1Database, itemId: string, accounts: string[]) => {
+  const matched = await idsOf(
+    db,
+    "SELECT account_id AS id FROM plaid_held_accounts WHERE item_id = ? AND matched_at IS NOT NULL",
+    itemId,
+  );
+  return accounts.length > 0 && accounts.every((id) => matched.has(id));
+};
+
 export const sessionAccounts = async (db: D1Database, sessionId: string) => [
   ...(await idsOf(
     db,
