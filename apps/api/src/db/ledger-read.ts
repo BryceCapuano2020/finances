@@ -19,6 +19,7 @@ import {
 } from "@finances/core";
 import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
+import { readTransferPairs } from "./changes/dismissed-pairs.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import {
   balancesSql,
@@ -46,7 +47,6 @@ import {
   toSyncResult,
   toTag,
   toTransaction,
-  toTransferPair,
 } from "./ledger-rows.ts";
 import {
   accountsWithRowsSql,
@@ -242,7 +242,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         recurring,
         rules,
         holdings,
-        transferPairs,
+        { transferPairs, rejectedPairIds },
         paybackLinks,
         tagRows,
         storedSettings,
@@ -262,7 +262,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
           toHolding,
           "SELECT * FROM holdings WHERE account_id IN (SELECT id FROM accounts WHERE source <> 'snaptrade') ORDER BY account_id, symbol",
         ),
-        all(toTransferPair, "SELECT * FROM transfer_pairs WHERE dismissed = 0 ORDER BY id"),
+        readTransferPairs(db),
         all(
           toPaybackLink,
           "SELECT * FROM payback_links WHERE dismissed = 0 AND confirmed = 1 ORDER BY id",
@@ -286,6 +286,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         holdings,
         transferPairs,
         paybackLinks,
+        ...(rejectedPairIds.length ? { rejectedPairIds } : {}),
         ...(mergedKeepIds.length ? { mergedKeepIds } : {}),
         tags: tagRows,
         budgetSettings: stored,

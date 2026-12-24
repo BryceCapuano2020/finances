@@ -12,5 +12,5 @@ export {
   neverPostedIds,
   pinUnposted,
 } from "./never-posted.ts";
-export { findTransferPairs } from "./pairs.ts";
+export { findTransferPairs, pairId } from "./pairs.ts";
 export { bigRefunds } from "./refunds.ts";
