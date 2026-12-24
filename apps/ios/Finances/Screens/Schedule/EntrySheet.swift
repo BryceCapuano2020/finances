@@ -12,13 +12,18 @@ struct EntrySheet: View {
 
     var body: some View {
         PageStack {
-            Form {
-                if let form, let draft = Binding($draft) {
-                    fields(form, draft)
-                    if let error {
-                        Section { ErrorLine(text: error) }
+            ScrollViewReader { proxy in
+                Form {
+                    if let form, let draft = Binding($draft) {
+                        if let error {
+                            Section { ErrorLine(text: error) }.id("error")
+                        }
+                        fields(form, draft)
+                        actions(form)
                     }
-                    actions(form)
+                }
+                .onChange(of: error) {
+                    if error != nil { withAnimation { proxy.scrollTo("error", anchor: .top) } }
                 }
             }
             .navigationTitle(form?.title ?? "")
@@ -58,7 +63,9 @@ struct EntrySheet: View {
                 Picker("Second day", selection: draft.second) { options(form.days) }
             }
             Picker("Account", selection: draft.accountId) { options(form.accounts) }
+                .tint(.primary)
             Picker("Category", selection: draft.categoryId) { options(form.categories) }
+                .tint(.primary)
             Toggle("Ends", isOn: ends(draft, form.today))
             if !draft.wrappedValue.endsOn.isEmpty {
                 DatePicker("End date", selection: day(draft.endsOn, form.today), displayedComponents: .date)

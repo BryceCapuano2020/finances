@@ -69,7 +69,7 @@ struct PaceChart: View {
                 PointMark(x: .value("Day", chart.line.count - 1), y: .value("Spent", end))
                     .foregroundStyle(Color.accentColor)
                     .symbolSize(70)
-                    .annotation(position: .topLeading, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                    .annotation(position: todayPosition, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text("Today").font(.caption2).foregroundStyle(.secondary)
                     }
                     .accessibilityHidden(true)
@@ -106,7 +106,21 @@ struct PaceChart: View {
         .sensoryFeedback(.selection, trigger: point?.index) { _, new in new != nil }
         .frame(height: 200)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(chart.label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(chart.spoken ?? chart.label)
+    }
+
+    private var todayPosition: AnnotationPosition {
+        let corner = TodayLabel.corner(
+            spent: chart.line, reference: chart.reference, projected: chart.projected ?? [],
+            plan: chart.mode == "difference" ? nil : chart.planCents,
+            bottom: chart.low, top: chart.high, first: from, last: last)
+        return switch corner {
+        case .topLeading: .topLeading
+        case .topTrailing: .topTrailing
+        case .bottomLeading: .bottomLeading
+        case .bottomTrailing: .bottomTrailing
+        }
     }
 
     @ViewBuilder private var sides: some View {

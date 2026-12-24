@@ -13,7 +13,13 @@ struct SplitEditorSheet: View {
         PageStack {
             List {
                 ForEach(Array((view?.lines ?? []).enumerated()), id: \.offset) { index, line in
-                    row(index, line)
+                    VStack(alignment: .leading, spacing: 4) {
+                        row(index, line)
+                        if let problem = line.problem {
+                            ErrorLine(text: problem).font(.footnote)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
                         .deleteDisabled((view?.lines.count ?? 0) <= 2)
                 }
                 .onDelete { offsets in change { $0.remove(atOffsets: offsets) } }

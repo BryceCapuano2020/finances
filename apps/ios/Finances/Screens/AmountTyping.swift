@@ -7,5 +7,9 @@ extension View {
             let typed = TypedAmount.ungrouped(new, after: old)
             if typed != new { text.wrappedValue = typed }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField, field.keyboardType == .decimalPad else { return }
+            DispatchQueue.main.async { field.selectAll(nil) }
+        }
     }
 }

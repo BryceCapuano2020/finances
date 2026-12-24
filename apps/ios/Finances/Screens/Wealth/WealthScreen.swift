@@ -84,14 +84,15 @@ struct WealthScreen: View {
 
     private func performance(_ investments: WealthView.Investments) -> some View {
         NavigationLink(value: Destination.performance) {
-            LabeledContent("Performance") {
+            HStack(spacing: 8) {
+                Text("Performance")
+                Spacer()
                 if let result = investments.tiles.first(where: { $0.label == "Return" }) {
-                    HStack(spacing: 8) {
-                        Text("1Y")
-                        Text(result.value).monospacedDigit().foregroundStyle(.primary)
-                    }
+                    Text("1Y").foregroundStyle(.secondary)
+                    Text(result.value).monospacedDigit()
                 }
             }
+            .accessibilityElement(children: .combine)
         }
     }
 

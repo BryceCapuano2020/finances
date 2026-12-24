@@ -22,6 +22,7 @@ private struct AccountRename: ViewModifier {
         content
             .alert("Rename", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }), presenting: target) { account in
                 TextField(account.name, text: $draft)
+                    .autocorrectionDisabled()
                     .onChange(of: draft) { cut() }
                 Button("Cancel", role: .cancel) {}
                 Button("Save") {

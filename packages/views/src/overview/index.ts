@@ -136,8 +136,28 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
   const axis = heldAxis([...current, ...(projection ?? [])], reference, reserveCents, planCents);
   const drawn = paceChart({ current, reference, projection, axis, planCents });
   const from = Math.max(0, model.first - 1);
+  const points = Array.from({ length: Math.max(0, length - 1 - from) }, (_, i) => {
+    const index = from + 1 + i;
+    const chart = { period, current, reference, projection, name, upcoming, difference };
+    const tip = tipRows(money, chart, index);
+    const { label: title, value, moneyIn } = heroAt(money, model, index);
+    return {
+      index,
+      headline: { label: title, value, tone: inTone(moneyIn) },
+      date: tip.date,
+      rows: tip.rows.map(({ label, value }) => ({ label, value })),
+    };
+  });
+  const label = `Spent and ${name}`;
+  const shownNow = points.findLast((p) => p.index <= current.length - 1);
+  const spoken = [
+    label,
+    ...(shownNow ? [shownNow.date, ...shownNow.rows.map((r) => `${r.label} ${r.value}`)] : []),
+    ...(planCents === null || difference ? [] : [`Plan ${money.formatDollars(planCents)}`]),
+  ].join(", ");
   return {
-    label: `Spent and ${name}`,
+    label,
+    spoken,
     mode: model.chart,
     waiting: model.waiting,
     note: model.note,
@@ -182,18 +202,7 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
             },
           ],
     ),
-    points: Array.from({ length: Math.max(0, length - 1 - from) }, (_, i) => {
-      const index = from + 1 + i;
-      const chart = { period, current, reference, projection, name, upcoming, difference };
-      const tip = tipRows(money, chart, index);
-      const { label: title, value, moneyIn } = heroAt(money, model, index);
-      return {
-        index,
-        headline: { label: title, value, tone: inTone(moneyIn) },
-        date: tip.date,
-        rows: tip.rows.map(({ label, value }) => ({ label, value })),
-      };
-    }),
+    points,
   };
 };
 

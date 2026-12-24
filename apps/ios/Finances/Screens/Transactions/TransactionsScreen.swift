@@ -61,6 +61,7 @@ struct TransactionsScreen: View {
             group = asked.group
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
+        .autocorrectionDisabled()
         .toolbar { toolbar }
         .onChange(of: editMode.isEditing ? "\(selection.count) selected" : nil) { _, title in
             navigator.selecting = title

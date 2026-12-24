@@ -100,6 +100,7 @@ struct TransactionDetailScreen: View {
         } else {
             HStack(spacing: 6) {
                 TextField("Merchant", text: $name, axis: .vertical)
+                    .autocorrectionDisabled()
                     .font(.headline)
                     .focused($focus, equals: .name)
                     .submitLabel(.done)

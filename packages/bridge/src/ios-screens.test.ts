@@ -60,3 +60,52 @@ test("every stack is a page stack, which sets destinations and push together", (
   expect(source(container)).toContain("root.destinations()");
   expect(source(container)).toContain(".environment(\\.push)");
 });
+
+const app = (path: string) => source(`apps/ios/Finances/${path}`);
+
+test("a form error sits above the fields and is scrolled to", () => {
+  const bill = app("Screens/Schedule/EntrySheet.swift");
+  expect(bill.indexOf("ErrorLine(")).toBeLessThan(bill.indexOf("fields(form, draft)"));
+  expect(bill).toContain("scrollTo(");
+  expect(app("Screens/Rules/RuleEditorScreen.swift")).toContain("scrollTo(");
+  const tags = app("Screens/Transactions/TagPickerSheet.swift");
+  expect(tags.indexOf("ErrorLine(")).toBeLessThan(tags.indexOf("ForEach("));
+  expect(app("Screens/Transactions/SplitEditorSheet.swift")).toContain("line.problem");
+});
+
+const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
+
+test("no typed name or search is autocorrected", () => {
+  const short = screens
+    .filter((path) => !path.includes("/SignIn/"))
+    .filter((path) => {
+      const text = source(path);
+      const names =
+        count(text, /\bTextField\(/g) -
+        count(text, /TextField\("Notes"/g) -
+        count(text, /keyboardType\(\.(decimalPad|numberPad)\)/g) +
+        count(text, /\.searchable\(/g);
+      return names > count(text, /autocorrectionDisabled\(\)/g);
+    });
+  expect(short).toEqual([]);
+});
+
+test("an amount field selects its number", () => {
+  expect(app("Screens/AmountTyping.swift")).toContain("selectAll");
+});
+
+test("picker names are plain text", () => {
+  for (const path of [
+    "Screens/Transactions/CategoryPickerSheet.swift",
+    "Screens/Transactions/TagPickerSheet.swift",
+    "Screens/Categories/CategoryMergeList.swift",
+    "Screens/Rules/RuleActions.swift",
+    "Screens/Rules/RuleConditions.swift",
+  ])
+    expect(app(path), path).toContain("Color.primary");
+});
+
+test("the pace chart is one spoken line and Performance is named once", () => {
+  expect(app("Charts/PaceChart.swift")).toContain("chart.spoken");
+  expect(app("Screens/Wealth/WealthScreen.swift")).not.toContain('LabeledContent("Performance")');
+});
