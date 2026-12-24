@@ -37,7 +37,7 @@ struct SuggestSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save budget") { save() }
+                    Button("Save") { save() }
                         .disabled(view == nil)
                 }
             }
