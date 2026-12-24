@@ -11,6 +11,7 @@ import {
   MAX_MONEY_CENTS,
   niceTicks,
   parseMoneyInput,
+  plannedLabel,
   searchAmountRange,
 } from "./money.ts";
 
@@ -215,5 +216,12 @@ describe("formatBalanceAxis", () => {
       "$2.5K",
     ]);
     expect(formatBalanceAxis(-20)).toBe("$0");
+  });
+});
+
+describe("plannedLabel", () => {
+  it("shows cents only when there are any", () => {
+    expect(plannedLabel(1200)).toBe("$12");
+    expect(plannedLabel(1250)).toBe("$12.50");
   });
 });

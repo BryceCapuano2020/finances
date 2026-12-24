@@ -1,4 +1,5 @@
 import type { SourceName, SyncResult } from "@finances/core";
+import { type SourceState, sourceState } from "@finances/views/connections/source";
 import {
   CircleCheck,
   CircleSlash,
@@ -15,24 +16,18 @@ export type SyncStatus = Partial<
 
 export const latestSyncFailed = (status: SyncStatus): boolean => status.plaid?.ok === false;
 
-export interface SourceStatus {
-  label: string;
-  icon: LucideIcon;
-  tone: "pos" | "neg" | "neutral";
-}
+const ICONS: Record<SourceState["label"], LucideIcon> = {
+  None: Minus,
+  Imported: Download,
+  Failed: CircleX,
+  "No accounts": CircleSlash,
+  "All closed": Lock,
+  Healthy: CircleCheck,
+};
 
-export const sourceStatus = (
-  name: string,
-  sync: SyncResult | null | undefined,
-  total: number,
-  closedOnly: boolean,
-): SourceStatus => {
-  if (name === "monarch" || !sync)
-    return total === 0
-      ? { label: "None", icon: Minus, tone: "neutral" }
-      : { label: "Imported", icon: Download, tone: "neutral" };
-  if (!sync.ok) return { label: "Failed", icon: CircleX, tone: "neg" };
-  if (total === 0) return { label: "No accounts", icon: CircleSlash, tone: "neutral" };
-  if (closedOnly) return { label: "All closed", icon: Lock, tone: "neutral" };
-  return { label: "Healthy", icon: CircleCheck, tone: "pos" };
+export type SourceStatus = SourceState & { icon: LucideIcon };
+
+export const sourceStatus = (...args: Parameters<typeof sourceState>): SourceStatus => {
+  const state = sourceState(...args);
+  return { ...state, icon: ICONS[state.label] };
 };
