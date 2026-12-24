@@ -52,6 +52,7 @@ export const suggestions = (
   entries: ScheduleEntry[],
   today: IsoDate,
   categories: Category[] = [],
+  seen = transactions,
 ): Found[] => {
   const booked = transactions.filter(
     (t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0 && t.date <= today,
@@ -78,7 +79,7 @@ export const suggestions = (
     context,
   );
   const listed = ownedMatcher(owned, rows, today);
-  const offered = knownPayees(offeredPayees(entries, transactions, today, categories));
+  const offered = knownPayees(offeredPayees(entries, seen, today, categories));
   const unlisted = found.filter(
     ({ entry }) => !listed(entry) && [...knownPayees(entry.payees)].every((p) => !offered.has(p)),
   );
@@ -91,5 +92,6 @@ export const suggest = (
   entries: ScheduleEntry[],
   today: IsoDate,
   categories: Category[] = [],
+  seen = transactions,
 ): ScheduleEntry[] =>
-  suggestions(transactions, entries, today, categories).map((found) => found.entry);
+  suggestions(transactions, entries, today, categories, seen).map((found) => found.entry);

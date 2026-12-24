@@ -42,7 +42,8 @@ export const scheduleRefresh = (
   today: IsoDate,
 ): ScheduleRefresh => {
   const charges = chargesOf(snapshot);
-  const found = suggest(charges, entries, today, snapshot.categories).map(savable);
+  const { categories, transactions } = snapshot;
+  const found = suggest(charges, entries, today, categories, transactions).map(savable);
   const stored = new Map(entries.map((e) => [e.id, e]));
   const ids = new Set(found.map((e) => e.id));
   return {
