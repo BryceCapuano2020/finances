@@ -28,10 +28,11 @@ it.each([
     "DELETE FROM t WHERE id = 'a'; INSERT INTO t VALUES ('a', 100, NULL)",
     "t",
   ],
+  ["invalid bytes swapped for others", "UPDATE t SET note = CAST(x'41FE42' AS TEXT)", "t"],
   ["a dropped index", "DROP INDEX t_cents", "(schema)"],
   ["a dropped table", "DROP TABLE t", "(schema),t"],
 ])("reports %s", (_, damage, names) => {
-  const db = database(ledger);
+  const db = database(`${ledger} UPDATE t SET note = CAST(x'41FF42' AS TEXT) WHERE id = 'b';`);
   const before = fingerprint(db);
   expect(differences(before, fingerprint(db))).toEqual([]);
   db.exec(damage);
@@ -60,6 +61,14 @@ it("seeds every table in the registry, on top of every migration", () => {
   const db = migrated();
   db.exec(readFileSync(join(api, "scripts", "restore-drill-seed.sql"), "utf8"));
   expect(unrehearsed(db)).toEqual([]);
+  expect(Object.keys(fingerprint(db))).toContain("transactions");
+});
+
+it("fails for a column that a migration adds and the seed leaves null", () => {
+  const db = migrated();
+  db.exec(readFileSync(join(api, "scripts", "restore-drill-seed.sql"), "utf8"));
+  db.exec("ALTER TABLE tags ADD COLUMN new_column TEXT");
+  expect(unrehearsed(db)).toEqual([expect.stringContaining("tags.new_column is null")]);
 });
 
 it("fails for a table that a migration adds and the seed misses", () => {
@@ -91,5 +100,7 @@ it("only ever runs wrangler against local files with an empty environment", () =
   expect(text).toMatch(
     /env -i [\s\S]*wrangler\.js" d1 "\$@" \\\n\s+--config wrangler\.json --local\)/,
   );
+  expect(text).toContain("CLOUDFLARE_CF_FETCH_ENABLED=false");
   expect(text).not.toContain("apps/api/wrangler.jsonc");
+  expect(text).not.toMatch(/\$\([^)]*\bnpx\b/);
 });

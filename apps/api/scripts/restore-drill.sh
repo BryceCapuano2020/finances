@@ -2,16 +2,20 @@
 set -euo pipefail
 
 if [ "$#" -ne 0 ]; then
-  echo "usage: apps/api/scripts/restore-drill.sh" >&2
+  echo "usage: npx -y -p node@24 -- apps/api/scripts/restore-drill.sh" >&2
   echo "It takes no arguments. It only works on a throwaway local database, never --remote." >&2
   exit 2
 fi
-unset CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID
+unset CDPATH CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY CLOUDFLARE_EMAIL CLOUDFLARE_ACCOUNT_ID
 
 SECONDS=0
 scripts="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$scripts/../../.." && pwd)"
-node="$(cd "$root" && npx -y -p "node@$(cat .nvmrc)" -- node -p process.execPath)"
+node="$(node -p process.execPath)"
+if ! "$node" -e 'process.exit(import.meta.main === undefined ? 1 : 0)' --input-type=module; then
+  echo "restore drill: needs node $(cat "$root/.nvmrc"), run it through npx -y -p node@24 --" >&2
+  exit 1
+fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/home"
@@ -37,7 +41,7 @@ d1() {
   local database=$1
   shift
   (cd "$work/$database" && env -i PATH="$(dirname "$node"):/usr/bin:/bin" HOME="$work/home" CI=true \
-    WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false \
+    WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false CLOUDFLARE_CF_FETCH_ENABLED=false \
     "$node" "$root/node_modules/wrangler/bin/wrangler.js" d1 "$@" \
     --config wrangler.json --local) >"$work/wrangler.log" 2>&1 ||
     { cat "$work/wrangler.log" >&2; echo "restore drill: wrangler d1 $1 failed" >&2; exit 1; }

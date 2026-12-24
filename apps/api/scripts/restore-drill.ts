@@ -34,11 +34,22 @@ const tableNames = (db: DatabaseSync) =>
     String(r.name),
   );
 
+const columnNames = (db: DatabaseSync, table: string) =>
+  select(db, `SELECT name FROM pragma_table_info('${table}')`).map((r) => String(r.name));
+
+const storedBytes = (db: DatabaseSync, table: string) => {
+  const columns = columnNames(db, table).map(
+    (c, i) =>
+      `typeof("${c}") AS t${i}, CASE typeof("${c}") WHEN 'text' THEN CAST("${c}" AS BLOB) ELSE "${c}" END AS v${i}`,
+  );
+  return select(db, `SELECT ${columns.join(", ")} FROM "${table}" ORDER BY rowid`);
+};
+
 export const fingerprint = (db: DatabaseSync): Fingerprint =>
   Object.fromEntries([
     ...tableNames(db)
       .filter((name) => !name.startsWith("_cf_"))
-      .map((name) => [name, summary(select(db, `SELECT * FROM "${name}" ORDER BY rowid`))]),
+      .map((name) => [name, summary(storedBytes(db, name))]),
     [
       "(schema)",
       summary(
@@ -50,9 +61,15 @@ export const fingerprint = (db: DatabaseSync): Fingerprint =>
     ],
   ]);
 
+const emptyColumns = (db: DatabaseSync, table: string) =>
+  columnNames(db, table).filter(
+    (c) => !select(db, `SELECT 1 FROM "${table}" WHERE "${c}" IS NOT NULL LIMIT 1`).length,
+  );
+
 export const unrehearsed = (db: DatabaseSync): string[] => {
   const listed = new Set(REGISTRY.map((t) => t.name));
   const found = tableNames(db).filter((name) => !BOOKKEEPING.test(name));
+  const seed = "apps/api/scripts/restore-drill-seed.sql";
   return [
     ...found
       .filter((name) => !listed.has(name))
@@ -61,8 +78,14 @@ export const unrehearsed = (db: DatabaseSync): string[] => {
       .filter((name) => !found.includes(name))
       .map((name) => `${name} is in the registry and not in the database`),
     ...found
-      .filter((name) => listed.has(name) && !select(db, `SELECT 1 FROM "${name}" LIMIT 1`).length)
-      .map((name) => `${name} has no row, add one to apps/api/scripts/restore-drill-seed.sql`),
+      .filter((name) => listed.has(name))
+      .flatMap((name) =>
+        select(db, `SELECT 1 FROM "${name}" LIMIT 1`).length
+          ? emptyColumns(db, name).map(
+              (c) => `${name}.${c} is null in every row, fill it in ${seed}`,
+            )
+          : [`${name} has no row, add one to ${seed}`],
+      ),
   ];
 };
 

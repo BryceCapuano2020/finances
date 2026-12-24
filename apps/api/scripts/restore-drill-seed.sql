@@ -78,3 +78,32 @@ INSERT INTO mcp_usage VALUES ('drill-mc', '2026-01-02', 1, 1);
 INSERT INTO agent_runs VALUES ('drill-run', 'drill-mc', 'drill-1', 'Drill Run', '2026-01-02T00:00:00Z');
 INSERT INTO oauth_tokens VALUES ('drill', '{}', NULL, NULL, NULL, '2026-01-02T00:00:00Z');
 INSERT INTO write_guards VALUES (1);
+UPDATE accounts SET closed_on = '2026-01-03', available_cents = 100, credit_limit_cents = 500000, persistent_account_id = 'drill-pid',
+  official_name = 'Drill Official', user_name = 'Drill Mine', bank_last_reported_on = '2026-01-02' WHERE id = 'drill-a2';
+UPDATE transactions SET provider_category = 'DRILL', logo_url = 'https://example.test/l.png', counterparty = 'Drill Other',
+  category_confidence = 'HIGH', authorized_date = '2026-01-01', authorized_datetime = '2026-01-01T00:00:00Z',
+  datetime = '2026-01-02T00:00:00Z', location_json = '{}', payment_channel = 'online', merchant_entity_id = 'drill-me',
+  website = 'example.test', counterparty_type = 'merchant', counterparty_logo_url = 'https://example.test/c.png',
+  counterparty_website = 'example.test', category_primary = 'DRILL', original_description = 'DRILL ORIGINAL'
+  WHERE id = 'drill-t1';
+UPDATE budget_lines SET source = 'drill';
+UPDATE budget_settings SET buffer_target_cents = 2000;
+UPDATE change_batches SET counts_json = '{}', undoes = 'drill-b0', undone_by = 'drill-b2', connection_id = 'drill-mc',
+  session_id = 'drill-s', tool = 'drill', summary = 'Drill';
+UPDATE change_rows SET before_json = '{"name":"z"}', label = 'Drill', label_date = '2026-01-02', amount_cents = -100;
+UPDATE holdings SET cost_basis_cents = 900;
+UPDATE insights SET dismissed_at = '2026-01-03T00:00:00Z';
+UPDATE institution_logos SET logo = 'drill';
+UPDATE mcp_connections SET revoked_at = '2026-01-03T00:00:00Z';
+UPDATE oauth_tokens SET tokens_json = '{}', pkce_verifier = 'drill', state = 'drill';
+UPDATE plaid_account_listings SET deposits_known_since = '2026-01-01', deposits_checked_on = '2026-01-02';
+UPDATE plaid_held_accounts SET session_id = 'drill-s', matched_at = '2026-01-03T00:00:00Z', dismissed_at = '2026-01-03T00:00:00Z';
+UPDATE plaid_items SET cursor = 'drill', error = 'DRILL', products = '["transactions"]', institution_id = 'drill-ins',
+  consent_expires_at = '2027-01-01', last_synced_at = '2026-01-02T00:00:00Z', sync_requested_at = '2026-01-02T00:00:00Z', link_error = 'DRILL';
+UPDATE plaid_link_steps SET done_at = '2026-01-02T00:00:00Z', session_id = 'drill-s';
+UPDATE plaid_sync_runs SET cursor_before = 'a', cursor_after = 'b', finished_at = '2026-01-02T00:00:01Z',
+  counts_json = '{}', undone_at = '2026-01-03T00:00:00Z';
+UPDATE schedule_entries SET category_id = 'drill-c1', account_id = 'drill-a1', amount_from = '2026-01-01', ends_on = '2027-01-01',
+  strength = 'weak', counts_from = '2026-01-01';
+UPDATE sync_runs SET error = 'DRILL';
+UPDATE transaction_overrides SET notes = 'Drill', count_as_spending = 1, date = '2026-01-01';
