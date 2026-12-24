@@ -1,3 +1,5 @@
+import { shortNumber } from "./short-number.ts";
+
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export const MAX_MONEY_CENTS = 1_000_000_000;
@@ -36,18 +38,14 @@ export const niceTicks = (max: number, count: number): number[] => {
   return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => i * step);
 };
 
-const compact = (value: number): string => `${Math.round(value * 10) / 10}`;
+/** A shortened amount for a chart, such as $30.2K. It has no sign. */
+export const formatAxis = (cents: number): string => `$${shortNumber(Math.abs(cents) / 100)}`;
 
-export const formatAxis = (cents: number): string => {
-  const dollars = Math.abs(cents) / 100;
-  if (dollars >= 1_000_000) return `$${compact(dollars / 1_000_000)}M`;
-  if (dollars >= 1_000) return `$${compact(dollars / 1_000)}K`;
-  return `$${Math.round(dollars)}`;
+/** A shortened balance for a chart, which can be below zero. */
+export const formatBalanceAxis = (cents: number): string => {
+  const text = formatAxis(cents);
+  return cents < 0 && text !== "$0" ? `-${text}` : text;
 };
-
-/** An axis label for a balance, which can be below zero. Spending axes use formatAxis. */
-export const formatBalanceAxis = (cents: number): string =>
-  cents < 0 ? `-${formatAxis(cents)}` : formatAxis(cents);
 
 export const formatSigned = (cents: number, options: MoneyOptions = {}): string => {
   const text = formatDollars(cents, options);
