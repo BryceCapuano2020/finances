@@ -48,6 +48,7 @@ import {
   toTransaction,
   toTransferPair,
 } from "./ledger-rows.ts";
+import { scheduleReads } from "./ledger-schedule.ts";
 import {
   accountsWithRowsSql,
   type ListQuery,
@@ -247,6 +248,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tagRows,
         storedSettings,
         view,
+        schedule,
       ] = await Promise.all([
         accountsWithReplacements(),
         allCategories(),
@@ -270,6 +272,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tags(),
         readBudgetSettings(),
         readView(),
+        scheduleReads(db).scheduleEntries(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
       const mergedKeepIds = transactions.some(mayNeverPost)
@@ -293,7 +296,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
       // Netting needs every row, so read them all and send the older ones as monthly totals.
-      return windowed(full, from);
+      const { schedule: _, ...loaded } = windowed({ ...full, schedule }, from);
+      return loaded;
     },
 
     async lastSync(source) {
