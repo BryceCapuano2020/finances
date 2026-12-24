@@ -26,9 +26,15 @@ struct WealthAccountRow: View {
                     AccountAgeMark(age: row.age).font(.footnote)
                     balance
                 } else {
-                    HStack(spacing: 8) {
-                        Text(row.institution).foregroundStyle(.secondary).lineLimit(1)
-                        AccountAgeMark(age: row.age)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            institution
+                            AccountAgeMark(age: row.age)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            institution
+                            AccountAgeMark(age: row.age)
+                        }
                     }
                     .font(.footnote)
                 }
@@ -45,6 +51,10 @@ struct WealthAccountRow: View {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+    }
+
+    private var institution: some View {
+        Text(row.institution).foregroundStyle(.secondary).lineLimit(1)
     }
 
     private var balance: some View {

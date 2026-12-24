@@ -12,11 +12,17 @@ private struct AccountRename: ViewModifier {
     let limit: Int
     @State private var draft = ""
 
+    private func cut() {
+        var name = draft
+        while limit > 0, name.utf16.count > limit { name.removeLast() }
+        if name != draft { draft = name }
+    }
+
     func body(content: Content) -> some View {
         content
             .alert("Rename", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }), presenting: target) { account in
                 TextField(account.name, text: $draft)
-                    .onChange(of: draft) { while draft.utf16.count > limit { draft.removeLast() } }
+                    .onChange(of: draft) { cut() }
                 Button("Cancel", role: .cancel) {}
                 Button("Save") {
                     let name = draft

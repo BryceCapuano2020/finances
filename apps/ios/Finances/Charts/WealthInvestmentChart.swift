@@ -97,7 +97,7 @@ struct WealthInvestmentChart: View {
 
     private func tip(_ tip: WealthView.Investments.Chart.Tip) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(tip.date).foregroundStyle(.secondary)
+            Text(tip.date).foregroundStyle(Color(.secondaryLabel))
             HStack(spacing: 12) {
                 Text("Portfolio")
                 Spacer(minLength: 0)
@@ -109,12 +109,12 @@ struct WealthInvestmentChart: View {
                     Spacer(minLength: 0)
                     Text(reference).monospacedDigit()
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(.secondaryLabel))
             }
         }
         .font(.caption)
         .fixedSize()
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .wealthTip()
     }
 }

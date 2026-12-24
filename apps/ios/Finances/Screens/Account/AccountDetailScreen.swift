@@ -69,7 +69,10 @@ struct AccountDetailScreen: View {
         } else if let account = view.account {
             if asksRename {
                 asksRename = false
-                rename(account)
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    rename(account)
+                }
             }
         } else {
             dismiss()

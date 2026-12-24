@@ -118,7 +118,7 @@ struct WealthNetWorthChart: View {
 
     private func tip(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(chart.days[index].date).foregroundStyle(.secondary)
+            Text(chart.days[index].date).foregroundStyle(Color(.secondaryLabel))
             ForEach(rows(index), id: \.key) { row in
                 HStack(spacing: 6) {
                     Circle().fill(Self.color(row.key)).frame(width: 7, height: 7)
@@ -131,7 +131,7 @@ struct WealthNetWorthChart: View {
         .font(.caption)
         .fixedSize()
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .wealthTip()
     }
 
     private var legend: some View {
