@@ -44,7 +44,7 @@ describe("path helpers", () => {
   });
 });
 
-describe("heat cells, sparkline and baseline", () => {
+describe("heat cells and sparkline", () => {
   it("renders a rect per heat cell", () => {
     const html = renderToStaticMarkup(
       <HeatCells

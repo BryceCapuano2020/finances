@@ -39,7 +39,7 @@ const NAMES: Record<string, string[]> = {
   "telemetry/trace.ts": ["REQUEST_WINDOW_MS", "ERROR_WINDOW_MS"],
 };
 
-// arch/ holds the checks themselves.
+// arch/ holds the checks themselves and their test data.
 const sources = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter(
   (file) => /\.tsx?$/.test(file) && !/\.(test|d)\.tsx?$/.test(file) && !file.startsWith("arch/"),
 );
