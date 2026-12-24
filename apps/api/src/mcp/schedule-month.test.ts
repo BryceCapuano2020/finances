@@ -39,7 +39,7 @@ const household = async (charges: [string, number][], stored: boolean) => {
 };
 
 const bothSay = async (f: Awaited<ReturnType<typeof household>>, month = "2029-10") => {
-  const snapshot = (await f.send("GET", "/snapshot?from=2028-03-01&to=2030-02-01"))
+  const snapshot = (await f.send("GET", "/snapshot?from=2029-02-01&to=2030-02-01"))
     .body as unknown as Snapshot;
   const budget = billCardRows(snapshot, month, TODAY).map((r) => ({
     on: r.dueDate,
