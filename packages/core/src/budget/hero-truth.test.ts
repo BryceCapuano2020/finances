@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { account, category, line, tx } from "../insights/testkit.ts";
+import { account, tx } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
-import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
+import { ledger, spend } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 

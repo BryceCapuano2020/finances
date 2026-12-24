@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { planSums } from "../budget/plan-figures.ts";
 import { sinkingFunds } from "../budget/sinking-funds.ts";
 import { thirdPaycheck } from "../budget/third-paycheck.ts";
 import { monthOf } from "../dates.ts";
