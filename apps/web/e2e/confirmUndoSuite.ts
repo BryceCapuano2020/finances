@@ -297,6 +297,21 @@ export const defineConfirmUndoTests = () => {
     await expect(ui.row).toContainText("Undone");
   });
 
+  test("the question arrives with Cancel already focused", async ({ page }) => {
+    const ui = await open(page, [[409, asks(3)]]);
+    await expect(ui.undo).toBeVisible();
+    // Read in the same task the question is added, before anything else can act on it.
+    await page.evaluate(() => {
+      new MutationObserver((_, watcher) => {
+        if (!document.querySelector(".act-ask.confirm")) return;
+        document.body.dataset.focusedOnArrival = document.activeElement?.textContent ?? "";
+        watcher.disconnect();
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await ui.undo.click();
+    await expect(page.locator("body")).toHaveAttribute("data-focused-on-arrival", "Cancel");
+  });
+
   test("a double click cannot confirm a number that just arrived", async ({ page }) => {
     const ui = await open(page, [
       [409, asks(1)],
