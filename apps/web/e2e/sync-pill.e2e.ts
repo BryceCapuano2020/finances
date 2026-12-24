@@ -40,8 +40,10 @@ test("the pill shows no age when no bank is linked", async ({ page }) => {
   await expect(pill).not.toHaveClass(/stale/);
 });
 
-test("the pill turns stale and counts accounts whose bank has no fresh item", async ({ page }) => {
-  const items = demoPlaidItems().filter((i) => i.institutionName !== "Quarry Savings");
+test("the pill turns stale and counts accounts whose bank has no fresh check", async ({ page }) => {
+  const items = demoPlaidItems().map((i) =>
+    i.institutionName === "Quarry Savings" ? { ...i, lastSyncedAt: "2026-01-01T00:00:00Z" } : i,
+  );
   await openLive(page, "/spending", {
     "GET /api/plaid/items": respond(200, { items }),
     "GET /api/sync-status": respond(200, {
