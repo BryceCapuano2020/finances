@@ -33,26 +33,21 @@ struct WealthNetWorthChart: View {
             ForEach(indexes.filter { $0 < chart.unsplit && chart.unsplit > 1 }, id: \.self) { index in
                 AreaMark(x: .value("Day", index), yStart: .value("Zero", chart.zero), yEnd: .value("Net worth", chart.net[index]), series: .value("Area", "unsplit"))
                     .foregroundStyle(Color.secondary.opacity(0.22))
-                    .accessibilityHidden(true)
             }
             ForEach(chart.bands, id: \.key) { band in
                 ForEach(indexes.filter { $0 >= chart.bandsFrom }, id: \.self) { index in
                     let at = index - chart.bandsFrom
                     AreaMark(x: .value("Day", index), yStart: .value("From", band.from[at]), yEnd: .value("To", band.to[at]), series: .value("Area", band.key))
                         .foregroundStyle(Self.color(band.key).opacity(0.22))
-                        .accessibilityHidden(true)
                     LineMark(x: .value("Day", index), y: .value("To", band.to[at]), series: .value("Line", band.key))
                         .foregroundStyle(Self.color(band.key))
                         .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                        .accessibilityHidden(true)
                 }
             }
             ForEach(indexes, id: \.self) { index in
                 LineMark(x: .value("Day", index), y: .value("Net worth", chart.net[index]), series: .value("Line", "net"))
                     .foregroundStyle(Color.primary)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .accessibilityLabel(chart.days[index].date)
-                    .accessibilityValue(spoken(index))
             }
             if chart.days.count == 1 {
                 PointMark(x: .value("Day", 0), y: .value("Net worth", chart.net[0]))
@@ -61,16 +56,17 @@ struct WealthNetWorthChart: View {
             }
             RuleMark(y: .value("Zero", chart.zero))
                 .foregroundStyle(Color.secondary.opacity(0.5))
-                .accessibilityHidden(true)
             if let point {
                 RuleMark(x: .value("Day", point))
                     .foregroundStyle(Color.secondary.opacity(0.5))
-                    .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        tip(point)
-                    }
                 PointMark(x: .value("Day", point), y: .value("Net worth", chart.net[point]))
                     .foregroundStyle(Color.primary)
                     .symbolSize(60)
+                RuleMark(x: .value("Day", point))
+                    .foregroundStyle(.clear)
+                    .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        tip(point)
+                    }
             }
         }
         .chartXScale(domain: 0...max(chart.days.count - 1, 1))
@@ -95,7 +91,8 @@ struct WealthNetWorthChart: View {
         .sensoryFeedback(.selection, trigger: point) { _, new in new != nil }
         .frame(height: 220)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel(chart.label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(chart.spoken)
     }
 
     private func anchor(_ index: Int?) -> UnitPoint {
@@ -110,10 +107,6 @@ struct WealthNetWorthChart: View {
             value.map { (column.key, column.name, $0) }
         }
         return all.filter { $0.0 == "net" } + all.filter { $0.0 != "net" }
-    }
-
-    private func spoken(_ index: Int) -> String {
-        rows(index).map { "\($0.name) \($0.value)" }.joined(separator: ", ")
     }
 
     private func tip(_ index: Int) -> some View {

@@ -83,7 +83,7 @@ export const account: View = (context, params = {}) => {
       balance: balanceText(money, found, money.rowShown(found.balanceCents)),
       type: ACCOUNT_TYPES.find((t) => t.type === found.type)?.label ?? "",
       age: accountAge(found, today, feed),
-      spark: spark(found, today, feed),
+      ...spark(money, found, today, feed),
       holdings:
         found.type === "investment"
           ? accountHoldings(snapshot, id).map((h) => ({

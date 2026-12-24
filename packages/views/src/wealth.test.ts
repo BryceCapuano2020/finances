@@ -153,6 +153,36 @@ describe("account", () => {
     expect(view.investments.error).toBeNull();
   });
 
+  it("speaks each chart in shown dollars with dates", () => {
+    const view = show();
+    const card = rows(view).find((r: Any) => r.id === "card1");
+    expect(card.sparkLabel).toBe("Balance, Sep 11 $2,483 to Dec 9 $1,840");
+    expect(view.chart.spoken).toMatch(
+      /^Net worth by cash, investments and debt over 1Y, .+, 2025 \$[\d,]+ to Dec 10, 2026 \$167,785$/,
+    );
+    expect(view.investments.chart.spoken).toMatch(
+      /^Portfolio value against SPY.*, .+ \$[\d,]+ to .+ \$[\d,]+, SPY \$[\d,]+ to \$[\d,]+$/,
+    );
+    const page = account(open(), { id: "card1", demo: true }) as Any;
+    expect(page.account.sparkLabel).toBe(card.sparkLabel);
+  });
+
+  it("keeps the minus only where the screen shows it", () => {
+    const data = {
+      history: JSON.stringify(
+        ["2026-12-01", "2026-12-02", "2026-12-03"].map((date) => ({
+          accountId: "checking",
+          date,
+          balanceCents: -5_000,
+        })),
+      ),
+    };
+    const checking = rows(show(open(), { demo: false, data })).find(
+      (r: Any) => r.id === "checking",
+    );
+    expect(checking.sparkLabel).toBe("Balance, Dec 1 -$50 to Dec 10 $14,800");
+  });
+
   it("is empty for a closed or unknown account", () => {
     expect(page("monarch:history-1").account).toBeNull();
     expect(page("nobody").account).toBeNull();

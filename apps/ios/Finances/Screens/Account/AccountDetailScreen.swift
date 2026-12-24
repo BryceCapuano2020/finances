@@ -107,9 +107,8 @@ struct AccountDetailScreen: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Last 90 days").font(.subheadline).foregroundStyle(.secondary)
-                    WealthSparkline(values: account.spark)
+                    WealthSparkline(values: account.spark, label: account.sparkLabel ?? "")
                         .frame(height: 120)
-                        .accessibilityLabel("\(account.name) balance, 90 days")
                 }
                 .padding(.vertical, 4)
             }
