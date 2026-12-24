@@ -6,6 +6,7 @@ import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
+import type { Snapshot } from "../../lib/merchant.ts";
 import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
 import { restoreBody } from "../../lib/ruleView.ts";
 import { inBackground } from "../../telemetry/index.ts";
@@ -60,10 +61,21 @@ export const useRuleActions = () => {
       restoredFirst.current = restored[0]?.id ?? null;
       const wanted = order.map((id) => renamed.get(id) ?? id);
       const next = reinsertRules(latest.current, restored, wanted);
+      const back = new Set(restored.map((r) => r.id));
+      const place = (s: Snapshot) =>
+        setRules(
+          s,
+          reinsertRules(
+            s.rules.filter((r) => !back.has(r.id)),
+            restored,
+            wanted,
+          ),
+        );
       await editSnapshot(
-        (s) => setRules(s, reinsertRules(s.rules, restored, wanted)),
-        () => sendOrder(next.map((r) => r.id)),
+        (s) => setRules(s, [...s.rules.filter((r) => !back.has(r.id)), ...restored]),
+        () => Promise.resolve(),
       );
+      await editSnapshot(place, () => sendOrder(next.map((r) => r.id)));
     });
 
   const remove = (removed: Rule[], message: string, focus: () => string) => {
@@ -150,18 +162,20 @@ export const useRuleActions = () => {
         ? { id: `local-${Date.now()}`, ...body }
         : await postJson<Rule>("/api/rules", body);
       const order = [made.id, ...latest.current.map((r) => r.id)];
-      await editSnapshot(
-        (s) =>
-          setRules(
-            s,
-            reinsertRules(
-              s.rules.filter((r) => r.id !== made.id),
-              [made],
-              order,
-            ),
+      const place = (s: Snapshot) =>
+        setRules(
+          s,
+          reinsertRules(
+            s.rules.filter((r) => r.id !== made.id),
+            [made],
+            order,
           ),
-        () => sendOrder(order),
+        );
+      await editSnapshot(
+        (s) => setRules(s, [...s.rules.filter((r) => r.id !== made.id), made]),
+        () => Promise.resolve(),
       );
+      await editSnapshot(place, () => sendOrder(order));
       onMade(made.id);
       run(() =>
         saved([made, ...latest.current], made, () =>
