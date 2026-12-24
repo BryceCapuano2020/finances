@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { timeouts } from "../../vitest.config.ts";
 import { bootScript } from "./src/boot/plugin.ts";
 
 export default defineConfig({
@@ -17,5 +18,5 @@ export default defineConfig({
       "/auth": "http://localhost:8787",
     },
   },
-  test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
+  test: { ...timeouts, environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
 });
