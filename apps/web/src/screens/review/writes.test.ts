@@ -14,10 +14,14 @@ const finishNext = async () => {
 describe("writeTransaction", () => {
   beforeEach(() => {
     seen.length = 0;
+    releases.length = 0;
     vi.stubGlobal(
       "fetch",
-      (url: string) =>
+      (url: string, init: RequestInit) =>
         new Promise<Response>((resolve) => {
+          // Test files share one page (--isolate=false), so another file's late read can arrive
+          // here. It is not a write under test.
+          if (init.method === "GET") return;
           seen.push({ url, background: isBackground() });
           releases.push(() =>
             resolve(new Response("{}", { headers: { "content-type": "application/json" } })),

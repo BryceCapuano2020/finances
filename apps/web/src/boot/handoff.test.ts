@@ -48,6 +48,9 @@ describe("early reads", () => {
   });
 
   it.each(["", "#/spending/transactions"])("asks once for each first read on %s", async (hash) => {
+    // These reads never answer. On a real clock they would time out during a later test file and
+    // ask again through that file's fetch.
+    vi.useFakeTimers();
     const { asked } = await open(hash, never);
     const early = asked().length;
     const { startFirstLoad } = await import("../data.tsx");
