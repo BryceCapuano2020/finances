@@ -49,7 +49,7 @@ import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker, readBetweenSaves } from "./lib/writeTracker.ts";
 import { loadOpened } from "./rooms.tsx";
-import { readLocation, useRoute } from "./router.ts";
+import { readLocation, subscribeLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
 
 export interface Loaded {
@@ -275,6 +275,7 @@ export const DataProvider = ({
   const savedFilterReads = useRef(createLatest()).current;
   const bankRowsDue = useRef(false);
   const readOwed = useRef(false);
+  const fetching = useRef(0);
   const loads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
@@ -372,10 +373,15 @@ export const DataProvider = ({
   const fetchFresh = useCallback(async (): Promise<Read | null> => {
     const token = refreshes.next();
     const withHeld = captureHeld();
-    const fresh = await loadLive().catch((e) => {
-      if (refreshes.isLatest(token)) readOwed.current = true;
-      throw e;
-    });
+    fetching.current += 1;
+    const fresh = await loadLive()
+      .catch((e) => {
+        if (refreshes.isLatest(token)) readOwed.current = true;
+        throw e;
+      })
+      .finally(() => {
+        fetching.current -= 1;
+      });
     if (!refreshes.isLatest(token)) return null;
     // Taken after the read: saved filters can arrive while it is in flight.
     const savedFilters = current.current?.savedFilters ?? [];
@@ -432,17 +438,21 @@ export const DataProvider = ({
 
   const readIfOwed = useCallback(() => {
     if (!readOwed.current || document.visibilityState !== "visible") return;
-    if (!tracker.busy() && !tracker.reading()) void resync();
+    if (!tracker.busy() && !tracker.reading() && !fetching.current) void resync();
   }, [tracker, resync]);
 
-  const route = useRoute();
   useEffect(() => {
-    if (route) readIfOwed();
-  }, [route, readIfOwed]);
-  useEffect(() => {
+    let { path } = readLocation();
+    const moved = subscribeLocation(() => {
+      const next = readLocation().path;
+      if (next === path) return;
+      path = next;
+      readIfOwed();
+    });
     window.addEventListener("focus", readIfOwed);
     document.addEventListener("visibilitychange", readIfOwed);
     return () => {
+      moved();
       window.removeEventListener("focus", readIfOwed);
       document.removeEventListener("visibilitychange", readIfOwed);
     };
@@ -490,7 +500,7 @@ export const DataProvider = ({
       // A refused save says so at once. The read after it can take as long as it likes.
       const read = due ? resync() : undefined;
       if (failure) throw failure.error;
-      await read;
+      if (reread || !readOwed.current) await read;
     },
     [demo, update, tracker, log, replay, resync],
   );
