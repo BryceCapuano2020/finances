@@ -41,7 +41,7 @@ w d1 execute finances --remote --command "SELECT source, started_at, ok, error F
 | A sign in error such as `ITEM_LOGIN_REQUIRED` | **Owner's yes needed.** Sign in on the bank row. Do not remove the bank and link it again. |
 | Status `paused` | An undone sync pauses the bank. Resume fetches the same rows again, so wait until the cause is fixed. **Owner's yes needed** to resume. |
 | Every bank fails since a release | Roll back the app, below. |
-| Every bank fails with no release | Check Plaid's status page and wait. The cron retries a bank once its last good sync is 12 hours old. |
+| Every bank fails with no release | Check Plaid's status page and wait. The cron retries a bank once its last good sync is 11 hours old. |
 
 Do not change `PLAID_TOKEN_KEY`. Stored bank tokens cannot be read without it.
 
