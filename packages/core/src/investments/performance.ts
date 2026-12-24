@@ -7,6 +7,7 @@ import type {
   PricePoint,
 } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
+import { returnFlows } from "./arrivals.ts";
 import { type Benchmark, benchmarkReturn, type ValuePoint } from "./benchmark.ts";
 import type { Return } from "./chain.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
@@ -70,13 +71,14 @@ export const investmentPerformance = (
   }
   const start = series[0];
   const startDate = start?.date ?? from;
+  const moved = returnFlows(balances, flows, startDate, to);
   return {
     ...base,
-    twr: timeWeightedReturn(balances, flows, startDate, to),
+    twr: timeWeightedReturn(balances, moved, startDate, to),
     benchmark:
       prices.length === 0 || !start
         ? null
-        : { symbol: BENCHMARK, ...benchmarkReturn(prices, flows, start.valueCents, startDate, to) },
+        : { symbol: BENCHMARK, ...benchmarkReturn(prices, moved, start.valueCents, startDate, to) },
     availability: { balances: true, flows: flows.length > 0, prices: prices.length > 0 },
   };
 };
