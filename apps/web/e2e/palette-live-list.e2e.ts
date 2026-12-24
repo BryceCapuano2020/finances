@@ -122,7 +122,7 @@ const scrollToBottom = (page: Page) =>
 // served one more page. The list renders in chunks as it is scrolled, so the scroll and the click
 // stay in one retried step.
 const clickOlder = async (page: Page, state: { served: number }) => {
-  const older = page.getByRole("button", { name: "Load older transactions" });
+  const older = page.getByRole("button", { name: "Load older" });
   const loading = page.getByRole("button", { name: "Loading" });
   await expect(loading).toHaveCount(0, { timeout: 30000 });
   const served = state.served;

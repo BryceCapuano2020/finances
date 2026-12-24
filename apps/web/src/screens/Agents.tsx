@@ -66,7 +66,7 @@ export const Agents = () => {
             <span className="ag-ico lg">
               <Plug size={20} strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <h2>No agents connected</h2>
+            <h2>No agents</h2>
             <ServerAddress />
           </div>
         ) : null}

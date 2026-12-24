@@ -23,6 +23,7 @@ import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { categorySections } from "../lib/categorySections.ts";
 import { closeByBack } from "../lib/closeByBack.ts";
+import { TRANSACTION_NOT_FOUND } from "../lib/copy.ts";
 import { dayShown } from "../lib/countedList.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { formatNet } from "../lib/format.ts";
@@ -445,7 +446,7 @@ export const Transactions = () => {
     const replaced = openedPending.current === openId && !byId.has(openId);
     if (replaced || done) {
       if (reportedGone.current !== openId)
-        toast.refuse(replaced ? PENDING_GONE : "Transaction not found");
+        toast.refuse(replaced ? PENDING_GONE : TRANSACTION_NOT_FOUND);
       setOpenId(null);
     }
   });
@@ -584,7 +585,7 @@ export const Transactions = () => {
           {!done && rendered.all && transactions.length > 0 ? (
             <div className="pad">
               <button type="button" className="btn ghost" disabled={loading} onClick={loadMore}>
-                {loading ? "Loading" : "Load older transactions"}
+                {loading ? "Loading" : "Load older"}
               </button>
             </div>
           ) : null}

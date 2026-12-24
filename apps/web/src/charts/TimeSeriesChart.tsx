@@ -9,6 +9,7 @@ import {
   project,
   timeTicks,
 } from "../lib/chartScale.ts";
+import { NO_DATA } from "../lib/copy.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { endTagMargin, type SeriesPoint } from "../lib/networth.ts";
@@ -76,7 +77,7 @@ export const TimeSeriesChart = ({
   };
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
   const maxTicks = W < PHONE_WIDTH ? 3 : 5;
-  if (series.length === 0) return <p className="muted pad">No data yet.</p>;
+  if (series.length === 0) return <p className="muted pad">{NO_DATA}</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,

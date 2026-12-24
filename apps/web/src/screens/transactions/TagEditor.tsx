@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
+import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type TagOption, tagOptions } from "../../lib/tagSuggestions.ts";
 
@@ -51,7 +52,7 @@ export const TagEditor = ({
       () => onSet(txId, next),
       message,
       { label: "Undo", run: () => onSet(txId, before) },
-      () => setRefused("Could not save. Try again."),
+      () => setRefused(NOT_SAVED_TRY_AGAIN),
     );
   };
 

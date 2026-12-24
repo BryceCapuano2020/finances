@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..");
 const PLAIN =
-  /\.show\(\s*[`"][^`"]*(could not|can't|failed|refused|not found|changed since|not updated|no longer)/i;
+  /\.show\(\s*[`"][^`"]*(could not|can't|failed|refused|not found|changed since|not updated|no longer|not saved|not deleted|not linked|timed out)/i;
 
 describe("refusal toasts", () => {
   it("are never raised as plain messages", () => {

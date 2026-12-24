@@ -211,7 +211,7 @@ test("payback with an amount is marked and blocks Save", async ({ page }) => {
   await pick(editor, "Payback for", "Restaurants");
   await expect(editor.getByText("Enter an amount")).toBeVisible();
   await editor.getByLabel("Value", { exact: true }).fill("20");
-  await expect(editor.getByText("Needs money in, Amount is money out")).toBeVisible();
+  await expect(editor.getByText("Needs money in")).toBeVisible();
   await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
