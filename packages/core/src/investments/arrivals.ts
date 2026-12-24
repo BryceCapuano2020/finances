@@ -1,7 +1,8 @@
 import { addDays, daysBetween } from "../dates.ts";
 import type { Cents, DatedBalance, InvestmentFlow, IsoDate } from "../domain.ts";
+import { upperBound } from "../networth/bisect.ts";
 import { smoothDips } from "../networth/smooth.ts";
-import { carriedTotal } from "./carry.ts";
+import { carriedTotals } from "./carry.ts";
 
 // How long after an account's first balance its bank may still date the deposit inside it.
 const LATE_DEPOSIT_DAYS = 7;
@@ -38,6 +39,27 @@ interface Arrival {
 
 // Consecutive steps down in one account, no longer than a move takes.
 type Fall = DatedBalance[];
+
+const datedUpTo = <T extends { date: IsoDate }>(sorted: T[], day: IsoDate): number =>
+  upperBound(sorted, day, (item) => item.date);
+
+const datedFrom = <T extends { date: IsoDate }>(sorted: T[], day: IsoDate): number =>
+  datedUpTo(sorted, addDays(day, -1));
+
+const datedWithin = <T extends { date: IsoDate }>(sorted: T[], first: IsoDate, last: IsoDate) =>
+  sorted.slice(datedFrom(sorted, first), datedUpTo(sorted, last));
+
+// Each account's items in date order.
+const byAccount = <T extends { accountId: string; date: IsoDate }>(items: T[]) => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groups.get(item.accountId);
+    if (group) group.push(item);
+    else groups.set(item.accountId, [item]);
+  }
+  for (const group of groups.values()) group.sort((a, b) => a.date.localeCompare(b.date));
+  return groups;
+};
 
 const arrivalsOf = (rows: DatedBalance[]): Arrival[] => {
   let lastFunded: IsoDate = "";
@@ -94,8 +116,6 @@ const insideFirstBalance = (
     (flow.amountCents >= LATE_SHARE * arrival.amountCents &&
       flow.date <= addDays(arrival.date, LATE_DEPOSIT_DAYS) &&
       !showsIn(rows, flow)));
-
-const near = (a: IsoDate, b: IsoDate) => Math.abs(daysBetween(a, b)) <= MOVE_DAYS;
 
 // Money another account says it sent, which a deposit of this size could hold.
 const sentFor = (deposit: InvestmentFlow, flows: InvestmentFlow[]) =>
@@ -171,6 +191,7 @@ export const returnFlows = (
   const everyArrival = accounts.flatMap((a) => arrivalsOf(a.rows));
   const arrivals = everyArrival.filter((a) => a.date > from);
   const used = new Set<Arrival>();
+  const flowsOf = byAccount(flows);
   const gone: { accountId: string; date: IsoDate; cents: Cents; unreported: boolean }[] = [];
   const held = new Set(
     flows.filter((f) =>
@@ -184,11 +205,13 @@ export const returnFlows = (
       const [start, ...steps] = fall as [DatedBalance, ...DatedBalance[]];
       const end = steps.at(-1) as DatedBalance;
       if (end.date <= from) continue;
-      const mine = flows.filter((f) => f.accountId === id && f.date > start.date);
+      const own = flowsOf.get(id) ?? [];
+      const after = addDays(start.date, 1);
+      const byEnd = datedWithin(own, after, end.date);
       const emptied = end.balanceCents === 0;
       // A deposit dated late is already in the balance the fall starts from.
-      const missing = mine
-        .filter((f) => f.date <= end.date && !shownBy(rows, f, start.date))
+      const missing = byEnd
+        .filter((f) => !shownBy(rows, f, start.date))
         .reduce((sum, f) => sum + f.amountCents, start.balanceCents - end.balanceCents);
       const unreported = missing >= ORDINARY_FALL * start.balanceCents;
       if (!emptied) {
@@ -207,13 +230,15 @@ export const returnFlows = (
         }
         if (!claim(near, missing, used)) return null;
       }
-      const refilled = rows.find((b) => b.date > end.date && b.balanceCents > 0)?.date;
-      const until = emptied ? (refilled ?? "9999-12-31") : end.date;
-      for (const f of mine) if (f.date <= until) held.add(f);
+      let until = end.date;
+      if (emptied) {
+        let i = datedUpTo(rows, end.date);
+        while (rows[i] && !((rows[i] as DatedBalance).balanceCents > 0)) i += 1;
+        until = rows[i]?.date ?? "9999-12-31";
+      }
+      for (const f of datedWithin(own, after, until)) held.add(f);
       // An emptied account's reported withdrawals say better than its last balance what left it.
-      const sent = mine
-        .filter((f) => f.date <= end.date)
-        .reduce((sum, f) => sum - f.amountCents, 0);
+      const sent = byEnd.reduce((sum, f) => sum - f.amountCents, 0);
       const scale = emptied && sameMoney(sent, start.balanceCents) ? sent / start.balanceCents : 1;
       steps.forEach((step, i) => {
         const drop = (fall[i] as DatedBalance).balanceCents - step.balanceCents;
@@ -222,9 +247,10 @@ export const returnFlows = (
       });
     }
   }
+  const totalOn = carriedTotals(known);
   const left = new Map<IsoDate, Cents>();
   const departures = gone.map(({ accountId, date, cents, unreported }): ReturnFlow => {
-    const before = carriedTotal(known, addDays(date, -1)) - (left.get(date) ?? 0);
+    const before = totalOn(addDays(date, -1)) - (left.get(date) ?? 0);
     left.set(date, (left.get(date) ?? 0) + cents);
     const share = Math.min(1, cents / before);
     return { accountId, date, amountCents: -cents, share, unreported };
@@ -272,23 +298,24 @@ const stepsOf = (balances: DatedBalance[], from: IsoDate, to: IsoDate) => {
 };
 
 // Whether a deposit dated after `day` was already in the balance by then.
-const shownBy = (rows: DatedBalance[], flow: InvestmentFlow, day: IsoDate): boolean =>
-  flow.amountCents > 0 &&
-  rows.some(
-    (b, i) =>
-      b.date <= day &&
-      b.date >= addDays(flow.date, -LATE_DEPOSIT_DAYS) &&
-      2 * (b.balanceCents - (rows[i - 1]?.balanceCents ?? 0)) >= flow.amountCents,
-  );
+const shownBy = (rows: DatedBalance[], flow: InvestmentFlow, day: IsoDate): boolean => {
+  if (flow.amountCents <= 0) return false;
+  const end = datedUpTo(rows, day);
+  for (let i = datedFrom(rows, addDays(flow.date, -LATE_DEPOSIT_DAYS)); i < end; i += 1) {
+    const rise = (rows[i] as DatedBalance).balanceCents - (rows[i - 1]?.balanceCents ?? 0);
+    if (2 * rise >= flow.amountCents) return true;
+  }
+  return false;
+};
 
 // Whether the reporting account moved by a like share over the same days, which makes it the market.
 const marketMoved = (own: DatedBalance[], flows: InvestmentFlow[], step: Step): boolean => {
-  const at = (day: IsoDate) => own.findLast((b) => b.date <= day)?.balanceCents ?? 0;
+  const at = (day: IsoDate) => own[datedUpTo(own, day) - 1]?.balanceCents ?? 0;
   const before = at(step.since);
   if (before <= 0) return false;
   // A deposit the balance showed on an earlier day is not part of these days.
-  const paid = flows
-    .filter((f) => f.date > step.since && f.date <= step.date && !shownBy(own, f, step.since))
+  const paid = datedWithin(flows, addDays(step.since, 1), step.date)
+    .filter((f) => !shownBy(own, f, step.since))
     .reduce((sum, f) => sum + f.amountCents, 0);
   const ratio = (at(step.date) - before - paid) / before / (step.change / step.before);
   return ratio >= 1 / COMPARABLE && ratio <= COMPARABLE;
@@ -306,12 +333,21 @@ export const oneSidedMoves = (
   to: IsoDate,
 ) => {
   const { rows, steps } = stepsOf(balances, from, to);
-  const told = ({ accountId, date, change }: Step) =>
-    flows
-      .filter((f) => f.accountId === accountId && near(f.date, date))
+  const flowsOf = byAccount(flows);
+  const stepsBy = byAccount(steps);
+  const around = <T extends { date: IsoDate }>(sorted: T[], day: IsoDate, days: number) =>
+    datedWithin(sorted, addDays(day, -days), addDays(day, days));
+  const coveredBy = ({ accountId, date, change }: Step) =>
+    around(flowsOf.get(accountId) ?? [], date, MOVE_DAYS)
       .filter((f) => Math.sign(f.amountCents) === Math.sign(change))
       .reduce((sum, f) => sum + Math.abs(f.amountCents), 0) >=
     DEPOSIT_SHOWS * Math.abs(change);
+  const answers = new Map<Step, boolean>();
+  const told = (step: Step): boolean => {
+    const answer = answers.get(step) ?? coveredBy(step);
+    answers.set(step, answer);
+    return answer;
+  };
   const concerned = new Set<string>();
   const moved: ReturnFlow[] = [];
   const redated = new Map<InvestmentFlow, IsoDate>();
@@ -331,14 +367,11 @@ export const oneSidedMoves = (
     const size = Math.abs(flow.amountCents);
     // A deposit can also be dated late, after the move itself.
     const days = flow.amountCents > 0 ? MOVE_DAYS + LATE_DEPOSIT_DAYS : MOVE_DAYS;
-    const close = (s: Step) => Math.abs(daysBetween(s.date, flow.date)) <= days;
-    const others = steps.filter(
-      (s) =>
-        s.accountId !== flow.accountId &&
-        close(s) &&
-        Math.sign(s.change) === -Math.sign(flow.amountCents) &&
-        !told(s),
-    );
+    const closeBy = (id: string) => around(stepsBy.get(id) ?? [], flow.date, days);
+    const others = [...rows.keys()]
+      .filter((id) => id !== flow.accountId)
+      .flatMap(closeBy)
+      .filter((s) => Math.sign(s.change) === -Math.sign(flow.amountCents) && !told(s));
     const opened = others.filter((s) => s.before === 0);
     if (opened.reduce((sum, s) => sum + s.change, 0) >= DEPOSIT_SHOWS * size) {
       // Neither bank told of a move into a new account, which nets to nothing paid in.
@@ -346,18 +379,16 @@ export const oneSidedMoves = (
       continue;
     }
     const own = rows.get(flow.accountId) ?? [];
-    const mine = flows.filter((f) => f.accountId === flow.accountId);
+    const mine = flowsOf.get(flow.accountId) ?? [];
     const silent = others.filter(
       (s) => s.before > 0 && s.amountCents >= SILENT_STEP * s.before && !marketMoved(own, mine, s),
     );
-    const already = new Set(used);
-    if (claim(silent, size, used)) {
-      const ends = [...used].filter((s) => !already.has(s));
+    const free = silent.filter((s) => !used.has(s));
+    if (claim(free, size, used)) {
+      const ends = free.filter((s) => used.has(s));
       const whole = ends.reduce((sum, s) => sum + s.amountCents, 0);
       // The bank of the receiving account may date the deposit after its balance shows it.
-      const shown = steps.find(
-        (s) => s.accountId === flow.accountId && close(s) && holds(s, flow.amountCents),
-      );
+      const shown = closeBy(flow.accountId).find((s) => holds(s, flow.amountCents));
       if (flow.told && shown && shown.date < flow.date) redated.set(flow.told, shown.date);
       for (const { accountId, date, amountCents, before, change } of ends) {
         concerned.add(accountId).add(flow.accountId);
