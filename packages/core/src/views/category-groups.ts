@@ -1,4 +1,4 @@
-import { splitBreakdown } from "../budget/breakdown-split.ts";
+import { bySpend, splitBreakdown } from "../budget/breakdown-split.ts";
 import { UNCATEGORIZED } from "../budget/spend.ts";
 import { monthOf } from "../dates.ts";
 import type { Category, Snapshot, Transaction } from "../domain.ts";
@@ -87,11 +87,16 @@ const finish = (draft: Draft, whole: boolean, heading?: number): CategoryGroup =
 const spendingHeadings = (drafts: Draft[], whole: boolean): Map<string, number> => {
   const spending = drafts
     .filter((d) => d.section === "spending" || d.section === "uncategorized")
-    .map((d) => ({ key: d.key, exact: sumCents(spentOf(d)), counted: spentOf(d).length > 0 }))
-    .filter((d) => d.counted)
-    .sort((a, b) => b.exact - a.exact);
+    .filter((d) => spentOf(d).length > 0)
+    .map((d) => ({
+      key: d.key,
+      id: d.category?.id ?? "",
+      name: d.category?.name ?? UNCATEGORIZED,
+      cents: sumCents(spentOf(d)),
+    }))
+    .sort(bySpend);
   const { top, inside } = splitBreakdown(
-    spending.map((d) => d.exact),
+    spending.map((d) => d.cents),
     whole,
   );
   const shown = [...top, ...inside];
@@ -102,7 +107,8 @@ const bySize = (a: CategoryGroup, b: CategoryGroup, other: Map<string, number>):
   SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) ||
   (other.get(a.key) ?? 0) - (other.get(b.key) ?? 0) ||
   (a.section === "income" ? a.cents - b.cents : b.cents - a.cents) ||
-  a.name.localeCompare(b.name);
+  a.name.localeCompare(b.name) ||
+  a.key.localeCompare(b.key);
 
 /**
  * The Transactions list grouped by category. A heading total is the exact sum of the counted

@@ -6,7 +6,7 @@ import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { flexibleSpentCents } from "./averages.ts";
 import { markedBillRows } from "./bills.ts";
-import { BREAKDOWN_SIZE, splitBreakdown } from "./breakdown-split.ts";
+import { BREAKDOWN_SIZE, bySpend, splitBreakdown } from "./breakdown-split.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 import { olderTotalsIn } from "./older-range.ts";
 import { linesLessBills } from "./plan-lines.ts";
@@ -74,16 +74,18 @@ const breakdownOf = (
   };
   for (const t of counted) add(t.categoryId, -t.amountCents);
   for (const t of older) add(t.categoryId, t.cents);
-  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  const slice = ([id]: [string, number], cents: number): BreakdownSlice => ({
+  const ranked = [...totals]
+    .map(([id, cents]) => ({ id, cents, name: byId.get(id)?.name ?? "Uncategorized" }))
+    .sort(bySpend);
+  const slice = ({ id, name }: (typeof ranked)[number], cents: number): BreakdownSlice => ({
     categoryId: id,
-    name: byId.get(id)?.name ?? "Uncategorized",
+    name,
     group: byId.get(id)?.group ?? "",
     cents,
     ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
   const split = splitBreakdown(
-    ranked.map(([, cents]) => cents),
+    ranked.map((r) => r.cents),
     whole,
   );
   const top = ranked.slice(0, BREAKDOWN_SIZE).map((entry, i) => slice(entry, split.top[i] ?? 0));

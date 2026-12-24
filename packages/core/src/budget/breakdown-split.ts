@@ -17,6 +17,15 @@ export interface BreakdownSplit {
  * shown total, and the rows inside Other add up to Other. The Breakdown and Group by Category both
  * use this, so a heading always equals its slice.
  */
+export interface Ranked {
+  cents: number;
+  name: string;
+  id: string;
+}
+
+export const bySpend = (a: Ranked, b: Ranked): number =>
+  b.cents - a.cents || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
 export const splitBreakdown = (ranked: number[], whole: boolean): BreakdownSplit => {
   const named = ranked.slice(0, BREAKDOWN_SIZE);
   const rest = ranked.slice(BREAKDOWN_SIZE);
