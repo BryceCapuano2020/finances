@@ -30,6 +30,7 @@ if $ready; then
       code=0
       "$0" "$@" || code=$?
       [ "$code" -ne 70 ] || exit 70
+      [ "$code" -ne 71 ] || exit 71
       [ "$code" -lt 128 ] && { [ -s "$MERGE_PR_STATE/merged" ] || [ -e "$MERGE_PR_STATE/changed" ]; } || exit "$code"
       if [ "$(main_scripts || echo "$started_with")" != "$started_with" ]; then
         echo "The scripts changed on main, so this run stops. Start it again to use the new ones."
@@ -92,11 +93,26 @@ verdict_note() {
   done
 }
 
-status() { gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="$(verdict_note "$1")$3" >/dev/null 2>&1 || true; }
+status() { local note; note="$(verdict_note "$1")$3"; gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="${note:0:140}" >/dev/null 2>&1 || true; }
+
+merged_pr() { [ "$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .merged 2>/dev/null)" = true ]; }
+
+merged_elsewhere() {
+  local i
+  for i in "${!heads[@]}"; do
+    [ "${heads[$i]}" != "$1" ] || { merged_pr "${prs[$i]}"; return; }
+  done
+  return 1
+}
 
 resolve() {
+  local state="$2" note="${3:-}"
   pending="${pending// $1 / }"
-  [ "$2" = merged ] || $dry || status "$1" "$2" "$3" || true
+  [ "$state" != merged ] && ! $dry || return 0
+  if [ "$state" = failure ] && merged_elsewhere "$1"; then
+    note="Merged elsewhere before this run failed"
+  fi
+  status "$1" "$state" "$note" || true
 }
 
 stop_strays() { pkill -f -- "$1-e2e" 2>/dev/null || true; }
@@ -246,6 +262,21 @@ report_fail() {
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
 $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+  ! merged_pr "$pr" || raise_merged "$pr" "$head" "${@:4}"
+}
+
+raise_merged() {
+  local pr="$1" head="$2" title files body open
+  title="merged PR #$pr fails its merge test"
+  files="$(failed_tests "${@:3}" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec|e2e)\.tsx?' | grep -v holdout | sort -u || true)"
+  body="PR #$pr merged elsewhere before this merge run failed it. Head $head, main $(git -C "$root" rev-parse --short origin/main). Failing files:
+$(printf '%s\n' "${files:-see the merge log}" | sed 's/^/- /')"
+  open="$(gh api --paginate 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq ".[] | select(.title == \"$title\") | .number" 2>/dev/null | head -n 1)" || true
+  if [ -n "$open" ]; then
+    gh api "repos/{owner}/{repo}/issues/$open/comments" -f body="$body"
+  else
+    gh api "repos/{owner}/{repo}/issues" -f title="$title" -f body="$body" -f 'labels[]=needs-lead'
+  fi >/dev/null 2>&1 || echo "Could not raise an issue for merged PR #$pr." >&2
 }
 
 ran_out() {
@@ -561,12 +592,19 @@ install() {
   installed_lock="$lockhash"
 }
 
-install_or_stop() {
-  install && return 0
+stop_round() {
   local head
-  for head in $pending; do resolve "$head" error "The install failed. No test failed"; done
-  echo "The install failed, so this round stops. No test failed." >&2
-  exit 70
+  for head in $pending; do resolve "$head" error "$2. No test failed"; done
+  echo "$2, so this round stops. No test failed." >&2
+  exit "$1"
+}
+
+install_or_stop() { install || stop_round 70 "The install failed"; }
+
+lock_or_stop() {
+  $holding_remote || return 0
+  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || true
+  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || stop_round 71 "This run no longer holds the merge lock"
 }
 
 stack() {
@@ -652,13 +690,19 @@ blame_passes() {
   shift
   for file in "$@"; do [ ! -f "$work/apps/web/$file" ] || present+=("$file"); done
   [ ${#present[@]} -gt 0 ] || return 0
-  (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null
+  local code=0
+  (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null || code=$?
+  lock_or_stop
+  return "$code"
 }
 
 rerun_e2e() {
   local log="$1"
+  local code=0
   shift
-  (cd "$work-e2e/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "$@") >"$log" 2>&1 </dev/null
+  (cd "$work-e2e/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "$@") >"$log" 2>&1 </dev/null || code=$?
+  lock_or_stop
+  return "$code"
 }
 
 unit_failed() { perl -ne '$f = 1 if /Test(s| Files)\s+\d+ failed/; END { exit !$f }' "$@" 2>/dev/null; }
@@ -799,6 +843,7 @@ test_batch() {
   logbase="$logmain-try$attempt"
   [ "$attempt" -gt 1 ] || wait_for_load
   install_or_stop
+  lock_or_stop
   rm -rf "$work-e2e"
   copy_tree "$work" "$work-e2e"
   add_holdouts
@@ -817,6 +862,7 @@ test_batch() {
   watchdog_pid=""
   stage_took=$((SECONDS - started))
   echo "Check and Playwright took ${stage_took}s."
+  lock_or_stop
   awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
   sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
   if [ -f "$logbase.failed" ]; then
@@ -972,34 +1018,41 @@ forget_tried() {
 }
 
 merge_kept() {
-  local i tries why synced=true left=()
-  ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
-  read_open
-  for i in "$@"; do
-    look_at "$i" "$synced"
-    if [ -z "$why" ]; then
-      left+=("$i")
-      continue
+  local i tries why synced left first=true
+  while [ $# -gt 0 ]; do
+    synced=true left=()
+    ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
+    ! $synced || lock_or_stop
+    read_open
+    for i in "$@"; do
+      look_at "$i" "$synced"
+      if [ -z "$why" ]; then
+        left+=("$i")
+        continue
+      fi
+      echo "PR ${prs[$i]} $why."
+      case "$why" in
+        "is already merged"*) resolve "${heads[$i]}" success "Check and Playwright passed. The PR is already merged" ;;
+        *) resolve "${heads[$i]}" error "Left out of this merge run. No test failed" ;;
+      esac
+      forget_tried "${heads[$i]}"
+    done
+    if [ ${#left[@]} -lt $# ]; then
+      [ ${#left[@]} -eq 0 ] || echo "Testing the rest again without it."
+      land ${left[@]+"${left[@]}"}
+      return 0
     fi
-    echo "PR ${prs[$i]} $why."
-    case "$why" in
-      "is already merged"*) resolve "${heads[$i]}" success "Check and Playwright passed. The PR is already merged" ;;
-      *) resolve "${heads[$i]}" error "Left out of this merge run. No test failed" ;;
-    esac
-    forget_tried "${heads[$i]}"
-  done
-  if [ ${#left[@]} -lt $# ]; then
-    [ ${#left[@]} -eq 0 ] || echo "Testing the rest again without it."
-    land ${left[@]+"${left[@]}"}
-    return 0
-  fi
-  git -C "$root" fetch -q origin main
-  if [ "$(git -C "$root" rev-parse origin/main)" != "$base" ]; then
-    git -C "$work" -c user.name=local-ci -c user.email=local-ci@localhost merge -q --no-edit origin/main >/dev/null 2>&1 ||
-      { git -C "$work" merge --abort; echo "main moved and no longer merges cleanly with the batch. Testing again." >&2; return 1; }
-    echo "main moved during the run and still merges cleanly. Merging."
-  fi
-  for i in "$@"; do
+    if $first; then
+      first=false
+      git -C "$root" fetch -q origin main
+      if [ "$(git -C "$root" rev-parse origin/main)" != "$base" ]; then
+        git -C "$work" -c user.name=local-ci -c user.email=local-ci@localhost merge -q --no-edit origin/main >/dev/null 2>&1 ||
+          { git -C "$work" merge --abort; echo "main moved and no longer merges cleanly with the batch. Testing again." >&2; return 1; }
+        echo "main moved during the run and still merges cleanly. Merging."
+      fi
+    fi
+    i="$1"
+    shift
     status "${heads[$i]}" success "Check and Playwright passed on the merge with main"
     resolve "${heads[$i]}" merged
     tries=0
