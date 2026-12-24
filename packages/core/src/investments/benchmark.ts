@@ -55,7 +55,10 @@ export const benchmarkReturn = (
 ): Benchmark => {
   const flows = comparisonFlows(prices, moved, startValueCents, from);
   const valueOn = (date: IsoDate): Cents =>
-    Math.round(unitsOn(prices, flows, startValueCents, from, date) * carriedClose(prices, date));
+    Math.max(
+      0,
+      Math.round(unitsOn(prices, flows, startValueCents, from, date) * carriedClose(prices, date)),
+    );
   const series = Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
     const date = addDays(from, i);
     return { date, valueCents: valueOn(date) };

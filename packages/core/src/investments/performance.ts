@@ -74,9 +74,9 @@ export const investmentPerformance = (
   const moved = returnFlows(balances, flows, startDate, to);
   return {
     ...base,
-    twr: timeWeightedReturn(balances, moved, startDate, to),
+    twr: moved && timeWeightedReturn(balances, moved, startDate, to),
     benchmark:
-      prices.length === 0 || !start
+      !moved || prices.length === 0 || !start
         ? null
         : { symbol: BENCHMARK, ...benchmarkReturn(prices, moved, start.valueCents, startDate, to) },
     availability: { balances: true, flows: flows.length > 0, prices: prices.length > 0 },
