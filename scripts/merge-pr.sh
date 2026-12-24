@@ -260,7 +260,7 @@ report_fail() {
       echo "Could not push the FAIL verdict for #$pr." >&2
   fi
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
-$(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
+$(printf '%s\n' "$tests" | grep -v 'holdout/' | grep . | sed 's/^/- /' || echo "- see the merge log")
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
   ! merged_pr "$pr" || raise_merged "$pr" "$head" "${@:4}"
 }
@@ -705,6 +705,161 @@ rerun_e2e() {
   return "$code"
 }
 
+e2e_ids() {
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g;
+    if (/^ +\d+ failed/) { $on = 1; next }
+    $on = 0 if /^ +\d+ /;
+    next unless $on && m{\be2e/};
+    s/^ +//; s/(\s|\xe2\x94\x80)+$//; s/(\.\w+):\d+:\d+/$1/; print "$_\n"' "$@" 2>/dev/null | sort -u || true
+}
+named_checks() { local ids="$1" name; shift; for name in $(batch_features "$@"); do grep -F "e2e/holdout/$name/" <<<"$ids" || true; done; }
+changed_ids() {
+  local line file
+  while IFS= read -r line; do
+    file="$(grep -v 'e2e/holdout/' <<<"$line" | grep -oE 'e2e/[^ :]+\.tsx?' | head -n 1 || true)"
+    if [ -n "$file" ] && batch_touches "$base" "$file"; then printf '%s\n' "$line"; fi
+  done <<<"$1"
+}
+visible_files() { grep -v 'e2e/holdout/' | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
+skipped_some() { grep -qE '^ +[0-9]+ did not run' "$1" 2>/dev/null; }
+stopped_early() { grep -q 'Testing stopped early' "$1" 2>/dev/null; }
+finished() {
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky)/; $cut = 1 if /^ +\d+ interrupted/;
+    END { exit !($done && !$cut) }' "$1" 2>/dev/null
+}
+
+run_e2e_limited() {
+  local log="$1" code=0
+  shift
+  rm -f "$log.timeout"
+  set -m
+  (cd "$work-e2e/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "$@") >"$log" 2>&1 </dev/null &
+  stage_pid=$!
+  set +m
+  perl -e 'sleep shift; open(my $mark, ">", $ARGV[1]); kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" "$log.timeout" &
+  watchdog_pid=$!
+  wait "$stage_pid" || code=$?
+  kill "$watchdog_pid" 2>/dev/null || true
+  stage_pid="" watchdog_pid=""
+  lock_or_stop
+  [ ! -e "$log.timeout" ] && { [ "$code" -eq 0 ] || { finished "$log" && ! stopped_early "$log" && grep -qE '^ +[0-9]+ failed' "$log"; }; }
+}
+
+hidden_tree() {
+  install || { installed_lock=""; return 1; }
+  rm -rf "$work-e2e"
+  copy_tree "$work" "$work-e2e" && add_holdouts
+}
+
+run_on_main() {
+  local batch ok=0
+  batch="$(git -C "$work" rev-parse HEAD)"
+  git -C "$work" checkout -q --force --detach "$base" || return 1
+  hidden_tree && run_e2e_limited "$@" || ok=1
+  git -C "$work" checkout -q --force --detach "$batch" || return 1
+  return "$ok"
+}
+
+raise_once() {
+  local open
+  ! $dry || return 0
+  open="$(gh api --paginate 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq ".[] | select(.title == \"$1\") | .number" 2>/dev/null)" || open=""
+  [ -n "$open" ] || gh api "repos/{owner}/{repo}/issues" -f title="$1" -f body="$2" -f 'labels[]=needs-lead' >/dev/null 2>&1 ||
+    echo "Could not raise an issue: $1." >&2
+}
+
+old_failure() {
+  printf 'Fails on main too:\n%s\n' "$1"
+  raise_once "a check fails on main" "A check fails on main at ${base:0:7}. The merge log names it."
+}
+
+judge_hidden() {
+  local first old named changed certain fresh=""
+  new_failures="" repeated="" main_failed="" main_known=true
+  [ ! -e "$logbase.timeout" ] && finished "$logbase.e2e1.log" && finished "$logbase.e2e2.log" || return 2
+  first="$(e2e_ids "$logbase.e2e.log")"
+  echo "Running the failed checks again."
+  run_e2e_limited "$logbase.rerun.log" "$@" || return 2
+  changed="$(changed_ids "$first")"
+  repeated="$({ comm -12 <(echo "$first") <(e2e_ids "$logbase.rerun.log"); echo "$changed"; } | grep . | sort -u || true)"
+  ! skipped_some "$logbase.rerun.log" || [ "$repeated" = "$first" ] || return 2
+  [ -n "$repeated" ] || return 0
+  named="$(named_checks "$repeated" ${kept[@]+"${kept[@]}"})"
+  certain="$(printf '%s\n%s\n' "$named" "$changed" | grep . | sort -u || true)"
+  echo "Comparing with main."
+  if run_on_main "$logbase.main.log" "$@"; then
+    main_failed="$(e2e_ids "$logbase.main.log")"
+    old="$(comm -12 <(echo "$repeated") <(echo "$main_failed") | grep . || true)"
+    fresh="$(comm -23 <(echo "$repeated") <(echo "$main_failed") | grep . || true)"
+    ! skipped_some "$logbase.main.log" || [ -z "$(comm -23 <(echo "$fresh") <(echo "$certain") | grep . || true)" ] || return 2
+    [ -z "$old" ] || old_failure "$old"
+  else
+    main_known=false
+    [ -n "$certain" ] || return 2
+  fi
+  new_failures="$(printf '%s\n%s\n' "$certain" "$fresh" | grep . | sort -u || true)"
+  [ -z "$new_failures" ] || return 1
+  ! stopped_early "$logbase.e2e.log" && ! skipped_some "$logbase.rerun.log" && ! skipped_some "$logbase.main.log" || return 2
+}
+
+cannot_judge() {
+  local i
+  for i in "$@"; do
+    failed_prs="$failed_prs ${prs[$i]}"
+    resolve "${heads[$i]}" error "Could not compare with main. No test failed"
+    echo "PR ${prs[$i]} was not judged. No test failed it and its PASS stands." >&2
+  done
+  raise_once "a merge run could not be judged" "A merge run on main at ${base:0:7} could not judge$(for i in "$@"; do printf ' #%s' "${prs[$i]}"; done). The merge log says why."
+}
+
+fail_check() {
+  local i="$1"
+  shift
+  failed_prs="$failed_prs ${prs[$i]}"
+  resolve "${heads[$i]}" failure "A check failed"
+  echo "PR ${prs[$i]} fails a check. Not merging it." >&2
+  report_fail "${prs[$i]}" "${heads[$i]}" "$@"
+}
+
+blame_hidden() {
+  local i file log run mine ids owners=() rest=() files="$blame_files" outer="${carried-}"
+  carried="$outer $(batch_features "$@")"
+  for i in "$@"; do
+    stack "$i"
+    [ ${#kept[@]} -gt 0 ] || continue
+    log="$logmain-blame-${prs[$i]}.log"
+    if ! hidden_tree; then
+      cannot_judge "$i"
+      continue
+    fi
+    run=()
+    for file in $files; do [ ! -e "$work-e2e/apps/web/$file" ] || run+=("$file"); done
+    mine="$({ named_checks "$repeated" "$i"; changed_ids "$repeated"; ! $main_known || comm -23 <(echo "$repeated") <(echo "$main_failed"); } | grep . | sort -u || true)"
+    if ! run_e2e_limited "$log" "${run[@]}"; then
+      if [ -n "$(named_checks "$repeated" "$i")" ]; then cannot_judge "$i"; else rest+=("$i"); fi
+      continue
+    fi
+    ids="$(e2e_ids "$log")"
+    if [ -n "$(comm -12 <(echo "$mine") <(echo "$ids") | grep . || true)" ]; then
+      fail_check "$i" "Alone it fails a check." "$log"
+    elif skipped_some "$log" || { ! $main_known && [ -n "$(comm -12 <(echo "$repeated") <(echo "$ids") | grep . || true)" ]; }; then
+      cannot_judge "$i"
+    else
+      rest+=("$i")
+    fi
+  done
+  carried="$outer"
+  [ ${#rest[@]} -gt 0 ] || return 0
+  if [ ${#rest[@]} -eq $# ]; then
+    echo "No PR fails it alone."
+    for i in "${rest[@]}"; do [ -z "${features[$i]// /}" ] || owners+=("$i"); done
+    for i in "${rest[@]}"; do [ -n "${features[$i]// /}" ] || owners+=("$i"); done
+    split_batch "${owners[@]}"
+    return 0
+  fi
+  land "${rest[@]}"
+}
+
 unit_failed() { perl -ne '$f = 1 if /Test(s| Files)\s+\d+ failed/; END { exit !$f }' "$@" 2>/dev/null; }
 
 flaky_lines() {
@@ -742,6 +897,7 @@ flaky_batch() {
   [ -f "$log.failed" ] || return 1
   failed="$(tr '\n' ' ' <"$log.failed")"
   if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$log.e2e.log"; then
+    ! e2e_ids "$log.e2e.log" | grep 'e2e/holdout/' >/dev/null || return 1
     files="$(failed_files "$log.e2e.log" | tr '\n' ' ')"
     [ -n "$files" ] || return 1
     # shellcheck disable=SC2086
@@ -813,16 +969,20 @@ place_unit() {
   cp "$from/"* "$work-e2e/$3/src/holdout/"
 }
 
+batch_features() { local i; for i in "$@"; do echo "${features[$i]-}"; done; }
+hidden_features() { { batch_features ${kept[@]+"${kept[@]}"}; echo "${carried-}"; } | tr ' ' '\n' | grep . | sort -u || true; }
+
 add_holdouts() {
-  local i name
-  for i in "${kept[@]}"; do
-    for name in ${features[$i]}; do
-      mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
-      cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
+  local name own
+  own=" $(batch_features ${kept[@]+"${kept[@]}"} | tr '\n' ' ') "
+  for name in $(hidden_features); do
+    mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
+    cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
+    case "$own" in *" $name "*)
       place_unit "$name" core packages/core
-      place_unit "$name" api apps/api
-      echo "Running holdout tests for $name."
-    done
+      place_unit "$name" api apps/api ;;
+    esac
+    echo "Running holdout tests for $name."
   done
 }
 
@@ -959,7 +1119,7 @@ only_hidden_failed() {
   esac
 }
 
-has_holdouts() { local i; for i in "${kept[@]}"; do [ -z "${features[$i]// /}" ] || return 0; done; return 1; }
+has_holdouts() { local i c="${carried-}"; [ -z "${c//[[:space:]]/}" ] || return 0; for i in "${kept[@]}"; do [ -z "${features[$i]// /}" ] || return 0; done; return 1; }
 
 cloud_stage() {
   local code=0 flaky
@@ -1061,6 +1221,7 @@ merge_kept() {
       [ "$tries" -lt 3 ] || { echo "GitHub would not merge PR ${prs[$i]}." >&2; failed_prs="$failed_prs ${prs[$i]}"; break; }
       sleep 5
     done
+    [ "$tries" -ge 3 ] || carried="${carried-} ${features[$i]-}"
     [ "$tries" -ge 3 ] || [ -z "${MERGE_PR_STATE:-}" ] || echo "${heads[$i]}" >>"$MERGE_PR_STATE/merged"
   done
 }
@@ -1095,9 +1256,32 @@ land() {
     echo "A later batch may hold the fix. Trying it." >&2
     return 0
   fi
-  local files=""
-  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
-    files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  local files="" ids=""
+  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ]; then
+    ids="$(e2e_ids "$logbase.e2e.log")"
+    grep -q "stopped early" "$logbase.e2e.log" || files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  fi
+  if grep -q 'e2e/holdout/' <<<"$ids"; then
+    local judged=0 blame_files
+    blame_files="e2e/holdout $(visible_files <<<"$ids" | tr '\n' ' ')"
+    ! grep -v -e 'e2e/holdout/' -e '\.e2e\.ts ' <<<"$ids" | grep . >/dev/null || blame_files=e2e
+    # shellcheck disable=SC2086
+    judge_hidden $blame_files || judged=$?
+    case "$judged" in
+      2) cannot_judge "${list[@]}" ;;
+      1) if [ ${#list[@]} -eq 1 ]; then
+          fail_check "${list[0]}" "It fails a check." "$logbase.e2e.log"
+        else
+          blame_hidden "${list[@]}"
+        fi ;;
+      *) if $dry; then
+          for i in "${list[@]}"; do resolve "${heads[$i]}" merged; done
+          echo "Dry run passed. Would merge ${names% }."
+        else
+          merge_kept "${list[@]}" || land "${list[@]}"
+        fi ;;
+    esac
+    return 0
   fi
   # shellcheck disable=SC2086
   if [ ${#list[@]} -eq 1 ] && [ -n "$files" ] && ! batch_touches "$base" $files; then
