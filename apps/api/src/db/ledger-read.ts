@@ -13,6 +13,8 @@ import {
   type Rule,
   type RuleInputs,
   type SavedFilter,
+  type ScheduleEntry,
+  type Snapshot,
   type Tag,
   type Transaction,
   windowed,
@@ -48,7 +50,6 @@ import {
   toTransaction,
   toTransferPair,
 } from "./ledger-rows.ts";
-import { scheduleReads } from "./ledger-schedule.ts";
 import {
   accountsWithRowsSql,
   type ListQuery,
@@ -56,8 +57,9 @@ import {
   transactionSelect,
 } from "./ledger-transactions.ts";
 
-export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
+export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
+    snapshot(from: IsoDate, to: IsoDate, schedule?: ScheduleEntry[]): Promise<Snapshot>;
     accounts(): Promise<Account[]>;
     linkedAccounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
@@ -234,7 +236,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return netWorthSeries(input, from, to, { backfill, liveEnd: true, perAccount });
     },
 
-    async snapshot(from, to) {
+    async snapshot(from, to, schedule) {
       const [
         accountRows,
         categories,
@@ -248,7 +250,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tagRows,
         storedSettings,
         view,
-        schedule,
       ] = await Promise.all([
         accountsWithReplacements(),
         allCategories(),
@@ -272,7 +273,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tags(),
         readBudgetSettings(),
         readView(),
-        scheduleReads(db).scheduleEntries(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
       const mergedKeepIds = transactions.some(mayNeverPost)
@@ -296,7 +296,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
       // Netting needs every row, so read them all and send the older ones as monthly totals.
-      return windowed({ ...full, schedule }, from);
+      return windowed({ ...full, ...(schedule ? { schedule } : {}) }, from);
     },
 
     async lastSync(source) {

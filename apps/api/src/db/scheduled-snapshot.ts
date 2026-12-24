@@ -1,7 +1,7 @@
 import type { IsoDate, ScheduleEntry, Snapshot } from "@finances/core";
 
 export interface ScheduledReads {
-  snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
+  snapshot(from: IsoDate, to: IsoDate, schedule?: ScheduleEntry[]): Promise<Snapshot>;
   scheduleEntries(): Promise<ScheduleEntry[]>;
 }
 
@@ -10,6 +10,7 @@ export const scheduledSnapshot = async (
   from: IsoDate,
   to: IsoDate,
 ): Promise<Snapshot> => {
-  const snapshot = await store.snapshot(from, to);
-  return snapshot.schedule ? snapshot : { ...snapshot, schedule: await store.scheduleEntries() };
+  const entries = await store.scheduleEntries();
+  const snapshot = await store.snapshot(from, to, entries);
+  return { ...snapshot, schedule: snapshot.schedule ?? entries };
 };
