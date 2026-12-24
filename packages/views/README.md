@@ -17,7 +17,7 @@ A view that needs rows the app has not loaded returns `longer: { from }`. Fetch 
 | `wealth` | `range, showHidden, investmentRange, demo, data, nowMs` | net worth, account history, banks, logos and investments, listed in `reads` | Chart and table arrive together. |
 | `account` | `id, all, demo, data, nowMs` | changes for the account, `context.older` when `all` | `all` stands for the All transactions link. History is not folded. Demo history is empty. |
 | `activity` | `connection, demo, ops, pages, skipped, banks, connections` | changes, banks, connections | No endless scroll or new row highlight. |
-| `activityResult` | `status, kind, message, body, done, demo, ops` | the undo reply | Does not ask before a sync undo drops edits. It passes the message on. |
+| `activityResult` | `status, kind, message, body, done, demo, ops` | the undo reply | Passes the message on. The app asks before a sync undo drops edits, as web does. |
 | `ruleList` | none | none | No reordering or Clean up. |
 | `ruleEditor` | `id, draft, shown, all` | none | Returns the form and preview. The app saves and deletes. |
 | `categories` | none | none | Grouped rows stand for table columns. |

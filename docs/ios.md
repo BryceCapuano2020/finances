@@ -74,7 +74,7 @@ Each lane owns its folder in `apps/ios/Finances/Screens` and its files in `packa
 | Review | Queue, suggestions, paybacks, transfers, exclude, Activity with undo and redo |
 | Spending | Overview, calendar, breakdown, insights, Cash flow, merchant and category pages |
 | Budget | Lines, funds, copy, Bills and paychecks, the bill page |
-| Wealth | Net worth, timeline, accounts, account page, investments |
+| Wealth | Net worth, timeline, accounts, account page, investments. Simpler than web, with short amounts during a drag (`docs/decisions/2026-12-23-iphone-wealth.md`) |
 | Settings | Categories, rules, connections, matching, duplicates, display, assistants, data |
 
 Transactions, Spending, Budget and Wealth start first. Review and Settings follow, because they reuse the transaction row and the edit forms.

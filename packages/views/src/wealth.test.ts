@@ -65,6 +65,13 @@ describe("wealth", () => {
     expect(view.chart.net).toHaveLength(31);
     expect(view.chart.days[30].values).toHaveLength(view.chart.columns.length);
     expect(view.chart.days[30].values.at(-1)).toBe(view.netWorth.value);
+    expect(view.chart.days.at(-1).short).toEqual(["$56.8K", "$119.6K", "$8.6K", "$167.8K"]);
+    expect(view.investments.chart.tips.at(-1)).toMatchObject({
+      value: "$119,600",
+      reference: "$120,726",
+      short: "$119.6K",
+      shortReference: "$120.7K",
+    });
     expect(view.table.rows).toHaveLength(31);
   });
 
