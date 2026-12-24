@@ -22,8 +22,9 @@ struct NetWorthBreakdown: View {
                         Text(row.name).foregroundStyle(.secondary)
                     }
                     .font(.caption)
-                    Text(row.value).font(.footnote.weight(.semibold))
+                    Text(row.value).font(.subheadline.weight(.semibold))
                 }
+                .frame(minWidth: 56, alignment: .leading)
             }
         }
         .monospacedDigit()
@@ -43,7 +44,7 @@ struct WealthBreakdownRow: Identifiable {
 
 extension WealthView.Chart {
     func breakdown(at index: Int) -> [WealthBreakdownRow] {
-        let all = zip(columns, days[index].values).compactMap { column, value in
+        let all = zip(columns, days[index].short).compactMap { column, value in
             value.map { WealthBreakdownRow(key: column.key, name: column.name, value: $0) }
         }
         return all.filter { $0.key == "net" } + all.filter { $0.key != "net" }

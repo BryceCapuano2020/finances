@@ -60,6 +60,7 @@ public struct WealthView: Codable, Sendable, Equatable {
         public struct Day: Codable, Sendable, Equatable {
             public var date: String
             public var values: [String?]
+            public var short: [String?]
         }
 
         public struct Band: Codable, Sendable, Equatable {

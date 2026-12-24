@@ -95,6 +95,11 @@ describe("formatAxis", () => {
     expect(formatAxis(120000000)).toBe("$1.2M");
     expect(formatAxis(-250000)).toBe("$2.5K");
   });
+
+  it("keeps a quarter of a million and never prints a thousand thousands", () => {
+    expect(formatAxis(125_000_000)).toBe("$1.25M");
+    expect(formatAxis(99_996_000)).toBe("$1M");
+  });
 });
 
 describe("formatBalance", () => {
@@ -210,6 +215,7 @@ describe("formatBalanceAxis", () => {
       "$0",
       "$2.5K",
     ]);
+    expect(formatBalanceAxis(-20)).toBe("$0");
   });
 });
 

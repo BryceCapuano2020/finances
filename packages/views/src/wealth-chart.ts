@@ -1,5 +1,7 @@
 import {
   type Account,
+  formatAxis,
+  formatBalanceAxis,
   type NetWorthBandPoint,
   type NetWorthRange,
   type WealthDay,
@@ -28,6 +30,11 @@ export const axisDate = (date: string, span: number): string =>
 const rowText = (money: MoneyFormat, { key, cents }: WealthRow): string | null => {
   if (cents === null) return null;
   return key === "net" ? money.formatBalance(cents) : money.formatDollars(cents);
+};
+
+const shortText = ({ key, cents }: WealthRow): string | null => {
+  if (cents === null) return null;
+  return key === "net" ? formatBalanceAxis(cents) : formatAxis(cents);
 };
 
 const chartName = (range: NetWorthRange) =>
@@ -60,7 +67,11 @@ export const wealthChart = (
         name: r.name,
         value: last ? (values(last)[i] ?? null) : null,
       })),
-      days: days.map((d) => ({ date: dateInputLabel(d.date), values: values(d) })),
+      days: days.map((d) => ({
+        date: dateInputLabel(d.date),
+        values: values(d),
+        short: wealthRows(d, timeline).map(shortText),
+      })),
       net: layers.map((l) => l.net),
       bandsFrom: from,
       bands: bands.map((key) => ({
