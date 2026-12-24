@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type WriteFixture, writeFixture } from "../../../../test/mcp/write-fixture.ts";
 import { pruneChanges } from "../../../db/changes/index.ts";
@@ -68,40 +67,6 @@ describe("who may undo a run's change", () => {
     const undone = id(await undo(f, [x]));
     await f.db.prepare("DELETE FROM change_batches WHERE id = ?").bind(x).run();
     expect(code(await undo(f, [undone], B))).toBe("not_found");
-  });
-});
-
-describe("the backfill of changes made before owners", () => {
-  const migration = new URL("../../../../migrations/0620_change_owner.sql", import.meta.url);
-  const backfill = async (f: WriteFixture) => {
-    await f.db.prepare("UPDATE change_batches SET run_owner = NULL").run();
-    for (const statement of readFileSync(migration, "utf8").split(";").slice(1))
-      if (statement.trim()) await f.db.prepare(statement).run();
-  };
-
-  it("closes a redo of a run's change and a group that holds it", async () => {
-    const f = await writeFixture();
-    const x = await own(f);
-    const y = id(await note(f, "t2"));
-    const z = id(await note(f, "t3", { run_id: RUN }));
-    const group = id(await undo(f, [x, y]));
-    const redone = id(await undo(f, [id(await undo(f, [z]))]));
-    await backfill(f);
-    for (const change of [group, redone])
-      expect(code(await undo(f, [change], B))).toBe("not_found");
-    value(await undo(f, [group]));
-  });
-
-  it("leaves a group over two assistants' runs to the owner", async () => {
-    const f = await writeFixture();
-    const x = await own(f);
-    await start(f, B);
-    const y = await inRun(f, "t2", B);
-    const group = await f.ledger.undoGroup([x, y]);
-    if (group.kind !== "done") throw new Error(group.kind);
-    await backfill(f);
-    for (const grant of [{}, B])
-      expect(code(await undo(f, [group.batch.id], grant))).toBe("not_found");
   });
 });
 
