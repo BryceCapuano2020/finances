@@ -474,6 +474,8 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
+    case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
+    [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e "$BOX/ci_fails" ] || [ -d ../../node_modules ] || exit 1 ;;
 esac
@@ -652,6 +654,25 @@ run="$(during 'exit 1' 1)"
 expect "a failing PR that is still open stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
 run="$(during 'land_elsewhere 1; touch "$BOX/unreadable/1"; exit 1' 1)"
 expect "a failing PR GitHub cannot show stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+
+broken='touch "$BOX/e2e_fails"'
+lost="rc=70 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 error;status head2 error; fails: 0 "
+run="$(AFTER_LOCK="$broken" during take_lock 1 2)"
+expect "a lock lost during a failing test writes no FAIL" "$(outcome)" "$lost"
+run="$(AFTER_LOCK="$broken" RERUN1=take_lock lock_wait : 1 2)"
+expect "a lock lost during the rerun writes no FAIL" "$(outcome)" "$lost"
+run="$(AFTER_LOCK="$broken" RERUN2=take_lock lock_wait : 1 2)"
+expect "a lock lost while blaming a PR writes no FAIL" "$(outcome | grep -o 'rc=70 .*fails: 0' | grep -c 'status head1 error;')" 1
+run="$(during 'set_pr 1 ".head.sha = \"feedface\" | .merged = true | .state = \"closed\""; exit 1' 1)"
+expect "a failed head that is not the merged one stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+long_status() (
+  eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
+  gh() { local arg; for arg in "$@"; do case "$arg" in description=*) arg="${arg#description=}"; echo "${#arg}" >"$tmp/length" ;; esac; done; }
+  verdict_note() { echo "Verdict PASS. "; }
+  status h1 failure "$(printf '%0200d' 0)"
+  cat "$tmp/length"
+)
+expect "a status text stays within GitHub's limit" "$(long_status)" 140
 
 dead_beat() {
   {
