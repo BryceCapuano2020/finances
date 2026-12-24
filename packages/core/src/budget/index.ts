@@ -12,6 +12,7 @@ export * from "./flexible.ts";
 export * from "./for-month.ts";
 export * from "./gap-band.ts";
 export * from "./hero.ts";
+export * from "./longer.ts";
 export * from "./month-lines.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";

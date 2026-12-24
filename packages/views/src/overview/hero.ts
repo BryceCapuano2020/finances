@@ -12,7 +12,13 @@ import {
 } from "@finances/core";
 import { referenceName, versusName } from "../compare.ts";
 import type { MoneyFormat } from "../format.ts";
-import { projectedVisible, type SpendingChart, spendingView } from "../hero.ts";
+import {
+  type comparedRows,
+  projectedVisible,
+  type SpendingChart,
+  spendingReserve,
+  spendingView,
+} from "../hero.ts";
 import { firstDataIndex, hoverLabel } from "../hero-hover.ts";
 import { budgetMonth, periodThrough } from "../period.ts";
 
@@ -22,18 +28,22 @@ export const heroModel = (
   today: IsoDate,
   choice: {
     to: CompareTo;
+    wanted: CompareTo;
+    compared: ReturnType<typeof comparedRows>;
     picked: SpendingChart;
     historyFrom: IsoDate | undefined;
     money: MoneyFormat;
   },
 ) => {
-  const { to, picked, historyFrom, money } = choice;
+  const { to, wanted, compared, picked, historyFrom, money } = choice;
+  const { lacking, loading, failed } = compared;
   const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);
-  const cmp = spendingView(snapshot, period, today, to, historyFrom);
+  const cmp = spendingView(compared.snapshot, period, today, to, compared.since);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
-  const hasReference = cmp.referenceComplete;
-  const chart: SpendingChart = hasReference || picked !== "difference" ? picked : "flexible";
+  const hasReference = cmp.referenceComplete && !loading && !failed;
+  const chart: SpendingChart =
+    picked === "difference" && !hasReference && !loading ? "flexible" : picked;
   const curve =
     hasReference &&
     period.kind === "month" &&
@@ -51,6 +61,9 @@ export const heroModel = (
     upcoming: period.start > today,
     chart,
     difference: chart === "difference",
+    waiting: chart === "difference" && loading,
+    reserveCents: lacking ? spendingReserve(snapshot, period, wanted) : null,
+    note: failed ? "Could not load the average" : null,
     reference: hasReference ? cmp.reference : [],
     projection: curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve,
     planCents: period.kind === "month" && figures.flexPlanCents > 0 ? figures.flexPlanCents : null,
@@ -74,7 +87,7 @@ export const heroAt = (money: MoneyFormat, model: HeroModel, hovered: number | n
   return {
     hover,
     label: difference ? `Against ${model.versus}` : "Flexible spending",
-    value: difference ? money.formatSigned(gap) : money.formatNet(spent),
+    value: model.waiting ? "\u00a0" : difference ? money.formatSigned(gap) : money.formatNet(spent),
     moneyIn: !difference && (cmp.current[index] ?? cmp.spentCents) < 0,
   };
 };
@@ -130,16 +143,25 @@ export const chartEnds = (chart: {
   reference: number[];
   projection: number[] | null;
   planCents: number | null;
+  reserveCents: number | null;
   partial: boolean;
   upcoming: boolean;
-}): { name: string; cents: number; on: "reference" | "projection" | "spent" | "plan" }[] => {
+}): {
+  name: string;
+  cents: number;
+  on: "reference" | "projection" | "spent" | "plan";
+  waiting?: true;
+}[] => {
   if (chart.difference) return [];
   const referenceTotal = chart.reference.at(-1) ?? 0;
   const projected = chart.projection?.at(-1) ?? null;
+  const reserve = chart.reference.length === 0 ? (chart.reserveCents ?? 0) : 0;
   return [
     ...(referenceTotal > 0
       ? [{ name: chart.name, cents: referenceTotal, on: "reference" as const }]
-      : []),
+      : reserve > 0
+        ? [{ name: chart.name, cents: reserve, on: "reference" as const, waiting: true as const }]
+        : []),
     ...(projected !== null
       ? [{ name: "Projected", cents: projected, on: "projection" as const }]
       : []),

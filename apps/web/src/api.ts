@@ -98,7 +98,24 @@ const refuse = (method: string, path: string, res: Response, text: string) => {
 };
 
 let writes = 0;
+let unanswered = 0;
+const waiting: Array<() => void> = [];
 export const writesSent = (): number => writes;
+export const writesSettled = (): Promise<void> =>
+  unanswered ? new Promise((resolve) => waiting.push(resolve)) : Promise.resolve();
+
+const isSave = (method: string, path: string): boolean =>
+  method !== "GET" && path !== "/api/plaid/sync";
+
+const write = async <T>(answer: () => Promise<T>): Promise<T> => {
+  unanswered += 1;
+  try {
+    return await answer();
+  } finally {
+    unanswered -= 1;
+    if (!unanswered) for (const resolve of waiting.splice(0)) resolve();
+  }
+};
 
 const request = async <T>(
   method: string,
@@ -107,7 +124,8 @@ const request = async <T>(
   options?: SendOptions,
 ): Promise<T> => {
   if (method !== "GET") writes += 1;
-  const { res, text } = await send(method, path, body, options);
+  const answer = () => send(method, path, body, options);
+  const { res, text } = await (isSave(method, path) ? write(answer) : answer());
   refuse(method, path, res, text);
   return (text ? JSON.parse(text) : undefined) as T;
 };

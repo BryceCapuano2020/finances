@@ -3,13 +3,14 @@ import {
   clampPeriod,
   gapChart,
   gapSeries,
+  heldAxis,
+  longerStart,
   monthBarFigures,
   monthOf,
   neverPostedIds,
   type Period,
   type PeriodBreakdown,
   type PeriodKind,
-  paceAxis,
   paceChart,
   parsePeriod,
   periodCompareAvailability,
@@ -19,6 +20,7 @@ import {
   periodThrough,
   recentTransactions,
   reviewQueue,
+  type Snapshot,
   shiftPeriod,
   stepAllowed,
   type Transaction,
@@ -30,9 +32,10 @@ import { compareOptions, parseCompareTo } from "../compare.ts";
 import { type Params, type Prepared, prepare, text, type View } from "../context.ts";
 import { longDay, mondayRow } from "../dates.ts";
 import { groupByDay } from "../group-by-day.ts";
-import { CHARTS, tintFor } from "../hero.ts";
+import { CHARTS, comparedRows, type Longer, tintFor } from "../hero.ts";
 import { indexTicks, tickLabel } from "../hero-hover.ts";
 import { PERIOD_KINDS, periodLabel, withKind } from "../period.ts";
+import { presentAccounts } from "../present-accounts.ts";
 import { inTone, type Text, titles, toneName } from "../row.ts";
 import { listRows } from "../transactions.ts";
 import {
@@ -129,12 +132,15 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
   const length = Math.max(reference.length, current.length, 2);
   const gap = difference ? gapSeries(current, reference, projection !== null) : null;
   const flat = gap && gapChart(gap.line, gap.projection, length);
-  const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
+  const { reserveCents } = model;
+  const axis = heldAxis([...current, ...(projection ?? [])], reference, reserveCents, planCents);
   const drawn = paceChart({ current, reference, projection, axis, planCents });
   const from = Math.max(0, model.first - 1);
   return {
     label: `Spent and ${name}`,
     mode: model.chart,
+    waiting: model.waiting,
+    note: model.note,
     versus: model.versus,
     referenceName: name,
     current,
@@ -161,14 +167,21 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
       reference,
       projection,
       planCents,
+      reserveCents,
       partial: periodContains(period, today),
       upcoming,
-    }).map((e) => ({
-      on: e.on,
-      name: e.name,
-      cents: e.cents,
-      value: e.on === "plan" ? money.formatDollars(e.cents) : money.formatNet(e.cents),
-    })),
+    }).flatMap((e) =>
+      e.waiting
+        ? []
+        : [
+            {
+              on: e.on,
+              name: e.name,
+              cents: e.cents,
+              value: e.on === "plan" ? money.formatDollars(e.cents) : money.formatNet(e.cents),
+            },
+          ],
+    ),
     points: Array.from({ length: Math.max(0, length - 1 - from) }, (_, i) => {
       const index = from + 1 + i;
       const chart = { period, current, reference, projection, name, upcoming, difference };
@@ -363,14 +376,32 @@ export const overview: View = (context, params: Params = {}) => {
   const asked = text(params, "p") ?? (held ? periodParam(held) : null);
   const period = clampPeriod(parsePeriod(asked, today), limits);
   const preferences = withDefaults(snapshot.preferences ?? {});
-  const available = periodCompareAvailability(snapshot, period, today, historyFrom);
-  const to = parseCompareTo(text(params, "cmp") ?? preferences.compareTo, available);
+  const longer = params.longer as Longer;
+  const compared = comparedRows(
+    snapshot,
+    period,
+    today,
+    historyFrom,
+    typeof longer === "object" ? presentAccounts(longer as Snapshot) : longer,
+  );
+  const available = periodCompareAvailability(compared.snapshot, period, today, compared.since);
+  const asks = text(params, "cmp") ?? preferences.compareTo;
+  const to = parseCompareTo(asks, available);
+  const wanted = parseCompareTo(asks, { usual: true, previous: true, lastYear: true });
   const picked = preferences.spendingChart;
-  const model = heroModel(snapshot, period, today, { to, picked, historyFrom, money });
+  const model = heroModel(snapshot, period, today, {
+    to,
+    wanted,
+    compared,
+    picked,
+    historyFrom,
+    money,
+  });
   const { bills, reviewCount, reviewLabel } = model.strip;
   return {
     period: periodBar(view, period, limits),
     upcoming: model.upcoming ? "Upcoming" : null,
+    longer: compared.lacking ? { from: longerStart(today) } : null,
     headline: headline(view, model),
     bills: bills && {
       label: "Bills still to pay",

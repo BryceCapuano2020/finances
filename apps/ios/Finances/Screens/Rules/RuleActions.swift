@@ -67,6 +67,7 @@ struct RuleActions: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
+        .foregroundStyle(.primary)
     }
 
     @ViewBuilder
