@@ -106,3 +106,34 @@ for (const [from, to] of [
       .toEqual([]);
   });
 }
+
+const scrolledThrough = async (page: Page) => {
+  const seen = new Map<string, unknown>();
+  for (let y = 0; y <= 6000; y += 500) {
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+    for (const row of await settled(page)) seen.set(row.id ?? "", row);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled(page);
+  return seen;
+};
+
+for (const [width, other] of [
+  [390, 844],
+  [320, 390],
+] as const) {
+  test(`names scrolled past read whole after ${width} to ${other} and back`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await open(page, width);
+    const fresh = await scrolledThrough(page);
+    for (const next of [other, width]) {
+      await page.setViewportSize({ width: next, height: 844 });
+      await settled(page);
+    }
+    const after = await scrolledThrough(page);
+    const wrong = [...after].filter(
+      ([id, row]) => JSON.stringify(row) !== JSON.stringify(fresh.get(id)),
+    );
+    expect(wrong).toEqual([]);
+  });
+}
