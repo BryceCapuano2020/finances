@@ -246,3 +246,18 @@ describe("arrivals beside known deposit dates", () => {
     expect(rowOf(figures, "held")?.marketChangeCents).toBe(-2_000);
   });
 });
+
+it("takes an emptied account out at the amount its bank reports, on a day the market moves", () => {
+  const out = run(
+    [account("old", 100_000), account("gone", 0)],
+    [
+      ...old,
+      on("gone", "2030-01-01", 40_000),
+      on("gone", "2030-02-01", 0),
+      on("gone", "2030-03-31", 0),
+    ],
+    [paid("gone", "2030-02-01", -40_400)],
+  );
+  expect(out.twr?.total).toBeCloseTo(400 / 140_000, 5);
+  expect(out.marketChangeCents).toBe(400);
+});

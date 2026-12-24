@@ -17,6 +17,8 @@ const SAME_MONEY = 0.05;
 const LARGE_FALL = 0.2;
 // A smaller step down is the market.
 const ORDINARY_FALL = 0.02;
+// A smaller step is never taken for the other end of a move one bank reports.
+const SILENT_STEP = 0.05;
 // An arrival within this many times a smaller fall, either way, could be that money.
 const COMPARABLE = 2;
 
@@ -208,8 +210,14 @@ export const returnFlows = (
       const refilled = rows.find((b) => b.date > end.date && b.balanceCents > 0)?.date;
       const until = emptied ? (refilled ?? "9999-12-31") : end.date;
       for (const f of mine) if (f.date <= until) held.add(f);
+      // An emptied account's reported withdrawals say better than its last balance what left it.
+      const sent = mine
+        .filter((f) => f.date <= end.date)
+        .reduce((sum, f) => sum - f.amountCents, 0);
+      const scale = emptied && !unreported && sent > 0 ? sent / start.balanceCents : 1;
       steps.forEach((step, i) => {
-        const cents = (fall[i] as DatedBalance).balanceCents - step.balanceCents;
+        const drop = (fall[i] as DatedBalance).balanceCents - step.balanceCents;
+        const cents = Math.round(drop * scale);
         if (step.date > from) gone.push({ accountId: id, date: step.date, cents, unreported });
       });
     }
@@ -340,8 +348,7 @@ export const oneSidedMoves = (
     const own = rows.get(flow.accountId) ?? [];
     const mine = flows.filter((f) => f.accountId === flow.accountId);
     const silent = others.filter(
-      (s) =>
-        s.before > 0 && s.amountCents >= ORDINARY_FALL * s.before && !marketMoved(own, mine, s),
+      (s) => s.before > 0 && s.amountCents >= SILENT_STEP * s.before && !marketMoved(own, mine, s),
     );
     const already = new Set(used);
     if (claim(silent, size, used)) {
@@ -368,7 +375,7 @@ export const oneSidedMoves = (
     }
     for (const s of silent) {
       if (used.has(s)) continue;
-      const large = s.amountCents >= LARGE_FALL * s.before;
+      const large = s.amountCents >= SILENT_STEP * s.before;
       const alike = s.amountCents <= COMPARABLE * size && size <= COMPARABLE * s.amountCents;
       // What was paid in is in doubt on a looser match than the return is.
       const rough = DEPOSIT_SHOWS * s.amountCents <= size && DEPOSIT_SHOWS * size <= s.amountCents;
