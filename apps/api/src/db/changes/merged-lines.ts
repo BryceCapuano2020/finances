@@ -23,12 +23,59 @@ const redoneMerges = (rows: StoredRow[]) => {
   });
 };
 
-export const withoutMovedLines = (rows: StoredRow[]) =>
-  redoneMerges(rows).length ? rows.filter((r) => r.tbl !== "budget_lines") : rows;
-
 const keyOf = (month: string, category: string) => JSON.stringify([month, category]);
 
 const categoryOf = (key: string) => (JSON.parse(key) as string[])[1] ?? "";
+
+const mergedRows = (rows: StoredRow[]) => {
+  const into = new Map(redoneMerges(rows).map((m) => [m.from, m.into]));
+  const ids = new Set([...into.keys(), ...into.values()]);
+  const target = (id: string): string => {
+    const next = into.get(id);
+    return next ? target(next) : id;
+  };
+  const lines = rows.filter((r) => r.tbl === "budget_lines" && ids.has(categoryOf(r.key_json)));
+  const totals = new Map<string, number>();
+  for (const r of lines) {
+    const [month = "", category = ""] = JSON.parse(r.key_json) as string[];
+    for (const [json, sign] of [
+      [r.before_json, 1],
+      [r.after_json, -1],
+    ] as const)
+      for (const field of ["planned_cents", "rollover_cents"] as const) {
+        const key = keyOf(month, `${target(category)} ${field}`);
+        totals.set(key, (totals.get(key) ?? 0) + sign * Number(parseRecord(json)?.[field] ?? 0));
+      }
+  }
+  return { ids, lines: new Set(lines), onlyMoved: [...totals.values()].every((sum) => sum === 0) };
+};
+
+const BETWEEN = `SELECT 1 FROM change_batches b JOIN change_rows r ON r.batch_id = b.id
+  WHERE r.tbl = 'budget_lines' AND b.id NOT IN (SELECT value FROM json_each(?1))
+    AND b.seq > (SELECT MIN(seq) FROM change_batches WHERE id IN (SELECT value FROM json_each(?1)))
+    AND b.seq < (SELECT MAX(seq) FROM change_batches WHERE id IN (SELECT value FROM json_each(?1)))
+    AND json_extract(r.key_json, '$[1]') IN (SELECT value FROM json_each(?2))`;
+
+export const changedBetween = async (db: D1Database, ids: string[], batches: StoredRow[][]) => {
+  const byValue = batches.map(mergedRows).filter((m) => !m.onlyMoved);
+  if (!byValue.length) return false;
+  const categories = byValue.flatMap((m) => [...m.ids]);
+  const found = await db
+    .prepare(BETWEEN)
+    .bind(JSON.stringify(ids), JSON.stringify(categories))
+    .first();
+  return found !== null;
+};
+
+export const withoutMovedLines = (rows: StoredRow[]) => {
+  const { lines, onlyMoved } = mergedRows(rows);
+  return onlyMoved ? rows.filter((r) => !lines.has(r)) : rows;
+};
+
+export const editedUnderMerge = (rows: StoredRow[], stale: (r: StoredRow) => boolean) => {
+  const { lines, onlyMoved } = mergedRows(rows);
+  return !onlyMoved && [...lines].some(stale);
+};
 
 export const withMergedLines = async (
   db: D1Database,
