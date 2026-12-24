@@ -32,7 +32,7 @@ import { createEditLog } from "./lib/editLog.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
-import { captureHeld } from "./lib/heldChanges.ts";
+import { captureHeld, holdOverReads } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
 import { announceBankRows } from "./lib/listEdits.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
@@ -93,11 +93,18 @@ export interface Data extends Loaded, Loading {
     send: () => Promise<unknown>,
     stale?: (before: Snapshot) => boolean,
   ): Promise<void>;
+  /**
+   * A change the server has not been sent yet. It stays over every read until `sent`. `drop` takes
+   * it off again and keeps every edit made since.
+   */
+  hold(change: (s: Snapshot) => Snapshot): { sent(): void; drop(): void };
   refresh(): Promise<void>;
   takeIn(): Promise<void>;
   saves: Pick<ReturnType<typeof createWriteTracker>, "settled" | "started">;
   setBackfill(on: boolean): Promise<void>;
 }
+
+type Read = Loaded & { withHeld: (s: Snapshot) => Snapshot };
 
 type State =
   | { status: "loading" }
@@ -347,10 +354,11 @@ export const DataProvider = ({
   }, [live, update]);
 
   const commitRead = useCallback(
-    (fresh: Loaded) => {
+    ({ withHeld, ...fresh }: Read) => {
       shownBackfill.current = backfillOf(fresh.snapshot);
       log.read(fresh);
-      commit(fresh);
+      log.add((d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, withHeld) }));
+      commit(log.replay() ?? fresh);
       if (bankRowsDue.current) announceBankRows();
       bankRowsDue.current = false;
     },
@@ -358,14 +366,14 @@ export const DataProvider = ({
   );
 
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
-  const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
+  const fetchFresh = useCallback(async (): Promise<Read | null> => {
     const token = refreshes.next();
     const withHeld = captureHeld();
     const fresh = await loadLive();
     if (!refreshes.isLatest(token)) return null;
     // Taken after the read: saved filters can arrive while it is in flight.
     const savedFilters = current.current?.savedFilters ?? [];
-    return { ...fresh, savedFilters, snapshot: editWithEvidence(fresh.snapshot, withHeld) };
+    return { ...fresh, savedFilters, withHeld };
   }, [refreshes]);
 
   const refresh = useCallback(async () => {
@@ -422,6 +430,13 @@ export const DataProvider = ({
     await takeInRows(() => readBetweenSaves(tracker, fetchFresh, commitRead), bankRowsDue);
   }, [amend, tracker, fetchFresh, commitRead]);
 
+  // What the server last said under the edits it has not refused.
+  const replay = useCallback(() => {
+    const said = log.replay();
+    const now = current.current;
+    if (said && now) commit({ ...said, nowMs: now.nowMs });
+  }, [log, commit]);
+
   const edit = useCallback(
     async (
       change: (d: Loaded) => Loaded,
@@ -434,8 +449,8 @@ export const DataProvider = ({
       const after = current.current;
       const reread =
         wanted || (!!before && !!after && editCrossesOlder(before.snapshot, after.snapshot));
-      if (demo) return;
       const refused = log.add(change);
+      if (demo) return;
       tracker.start();
       let failure: { error: unknown } | null = null;
       try {
@@ -443,9 +458,7 @@ export const DataProvider = ({
       } catch (error) {
         failure = { error };
         refused();
-        const said = log.replay();
-        const now = current.current;
-        if (said && now) commit({ ...said, nowMs: now.nowMs });
+        replay();
       }
       // A read already under way reads again for this save, so it needs no second one.
       const owed = failure || (reread && !tracker.reading());
@@ -455,7 +468,7 @@ export const DataProvider = ({
       if (failure) throw failure.error;
       await read;
     },
-    [demo, update, commit, tracker, log, resync],
+    [demo, update, tracker, log, replay, resync],
   );
 
   const editSnapshot = useCallback(
@@ -470,6 +483,34 @@ export const DataProvider = ({
         stale,
       ),
     [edit],
+  );
+
+  const hold = useCallback(
+    (change: (s: Snapshot) => Snapshot) => {
+      const held = holdOverReads(change);
+      const apply = (d: Loaded) => ({ ...d, snapshot: editWithEvidence(d.snapshot, change) });
+      const reread = () =>
+        void edit(
+          (d) => d,
+          async () => {},
+          () => true,
+        );
+      const before = current.current?.snapshot;
+      update(apply);
+      const remove = log.add(apply);
+      const after = current.current?.snapshot;
+      if (before && after && (editNeedsReread(before) || editCrossesOlder(before, after))) reread();
+      return {
+        sent: held.sent,
+        drop: () => {
+          held.drop();
+          remove();
+          replay();
+          reread();
+        },
+      };
+    },
+    [edit, update, log, replay],
   );
 
   const patchTransaction = useCallback(
@@ -575,6 +616,7 @@ export const DataProvider = ({
         dismissInsight,
         edit,
         editSnapshot,
+        hold,
         refresh,
         takeIn,
         saves: tracker,
