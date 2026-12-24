@@ -42,6 +42,7 @@ export {
   type DateRange,
   rangeProblem,
   type ScheduleView,
+  scheduleRead,
   scheduleReadsFrom,
   scheduleView,
 } from "./view.ts";

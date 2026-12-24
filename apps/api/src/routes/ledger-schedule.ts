@@ -8,8 +8,8 @@ import {
   monthOf,
   rangeProblem,
   saveScheduleEntry,
+  scheduleRead,
   scheduleReadsFrom,
-  scheduleView,
 } from "@finances/core";
 import { type Context, Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
@@ -59,7 +59,7 @@ export const ledgerScheduleRoutes = (
     const snapshot = await ledger.snapshot(scheduleReadsFrom(day, from), day);
     const entries = await ledger.scheduleEntries();
     const range: DateRange = { from, to };
-    return c.json(scheduleView(entries, snapshot.transactions, range, day, snapshot.categories));
+    return c.json(scheduleRead(entries, snapshot.transactions, range, day, snapshot.categories));
   });
 
   app.post("/schedule", async (c) => {

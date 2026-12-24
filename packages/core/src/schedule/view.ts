@@ -50,3 +50,19 @@ export const scheduleView = (
 };
 
 export type ScheduleView = ReturnType<typeof scheduleView>;
+
+/** A read reaching back past the screen's window adds to the due dates, never to rows or edits. */
+export const scheduleRead = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  range: DateRange,
+  today: IsoDate,
+  categories: Category[],
+): ScheduleView => {
+  const since = scheduleReadsFrom(today);
+  const screen = transactions.filter((t) => t.date >= since);
+  return {
+    ...scheduleView(entries, screen, range, today, categories),
+    dues: settler(entries, transactions, today)(range.from, range.to),
+  };
+};
