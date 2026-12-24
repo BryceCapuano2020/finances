@@ -53,4 +53,19 @@ describe("the choice between equal waiting charges", () => {
       ["a", "z"],
     ]);
   });
+
+  it.each([
+    ["has the matching name", waiting("b", "2030-03-04", { countAsSpending: false })],
+    ["is dated nearer", waiting("b", "2030-03-05", { countAsSpending: false })],
+  ])("gives a counted charge the posted row before an excluded one that %s", (_, excluded) => {
+    const rows = [
+      waiting("a", "2030-03-04", { merchant: "Renamed" }),
+      excluded,
+      row("z", "2030-03-05"),
+    ];
+    expect(left(rows)).toEqual([
+      ["b", "z"],
+      ["b", "z"],
+    ]);
+  });
 });

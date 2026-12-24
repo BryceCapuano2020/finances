@@ -13,10 +13,6 @@ export const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b 
 
 const byId = (a: Transaction, b: Transaction): number => compareIds(a.id, b.id);
 
-// Totals leave excluded pending rows out before matching and lists do not, so they choose last.
-const excludedLast = (a: Transaction, b: Transaction): number =>
-  Number(a.countAsSpending === false) - Number(b.countAsSpending === false) || byId(a, b);
-
 const bucketKey = (t: Transaction): string =>
   `${t.accountId}|${t.amountCents}|${(t.sourceMerchant ?? t.merchant).toLowerCase()}`;
 
@@ -25,8 +21,9 @@ const bucketKey = (t: Transaction): string =>
  * and merchant, dated that day or the next. Sync already deletes a bank feed's pending row when its
  * posted row arrives, so two feed rows side by side are two charges. One posted row cancels one
  * pending row: same day first, then the same shown name, then by id, so the order of the rows
- * decides nothing. Only posted rows with a waiting amount are grouped and each date is
- * read once, so a long list stays cheap: screens run this again on every edit.
+ * decides nothing. Excluded pending rows choose after all the others, because totals leave them
+ * out before matching and lists do not. Only posted rows with a waiting amount are grouped and each
+ * date is read once, so a long list stays cheap: screens run this again on every edit.
  */
 export const postedCopies = (
   rows: Transaction[],
@@ -45,27 +42,28 @@ export const postedCopies = (
   for (const bucket of posted.values()) bucket.sort((a, b) => byId(a.row, b.row));
   const waiting = rows
     .filter((t) => t.pending && !alone.has(t.splitOf ?? t.id))
-    .sort(excludedLast)
+    .sort(byId)
     .flatMap((t) => {
       const bucket = posted.get(bucketKey(t));
       return bucket ? [{ t, bucket, day: dayNumber(t.date) }] : [];
     });
   const replaced = new Map<Transaction, Transaction>();
-  for (const gap of GAPS) {
-    for (const sameName of [true, false]) {
-      for (const { t, bucket, day } of waiting) {
-        if (replaced.has(t)) continue;
-        const match = bucket.find(
-          (p) =>
-            !p.taken &&
-            p.day - day === gap &&
-            (!sameName || p.row.merchant === t.merchant) &&
-            !(p.fromFeed && fromFeed(t)),
-        );
-        if (!match) continue;
-        match.taken = true;
-        replaced.set(t, match.row);
-      }
+  const turns = [false, true].flatMap((excluded) =>
+    GAPS.flatMap((gap) => [true, false].map((sameName) => ({ excluded, gap, sameName }))),
+  );
+  for (const { excluded, gap, sameName } of turns) {
+    for (const { t, bucket, day } of waiting) {
+      if (replaced.has(t) || (t.countAsSpending === false) !== excluded) continue;
+      const match = bucket.find(
+        (p) =>
+          !p.taken &&
+          p.day - day === gap &&
+          (!sameName || p.row.merchant === t.merchant) &&
+          !(p.fromFeed && fromFeed(t)),
+      );
+      if (!match) continue;
+      match.taken = true;
+      replaced.set(t, match.row);
     }
   }
   return replaced;
