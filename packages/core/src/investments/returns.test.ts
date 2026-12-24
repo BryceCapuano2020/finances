@@ -20,10 +20,16 @@ const flow = (accountId: string, date: string, dollars: number): InvestmentFlow 
   amountCents: dollars * 100,
 });
 
-const input = (accounts: Account[], balances: DatedBalance[], flows: InvestmentFlow[] = []) => ({
+const input = (
+  accounts: Account[],
+  balances: DatedBalance[],
+  flows: InvestmentFlow[] = [],
+  heldAccountIds: string[] = [],
+) => ({
   accounts,
   balances,
   flows,
+  heldAccountIds,
   prices: [],
 });
 
@@ -175,5 +181,61 @@ describe("shownReturns", () => {
     });
     expect(shown.accounts[0]?.marketChangeCents).toBe(165_000);
     expect(figures(shown.portfolio)).toEqual([1_900_000, 2_235_000, null, null, null]);
+  });
+});
+
+describe("whether deposits are known", () => {
+  const long = [
+    at("a", "2026-01-01", 1_000),
+    at("a", "2028-06-01", 4_000),
+    at("a", "2028-12-31", 5_000),
+    at("a", TO, 6_000),
+  ];
+  const roth = [at("a", FROM, 5_000), at("a", TO, 6_000)];
+  const cases: [string, DatedBalance[], InvestmentFlow[], string[], string, unknown[]][] = [
+    ["a quiet account with holdings took nothing in", roth, [], ["a"], FROM, [FROM, 0, 100_000]],
+    ["an account linked without holdings or flows", roth, [], [], FROM, [FROM, null, null]],
+    ["another account's holdings prove nothing", roth, [], ["b"], FROM, [FROM, null, null]],
+    [
+      "starts 730 days before the latest balance",
+      long,
+      [],
+      ["a"],
+      "2026-01-01",
+      ["2028-12-31", 0, 100_000],
+    ],
+    [
+      "starts at an older flow",
+      long,
+      [flow("a", "2028-06-01", 500)],
+      ["a"],
+      "2026-01-01",
+      ["2028-06-01", 0, 200_000],
+    ],
+    [
+      "keeps the whole range with nothing to know it by",
+      long,
+      [],
+      [],
+      "2026-01-01",
+      ["2026-01-01", null, null],
+    ],
+  ];
+  it.each(cases)("%s", (_, balances, flows, held, from, expected) => {
+    const given = input([invest("a", 6_000)], balances, flows, held);
+    const [row] = investmentReturns(given, from, TO).accounts;
+    expect([row?.startDate, row?.netContributionsCents, row?.marketChangeCents]).toEqual(expected);
+  });
+
+  it("is unknown for a range that ends before any fetched deposit", () => {
+    const given = input([invest("a", 6_000)], long, [], ["a"]);
+    const [row] = investmentReturns(given, "2026-01-01", "2028-06-30").accounts;
+    expect(row).toMatchObject({
+      startDate: "2026-01-01",
+      valueChangeCents: 300_000,
+      netContributionsCents: null,
+      marketChangeCents: null,
+      twr: null,
+    });
   });
 });

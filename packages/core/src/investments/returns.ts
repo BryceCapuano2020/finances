@@ -1,10 +1,12 @@
 import { addDays } from "../dates.ts";
-import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+import type { Account, Cents, DatedBalance, InvestmentFlow, IsoDate } from "../domain.ts";
 import { carriedTotal } from "./carry.ts";
 import type { Return } from "./chain.ts";
 import { contributionsSummary } from "./contributions.ts";
 import type { InvestmentInput } from "./performance.ts";
 import { timeWeightedReturn } from "./twr.ts";
+
+export const FLOW_HISTORY_DAYS = 730;
 
 export interface ReturnFigures {
   startValueCents: Cents | null;
@@ -37,6 +39,11 @@ const startOf = (balances: DatedBalance[], from: IsoDate, to: IsoDate): IsoDate 
 const balanceDate = (balances: DatedBalance[], date: IsoDate): IsoDate =>
   balances.reduce((latest, b) => (b.date <= date && b.date > latest ? b.date : latest), "");
 
+const flowsFetchedFrom = (balances: DatedBalance[], flows: InvestmentFlow[]): IsoDate => {
+  const latest = balanceDate(balances, "9999-12-31");
+  return [addDays(latest, -FLOW_HISTORY_DAYS), ...flows.map((f) => f.date)].sort()[0] as IsoDate;
+};
+
 const empty = (accountId: string, startDate: IsoDate | null): AccountReturn => ({
   accountId,
   startDate,
@@ -56,7 +63,11 @@ const accountReturn = (
 ): AccountReturn => {
   const balances = input.balances.filter((b) => b.accountId === account.id);
   const flows = input.flows.filter((f) => f.accountId === account.id);
-  const startDate = startOf(balances, from, to);
+  const firstDate = startOf(balances, from, to);
+  const fed = flows.length > 0 || input.heldAccountIds.includes(account.id);
+  const fetched = fed && firstDate ? flowsFetchedFrom(balances, flows) : null;
+  const known = firstDate !== null && fetched !== null && fetched <= to;
+  const startDate = known && fetched > firstDate ? fetched : firstDate;
   const valueCents = balances.some((b) => b.date > to)
     ? carriedTotal(balances, to)
     : account.balanceCents;
@@ -64,10 +75,10 @@ const accountReturn = (
   if (flows.length === 0 && valueCents === 0 && !startValueCents)
     return empty(account.id, startDate);
   const valueChangeCents = startValueCents === null ? null : valueCents - startValueCents;
-  const known = startDate !== null && flows.length > 0;
-  const netContributionsCents = known
-    ? contributionsSummary(flows, addDays(balanceDate(balances, startDate), 1), to).netCents
-    : null;
+  const netContributionsCents =
+    known && startDate
+      ? contributionsSummary(flows, addDays(balanceDate(balances, startDate), 1), to).netCents
+      : null;
   return {
     accountId: account.id,
     startDate,
@@ -79,7 +90,7 @@ const accountReturn = (
       valueChangeCents === null || netContributionsCents === null
         ? null
         : valueChangeCents - netContributionsCents,
-    twr: known ? timeWeightedReturn(balances, flows, startDate, to) : null,
+    twr: known && startDate ? timeWeightedReturn(balances, flows, startDate, to) : null,
   };
 };
 

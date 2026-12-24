@@ -212,6 +212,7 @@ const splitByAccount = (
           split(amountCents, (accountId, part) => ({ accountId, date, amountCents: part })),
         )
       : [],
+    heldAccountIds: availability.flows ? held.map((a) => a.id) : [],
     prices: [],
   };
 };

@@ -5,7 +5,10 @@ const BENCHMARK = "SPY";
 const PRICE_LOOKBACK_DAYS = 7;
 
 export const investmentInput = async (
-  ledger: Pick<LedgerReads, "accounts" | "accountBalances" | "investmentFlows" | "prices">,
+  ledger: Pick<
+    LedgerReads,
+    "accounts" | "accountBalances" | "heldAccountIds" | "investmentFlows" | "prices"
+  >,
   from: IsoDate,
   to: IsoDate,
 ): Promise<InvestmentInput> => {
@@ -16,5 +19,6 @@ export const investmentInput = async (
   const balances = (await ledger.accountBalances()).filter((b) => open.has(b.accountId));
   const flows = (await ledger.investmentFlows(from, to)).filter((f) => open.has(f.accountId));
   const prices = await ledger.prices(BENCHMARK, addDays(from, -PRICE_LOOKBACK_DAYS), to);
-  return { accounts, balances, flows, prices };
+  const heldAccountIds = (await ledger.heldAccountIds()).filter((id) => open.has(id));
+  return { accounts, balances, flows, heldAccountIds, prices };
 };
