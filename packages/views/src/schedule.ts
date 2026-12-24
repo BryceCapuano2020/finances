@@ -15,7 +15,7 @@ import { type IconKey, iconFor } from "./category-icon.ts";
 import { sortCategories } from "./category-order.ts";
 import { type Params, prepare, text, type View, type ViewContext } from "./context.ts";
 import { longerRows } from "./longer-rows.ts";
-import { type Draft, draftOf, rebased } from "./schedule-draft.ts";
+import { type Draft, draftOf, type FormDraft, rebased } from "./schedule-draft.ts";
 import { amountText, cadenceText, dateText, editText, problemText } from "./schedule-text.ts";
 
 export type ScheduleTone = "in" | "caution" | "accent" | "muted" | null;
@@ -159,12 +159,6 @@ const DAYS = [
 ];
 
 const NONE = { value: "", label: "None" };
-
-type FormDraft = Omit<Draft, "second" | "accountId" | "categoryId"> & {
-  second: string;
-  accountId: string;
-  categoryId: string;
-};
 
 const kept = ({ base, draft }: Params, fresh: FormDraft): FormDraft =>
   base && draft

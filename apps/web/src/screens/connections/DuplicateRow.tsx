@@ -1,24 +1,11 @@
 import type { DuplicatePair, DuplicateSide } from "@finances/core";
+import { carried } from "@finances/views/connections/sides";
 import { CornerDownRight } from "lucide-react";
 import { memo } from "react";
 import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
 import { sidesDiffer, sideTitle } from "../../lib/merchant.ts";
 import { rowDate } from "../../lib/plaidReview.ts";
-
-const NAMES: Record<string, string> = {
-  merchant: "name",
-  count_as_spending: "Exclude",
-  reviewed_kept: "Bank review stays",
-};
-
-const carried = (field: string) => {
-  const key = field.replace("_kept", "");
-  const name = NAMES[field] ?? NAMES[key] ?? key;
-  if (name.startsWith("Bank")) return name;
-  if (key !== field) return `Bank ${name} stay${name === "notes" ? "" : "s"}`;
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-};
 
 const Side = ({ side, label }: { side: DuplicateSide; label?: string }) => {
   const { today } = useData();

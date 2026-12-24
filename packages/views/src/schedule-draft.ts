@@ -25,6 +25,19 @@ export interface Draft {
   endsOn: string;
 }
 
+export type FormDraft = Omit<Draft, "second" | "accountId" | "categoryId"> & {
+  second: string;
+  accountId: string;
+  categoryId: string;
+};
+
+export const draftFrom = (form: FormDraft): Draft => ({
+  ...form,
+  second: form.second === "last" ? "last" : (Number(form.second) as MonthDay),
+  accountId: form.accountId || null,
+  categoryId: form.categoryId || null,
+});
+
 export const draftOf = (row: ScheduleRow | null, today: IsoDate): Draft => {
   if (!row)
     return {
