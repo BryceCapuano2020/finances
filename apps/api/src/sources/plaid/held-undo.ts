@@ -1,4 +1,5 @@
 import { changeLog } from "../../db/changes/capture.ts";
+import { closeSpent } from "../../db/changes/spent.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { bankAccounts, bankData, bankRowIds, nameDropped } from "../../db/write/bank-removal.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
@@ -73,12 +74,13 @@ export const undoHeld = async (
   if (blocked) return { blocked };
   const rowIds = await bankRowIds(db, ids);
   const log = changeLog(db, SYNC_ACTOR, () => stamp);
-  const logged = (removals: ReturnType<typeof bankData>) =>
+  const logged = (removals: ReturnType<typeof bankData>, id?: string) =>
     log.logged(
       removals.map((r) => r.capture),
       removals.map((r) => r.statement),
-      { connectionId: itemId },
+      { connectionId: itemId, ...(id && { id }) },
     );
+  const removal = crypto.randomUUID();
   try {
     const undone = await d1Ledger(db, () => stamp).undoSession(session, {
       allowSync: true,
@@ -86,7 +88,8 @@ export const undoHeld = async (
       first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, ids, session, drop)],
       also: [
         ...logged(bankData(db, ids, rowIds)),
-        ...logged(bankAccounts(db, ids)),
+        ...logged(bankAccounts(db, ids), removal),
+        closeSpent(db, [session], removal),
         ...nameDropped(db, dropped),
         ...holdAgain(db, itemId, ids, error),
       ],

@@ -1,6 +1,7 @@
 import type { ChangeRow } from "@finances/core";
 import { changeLog } from "../../db/changes/capture.ts";
 import { byKey, capture } from "../../db/changes/index.ts";
+import { closeSpent } from "../../db/changes/spent.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { bankAccounts, bankData, bankRowIds, nameDropped } from "../../db/write/bank-removal.ts";
 import { PLAID_PREFIX } from "./bank-rows.ts";
@@ -102,19 +103,21 @@ export const undoLink = async (
   const { runs, known, sessions, since, made } = scope;
   const rowIds = await bankRowIds(db, made);
   const log = changeLog(db, SYNC_ACTOR, () => stamp);
-  const removed = (removals: ReturnType<typeof bankData>) =>
+  const removed = (removals: ReturnType<typeof bankData>, id?: string) =>
     log.logged(
       removals.map((r) => r.capture),
       removals.map((r) => r.statement),
-      { connectionId: itemId },
+      { connectionId: itemId, ...(id && { id }) },
     );
+  const removal = crypto.randomUUID();
   const undo = d1Ledger(db, () => stamp).undoSession(sessions, {
     allowSync: true,
     alsoWhenStale: true,
     first: [db.prepare("PRAGMA defer_foreign_keys = on"), guardEdits(db, made, since, drop)],
     also: [
       ...removed(bankData(db, made, rowIds)),
-      ...removed(bankAccounts(db, made)),
+      ...removed(bankAccounts(db, made), removal),
+      closeSpent(db, sessions, removal),
       ...nameDropped(db, dropped),
       ...known.map((run) => runs.undone(run.id, stamp)),
       db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
