@@ -100,9 +100,9 @@ struct WealthInvestmentChart: View {
             HStack(spacing: 12) {
                 Text("Portfolio")
                 Spacer(minLength: 0)
-                Text(tip.value).monospacedDigit().fontWeight(.semibold)
+                Text(tip.short).monospacedDigit().fontWeight(.semibold)
             }
-            if let reference = tip.reference {
+            if let reference = tip.shortReference {
                 HStack(spacing: 12) {
                     Text("SPY")
                     Spacer(minLength: 0)

@@ -58,8 +58,10 @@ const chartOf = (
       const against = reference.get(p.date);
       return {
         date: dateInputLabel(p.date),
-        value: formatAxis(p.cents),
-        reference: against === undefined ? null : formatAxis(against),
+        value: money.formatDollars(p.cents),
+        reference: against === undefined ? null : money.formatDollars(against),
+        short: formatAxis(p.cents),
+        shortReference: against === undefined ? null : formatAxis(against),
       };
     }),
     low: axis.lo,

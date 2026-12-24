@@ -125,6 +125,8 @@ public struct WealthView: Codable, Sendable, Equatable {
                 public var date: String
                 public var value: String
                 public var reference: String?
+                public var short: String
+                public var shortReference: String?
             }
 
             public struct ValueTick: Codable, Sendable, Equatable {
