@@ -9,9 +9,9 @@ import "./connect.css";
 
 const PRODUCT = "Ingot";
 
-const NOTES = [
-  "Read covers 12 tools: accounts, transactions, spending, cash flow, plans.",
-  "Write covers 13 tools and appears as one change per call in Activity.",
+const notes = ({ read, write }: ConsentRequest["tool_counts"]) => [
+  `Read covers ${read} tools: accounts, transactions, spending, cash flow, plans.`,
+  `Write covers ${write} tools and appears as one change per call in Activity.`,
   "All accounts are shared, including future ones.",
   "The connection expires after 30 days unused. Revoke any time in Settings.",
 ];
@@ -119,7 +119,7 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
           Details <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
         </summary>
         <ul>
-          {NOTES.map((note) => (
+          {notes(request.tool_counts).map((note) => (
             <li key={note}>{note}</li>
           ))}
         </ul>

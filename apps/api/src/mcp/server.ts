@@ -11,6 +11,7 @@ import {
   servedOutput,
   standardSchema,
 } from "./schema.ts";
+import { READ, WRITE } from "./scopes.ts";
 import { WRITE_RESULT, writeInput } from "./shapes.ts";
 
 const SERVER_VERSION = "1.0.0";
@@ -20,8 +21,13 @@ export interface Prepared {
   limits: LimitStore;
 }
 
-const visibleTools = (tools: readonly ToolDef[], connection: ConnectionInfo) =>
+const visibleTools = (tools: readonly ToolDef[], connection: Pick<ConnectionInfo, "scopes">) =>
   ordered(tools).filter((t) => connection.scopes.includes(t.scope));
+
+export const toolCounts = (tools: readonly ToolDef[]) => {
+  const read = visibleTools(tools, { scopes: [READ] }).length;
+  return { read, write: visibleTools(tools, { scopes: [READ, WRITE] }).length - read };
+};
 
 const respond = (outcome: Outcome<unknown>) => {
   const structured = outcome.ok ? outcome.value : { error: outcome.error };

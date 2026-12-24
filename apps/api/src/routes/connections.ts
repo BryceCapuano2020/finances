@@ -4,7 +4,9 @@ import { Hono } from "hono";
 import { decodeJwt } from "jose";
 import { type Connection, connectionsStore } from "../mcp/auth/connections-store.ts";
 import { approve, revokeConnection } from "../mcp/auth/grants.ts";
+import { TOOLS } from "../mcp/registry.ts";
 import { WRITE } from "../mcp/scopes.ts";
+import { toolCounts } from "../mcp/server.ts";
 
 interface ConnectionsEnv {
   DB: D1Database;
@@ -76,6 +78,7 @@ export const connectionRoutes = () => {
       redirect_uri: r.request.redirectUri,
       scopes: r.request.scope,
       write_requested: r.request.scope.includes(WRITE),
+      tool_counts: toolCounts(TOOLS),
     });
   });
 
