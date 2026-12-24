@@ -147,7 +147,7 @@ struct CashFlowScreen: View {
             try? await Task.sleep(for: .milliseconds(300))
             choices = asked.choices
             if let node = asked.node { picked = Picked(id: node) }
-            if choices != CashFlowChoices() || asked.kind != nil || asked.steps != 0 { return }
+            if self.params != params { return }
         }
         let loaded: CashFlowView? = await store.view("cashFlow", params)
         guard !Task.isCancelled else { return }
