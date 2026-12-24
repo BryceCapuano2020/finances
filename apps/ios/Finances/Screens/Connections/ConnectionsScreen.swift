@@ -72,11 +72,10 @@ struct ConnectionsScreen: View {
         }
         .navigationDestination(item: $reviewing) { LinkReviewScreen(itemId: $0.id) }
         .navigationDestination(isPresented: $showsDuplicates) { DuplicatesScreen() }
-        .refreshable {
-            await store.reload()
-            await read()
+        .refreshable { await store.reload() }
+        .task(id: store.settled) {
+            if store.settled != nil { await read() }
         }
-        .task(id: store.revision) { await read() }
         .onChange(of: phase) {
             if phase == .active { Task { await read() } }
         }
@@ -158,7 +157,6 @@ struct ConnectionsScreen: View {
         syncing = true
         refresh = Task {
             refusal = await store.syncBanks()
-            await read()
             syncing = false
         }
     }

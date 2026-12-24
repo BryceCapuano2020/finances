@@ -4,7 +4,11 @@ public protocol SnapshotSource: Sendable {
     func snapshot(from: String, to: String) async throws -> String
 }
 
-public struct ApiClient: SnapshotSource, ApiWriter {
+public protocol KeyChecking: Sendable {
+    func check(_ credentials: Credentials) async throws
+}
+
+public struct ApiClient: SnapshotSource, ApiWriter, KeyChecking {
     static let timeout: TimeInterval = 20
     static let syncTimeout: TimeInterval = 300
 
@@ -24,6 +28,14 @@ public struct ApiClient: SnapshotSource, ApiWriter {
 
     public func send(_ request: ApiRequest) async throws -> Data {
         guard let stored = try credentials.load() else { throw ApiError.missingCredentials }
+        return try await send(request, signedBy: stored)
+    }
+
+    public func check(_ credentials: Credentials) async throws {
+        _ = try await send(ApiRequest(method: .get, path: "api/sync-status", body: nil), signedBy: credentials)
+    }
+
+    private func send(_ request: ApiRequest, signedBy stored: Credentials) async throws -> Data {
         guard let url = URL(string: request.path, relativeTo: stored.baseURL.appending(path: ""))?.absoluteURL else {
             throw ApiError.status(400)
         }
@@ -40,6 +52,7 @@ public struct ApiClient: SnapshotSource, ApiWriter {
         let wait = request.path == "api/plaid/sync" ? Self.syncTimeout : Self.timeout
         var urlRequest = URLRequest(url: url, timeoutInterval: wait)
         urlRequest.httpMethod = request.method.rawValue
+        urlRequest.httpShouldHandleCookies = false
         urlRequest.httpBody = request.body.map { Data($0.utf8) }
         urlRequest.setValue(stored.clientId, forHTTPHeaderField: "CF-Access-Client-Id")
         urlRequest.setValue(stored.clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")

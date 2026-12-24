@@ -13,8 +13,8 @@ public enum ApiError: Error, Equatable {
     static func check(_ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse else { return }
         if [401, 403].contains(http.statusCode) { throw ApiError.expired }
-        if http.value(forHTTPHeaderField: "Content-Type")?.contains("text/html") == true { throw ApiError.expired }
         if !(200..<300).contains(http.statusCode) { throw ApiError.status(http.statusCode) }
+        if http.value(forHTTPHeaderField: "Content-Type")?.contains("text/html") == true { throw ApiError.expired }
     }
 
     static func from(_ error: Error) -> Error {

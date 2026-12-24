@@ -27,6 +27,8 @@ public final class AppStore {
     public private(set) var undoable: Undo?
     public private(set) var undone: Undone?
     public private(set) var notice: String?
+    public private(set) var signedIn: Bool
+    private var signIns = 0
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
@@ -50,6 +52,7 @@ public final class AppStore {
         exports: ExportFolder = ExportFolder()
     ) {
         exports.clear()
+        signedIn = (try? credentials.load()) != nil
         self.logic = logic
         self.credentials = credentials
         self.snapshots = snapshots
@@ -257,14 +260,50 @@ public final class AppStore {
 
     public func save(_ new: Credentials) throws {
         try credentials.save(new)
+        signedIn = true
+    }
+
+    public func signIn(_ new: Credentials, accepted: () -> Void = {}) async -> String? {
+        signIns += 1
+        let attempt = signIns
+        do {
+            guard let keys = writer as? KeyChecking else { throw ApiError.offline }
+            try await keys.check(new)
+        } catch ApiError.expired {
+            return "Wrong key"
+        } catch ApiError.status(let code) {
+            return "The server answered \(code)"
+        } catch {
+            return "Cannot reach the server"
+        }
+        guard attempt == signIns else { return nil }
+        flush()
+        await writes?.value
+        guard attempt == signIns else { return nil }
+        let moved = storedCredentials().map { $0.baseURL != new.baseURL } ?? false
+        do { try save(new) } catch { return error.localizedDescription }
+        if moved {
+            await drop()
+            await snapshots.clear()
+        }
+        accepted()
+        await load(demo: false)
+        return nil
+    }
+
+    public func show(demo: Bool) async {
+        guard demo != self.demo || loads == 0 || (!hasData && sync != .syncing) else { return }
+        await load(demo: demo)
     }
 
     public func signOut() async {
+        signIns += 1
         flush()
         await writes?.value
         loads += 1
         sync = .needsCredentials
         try? credentials.clear()
+        signedIn = false
         await drop()
         await snapshots.clear()
     }

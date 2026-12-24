@@ -39,11 +39,10 @@ struct SettingsScreen: View {
             }
         }
         .navigationTitle("Settings")
-        .task(id: store.revision) { await readServer() }
-        .refreshable {
-            await store.reload()
-            await readServer()
+        .task(id: store.settled) {
+            if store.settled != nil { await readServer() }
         }
+        .refreshable { await store.reload() }
         .loading($status, from: "syncStatus", with: params)
     }
 

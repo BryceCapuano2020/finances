@@ -23,7 +23,7 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoToast() }
-        .task(id: demo) { await store.load(demo: demo) }
+        .task(id: demo) { await store.show(demo: demo) }
         .onChange(of: phase) {
             if phase == .background { sendHeld() }
             if phase == .active { Task { await store.returned() } }
