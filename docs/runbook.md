@@ -22,6 +22,24 @@ cd apps/api
 w() { npx -y -p "node@$(cat ../../.nvmrc)" -- npx wrangler "$@"; }
 ```
 
+## Alerts
+
+An alert is one `alert.raised` line in Workers Logs and one `console.error` named `alert:<kind>`. It is raised once. It stays open in the `check_alerts` table until a later check finds the cause gone.
+
+Each **Look** below is a read-only query in [metrics.md](metrics.md#checks-and-alerts). **Owner's yes needed** to run one, and for anything that changes the app.
+
+| Alert | Means | Look | Do | Leave it when |
+|---|---|---|---|---|
+| `item_error` | A live bank connection reports an error. | Bank errors | Follow [Bank sync fails](#bank-sync-fails). | The bank or Plaid is down. It clears after the first good sync. |
+| `sync_stale` | A live bank with no error has not synced for more than a day. A new bank counts from when it was linked. | Quiet banks | **Owner's yes needed.** Ask an agent to run `sync_now`. Then read Workers Logs for `webhook.received` and `cron.run`. | The next cron run is due within six hours and the bank is only a little late. |
+| `sync_failed` | The latest sync from one source failed in the last day. The subject `job` means the whole scheduled sync threw. | Sync runs | Read the error. Then follow [Bank sync fails](#bank-sync-fails). If it started with a release, roll back the app. | One failure, and the next cron run succeeds. |
+| `tie_out` | A cash or card balance moved by an amount its transactions do not explain, on more than one day. | Open alerts, then Balance moves | Compare the account with the bank's own site. Follow [Figures look wrong](#figures-look-wrong). | The bank matches the app today. Banks sometimes post a balance days before its rows. |
+| `duplicates` | An account has rows from the last 30 days that are surely the same money twice. | Open alerts, then Repeated amounts | Open Settings, Connections, Duplicates. **Owner's yes needed** to merge a pair. Activity can undo it. | Both charges are real, such as two equal purchases on one day. |
+
+Checks of balances and duplicates run once a day, on the first cron run after midnight in the app's time zone. A fixed cause can take a day to clear. A line `daily checks failed` in the logs means a check did not run, so silence that day proves nothing.
+
+Pausing or removing a bank closes its alerts. An alert already stuck that way closes on the next run.
+
 ## Bank sync fails
 
 Syncs start from Plaid's webhook, a cron every 6 hours, Resume or Sign in, and the `sync_now` agent tool.
@@ -61,11 +79,23 @@ mkdir -p ../../private/investigate
 w d1 export finances --remote --output ../../private/investigate/copy.sql
 ```
 
-To open it, run the first drill block from the repo root with its first line changed to `export DRILL="$PWD/private/investigate"`. Then load the copy into the empty database. Skip the migrations and the seed. Delete the folder when done.
+To open the copy, load it into an empty local database. Run this from the repo root. Delete the folder when done.
 
 ```bash
-d1 execute DB --file "$DRILL/copy.sql"
+export COPY="$PWD/private/investigate"
+cat > "$COPY/wrangler.json" <<JSON
+{
+  "name": "investigate",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "investigate", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ]
+}
+JSON
+npx -y -p "node@$(cat .nvmrc)" -- npx wrangler d1 execute DB --config "$COPY/wrangler.json" --local --file "$COPY/copy.sql"
 ```
+
+A copy with a very long text value, or with a zero byte in text, does not load this way. Stored values today are far shorter than that limit.
 
 SQL totals are not the app's figures. Those come from `packages/core`.
 
@@ -110,7 +140,7 @@ This loses everything written after the restore point.
 1. Stop the release coming back. Pause any scheduled deploy now.
 2. **Owner's yes needed.** Roll back the app as above, so the bad code stops writing.
 3. **Owner's yes needed.** Export a copy as above. It keeps the rows you are about to lose.
-4. Take the restore point from the deploy log. Use the line for the first bad release, not the newest line. Without a log, **Owner's yes needed**, ask for a time well before that release's tag time.
+4. Take the restore point from the deploy log. `deploy.sh` also prints it as `Restore point:`. Use the line for the first bad release, not the newest line. Without a log, **Owner's yes needed**, ask for a time well before that release's tag time.
 
 ```bash
 w d1 time-travel info finances --timestamp=<UTC time, like 2026-01-02T03:04:05Z>
@@ -135,63 +165,12 @@ Then check these. **Owner's yes needed** for each.
 
 ## Restore drill, local only
 
-Rehearses export, damage and reload with made up rows. It uses its own config in a temporary folder, so it never reads your dev database. The database id is fake and every command says `--local`. Time Travel has no part in it, because it only works on the real database.
-
-Run from the repo root after `npm ci`.
-
 ```bash
-export DRILL="$(mktemp -d)"
-cat > "$DRILL/wrangler.json" <<JSON
-{
-  "name": "drill",
-  "compatibility_date": "2026-12-01",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "drill",
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "$PWD/apps/api/migrations"
-    }
-  ]
-}
-JSON
-d1() { npx -y -p "node@$(cat .nvmrc)" -- npx wrangler d1 "$@" --config "$DRILL/wrangler.json" --local; }
+npx -y -p node@24 -- apps/api/scripts/restore-drill.sh
 ```
 
-Build the database and add rows.
+It runs every night, and a failure holds the release. To run it by hand, do it after `npm ci`. It takes under a minute on an idle machine. It takes no arguments and never touches a remote database or a token.
 
-```bash
-d1 migrations apply DB
-cat > "$DRILL/seed.sql" <<'SQL'
-INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at)
-VALUES ('a1', 'demo', 'x1', 'Drill Checking', 'Drill Bank', 'depository', 'checking', 10000, '2026-01-02T00:00:00Z');
-INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
-VALUES ('c1', 'Drill Food', 'Drill', 'expense', NULL, 0, 'x', 0);
-INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, notes, pending, reviewed)
-VALUES ('t1', 'a1', '2026-01-02', -100, 'Drill Shop', 'DRILL', 'c1', '', 0, 1),
-       ('t2', 'a1', '2026-01-02', -100, 'Drill Shop', 'DRILL', 'c1', '', 0, 0);
-SQL
-d1 execute DB --file "$DRILL/seed.sql"
-```
+It builds a throwaway database from every migration and fills every table and column with made up rows. It records a count and a checksum for each table. It exports, damages the rows, loads the export into a second empty database and compares. Any difference fails it. A new table or column fails it until `restore-drill-seed.sql` has a value for it.
 
-Check, back up, break, check again. The second check shows `-400`.
-
-```bash
-check() { d1 execute DB --command "SELECT COUNT(*) AS n, SUM(amount_cents) AS cents, (SELECT COUNT(*) FROM sqlite_master) AS objects FROM transactions"; }
-check
-d1 export DB --output "$DRILL/backup.sql"
-d1 execute DB --command "UPDATE transactions SET amount_cents = amount_cents * 2; DROP TABLE insights"
-check
-```
-
-Throw the database away, reload the backup and compare. The third check matches the first, and `diff` prints `DRILL PASSED`.
-
-```bash
-rm -rf "$DRILL/.wrangler"
-d1 execute DB --file "$DRILL/backup.sql"
-check
-d1 export DB --output "$DRILL/restored.sql"
-diff <(sort "$DRILL/backup.sql") <(sort "$DRILL/restored.sql") && echo "DRILL PASSED"
-d1 migrations list DB
-rm -rf "$DRILL"
-```
+It proves that an export of this schema loads again with the same values, row order and schema. It does not prove that Time Travel works, because that exists only on the real database. It does not prove that a copy of the real data loads. Row ids are numbered afresh by a load, so only their order is compared.
