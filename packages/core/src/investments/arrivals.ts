@@ -130,7 +130,6 @@ const sentFor = (deposit: InvestmentFlow, flows: InvestmentFlow[]) =>
 
 /**
  * Flows without a first deposit dated late, which is already inside the account's first balance.
- * One that another account reports sending stays, as the two cancel.
  */
 export const newMoney = (balances: DatedBalance[], flows: InvestmentFlow[]): InvestmentFlow[] => {
   const firsts = new Map(
@@ -143,12 +142,7 @@ export const newMoney = (balances: DatedBalance[], flows: InvestmentFlow[]): Inv
   );
   return flows.filter((f) => {
     const { rows, first } = firsts.get(f.accountId) as { rows: DatedBalance[]; first?: Arrival };
-    return (
-      !first ||
-      f.date <= first.date ||
-      !insideFirstBalance(f, first, rows) ||
-      sentFor(f, flows).some((o) => sameMoney(-o.amountCents, f.amountCents))
-    );
+    return !first || f.date <= first.date || !insideFirstBalance(f, first, rows);
   });
 };
 
@@ -322,6 +316,30 @@ const marketMoved = (own: DatedBalance[], flows: InvestmentFlow[], step: Step): 
   return ratio >= 1 / COMPARABLE && ratio <= COMPARABLE;
 };
 
+// Deposits of an account that opens after `from` which are already in its first balance.
+const openingDeposits = (
+  balances: DatedBalance[],
+  flows: InvestmentFlow[],
+  from: IsoDate,
+): InvestmentFlow[] => {
+  const kept = new Set(newMoney(balances, flows));
+  const { rows } = stepsOf(balances, from, from);
+  return flows.filter((f) => {
+    const first = rows.get(f.accountId)?.find((b) => b.balanceCents > 0)?.date;
+    return f.amountCents > 0 && !!first && first > from && (f.date <= first || !kept.has(f));
+  });
+};
+
+/** Opening deposits another account reports sending, which a total counts so the two cancel. */
+export const movedIn = (
+  balances: DatedBalance[],
+  flows: InvestmentFlow[],
+  from: IsoDate,
+): InvestmentFlow[] =>
+  openingDeposits(balances, flows, from).filter((deposit) =>
+    sentFor(deposit, flows).some((o) => sameMoney(-o.amountCents, deposit.amountCents)),
+  );
+
 /**
  * Moves only one bank reports. `moved` is the other end of each one whose size and days match.
  * `unclear` says a large change could be that end but does not match. `concerned` are the accounts
@@ -354,10 +372,12 @@ export const oneSidedMoves = (
   const redated = new Map<InvestmentFlow, IsoDate>();
   const used = new Set<Step>();
   let unclear = false;
-  const kept = new Set(newMoney(balances, flows));
-  for (const dropped of flows.filter((f) => !kept.has(f) && f.date > from && f.date <= to))
-    for (const sent of sentFor(dropped, flows))
-      concerned.add(dropped.accountId).add(sent.accountId);
+  // An opening deposit holding more than another account sent leaves what was new unsaid.
+  for (const deposit of openingDeposits(balances, flows, from).filter((f) => f.date <= to)) {
+    const sent = sentFor(deposit, flows);
+    if (sent.some((o) => sameMoney(-o.amountCents, deposit.amountCents))) continue;
+    for (const o of sent) concerned.add(deposit.accountId).add(o.accountId);
+  }
   // An account emptied without a report says as much as one: the money may show in another.
   const emptied = steps
     .filter((s) => s.before > 0 && s.before + s.change === 0 && !told(s))

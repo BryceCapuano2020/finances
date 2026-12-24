@@ -7,7 +7,7 @@ import type {
   PricePoint,
 } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
-import { newMoney, oneSidedMoves, returnFlows } from "./arrivals.ts";
+import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import { type Benchmark, benchmarkReturn, type ValuePoint } from "./benchmark.ts";
 import type { Return } from "./chain.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
@@ -94,7 +94,7 @@ export const investmentPerformance = (
   const told = counted && oneSidedMoves(balances, flows, startDate, asOf).concerned.size === 0;
   return {
     ...base,
-    contributions: told ? contributionsSummary(newMoney(balances, flows), from, asOf) : null,
+    contributions: told ? contributionsSummary(returns.paidIn, "", asOf) : null,
     twr: counted && timeWeightedReturn(balances, counted, startDate, asOf),
     benchmark:
       !counted || !drawn || prices.length === 0 || !start

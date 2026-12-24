@@ -27,13 +27,14 @@ export const shownReturn = (row: AccountReturn, stale: ReadonlySet<string>): Acc
   stale.has(row.accountId) ? { ...row, ...UNKNOWN, twr: null } : row;
 
 export const shownReturns = (
-  { accounts, portfolio, depositsKnown }: InvestmentReturns,
+  { accounts, portfolio, depositsKnown, paidIn }: InvestmentReturns,
   stale: ReadonlySet<string>,
 ): InvestmentReturns => {
   const hide = (a: AccountReturn) => shownReturn(a, stale);
   const anyStale = accounts.some((a) => stale.has(a.accountId));
   return {
     depositsKnown,
+    paidIn,
     accounts: accounts.map(hide),
     portfolio: {
       ...portfolio,
