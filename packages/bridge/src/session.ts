@@ -88,7 +88,7 @@ export const open = (json: string, today: string, since?: number): string =>
     const lists = Object.fromEntries(
       LIST_NAMES.flatMap((name) => (before?.[name] ? [[name, before[name]]] : [])),
     );
-    const kept = { ...lists, ...keptBankEdits(before), ...snapshot };
+    const kept = { ...lists, ...keptBankEdits(before, since !== undefined), ...snapshot };
     const saved = replay({ snapshot: kept, older }, missed);
     const pages = held?.pages ?? new Map();
     held = { saved, shown: replay(saved, pending(edits)), today, edits, answers: new Map(), pages };

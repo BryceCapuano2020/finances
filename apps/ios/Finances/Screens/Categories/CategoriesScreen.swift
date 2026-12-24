@@ -41,7 +41,7 @@ struct CategoriesScreen: View {
             ForEach(group.rows) { line($0) }
         } header: {
             SectionTitle(title: group.title) {
-                Text("Transactions").foregroundStyle(.secondary)
+                Text("Transactions").foregroundStyle(Color.secondary)
             }
         }
     }

@@ -16,22 +16,9 @@ enum ExportFile: String, CaseIterable, Identifiable {
 }
 
 struct SharedFile: Identifiable {
-    private static let folder = URL.temporaryDirectory.appending(path: "export", directoryHint: .isDirectory)
-
     let url: URL
 
     var id: URL { url }
-
-    init(name: String, data: Data) throws {
-        Self.clear()
-        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        url = Self.folder.appending(path: name)
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-    }
-
-    static func clear() {
-        try? FileManager.default.removeItem(at: folder)
-    }
 }
 
 struct ShareSheet: UIViewControllerRepresentable {

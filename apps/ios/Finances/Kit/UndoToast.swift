@@ -8,7 +8,23 @@ struct UndoToast: View {
 
     var body: some View {
         ZStack {
-            if let undo = store.undoable {
+            if let notice = store.notice {
+                Text(notice)
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+                    .padding(.horizontal)
+                    .padding(.bottom, lift)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: notice) {
+                        try? await Task.sleep(for: Self.shownFor)
+                        guard !Task.isCancelled else { return }
+                        store.dismissNotice()
+                    }
+            } else if let undo = store.undoable {
                 HStack(spacing: 12) {
                     Text(undo.label)
                         .font(.subheadline)
@@ -34,5 +50,6 @@ struct UndoToast: View {
             }
         }
         .animation(.snappy, value: store.undoable)
+        .animation(.snappy, value: store.notice)
     }
 }

@@ -12,6 +12,7 @@ struct ConnectionsScreen: View {
     @State private var showsDuplicates = false
     @State private var syncing = false
     @State private var refusal: String?
+    @State private var refresh: Task<Void, Never>?
     @State private var launch = UserDefaults.standard.string(forKey: "connState")
 
     private struct ServerReads: Hashable {
@@ -43,6 +44,10 @@ struct ConnectionsScreen: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
+        }
+        .onDisappear {
+            refresh?.cancel()
+            syncing = false
         }
         .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
@@ -151,7 +156,7 @@ struct ConnectionsScreen: View {
 
     private func syncBanks() {
         syncing = true
-        Task {
+        refresh = Task {
             refusal = await store.syncBanks()
             await read()
             syncing = false

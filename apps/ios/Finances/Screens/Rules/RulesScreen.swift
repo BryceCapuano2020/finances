@@ -23,7 +23,7 @@ struct RulesScreen: View {
                         rows(view.rows)
                     } header: {
                         SectionTitle(title: "Order") {
-                            Text("Matches").foregroundStyle(.secondary)
+                            Text("Matches").foregroundStyle(Color.secondary)
                         }
                     }
                 }
