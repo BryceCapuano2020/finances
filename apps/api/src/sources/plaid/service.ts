@@ -239,9 +239,11 @@ export const plaidService = (
         return error ? refusedMatch(error) : ok(null);
       }),
     matchedAlready: (id, body) =>
-      onItem(id, async (_, item) =>
-        ok(isConfirmation(body) && (await alreadyMatched(env.DB, item, body))),
-      ),
+      onItem(id, async (_, item) => {
+        if (!isConfirmation(body)) return ok(false);
+        const { refusal, done } = await alreadyMatched(env.DB, item.itemId, body);
+        return refusal ? refusedMatch(refusal) : ok(done);
+      }),
     confirmMatches: (id, body) =>
       onItem(id, async (config, item) => {
         const started = await confirmItem(env, deps, config, item, body);

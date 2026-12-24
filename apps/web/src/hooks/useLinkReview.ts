@@ -28,6 +28,9 @@ const DEMO_STOPPED: LinkProgress = {
   error: "The bank took too long to answer",
 };
 
+const isStale = (e: unknown) =>
+  e instanceof ApiError && (e.body as { stale?: boolean } | undefined)?.stale === true;
+
 export const useLinkReview = (itemId: string) => {
   const { demo, edit, refresh, allAccounts, nowMs, plaidItems } = useData();
   const items = useRef(plaidItems);
@@ -134,7 +137,13 @@ export const useLinkReview = (itemId: string) => {
       setStatus("saved");
     } catch (e) {
       if (e instanceof ApiError && e.status === 408) linked({ ...NO_PROGRESS, status: "linking" });
-      else setError(errorMessage(e));
+      else {
+        if (isStale(e)) {
+          await refresh();
+          load();
+        }
+        setError(errorMessage(e));
+      }
     } finally {
       setBusy(false);
     }

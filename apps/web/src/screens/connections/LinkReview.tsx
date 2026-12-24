@@ -116,6 +116,9 @@ export const LinkReview = () => {
             </Button>
           </div>
         ) : null}
+        {status !== "ready" || preview?.accounts.length === 0 ? (
+          <ErrorText message={review.error} />
+        ) : null}
         {status === "linking" ? (
           <Linking
             name={name}

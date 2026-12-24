@@ -116,7 +116,10 @@ export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
         const body: unknown = await c.req.json().catch(() => null);
         if (!isConfirmation(body)) return c.json({ error: "matches is required" }, 400);
         const started = await confirmItem(c.env, deps, config, item, body);
-        if (!started.ok) return c.json({ error: started.error }, 409);
+        if (!started.ok) {
+          const stale = "stale" in started && started.stale;
+          return c.json({ error: started.error, ...(stale ? { stale } : {}) }, 409);
+        }
         kickLink(c, deps, config, item.itemId);
         return c.json(await stateOf(c, item.itemId), 202);
       }),
