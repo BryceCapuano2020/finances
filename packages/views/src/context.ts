@@ -1,10 +1,11 @@
-import { historyStart, type IsoDate, type Snapshot } from "@finances/core";
+import { historyStart, type IsoDate, type Snapshot, type Transaction } from "@finances/core";
 import { type MoneyFormat, moneyFormat } from "./format.ts";
 import { presentAccounts } from "./present-accounts.ts";
 
 export interface ViewContext {
   snapshot: Snapshot;
   today: IsoDate;
+  older?: Transaction[];
 }
 
 export type Params = Record<string, unknown>;

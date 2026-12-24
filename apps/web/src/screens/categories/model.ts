@@ -1,13 +1,10 @@
 import { type Category, fitCategory, writtenGroup } from "@finances/core";
+import { sortCategories } from "@finances/views/category-order";
 import { categoryIconKey } from "../../lib/categoryIcon.ts";
 
 const norm = (text: string) => text.trim().toLowerCase();
 
-export const sortCategories = (categories: Category[]): Category[] =>
-  [...categories].sort(
-    (a, b) =>
-      norm(a.group).localeCompare(norm(b.group)) || norm(a.name).localeCompare(norm(b.name)),
-  );
+export { sortCategories };
 
 export const fitKind = (draft: Category): Category => fitCategory(draft);
 

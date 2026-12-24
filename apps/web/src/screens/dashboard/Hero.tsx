@@ -1,14 +1,6 @@
-import {
-  breakdownView,
-  heroFigures,
-  landedCurve,
-  longerStart,
-  overviewStrip,
-  periodCompareAvailability,
-  projectedCurve,
-  projectedFlexibleCents,
-  usualLacksRows,
-} from "@finances/core";
+import { breakdownView, periodCompareAvailability, usualLacksRows } from "@finances/core";
+import { comparedRows } from "@finances/views/hero";
+import { heroAt, heroModel } from "@finances/views/overview/hero";
 import { memo, useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -17,12 +9,8 @@ import { useData } from "../../data.tsx";
 import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
-import { referenceName, versusName } from "../../lib/compare.ts";
-import { formatNet, formatSigned, viewOptions } from "../../lib/format.ts";
-import { heroGap, projectedVisible, spendingReserve, spendingView } from "../../lib/hero.ts";
-import { firstDataIndex } from "../../lib/heroHover.ts";
+import { shownFormat, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
-import { budgetMonth, periodThrough } from "../../lib/periodView.ts";
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
 import { Customize } from "./Customize.tsx";
@@ -37,47 +25,21 @@ export const Hero = memo(() => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const [period] = usePeriod();
-  const month = budgetMonth(period);
-  const figures = heroFigures(snapshot, month, today);
-  const strip = overviewStrip(snapshot, period, today, viewOptions());
   const lacking = usualLacksRows(snapshot, period);
-  const { longer, loading, failed } = useLongerSnapshot(lacking);
-  const compared = longer ? coreSnapshot(longer) : snapshot;
-  const since = longer ? longerStart(today) : historyFrom;
-  const available = periodCompareAvailability(compared, period, today, since);
+  const { longer, failed } = useLongerSnapshot(lacking);
+  const read = failed ? "failed" : longer && coreSnapshot(longer);
+  const compared = comparedRows(snapshot, period, today, historyFrom, read);
+  const available = periodCompareAvailability(compared.snapshot, period, today, compared.since);
   const { chart: picked, to, wanted, setChart, setTo, error } = useSpendingChoice(available);
-  const reserveCents = lacking ? spendingReserve(snapshot, period, wanted) : null;
-  const cmp = spendingView(compared, period, today, to, since);
-  const name = referenceName(to, cmp.referenceLabel, period.kind);
-  const versus = versusName(name);
-  const hasReference = cmp.referenceComplete && !loading && !failed;
-  const upcoming = period.start > today;
-  const chart = picked === "difference" && !hasReference && !loading ? "flexible" : picked;
-  const difference = chart === "difference";
-  const through = periodThrough(period, today);
-  const monthly = period.kind === "month";
-  const length = Math.max(cmp.reference.length, cmp.current.length, 2);
-  const todayIndex = cmp.current.length - 1;
+  const money = shownFormat();
+  const choice = { to, wanted, compared, picked, historyFrom, money };
+  const model = heroModel(snapshot, period, today, choice);
+  const { strip, cmp, name, versus, upcoming, chart, difference } = model;
   const [hovered, setHovered] = useState<number | null>(null);
-  const hover = hovered !== null && hovered < length ? hovered : null;
-  const index = Math.min(hover ?? todayIndex, todayIndex);
-  const gapAt = heroGap(cmp.current[index] ?? 0, cmp.reference[index] ?? 0);
-  const curve =
-    hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
-      ? projectedCurve(cmp.current, cmp.reference)
-      : null;
-  const projectedCents =
-    curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
-  const projection = curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve;
-  const moneyIn = !difference && (cmp.current[index] ?? cmp.spentCents) < 0;
-  const waitingGap = difference && loading;
-  const figure = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
-  const shown = waitingGap ? "\u00a0" : figure;
-  const leadLabel = difference ? `Against ${versus}` : "Flexible spending";
+  const { hover, label: leadLabel, value: shown, moneyIn } = heroAt(money, model, hovered);
   const breakdown = (
     <Breakdown view={breakdownView(snapshot, period.start, period.end, viewOptions())} />
   );
-  const planned = monthly && figures.flexPlanCents > 0;
   const flexible = difference ? null : strip.flexible;
   return (
     <section className="hero" aria-label="Spending pace">
@@ -108,13 +70,13 @@ export const Hero = memo(() => {
         />
       </Strip>
       <ErrorText message={error} />
-      {waitingGap ? (
+      {model.waiting ? (
         <PlaceSkeleton height={CHART_HEIGHT} />
       ) : (
         <PaceChart
           current={cmp.current}
-          reference={hasReference ? cmp.reference : []}
-          projection={projection}
+          reference={model.reference}
+          projection={model.projection}
           period={period}
           hover={hover}
           onHover={setHovered}
@@ -122,13 +84,10 @@ export const Hero = memo(() => {
           versus={versus}
           label={`Spent and ${name}`}
           chart={chart}
-          first={firstDataIndex(
-            period,
-            period.kind === "year" ? (snapshot.older?.firstDate ?? historyFrom) : historyFrom,
-          )}
-          planCents={planned ? figures.flexPlanCents : null}
-          reserveCents={reserveCents}
-          note={failed ? "Could not load the average" : null}
+          first={model.first}
+          planCents={model.planCents}
+          reserveCents={model.reserveCents}
+          note={model.note}
         />
       )}
       {period.kind === "year" ? (

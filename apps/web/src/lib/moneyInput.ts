@@ -5,8 +5,7 @@ export const dollarsToCents = (text: string): number | null => {
   return parsed.ok ? parsed.cents : null;
 };
 
-export const centsToInput = (cents: number): string => String(cents / 100);
-
+export { centsToInput } from "@finances/core";
 export const plannedLabel = (cents: number): string =>
   formatCents(cents, { cents: cents % 100 !== 0 });
 

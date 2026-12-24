@@ -1,5 +1,5 @@
-import type { Category, SplitLine } from "@finances/core";
-import { formatCents, signed } from "../../lib/format.ts";
+import { apportionShown, type Category, type SplitLine } from "@finances/core";
+import { formatCents, signed, viewOptions } from "../../lib/format.ts";
 import { SplitEditor } from "./SplitEditor.tsx";
 
 export const SplitSection = ({
@@ -37,6 +37,10 @@ export const SplitSection = ({
     );
   if (!lines.length) return null;
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  const shown = apportionShown(
+    lines.map((l) => l.amountCents),
+    viewOptions().whole,
+  );
   return (
     <div className="split-lines" data-split-lines>
       <span className="label">Split</span>
@@ -46,7 +50,7 @@ export const SplitSection = ({
           <span>
             {l.categoryId ? (names.get(l.categoryId) ?? "Uncategorized") : "Uncategorized"}
           </span>
-          <span className="num">{signed(l.amountCents, formatCents)}</span>
+          <span className="num">{signed(shown[i] ?? l.amountCents, formatCents)}</span>
         </div>
       ))}
       <span className="split-actions">
