@@ -78,9 +78,9 @@ const onFontsLoading = () => void document.fonts.ready.then(refitAll);
 const onWindowResize = () => {
   if (window.innerWidth === windowWidth) return;
   windowWidth = window.innerWidth;
+  shared?.disconnect();
   for (const [target, item] of watched) {
     item.width = -1;
-    shared?.unobserve(target);
     shared?.observe(target);
   }
 };
