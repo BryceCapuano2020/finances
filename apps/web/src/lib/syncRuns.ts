@@ -1,6 +1,20 @@
 import { type ChangeBatch, runCounts, type SyncCounts } from "@finances/core";
 import { timeLabel } from "./activity.ts";
 
+export interface Blocker {
+  type: "transaction" | "account" | "rule" | "filter" | "bill";
+  id?: string;
+  name: string;
+  date: string;
+}
+
+export interface RunRefusal {
+  edits: number;
+  droppable: boolean;
+  blockers?: Blocker[];
+  more?: number;
+}
+
 export interface SyncRunView {
   id: string;
   itemId: string | null;
