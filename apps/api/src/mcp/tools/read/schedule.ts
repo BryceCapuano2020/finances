@@ -11,8 +11,8 @@ import {
   type ScheduleEntry,
   type ScheduleRow,
   arg as s,
+  scheduleRead,
   scheduleReadsFrom,
-  scheduleView,
   yearlyEntryCents,
 } from "@finances/core";
 import { loadHistory, loadSnapshot } from "./load.ts";
@@ -122,8 +122,9 @@ export const getSchedule = readTool({
   }),
   async run(input, ctx) {
     const range = rangeOf(input.from, input.to);
-    const screenFrom = scheduleReadsFrom(ctx.today);
-    const snapshot = await (range ? loadHistory(ctx) : loadSnapshot(ctx, screenFrom));
+    const snapshot = await (range
+      ? loadHistory(ctx)
+      : loadSnapshot(ctx, scheduleReadsFrom(ctx.today)));
     const entries = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.accountId === null || ctx.allows(e.accountId),
     );
@@ -138,9 +139,9 @@ export const getSchedule = readTool({
     });
     const shown = new Set(listed.map((l) => l.entry.id));
     const month = monthOf(ctx.today);
-    const view = scheduleView(
+    const view = scheduleRead(
       entries,
-      snapshot.transactions.filter((t) => t.date >= screenFrom),
+      snapshot.transactions,
       { from: `${month}-01`, to: monthEnd(month) },
       ctx.today,
       snapshot.categories,
