@@ -214,7 +214,7 @@ export const returnFlows = (
       const sent = mine
         .filter((f) => f.date <= end.date)
         .reduce((sum, f) => sum - f.amountCents, 0);
-      const scale = emptied && !unreported && sent > 0 ? sent / start.balanceCents : 1;
+      const scale = emptied && sameMoney(sent, start.balanceCents) ? sent / start.balanceCents : 1;
       steps.forEach((step, i) => {
         const drop = (fall[i] as DatedBalance).balanceCents - step.balanceCents;
         const cents = Math.round(drop * scale);

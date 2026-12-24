@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "../dates.ts";
 import type { Account, DatedBalance, InvestmentFlow } from "../domain.ts";
 import { investmentPerformance } from "./performance.ts";
 
@@ -261,3 +262,26 @@ it("takes an emptied account out at the amount its bank reports, on a day the ma
   expect(out.twr?.total).toBeCloseTo(400 / 140_000, 5);
   expect(out.marketChangeCents).toBe(400);
 });
+
+it.each([50_000, 10_000, 500_000])(
+  "takes an emptied account out at its balance when %i passed through it that day",
+  (through) => {
+    for (const late of [1, 2, 7]) {
+      const out = run(
+        [account("old", 1_000_000), account("gone", 0)],
+        [
+          on("old", "2030-01-01", 1_000_000),
+          on("old", "2030-03-31", 1_000_000),
+          on("gone", "2030-01-01", 100_000),
+          on("gone", "2030-02-01", 0),
+          on("gone", "2030-03-31", 0),
+        ],
+        [
+          paid("gone", addDays("2030-02-01", late), through),
+          paid("gone", "2030-02-01", -100_000 - through),
+        ],
+      );
+      expect(out.twr?.total ?? 0).toBeCloseTo(0, 5);
+    }
+  },
+);
