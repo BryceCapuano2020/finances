@@ -7,7 +7,6 @@ import {
   type IsoDate,
   monthEnd,
   monthOf,
-  proposeEdits,
   rangeProblem,
   type ScheduleEntry,
   type ScheduleRow,
@@ -138,14 +137,16 @@ export const getSchedule = readTool({
       return found && wanted ? [{ entry: e, ...found }] : [];
     });
     const shown = new Set(listed.map((l) => l.entry.id));
-    const proposed = proposeEdits(entries, snapshot.transactions, ctx.today, snapshot.categories);
     const month = monthOf(ctx.today);
-    const screen = scheduleView(
+    const screenFrom = range && range.from < history ? range.from : history;
+    const view = scheduleView(
       entries,
-      snapshot.transactions,
+      snapshot.transactions.filter((t) => t.date >= screenFrom),
       { from: `${month}-01`, to: monthEnd(month) },
       ctx.today,
-    ).rows;
+      snapshot.categories,
+    );
+    const screen = view.rows;
     const onScreen = new Map(
       [...screen.paychecks, ...screen.bills, ...screen.subscriptions].map((r) => [r.entry.id, r]),
     );
@@ -186,7 +187,7 @@ export const getSchedule = readTool({
         yearly_cents: yearlyEntryCents(e, ctx.today),
         suggested: suggested(e),
       })),
-      edits: proposed
+      edits: view.edits
         .filter((edit) => shown.has(edit.entryId))
         .map((edit) => ({
           entry_id: edit.entryId,
