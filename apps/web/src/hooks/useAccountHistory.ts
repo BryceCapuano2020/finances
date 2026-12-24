@@ -1,5 +1,6 @@
 import type { DatedBalance } from "@finances/core";
 import { addDays } from "@finances/core";
+import { SPARK_DAYS } from "@finances/views/account-data";
 import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../api.ts";
 import { useRouteReady } from "../components/RouteStage.tsx";
@@ -7,7 +8,7 @@ import { useData } from "../data.tsx";
 import { useBankRows } from "../lib/listEdits.ts";
 import { inBackground } from "../telemetry/index.ts";
 
-export const SPARK_DAYS = 90;
+export { SPARK_DAYS };
 
 type AccountHistoryStatus = "loading" | "ready" | "failed";
 
