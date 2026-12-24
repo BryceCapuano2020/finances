@@ -4,6 +4,7 @@ import { categoryRuleId } from "../categorize/source.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
+import { compareIds } from "./pending.ts";
 import { currentLinks } from "./replaced.ts";
 
 export const MAX_GAP_DAYS = 5;
@@ -20,8 +21,6 @@ interface Candidate {
 
 const TRANSFER_PROVIDER =
   /^TRANSFER_(IN|OUT)_ACCOUNT_TRANSFER$|^LOAN_PAYMENTS_CREDIT_CARD_PAYMENT$/;
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export const pairGapDays = (out: Transaction, into: Transaction): number =>
   Math.abs(daysBetween(out.date, into.date));
@@ -119,7 +118,7 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
 const pairId = (out: Transaction, into: Transaction): string => `pair:${out.id}:${into.id}`;
 
 const byScoreThenIds = (a: Candidate, b: Candidate): number =>
-  a.score - b.score || compare(a.out.id, b.out.id) || compare(a.into.id, b.into.id);
+  a.score - b.score || compareIds(a.out.id, b.out.id) || compareIds(a.into.id, b.into.id);
 
 export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[] => {
   const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
