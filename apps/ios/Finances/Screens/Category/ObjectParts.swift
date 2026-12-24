@@ -16,11 +16,13 @@ struct OpenedTransaction: Identifiable {
 struct ObjectRowButton: View {
     let row: TransactionRowData
     var showsDate = false
+    var pageName: String?
+    var pageCategory: String?
     let open: (String) -> Void
 
     var body: some View {
         Button { open(row.opens ?? row.id) } label: {
-            TransactionRow(row: row, showsDate: showsDate)
+            TransactionRow(row: row, showsDate: showsDate, pageName: pageName, pageCategory: pageCategory)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

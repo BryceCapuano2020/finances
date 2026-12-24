@@ -53,9 +53,8 @@ struct RulesScreen: View {
         .loading($view, from: "ruleList")
         .task(id: view == nil) { runLaunch() }
         .sheet(item: $opened) { target in
-            NavigationStack {
+            PageStack {
                 RuleEditorScreen(id: target.rule, presented: true)
-                    .destinations()
             }
         }
     }

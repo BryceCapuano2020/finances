@@ -65,8 +65,6 @@ struct CategoryScreen: View {
     @ViewBuilder private func content(_ view: CategoryPageView) -> some View {
         Section {
             ObjectHeading(icon: view.icon, figure: view.figure, chip: view.chip, over: view.over)
-        }
-        Section {
             if let line = view.plan {
                 Button {
                     Task { await askPlan(line.cents) }
@@ -77,13 +75,10 @@ struct CategoryScreen: View {
                 .tint(.primary)
                 .disabled(line.readOnly)
             }
-            if let average = view.average {
-                LabeledContent(average.label) { Text(average.value).monospacedDigit() }
-            }
         }
         if let chart = view.chart {
             Section {
-                MonthTrend(chart: chart, picked: view.month) { month = $0 }
+                MonthTrend(chart: chart, namesLine: true) { month = $0 }
             } header: {
                 SectionTitle(chart.title)
             }

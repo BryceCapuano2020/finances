@@ -9,7 +9,7 @@ struct CategoryPickerSheet: View {
     @State private var view: CategoryChoicesView?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             List {
                 ForEach(view?.rows ?? [], id: \.id) { choice in
                     Button {
