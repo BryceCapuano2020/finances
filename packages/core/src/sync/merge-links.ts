@@ -36,7 +36,10 @@ export const relinkMerged = (
   const sameAs = (a: LinkRow, b: LinkRow) =>
     `${next(a)}` === `${next(b)}` && a.row.dismissed === b.row.dismissed;
   const ranked = [...links].sort(
-    (a, b) => Number(decided(b)) - Number(decided(a)) || Number(moves(a)) - Number(moves(b)),
+    (a, b) =>
+      Number(decided(b)) - Number(decided(a)) ||
+      Number(moves(a)) - Number(moves(b)) ||
+      String(a.row.id).localeCompare(String(b.row.id)),
   );
   const winners = new Map<string, LinkRow>();
   const updates = new Map<LinkRow, Op>();
