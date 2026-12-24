@@ -57,10 +57,12 @@ struct EntrySheet: View {
         }
         Section {
             Picker("How often", selection: draft.choice) { options(form.choices) }
+                .tint(.primary)
             DatePicker("Next date", selection: day(draft.next, form.today), displayedComponents: .date)
                 .environment(\.timeZone, .gmt)
             if draft.wrappedValue.choice == "Twice a month" {
                 Picker("Second day", selection: draft.second) { options(form.days) }
+                    .tint(.primary)
             }
             Picker("Account", selection: draft.accountId) { options(form.accounts) }
                 .tint(.primary)

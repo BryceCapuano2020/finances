@@ -109,3 +109,9 @@ test("the pace chart is one spoken line and Performance is named once", () => {
   expect(app("Charts/PaceChart.swift")).toContain("chart.spoken");
   expect(app("Screens/Wealth/WealthScreen.swift")).not.toContain('LabeledContent("Performance")');
 });
+
+test("every menu picker on the bill sheet shows its value in plain text", () => {
+  const bill = app("Screens/Schedule/EntrySheet.swift");
+  const menus = count(bill, /\bPicker\(/g) - count(bill, /\.pickerStyle\(\.segmented\)/g);
+  expect(count(bill, /\.tint\(\.primary\)/g)).toBe(menus);
+});
