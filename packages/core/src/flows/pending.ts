@@ -20,8 +20,8 @@ const bucketKey = (t: Transaction): string =>
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount
  * and merchant, dated that day or the next. Sync already deletes a bank feed's pending row when its
  * posted row arrives, so two feed rows side by side are two charges. One posted row cancels one
- * pending row: same day first, then the same shown name, then by id, so the order of the rows
- * decides nothing. Excluded pending rows choose after all the others, because totals leave them
+ * pending row: same day first, then the same shown name, then a bank feed's posted row, then by id,
+ * so the order of the rows decides nothing. Excluded pending rows choose after all the others, because totals leave them
  * out before matching and lists do not. Only posted rows with a waiting amount are grouped and each
  * date is read once, so a long list stays cheap: screens run this again on every edit.
  */
@@ -39,7 +39,8 @@ export const postedCopies = (
     bucket.push({ row: t, day: dayNumber(t.date), fromFeed: fromFeed(t), taken: false });
     posted.set(key, bucket);
   }
-  for (const bucket of posted.values()) bucket.sort((a, b) => byId(a.row, b.row));
+  for (const bucket of posted.values())
+    bucket.sort((a, b) => Number(b.fromFeed) - Number(a.fromFeed) || byId(a.row, b.row));
   const waiting = rows
     .filter((t) => t.pending && !alone.has(t.splitOf ?? t.id))
     .sort(byId)

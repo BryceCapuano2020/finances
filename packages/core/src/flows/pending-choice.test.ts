@@ -68,4 +68,17 @@ describe("the choice between equal waiting charges", () => {
       ["b", "z"],
     ]);
   });
+
+  it("leaves a feed row the only posted row it can take", () => {
+    const rows = [
+      waiting("hand:a", "2030-03-04"),
+      waiting("plaid:b", "2030-03-04"),
+      row("monarch:x", "2030-03-04"),
+      row("plaid:y", "2030-03-04"),
+    ];
+    expect(left(rows)).toEqual([
+      ["monarch:x", "plaid:y"],
+      ["monarch:x", "plaid:y"],
+    ]);
+  });
 });
