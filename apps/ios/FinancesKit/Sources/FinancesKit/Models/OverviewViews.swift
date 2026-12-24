@@ -108,6 +108,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
         }
 
         public var label: String
+        public var spoken: String?
         public var mode: String
         public var waiting: Bool
         public var note: String?

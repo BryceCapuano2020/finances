@@ -2,6 +2,7 @@ public struct SplitDraftLine: Codable, Sendable, Hashable {
     public var categoryId: String?
     public var name: String?
     public var text: String
+    public var problem: String?
 
     public init(categoryId: String?, name: String? = nil, text: String) {
         self.categoryId = categoryId

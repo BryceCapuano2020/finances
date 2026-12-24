@@ -9,12 +9,14 @@ struct CategoryFields: View {
         Section {
             LabeledContent("Name") {
                 TextField("Name", text: $draft.name)
+                    .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
             if let taken = view.taken { ErrorLine(text: taken) }
             LabeledContent("Group") {
                 HStack(spacing: 4) {
                     TextField("Group", text: $draft.group)
+                        .autocorrectionDisabled()
                         .multilineTextAlignment(.trailing)
                     Menu {
                         ForEach(view.groups, id: \.self) { group in

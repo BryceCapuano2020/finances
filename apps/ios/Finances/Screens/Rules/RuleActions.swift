@@ -24,6 +24,7 @@ struct RuleActions: View {
             if shown.contains("rename") {
                 RuleField(label: "Rename merchant", issue: view.issues.rename, remove: { remove("rename") }) {
                     TextField("Name", text: $draft.rename)
+                        .autocorrectionDisabled()
                         .frame(minHeight: 44)
                 }
             }
@@ -58,7 +59,7 @@ struct RuleActions: View {
     private func choice(_ name: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             HStack {
-                Text(name).foregroundStyle(.primary)
+                Text(name).foregroundStyle(Color.primary)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption)
@@ -81,7 +82,7 @@ struct RuleActions: View {
                 }
             } label: {
                 HStack {
-                    Text("#\(tag.name)").foregroundStyle(.primary)
+                    Text("#\(tag.name)").foregroundStyle(Color.primary)
                     Spacer()
                     if tag.selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
                 }
@@ -92,6 +93,7 @@ struct RuleActions: View {
         }
         TextField("New tag", text: $newTag)
             .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
             .frame(minHeight: 44)
             .onSubmit(createTag)
     }

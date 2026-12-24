@@ -11,8 +11,8 @@ struct CategoryMergeList: View {
                 HStack(spacing: 12) {
                     CategoryIcon(key: target.icon)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(target.name).foregroundStyle(.primary)
-                        Text(target.group).font(.footnote).foregroundStyle(.secondary)
+                        Text(target.name).foregroundStyle(Color.primary)
+                        Text(target.group).font(.footnote).foregroundStyle(Color.secondary)
                     }
                     Spacer(minLength: 0)
                 }

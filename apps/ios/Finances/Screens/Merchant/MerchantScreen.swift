@@ -42,6 +42,7 @@ struct MerchantScreen: View {
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .alert("Rename merchant", isPresented: $renaming) {
             TextField("Merchant", text: $name)
+                .autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
             Button("Save", action: rename)
         }
