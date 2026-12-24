@@ -177,10 +177,9 @@ export const returnFlows = (
   if (unclear) return null;
   const dated = reported.map((f) => ({ ...f, date: redated.get(f) ?? f.date }));
   const flows: ReturnFlow[] = [...dated, ...moved];
-  const sorted = [...balances].sort((a, b) => a.date.localeCompare(b.date));
-  const known = sorted.filter((b) => b.date <= to);
+  const known = balances.filter((b) => b.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const accounts = [...new Set(known.map((b) => b.accountId))].map((id) => {
-    const rows = smoothDips(sorted.filter((b) => b.accountId === id)).filter((b) => b.date <= to);
+    const rows = smoothDips(known.filter((b) => b.accountId === id));
     return { id, rows, falls: fallsOf(rows) };
   });
   const everyArrival = accounts.flatMap((a) => arrivalsOf(a.rows));

@@ -67,6 +67,18 @@ describe("arrivals beside known deposit dates", () => {
     expect([out.twr, out.marketChangeCents, out.contributions]).toEqual([null, null, null]);
   });
 
+  it("reads no loss from a day of zero on the last shared day", () => {
+    const out = run(
+      [account("new", 100_000, { depositsCheckedOn: "2030-03-30" })],
+      [
+        on("new", "2030-01-01", 100_000),
+        on("new", "2030-03-30", 0),
+        on("new", "2030-03-31", 100_000),
+      ],
+    );
+    expect([out.asOf, out.twr?.total]).toEqual(["2030-03-30", 0]);
+  });
+
   it("ends at the shared day, before a new account was first seen", () => {
     const out = run(
       [account("old", 100_000, { depositsCheckedOn: "2030-03-26" }), account("new", 50_000)],

@@ -106,6 +106,11 @@ const unseen = (accountId: string, asOf: IsoDate, balanceCents: Cents): AccountR
   twr: null,
 });
 
+const balancesOf = (accountId: string, balances: DatedBalance[]): DatedBalance[] =>
+  smoothDips(
+    balances.filter((b) => b.accountId === accountId).sort((a, b) => a.date.localeCompare(b.date)),
+  );
+
 const accountReturn = (
   account: Account,
   input: InvestmentInput,
@@ -113,11 +118,7 @@ const accountReturn = (
   to: IsoDate,
   until?: IsoDate,
 ): { row: AccountReturn; paidIn: InvestmentFlow[] } => {
-  const balances = smoothDips(
-    input.balances
-      .filter((b) => b.accountId === account.id)
-      .sort((a, b) => a.date.localeCompare(b.date)),
-  );
+  const balances = balancesOf(account.id, input.balances);
   const flows = newMoney(
     balances,
     input.flows.filter((f) => f.accountId === account.id),
@@ -207,8 +208,10 @@ export const investmentReturns = (
   );
   // A move its banks did not report would read as a gain or a loss on the account it touched.
   const readings = new Map<IsoDate, ReturnType<typeof returnFlows>>();
+  // Rows read a short dip as their values do, even one still open on their last day.
+  const smoothed = input.accounts.flatMap((a) => balancesOf(a.id, input.balances));
   const movedBy = (day: IsoDate) => {
-    if (!readings.has(day)) readings.set(day, returnFlows(input.balances, input.flows, from, day));
+    if (!readings.has(day)) readings.set(day, returnFlows(smoothed, input.flows, from, day));
     return readings.get(day);
   };
   const halfTold = new Map<IsoDate, Set<string>>();
