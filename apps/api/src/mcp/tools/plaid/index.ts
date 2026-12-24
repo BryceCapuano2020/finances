@@ -62,21 +62,27 @@ const connectionRow = s.obj({
   new_accounts: s.bool(),
   waiting: s.bool(),
   matching: s.bool(),
+  moving_history: s.opt(s.obj({ done: s.int(0), total: s.int(0) })),
 });
 
-const listConnections = defineTool<Record<string, never>, { rows: ConnectionView[] }>({
+const listConnections = defineTool<
+  Record<string, never>,
+  { rows: ConnectionView[]; syncing?: boolean }
+>({
   name: "list_connections",
   title: "List connections",
   description:
-    "Bank connections: status, history ready, last check, error, accounts waiting for a match, a running match and newest run_id for undo_sync_run. No tokens.",
+    "Bank connections: status, history ready, last check, error, accounts waiting for a match, a running match and newest run_id for undo_sync_run. syncing true while a sync runs. No tokens.",
   input: {},
-  output: s.obj({ rows: s.arr(connectionRow) }).fields,
+  output: s.obj({ rows: s.arr(connectionRow), syncing: s.opt(s.bool()) }).fields,
   annotations: hints(true, true),
   async run(_input, ctx) {
     const plaid = port(ctx);
     if (!plaid.ok) return plaid;
     const listed = await plaid.value.connections();
-    return listed.ok ? ok({ rows: listed.value }) : listed;
+    if (!listed.ok) return listed;
+    const syncing = await plaid.value.syncing();
+    return ok({ rows: listed.value, ...(syncing && { syncing }) });
   },
 });
 
@@ -154,7 +160,7 @@ const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
         changeId: null,
         transient: true,
         preview: [],
-        summary: "A sync is already running. Yours joined it. Check list_connections later",
+        summary: "A sync is already running. This one joined it. Check list_connections later",
       });
     const { runs, ok: clean, error } = done.value;
     const changed = runs.reduce((n, r) => n + (r.counts.transactions ?? 0), 0);
@@ -222,9 +228,10 @@ const undoSyncRunTool = defineWriteTool<
     if (!plaid.ok) return plaid;
     const done = await plaid.value.undoRun(runId, drop);
     if (!done.ok) return done;
-    const { change_id: changeId, dropped, skipped } = done.value;
+    const { change_id: changeId, dropped, waiting, skipped } = done.value;
     const notes = [
       ...(dropped ? [`dropped ${counted(dropped, "edit")}`] : []),
+      ...(waiting ? [`${counted(waiting, "edited row")} waiting for the next sync`] : []),
       ...(skipped ? [`skipped ${counted(skipped, "row")} edited since`] : []),
     ];
     return ok({ changeId, ...(notes.length && { summary: `Undone, ${notes.join(", ")}` }) });

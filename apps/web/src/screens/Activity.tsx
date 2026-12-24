@@ -48,6 +48,9 @@ export const Activity = () => {
     undoGroup,
     undoSession,
     undoRun,
+    refused,
+    runInFlight,
+    dismissRefusal,
     redo,
     redoGroup,
     retry,
@@ -138,8 +141,10 @@ export const Activity = () => {
                     key={entry.sessionId}
                     run={runs.get(entry.sessionId) as SyncRunView}
                     canUndo={newest.has(entry.sessionId)}
-                    busy={busyId === `session:${entry.sessionId}`}
+                    busy={runInFlight || busyId === `session:${entry.sessionId}`}
                     onUndo={undoRun}
+                    refused={refused?.runId === entry.sessionId ? refused : null}
+                    onDismiss={dismissRefusal}
                   />
                 ) : null
               ) : entry.kind === "session" ? (

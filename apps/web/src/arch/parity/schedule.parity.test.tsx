@@ -117,7 +117,7 @@ let offersSeen = 0;
 
 const checkList = (house: Household) => {
   const html = render(house, <Schedule />);
-  const v = views.schedule?.(house) as ScheduleListView;
+  const v = views.schedule?.(house, { longer: house.snapshot }) as ScheduleListView;
   const rows = v.groups.flatMap((g) => g.rows);
   rowsSeen += rows.length;
   offersSeen += rows.reduce((n, r) => n + r.offers.length, 0);

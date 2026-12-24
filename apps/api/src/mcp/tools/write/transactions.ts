@@ -20,12 +20,14 @@ import {
 } from "@finances/core";
 import { skippedNote, skipSplitCategories } from "../../../db/split-category-skip.ts";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
-import { type Outcome, ok, type ToolContext } from "../../contract.ts";
+import { fail, type Outcome, ok, type ToolContext } from "../../contract.ts";
+import { TIED_OUTSIDE, tiedOutside } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
 import { accountNames } from "../read/load.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
+import { editEffect, linkEffect } from "./spent-effect.ts";
 
 interface TransactionsSet {
   account?: string;
@@ -229,6 +231,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
     "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions, by ids, query, or updates with a set per id. Overrides and moves survive sync.",
   input: UPDATE,
   command: updateTransactions,
+  effects: editEffect,
   async prepare(args, ctx) {
     const given = [args.ids, args.query, args.updates].filter((v) => v !== undefined).length;
     if (given !== 1) return refuse("invalid_input", "Give exactly one of ids, query or updates");
@@ -287,6 +290,7 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
     if (!args.ids === !args.query) return refuse("invalid_input", "Give ids or query, not both");
     const ids = await selected(ctx, await reference(ctx), args);
     if (!ids.ok) return ids;
+    if (await tiedOutside(ctx, ids.value)) return fail(TIED_OUTSIDE);
     return ok({
       ids: ids.value,
       ...(args.unlink ? { unlink: true } : {}),
@@ -301,6 +305,9 @@ interface LinkArgs {
   action: "link" | "unlink";
   charge_id?: string;
   replace?: boolean;
+  payback_id?: string;
+  out_id?: string;
+  in_id?: string;
 }
 
 export const linkTransactionsTool = commandTool<
@@ -312,7 +319,12 @@ export const linkTransactionsTool = commandTool<
   description: "Links or unlinks a payback to its charge, or the two sides of a transfer.",
   input: linkTransactionsArgs,
   command: linkTransactions,
+  effects: linkEffect,
   prepare: async (args, ctx) => {
+    const ends = [args.charge_id, args.payback_id, args.out_id, args.in_id].filter(
+      (id) => id !== undefined,
+    );
+    if (await tiedOutside(ctx, ends)) return fail(TIED_OUTSIDE);
     const charge =
       args.kind === "payback" && args.charge_id
         ? await ctx.ledger.transactionById(args.charge_id)

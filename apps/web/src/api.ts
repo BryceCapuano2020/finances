@@ -8,18 +8,19 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly detail?: string,
+    readonly body?: unknown,
   ) {
     super(message);
   }
 }
 
-export class NetworkError extends TypeError {
+class NetworkError extends TypeError {
   constructor() {
     super("Offline");
   }
 }
 
-export const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 20_000;
 
 interface SendOptions {
   caller?: AbortSignal | undefined;
@@ -93,7 +94,8 @@ const refuse = (method: string, path: string, res: Response, text: string) => {
         return {};
       }
     })();
-    throw new ApiError(res.status, body.error ?? `${method} ${path} ${res.status}`, body.message);
+    const message = body.error ?? `${method} ${path} ${res.status}`;
+    throw new ApiError(res.status, message, body.message, body);
   }
 };
 

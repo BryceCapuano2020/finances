@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { BANNED_PHRASES, COPY_ALLOWLIST } from "./copy-allowlist.ts";
+import { FINE, SLOP } from "./copy-words.ts";
 import { openDemo, ROUTES } from "./helpers.ts";
 
 const MAX_LENGTH = 40;
@@ -7,7 +8,11 @@ const BANNED_WORDS = ["usual", "hero"];
 
 const flaggedCopy = (page: Page) =>
   page.evaluate(
-    ({ allow, max, phrases, words }) => {
+    ({ allow, max, phrases, words, slop, fine }) => {
+      const sloppy = (text: string) =>
+        new RegExp(slop, "iu").test(
+          fine.reduce((t, ok) => t.replaceAll(ok, ""), text.toLowerCase()),
+        );
       const skip = "details, .drawer, .empty, [role=dialog], script, style";
       const walker = document.createTreeWalker(
         document.querySelector("main") as Node,
@@ -30,7 +35,7 @@ const flaggedCopy = (page: Page) =>
         const minus = !balance && /[-\u2212]\s?\$\d/.test(text);
         const bannedWord = words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(text));
         if (
-          /\byour\b/i.test(text) ||
+          sloppy(text) ||
           text.length > max ||
           sentence ||
           banned ||
@@ -42,11 +47,19 @@ const flaggedCopy = (page: Page) =>
       }
       for (const el of document.querySelectorAll("main [aria-label], main [title]")) {
         const label = `${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("title") ?? ""}`;
-        if (words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(label))) out.push(label.trim());
+        const named = words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(label));
+        if (named || sloppy(label.trim())) out.push(label.trim());
       }
       return out;
     },
-    { allow: COPY_ALLOWLIST, max: MAX_LENGTH, phrases: BANNED_PHRASES, words: BANNED_WORDS },
+    {
+      allow: COPY_ALLOWLIST,
+      max: MAX_LENGTH,
+      phrases: BANNED_PHRASES,
+      words: BANNED_WORDS,
+      slop: SLOP,
+      fine: FINE,
+    },
   );
 
 for (const route of ROUTES) {

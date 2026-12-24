@@ -2,16 +2,20 @@ import {
   cashFlowViews,
   categoriesWithHistory,
   categoryAverages,
+  categoryMonthly,
   categoryPace,
+  categoryTopMerchants,
   comparePeriod,
   historyStart,
   includedFlexible,
+  longerStart,
   periodOf,
   planView,
   planViews,
   reviewQueueIn,
   type Snapshot,
   unpairedPaybacks,
+  usualLacksRows,
   withoutBillMoney,
   yearView,
 } from "@finances/core";
@@ -160,11 +164,50 @@ describe("a question about the past is answered from the whole history", () => {
     expect(out.reference_cents).toEqual(cmp.reference);
   });
 
+  it("draws the usual line of an early loaded month as the Overview does", async () => {
+    const { ledger, tool } = await setup();
+    const period = periodOf("month", "2030-02-01");
+    const start = historyStart(TODAY);
+    const loaded = await ledger.snapshot(start, TODAY);
+    expect(usualLacksRows(loaded, period)).toBe(true);
+    const longer = await ledger.snapshot(longerStart(TODAY), TODAY);
+    const lineOf = (snapshot: Snapshot, since: string) =>
+      comparePeriod(includedFlexible(snapshot), period, TODAY, "usual", since).reference;
+    const screen = lineOf(longer, longerStart(TODAY));
+    expect(screen).not.toEqual(lineOf(loaded, start));
+    const args = { pace: "month", date: period.start, compare: "usual" };
+    const out = (await tool(getSpending, args)).pace;
+    expect(out.reference_cents).toEqual(screen);
+  });
+
   it("averages a category page at the edge of the year from the months before", async () => {
     const { full, tool } = await setup();
     const out = await tool(getSpending, { month: "2030-01", category: "c1" });
     const pace = categoryPace(full, "c1", "2030-01", TODAY);
     expect(out.category_page.avg_month_cents).toBe(pace.avgMonthCents);
+  });
+
+  it("gives the thirteenth month's category page as the screen draws it", async () => {
+    const { ledger, tool } = await setup();
+    const month = "2029-12";
+    const app = await ledger.snapshot(historyStart(TODAY), TODAY);
+    const longer = await ledger.snapshot(longerStart(TODAY), TODAY);
+    const out = (await tool(getSpending, { month, category: "c1" })).category_page;
+    const pace = categoryPace(app, "c1", month, TODAY);
+    const bars = categoryMonthly(app, "c1", "2030-12", month);
+    expect(bars).toHaveLength(13);
+    expect(out).toMatchObject({
+      spent_cents: pace.spentCents,
+      avg_month_cents: pace.avgMonthCents,
+      avg_to_date_cents: pace.avgToDateCents,
+      gap_cents: pace.gapCents,
+    });
+    expect(out.months.map((m: any) => [m.month, m.spent_cents])).toEqual(
+      bars.map((b) => [b.month, b.cents]),
+    );
+    expect(out.top_merchants_year.map((m: any) => m.spent_cents)).toEqual(
+      categoryTopMerchants(longer, "c1", month).year.map((m) => m.cents),
+    );
   });
 
   it("lists an old month's rows to review and refunds to pair", async () => {

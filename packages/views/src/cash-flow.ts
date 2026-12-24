@@ -5,6 +5,7 @@ import {
   categoryActivity,
   clampPeriod,
   type FlowNodeView,
+  lacksRowsSince,
   type Period,
   parentId,
   parsePeriod,
@@ -31,6 +32,7 @@ import { incomeActivity } from "./cash-flow-income.ts";
 import { layoutSankey, type PlacedNode } from "./cash-flow-layout.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { shortDate } from "./dates.ts";
+import { longerRows } from "./longer-rows.ts";
 import { periodLabel } from "./period.ts";
 import { inTone, type Tone } from "./row.ts";
 import { listRows } from "./transactions.ts";
@@ -142,7 +144,9 @@ export const cashFlow: View = (context, params: Params = {}) => {
   const shownValue = (n: FlowNodeView) => (projected ? n.valueCents : n.landedCents);
 
   const selected = text(params, "selected");
-  const picked = mode.nodes.find((n) => n.id === selected && opensAs(n) === "panel");
+  const picked = mode.nodes.find(
+    (n) => n.id === selected && opensAs(n) === "panel" && shown.nodes.some((s) => s.id === n.id),
+  );
   const lit = pathKeys(shown.nodes, shown.links, picked?.id ?? "");
 
   const nodes = layout.nodes.map((n) => {
@@ -210,6 +214,8 @@ export const cashFlow: View = (context, params: Params = {}) => {
     };
   });
 
+  const panel = picked ? panelOf(view, period, picked, params, projected, avgLabel) : null;
+
   return {
     label: periodLabel(period),
     canProject,
@@ -242,7 +248,8 @@ export const cashFlow: View = (context, params: Params = {}) => {
     allOpen,
     chart: { width, height: layout.height + 12, nodeWidth: NODE, nodes, links },
     table,
-    panel: picked ? panelOf(view, period, picked, params, projected, avgLabel) : null,
+    panel: panel && panel.shown,
+    longer: panel?.longer ?? null,
   };
 };
 
@@ -259,19 +266,24 @@ const panelOf = (
   const { snapshot, today, money } = view;
   const { categoryId } = picked;
   const sort = SORTS.find((s) => s === params.sort) ?? "newest";
+  const listing = picked.kind === "income" || !!categoryId;
+  const listed = longerRows(view, params, listing && lacksRowsSince(snapshot, period.start));
+  const from = listed.view.snapshot;
   const rows: Transaction[] =
-    picked.kind === "income"
-      ? incomeActivity(snapshot, picked.id, period.start, period.end)
-      : categoryId
-        ? categoryActivity(snapshot, categoryId, period.start, period.end)
-        : [];
+    listed.loading || listed.failed
+      ? []
+      : picked.kind === "income"
+        ? incomeActivity(from, picked.id, period.start, period.end)
+        : categoryId
+          ? categoryActivity(from, categoryId, period.start, period.end)
+          : [];
   const upcoming =
     projected && picked.kind === "category" && categoryId
       ? upcomingCategoryBills(snapshot, categoryId, today, period.end)
       : [];
-  const row = listRows(view, new Set());
+  const row = listRows(listed.view, new Set());
   const category = snapshot.categories.find((c) => c.id === categoryId);
-  return {
+  const shown = {
     id: picked.id,
     name: picked.label,
     categoryId: category?.id ?? null,
@@ -289,6 +301,8 @@ const panelOf = (
         ? []
         : [{ label: "Avg by today", value: money.formatDollars(picked.usualCents) }]),
     ],
+    loading: listed.loading,
+    failed: listed.failed ? "Could not load the transactions" : null,
     count: rows.length,
     sorts: SORTS.map((key) => ({ key, label: SORT_LABELS[key], selected: key === sort })),
     rows: activityOrder(rows, sort).map((t) => ({
@@ -307,4 +321,5 @@ const panelOf = (
       amount: money.formatCents(Math.abs(b.amountCents)),
     })),
   };
+  return { shown, longer: listed.wanted };
 };

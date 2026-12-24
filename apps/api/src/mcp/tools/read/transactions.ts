@@ -69,6 +69,7 @@ const row = s.obj({
   category_confidence: s.opt(s.str()),
   category_from_user: s.opt(s.bool()),
   count_as_spending: s.opt(s.bool()),
+  never_posted: s.opt(s.bool()),
   splits: s.opt(
     s.arr(
       s.obj({
@@ -186,7 +187,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     ...paidBack(t),
     // A split or excluded charge does not count as its row reads, so both always show.
     ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
-    ...(unposted.has(t.id) ? { count_as_spending: false } : {}),
+    ...(unposted.has(t.id) ? { count_as_spending: false, never_posted: true } : {}),
     ...(t.splits
       ? {
           splits: t.splits.map((l) => ({
@@ -224,7 +225,7 @@ export const searchTransactions = readTool({
     currency: s.str(),
     spent_total_cents: s.describe(
       s.cents(),
-      "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines.",
+      "Counted spending across every match, not only this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines.",
     ),
     ...pageOf(row),
   }),

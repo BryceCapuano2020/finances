@@ -16,6 +16,7 @@ export { staleAccounts } from "./stale.ts";
 export {
   alignBands,
   openBandPoint,
+  splitStart,
   type WealthAxis,
   type WealthBand,
   type WealthDay,

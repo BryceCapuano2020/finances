@@ -121,9 +121,10 @@ describe("a page over data the screen does not load", () => {
 
   it("has no category page for a month the screen cannot show", async () => {
     const { tool } = await setup();
-    for (const month of ["2029-02", "2030-03"])
+    for (const month of ["2029-01", "2030-03"])
       expect(JSON.stringify(await tool({ month, category: "c2" }))).toContain("12 months");
-    expect((await tool({ month: "2029-03", category: "c2" })).category_page).toBeDefined();
+    for (const month of ["2029-02", "2029-03"])
+      expect((await tool({ month, category: "c2" })).category_page).toBeDefined();
   });
 });
 

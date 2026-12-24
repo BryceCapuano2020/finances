@@ -34,6 +34,13 @@ beforeAll(async () => {
   ({ whenView } = await import("../../lib/ruleView.ts"));
 });
 
+afterAll(() => {
+  setShowCents(false);
+  vi.doUnmock("../../router.ts");
+  vi.doUnmock("../../screens/transactions/useRenderedCount.ts");
+  vi.resetModules();
+});
+
 type Shown = Record<string, any>;
 
 const present = (...list: unknown[]): string[] =>
@@ -177,8 +184,6 @@ const check = (house: Household) => {
   checkList(house, { reviewed: false, direction: "out" }, "category");
   checkList(house, {}, undefined, house.month);
 };
-
-afterAll(() => setShowCents(false));
 
 describe("transactions read the same on web and in the shared view", () => {
   const all = households();

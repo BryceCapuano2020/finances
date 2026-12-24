@@ -8,6 +8,7 @@ import {
   type SourceName,
   arg as s,
 } from "@finances/core";
+import { safeError } from "../../safe-error.ts";
 import { bankChecks } from "./banks.ts";
 import { historyFrom, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -45,6 +46,7 @@ const output = s.obj({
       ok: s.bool(),
       last_ok_at: s.nullable(s.str()),
       age_hours: s.nullable(s.int(0)),
+      error: s.opt(s.str()),
       needs_reconnect: s.opt(s.arr(s.str())),
     }),
   ),
@@ -72,6 +74,13 @@ export const getOverview = readTool({
         ? checks
         : checks.filter((c) => granted.some((a) => itemFor(a, [c])));
     const lapsed = banksToReconnect(banks);
+    const limited = ctx.connection.accountIds !== "all";
+    const bankError = runs.find((run) => run?.source === "plaid" && !run.ok)?.error;
+    const named = (c: { institutionName: string }) =>
+      bankError?.split("; ").some((note) => note.startsWith(`${c.institutionName}: `)) === true;
+    const failing =
+      limited &&
+      (banks.some((c) => c.error || named(c)) || (bankError !== undefined && !checks.some(named)));
     const hoursSince = (at: string) =>
       Math.max(0, Math.round((Date.parse(ctx.now) - Date.parse(at)) / MS_PER_HOUR));
     return {
@@ -94,17 +103,23 @@ export const getOverview = readTool({
         }),
       ),
       sync: runs.flatMap((run) => {
-        if (!run) return [];
-        const bankRun = run.source === "plaid";
-        const ran = run.ok ? run.finishedAt : null;
+        const bankRun = run?.source === "plaid";
+        const hidden =
+          limited && !(bankRun ? banks.length : granted.some((a) => a.source === run?.source));
+        if (!run || hidden) return [];
+        const good = limited && bankRun ? !failing : run.ok;
+        const ran = run.ok && !(limited && bankRun) ? run.finishedAt : null;
         const at = (bankRun ? latestCheckAt(banks) : null) ?? ran;
         return [
           {
             source: run.source,
-            ok: run.ok && !(bankRun && lapsed.length > 0),
+            ok: good && !(bankRun && lapsed.length > 0),
             last_ok_at: at,
             age_hours: at === null ? null : hoursSince(at),
             ...(bankRun && lapsed.length > 0 ? { needs_reconnect: lapsed } : {}),
+            ...(!bankRun && !run.ok && run.error && ctx.connection.accountIds === "all"
+              ? { error: safeError(run.error) }
+              : {}),
           },
         ];
       }),

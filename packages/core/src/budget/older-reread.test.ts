@@ -115,6 +115,48 @@ describe("an edit that changes what only the full history can work out", () => {
   });
 });
 
+describe("a charge the owner linked as a transfer to an older row", () => {
+  const full = household(
+    [row("older", -2, 500), row("charge", 1, -500, { accountId: "b" }), row("back", 3, 500)],
+    {
+      transferPairs: [{ id: "t", outId: "charge", inId: "older", confirmed: true }],
+      paybackLinks: [{ id: "l", chargeId: "charge", paybackId: "back", confirmed: true }],
+    },
+  );
+
+  it("does not take its payback in the loaded year", () => {
+    const year = windowed(full, FROM);
+    expect(sums(year)).toEqual(sums(full));
+    expect(monthSpendByCategory(year, "2031-01").get("food")).toBe(-500);
+  });
+
+  it("reads again when the pair goes and a payback joins the same rows", () => {
+    const ends = household([row("older", -2, 500), row("charge", 1, -500)], {
+      transferPairs: [{ id: "t", outId: "charge", inId: "older", confirmed: true }],
+      paybackLinks: [{ id: "l", chargeId: "charge", paybackId: "older", confirmed: true }],
+    });
+    const year = windowed(ends, FROM);
+    expect(editCrossesOlder(year, { ...year, transferPairs: [] })).toBe(true);
+  });
+
+  it("does not let its loaded side be matched again while the year is checked", () => {
+    const linked = household(
+      [
+        row("out", -1, -500),
+        row("in", 0, 500, { accountId: "b", categoryId: "move" }),
+        row("first", 0, -500),
+        row("second", 0, -500),
+        row("older", -1, 500, {
+          accountId: "b",
+          providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+        }),
+      ],
+      { transferPairs: [{ id: "t", outId: "out", inId: "in", confirmed: true }] },
+    );
+    expect(sums(windowed(linked, FROM))).toEqual(sums(linked));
+  });
+});
+
 describe("a row the older history had set aside", () => {
   const out = { providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
   const january = (of: Snapshot) => ({

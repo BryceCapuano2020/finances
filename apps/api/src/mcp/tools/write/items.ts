@@ -23,7 +23,15 @@ import {
   updateAccountArgs,
   writtenGroup,
 } from "@finances/core";
-import { ok } from "../../contract.ts";
+import { fail, ok } from "../../contract.ts";
+import {
+  HOUSEHOLD_RULE,
+  HOUSEHOLD_WIDE,
+  limited,
+  reachesOutside,
+  staysInside,
+  visibleFilters,
+} from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { loadSnapshot } from "../read/load.ts";
@@ -223,13 +231,15 @@ export const decideTool = commandTool({
       const keys = [
         ...entries.filter((e) => e.accountId === null || ctx.allows(e.accountId)).map((e) => e.id),
         ...snapshot.recurring.map((r) => r.id),
-        ...decided.map((d) => d.streamKey),
+        ...decided
+          .map((d) => d.streamKey)
+          .filter((key) => !limited(ctx) || ctx.allows(key.split("|")[1] ?? "")),
       ];
       const missing = unknownKey(keys, args.recurring.stream_key, "recurring charge");
       if (missing) return missing;
     }
     if (args.insight) {
-      const keys = (await ctx.ledger.insights()).map((i) => i.key);
+      const keys = limited(ctx) ? [] : (await ctx.ledger.insights()).map((i) => i.key);
       const missing = unknownKey(keys, args.insight.key, "insight");
       if (missing) return missing;
     }
@@ -290,7 +300,18 @@ export const deleteItemTool = commandTool({
   input: deleteItemArgs,
   command: deleteItem,
   async prepare(args: Input<typeof deleteItem>, ctx) {
-    if (args.kind !== "tag") return ok(args);
+    if (args.kind === "rule") {
+      const rule = (await ctx.ledger.rules()).find((r) => r.id === args.id);
+      return staysInside(ctx, rule?.criteria.accountIds) ? ok(args) : fail(HOUSEHOLD_RULE);
+    }
+    if (args.kind === "saved_filter") {
+      const filters = await ctx.ledger.savedFilters();
+      if (!visibleFilters(ctx, filters).some((f) => f.id === args.id))
+        return refuse("not_found", "saved filter not found");
+      const filter = filters.find((f) => f.id === args.id);
+      return reachesOutside(ctx, filter?.query.accountIds) ? fail(HOUSEHOLD_RULE) : ok(args);
+    }
+    if (limited(ctx)) return fail(HOUSEHOLD_WIDE);
     const tagged = await ctx.ledger.transactions({ tagIds: [args.id], limit: 10_000 });
     return ok({ ...args, tagged: tagged.map((t) => t.id) });
   },

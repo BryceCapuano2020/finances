@@ -1,6 +1,8 @@
 import {
+  addDays,
   cadenceChoices,
   type IsoDate,
+  lacksRowsSince,
   monthEnd,
   monthOf,
   type ScheduleEntry,
@@ -12,7 +14,8 @@ import {
 import { type IconKey, iconFor } from "./category-icon.ts";
 import { sortCategories } from "./category-order.ts";
 import { type Params, prepare, text, type View, type ViewContext } from "./context.ts";
-import { type Draft, draftOf, rebased } from "./schedule-draft.ts";
+import { longerRows } from "./longer-rows.ts";
+import { type Draft, draftOf, type FormDraft, rebased } from "./schedule-draft.ts";
 import { amountText, cadenceText, dateText, editText, problemText } from "./schedule-text.ts";
 
 export type ScheduleTone = "in" | "caution" | "accent" | "muted" | null;
@@ -42,6 +45,7 @@ export interface ScheduleListView {
   empty: string | null;
   confirmAll: { label: string; ids: string[] } | null;
   groups: { key: string; label: string; rows: ScheduleLine[] }[];
+  longer: { from: IsoDate } | null;
 }
 
 const GROUPS = [
@@ -87,8 +91,18 @@ export const scheduleRow = (
   return GROUPS.flatMap(([key]) => rows[key]).find((r) => r.entry.id === id) ?? null;
 };
 
-export const schedule: View = (context, params) => {
-  const { snapshot, today, money } = prepare(context, params);
+const HISTORY_DAYS = 730;
+
+const withHistory = (context: ViewContext, params: Params) => {
+  const view = prepare(context, params);
+  const from = addDays(view.today, -HISTORY_DAYS);
+  return longerRows(view, params, lacksRowsSince(view.snapshot, from), from);
+};
+
+export const schedule: View = (context, params = {}) => {
+  const read = withHistory(context, params);
+  const { snapshot, today, money } = read.view;
+  const short = read.loading || read.failed;
   const rows = scheduleRowsOf(snapshot, today);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const iconOf = ({ categoryId }: ScheduleEntry, title: string): IconKey => {
@@ -96,8 +110,9 @@ export const schedule: View = (context, params) => {
     return iconFor(snapshot.categories, category?.name ?? title, category?.group ?? "");
   };
   const line = (row: ScheduleRow): ScheduleLine => {
-    const { entry, title, edits } = row;
-    const problem = problemText(row, today);
+    const { entry, title } = row;
+    const edits = short ? [] : row.edits;
+    const problem = short ? null : problemText(row, today);
     const status = statusOf(row);
     return {
       id: entry.id,
@@ -110,7 +125,7 @@ export const schedule: View = (context, params) => {
       status: status && { text: status[0], tone: status[1] },
       canConfirm: entry.state === "suggested" && row.status !== "ended",
       needsCadence: entry.cadence.every === "unknown",
-      canEnd: row.problem?.type === "quiet",
+      canEnd: !short && row.problem?.type === "quiet",
       offers: edits.map((edit) => ({ reason: edit.reason, text: editText(money, edit, today) })),
     };
   };
@@ -127,6 +142,7 @@ export const schedule: View = (context, params) => {
         ? { label: `Confirm all ${rows.confirmIds.length}`, ids: rows.confirmIds }
         : null,
     groups,
+    longer: read.wanted,
   };
   return list;
 };
@@ -144,18 +160,13 @@ const DAYS = [
 
 const NONE = { value: "", label: "None" };
 
-type FormDraft = Omit<Draft, "second" | "accountId" | "categoryId"> & {
-  second: string;
-  accountId: string;
-  categoryId: string;
-};
-
 const kept = ({ base, draft }: Params, fresh: FormDraft): FormDraft =>
   base && draft
     ? (rebased(base as Draft, draft as Draft, fresh as unknown as Draft) as unknown as FormDraft)
     : fresh;
 
-export const scheduleForm = ({ snapshot, today }: ViewContext, params: Params = {}) => {
+export const scheduleForm = (context: ViewContext, params: Params = {}) => {
+  const { snapshot, today } = withHistory(context, params).view;
   const row = scheduleRow(snapshot, today, text(params, "id"));
   const draft = draftOf(row, today);
   const accounts = snapshot.accounts.filter((a) => !a.hidden || a.id === draft.accountId);

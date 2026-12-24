@@ -124,6 +124,15 @@ describe("matching an account that waits", () => {
     expect(await world.figures()).toEqual(before);
     expect(await rowsOn(world, "plaid:new")).toHaveLength(3);
   });
+
+  it("joins a second press that arrives after the first finished", async () => {
+    const { world, before } = await waiting();
+    await confirm(world);
+    const done = await ledgerState(world);
+    expect((await confirm(world)).status).toBe(202);
+    expect(await ledgerState(world)).toEqual(done);
+    expect(await world.figures()).toEqual(before);
+  });
 });
 
 const cutAfter = (world: World, n: number) => {

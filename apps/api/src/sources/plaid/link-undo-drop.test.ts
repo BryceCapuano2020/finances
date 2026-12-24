@@ -149,6 +149,46 @@ describe("undoing a first link and dropping the edits", () => {
   });
 });
 
+describe("what the refusal says is in the way", () => {
+  const asked = async (...edits: ((w: World) => Promise<unknown>)[]) => {
+    const world = await linked();
+    for (const edit of edits) await edit(world);
+    return (await world.send("/runs/link:item-1/undo", {})).json() as Promise<
+      Record<string, unknown>
+    >;
+  };
+
+  it("says the edits can be dropped and names nothing", async () => {
+    const body = await asked((w) => note(w, "plaid:l1"));
+    expect(body).toMatchObject({ edits: 1, droppable: true });
+    expect(body).not.toHaveProperty("blockers");
+  });
+
+  it("names only what cannot be dropped, with the id of its page", async () => {
+    const body = await asked(
+      (w) => note(w, "plaid:l1"),
+      (w) => note(w, "monarch:old"),
+      BY_HAND["a rule naming a new account"] as (w: World) => Promise<unknown>,
+    );
+    expect(body).toMatchObject({ edits: 3, droppable: false, more: 0 });
+    expect(body.blockers).toEqual([
+      { type: "rule", id: expect.any(String), name: "Rule Shop", date: "" },
+      {
+        type: "transaction",
+        id: "monarch:old",
+        name: expect.any(String),
+        date: expect.any(String),
+      },
+    ]);
+  });
+
+  it("gives no id for a row that was deleted", async () => {
+    const body = await asked(BY_HAND["a deleted older imported row"] as never);
+    expect(body.blockers).toMatchObject([{ type: "transaction" }]);
+    expect((body.blockers as object[])[0]).not.toHaveProperty("id");
+  });
+});
+
 describe("an account first seen in a later sync", () => {
   it("goes with the undo", async () => {
     const world = await linked();

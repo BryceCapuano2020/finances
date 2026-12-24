@@ -9,17 +9,21 @@ import {
   type IsoMonth,
   isIsoMonth,
   type MerchantSpend,
+  merchantsLackRows,
   monthBarFigures,
   monthEnd,
   monthOf,
   writtenGroup,
 } from "@finances/core";
+import { exactCents } from "./budget-cells.ts";
+import { overLabel } from "./budget-rows-text.ts";
 import { categoryIconKey, iconFor } from "./category-icon.ts";
 import { sortCategories } from "./category-order.ts";
-import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
+import { type Params, prepare, text, type View } from "./context.ts";
 import { longDay, monthLabel } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { heroChip } from "./hero.ts";
+import { longerRows } from "./longer-rows.ts";
 import { newestFirst, objectRows } from "./merchant.ts";
 import { inTone } from "./row.ts";
 
@@ -56,9 +60,6 @@ export const categoryDraft: View = ({ snapshot }, params: Params = {}) => {
   };
 };
 
-const overText = ({ money }: Prepared, cents: number) =>
-  `${cents < 100 ? money.formatCents(cents) : money.formatDollars(cents)} over`;
-
 const VARIABILITY = [
   { value: "fixed", label: "Fixed" },
   { value: "flexible", label: "Flex" },
@@ -72,8 +73,8 @@ export const categoryPage: View = (context, params: Params = {}) => {
   const category = snapshot.categories.find((c) => c.id === id);
   if (!category) return { id, missing: "Category not found" };
   const current = monthOf(today);
-  const months = categoryMonthly(snapshot, id, current);
   const asked = text(params, "month");
+  const months = categoryMonthly(snapshot, id, current, asked);
   const month: IsoMonth =
     asked && isIsoMonth(asked) && months.some((m) => m.month === asked) ? asked : current;
   const pace = categoryPace(snapshot, id, month, today);
@@ -82,7 +83,8 @@ export const categoryPage: View = (context, params: Params = {}) => {
     avgCents: pace.avgMonthCents,
     planCents: pace.plannedCents,
   });
-  const merchants = categoryTopMerchants(snapshot, id, month);
+  const ranked = longerRows(view, params, merchantsLackRows(snapshot, month));
+  const merchants = categoryTopMerchants(ranked.view.snapshot, id, month);
   const merchant = (m: MerchantSpend) => ({
     id: m.id,
     name: m.name,
@@ -105,7 +107,10 @@ export const categoryPage: View = (context, params: Params = {}) => {
       value: money.formatNet(pace.spentCents),
       tone: inTone(pace.spentCents < 0),
     },
-    over: pace.against === "plan" && pace.gapCents > 0 ? overText(view, pace.gapCents) : null,
+    over:
+      pace.against === "plan" && pace.gapCents > 0
+        ? overLabel(money, exactCents, pace.gapCents)
+        : null,
     chip: chip ? { ...chip, versus: "avg to date" } : null,
     plan: {
       label: "Plan",
@@ -116,7 +121,7 @@ export const categoryPage: View = (context, params: Params = {}) => {
     },
     average: { label: "Average month", value: money.formatDollars(pace.avgMonthCents) },
     chart: {
-      title: "Last 12 months",
+      title: `Last ${months.length} months`,
       rhythm: false,
       average: { label: "Average", value: money.formatDollars(pace.avgMonthCents) },
       averageAt: sizes.avg,
@@ -136,7 +141,13 @@ export const categoryPage: View = (context, params: Params = {}) => {
       title: `Top merchants ${monthLabel(month)}`,
       rows: merchants.month.length > 1 ? merchants.month.map(merchant) : [],
     },
-    topYear: { title: "Top merchants 12 months", rows: merchants.year.map(merchant) },
+    topYear: {
+      title: "Top merchants 12 months",
+      rows: ranked.loading || ranked.failed ? [] : merchants.year.map(merchant),
+      loading: ranked.loading,
+      failed: ranked.failed ? "Could not load the top merchants" : null,
+    },
+    longer: ranked.wanted,
     empty: rows.length === 0 ? "None this month" : null,
     days: groupByDay(rows).map((g) => {
       const total = rows.filter((t) => t.date === g.date).length > 1 ? shown.totals.get(g.date) : 0;
