@@ -21,6 +21,12 @@ export const num = (input: Input, key: string): number => {
   return value;
 };
 
+export const flag = (input: Input, key: string): boolean => {
+  const value = input[key];
+  if (typeof value !== "boolean") throw new Error(`${key} must be true or false`);
+  return value;
+};
+
 export const object = (input: Input, key: string): Input => {
   const value = input[key];
   if (!isObject(value)) throw new Error(`${key} must be an object`);

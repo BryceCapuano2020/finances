@@ -1,32 +1,17 @@
-import {
-  DEMO_TODAY,
-  demoSnapshot,
-  formatCents,
-  formatDollars,
-  formatSigned,
-  roomFigures,
-  type Snapshot,
-  todayIso,
-} from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, todayIso } from "@finances/core";
+import { demoInsights, demoSavedFilters } from "@finances/views/demo-lists";
 import { version } from "../package.json";
-import { type Input, isoDate, num, object, text } from "./input.ts";
-
-const formatters = {
-  dollars: formatDollars,
-  cents: (cents: number) => formatCents(cents, { cents: true }),
-  signed: formatSigned,
-};
-
-const formatter = (style: string) => {
-  if (!Object.hasOwn(formatters, style)) throw new Error(`Unknown style: ${style}`);
-  return formatters[style as keyof typeof formatters];
-};
+import { type Input, text } from "./input.ts";
 
 export const methods: Record<string, (input: Input) => object> = {
   version: () => ({ version }),
   today: (input) => ({ today: todayIso(new Date(), text(input, "timeZone")) }),
-  demo: () => ({ snapshot: demoSnapshot(), today: DEMO_TODAY }),
-  rooms: (input) =>
-    roomFigures(object(input, "snapshot") as unknown as Snapshot, isoDate(input, "today")),
-  format: (input) => ({ text: formatter(text(input, "style"))(num(input, "cents")) }),
+  demo: () => ({
+    text: JSON.stringify({
+      ...demoSnapshot(),
+      savedFilters: demoSavedFilters(),
+      insights: demoInsights(),
+    }),
+    today: DEMO_TODAY,
+  }),
 };
