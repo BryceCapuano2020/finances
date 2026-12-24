@@ -233,7 +233,7 @@ export const returnFlows = (
       let until = end.date;
       if (emptied) {
         let i = datedUpTo(rows, end.date);
-        while (rows[i] && (rows[i] as DatedBalance).balanceCents <= 0) i += 1;
+        while (rows[i] && !((rows[i] as DatedBalance).balanceCents > 0)) i += 1;
         until = rows[i]?.date ?? "9999-12-31";
       }
       for (const f of datedWithin(own, after, until)) held.add(f);
