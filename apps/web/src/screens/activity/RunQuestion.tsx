@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
 import { dayLabel } from "../../lib/activity.ts";
 import { objectPath, ruleHref, transactionHref } from "../../lib/hashRoute.ts";
@@ -41,7 +41,8 @@ export const RunQuestion = ({
   onConfirm: () => void;
 }) => {
   const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // In the same commit as the question, so a late focus cannot take it from Confirm.
+  useLayoutEffect(() => {
     if (edits) cancel.current?.focus();
   }, [edits]);
   const onKey = (e: { key: string; repeat: boolean; preventDefault: () => void }) => {
