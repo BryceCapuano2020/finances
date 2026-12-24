@@ -263,6 +263,63 @@ Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line
 
 Workers Logs: filter `event = link.confirm.step`, order by timestamp ascending, then group by `traceId`. Each resume of the link is one trace. Steps run `rows` 1 to `of`, ending at `finish`. A trace that ends at `rollback` was refused by the ledger. A trace that stops short with no `rollback` was cut off, and the next trace picks up from the next step. Add the `plaid.exchange` event (the start of the link) and the `request.done` lines of the same traces for status and wall time.
 
+## Checks and alerts
+
+[runbook.md](runbook.md#alerts) says what each alert means and what to do.
+
+Workers Logs: filter `event = alert.raised`, group by `kind`. Filter `event = check.tie_out`, group by `accountRef` and `outcome`. Filter `event = check.duplicates` and `sure > 0` the same way. These lines carry hashed refs. The `check_alerts` table holds the real ids.
+
+The queries below only read. They run against the production database, so each one needs the owner's yes. Run them from `apps/api` with `npx wrangler d1 execute finances --remote --command "<query>"`. Replace `<account id>` with a subject from the first query.
+
+Open alerts:
+
+```sql
+SELECT kind, subject, raised_at FROM check_alerts ORDER BY raised_at DESC
+```
+
+Bank errors:
+
+```sql
+SELECT item_id, institution_name, status, error, last_synced_at, updated_at
+FROM plaid_items WHERE error IS NOT NULL
+```
+
+Quiet banks:
+
+```sql
+SELECT item_id, institution_name, last_synced_at, sync_requested_at, created_at
+FROM plaid_items WHERE status = 'live' AND error IS NULL
+ORDER BY COALESCE(last_synced_at, created_at)
+```
+
+Sync runs:
+
+```sql
+SELECT source, started_at, finished_at, ok, error FROM sync_runs ORDER BY id DESC LIMIT 10
+```
+
+Balance moves. A day ties when the balance moved as much as posted rows did, or as much as posted and pending rows did together. The check compares days further apart, so one odd day can still tie.
+
+```sql
+SELECT date,
+  balance_cents - LAG(balance_cents) OVER days AS balance_moved,
+  posted_cents - LAG(posted_cents) OVER days AS posted_moved,
+  pending_cents - LAG(pending_cents) OVER days AS pending_moved
+FROM check_snapshots WHERE account_id = '<account id>'
+WINDOW days AS (ORDER BY date)
+ORDER BY date DESC LIMIT 14
+```
+
+Repeated amounts. This only finds rows on the same day. The check also pairs rows a few days apart, and the Duplicates screen lists those.
+
+```sql
+SELECT date, amount_cents, COUNT(*) AS copies
+FROM transactions
+WHERE account_id = '<account id>' AND date >= date('now', '-30 days')
+GROUP BY date, amount_cents HAVING COUNT(*) > 1
+ORDER BY date DESC
+```
+
 ## Known gaps in the observability MCP
 
 - An event without `$workers.outcome` drops the whole response. Every event here is logged inside a request or scheduled invocation, so it always has one.
