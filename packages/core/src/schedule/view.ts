@@ -1,4 +1,4 @@
-import { daysBetween } from "../dates.ts";
+import { addDays, daysBetween } from "../dates.ts";
 import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { editsFrom } from "./edits.ts";
 import { scheduleRows } from "./rows.ts";
@@ -22,6 +22,15 @@ export const rangeProblem = ({ from, to }: DateRange): string | null => {
   return daysBetween(from, to) > MOST_DAYS ? "from and to can be at most 5 years apart" : null;
 };
 
+const HISTORY_DAYS = 730;
+const LEAD_DAYS = 400;
+
+export const scheduleReadsFrom = (today: IsoDate, from = today): IsoDate => {
+  const history = addDays(today, -HISTORY_DAYS);
+  const lead = addDays(from, -LEAD_DAYS);
+  return lead < history ? lead : history;
+};
+
 /** What the schedule routes answer: the list, its due dates in the range and the offered edits. */
 export const scheduleView = (
   entries: ScheduleEntry[],
@@ -41,3 +50,19 @@ export const scheduleView = (
 };
 
 export type ScheduleView = ReturnType<typeof scheduleView>;
+
+/** A read reaching back past the screen's window adds to the due dates, never to rows or edits. */
+export const scheduleRead = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  range: DateRange,
+  today: IsoDate,
+  categories: Category[],
+): ScheduleView => {
+  const since = scheduleReadsFrom(today);
+  const screen = transactions.filter((t) => t.date >= since);
+  return {
+    ...scheduleView(entries, screen, range, today, categories),
+    dues: settler(entries, transactions, today)(range.from, range.to),
+  };
+};
