@@ -6,13 +6,13 @@ import type {
   IsoDate,
   PricePoint,
 } from "../domain.ts";
-import { netWorthSeries } from "../networth/index.ts";
-import { oneSidedMoves, returnFlows } from "./arrivals.ts";
+import { returnFlows } from "./arrivals.ts";
 import { type Benchmark, benchmarkReturn, type ValuePoint } from "./benchmark.ts";
 import type { Return } from "./chain.ts";
-import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
-import { portfolioValue, withPortfolioValue } from "./portfolio.ts";
-import { type AccountReturn, investmentReturns } from "./returns.ts";
+import type { ContributionsSummary } from "./contributions.ts";
+import { portfolioValue } from "./portfolio.ts";
+import { portfolioReturns } from "./portfolio-returns.ts";
+import type { AccountReturn } from "./returns.ts";
 import { timeWeightedReturn } from "./twr.ts";
 
 export interface InvestmentInput {
@@ -43,28 +43,14 @@ export interface InvestmentPerformance {
 
 const BENCHMARK = "SPY";
 
-const trackedValue = (accounts: Account[], balances: DatedBalance[], to: IsoDate): Cents => {
-  const tracked = new Set(balances.filter((b) => b.date <= to).map((b) => b.accountId));
-  return portfolioValue(accounts.filter((a) => tracked.has(a.id)));
-};
-
 export const investmentPerformance = (
   input: InvestmentInput,
   from: IsoDate,
   to: IsoDate,
 ): InvestmentPerformance => {
   const { accounts, balances, flows, prices } = input;
-  const returns = investmentReturns(input, from, to);
-  const history = netWorthSeries({ accounts, balances, transactions: [] }, from, to, {
-    backfill: false,
-  }).map((p) => ({ date: p.date, valueCents: p.assetsCents + p.liabilitiesCents }));
-  const reachesLatest = balances.every((b) => b.date <= to);
-  const joined =
-    history.length > 0 && reachesLatest
-      ? withPortfolioValue(history, to, trackedValue(accounts, balances, to))
-      : history;
-  const firstValued = joined.findIndex((p) => p.valueCents > 0);
-  const series = firstValued < 0 ? [] : joined.slice(firstValued);
+  const returns = portfolioReturns(input, from, to);
+  const { series, contributions } = returns;
   const { asOf } = returns.portfolio;
   const known = balances.length > 0 && returns.depositsKnown;
   const base = {
@@ -91,10 +77,9 @@ export const investmentPerformance = (
   const startDate = start?.date ?? from;
   const counted = known ? returnFlows(balances, flows, startDate, asOf) : null;
   const drawn = counted && returnFlows(balances, flows, startDate, to);
-  const told = counted && oneSidedMoves(balances, flows, startDate, asOf).concerned.size === 0;
   return {
     ...base,
-    contributions: told ? contributionsSummary(returns.paidIn, "", asOf) : null,
+    contributions,
     twr: counted && timeWeightedReturn(balances, counted, startDate, asOf),
     benchmark:
       !counted || !drawn || prices.length === 0 || !start

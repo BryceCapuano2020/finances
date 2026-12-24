@@ -4,6 +4,7 @@ export * from "./contributions.ts";
 export * from "./holdings.ts";
 export * from "./performance.ts";
 export * from "./portfolio.ts";
+export * from "./portfolio-returns.ts";
 export * from "./returns.ts";
 export * from "./screen.ts";
 export * from "./shown.ts";

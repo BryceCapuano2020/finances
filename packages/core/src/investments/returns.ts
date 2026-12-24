@@ -33,6 +33,8 @@ export interface InvestmentReturns {
   depositsKnown: boolean;
   /** The deposits and withdrawals the accounts count, and the receiving end of each move. */
   paidIn: InvestmentFlow[];
+  /** The receiving ends among them that no account row counts. */
+  received: InvestmentFlow[];
   /** Every account counted to one day, the earliest any of them was read, so rows add up. */
   portfolio: ReturnFigures & { asOf: IsoDate; accounts: AccountReturn[] };
 }
@@ -236,6 +238,7 @@ export const investmentReturns = (
     accounts: accounts.map(readable),
     depositsKnown,
     paidIn: [...counted, ...received],
+    received,
     portfolio: {
       ...totalReturns(rows),
       ...(depositsKnown ? {} : { netContributionsCents: null, marketChangeCents: null }),

@@ -4,9 +4,9 @@ import {
   type IsoDate,
   invalidInput,
   investmentPerformance,
-  investmentReturns,
   pageLimit,
   paginate,
+  portfolioReturns,
   type ReturnFigures,
   readCursor,
   arg as s,
@@ -69,7 +69,7 @@ export const getHoldings = readTool({
     const checks = await bankChecks(ctx);
     const lastCheck = (a: (typeof accounts)[number]) => accountCheckAt(a, checks);
     const stale = new Set(staleAccounts(accounts, ctx.today, lastCheck).map((a) => a.id));
-    const returns = shownReturns(investmentReturns({ ...found, accounts }, from, to), stale);
+    const returns = shownReturns(portfolioReturns({ ...found, accounts }, from, to), stale);
 
     const perf = investmentPerformance(found, from, to);
     const total = input.account

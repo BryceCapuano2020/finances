@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, holdingRows, investmentReturns } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, holdingRows, portfolioReturns } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { validateOutput } from "../../../../test/mcp/validate-output.ts";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
@@ -35,7 +35,7 @@ describe("get_holdings", () => {
     const ledger = current();
     const data = await ask(range, ledger);
     const input = await investmentInput(ledger, FROM, DEMO_TODAY);
-    const core = investmentReturns(input, FROM, DEMO_TODAY);
+    const core = portfolioReturns(input, FROM, DEMO_TODAY);
     expect(core.portfolio.marketChangeCents).not.toBeNull();
     expect(data.portfolio).toMatchObject({
       value_cents: core.portfolio.valueCents,
@@ -78,6 +78,57 @@ describe("get_holdings", () => {
     expect(data.portfolio.twr_pct).toBe(short.twr_pct);
     expect(data.portfolio.twr_pct).not.toBeNull();
     expect(data.holdings).toHaveLength(short.holdings.length);
+  });
+
+  const moving = (told: boolean) => {
+    const [first] = invested;
+    const open = (id: string, balanceCents: number) =>
+      ({ ...first, ...read, id, balanceCents, updatedAt: NOW }) as never;
+    const at = (accountId: string, date: string, balanceCents: number) => ({
+      accountId,
+      date,
+      balanceCents,
+    });
+    const flow = (accountId: string, amountCents: number) => ({
+      accountId,
+      date: "2026-09-01",
+      amountCents,
+    });
+    return {
+      ...current(),
+      accounts: async () => [open("from", 60_000), open("to", 40_000)],
+      accountBalances: async () => [
+        at("from", FROM, 100_000),
+        at("from", "2026-09-01", 60_000),
+        at("from", DEMO_TODAY, 60_000),
+        at("to", "2026-09-01", 40_000),
+        at("to", DEMO_TODAY, 40_000),
+      ],
+      investmentFlows: async () => [flow("from", -40_000), ...(told ? [flow("to", 40_000)] : [])],
+    } as AgentLedger;
+  };
+
+  const short = async (ledger: AgentLedger) =>
+    (await call(getInvestments, range, readContext({}, { ledger }))).data as Record<string, any>;
+
+  it("totals money moved into a new account once, as get_investments does", async () => {
+    const { portfolio } = await ask(range, moving(true));
+    expect(portfolio).toMatchObject({
+      start_value_cents: 100_000,
+      net_contributions_cents: 0,
+      market_change_cents: 0,
+      value_cents: 100_000,
+    });
+    const other = await short(moving(true));
+    expect(other.net_contributions_cents).toBe(0);
+    expect(other).not.toHaveProperty("net_contributions_untrusted");
+  });
+
+  it("marks net contributions untrusted when get_holdings has none", async () => {
+    const { portfolio } = await ask(range, moving(false));
+    expect(portfolio.net_contributions_cents).toBeNull();
+    const other = await short(moving(false));
+    expect(other.net_contributions_untrusted).toBe(true);
   });
 
   it("gives gain only where cost is known", async () => {
