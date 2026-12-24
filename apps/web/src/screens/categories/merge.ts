@@ -4,13 +4,3 @@ import { brandSnapshot, coreSnapshot, type Snapshot } from "../../lib/merchant.t
 
 export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snapshot =>
   brandSnapshot(shared.mergeCategoryInto(coreSnapshot(s), from, into) as CoreSnapshot);
-
-export const unmergeCategory = (
-  current: Snapshot,
-  before: Snapshot,
-  from: string,
-  into: string,
-): Snapshot =>
-  brandSnapshot(
-    shared.unmergeCategory(coreSnapshot(current), coreSnapshot(before), from, into) as CoreSnapshot,
-  );
