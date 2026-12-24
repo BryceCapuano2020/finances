@@ -1,4 +1,5 @@
 import { type ChangeRow, WHOLE_RECORD } from "@finances/core";
+import { closeQuietAlerts } from "../../checks/closing.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { nameDropped } from "../../db/write/bank-removal.ts";
 import { heldBlocker, undoHeld } from "./held-undo.ts";
@@ -147,6 +148,7 @@ export const undoRun = async (
       first: [guardLost(db, run.id, going, drop)],
       also: [
         items.rewound(run.itemId, run.cursorBefore, stamp),
+        closeQuietAlerts(db),
         runs.undone(run.id, stamp),
         ...nameDropped(db, dropped),
       ],

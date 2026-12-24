@@ -55,6 +55,16 @@ describe("an account first seen in a later sync", () => {
   });
 });
 
+it("closes the bank's alerts when its link is undone", async () => {
+  const world = await linked();
+  await world.db
+    .prepare("INSERT INTO check_alerts VALUES ('item_error', 'item-1', '2030-11-01')")
+    .run();
+  expect(await world.undo()).toMatchObject({ status: 200 });
+  const open = await world.db.prepare("SELECT COUNT(*) AS n FROM check_alerts").first();
+  expect(open).toEqual({ n: 0 });
+});
+
 const stopped = async (stop: number) => {
   const world = await linkWorld(5);
   const was = await state(world);

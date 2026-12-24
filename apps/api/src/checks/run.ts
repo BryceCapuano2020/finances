@@ -16,6 +16,7 @@ import {
 } from "@finances/core";
 import { type DuplicateReads, neverPostedRows } from "../duplicates/pairing.ts";
 import { emitFor } from "../telemetry/context.ts";
+import { closeQuietAlerts } from "./closing.ts";
 
 const DUPLICATE_DAYS = 30;
 const SNAPSHOT_DAYS = 45;
@@ -29,6 +30,7 @@ export interface CheckRun {
 
 interface Account {
   id: string;
+  source: string;
   type: AccountType;
   status: string | null;
   error: string | null;
@@ -73,7 +75,7 @@ const checkAccounts = async (run: CheckRun): Promise<Alert[]> => {
   const since = addDays(today, -SNAPSHOT_DAYS);
   const accounts = await rows<Account>(
     db,
-    `SELECT a.id, a.type, i.status, i.error, i.last_synced_at AS lastSyncedAt,
+    `SELECT a.id, a.source, a.type, i.status, i.error, i.last_synced_at AS lastSyncedAt,
        a.bank_last_reported_on AS unlisted
      FROM accounts a
      LEFT JOIN plaid_item_accounts m ON m.account_id = a.id
@@ -114,9 +116,10 @@ const checkAccounts = async (run: CheckRun): Promise<Alert[]> => {
     const ids = { tenant: SINGLE_TENANT, accountRef: opaqueRef(a.id) };
     emitFor(db, "check.tie_out", { ...ids, outcome: tieOut });
     emitFor(db, "check.duplicates", { ...ids, sure, likely });
-    return { accountId: a.id, tieOut, sure };
+    const banked = a.status ? a.status === "live" : a.source !== "plaid";
+    return { accountId: a.id, tieOut, sure, banked };
   });
-  return checkAlerts(results);
+  return checkAlerts(results.filter((r) => r.banked));
 };
 
 const checkSync = async ({ db, at }: CheckRun, threw: boolean) =>
@@ -138,6 +141,7 @@ const checkSync = async ({ db, at }: CheckRun, threw: boolean) =>
   });
 
 const raiseAlerts = async ({ db, at }: CheckRun, found: Alert[]) => {
+  await closeQuietAlerts(db).run();
   const open = await rows<Pick<Alert, "kind" | "subject">>(
     db,
     "SELECT kind, subject FROM check_alerts",
