@@ -165,7 +165,7 @@ struct CategoryScreen: View {
                 return fail("Invalid amount")
             }
             do { try await store.planCategory(id, month: month, cents: cents) } catch {
-                fail("Could not save the plan")
+                fail("Plan not saved")
             }
         }
     }

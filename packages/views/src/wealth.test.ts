@@ -161,7 +161,7 @@ describe("account", () => {
       /^Net worth by cash, investments and debt over 1Y, .+, 2025 \$[\d,]+ to Dec 10, 2026 \$167,785$/,
     );
     expect(view.investments.chart.spoken).toMatch(
-      /^Portfolio value against SPY.*, .+ \$[\d,]+ to .+ \$[\d,]+, SPY \$[\d,]+ to \$[\d,]+$/,
+      /^Portfolio vs SPY.*, .+ \$[\d,]+ to .+ \$[\d,]+, SPY \$[\d,]+ to \$[\d,]+$/,
     );
     const page = account(open(), { id: "card1", demo: true }) as Any;
     expect(page.account.sparkLabel).toBe(card.sparkLabel);

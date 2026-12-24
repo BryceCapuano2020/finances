@@ -24,7 +24,7 @@ struct AgentsScreen: View {
             if let message { Section { ErrorLine(text: message) } }
             if rows.isEmpty && view != nil && !failed {
                 Section {
-                    EmptyLine(text: "No agents connected")
+                    EmptyLine(text: "No agents")
                     ServerAddressRow()
                 }
             }

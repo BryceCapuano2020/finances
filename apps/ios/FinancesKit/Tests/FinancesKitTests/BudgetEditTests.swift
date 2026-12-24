@@ -63,7 +63,7 @@ struct BudgetEditTests {
         let store = try await store(writer)
         let form: ScheduleForm? = await store.view("scheduleDraft", ScheduleFormParams(id: nil))
         let draft = try #require(form?.draft)
-        await #expect(throws: SharedLogicError.failed("Name is needed")) {
+        await #expect(throws: SharedLogicError.failed("Name needed")) {
             try await store.saveEntry(nil, draft)
         }
         #expect(writer.lines.isEmpty)

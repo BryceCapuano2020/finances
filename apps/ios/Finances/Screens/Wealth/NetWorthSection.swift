@@ -17,7 +17,7 @@ struct NetWorthSection: View {
                 if let chart = view.chart {
                     WealthNetWorthChart(chart: chart, selected: $point)
                 } else if view.netWorth.empty {
-                    EmptyLine(text: "No data yet")
+                    EmptyLine(text: "No data")
                 } else if failed {
                     ErrorLine(text: "History unavailable")
                 } else {

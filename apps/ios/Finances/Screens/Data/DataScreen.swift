@@ -54,7 +54,7 @@ struct DataScreen: View {
                 let url = try await folder.save(file.name(on: store.today)) { try await store.download(file.path) }
                 shared = url.map(SharedFile.init)
             } catch {
-                self.error = "Could not export"
+                self.error = "Export failed"
             }
             busy = nil
         }

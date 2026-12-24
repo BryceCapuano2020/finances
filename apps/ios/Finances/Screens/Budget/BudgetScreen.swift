@@ -33,7 +33,7 @@ struct BudgetScreen: View {
                 } else if store.hasData || store.sync == .syncing {
                     ProgressView().frame(maxWidth: .infinity)
                 } else {
-                    EmptyLine(text: "No data yet")
+                    EmptyLine(text: "No data")
                 }
             }
             .listSectionSpacing(.compact)

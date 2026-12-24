@@ -108,8 +108,7 @@ export const draftIssues = (d: RuleDraft): Partial<Record<DraftField, string>> =
         : tooLarge(d)
           ? "Too large"
           : "Enter an amount";
-  if (d.paybackCategoryId && d.amountOp !== "any")
-    issues.payback = "Needs money in, Amount is money out";
+  if (d.paybackCategoryId && d.amountOp !== "any") issues.payback = "Needs money in";
   else if (d.paybackCategoryId && d.categoryId) issues.payback = "Category takes priority";
   return issues;
 };

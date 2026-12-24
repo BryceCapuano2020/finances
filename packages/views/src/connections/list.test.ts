@@ -85,6 +85,6 @@ describe("link review view", () => {
   it("shows stopped progress for a bank still linking", () => {
     const shown = view("linkReview", { demo: true, itemId: "item11" });
     expect(shown.state).toBe("linking");
-    expect(shown.progress).toEqual({ fraction: 0.375, error: "The bank took too long to answer" });
+    expect(shown.progress).toEqual({ fraction: 0.375, error: "Bank timed out" });
   });
 });

@@ -88,7 +88,7 @@ struct AccountTransactionsScreen: View {
                 .id("older \(pages)")
                 .task(id: pages) { await loadOlder() }
         } else if older == .failed {
-            Button("Load older transactions") { older = .more }
+            Button("Load older") { older = .more }
                 .frame(maxWidth: .infinity)
         }
     }
