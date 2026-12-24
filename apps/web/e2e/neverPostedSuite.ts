@@ -187,9 +187,7 @@ const openBehind = async (
   });
   return {
     newest: page.locator('.tx-block[data-tx-id="plaid:newest"]'),
-    tag: page
-      .locator(`.tx-block[data-tx-id="${HOLD}"]`)
-      .getByText("Never posted", { exact: true }),
+    tag: page.locator(`.tx-block[data-tx-id="${HOLD}"]`).getByText("Never posted", { exact: true }),
     reads: () => reads,
     renameBankCategory: (name: string) => {
       saved = {
