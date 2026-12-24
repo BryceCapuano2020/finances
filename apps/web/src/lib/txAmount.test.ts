@@ -1,6 +1,7 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Transaction } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import type { Transaction } from "./merchant.ts";
 import { txAmount } from "./txAmount.ts";
 
 const tx = (amountCents: number): Transaction => ({

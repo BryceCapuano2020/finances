@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asMerchant } from "../../lib/merchant.ts";
+import { asMerchant } from "../../arch/asMerchant.ts";
 import type { ReviewTransaction } from "./contract.ts";
 import { inverse, isNoop } from "./undo.ts";
 

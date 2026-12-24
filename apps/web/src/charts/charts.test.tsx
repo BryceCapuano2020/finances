@@ -3,9 +3,7 @@ import { join, sep } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HeatCells } from "./HeatCells.tsx";
-import { Baseline } from "./Marks.tsx";
 import { EndLabels } from "./PaceAxes.tsx";
-import { PlotFrame } from "./PlotFrame.tsx";
 import { areaPath, pointsPath } from "./path.ts";
 import { Sparkline } from "./Sparkline.tsx";
 
@@ -46,7 +44,7 @@ describe("path helpers", () => {
   });
 });
 
-describe("heat cells, sparkline and baseline", () => {
+describe("heat cells and sparkline", () => {
   it("renders a rect per heat cell", () => {
     const html = renderToStaticMarkup(
       <HeatCells
@@ -62,14 +60,6 @@ describe("heat cells, sparkline and baseline", () => {
   it("renders one path for a sparkline", () => {
     const html = renderToStaticMarkup(<Sparkline values={[1, 3, 2]} label="Trend" />);
     expect(html.match(/<path/g)).toHaveLength(1);
-  });
-  it("renders a baseline inside a frame", () => {
-    const html = renderToStaticMarkup(
-      <PlotFrame width={100} height={50} label="Frame">
-        <Baseline y={50} width={100} />
-      </PlotFrame>,
-    );
-    expect(html).toContain('y1="50"');
   });
 });
 

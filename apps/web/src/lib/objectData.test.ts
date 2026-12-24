@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Transaction } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import type { Transaction } from "./merchant.ts";
 import { merchantTarget, merchantTransactions } from "./objectData.ts";
 
 const tx = (id: string, merchant: string) =>

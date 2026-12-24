@@ -12,21 +12,25 @@ const PLANNED = ["charts/HeatCells.tsx"];
 // Names that once had a user only in tests. Each must stay private or gain a real user.
 const NAMES: Record<string, string[]> = {
   "api.ts": ["NetworkError", "REQUEST_TIMEOUT_MS"],
+  "charts/Marks.tsx": ["Baseline"],
   "components/lazyPart.tsx": ["RETRY_AFTER_MS"],
   "hooks/useGradual.ts": ["FIRST", "nextCount"],
   "lib/activity.ts": ["rowView"],
+  "lib/bankSync.ts": ["createBankSync"],
   "lib/cashflowState.ts": ["initialFlowState"],
   "lib/chartScale.ts": ["axisTicks"],
   "lib/compare.ts": ["referencePoint"],
   "lib/dates.ts": ["inDaysLabel"],
   "lib/hero.ts": ["calendarMonthOf"],
   "lib/investments.ts": ["returnMeasurable"],
+  "lib/merchant.ts": ["asMerchant"],
   "lib/netWorthQuery.ts": ["netWorthPath"],
   "lib/paybacks.ts": ["chargesBefore"],
   "lib/plaid.ts": ["needsAttention", "syncedAgo"],
   "lib/plaidFlow.ts": ["LINK_START_FAILED"],
   "lib/reload.ts": ["watchLeaving", "reloadOnce", "reloadOnceOnline"],
   "lib/syncRuns.ts": ["runCounts"],
+  "lib/syncStatus.ts": ["latestSyncFailed"],
   "screens/CashFlowScreen.tsx": ["CashFlowScreen"],
   "telemetry/inputs.ts": ["shortcutOf", "declares", "resolveShortcut"],
   "telemetry/interactions.ts": ["toInteractions"],
@@ -35,7 +39,7 @@ const NAMES: Record<string, string[]> = {
   "telemetry/trace.ts": ["REQUEST_WINDOW_MS", "ERROR_WINDOW_MS"],
 };
 
-// arch/ holds the checks themselves.
+// arch/ holds the checks themselves and their test data.
 const sources = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter(
   (file) => /\.tsx?$/.test(file) && !/\.(test|d)\.tsx?$/.test(file) && !file.startsWith("arch/"),
 );

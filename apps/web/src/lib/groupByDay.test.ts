@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { asMerchant } from "../arch/asMerchant.ts";
 import { demoSnapshot } from "../fixtures.ts";
 import { groupByDay, otherInRange, splitOther } from "./groupByDay.ts";
-import { asMerchant, type Transaction } from "./merchant.ts";
+import type { Transaction } from "./merchant.ts";
 
 const tx = (id: string, date: string, amountCents: number, reviewed = true): Transaction => ({
   id,

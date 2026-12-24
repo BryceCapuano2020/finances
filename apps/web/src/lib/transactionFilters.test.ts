@@ -1,6 +1,7 @@
 import type { Category, TransactionQuery } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Transaction } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import type { Transaction } from "./merchant.ts";
 import {
   containsQuery,
   filterTransactions,

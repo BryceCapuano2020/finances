@@ -1,6 +1,7 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, displayName, filterCategories, initials, rowTitle } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import { displayName, filterCategories, initials, rowTitle } from "./merchant.ts";
 
 describe("initials", () => {
   it("takes up to two capitals", () => {
