@@ -13,6 +13,7 @@ import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
 
 const MISSED_TO_END = 3;
 const TIMES_TO_OFFER = 2;
+const PAID_BEFORE_DAYS = 730;
 const SAME_PRICE_PERCENT = 10;
 const TRANSFER_GAP_DAYS = 5;
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
@@ -71,6 +72,13 @@ const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
   return { entryId: entry.id, reason: "ended", endsOn };
 };
 
+const turnedDown = (entry: ScheduleEntry, edit: ProposedEdit): boolean =>
+  entry.dismissedEdits.some(({ reason, value }) => {
+    if (edit.reason === "payee") return reason === "payee" && value === normalizePayee(edit.payee);
+    const offered = edit.reason === "amount" ? edit.amountCents : edit.endsOn;
+    return reason === edit.reason && value === offered;
+  });
+
 /**
  * An entry gone quiet while another name pays its amount, on its date, from its account. A name
  * another listed entry answers to is taken, and a name that keeps paying beats a one-off.
@@ -80,7 +88,7 @@ const renameFinder = (
   today: IsoDate,
   entries: ScheduleEntry[],
   categories: Category[],
-  refused: (entry: ScheduleEntry, name: string) => boolean,
+  guessFor: (entry: ScheduleEntry) => boolean,
 ) => {
   const moved = movesMoney(rows, categories);
   const rowsNamed = byName(rows, namesOf);
@@ -91,7 +99,8 @@ const renameFinder = (
   const calendar = dueCalendar(rows, today);
   return (entry: ScheduleEntry): Transaction | undefined => {
     const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
-    if (rowsNamed(knownPayees(entry.payees)).some((t) => t.date >= quietSince)) return undefined;
+    const own = rowsNamed(knownPayees(entry.payees));
+    if (own.some((t) => t.date >= quietSince)) return undefined;
     const named = new Map<string, boolean>();
     const sharesName = (merchant: string) => {
       const known = named.get(merchant);
@@ -102,7 +111,13 @@ const renameFinder = (
     };
     const namesake = (t: Transaction) =>
       within(t.amountCents, entry.amountCents, SETTLES_PERCENT) && sharesName(t.merchant);
+    const knownSince = addDays(today, -PAID_BEFORE_DAYS);
+    const paidThen = (t: Transaction) =>
+      t.date >= knownSince && Math.sign(t.amountCents) === Math.sign(entry.amountCents);
+    const mayGuess =
+      guessFor(entry) || own.some(paidThen) || rows.some((t) => paidThen(t) && namesake(t));
     const lookalike = (t: Transaction) =>
+      mayGuess &&
       (entry.accountId === null || t.accountId === entry.accountId) &&
       (entry.categoryId === null || t.categoryId === entry.categoryId) &&
       within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT);
@@ -112,7 +127,7 @@ const renameFinder = (
         (namesake(t) || lookalike(t)) &&
         onDueDate(calendar, entry, t) &&
         !moved(t) &&
-        !refused(entry, t.merchant) &&
+        !turnedDown(entry, { entryId: entry.id, reason: "payee", payee: t.merchant }) &&
         !listedAs(namesOf(t)).some((other) => other.id !== entry.id),
     );
     const paidAs = new Map<string, number>();
@@ -136,32 +151,17 @@ const booked = (transactions: Transaction[], today: IsoDate) =>
 const current = (entries: ScheduleEntry[], today: IsoDate) =>
   entries.filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today));
 
-const offerable = (
-  rows: Transaction[],
-  today: IsoDate,
-  entries: ScheduleEntry[],
-  categories: Category[],
-) =>
-  renameFinder(rows, today, entries, categories, (entry, payee) =>
-    turnedDown(entry, { entryId: entry.id, reason: "payee", payee }),
-  );
-
 export const offeredPayees = (
   entries: ScheduleEntry[],
   transactions: Transaction[],
   today: IsoDate,
   categories: Category[],
 ): string[] => {
-  const renamed = offerable(booked(transactions, today), today, entries, categories);
+  const rows = booked(transactions, today);
+  const filed = (e: ScheduleEntry) => e.categoryId !== null;
+  const renamed = renameFinder(rows, today, entries, categories, filed);
   return current(entries, today).flatMap((e) => renamed(e)?.merchant ?? []);
 };
-
-const turnedDown = (entry: ScheduleEntry, edit: ProposedEdit): boolean =>
-  entry.dismissedEdits.some(({ reason, value }) => {
-    if (edit.reason === "payee") return reason === "payee" && value === normalizePayee(edit.payee);
-    const offered = edit.reason === "amount" ? edit.amountCents : edit.endsOn;
-    return reason === edit.reason && value === offered;
-  });
 
 /** Changes offered to confirmed entries. Nothing is applied here. */
 export const editsFrom = (
@@ -179,7 +179,7 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = offerable(rows, today, entries, categories);
+  const renamed = renameFinder(rows, today, entries, categories, () => false);
   return current(entries, today).flatMap((entry): ProposedEdit[] => {
     const named = renamed(entry);
     if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];

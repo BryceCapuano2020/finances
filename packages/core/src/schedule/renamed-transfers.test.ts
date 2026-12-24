@@ -37,8 +37,11 @@ const rent = entry({
   cadence: monthly(9),
 });
 
+const paidOnce = (owned: typeof work) => rows(["2030-09-09"], owned.amountCents, owned.name);
 const offers = (owned: typeof work, history: Transaction[]) =>
-  proposeEdits([owned], history, TODAY, CATEGORIES).filter((e) => e.reason === "payee");
+  proposeEdits([owned], [...paidOnce(owned), ...history], TODAY, CATEGORIES).filter(
+    (e) => e.reason === "payee",
+  );
 
 describe("a transfer or card payment is never offered as a new name", () => {
   it.each<[string, Partial<Transaction>]>([
@@ -98,11 +101,15 @@ describe("a transfer or card payment is never offered as a new name", () => {
   it("keeps a filed row when no categories are given", () => {
     const over = { categoryId: "rent", providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
     const history = rows(PAYDAYS, -140_000, "Robin Vale", over);
-    expect(proposeEdits([rent], history, TODAY)).toMatchObject([{ payee: "Robin Vale" }]);
+    const all = [...paidOnce(rent), ...history];
+    expect(proposeEdits([rent], all, TODAY)).toMatchObject([{ payee: "Robin Vale" }]);
   });
 
   it("holds for the screen as well", () => {
-    const history = rows(PAYDAYS, 200_000, "From Savings", { categoryId: "moves" });
+    const history = [
+      ...paidOnce(work),
+      ...rows(PAYDAYS, 200_000, "From Savings", { categoryId: "moves" }),
+    ];
     const range = { from: "2031-05-01", to: "2031-05-31" };
     expect(scheduleView([work], history, range, TODAY, CATEGORIES).edits).not.toContainEqual(
       expect.objectContaining({ reason: "payee" }),

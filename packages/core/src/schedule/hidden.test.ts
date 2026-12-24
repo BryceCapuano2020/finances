@@ -35,8 +35,9 @@ describe("what the owner's entries hide", () => {
       cadence: monthly(5),
       ...over,
     });
+  const before = rows(["2030-01-04", "2030-02-04"], -1_500, "Old Gym");
   const names = (owned: ReturnType<typeof entry>) =>
-    found(rows(spring("05"), -1_500, "Streamly"), [owned]).map((e) => e.name);
+    found([...before, ...rows(spring("05"), -1_500, "Streamly")], [owned]).map((e) => e.name);
 
   it("keeps a new subscription beside a dismissed entry with the same amount and day", () => {
     expect(names(oldGym({ state: "dismissed" }))).toEqual(["Streamly"]);
@@ -58,7 +59,10 @@ describe("a payee the owner may mean", () => {
   });
 
   it("is not offered after one unrelated charge", () => {
-    const history = rows(["2030-06-05"], -5_000, "Corner Hardware");
+    const history = [
+      ...rows(["2030-01-05"], -5_000, "City Power"),
+      ...rows(["2030-06-05"], -5_000, "Corner Hardware"),
+    ];
     expect(proposeEdits([power], history, TODAY).filter((e) => e.reason === "payee")).toEqual([]);
   });
 
