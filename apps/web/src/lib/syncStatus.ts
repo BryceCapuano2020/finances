@@ -14,8 +14,6 @@ export type SyncStatus = Partial<
   Record<Extract<SourceName, "plaid" | "monarch">, SyncResult | null>
 >;
 
-export const latestSyncFailed = (status: SyncStatus): boolean => status.plaid?.ok === false;
-
 const ICONS: Record<SourceState["label"], LucideIcon> = {
   None: Minus,
   Imported: Download,

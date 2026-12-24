@@ -1,6 +1,7 @@
 import type { Rule } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Transaction } from "../../lib/merchant.ts";
+import { asMerchant } from "../../arch/asMerchant.ts";
+import type { Transaction } from "../../lib/merchant.ts";
 import { coveringRule } from "./covered.ts";
 
 const tx = {

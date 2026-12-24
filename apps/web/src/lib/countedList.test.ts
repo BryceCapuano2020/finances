@@ -1,8 +1,9 @@
 import { type Category, countedSpentCents } from "@finances/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { asMerchant } from "../arch/asMerchant.ts";
 import { breakdownHref, countedRows, dayShown } from "./countedList.ts";
 import { setShowCents } from "./format.ts";
-import { asMerchant, coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
+import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 import { filterTransactions } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({

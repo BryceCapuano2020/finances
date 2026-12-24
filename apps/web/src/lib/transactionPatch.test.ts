@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Snapshot, sourceKey, type Transaction } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import { type Snapshot, sourceKey, type Transaction } from "./merchant.ts";
 import { applyTxPatch, renameRows, sameMerchantIds, withLines } from "./transactionPatch.ts";
 
 const tx = (id: string, merchant: string): Transaction =>

@@ -38,8 +38,6 @@ export const coreTransaction = (tx: Transaction): CoreTransaction =>
 export const neverPosted = (snapshot: Snapshot, tx: Transaction): boolean =>
   isNeverPosted(coreSnapshot(snapshot), coreTransaction(tx));
 
-export const asMerchant = (text: string): Merchant => text as unknown as Merchant;
-
 export const merchantKey = (merchant: Merchant): string => merchant as unknown as string;
 
 export const sourceKey = (tx: Transaction): string => tx.sourceMerchant ?? merchantKey(tx.merchant);

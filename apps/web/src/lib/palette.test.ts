@@ -1,6 +1,7 @@
 import type { Account, Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Transaction } from "./merchant.ts";
+import { asMerchant } from "../arch/asMerchant.ts";
+import type { Transaction } from "./merchant.ts";
 import { CHORDS, chordHash, ghostCompletion, paletteKey, paletteResults } from "./palette.ts";
 
 const tx = (id: string, merchant: string, date = "2030-12-01", amountCents = -500): Transaction =>

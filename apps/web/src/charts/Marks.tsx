@@ -19,16 +19,6 @@ export const Area = ({ points, bottom, ...rest }: { points: Pt[]; bottom: number
   <path d={areaPath(points, bottom)} stroke="none" {...rest} />
 );
 
-export const Baseline = ({
-  y,
-  width,
-  className,
-}: {
-  y: number;
-  width: number;
-  className?: string;
-}) => <line x1="0" x2={width} y1={y} y2={y} className={className} />;
-
 export const TodayRule = ({ x, height }: { x: number; height: number }) => (
   <line className="spend-today" x1={x} x2={x} y1="0" y2={height} />
 );

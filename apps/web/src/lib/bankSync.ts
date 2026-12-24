@@ -1,6 +1,6 @@
 const REST_MS = 60_000;
 
-export type BankSyncPhase = "idle" | "running" | "resting";
+type BankSyncPhase = "idle" | "running" | "resting";
 
 interface Steps {
   stillRunning?: () => Promise<boolean>;
@@ -10,7 +10,7 @@ interface Steps {
 
 type Start = () => Promise<{ status: string }>;
 
-export const createBankSync = () => {
+const createBankSync = () => {
   let phase: BankSyncPhase = "idle";
   let rest: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();

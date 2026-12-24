@@ -1,7 +1,8 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant } from "../arch/asMerchant.ts";
 import { countedRows, dayShown } from "./countedList.ts";
-import { asMerchant, type Snapshot, type Transaction } from "./merchant.ts";
+import type { Snapshot, Transaction } from "./merchant.ts";
 
 const tx = (id: string, over: Partial<Transaction> = {}): Transaction => ({
   id,

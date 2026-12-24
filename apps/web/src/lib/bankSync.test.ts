@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBankSync } from "./bankSync.ts";
 import { takeInRows } from "./syncWaits.ts";
 
 const steps = () => ({
@@ -7,6 +6,14 @@ const steps = () => ({
   takeIn: vi.fn(async () => {}),
   failed: vi.fn(),
 });
+
+// A new module each time, so no test sees the last one's phase. syncWaits loads here too,
+// because a sync loads it on the way and the fake clock must not run ahead of that.
+const freshSync = async () => {
+  vi.resetModules();
+  await import("./syncWaits.ts");
+  return (await import("./bankSync.ts")).bankSync;
+};
 
 const done = async () => ({ status: "done" });
 const running = async () => ({ status: "running" });
@@ -20,7 +27,7 @@ describe("bank sync", () => {
   });
 
   it("runs once for a double press", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const start = vi.fn(done);
     const s = steps();
     await Promise.all([sync.press(start, s), sync.press(start, s)]);
@@ -29,7 +36,7 @@ describe("bank sync", () => {
   });
 
   it("rests for one minute after a finished sync", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const start = vi.fn(done);
     await sync.press(start, steps());
     expect(sync.phase()).toBe("resting");
@@ -42,7 +49,7 @@ describe("bank sync", () => {
   });
 
   it("stays running while another sync holds the banks", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     s.stillRunning.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
     const pressed = sync.press(running, s);
@@ -56,7 +63,7 @@ describe("bank sync", () => {
   });
 
   it("follows a sync started elsewhere without starting one", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     const followed = sync.follow(s);
     expect(sync.phase()).toBe("running");
@@ -66,7 +73,7 @@ describe("bank sync", () => {
   });
 
   it("tells why a request failed and can be pressed again at once", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     const offline = new Error("Offline");
     await sync.press(async () => {
@@ -78,7 +85,7 @@ describe("bank sync", () => {
   });
 
   it("keeps resting when the read after a sync fails", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     s.takeIn.mockRejectedValueOnce(new Error("Offline"));
     await sync.press(done, s);
@@ -87,7 +94,7 @@ describe("bank sync", () => {
   });
 
   it("leaves the other sync time to finish its sorting before reading", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     void sync.follow(s);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -97,7 +104,7 @@ describe("bank sync", () => {
   });
 
   it("tries a failed status check again", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     s.stillRunning.mockRejectedValueOnce(new Error("Offline"));
     void sync.follow(s);
@@ -107,7 +114,7 @@ describe("bank sync", () => {
   });
 
   it("gives up after three failed status checks in a row", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const s = steps();
     s.stillRunning.mockRejectedValue(new Error("Offline"));
     void sync.follow(s);
@@ -117,7 +124,7 @@ describe("bank sync", () => {
   });
 
   it("turns for a sync that starts during the rest, and rests from its end", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     await sync.press(done, steps());
     await vi.advanceTimersByTimeAsync(55_000);
     void sync.follow(steps());
@@ -129,7 +136,7 @@ describe("bank sync", () => {
   });
 
   it("tells listeners about each change until they leave", async () => {
-    const sync = createBankSync();
+    const sync = await freshSync();
     const seen: string[] = [];
     const leave = sync.subscribe(() => seen.push(sync.phase()));
     await sync.press(done, steps());
