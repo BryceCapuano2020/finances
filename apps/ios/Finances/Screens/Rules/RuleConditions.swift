@@ -36,6 +36,7 @@ struct RuleConditions: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
+                    .tint(.primary)
                     TextField(draft.amountOp == "between" ? "From" : "Value", text: $draft.from)
                         .keyboardType(.decimalPad)
                         .ungrouping($draft.from)
@@ -56,6 +57,7 @@ struct RuleConditions: View {
                         }
                     } label: {
                         Text(view.account)
+                            .foregroundStyle(Color.primary)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                 }

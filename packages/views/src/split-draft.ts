@@ -46,6 +46,13 @@ export const settleDraft = (amountCents: number, draft: DraftLine[]) =>
     })),
   );
 
+const problemOf = (value: string): string | null => {
+  if (!value.trim()) return null;
+  const parsed = parseMoneyInput(value);
+  if (parsed.ok) return parsed.cents > 0 ? null : "Enter an amount";
+  return parsed.error === "Too large" ? "Too large" : "Enter an amount";
+};
+
 const drafted = (value: unknown): DraftLine[] | null =>
   Array.isArray(value) ? (value as DraftLine[]) : null;
 
@@ -60,10 +67,11 @@ export const splitDraft: View = (context, params: Params = {}) => {
   const exact = moneyFormat(true);
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   return {
-    lines: draft.map((d) => ({
+    lines: draft.map((d, i) => ({
       categoryId: d.categoryId,
       name: names.get(d.categoryId ?? "") ?? "Uncategorized",
       text: d.text,
+      problem: i === draft.length - 1 ? null : problemOf(d.text),
     })),
     rest: overCents ? `${exact.formatCents(overCents)} over` : exact.formatCents(lastCents),
     caution: lastCents <= 0,

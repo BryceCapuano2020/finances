@@ -21,25 +21,30 @@ struct RuleEditorScreen: View {
     }
 
     var body: some View {
-        List {
-            SyncSection()
-            if failed { ErrorLine(text: "Rule not saved") }
-            if let view, let binding = Binding($draft) {
-                if let missing = view.missing {
-                    EmptyLine(text: missing)
-                } else {
-                    RuleConditions(view: view, draft: binding, shown: $shown)
-                    RuleActions(view: view, draft: binding, shown: $shown)
-                    if let id {
-                        Section {
-                            Button("Delete rule", systemImage: "trash", role: .destructive) { delete(id) }
-                                .frame(minHeight: 44)
+        ScrollViewReader { proxy in
+            List {
+                SyncSection()
+                if failed { ErrorLine(text: "Rule not saved").id("error") }
+                if let view, let binding = Binding($draft) {
+                    if let missing = view.missing {
+                        EmptyLine(text: missing)
+                    } else {
+                        RuleConditions(view: view, draft: binding, shown: $shown)
+                        RuleActions(view: view, draft: binding, shown: $shown)
+                        if let id {
+                            Section {
+                                Button("Delete rule", systemImage: "trash", role: .destructive) { delete(id) }
+                                    .frame(minHeight: 44)
+                            }
                         }
+                        RuleMatches(matches: view.matches, showsAll: $showsAll)
                     }
-                    RuleMatches(matches: view.matches, showsAll: $showsAll)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
                 }
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
+            }
+            .onChange(of: failed) {
+                if failed { withAnimation { proxy.scrollTo("error", anchor: .top) } }
             }
         }
         .scrollDismissesKeyboard(.interactively)

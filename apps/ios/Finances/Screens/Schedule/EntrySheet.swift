@@ -12,13 +12,18 @@ struct EntrySheet: View {
 
     var body: some View {
         PageStack {
-            Form {
-                if let form, let draft = Binding($draft) {
-                    fields(form, draft)
-                    if let error {
-                        Section { ErrorLine(text: error) }
+            ScrollViewReader { proxy in
+                Form {
+                    if let form, let draft = Binding($draft) {
+                        if let error {
+                            Section { ErrorLine(text: error) }.id("error")
+                        }
+                        fields(form, draft)
+                        actions(form)
                     }
-                    actions(form)
+                }
+                .onChange(of: error) {
+                    if error != nil { withAnimation { proxy.scrollTo("error", anchor: .top) } }
                 }
             }
             .navigationTitle(form?.title ?? "")
@@ -52,13 +57,17 @@ struct EntrySheet: View {
         }
         Section {
             Picker("How often", selection: draft.choice) { options(form.choices) }
+                .tint(.primary)
             DatePicker("Next date", selection: day(draft.next, form.today), displayedComponents: .date)
                 .environment(\.timeZone, .gmt)
             if draft.wrappedValue.choice == "Twice a month" {
                 Picker("Second day", selection: draft.second) { options(form.days) }
+                    .tint(.primary)
             }
             Picker("Account", selection: draft.accountId) { options(form.accounts) }
+                .tint(.primary)
             Picker("Category", selection: draft.categoryId) { options(form.categories) }
+                .tint(.primary)
             Toggle("Ends", isOn: ends(draft, form.today))
             if !draft.wrappedValue.endsOn.isEmpty {
                 DatePicker("End date", selection: day(draft.endsOn, form.today), displayedComponents: .date)

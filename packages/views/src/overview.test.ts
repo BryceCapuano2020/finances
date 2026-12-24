@@ -69,6 +69,12 @@ describe("overview for a phone", () => {
     expect(view.chart.high).toBeGreaterThanOrEqual(Math.max(...gap.line));
   });
 
+  test("speaks the chart in shown dollars, one line", () => {
+    const spoken = (ask().chart as unknown as { spoken: string }).spoken;
+    expect(spoken).toMatch(/^Spent and .+, .+, Spent \$[\d,]+/);
+    expect(spoken).not.toContain(String(ask().chart.current.at(-1)));
+  });
+
   test("gives the headline each dragged day shows", () => {
     const view = ask();
     const today = view.chart.points.find((p) => p.index === view.chart.current.length - 1);

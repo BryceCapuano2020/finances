@@ -47,6 +47,7 @@ struct CategoryEditSheet: View {
             Section {
                 LabeledField("Name") {
                     TextField("Name", text: $draft.name)
+                        .autocorrectionDisabled()
                 }
                 if let taken = check?.taken {
                     Text(taken).font(.footnote).foregroundStyle(.secondary)
@@ -54,11 +55,13 @@ struct CategoryEditSheet: View {
                 if newGroup {
                     LabeledField("Group") {
                         TextField("Group", text: $draft.group)
+                            .autocorrectionDisabled()
                     }
                 } else {
                     Picker("Group", selection: $draft.group) {
                         ForEach(edit.groups, id: \.self) { Text($0).tag($0) }
                     }
+                    .tint(.primary)
                     Button("New group", systemImage: "plus") {
                         newGroup = true
                         draft.group = ""
@@ -69,10 +72,12 @@ struct CategoryEditSheet: View {
                 Picker("Type", selection: $draft.kind) {
                     ForEach(edit.kinds, id: \.value) { Text($0.label).tag($0.value) }
                 }
+                .tint(.primary)
                 if draft.kind == "expense" {
                     Picker("Budget type", selection: variability) {
                         ForEach(edit.variability, id: \.value) { Text($0.label).tag($0.value) }
                     }
+                    .tint(.primary)
                     Toggle("Rollover", isOn: $draft.rollover)
                 }
                 Toggle("Hide", isOn: $draft.disabled)

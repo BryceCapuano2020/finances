@@ -19,9 +19,9 @@ struct CategoryPickerSheet: View {
                         HStack(spacing: 12) {
                             CategoryIcon(key: choice.icon)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(choice.name).foregroundStyle(.primary)
+                                Text(choice.name).foregroundStyle(Color.primary)
                                 if !choice.group.isEmpty {
-                                    Text(choice.group).font(.footnote).foregroundStyle(.secondary)
+                                    Text(choice.group).font(.footnote).foregroundStyle(Color.secondary)
                                 }
                             }
                             Spacer()
@@ -34,6 +34,7 @@ struct CategoryPickerSheet: View {
                 if view?.rows.isEmpty == true { EmptyLine(text: "No match") }
             }
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Category")
+            .autocorrectionDisabled()
             .navigationTitle("Category")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

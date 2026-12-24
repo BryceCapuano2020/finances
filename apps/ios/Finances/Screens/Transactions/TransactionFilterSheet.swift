@@ -79,6 +79,7 @@ struct TransactionFilterSheet: View {
             .loading($named, from: "savedFilters", with: SavedFiltersParams(query: query, name: name))
             .alert("Name this filter", isPresented: $naming) {
                 TextField("Filter name", text: $name)
+                    .autocorrectionDisabled()
                 Button("Cancel", role: .cancel) {}
                 Button("Save") {
                     let entered = name.trimmingCharacters(in: .whitespacesAndNewlines)

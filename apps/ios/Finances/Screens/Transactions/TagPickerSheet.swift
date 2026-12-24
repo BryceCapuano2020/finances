@@ -12,6 +12,7 @@ struct TagPickerSheet: View {
     var body: some View {
         PageStack {
             List {
+                if let problem = view?.problem { ErrorLine(text: problem) }
                 ForEach(view?.rows ?? []) { tag in
                     Button {
                         let next = tag.selected ? selected.filter { $0 != tag.id } : selected + [tag.id]
@@ -19,7 +20,7 @@ struct TagPickerSheet: View {
                         dismiss()
                     } label: {
                         HStack {
-                            Text("#\(tag.name)").foregroundStyle(.primary)
+                            Text("#\(tag.name)").foregroundStyle(Color.primary)
                             Spacer()
                             if tag.selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
                         }
@@ -35,9 +36,9 @@ struct TagPickerSheet: View {
                         dismiss()
                     }
                 }
-                if let problem = view?.problem { ErrorLine(text: problem) }
             }
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Tag")
+            .autocorrectionDisabled()
             .navigationTitle("Tags")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
