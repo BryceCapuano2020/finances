@@ -94,7 +94,7 @@ test("Transactions match the Transactions screen for that account", async ({ pag
 
 test("an account with no loaded rows still offers All transactions", async ({ page }) => {
   await openFromWealth(page, "brokerage");
-  await expect(panel(page).locator("[data-holding] .obj-row-main")).toHaveText([
+  await expect(panel(page).locator("[data-holding] .obj-row-main > span:first-child")).toHaveText([
     "VTI",
     "VXUS",
     "BND",

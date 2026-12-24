@@ -8,7 +8,7 @@ test.describe("investments", () => {
     await openDemo(page, "/wealth");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
-    for (const label of ["Portfolio value", "Return", "SPY return", "Net contributions"]) {
+    for (const label of ["Portfolio", "Return", "SPY return", "Net contributions"]) {
       await expect(s).toContainText(label, { ignoreCase: true });
     }
     await expect(s.locator(".hchart-line")).toHaveCount(1);
@@ -32,7 +32,12 @@ test.describe("investments", () => {
     });
     expect(Math.abs((xs.line[0] ?? 0) - (xs.ref[0] ?? 1))).toBeLessThan(1);
     expect(Math.abs((xs.line[1] ?? 0) - (xs.ref[1] ?? 1))).toBeLessThan(1);
-    const box = (await s.locator("svg").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    const box = (await s.locator(".hchart svg").boundingBox()) ?? {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    };
     await page.mouse.move(box.x + box.width * 0.5, box.y + 80);
     await expect(s.locator(".hchart-tip")).toContainText("SPY");
     const gap = await s.evaluate((el) => {
@@ -67,14 +72,14 @@ test.describe("investments", () => {
     for (const name of ["1Y", "3Y"]) {
       await s.getByRole("button", { name, exact: true }).click();
       await expect
-        .poll(async () => (await s.locator("svg").getAttribute("data-from")) ?? "")
+        .poll(async () => (await s.locator(".hchart svg").getAttribute("data-from")) ?? "")
         .not.toBe(froms.at(-1) ?? "");
-      froms.push((await s.locator("svg").getAttribute("data-from")) ?? "");
+      froms.push((await s.locator(".hchart svg").getAttribute("data-from")) ?? "");
     }
     await s.getByRole("button", { name: "ALL", exact: true }).click();
     await page.getByRole("button", { name: "ALL", exact: true }).first().click();
     const start = (await page.locator(".networth .hchart svg").getAttribute("data-from")) ?? "";
-    await expect(s.locator("svg")).toHaveAttribute("data-from", start);
+    await expect(s.locator(".hchart svg")).toHaveAttribute("data-from", start);
   });
 
   test("drops the benchmark line when there are no prices yet", async ({ page }) => {

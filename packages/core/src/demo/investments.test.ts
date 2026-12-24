@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "../dates.ts";
 import { holdingRows } from "../investments/holdings.ts";
 import { demoInvestmentInput, demoInvestments } from "./history.ts";
 import { demoSnapshot } from "./snapshot.ts";
@@ -55,6 +56,17 @@ describe("demo investment accounts", () => {
     for (const a of perf.accounts)
       expect(a.valueChangeCents).toBe((a.marketChangeCents ?? 0) + (a.netContributionsCents ?? 0));
   });
+
+  it.each([365, 1095, 1825])(
+    "give each account its own return, the total between them, over %i days",
+    (days) => {
+      const perf = demoInvestments(addDays(TO, -days), TO);
+      const [low = 0, high = 0] = perf.accounts.map((a) => a.twr?.total ?? 0).sort((a, b) => a - b);
+      expect(high - low).toBeGreaterThan(0.01);
+      expect(perf.twr?.total).toBeGreaterThan(low);
+      expect(perf.twr?.total).toBeLessThan(high);
+    },
+  );
 
   it.each(["single-point", "no-flows"])("claim no market change in %s", (scenario) => {
     expect(demoInvestments(FROM, TO, scenario).marketChangeCents).toBeNull();

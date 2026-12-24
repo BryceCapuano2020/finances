@@ -65,3 +65,32 @@ describe("investmentPerformance on live shapes", () => {
     expect(messy().portfolioValueCents).toBe(1_500_000);
   });
 });
+
+describe("whether deposits cover the whole range", () => {
+  const invested = {
+    ...account("a", 200_000),
+    depositsKnownSince: "2029-01-01",
+    depositsCheckedOn: "2030-12-31",
+  };
+  const balances = [
+    { accountId: "a", date: "2030-01-01", balanceCents: 100_000 },
+    { accountId: "a", date: "2030-12-31", balanceCents: 200_000 },
+  ];
+  const covered = (more: Partial<typeof invested>) =>
+    investmentPerformance(
+      {
+        accounts: [{ ...invested, ...more }],
+        balances,
+        flows: [],
+        prices: [],
+      },
+      "2030-01-01",
+      "2030-12-31",
+    ).availability.flows;
+
+  it("is so only when they are known from the start and read lately", () => {
+    expect(covered({})).toBe(true);
+    expect(covered({ depositsKnownSince: "2030-06-01" })).toBe(false);
+    expect(covered({ depositsCheckedOn: "2030-12-01" })).toBe(false);
+  });
+});

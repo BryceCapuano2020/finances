@@ -1,8 +1,10 @@
-import type { Account, Holding, Transaction } from "../domain.ts";
+import type { Account, Cents, Holding, Transaction } from "../domain.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
+import { type HoldingRow, holdingRows } from "../investments/holdings.ts";
 import { takeovers } from "../networth/replaced.ts";
 import { looselySame } from "../sync/words.ts";
 import { accountFilterIds, accountFilterOptions } from "../views/accounts.ts";
+import { apportionShown, type ViewOptions } from "../views/rounding.ts";
 
 type Rows<T> = { accounts: Account[]; transactions: T[] };
 
@@ -60,7 +62,18 @@ export const accountTransactions = <T extends Transaction>(
   return (withoutPostedPending(mine) as T[]).sort((a, b) => b.date.localeCompare(a.date));
 };
 
-export const accountHoldings = (snapshot: { holdings: Holding[] }, accountId: string): Holding[] =>
-  snapshot.holdings
-    .filter((h) => h.accountId === accountId)
-    .sort((a, b) => b.valueCents - a.valueCents || a.symbol.localeCompare(b.symbol));
+export const accountHoldings = (
+  snapshot: { holdings: Holding[]; accounts: Pick<Account, "id" | "balanceCents">[] },
+  accountId: string,
+  { whole = true }: ViewOptions = {},
+): (HoldingRow & { shownCents: Cents })[] => {
+  const rows = holdingRows(
+    snapshot.holdings.filter((h) => h.accountId === accountId),
+    snapshot.accounts.find((a) => a.id === accountId)?.balanceCents ?? 0,
+  );
+  const shown = apportionShown(
+    rows.map((r) => r.valueCents),
+    whole,
+  );
+  return rows.map((r, i) => ({ ...r, shownCents: shown[i] as Cents }));
+};

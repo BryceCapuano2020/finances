@@ -21,7 +21,7 @@ test("Undo of a hide returns focus to the restored row name", async ({ page }) =
   await openDemo(page, "/wealth");
   await page.getByRole("button", { name: "Hide Roth IRA 3002" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("link", { name: "Roth IRA 3002" })).toBeFocused();
+  await expect(page.locator('a[data-account-id="ira"]')).toBeFocused();
 });
 
 test("the Transactions account filter names accounts like Wealth", async ({ page }) => {

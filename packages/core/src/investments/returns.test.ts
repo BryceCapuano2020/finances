@@ -276,6 +276,33 @@ describe("how far up to date deposits are", () => {
   });
 });
 
+describe("an account whose history starts after the range ends", () => {
+  it("adds nothing that reads as growth", () => {
+    const old = [at("a", FROM, 1_000), at("a", "2030-06-30", 1_100), at("a", TO, 1_200)];
+    const fresh = [at("n", "2030-09-01", 5_000), at("n", TO, 5_100)];
+    const to = "2030-06-30";
+    const alone = investmentReturns(input([invest("a", 1_200)], old), FROM, to).portfolio;
+    const both = input([invest("a", 1_200), invest("n", 5_100)], [...old, ...fresh]);
+    const { portfolio, accounts } = investmentReturns(both, FROM, to);
+    expect(figures(portfolio)).toEqual(figures(alone));
+    expect(accounts[1]?.startDate).toBeNull();
+  });
+});
+
+describe("a day the bank reports zero", () => {
+  it("is read as the balance around it, as the value chart reads it", () => {
+    const balances = [
+      at("a", FROM, 10_000),
+      at("a", "2030-03-30", 10_000),
+      at("a", "2030-03-31", 0),
+      at("a", "2030-04-01", 10_000),
+    ];
+    const given = input([invest("a", 10_000)], balances);
+    const [row] = investmentReturns(given, FROM, "2030-03-31").accounts;
+    expect([row?.valueCents, row?.marketChangeCents]).toEqual([1_000_000, 0]);
+  });
+});
+
 describe("two banks read on different days", () => {
   const read = (id: string, checked: string, cents: number) =>
     invest(id, cents, {

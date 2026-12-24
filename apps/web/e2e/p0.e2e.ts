@@ -84,12 +84,11 @@ test("categories show readable type labels", async ({ page }) => {
 
 test("the investments tile equals the account total", async ({ page }) => {
   await openDemo(page, "/wealth");
-  const tile = await settledText(
-    page
-      .locator('section[aria-label="Investment performance"] .tile')
-      .filter({ hasText: "Portfolio value" })
-      .locator(".value"),
-  );
+  const end = page
+    .locator('section[aria-label="Investment performance"] .hchart-end', { hasText: "Portfolio" })
+    .locator(".hchart-end-value");
+  await expect(end).toContainText("$");
+  const tile = (await end.textContent()) ?? "";
   const group = await settledText(
     page
       .locator("section.card", {

@@ -21,13 +21,12 @@ test("hiding an account moves the headline and Portfolio value, and Undo restore
   await openDemo(page, "/wealth");
   const before = await headline(page).innerText();
   const portfolio = page
-    .locator('section[aria-label="Investment performance"] .tile')
-    .filter({ hasText: "Portfolio value" })
-    .locator(".value");
-  const portfolioBefore = await portfolio.innerText();
+    .locator('section[aria-label="Investment performance"] .hchart-end', { hasText: "Portfolio" })
+    .locator(".hchart-end-value");
+  const portfolioBefore = await portfolio.textContent();
   await page.getByRole("button", { name: "Hide Roth IRA 3002" }).click();
   await expect(headline(page)).not.toHaveText(before);
-  await expect(portfolio).not.toHaveText(portfolioBefore);
+  await expect(portfolio).not.toHaveText(portfolioBefore ?? "");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(headline(page)).toHaveText(before);
   await expect(portfolio).toHaveText(portfolioBefore);
@@ -167,14 +166,14 @@ test("Investments ALL starts where Net worth ALL starts", async ({ page }) => {
   const section = page.locator('section[aria-label="Investment performance"]');
   await section.getByRole("button", { name: "ALL", exact: true }).click();
   const net = await page.locator(".networth .hchart svg").getAttribute("data-from");
-  await expect(section.locator("svg")).toHaveAttribute("data-from", net ?? "");
+  await expect(section.locator(".hchart svg")).toHaveAttribute("data-from", net ?? "");
 });
 
 test("tiles keep a gap above the chart axis", async ({ page }) => {
   await openDemo(page, "/wealth");
   const section = page.locator('section[aria-label="Investment performance"]');
   const tiles = await section.locator(".tiles").boundingBox();
-  const svg = await section.locator("svg").boundingBox();
+  const svg = await section.locator(".hchart svg").boundingBox();
   expect((svg?.y ?? 0) - ((tiles?.y ?? 0) + (tiles?.height ?? 0))).toBeGreaterThanOrEqual(12);
 });
 
@@ -183,7 +182,7 @@ test("investment empty states drop dead tiles, and a single point hides Performa
 }) => {
   await page.goto("/?demo&investments=no-prices#/wealth");
   const section = page.locator('section[aria-label="Investment performance"]');
-  await expect(section.getByText("Portfolio value")).toBeVisible();
+  await expect(section.locator(".hchart-end")).toHaveCount(1);
   await expect(section.getByText("SPY return")).toHaveCount(0);
   await page.goto("/?demo&investments=single-point#/wealth");
   await expect(page.locator(".networth")).toBeVisible();

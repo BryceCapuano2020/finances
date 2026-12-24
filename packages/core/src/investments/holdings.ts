@@ -32,7 +32,8 @@ export const holdingRows = (holdings: Holding[], balanceCents: Cents): HoldingRo
     .sort((a, b) => b.valueCents - a.valueCents || a.symbol.localeCompare(b.symbol))
     .map((h) => ({
       symbol: h.symbol,
-      quantity: formatQuantity(h.quantity),
+      // Too small to print is no share line, not "0 shares".
+      quantity: formatQuantity(h.quantity) === "0" ? null : formatQuantity(h.quantity),
       valueCents: h.valueCents,
       sharePercent: share(h.valueCents),
       costBasisCents: h.costBasisCents,

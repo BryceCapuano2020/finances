@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../dates.ts";
 import type { Account, DatedBalance, InvestmentFlow } from "../domain.ts";
 import { investmentPerformance } from "./performance.ts";
+import { portfolioReturns } from "./portfolio-returns.ts";
 
 const account = (id: string, balanceCents: number, more: Partial<Account> = {}): Account => ({
   id,
@@ -65,6 +66,18 @@ describe("arrivals beside known deposit dates", () => {
       [...old, on("new", "2030-02-01", 50_000), on("new", "2030-03-31", 50_000)],
     );
     expect([out.twr, out.marketChangeCents, out.contributions]).toEqual([null, null, null]);
+  });
+
+  it("reads no loss from a day of zero on the last shared day", () => {
+    const out = run(
+      [account("new", 100_000, { depositsCheckedOn: "2030-03-30" })],
+      [
+        on("new", "2030-01-01", 100_000),
+        on("new", "2030-03-30", 0),
+        on("new", "2030-03-31", 100_000),
+      ],
+    );
+    expect([out.asOf, out.twr?.total]).toEqual(["2030-03-30", 0]);
   });
 
   it("ends at the shared day, before a new account was first seen", () => {
@@ -192,6 +205,30 @@ describe("arrivals beside known deposit dates", () => {
     expect(figures.accounts.map((a) => a.netContributionsCents)).toEqual([-40_000, 0]);
   });
 
+  it("totals a move into a new account once, in value, start and contributions", () => {
+    const figures = split([out, into, paid("from", "2030-03-01", 700)], opened);
+    const total = portfolioReturns(
+      {
+        accounts: [account("from", 60_000), account("to", 40_000)],
+        balances: [
+          on("from", "2030-01-01", 100_000),
+          on("from", "2030-02-01", 60_000),
+          on("from", "2030-03-31", 60_000),
+          ...opened,
+        ],
+        flows: [out, into, paid("from", "2030-03-01", 700)],
+        prices: [],
+      },
+      "2030-01-01",
+      "2030-03-31",
+    ).portfolio;
+    expect(total.netContributionsCents).toBe(700);
+    expect(total.netContributionsCents).toBe(figures.contributions?.netCents);
+    expect(total.startValueCents).toBe(100_000);
+    expect(total.valueCents).toBe(100_000);
+    expect(total.marketChangeCents).toBe(-700);
+  });
+
   it("says nothing was paid in when the new bank dates its half a day late", () => {
     const figures = split([out, paid("to", "2030-02-02", 40_000)], opened);
     expect(figures.contributions?.netCents).toBe(0);
@@ -245,6 +282,30 @@ describe("arrivals beside known deposit dates", () => {
     expect(figures.marketChangeCents).toBe(-4_000);
     expect(figures.contributions?.netCents).toBe(2_000);
     expect(rowOf(figures, "held")?.marketChangeCents).toBe(-2_000);
+  });
+
+  const opening = [on("new", "2030-02-01", 50_000), on("new", "2030-03-31", 52_000)];
+
+  it.each(["2030-02-01", "2030-02-04"])(
+    "counts a deposit of %s that is in the first balance neither in the total nor the account",
+    (date) => {
+      const out = run(
+        [account("old", 100_000), account("new", 52_000)],
+        [...old, ...opening],
+        [paid("new", date, 50_000), paid("old", "2030-03-01", 700)],
+      );
+      expect(rowOf(out, "new")?.netContributionsCents).toBe(0);
+      expect(out.contributions?.netCents).toBe(700);
+      expect(out.accounts.map((a) => a.netContributionsCents)).toEqual([700, 0]);
+    },
+  );
+
+  it("says what was paid in is unknown when an opening deposit holds more than was sent", () => {
+    const figures = split(
+      [out, paid("to", "2030-02-01", 55_000)],
+      [on("to", "2030-02-01", 55_000), on("to", "2030-03-31", 55_000)],
+    );
+    expect(figures.contributions).toBeNull();
   });
 });
 

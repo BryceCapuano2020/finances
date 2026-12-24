@@ -167,6 +167,7 @@ const web = (id: string): string => {
     today,
     nowMs,
     plaidItems: banks,
+    netWorth: [],
     demo: false,
   } as unknown as Data;
   return renderToString(
@@ -203,7 +204,18 @@ describe("an account reads the same on web and in the shared view", () => {
     expect(tokens(element(html, /<div class="obj-chart-wrap"/))).toContain(JSON.stringify(v.spark));
     expect(v.spark.length).toBeGreaterThan(1);
     expect(tokens(section(html, "Holdings"))).toEqual(
-      v.holdings.flatMap((h: Shared) => [h.symbol, h.value]),
+      v.holdings.flatMap((h: Shared) =>
+        [
+          h.symbol,
+          h.shares,
+          h.cost,
+          h.gainArrow === "up" ? "Up" : h.gainArrow === "down" ? "Down" : null,
+          h.gain,
+          h.gainRatio,
+          h.value,
+          h.portion,
+        ].filter((t) => t !== null),
+      ),
     );
     const list = tokens(element(html, /<div class="obj-tx"/));
     for (const day of v.days) {

@@ -1,5 +1,23 @@
-import { addDays, daysBetween, formatPercent, type IsoDate } from "@finances/core";
+import {
+  type Account,
+  accountReturnRows,
+  addDays,
+  daysBetween,
+  formatPercent,
+  type InvestmentPerformance,
+  type IsoDate,
+  returnsShown,
+  shownRangeEnd,
+  shownRangeStart,
+  shownReturn,
+  staleAccounts,
+  type ValuePoint,
+  type ViewOptions,
+} from "@finances/core";
+import { sinceDate } from "./dates.ts";
 import { signedBy } from "./format.ts";
+
+export type { InvestmentPerformance, ValuePoint };
 
 export interface SeriesPoint {
   date: IsoDate;
@@ -11,33 +29,6 @@ export const INVESTMENT_RANGES: InvestmentRange[] = ["1Y", "3Y", "ALL"];
 
 const RANGE_DAYS: Record<InvestmentRange, number> = { "1Y": 365, "3Y": 1095, ALL: 1825 };
 const API_LIMIT_DAYS = 1825;
-
-export interface ValuePoint {
-  date: IsoDate;
-  valueCents: number;
-}
-
-interface Return {
-  total: number;
-  annualized: number | null;
-}
-
-interface Availability {
-  balances: boolean;
-  flows: boolean;
-  prices: boolean;
-}
-
-export interface InvestmentPerformance {
-  from: IsoDate;
-  to: IsoDate;
-  series: ValuePoint[];
-  portfolioValueCents: number;
-  twr: Return | null;
-  benchmark: { symbol: string; series: ValuePoint[]; twr: Return } | null;
-  contributions: { inCents: number; outCents: number; netCents: number } | null;
-  availability: Availability;
-}
 
 export const investmentFrom = (
   range: InvestmentRange,
@@ -71,3 +62,55 @@ export const performanceVisible = (
   portfolioValueCents: number,
   points: ValuePoint[] | undefined,
 ): boolean => portfolioValueCents > 0 && returnMeasurable(points);
+
+export const rangeLabel = (start: IsoDate | null, end: IsoDate | null, today: IsoDate): string =>
+  [start ? `from ${sinceDate(start, today)}` : "", end ? `to ${sinceDate(end, today)}` : ""]
+    .filter(Boolean)
+    .join(" ");
+
+/** What the Wealth section may show of one answer, the same on the web and the iPhone. */
+export const sectionFigures = (
+  data: InvestmentPerformance | null,
+  accounts: Account[],
+  today: IsoDate,
+  lastCheck: (account: Account) => string,
+) => {
+  const trusted = returnsShown(data?.availability?.flows ?? false, accounts, today, lastCheck);
+  const investments = accounts.filter((a) => a.type === "investment" && !a.hidden);
+  const stale = new Set(staleAccounts(investments, today, lastCheck).map((a) => a.id));
+  // Rows of current accounts keep their figures beside a stale one, so they keep their date.
+  const figured =
+    trusted || data?.accounts?.some((a) => !stale.has(a.accountId) && a.marketChangeCents !== null);
+  return {
+    history: hasHistory(data?.series),
+    trusted,
+    stale,
+    compared: trusted ? (data?.benchmark ?? null) : null,
+    market: trusted ? (data?.marketChangeCents ?? null) : null,
+    end: data && figured ? rangeLabel(null, shownRangeEnd(data.asOf, today), today) : "",
+  };
+};
+
+/** The By account rows, or none when no account has a figure to compare. */
+export const byAccountRows = (
+  data: InvestmentPerformance,
+  accounts: Account[],
+  stale: ReadonlySet<string>,
+  today: IsoDate,
+  options: ViewOptions,
+) => {
+  const rows = accountReturnRows(
+    data.accounts.map((a) => shownReturn(a, stale)),
+    accounts,
+    options,
+  );
+  if (rows.every((r) => r.marketChangeCents === null && r.twr === null)) return [];
+  return rows.map((r) => {
+    const from = shownRangeStart(r.startDate, data.from);
+    return {
+      ...r,
+      since: from && r.marketChangeCents !== null ? `since ${sinceDate(from, today)}` : null,
+      returnLabel: percentLabel(r.twr?.total),
+    };
+  });
+};

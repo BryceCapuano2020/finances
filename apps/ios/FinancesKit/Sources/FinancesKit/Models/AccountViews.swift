@@ -151,9 +151,20 @@ public struct WealthView: Codable, Sendable, Equatable {
             public var xTicks: [DayTick]
         }
 
+        public struct Row: Codable, Sendable, Equatable {
+            public var id: String
+            public var name: String
+            public var since: String?
+            public var value: String
+            public var marketArrow: String?
+            public var marketChange: String
+            public var `return`: String
+        }
+
         public var since: String?
         public var ranges: [Range]
         public var error: String?
+        public var byAccount: [Row]
         public var tiles: [Tile]
         public var chart: Chart?
     }
@@ -186,7 +197,13 @@ public struct WealthView: Codable, Sendable, Equatable {
 public struct AccountPageView: Codable, Sendable, Equatable {
     public struct Holding: Codable, Sendable, Equatable {
         public var symbol: String
+        public var shares: String?
+        public var cost: String?
+        public var gainArrow: String?
+        public var gain: String?
+        public var gainRatio: String?
         public var value: String
+        public var portion: String
     }
 
     public struct Day: Codable, Sendable, Equatable {

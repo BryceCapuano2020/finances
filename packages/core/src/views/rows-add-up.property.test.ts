@@ -7,7 +7,7 @@ import type { Snapshot } from "../domain.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { account } from "../insights/testkit.ts";
-import { investmentReturns } from "../investments/returns.ts";
+import { portfolioReturns } from "../investments/portfolio-returns.ts";
 import { netWorthView } from "../networth/view.ts";
 import { type Generated, holds, snapshotArb } from "../testkit/snapshot.ts";
 import { billsView } from "./bills.ts";
@@ -455,7 +455,7 @@ describe("rows add up: portfolio returns", () => {
           flows: given.map((b, i) => ({ accountId: `a${i}`, date: day(b.paidIn), amountCents: 1 })),
           prices: [],
         };
-        const { portfolio } = investmentReturns(input, from, day(40));
+        const { portfolio } = portfolioReturns(input, from, day(40));
         expect(portfolio.accounts.map((a) => a.accountId)).toEqual(input.accounts.map((a) => a.id));
         for (const row of portfolio.accounts) expect(row.asOf).toBe(portfolio.asOf);
         for (const key of [
@@ -466,6 +466,9 @@ describe("rows add up: portfolio returns", () => {
           "marketChangeCents",
         ] as const) {
           const rows = portfolio.accounts.map((a) => a[key]);
+          // What was paid in is the tile's figure, which can be in doubt apart from the rows.
+          const paid = key === "netContributionsCents";
+          if (paid && (rows.includes(null) || portfolio[key] === null)) continue;
           if (rows.includes(null)) expect(portfolio[key]).toBeNull();
           else same(portfolio[key] ?? undefined, sumCents(rows as number[]));
         }

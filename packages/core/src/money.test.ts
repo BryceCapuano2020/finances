@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changeOf,
   formatAxis,
   formatBalance,
   formatBalanceAxis,
@@ -224,4 +225,13 @@ describe("plannedLabel", () => {
     expect(plannedLabel(1200)).toBe("$12");
     expect(plannedLabel(1250)).toBe("$12.50");
   });
+});
+
+it("splits a change into its arrow and its size", () => {
+  expect(changeOf(500)).toEqual({ arrow: "up", size: 500 });
+  expect(changeOf(-0.031)).toEqual({ arrow: "down", size: 0.031 });
+  expect(changeOf(0)).toEqual({ arrow: null, size: 0 });
+  expect(changeOf(40, { whole: true })).toEqual({ arrow: null, size: 0 });
+  expect(changeOf(-50, { whole: true })).toEqual({ arrow: "down", size: 50 });
+  expect(changeOf(40, { whole: false })).toEqual({ arrow: "up", size: 40 });
 });

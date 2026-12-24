@@ -226,12 +226,18 @@ describe("accountHoldings", () => {
       held("b", "DDD", 5_000),
       held("a", "AAA", 100),
     ];
-    expect(accountHoldings({ holdings }, "a").map((h) => h.symbol)).toEqual(["CCC", "AAA", "BBB"]);
+    const accounts = [{ id: "a", balanceCents: 1_200 }];
+    expect(accountHoldings({ holdings, accounts }, "a").map((h) => h.symbol)).toEqual([
+      "CCC",
+      "AAA",
+      "BBB",
+      null,
+    ]);
     expect(holdings.map((h) => h.symbol)).toEqual(["BBB", "CCC", "DDD", "AAA"]);
   });
 
   it("is empty for an account with none", () => {
-    expect(accountHoldings({ holdings: [] }, "a")).toEqual([]);
+    expect(accountHoldings({ holdings: [], accounts: [] }, "a")).toEqual([]);
   });
 
   it("gives the demo brokerage three holdings that add up to its balance", () => {
