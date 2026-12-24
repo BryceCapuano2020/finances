@@ -57,3 +57,28 @@ it("selects the same rows for a change by text", async () => {
   );
   expect(out.rows_changed).toBe(1);
 });
+
+it.each(["restaurants ", " jordan sample", "éating"])(
+  "finds for %s what the list finds, padded or accented",
+  async (text) => {
+    const f = await household();
+    await f.ledger.upsertCategories([makeCategory({ id: "out", name: "Éating Out" })]);
+    await f.ledger.upsertTransactions([
+      makeTransaction({ id: "out1", date: "2030-01-11", merchant: "Diner", categoryId: "out" }),
+    ]);
+    const found = value(await f.call("search_transactions", { text })).rows.map((r: any) => r.id);
+    const screen = await screenFinds(f, text);
+    expect(screen).not.toEqual([]);
+    expect(found).toEqual(screen);
+  },
+);
+
+it.each([" ", "   "])("selects no row for a change by blank text '%s'", async (text) => {
+  const f = await household();
+  const out = await f.call("update_transactions", {
+    query: { text },
+    set: { notes: "lunch" },
+    dry_run: true,
+  });
+  expect(out).toMatchObject({ ok: false, error: { code: "not_found" } });
+});

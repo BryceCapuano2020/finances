@@ -177,6 +177,7 @@ const matching = async (
     ctx.allows(id),
   );
   if (accounts.value.length && !accountIds.length) return ok([]);
+  if (q.text && !q.text.trim()) return ok([]);
   const found = await searched(ctx, {
     limit: EVERY_ROW,
     ...(q.text ? { text: q.text } : {}),
