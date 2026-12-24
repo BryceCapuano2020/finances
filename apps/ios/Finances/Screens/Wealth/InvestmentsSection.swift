@@ -40,10 +40,8 @@ struct InvestmentsSection: View {
             }
             .padding(.vertical, 4)
         } header: {
-            SectionTitle(title: "Performance") {
-                if let since = investments.since {
-                    Text(since).foregroundStyle(.secondary)
-                }
+            if let since = investments.since {
+                Text(since).textCase(nil).monospacedDigit()
             }
         }
     }

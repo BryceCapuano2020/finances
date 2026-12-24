@@ -7,10 +7,8 @@ struct WealthScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var view: WealthView?
     @State private var range = "1Y"
-    @State private var investmentRange = "1Y"
     @State private var showHidden = false
     @State private var point: Int?
-    @State private var investPoint: Int?
     @State private var renaming: RenamedAccount?
     @State private var table = false
     @State private var launch: WealthLaunch? = WealthLaunch(defaults: .standard)
@@ -21,7 +19,7 @@ struct WealthScreen: View {
     }
 
     private var params: WealthParams {
-        WealthParams(range: range, investmentRange: investmentRange, showHidden: showHidden, demo: store.demo).filled(side, for: store)
+        WealthParams(range: range, investmentRange: "1Y", showHidden: showHidden, demo: store.demo).filled(side, for: store)
     }
 
     var body: some View {
@@ -49,7 +47,6 @@ struct WealthScreen: View {
             await side.refresh(view?.reads ?? [], from: store)
         }
         .onChange(of: range) { point = nil }
-        .onChange(of: investmentRange) { investPoint = nil }
         .onChange(of: view?.hidden == nil) { if view?.hidden == nil { showHidden = false } }
         .renaming($renaming, limit: view?.maxName ?? 0)
         .sheet(isPresented: $table) {
@@ -62,27 +59,39 @@ struct WealthScreen: View {
     @ViewBuilder private func sections(_ view: WealthView) -> some View {
         NetWorthSection(
             view: view, range: $range, point: $point,
-            failed: side.texts["netWorthError"] != nil, showTable: { table = true }
+            failed: side.texts["netWorthError"] != nil
         )
         .id("chart")
-        if let investments = view.investments {
-            InvestmentsSection(investments: investments, range: $investmentRange, point: $investPoint)
-                .id("investments")
-        }
         ForEach(view.groups, id: \.key) { group in
             Section {
                 ForEach(group.rows) { row in line(row) }
-                if let total = group.total {
-                    LabeledContent("Total") { Text(total).monospacedDigit().foregroundStyle(.primary) }
-                        .fontWeight(.semibold)
+                if group.key == "investment", let investments = view.investments {
+                    performance(investments)
                 }
             } header: {
-                SectionTitle(group.title)
+                SectionTitle(title: group.title) {
+                    if let total = group.total {
+                        Text(total).monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
+                    }
+                }
             }
             .id(group.key)
         }
         if view.groups.isEmpty {
             EmptyLine(text: "No accounts")
+        }
+    }
+
+    private func performance(_ investments: WealthView.Investments) -> some View {
+        NavigationLink(value: Destination.performance) {
+            LabeledContent("Performance") {
+                if let result = investments.tiles.first(where: { $0.label == "Return" }) {
+                    HStack(spacing: 8) {
+                        Text("1Y")
+                        Text(result.value).monospacedDigit().foregroundStyle(.primary)
+                    }
+                }
+            }
         }
     }
 
@@ -108,18 +117,22 @@ struct WealthScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if let hidden = view?.hidden {
+        if let view, view.table != nil || view.backfill != nil || view.hidden != nil {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showHidden.toggle()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: hidden.shown ? "eye.slash" : "eye")
-                        Text("Hidden")
-                        Text(hidden.count, format: .number).monospacedDigit()
+                Menu("More", systemImage: "ellipsis") {
+                    if view.table != nil {
+                        Button("Table", systemImage: "tablecells") { table = true }
+                    }
+                    if let hidden = view.hidden {
+                        Toggle("Hidden accounts, \(hidden.count)", systemImage: "eye", isOn: $showHidden)
+                    }
+                    if let backfill = view.backfill {
+                        Toggle("Estimate earlier balances", isOn: Binding(
+                            get: { backfill.on },
+                            set: { on in Task { try? await store.includeBeforeConnected(on) } }
+                        ))
                     }
                 }
-                .accessibilityAddTraits(hidden.shown ? .isSelected : [])
             }
         }
     }
@@ -140,10 +153,10 @@ struct WealthScreen: View {
             try? await store.hideAccount(id, true)
             showHidden = true
         }
+        if asked.section == "investments" { navigator.paths[.wealth] = [.performance] }
         if let id = asked.account { navigator.paths[.wealth] = [.account(id)] }
         try? await Task.sleep(for: .milliseconds(500))
         point = asked.point
-        investPoint = asked.investPoint
         table = asked.table
         if asked.rename, let row = view?.groups.first?.rows.first { rename(row) }
         if let section = asked.section { proxy.scrollTo(section, anchor: .top) }

@@ -2,18 +2,16 @@ import FinancesKit
 import SwiftUI
 
 struct NetWorthSection: View {
-    @Environment(AppStore.self) private var store
+    @State private var explaining = false
     let view: WealthView
     @Binding var range: String
     @Binding var point: Int?
     let failed: Bool
-    let showTable: () -> Void
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 figure
-                picker
                 if let chart = view.chart {
                     WealthNetWorthChart(chart: chart, selected: $point)
                 } else if view.netWorth.empty {
@@ -23,31 +21,14 @@ struct NetWorthSection: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 220)
                 }
+                picker
             }
             .padding(.vertical, 4)
-            if let backfill = view.backfill {
-                Toggle("Include accounts before they connected", isOn: Binding(
-                    get: { backfill.on },
-                    set: { on in Task { try? await store.includeBeforeConnected(on) } }
-                ))
-                .font(.subheadline)
-            }
-            if view.table != nil {
-                Button("Table", systemImage: "tablecells", action: showTable)
-                    .foregroundStyle(.primary)
-            }
-            if let stale = view.stale {
-                DisclosureGroup {
-                    Text(stale.names).font(.footnote).foregroundStyle(.secondary)
-                } label: {
-                    Text(stale.label).font(.subheadline).foregroundStyle(.orange)
-                }
-            }
         }
     }
 
     private var figure: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .bottom, spacing: 0) {
             Figure(label: "Net worth") {
                 FlowLayout(spacing: 8) {
                     Text(view.netWorth.value)
@@ -55,13 +36,21 @@ struct NetWorthSection: View {
                         SignedChip(amount: change.amount)
                             .accessibilityLabel(change.label)
                     }
-                    if let since = view.netWorth.since {
-                        Text(since).font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
                 }
             }
             if let leftOut = view.netWorth.leftOut {
-                Text(leftOut).font(.footnote).foregroundStyle(.secondary)
+                Button("Left out of the change", systemImage: "info.circle") { explaining = true }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 36)
+                    .contentShape(.rect)
+                    .popover(isPresented: $explaining) {
+                        Text(leftOut)
+                            .font(.footnote)
+                            .padding()
+                            .presentationCompactAdaptation(.popover)
+                    }
             }
         }
     }

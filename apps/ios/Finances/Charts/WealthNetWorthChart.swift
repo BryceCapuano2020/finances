@@ -79,10 +79,10 @@ struct WealthNetWorthChart: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .trailing, values: chart.yTicks.map(\.position)) { value in
+            AxisMarks(position: .trailing, values: gridTicks.map(\.position)) { value in
                 AxisGridLine()
                 AxisValueLabel {
-                    if let tick = chart.yTicks.first(where: { $0.position == value.as(Double.self) }) { Text(tick.label) }
+                    if let tick = gridTicks.first(where: { $0.position == value.as(Double.self) }) { Text(tick.label) }
                 }
             }
         }
@@ -93,6 +93,12 @@ struct WealthNetWorthChart: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(chart.spoken)
+    }
+
+    private var gridTicks: [WealthView.Chart.Tick] {
+        let zero = chart.yTicks.firstIndex { abs($0.position - chart.zero) < 0.001 } ?? 0
+        let step = max(1, (chart.yTicks.count + 2) / 4)
+        return chart.yTicks.enumerated().filter { ($0.offset - zero) % step == 0 }.map(\.element)
     }
 
     private func anchor(_ index: Int?) -> UnitPoint {
@@ -129,18 +135,12 @@ struct WealthNetWorthChart: View {
 
     private var legend: some View {
         FlowLayout(spacing: 16) {
-            ForEach(chart.columns, id: \.key) { column in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Circle().fill(Self.color(column.key)).frame(width: 8, height: 8)
-                        Text(column.name).foregroundStyle(.secondary)
-                    }
-                    if let value = column.value {
-                        Text(value).monospacedDigit().fontWeight(.medium)
-                    }
+            ForEach(chart.columns.filter { $0.key != "net" }, id: \.key) { column in
+                HStack(spacing: 6) {
+                    Circle().fill(Self.color(column.key)).frame(width: 8, height: 8)
+                    Text(column.name).foregroundStyle(.secondary)
                 }
                 .font(.footnote)
-                .accessibilityElement(children: .combine)
             }
         }
     }

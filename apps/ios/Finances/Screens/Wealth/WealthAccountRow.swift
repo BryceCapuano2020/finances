@@ -23,17 +23,17 @@ struct WealthAccountRow: View {
                 Text(row.name).lineLimit(wide ? 3 : 2)
                 if wide {
                     Text(row.institution).font(.footnote).foregroundStyle(.secondary)
-                    AccountAgeMark(age: row.age).font(.footnote)
+                    if row.age.stale { AccountAgeMark(age: row.age).font(.footnote) }
                     balance
                 } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
                             institution
-                            AccountAgeMark(age: row.age)
+                            if row.age.stale { AccountAgeMark(age: row.age) }
                         }
                         VStack(alignment: .leading, spacing: 2) {
                             institution
-                            AccountAgeMark(age: row.age)
+                            if row.age.stale { AccountAgeMark(age: row.age) }
                         }
                     }
                     .font(.footnote)
@@ -41,10 +41,6 @@ struct WealthAccountRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !wide {
-                if row.spark.count > 1 {
-                    WealthSparkline(values: row.spark, label: row.sparkLabel ?? "")
-                        .frame(width: 44, height: 18)
-                }
                 balance
             }
         }

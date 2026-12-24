@@ -53,7 +53,7 @@ Launch arguments open any screen on demo data with no taps.
 - Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `chart`, `compare` and `tap=categories`.
 - Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES`, `txSplitting=YES` (the split editor), `txSaved=YES` (applies a saved filter) and `sample=YES`, which adds a split row and a long name to demo data.
 - Review takes `reviewState=payback|done|undo|review`.
-- Wealth takes `wealthRange`, `wealthPoint`, `wealthInvestPoint`, `wealthScroll=chart|investments|<group>`, `wealthTable=YES`, `wealthHide=<account id>`, `wealthRename=YES`, `account=<id>` and `accountRename=YES`.
+- Wealth takes `wealthRange`, `wealthPoint`, `wealthScroll=chart|investments|<group>`, `wealthTable=YES`, `wealthHide=<account id>`, `wealthRename=YES`, `account=<id>` and `accountRename=YES`.
 - `only=light` in `preview.sh` skips the dark and large text pictures.
 - Cash flow, `spending/cashflow`, takes `period`, `steps`, `projected`, `flowCompare`, `flowTable`, `flowAll` and `flowNode=<node id>`.
 - `merchant=<name>`, with `%20` for a space in `preview.sh`, opens a merchant page and takes `merchantState=weekly|rename|excluded|bottom`. `category=<id>` opens a category page and takes `categorySheet=edit|merge|delete|bottom`.

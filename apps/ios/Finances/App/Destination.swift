@@ -10,7 +10,7 @@ enum Destination: Hashable {
     case connectionActivity(String)
     case bill(id: String, month: String)
     case categories, rules, connections, signIn, schedule
-    case activity, display, agents, data
+    case activity, display, agents, data, performance
 }
 
 struct DestinationView: View {
@@ -32,6 +32,7 @@ struct DestinationView: View {
         case .display: DisplayScreen()
         case .agents: AgentsScreen()
         case .data: DataScreen()
+        case .performance: PerformanceScreen()
         case .schedule: ScheduleScreen()
         case .bill(let id, let month): BillScreen(id: id, month: month)
         }
