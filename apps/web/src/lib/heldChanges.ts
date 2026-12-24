@@ -25,11 +25,13 @@ export const holdOverReads = (change: (s: Snapshot) => Snapshot) => {
   };
 };
 
+export const heldSoFar = (): Held[] => [...held];
+
 /** Call as a read starts; apply the result to what it returns. */
 export const captureHeld = () => {
   const startedAt = ++clock;
-  return (snapshot: Snapshot): Snapshot =>
-    [...held]
-      .filter((entry) => entry.sentAt > startedAt)
+  return (snapshot: Snapshot, among = heldSoFar()): Snapshot =>
+    among
+      .filter((entry) => held.has(entry) && entry.sentAt > startedAt)
       .reduce((s, entry) => entry.change(s), snapshot);
 };

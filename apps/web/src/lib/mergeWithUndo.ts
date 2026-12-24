@@ -1,10 +1,8 @@
 import { errorMessage, postJson } from "../api.ts";
 import type { ToastApi } from "../components/Toast.tsx";
 import type { Data } from "../data.tsx";
-import { mergeCategoryInto, unmergeCategory } from "../screens/categories/merge.ts";
+import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { delayedCommit } from "./delayedCommit.ts";
-import { holdOverReads } from "./heldChanges.ts";
-import type { Snapshot } from "./merchant.ts";
 import { forgetMerge, recordMerge } from "./mergedCategories.ts";
 
 type Named = { id: string; name: string };
@@ -15,25 +13,17 @@ type Named = { id: string; name: string };
  * Returns the toast id.
  */
 export const mergeWithUndo = (
-  { snapshot, demo, editSnapshot }: Data,
+  { demo, hold }: Data,
   toast: ToastApi,
   from: Named,
   into: Named,
   label = `Merged ${from.name} into ${into.name}`,
 ): number => {
-  const before = snapshot;
   recordMerge(from.id, into.id);
-  const merged = (s: Snapshot) => mergeCategoryInto(s, from.id, into.id);
-  editSnapshot(merged, () => Promise.resolve());
-  const held = holdOverReads(merged);
+  const held = hold((s) => mergeCategoryInto(s, from.id, into.id));
   const revert = () => {
-    held.drop();
     forgetMerge(from.id);
-    editSnapshot(
-      (s) => unmergeCategory(s, before, from.id, into.id),
-      () => Promise.resolve(),
-      () => true,
-    );
+    held.drop();
   };
   const pending = delayedCommit(() => {
     if (demo) return;
