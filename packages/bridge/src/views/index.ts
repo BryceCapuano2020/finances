@@ -3,6 +3,7 @@ import { accounts } from "./accounts.ts";
 import type { View } from "./context.ts";
 import { firstRow } from "./first-row.ts";
 import { periodLimits } from "./period.ts";
+import { runUndo } from "./run-undo.ts";
 
 export const views: Record<string, View> = {
   agentCap: shared.agentCap as View,
@@ -11,6 +12,7 @@ export const views: Record<string, View> = {
   syncStatus: shared.syncStatus as View,
   activity: shared.activity as View,
   activityResult: shared.activityResult as View,
+  runUndo,
   categories: shared.categories as View,
   categoryEditor: shared.categoryEditor as View,
   connections: shared.connections as View,

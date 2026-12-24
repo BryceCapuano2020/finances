@@ -17,6 +17,7 @@ final class ActivityModel {
     private var banks: String?
     private var connections: String?
     private var ops: [ActivityOp] = []
+    private let ask = RunAsk()
     private var skipped: [String: Int] = [:]
     private var connection: String?
     private var loadingMore = false
@@ -95,6 +96,8 @@ final class ActivityModel {
         }
     }
 
+    var asked: RunAsk.Asked? { ask.asked }
+
     func act(_ action: ActivityAction, _ store: AppStore) async {
         guard busy == nil else { return }
         busy = action.op
@@ -105,16 +108,41 @@ final class ActivityModel {
             return
         }
         do {
-            let result = try await store.activityChange(action)
-            if let result, result.ok, result.skipped > 0, let key = action.op.key {
-                skipped[key] = result.skipped
+            if action.op.kind == "run" {
+                let result = try await ask.undo(action, in: store)
+                await settle(action.op, result.map { ($0.ok, $0.skipped, $0.toast) }, store)
+            } else {
+                let result = try await store.activityChange(action)
+                await settle(action.op, result.map { ($0.ok, $0.skipped, $0.toast) }, store)
             }
-            show(result?.toast)
-            await load(store)
-            await store.reload()
         } catch {
             show(Self.text(for: error))
         }
+    }
+
+    func confirm(_ op: ActivityOp, _ store: AppStore) async {
+        guard busy == nil else { return }
+        busy = op
+        defer { busy = nil }
+        do {
+            let result = try await ask.confirmRunUndo(in: store)
+            await settle(op, result.map { ($0.ok, $0.skipped, $0.toast) }, store)
+        } catch {
+            show(Self.text(for: error))
+        }
+    }
+
+    func cancel() {
+        ask.cancel()
+    }
+
+    private func settle(_ op: ActivityOp, _ result: (ok: Bool, skipped: Int, toast: String?)?, _ store: AppStore) async {
+        if let result, result.ok, result.skipped > 0, let key = op.key {
+            skipped[key] = result.skipped
+        }
+        show(result?.toast)
+        await load(store)
+        await store.reload()
     }
 
     func dismissMessage() {

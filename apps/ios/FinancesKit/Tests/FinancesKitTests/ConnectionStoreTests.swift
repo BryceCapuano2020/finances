@@ -5,12 +5,14 @@ import Testing
 
 final class ScriptedWriter: ApiWriter, ApiReplying {
     let sent = Mutex<[String]>([])
+    let bodies = Mutex<[String]>([])
     let script: @Sendable (ApiRequest, Int) -> ApiReply
 
     init(_ script: @escaping @Sendable (ApiRequest, Int) -> ApiReply) { self.script = script }
 
     func reply(to request: ApiRequest) async throws -> ApiReply {
         let line = "\(request.method.rawValue) \(request.path)"
+        bodies.withLock { $0.append(request.body ?? "-") }
         let before = sent.withLock { list in
             defer { list.append(line) }
             return list.count { $0 == line }

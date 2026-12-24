@@ -9,12 +9,26 @@ const shipped = ["packages/bridge/src", "packages/views/src", "apps/ios"].flatMa
   ),
 );
 
-test("no undo request can carry drop_edits, since nothing shipped names it", () => {
+const source = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+
+const naming = (pattern: RegExp) => shipped.filter((path) => pattern.test(source(path)));
+
+test("only the reply to a refused run undo can name dropEdits, and it names it once", () => {
   expect(shipped.length).toBeGreaterThan(100);
-  const naming = shipped.filter((path) =>
-    /drop_?edits/i.test(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8")),
-  );
-  expect(naming).toEqual([]);
+  expect(naming(/drop_?edits/i)).toEqual(["packages/bridge/src/views/run-undo.ts"]);
+  expect(source("packages/bridge/src/views/run-undo.ts").match(/drop_?edits/gi)).toHaveLength(1);
+});
+
+test("only the Confirm undo tap sends the request that drops edits", () => {
+  expect(naming(/\.confirmRunUndo\(/)).toEqual([
+    "apps/ios/Finances/Screens/Activity/ActivityModel.swift",
+  ]);
+  expect(naming(/model\.confirm\(/)).toEqual([
+    "apps/ios/Finances/Screens/Activity/ActivityScreen.swift",
+  ]);
+  expect(naming(/view\.confirm\b/)).toEqual([
+    "apps/ios/FinancesKit/Sources/FinancesKit/App/RunAsk.swift",
+  ]);
 });
 
 const undos = (value: unknown): { path: string; body: string | null }[] => {
