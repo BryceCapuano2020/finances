@@ -1,5 +1,5 @@
 import {
-  type cadenceChoices,
+  cadenceChoices,
   DEMO_TODAY,
   demoSnapshot,
   monthEnd,
