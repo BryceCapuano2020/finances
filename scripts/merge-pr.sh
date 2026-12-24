@@ -95,12 +95,12 @@ verdict_note() {
 
 status() { local note; note="$(verdict_note "$1")$3"; gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="${note:0:140}" >/dev/null 2>&1 || true; }
 
-merged_pr() { [ "$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .merged 2>/dev/null)" = true ]; }
+merged_head() { local out; ! out="$(gh api "repos/{owner}/{repo}/pulls/$1" --jq 'select(.merged) | .head.sha' 2>/dev/null)" || printf '%s' "$out"; }
 
 merged_elsewhere() {
   local i
   for i in "${!heads[@]}"; do
-    [ "${heads[$i]}" != "$1" ] || { merged_pr "${prs[$i]}"; return; }
+    [ "${heads[$i]}" != "$1" ] || { [ "$(merged_head "${prs[$i]}")" = "$1" ]; return; }
   done
   return 1
 }
@@ -239,13 +239,38 @@ failed_tests() {
     if (/^ +\d+\) (\[.*)/) { print "$1\n" }
     elsif (/^ FAIL +(.+)/) { push @p, $1 }
     elsif (m{^npm error location .*/((?:apps|packages)/[^/\s]+)$}) { print "$1/$_\n" for @p; @p = () }
-    END { print "$_\n" for @p }' "$@" 2>/dev/null | sort -u | head -n 8 || true
+    END { print "$_\n" for @p }' "$@" 2>/dev/null | sort -u || true
+}
+
+screen_of() {
+  case "$1" in cash-flow* | cashflow*) echo "cash flow"; return 0 ;; esac
+  case "${1%%-*}" in
+    account | accounts) echo accounts ;;
+    bill | bills) echo bills ;;
+    categories | category) echo categories ;;
+    rule | rules) echo rules ;;
+    transaction | transactions) echo transactions ;;
+    activity | agents | budget | connections | overview | review | schedule | settings | spending | wealth) echo "${1%%-*}" ;;
+  esac
+}
+
+hidden_note() {
+  local i name names screens
+  names="$(grep -oE 'holdout/[^/,]+/' <<<"${2:-}" | cut -d/ -f2 || true)"
+  if [ -z "$names" ]; then
+    for i in ${prs[@]+"${!prs[@]}"}; do
+      [ "${prs[$i]}" != "$1" ] || names="${features[$i]-}"
+    done
+  fi
+  screens="$(for name in $names; do screen_of "$name"; done | sort -u | paste -sd, - | sed 's/,/, /g')"
+  printf 'a hidden check failed%s' "${screens:+ (screen: $screens)}"
 }
 
 report_fail() {
-  local pr="$1" head="$2" detail="$3" tests="" earlier=""
+  local pr="$1" head="$2" detail="$3" tests="" earlier="" all hidden="" shown merged
   $dry && return 0
-  tests="$(failed_tests "${@:4}")"
+  all="$(failed_tests "${@:4}")"
+  tests="$(head -n 8 <<<"$all")"
   [ ! -f "$verify_dir/verdicts/$head.md" ] || earlier="$(sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$verify_dir/verdicts/$head.md")" || true
   mkdir -p "$logdir/verdicts"
   {
@@ -259,19 +284,24 @@ report_fail() {
     { mkdir -p "$verify_dir/verdicts" && cp "$logdir/verdicts/$head.md" "$verify_dir/verdicts/$head.md" && git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
       echo "Could not push the FAIL verdict for #$pr." >&2
   fi
+  ! grep -q 'holdout/' <<<"$all" || hidden="$(hidden_note "$pr" "$all")"
+  shown="$(printf '%s\n%s\n' "$(grep -v 'holdout/' <<<"$all" | head -n 8)" "$hidden" | grep . || echo "see the merge log")"
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
-$(printf '%s\n' "$tests" | grep -v 'holdout/' | grep . | sed 's/^/- /' || echo "- see the merge log")
+$(sed 's/^/- /' <<<"$shown")
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
-  ! merged_pr "$pr" || raise_merged "$pr" "$head" "${@:4}"
+  merged="$(merged_head "$pr")"
+  [ -z "$merged" ] || raise_merged "$pr" "$head" "$merged" "${@:4}"
 }
 
 raise_merged() {
-  local pr="$1" head="$2" title files body open
+  local pr="$1" head="$2" merged="$3" title files all body open hidden=""
   title="merged PR #$pr fails its merge test"
-  files="$(failed_tests "${@:3}" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec|e2e)\.tsx?' | grep -v holdout | sort -u || true)"
-  body="PR #$pr merged elsewhere before this merge run failed it. Head $head, main $(git -C "$root" rev-parse --short origin/main). Failing files:
-$(printf '%s\n' "${files:-see the merge log}" | sed 's/^/- /')"
-  open="$(gh api --paginate 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq ".[] | select(.title == \"$title\") | .number" 2>/dev/null | head -n 1)" || true
+  all="$(failed_tests "${@:4}")"
+  files="$(grep -v 'holdout/' <<<"$all" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec|e2e)\.tsx?' | sort -u || true)"
+  ! grep -q 'holdout/' <<<"$all" || hidden="$(hidden_note "$pr" "$all")"
+  body="PR #$pr merged elsewhere before this merge run failed it. Head $head, main $(git -C "$root" rev-parse --short origin/main). Merged head $merged. Failing files:
+$(printf '%s\n%s\n' "$files" "$hidden" | grep . | sed 's/^/- /' || echo "- see the merge log")"
+  open="$(gh api --paginate 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq ".[] | select(.title == \"$title\") | .number" 2>/dev/null | head -n 1)" || open=""
   if [ -n "$open" ]; then
     gh api "repos/{owner}/{repo}/issues/$open/comments" -f body="$body"
   else
@@ -821,10 +851,15 @@ cannot_judge() {
 }
 
 fail_check() {
-  local i="$1"
+  local i="$1" ids note="A check failed"
   shift
   failed_prs="$failed_prs ${prs[$i]}"
-  resolve "${heads[$i]}" failure "A check failed"
+  ids="$(e2e_ids "$2")"
+  if grep -q 'holdout/' <<<"$ids"; then
+    note="$(hidden_note "${prs[$i]}" "$ids")"
+    note="A${note#a}"
+  fi
+  resolve "${heads[$i]}" failure "$note"
   echo "PR ${prs[$i]} fails a check. Not merging it." >&2
   report_fail "${prs[$i]}" "${heads[$i]}" "$@"
 }

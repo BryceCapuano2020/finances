@@ -118,7 +118,7 @@ expect "PRs GitHub may decide land before the rest" "$(fast_first 0 1 2 3 4)" "[
 expect "a batch of one kind lands together" "$(fast_first 0 2 3)" "[0 2 3]"
 expect "a batch of only scripts lands together" "$(fast_first 1 4)" "[1 4]"
 
-eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p;/^merged_pr()/p;/^raise_merged()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p;/^merged_head()/p;/^screen_of()/,/^}/p;/^hidden_note()/,/^}/p;/^raise_merged()/,/^}/p' "$here/merge-pr.sh")"
 report() {
   (
     set -euo pipefail
@@ -145,11 +145,57 @@ printf '  1) [chromium] \xe2\x80\xba e2e/holdout/feat/secret.e2e.ts:3:1 \xe2\x80
 (
   logdir="$tmp/logdir3" verify_dir="$tmp/none" root="$tmp" dry=false
   git() { echo abc1234; }
-  gh() { case "$*" in *"--jq .merged"*) echo true ;; *-f\ title=*) echo "$*" >"$tmp/issue" ;; esac; }
+  gh() { case "$*" in *.merged*) echo hsha ;; *-f\ title=*) echo "$*" >"$tmp/issue" ;; esac; }
   report_fail 1636 hsha "It fails local CI alone." "$tmp/hidden.log" "$tmp/check.log" 2>/dev/null
 )
 expect "the issue names the failing file, head and main" "$(grep -c -e 'packages/core/src/a/b.test.ts' -e 'Head hsha, main abc1234' "$tmp/issue" 2>/dev/null)" 2
-expect "the issue holds no hidden test name or path" "$(grep -ciE 'holdout|hidden|secret' "$tmp/issue" 2>/dev/null)" 0
+expect "the issue holds no hidden test name or path" "$(sed 's/a hidden check failed//' "$tmp/issue" 2>/dev/null | grep -ciE 'holdout|hidden|secret')" 0
+printf '  1) [chromium] \xe2\x80\xba e2e/open.e2e.ts:1:1 \xe2\x80\xba shows the total\n  2) [chromium] \xe2\x80\xba e2e/holdout/budget-made-up/quartz.e2e.ts:3:1 \xe2\x80\xba purple walrus\n' >"$tmp/mixed.log"
+printf ' FAIL  src/holdout/lantern.test.ts > velvet otter\n' >"$tmp/hidden-unit.log"
+(
+  logdir="$tmp/logdir4" verify_dir="$tmp/none" root="$tmp" dry=false prs=(1637) features=("budget-made-up ")
+  git() { echo abc1234; }
+  gh() { case "$*" in *.merged*) echo msha ;; *-f\ title=*) echo "$*" >"$tmp/public.issue" ;; */comments\ -f*) echo "$*" >"$tmp/public.comment" ;; esac; }
+  report_fail 1637 msha "Alone it fails e2e/open.e2e.ts, which pass on main." "$tmp/mixed.log" "$tmp/hidden-unit.log" 2>/dev/null
+)
+invented='holdout|made.up|quartz|walrus|lantern|velvet'
+for text in comment issue; do
+  expect "the $text holds no hidden test name, file or path" "$(grep -ciE "$invented" "$tmp/public.$text" 2>/dev/null)" 0
+  expect "the $text says a hidden check failed, by screen" "$(grep -c 'a hidden check failed (screen: budget)' "$tmp/public.$text" 2>/dev/null)" 1
+done
+expect "the comment still names the open test and file" "$(grep -c 'shows the total' "$tmp/public.comment") $(grep -c 'Alone it fails e2e/open.e2e.ts, which pass on main' "$tmp/public.comment")" "1 1"
+expect "the verdict file keeps the full names" "$(grep -cE 'purple walrus|velvet otter' "$tmp/logdir4/verdicts/msha.md")" 2
+(
+  logdir="$tmp/logdir5" verify_dir="$tmp/none" root="$tmp" dry=false prs=(1638) features=("budget-made-up ")
+  git() { echo abc1234; }
+  gh() { case "$*" in *.merged*) echo '{"message":"Server Error"}'; return 1 ;; *-f\ title=*) echo "$*" >"$tmp/unread.issue" ;; esac; }
+  report_fail 1638 usha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
+)
+expect "a PR GitHub cannot show raises no merged issue" "$([ -e "$tmp/unread.issue" ] && echo raised || echo none)" none
+noted() (
+  prs=(1) features=("$1 ")
+  eval "$(sed -n '/^screen_of()/,/^}/p; /^hidden_note()/,/^}/p' "$here/merge-pr.sh")"
+  hidden_note 1 "${2:-}"
+)
+expect "a telling feature name shows only its screen" "$(noted transactions-split-refunds)" "a hidden check failed (screen: transactions)"
+expect "a feature name with no screen is left out" "$(noted refund-rounding)" "a hidden check failed"
+expect "the screen comes from the check that failed" "$(noted refund-rounding 'e2e/holdout/cash-flow-carry/q.e2e.ts')" "a hidden check failed (screen: cash flow)"
+printf ' FAIL  src/holdout/lantern.test.ts > reads velvet-otter.test.ts\n' >"$tmp/titled.log"
+(
+  logdir="$tmp/logdir6" verify_dir="$tmp/none" root="$tmp" dry=false prs=(1639) features=("made-up ")
+  git() { echo abc1234; }
+  gh() { case "$*" in *.merged*) echo tsha ;; *-f\ title=*) echo "$*" >"$tmp/titled.issue" ;; esac; }
+  report_fail 1639 tsha "It fails local CI alone." "$tmp/titled.log" 2>/dev/null
+)
+expect "a file named in a hidden test title stays hidden" "$(grep -c 'a hidden check failed' "$tmp/titled.issue") $(grep -c 'velvet' "$tmp/titled.issue")" "1 0"
+(
+  set -euo pipefail
+  logdir="$tmp/logdir7" verify_dir="$tmp/none" root="$tmp" dry=false prs=(1640) features=("")
+  git() { echo abc1234; }
+  gh() { case "$*" in *.merged*) echo lsha ;; *state=open*) echo '{"message":"Server Error"}'; return 1 ;; *-f\ title=*) echo "$*" >"$tmp/unlisted.issue" ;; esac; }
+  report_fail 1640 lsha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
+)
+expect "an unreadable issue list still raises the issue" "$([ -e "$tmp/unlisted.issue" ] && echo raised || echo none)" raised
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
@@ -697,6 +743,9 @@ expect "a failing PR that is still open raises no issue" "$(said '^issue ')" 0
 run="$(during 'land_elsewhere 1; touch "$BOX/unreadable/1"; exit 1' 1)"
 expect "a failing PR GitHub cannot show stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
 
+run="$(during 'land_elsewhere 1; set_pr 1 ".head.sha = \"feedface\""; exit 1' 1)"
+expect "a status claims a merge only for the head that was tested" "$(said '^text failure Verdict PASS\. Local CI did not pass$') $(said 'Merged elsewhere before')" "1 0"
+expect "the issue names the tested head and the merged one" "$(said 'Head [0-9a-f]{40}, main [0-9a-f]+\. Merged head feedface\.')" 1
 broken='touch "$BOX/e2e_fails"'
 lost="rc=71 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 error;status head2 error; fails: 0 "
 run="$(AFTER_LOCK="$broken" during take_lock 1 2)"
@@ -710,7 +759,7 @@ public() { grep -E '^(text|comment|issue) ' <<<"$run" | grep -cE 'holdout|walrus
 judged() { echo "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run") public=$(public)"; }
 run="$(HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
 expect "a hidden check that fails twice and passes on main fails the PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
-expect "its status says a check failed" "$(said '^text failure Verdict PASS\. A check failed$')" 1
+expect "its status says a check failed" "$(said '^text failure Verdict PASS\. A hidden check failed$')" 1
 run="$(HIDDEN='[ -e ../../file2 ]' lock_wait : 1 2)"
 expect "of two PRs the guilty one is blamed alone and the other merges" "$(judged) $(said '^status|^text failure')" "rc=1 merged[merge 1 ] fails: 1 public=0 1"
 run="$(HIDDEN='[ -e ../../file1 ] && [ -e ../../file2 ]' lock_wait : 1 2)"
@@ -759,7 +808,7 @@ expect "a neighbour is not held by a check that cannot load without its owner" "
 
 run="$(FLAKE=1 HIDDEN='[ -e ../../file1 ]' lock_wait : 1 2)"
 expect "a visible flake beside a hidden failure does not hide the guilty PR" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
-expect "the flake is not blamed on the other PR" "$(said '^text failure Verdict PASS\. A check failed$') $(said '^comment 2 ')" "1 0"
+expect "the flake is not blamed on the other PR" "$(said '^text failure Verdict PASS\. A hidden check failed$') $(said '^comment 2 ')" "1 0"
 
 run="$(BROKEN=1 HIDDEN='[ -e ../../file1 ]' lock_wait : 1 2)"
 expect "a visible check broken on main fails no PR beside a guilty one" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
