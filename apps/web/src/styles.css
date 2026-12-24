@@ -517,11 +517,6 @@ button.chip[aria-pressed="true"] {
 .card.pad {
   gap: var(--s1);
 }
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--s6);
-}
 .split {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
