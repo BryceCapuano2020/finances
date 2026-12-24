@@ -11,6 +11,7 @@ import { type Benchmark, benchmarkReturn, type ValuePoint } from "./benchmark.ts
 import type { Return } from "./chain.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
 import { portfolioValue, withPortfolioValue } from "./portfolio.ts";
+import { type AccountReturn, investmentReturns } from "./returns.ts";
 import { timeWeightedReturn } from "./twr.ts";
 
 export interface InvestmentInput {
@@ -28,6 +29,9 @@ export interface InvestmentPerformance {
   twr: Return | null;
   benchmark: ({ symbol: string } & Benchmark) | null;
   contributions: ContributionsSummary;
+  startValueCents: Cents | null;
+  marketChangeCents: Cents | null;
+  accounts: AccountReturn[];
   availability: { balances: boolean; flows: boolean; prices: boolean };
 }
 
@@ -39,10 +43,12 @@ const trackedValue = (accounts: Account[], balances: DatedBalance[], to: IsoDate
 };
 
 export const investmentPerformance = (
-  { accounts, balances, flows, prices }: InvestmentInput,
+  input: InvestmentInput,
   from: IsoDate,
   to: IsoDate,
 ): InvestmentPerformance => {
+  const { accounts, balances, flows, prices } = input;
+  const returns = investmentReturns(input, from, to);
   const history = netWorthSeries({ accounts, balances, transactions: [] }, from, to, {
     backfill: false,
   }).map((p) => ({ date: p.date, valueCents: p.assetsCents + p.liabilitiesCents }));
@@ -59,6 +65,9 @@ export const investmentPerformance = (
     series,
     portfolioValueCents: portfolioValue(accounts),
     contributions: contributionsSummary(flows, from, to),
+    startValueCents: returns.portfolio.startValueCents,
+    marketChangeCents: returns.portfolio.marketChangeCents,
+    accounts: returns.accounts,
   };
   if (balances.length === 0) {
     return {

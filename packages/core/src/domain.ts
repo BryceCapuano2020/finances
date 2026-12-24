@@ -25,6 +25,8 @@ export interface Account {
   disconnected?: boolean;
   /** Set while the bank's answers leave this account out: the last day it was in one. */
   bankLastReportedOn?: IsoDate;
+  /** Investment deposits and withdrawals are complete from this day on. Unset means unknown. */
+  depositsKnownSince?: IsoDate;
   mask?: string;
   officialName?: string;
   userName?: string;
