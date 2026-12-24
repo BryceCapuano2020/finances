@@ -88,7 +88,7 @@ describe("schedule draft", () => {
     const draft = draftOf(unknown, TODAY);
     expect(draft.choice).toBe("");
     expect(inputOf({ ...draft, amount: "$50" }, unknown, TODAY)).toEqual({
-      error: "How often is needed",
+      error: "Pick how often",
     });
     expect(inputOf({ ...draft, choice: "Yearly" }, unknown, TODAY)).toEqual({
       input: { cadence: { every: "month", interval: 12, day: 12 }, anchor: "2030-12-12" },
@@ -106,10 +106,10 @@ describe("schedule draft", () => {
 
   it("names the field that is missing", () => {
     const empty = draftOf(null, TODAY);
-    expect(inputOf(empty, null, TODAY)).toEqual({ error: "Name is needed" });
-    expect(inputOf({ ...empty, name: "Gym" }, null, TODAY)).toEqual({ error: "Amount is needed" });
+    expect(inputOf(empty, null, TODAY)).toEqual({ error: "Name needed" });
+    expect(inputOf({ ...empty, name: "Gym" }, null, TODAY)).toEqual({ error: "Amount needed" });
     expect(inputOf({ ...empty, name: "Gym", amount: "$0" }, null, TODAY)).toEqual({
-      error: "Amount is needed",
+      error: "Amount needed",
     });
   });
 
@@ -119,7 +119,7 @@ describe("schedule draft", () => {
       error: "Name needs a letter or number",
     });
     const early = { ...draftOf(row, TODAY), endsOn: "2029-01-01" };
-    expect(inputOf(early, row, TODAY)).toEqual({ error: "Ends is before the first date" });
+    expect(inputOf(early, row, TODAY)).toEqual({ error: "Ends before it starts" });
   });
 });
 
@@ -127,11 +127,11 @@ describe("a typed amount", () => {
   const sent = (amount: string) => inputOf({ ...draftOf(row, TODAY), amount }, row, TODAY);
 
   it.each(["$10,000,000.01", "$99,999,999,999", "10000001"])("says %s is too large", (amount) => {
-    expect(sent(amount)).toEqual({ error: "Amount is too large" });
+    expect(sent(amount)).toEqual({ error: "Amount too large" });
   });
 
   it.each(["", "$0", "$0.00"])("says %j is needed", (amount) => {
-    expect(sent(amount)).toEqual({ error: "Amount is needed" });
+    expect(sent(amount)).toEqual({ error: "Amount needed" });
   });
 
   it("takes the largest amount and cents with separators", () => {

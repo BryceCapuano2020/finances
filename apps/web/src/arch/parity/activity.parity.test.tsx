@@ -107,7 +107,14 @@ const webRows = (house: Household, batches: ChangeBatch[]) => {
       return run
         ? [
             renderToString(
-              <RunRow run={run} canUndo={newest.has(run.id)} busy={false} onUndo={noop} />,
+              <RunRow
+                run={run}
+                canUndo={newest.has(run.id)}
+                busy={false}
+                onUndo={noop}
+                refused={null}
+                onDismiss={noop}
+              />,
             ),
           ]
         : [];

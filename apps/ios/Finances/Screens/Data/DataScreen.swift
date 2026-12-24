@@ -6,6 +6,8 @@ struct DataScreen: View {
     @State private var busy: ExportFile?
     @State private var shared: SharedFile?
     @State private var error: String?
+    @State private var running: Task<Void, Never>?
+    private let folder = ExportFolder()
 
     var body: some View {
         ScreenList {
@@ -32,21 +34,27 @@ struct DataScreen: View {
         }
         .navigationTitle("Data")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $shared, onDismiss: SharedFile.clear) { file in
+        .sheet(item: $shared, onDismiss: folder.clear) { file in
             ShareSheet(url: file.url)
                 .presentationDetents([.medium, .large])
         }
-        .onAppear(perform: SharedFile.clear)
+        .onAppear(perform: folder.clear)
+        .onDisappear {
+            running?.cancel()
+            busy = nil
+            folder.clear()
+        }
     }
 
     private func export(_ file: ExportFile) {
         busy = file
         error = nil
-        Task {
+        running = Task {
             do {
-                shared = try SharedFile(name: file.name(on: store.today), data: try await store.download(file.path))
+                let url = try await folder.save(file.name(on: store.today)) { try await store.download(file.path) }
+                shared = url.map(SharedFile.init)
             } catch {
-                self.error = "Could not export"
+                self.error = "Export failed"
             }
             busy = nil
         }

@@ -128,10 +128,11 @@ type Linked = Pick<Snapshot, "older" | "paybackLinks" | "transferPairs"> & {
 const linkEnds = (of: Linked): Map<string, [string, string]> =>
   new Map([
     ...(of.paybackLinks ?? []).map(
-      (l) => [`${l.chargeId} ${l.paybackId} ${l.confirmed}`, [l.chargeId, l.paybackId]] as const,
+      (l) =>
+        [`payback ${l.chargeId} ${l.paybackId} ${l.confirmed}`, [l.chargeId, l.paybackId]] as const,
     ),
     ...(of.transferPairs ?? []).map(
-      (p) => [`${p.outId} ${p.inId} ${p.confirmed}`, [p.outId, p.inId]] as const,
+      (p) => [`transfer ${p.outId} ${p.inId} ${p.confirmed}`, [p.outId, p.inId]] as const,
     ),
   ]) as Map<string, [string, string]>;
 

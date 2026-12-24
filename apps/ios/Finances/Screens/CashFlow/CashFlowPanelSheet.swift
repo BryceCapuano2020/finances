@@ -34,6 +34,7 @@ struct CashFlowPanelSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .loading($view, from: "cashFlow", with: asked)
+            .readsLonger(view?.longer)
             .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         }
         .overlay(alignment: .bottom) { UndoToast(lift: 12) }
@@ -51,6 +52,11 @@ struct CashFlowPanelSheet: View {
             if let category = panel.categoryId {
                 NavigationLink(panel.name, value: Destination.category(category))
             }
+        }
+        if panel.loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if let failed = panel.failed {
+            ErrorLine(text: failed)
         }
         if !panel.rows.isEmpty {
             Section {

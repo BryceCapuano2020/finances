@@ -13,6 +13,7 @@ import {
   heroFigures,
   includedFlexible,
   landedCurve,
+  longerStart,
   movedCents,
   needsSignIn,
   netCents,
@@ -26,6 +27,7 @@ import {
   runCounts,
   staleAccounts,
   upcomingCategoryBills,
+  usualLacksRows,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
@@ -110,11 +112,13 @@ describe("the pace chart with more history than the app loads", () => {
     ["month", "2030-02-10", "usual"],
   ] as const)("matches the screen for the %s of %s against %s", async (kind, date, compare) => {
     const w = await screenWorld(older);
-    const snapshot = await w.screen();
     const period = periodOf(kind, date);
-    const available = periodCompareAvailability(snapshot, period, TODAY, HISTORY);
+    const app = await w.screen();
+    const since = usualLacksRows(app, period) ? longerStart(TODAY) : HISTORY;
+    const snapshot = since === HISTORY ? app : await w.screen(since);
+    const available = periodCompareAvailability(snapshot, period, TODAY, since);
     const to = available[compare] ? compare : "usual";
-    const cmp = comparePeriod(includedFlexible(snapshot), period, TODAY, to, HISTORY);
+    const cmp = comparePeriod(includedFlexible(snapshot), period, TODAY, to, since);
     const out = await w.read(getSpending, { pace: kind, date, compare });
     expect(out.pace.compare).toBe(to);
     expect(out.pace.current_cents).toEqual(cmp.current);

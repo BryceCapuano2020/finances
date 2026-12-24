@@ -59,6 +59,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: xcodebuild -version
       - run: npm ci --no-audit --no-fund
       - run: npm run build:bridge -w @finances/bridge
       - run: npm test -w @finances/bridge

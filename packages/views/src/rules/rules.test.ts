@@ -86,7 +86,7 @@ describe("rule editor", () => {
       paybackCategoryId: "restaurants",
     };
     const view = editor({ draft });
-    expect(view.issues.payback).toBe("Needs money in, Amount is money out");
+    expect(view.issues.payback).toBe("Needs money in");
     expect(view.valid).toBe(false);
   });
 

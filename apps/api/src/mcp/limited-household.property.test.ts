@@ -1,4 +1,4 @@
-import { addMonths, type Transaction } from "@finances/core";
+import { addDays, addMonths, periodOf, type Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import {
@@ -9,6 +9,7 @@ import {
   makeTransaction,
 } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
+import { assistant } from "../../test/mcp/bank.ts";
 import { testContext } from "../../test/mcp.ts";
 import { call } from "../../test/mcp-read.ts";
 import { d1Ledger } from "../db/ledger.ts";
@@ -17,8 +18,10 @@ import { TOOLS } from "./registry.ts";
 
 const TODAY = "2030-12-15";
 const NOW = `${TODAY}T12:00:00Z`;
-const GRANTED = ["a1", "a3"];
+const GRANTED = ["a1", "a3", "a5"];
 const ACCOUNTS = ["a1", "a2", "a3", "a4"];
+const INVESTMENTS = ["a5", "a6"];
+const EVERY = [...ACCOUNTS, ...INVESTMENTS];
 const MONTHS = Array.from({ length: 30 }, (_, i) => addMonths("2028-07", i));
 const CATEGORIES = ["c1", "c2", "pay", "move", null];
 const AMOUNTS = [-9_000, -4_000, -2_500, -1_200, 2_500, 4_000, 9_000];
@@ -64,6 +67,45 @@ const household = (seed: number) => {
   return { rows, links };
 };
 
+const DAYS = Array.from({ length: 45 }, (_, i) => addDays("2030-11-01", i));
+
+const invest = async (db: D1Database, ledger: ReturnType<typeof d1Ledger>, ids: string[]) => {
+  await ledger.upsertAccounts(
+    ids.map((id) => makeAccount({ id, externalId: id, name: `Account ${id}`, type: "investment" })),
+  );
+  for (const id of ids) {
+    const size = id === "a5" ? 1 : 7;
+    await ledger.recordBalances(
+      DAYS.map((date, i) => ({ accountId: id, date, balanceCents: size * (50_000 + i * 100) })),
+    );
+    await ledger.replaceHoldings(id, [
+      {
+        accountId: id,
+        symbol: "VTI",
+        quantity: size,
+        valueCents: size * 54_400,
+        costBasisCents: size * 40_000,
+      },
+    ]);
+    await db
+      .prepare(
+        "INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES (?, ?, ?, ?)",
+      )
+      .bind(`flow-${id}`, id, "2030-11-10", size * 1_000)
+      .run();
+  }
+  for (const [i, date] of DAYS.entries())
+    await db
+      .prepare("INSERT OR IGNORE INTO prices (symbol, date, close_cents) VALUES ('SPY', ?, ?)")
+      .bind(date, 40_000 + i * 50)
+      .run();
+};
+
+const spanOf = (kind: "day" | "week" | "year", on: string) => {
+  const { start, end } = periodOf(kind, on);
+  return { from: start, to: end };
+};
+
 const build = async (seed: number, accounts: string[]) => {
   const db = testD1();
   let n = 0;
@@ -90,6 +132,11 @@ const build = async (seed: number, accounts: string[]) => {
   for (const [charge, back] of links)
     if (ids.has(charge.id) && ids.has(back.id)) await ledger.createPaybackLink(charge.id, back.id);
   await ledger.setBudgetLine("2030-12", "c1", 30_000);
+  await invest(
+    db,
+    ledger,
+    INVESTMENTS.filter((id) => accounts.includes(id)),
+  );
   await ledger.saveInsights(
     accounts
       .filter((id) => !GRANTED.includes(id))
@@ -111,6 +158,9 @@ const ASKED: Record<string, object[]> = {
     response_format: "detailed",
   })),
   get_spending: [
+    spanOf("day", "2029-02-03"),
+    spanOf("week", "2030-11-05"),
+    spanOf("year", "2029-05-01"),
     { month: "2029-02" },
     { month: "2030-12", category: "c1" },
     { year: 2029, month: "2029-03" },
@@ -124,7 +174,10 @@ const ASKED: Record<string, object[]> = {
     { from_month: "2028-09", to_month: "2030-12" },
     { from_month: "2030-12", to_month: "2030-12", period: "year", date: "2029-05-01" },
   ],
-  search_transactions: [{ from: "2029-01-01", to: "2029-06-30", limit: 200 }],
+  search_transactions: [
+    { from: "2029-01-01", to: "2029-06-30", limit: 200 },
+    { from: "2030-07-01", to: "2030-12-31", limit: 200 },
+  ],
   list_accounts: [{}],
   get_review_queue: [{}],
   get_paybacks: [{}],
@@ -132,7 +185,11 @@ const ASKED: Record<string, object[]> = {
   get_schedule: [{}],
   get_reference: [{}],
   find_duplicates: [{}],
-  get_investments: [{}],
+  get_investments: [
+    {},
+    { series: true },
+    { series: true, interval: "day", from: "2030-11-01", to: "2030-12-15" },
+  ],
 };
 
 const REFUSED = ["list_connections", "get_bank_matches", "export_data"];
@@ -173,9 +230,33 @@ describe("a connection limited to some accounts", () => {
   it.each([7, 1_234])(
     "reads what a household with only those accounts reads, seed %i",
     async (seed) => {
-      const whole = await answers(await build(seed, ACCOUNTS), GRANTED);
+      const whole = await answers(await build(seed, EVERY), GRANTED);
       const alone = await answers(await build(seed, GRANTED), "all");
+      const said = JSON.stringify(alone);
+      expect(said).toContain('"never_posted":true');
+      expect(said).toContain('"value_cents":54400');
       for (const key of Object.keys(alone)) expect.soft(whole[key], key).toEqual(alone[key]);
+    },
+    60_000,
+  );
+
+  it.each([7, 1_234])(
+    "is told the spent figure that household is told in a dry run, seed %i",
+    async (seed) => {
+      const ids = household(seed)
+        .rows.filter((t) => GRANTED.includes(t.accountId) && t.date.startsWith(NOW.slice(0, 7)))
+        .map((t) => t.id);
+      const exclude = { ids, set: { counts_as_spending: false }, dry_run: true };
+      const told = async (accounts: string[], accountIds: "all" | string[]) => {
+        const db = await build(seed, accounts);
+        const call = assistant(db, { DB: db } as never, {} as never, new Date(NOW));
+        const out = await call("update_transactions", exclude, accountIds);
+        expect(out.ok, JSON.stringify(out)).toBe(true);
+        return out.value.report;
+      };
+      const alone = await told(GRANTED, "all");
+      expect(alone).toMatchObject([{ figure: "spent" }]);
+      expect(await told(ACCOUNTS, GRANTED)).toEqual(alone);
     },
     60_000,
   );

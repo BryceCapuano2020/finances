@@ -31,7 +31,7 @@ struct ScheduleScreen: View {
             } else if store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
-                EmptyLine(text: "No data yet")
+                EmptyLine(text: "No data")
             }
         }
         .navigationTitle(view?.title ?? "")
@@ -42,6 +42,7 @@ struct ScheduleScreen: View {
             }
         }
         .loading($view, from: "schedule")
+        .readsLonger(view?.longer)
         .sheet(item: $editing) { EntrySheet(entry: $0.entry, launch: launch) }
         .task(id: view == nil) { await runLaunch() }
     }

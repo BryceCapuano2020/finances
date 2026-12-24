@@ -162,6 +162,14 @@ describe("turning a line off", () => {
 describe("sinking funds", () => {
   const funds = () => held().budgetSettings?.sinkingFunds ?? [];
 
+  test.each(["", " ", "no"])("a target typed as %j is refused and keeps the old one", (typed) => {
+    open({ budget: [] });
+    edit("budgetFund", { id: "trip" });
+    edit("budgetFund", { id: "trip", target: "1,200.50" });
+    expect(edit("budgetFund", { id: "trip", target: typed }).error).toBe("Invalid");
+    expect(funds()[0]?.targetCents).toBe(120_050);
+  });
+
   test("adds a fund due in 180 days, edits it and removes it with undo", () => {
     const added = edit("budgetFund", { id: "trip" });
     expect(funds()).toEqual([{ categoryId: "trip", targetCents: 0, dueDate: "2030-07-14" }]);
@@ -210,10 +218,13 @@ describe("saving a suggested budget", () => {
     expect(held().budget).toEqual([]);
   });
 
-  test("a bad drafted amount saves nothing", () => {
+  test.each(["", "no"])("an amount typed as %j keeps the suggestion, as web does", (typed) => {
     open({ budget: [], transactions: history });
-    expect(edit("budgetSuggested", { month: MONTH, draft: { c2: "no" } }).error).toBeTruthy();
-    expect(held().budget).toEqual([]);
+    const made = edit("budgetSuggested", { month: MONTH, draft: { c2: typed } });
+    expect(made.error).toBeUndefined();
+    const [, , body] = sent(made)[0] as [string, string, { lines: object[] }];
+    const { lines } = body;
+    expect(lines).toContainEqual({ categoryId: "c2", plannedCents: 9000 });
   });
 });
 

@@ -26,6 +26,7 @@ public final class AppStore {
     public private(set) var sync = Sync.syncing
     public private(set) var undoable: Undo?
     public private(set) var undone: Undone?
+    public private(set) var notice: String?
 
     public let logic: FinanceLogic
     let credentials: CredentialStore
@@ -41,9 +42,14 @@ public final class AppStore {
     private(set) var writes: Task<Void, Never>?
     private var loadingOlder = false
     private var longerAt: Int?
+    private var longerFrom = ""
     private var readAt: ContinuousClock.Instant?
 
-    public init(logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter) {
+    public init(
+        logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter,
+        exports: ExportFolder = ExportFolder()
+    ) {
+        exports.clear()
         self.logic = logic
         self.credentials = credentials
         self.snapshots = snapshots
@@ -186,15 +192,16 @@ public final class AppStore {
     }
 
     public func loadLonger(from: String) async {
-        guard hasData, !demo, longerAt != revision else { return }
+        guard hasData, !demo, longerAt != revision || from < longerFrom else { return }
         let opened = session
         await writes?.value
-        guard opened == session, longerAt != revision else { return }
+        guard opened == session, longerAt != revision || from < longerFrom else { return }
         let asked = revision
         longerAt = asked
+        longerFrom = from
         let request = ApiRequest(method: .get, path: "api/snapshot?from=\(from)&to=\(today)", body: nil)
         let data = try? await writer.send(request)
-        guard opened == session, asked == revision else { return }
+        guard opened == session, asked == revision, from == longerFrom else { return }
         let text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
         do {
             try await logic.putLonger(text)
@@ -235,6 +242,10 @@ public final class AppStore {
         try await edit(name, input, applied: applied)
     }
 
+    public func dismissNotice() {
+        notice = nil
+    }
+
     public func dismissUndo() {
         undoable = nil
         flush()
@@ -270,6 +281,7 @@ public final class AppStore {
         let pending = try await logic.edit(name, input)
         guard opened == session else { return nil }
         latest = pending.token
+        notice = nil
         if let undoing { undone = Undone(token: undoing, row: pending.row) }
         if pending.label != nil || !pending.requests.isEmpty {
             undoable = offersUndo ? pending.label.map { Undo(token: pending.token, label: $0) } : nil
@@ -318,6 +330,7 @@ public final class AppStore {
         }
         if writing == 0, sync == .syncing { sync = .idle }
         if !replies.isEmpty { revision += 1 }
+        if undoing != nil { notice = Self.skippedNote(replies) }
         guard write != nil else { return made }
         await cache()
         if pending.reread, opened == session { await load(demo: false, unseen: seen) }
@@ -334,8 +347,8 @@ public final class AppStore {
                 var replies: [String] = []
                 for request in pending.requests {
                     do {
-                        replies.append(String(decoding: try await writer.send(request.filled(from: replies)), as: UTF8.self))
-                    } catch ApiError.status(404) where request.path.hasPrefix("api/insights/") {
+                        replies.append(String(decoding: try await writer.accept(request.filled(from: replies)), as: UTF8.self))
+                    } catch where request.path.hasPrefix("api/insights/") && Self.isMissing(error) {
                         replies.append("")
                     }
                 }
@@ -361,6 +374,7 @@ public final class AppStore {
         hasData = false
         undoable = nil
         undone = nil
+        notice = nil
         held = nil
         revision += 1
         await logic.close()
@@ -423,8 +437,13 @@ public final class AppStore {
         revision += 1
     }
 
+    nonisolated static func isMissing(_ error: Error) -> Bool {
+        (error as? ApiRefusal)?.status == 404 || error as? ApiError == .status(404)
+    }
+
     static func sync(for error: Error) -> Sync {
         switch error {
+        case let refusal as ApiRefusal: .failed(refusal.words)
         case ApiError.expired: .expired
         case ApiError.offline: .offline
         case ApiError.missingCredentials: .needsCredentials

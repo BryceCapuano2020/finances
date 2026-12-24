@@ -11,6 +11,7 @@ const PLANNED = ["charts/HeatCells.tsx"];
 
 // Names that once had a user only in tests. Each must stay private or gain a real user.
 const NAMES: Record<string, string[]> = {
+  "api.ts": ["NetworkError", "REQUEST_TIMEOUT_MS"],
   "components/lazyPart.tsx": ["RETRY_AFTER_MS"],
   "hooks/useGradual.ts": ["FIRST", "nextCount"],
   "lib/activity.ts": ["rowView"],
@@ -22,6 +23,8 @@ const NAMES: Record<string, string[]> = {
   "lib/investments.ts": ["returnMeasurable"],
   "lib/netWorthQuery.ts": ["netWorthPath"],
   "lib/paybacks.ts": ["chargesBefore"],
+  "lib/plaid.ts": ["needsAttention", "syncedAgo"],
+  "lib/plaidFlow.ts": ["LINK_START_FAILED"],
   "lib/reload.ts": ["watchLeaving", "reloadOnce", "reloadOnceOnline"],
   "lib/syncRuns.ts": ["runCounts"],
   "screens/CashFlowScreen.tsx": ["CashFlowScreen"],

@@ -192,7 +192,7 @@ const runWrite = async (
     return settled(key, prior, hash, limits, call);
   };
   const attempt = async (): Promise<Outcome<WriteResult>> => {
-    const planned = await tool.plan(input, ctx);
+    const planned = await tool.plan(input, ctx, dryRun);
     if (!planned.ok) return planned;
     const plan = planned.value;
     const counted = tool.limits === "counted";

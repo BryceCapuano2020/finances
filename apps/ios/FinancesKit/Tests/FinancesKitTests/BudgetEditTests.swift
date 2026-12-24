@@ -30,6 +30,25 @@ struct BudgetEditTests {
         #expect(writer.lines == ["PUT api/budget/2030-01/c1", "PUT api/budget/2030-01/c1"])
     }
 
+    @Test func anEmptiedSuggestionSavesTheSuggestedAmount() async throws {
+        let writer = ReplyWriter()
+        let history = ["2029-10", "2029-11", "2029-12"].map { month in
+            #"{"id":"h\#(month)","accountId":"a1","categoryId":"c1","date":"\#(month)-05","amountCents":-20000,"merchant":"Store","rawDescription":"Store","notes":"","pending":false,"reviewed":true},"#
+        }.joined()
+        let unplanned = planned
+            .replacingOccurrences(of: #"{"month":"2030-01","categoryId":"c1","plannedCents":30000,"rolloverCents":0}"#, with: "")
+            .replacingOccurrences(of: #""transactions":["#, with: #""transactions":["# + history)
+        let store = try makeStore(snapshots: FakeSnapshots(fresh: .success(unplanned)), writer: writer)
+        await store.load(demo: false)
+        let emptied = SuggestParams(month: "2030-01", draft: ["c1": ""])
+        let suggestion: BudgetSuggestView? = await store.view("budgetSuggest", emptied)
+        #expect(suggestion?.lines.first?.error == "Invalid")
+        try await store.saveSuggested(emptied) { _ in }
+        #expect(writer.lines == ["PUT api/budget/2030-01"])
+        let view: BudgetView? = await store.view("budget", BudgetParams(month: "2030-01"))
+        #expect(view?.flexible?.rows.first?.cell?.text == "$200")
+    }
+
     @Test func aFailedSaveTakesTheAmountBack() async throws {
         let store = try await store(ReplyWriter(failing: [1]))
         await #expect(throws: ApiError.status(500)) {
@@ -44,7 +63,7 @@ struct BudgetEditTests {
         let store = try await store(writer)
         let form: ScheduleForm? = await store.view("scheduleDraft", ScheduleFormParams(id: nil))
         let draft = try #require(form?.draft)
-        await #expect(throws: SharedLogicError.failed("Name is needed")) {
+        await #expect(throws: SharedLogicError.failed("Name needed")) {
             try await store.saveEntry(nil, draft)
         }
         #expect(writer.lines.isEmpty)

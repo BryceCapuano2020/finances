@@ -27,6 +27,13 @@ beforeAll(async () => {
   ({ setShowCents } = await import("../../lib/format.ts"));
 });
 
+afterAll(() => {
+  setShowCents(false);
+  vi.doUnmock("../../screens/review/Insights.tsx");
+  vi.doUnmock("../../components/Reveal.tsx");
+  vi.resetModules();
+});
+
 type Shown = Record<string, any>;
 
 const present = (...list: unknown[]): string[] =>
@@ -169,8 +176,6 @@ const settled = (house: Household): Household => ({
     })),
   },
 });
-
-afterAll(() => setShowCents(false));
 
 describe("review reads the same on web and in the shared view", () => {
   const all = households();

@@ -16,6 +16,13 @@ export const viewInputs = (): Record<string, object> => {
     accounts: {},
     activity: { demo: true },
     activityResult: { demo: true },
+    runUndo: {
+      status: 409,
+      body: '{"edits":1,"droppable":false,"blockers":[{"type":"rule","id":"r1","name":"Rule Cafe","date":""}],"more":1}',
+      message: "Edited after the sync",
+      done: "Undid sync",
+      path: "api/plaid/runs/r1/undo",
+    },
     amount: { text: "12.50" },
     agentCap: { text: "1,200" },
     agents: { demo: true },

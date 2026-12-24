@@ -37,8 +37,8 @@ struct SuggestSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save budget") { save() }
-                        .disabled(view?.lines.contains { $0.error != nil } ?? true)
+                    Button("Save") { save() }
+                        .disabled(view == nil)
                 }
             }
             .loading($view, from: "budgetSuggest", with: params)

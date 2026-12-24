@@ -11,9 +11,28 @@ public struct ApiReply: Sendable, Equatable {
 
     public var ok: Bool { (200..<300).contains(status) }
 
-    public var message: String {
+    public var words: String? {
         let parsed = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
-        return parsed?["error"] as? String ?? "The server answered \(status)"
+        return parsed?["error"] as? String
+    }
+
+    public var message: String { words ?? "The server answered \(status)" }
+}
+
+struct ApiRefusal: Error, LocalizedError {
+    let status: Int
+    let words: String
+
+    var errorDescription: String? { words }
+}
+
+extension ApiWriter {
+    func accept(_ request: ApiRequest) async throws -> Data {
+        guard let replying = self as? ApiReplying else { return try await send(request) }
+        let reply = try await replying.reply(to: request)
+        if reply.ok { return Data(reply.body.utf8) }
+        if let words = reply.words { throw ApiRefusal(status: reply.status, words: words) }
+        throw ApiError.status(reply.status)
     }
 }
 

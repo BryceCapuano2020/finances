@@ -6,6 +6,7 @@ public protocol SnapshotSource: Sendable {
 
 public struct ApiClient: SnapshotSource, ApiWriter {
     static let timeout: TimeInterval = 20
+    static let syncTimeout: TimeInterval = 300
 
     let credentials: CredentialStore
     let transport: HTTPTransport
@@ -36,7 +37,8 @@ public struct ApiClient: SnapshotSource, ApiWriter {
     }
 
     func urlRequest(_ url: URL, _ request: ApiRequest, signedBy stored: Credentials) -> URLRequest {
-        var urlRequest = URLRequest(url: url, timeoutInterval: Self.timeout)
+        let wait = request.path == "api/plaid/sync" ? Self.syncTimeout : Self.timeout
+        var urlRequest = URLRequest(url: url, timeoutInterval: wait)
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body.map { Data($0.utf8) }
         urlRequest.setValue(stored.clientId, forHTTPHeaderField: "CF-Access-Client-Id")

@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  ApiError,
-  errorMessage,
-  getJson,
-  NetworkError,
-  postJson,
-  REQUEST_TIMEOUT_MS,
-} from "./api.ts";
+import { ApiError, errorMessage, getJson, postJson } from "./api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -51,7 +44,7 @@ describe("api expiry and timeout", () => {
         }),
     );
     const pending = getJson("/api/x").catch((e) => e);
-    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(20_000);
     const err = (await pending) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(408);
@@ -64,7 +57,6 @@ describe("errorMessage", () => {
       throw new TypeError("Failed to fetch");
     });
     const err = (await postJson("/api/x").catch((e) => e)) as Error;
-    expect(err).toBeInstanceOf(NetworkError);
     expect(err).toBeInstanceOf(TypeError);
     expect(err.message).toBe("Offline");
     expect(errorMessage(err)).toBe("Offline");

@@ -83,4 +83,15 @@ describe("connection edits", () => {
     session.open(JSON.stringify(demoSnapshot()), DEMO_TODAY);
     expect(held().bankEdits).toEqual({ removed: ["item1"], merged: ["monarch:t542"] });
   });
+
+  it("lets the server say which pairs are merged once a live reread lands", () => {
+    const merged = edit("mergeDuplicates", {
+      refs: [{ keepId: "plaid:t542", removeId: "monarch:t542" }],
+    });
+    const removed = edit("removeBank", { id: "item1", name: "Example Bank" });
+    for (const made of [merged, removed]) session.confirm(made.token, []);
+    const { mark } = JSON.parse(session.mark());
+    session.open(JSON.stringify(demoSnapshot()), DEMO_TODAY, mark);
+    expect(held().bankEdits).toEqual({ removed: ["item1"] });
+  });
 });

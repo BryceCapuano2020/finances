@@ -41,16 +41,23 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
           typeof body?.dropEdits === "number" ? body.dropEdits : 0,
         );
         if (result.kind === "done") {
-          const { skipped, dropped } = result;
-          return c.json({ ok: true, skipped, ...(dropped && { dropped }) });
+          const { skipped, dropped, waiting } = result;
+          return c.json({
+            ok: true,
+            skipped,
+            ...(dropped && { dropped }),
+            ...(waiting && { waiting }),
+          });
         }
         if (result.kind === "nothing_restored")
           return c.json(
             { error: "Nothing was restored: every row was edited since", skipped: result.skipped },
             409,
           );
-        if (result.kind === "edited")
-          return c.json({ error: result.message, edits: result.edits }, 409);
+        if (result.kind === "edited") {
+          const { kind, message, ...why } = result;
+          return c.json({ error: message, ...why }, 409);
+        }
         const [error, status] = REFUSALS[result.kind];
         return c.json({ error }, status);
       }),

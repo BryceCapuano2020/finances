@@ -114,6 +114,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
       transactions: all.snapshot.transactions.filter((t) => t.date >= from && t.date <= to),
     }),
     accounts: async () => all.snapshot.accounts,
+    linkedAccounts: async () => all.snapshot.accounts,
     accountIdsWithRows: async (from: IsoDate, to: IsoDate) => [
       ...new Set(
         all.snapshot.transactions

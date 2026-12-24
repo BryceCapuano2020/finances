@@ -65,7 +65,7 @@ struct DuplicatesScreen: View {
                 Section {
                     ForEach(group.rows) { row($0) }
                 } header: {
-                    SectionTitle(title: "Not sure") { Text(group.name).foregroundStyle(.secondary) }
+                    SectionTitle(title: "Not sure") { Text(group.name).foregroundStyle(Color.secondary) }
                 }
             }
         }

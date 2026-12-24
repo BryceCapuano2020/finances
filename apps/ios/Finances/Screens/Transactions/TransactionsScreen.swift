@@ -47,7 +47,7 @@ struct TransactionsScreen: View {
             } else if store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
-                EmptyLine(text: "No data yet")
+                EmptyLine(text: "No data")
             }
         }
         .environment(\.editMode, $editMode)
@@ -231,7 +231,7 @@ struct TransactionsScreen: View {
                 .id("older \(olderPages)")
                 .task(id: olderPages) { await loadOlder() }
         } else if older == .failed {
-            Button("Load older transactions") { older = .more }
+            Button("Load older") { older = .more }
                 .frame(maxWidth: .infinity)
         }
     }

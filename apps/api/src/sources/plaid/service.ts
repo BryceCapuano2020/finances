@@ -15,10 +15,17 @@ import { type PlaidItem, plaidItems } from "./items.ts";
 import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { isLocked } from "./locks.ts";
-import { linkUndoRefusal, repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
+import {
+  linkUndoRefusal,
+  repairItem,
+  resumeItem,
+  runUndoRefusal,
+  type UndoResult,
+  undoRun,
+} from "./ops.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
-import { syncNow } from "./sync-now.ts";
+import { syncNow, syncRunning } from "./sync-now.ts";
 
 const missing = (id: string) =>
   fail({
@@ -109,22 +116,29 @@ export const plaidService = (
         const listed = await items.list();
         return ok(
           await Promise.all(
-            listed.map(async (i) => ({
-              id: i.itemId,
-              institution: i.institutionName,
-              status: i.status,
-              history_ready: i.historyReady,
-              last_checked: i.lastSyncedAt,
-              error: i.error ?? (await linkState(env.DB, i.itemId))?.error ?? null,
-              newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
-              consent_expires_at: i.consentExpiresAt,
-              new_accounts: i.newAccounts,
-              waiting: i.waiting === true,
-              matching: i.matching === true,
-            })),
+            listed.map(async (i) => {
+              const link = await linkState(env.DB, i.itemId);
+              return {
+                id: i.itemId,
+                institution: i.institutionName,
+                status: i.status,
+                history_ready: i.historyReady,
+                last_checked: i.lastSyncedAt,
+                error: i.error ?? link?.error ?? null,
+                ...(link?.status === "linking"
+                  ? { moving_history: { done: link.done, total: link.total } }
+                  : {}),
+                newest_run_id: (await runs.newest(i.itemId))?.id ?? null,
+                consent_expires_at: i.consentExpiresAt,
+                new_accounts: i.newAccounts,
+                waiting: i.waiting === true,
+                matching: i.matching === true,
+              };
+            }),
           ),
         );
       }),
+    syncing: () => syncRunning(env.DB, (deps.now ?? (() => new Date()))()),
     sync: (connectionId) =>
       use(async ({ vault }) => {
         const result = await syncNow(env, deps, plaidItems(env.DB, vault), connectionId);
@@ -160,6 +174,8 @@ export const plaidService = (
         if (run.undoneAt) return REFUSALS.undone();
         if ((await runs.newest(run.itemId))?.id !== run.id) return REFUSALS.not_newest();
         if (await isLocked(env.DB, clock())) return REFUSALS.sync_running();
+        const refused = await runUndoRefusal(env.DB, ledger, run.id, dropEdits);
+        if (refused) return refusedUndo(refused);
         return ok({
           run_id: run.id,
           connection_id: run.itemId,
@@ -189,6 +205,7 @@ export const plaidService = (
               skipped: result.skipped.length,
               change_id: result.batchId,
               ...(result.dropped && { dropped: result.dropped }),
+              ...(result.waiting && { waiting: result.waiting }),
             })
           : refusedUndo(result);
       }),

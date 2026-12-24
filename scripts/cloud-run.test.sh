@@ -124,6 +124,18 @@ cloud_run_id() { return 1; }
 expect "an iPhone run that cannot be read holds the PR, no other run builds it" "$(held_ios)" held
 expect "a run that cannot be read posts nothing" "$(cat "$tmp/gh")" ""
 eval "$cloud_run_id_real"
+waited() { : >"$tmp/gh"; : >"$tmp/slept"; SECONDS=0; (sleep() { echo slept >>"$tmp/slept"; SECONDS=999; }; held_by_github 12 abc 500 apps/ios/a.swift >/dev/null 2>&1); grep -c slept "$tmp/slept"; }
+cloud_down=true
+run_id=7 api_jobs="${ios_good/build|completed|success/build|in_progress|null}"
+expect "a running iPhone build is not waited for" "$(waited)" 0
+expect "a running iPhone build posts nothing" "$(cat "$tmp/gh")" ""
+run_id=""
+expect "a missing iPhone run is not waited for and gets no status" "$(waited) $(held_ios) $(grep -c '^status' "$tmp/gh")" "0 held 0"
+run_id=7 api_jobs="${ios_good/build|completed|success/build|completed|cancelled}"
+expect "an unfinished iPhone run gets no status" "$(held_ios) $(grep -c '^status' "$tmp/gh")" "held 0"
+expect "an unfinished iPhone run still says how to start one" "$(grep -c 'body=Held at abc: the iPhone run is missing or incomplete' "$tmp/gh")" 1
+api_jobs="${ios_good/build|completed|success/build|completed|failure}"
+expect "a red iPhone run still gets a status" "$(held_ios) $(grep -c '^status failure' "$tmp/gh")" "held 1"
 run_id=7
 
 work="$tmp/work" verify_dir="$tmp/verify" base=main kept=(0) features=("") prs=(12)

@@ -28,6 +28,16 @@ struct LongerTests {
         #expect(writer.paths.count == 2)
     }
 
+    @Test func readsAgainForAnEarlierStartOnly() async throws {
+        let writer = PathWriter()
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        await store.loadLonger(from: "2028-02-01")
+        await store.loadLonger(from: "2028-01-15")
+        await store.loadLonger(from: "2028-02-01")
+        #expect(writer.paths.map { $0.prefix(32) } == ["api/snapshot?from=2028-02-01&to=", "api/snapshot?from=2028-01-15&to="])
+    }
+
     @Test func demoNeverReadsIt() async throws {
         let writer = PathWriter()
         let store = try makeStore(writer: writer)
@@ -67,6 +77,12 @@ struct LongerStateTests {
 
     private func averaged(_ view: OverviewView) -> Bool {
         !view.chart.reference.isEmpty || view.chart.ends.contains { $0.on == .reference }
+    }
+
+    @Test func theScheduleAsksForTwoYears() async throws {
+        let store = try await opened(nil)
+        let view: ScheduleView? = await store.view("schedule")
+        #expect(view?.longer != nil)
     }
 
     @Test func drawsNoAverageWhileItLoads() async throws {

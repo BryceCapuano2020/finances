@@ -36,7 +36,7 @@ const STOPPED: Progress = {
   status: "linking",
   done: 3,
   total: 8,
-  error: "The bank took too long to answer",
+  error: "Bank timed out",
 };
 
 const NOTES = [

@@ -85,6 +85,7 @@ export interface ConnectionView {
   new_accounts: boolean;
   waiting: boolean;
   matching: boolean;
+  moving_history?: { done: number; total: number };
 }
 
 interface SyncRunView {
@@ -108,11 +109,13 @@ export interface RunView {
 interface UndoneRun {
   skipped: number;
   dropped?: number;
+  waiting?: number;
   change_id: string | null;
 }
 
 export interface PlaidPort {
   connections(): Promise<Outcome<ConnectionView[]>>;
+  syncing(): Promise<boolean>;
   sync(connectionId: string | null): Promise<Outcome<SyncOutcome>>;
   run(runId: string, dropEdits?: number): Promise<Outcome<RunView>>;
   undoRun(runId: string, dropEdits?: number): Promise<Outcome<UndoneRun>>;
@@ -241,7 +244,7 @@ export interface WriteToolDef<I, Ops> extends ToolBase {
   scope: "ledger:write";
   limits: "counted" | "exempt";
   previewRequired?: boolean;
-  plan(input: I, ctx: ToolContext): Promise<Outcome<WritePlan<Ops>>>;
+  plan(input: I, ctx: ToolContext, dryRun?: boolean): Promise<Outcome<WritePlan<Ops>>>;
   apply(ops: Ops, ctx: ToolContext): Promise<Outcome<Applied>>;
 }
 

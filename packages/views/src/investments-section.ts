@@ -39,9 +39,7 @@ const chartOf = (
   const axis = valueAxis(all.map((p) => p.cents));
   const point = (p: SeriesPoint) => ({ day: daysBetween(first, p.date), cents: p.cents });
   const reference = new Map(benchmark.map((p) => [p.date, p.cents]));
-  const label = compared
-    ? "Portfolio value against SPY with the same contributions"
-    : "Portfolio value";
+  const label = compared ? "Portfolio vs SPY, same contributions" : "Portfolio value";
   const ends = (series: SeriesPoint[]) =>
     [...new Set([series[0], series.at(-1)])].flatMap((p) => p ?? []);
   const run = ends(portfolio)

@@ -28,11 +28,12 @@ import type { World } from "./world.ts";
 const nothing = (): Change => ({ label: null, apply: (s) => s, requests: [] });
 
 const centsOf = (typed: string): number => {
-  if (typed.trim() === "") return 0;
   const parsed = parsePlanned(typed);
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.cents;
 };
+
+const planCentsOf = (typed: string): number => (typed.trim() === "" ? 0 : centsOf(typed));
 
 const planWrite = (
   world: World,
@@ -93,7 +94,7 @@ const plan = ({ world, today }: Making, input: Input): Change => {
   const target = budgetScreen(context, input).targets.get(text(input, "key"));
   if (!target) throw new Error("No plan to change here");
   const { edit, name, shownCents } = target;
-  const typed = centsOf(text(input, "text"));
+  const typed = planCentsOf(text(input, "text"));
   const change = planChange(shownCents, typed);
   if (change === "none") return nothing();
   const cents = storedFor(edit, typed);
@@ -117,7 +118,7 @@ const pagePlan = ({ world, today }: Making, input: Input): Change => {
   const month = text(input, "month");
   const { bill, current } = billPage({ snapshot: world.snapshot, today }, input);
   if (!bill || bill.marked || month < current) throw new Error("No plan to change here");
-  const typed = centsOf(text(input, "text"));
+  const typed = planCentsOf(text(input, "text"));
   const change = planChange(bill.editPlanCents, typed);
   if (change === "none") return nothing();
   const { categoryId, name } = bill;
@@ -192,11 +193,8 @@ const fund = ({ world, today }: Making, input: Input): Change => {
 
 const suggested = ({ world, today }: Making, input: Input): Change => {
   const context = { snapshot: world.snapshot, today };
-  const { month, typed, lines, errors } = suggestedLines(context, input);
-  const [error] = errors.values();
-  if (error) throw new Error(error);
+  const { month, typed, written } = suggestedLines(context, input);
   if (month < monthOf(today)) throw new Error("That month is closed");
-  const written = [...typed, ...lines.map((l) => ({ ...l, month }))];
   if (!written.length) return nothing();
   const path = `api/budget/${month}`;
   const bare = ({ categoryId, plannedCents }: (typeof written)[number]) => ({

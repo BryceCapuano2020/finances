@@ -5745,6 +5745,9 @@
                     }
                   ]
                 },
+                "error": {
+                  "type": "string"
+                },
                 "needs_reconnect": {
                   "type": "array",
                   "items": {
@@ -5867,6 +5870,12 @@
                 },
                 "closed_on": {
                   "type": "string"
+                },
+                "history_account_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "unlisted_on": {
                   "type": "string"
@@ -6258,7 +6267,7 @@
           },
           "spent_total_cents": {
             "type": "integer",
-            "description": "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines."
+            "description": "Counted spending across every match, not only this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines."
           },
           "rows": {
             "type": "array",
@@ -6382,6 +6391,9 @@
                   "type": "boolean"
                 },
                 "count_as_spending": {
+                  "type": "boolean"
+                },
+                "never_posted": {
                   "type": "boolean"
                 },
                 "splits": {
@@ -8269,6 +8281,11 @@
           "series": {
             "type": "boolean",
             "description": "Add each month's last value, and SPY's"
+          },
+          "interval": {
+            "type": "string",
+            "enum": ["day", "month"],
+            "description": "day for every series point, one year at most"
           },
           "cursor": {
             "type": "string"
@@ -13393,9 +13410,24 @@
                 },
                 "matching": {
                   "type": "boolean"
+                },
+                "moving_history": {
+                  "type": "object",
+                  "required": ["done", "total"],
+                  "properties": {
+                    "done": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
+          },
+          "syncing": {
+            "type": "boolean"
           }
         }
       }

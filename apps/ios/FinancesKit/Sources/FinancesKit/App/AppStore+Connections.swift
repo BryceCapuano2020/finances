@@ -19,18 +19,39 @@ extension AppStore {
         try await edit("mergeDuplicates", MergeInput(refs: decoded))
     }
 
-    public func syncBanks() async -> String? {
+    public func syncBanks(pause: Duration = .seconds(5)) async -> String? {
         let request = ApiRequest(method: .post, path: "api/plaid/sync", body: "{}")
         var refusal: String?
         do {
-            if let reply = try await perform(request), !reply.ok {
-                refusal = reply.message ?? "Refresh failed"
+            guard let reply = try await perform(request) else { return nil }
+            if !reply.ok {
+                refusal = reply.message
+            } else if (try? JSONDecoder().decode(SyncState.self, from: Data(reply.body.utf8)))?.status == "running" {
+                try await untilSyncEnds(pause)
             }
         } catch {
-            refusal = error.localizedDescription
+            refusal = error is ApiError ? "Refresh failed" : error.localizedDescription
         }
+        if Task.isCancelled { return nil }
         await reload()
         return refusal
+    }
+
+    private func untilSyncEnds(_ pause: Duration) async throws {
+        var misses = 0
+        var running = true
+        while running {
+            try await Task.sleep(for: pause)
+            do {
+                let body = try await fetch("api/plaid/items") ?? ""
+                running = try JSONDecoder().decode(SyncState.self, from: Data(body.utf8)).syncing == true
+                misses = 0
+            } catch {
+                misses += 1
+                if misses == 3 { throw error }
+            }
+        }
+        try await Task.sleep(for: pause)
     }
 
     public func confirmLink(_ id: String, body: String) async throws -> LinkResult {
@@ -71,6 +92,11 @@ extension AppStore {
         await reload()
         return state?.error == nil ? .saved : .reload
     }
+}
+
+private struct SyncState: Decodable {
+    let status: String?
+    let syncing: Bool?
 }
 
 private struct RemoveBankInput: Encodable, Sendable {

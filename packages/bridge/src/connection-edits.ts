@@ -9,8 +9,12 @@ const banks =
   (s) =>
     ({ ...s, bankEdits: { ...bankEdits(s), ...change(bankEdits(s)) } }) as typeof s;
 
-export const keptBankEdits = (before: object | undefined): { bankEdits?: BankEdits } => {
-  const { removed, merged } = before ? bankEdits(before) : {};
+export const keptBankEdits = (
+  before: object | undefined,
+  live: boolean,
+): { bankEdits?: BankEdits } => {
+  const { removed, merged: hidden } = before ? bankEdits(before) : {};
+  const merged = live ? undefined : hidden;
   if (!removed && !merged) return {};
   return { bankEdits: { ...(removed && { removed }), ...(merged && { merged }) } };
 };

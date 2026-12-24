@@ -1,7 +1,7 @@
 import { type ChangeBatch, type ObjectRef, objectRows } from "@finances/core";
 import { actorView, batchSummary, nameLookup } from "./activity/log.ts";
 import { type Params, prepare, text, type View } from "./context.ts";
-import { localDay, shortDate } from "./dates.ts";
+import { shortDate } from "./dates.ts";
 
 const batchesOf = (params: Params): ChangeBatch[] => {
   const page = text(params, "page");
@@ -25,7 +25,7 @@ export const objectHistory: View = (context, params: Params = {}) => {
       const actor = actorView(b.actor);
       return {
         id: b.id,
-        date: shortDate(localDay(b.at)),
+        date: shortDate(b.at.slice(0, 10)),
         field: field ?? null,
         from: from ?? null,
         to: to ?? null,

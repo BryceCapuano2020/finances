@@ -99,6 +99,8 @@ public struct CashFlowView: Codable, Sendable, Equatable {
         public var sorts: [Sort]
         public var rows: [TransactionRowData]
         public var upcoming: [Upcoming]
+        public var loading: Bool
+        public var failed: String?
     }
 
     public var label: String
@@ -115,4 +117,5 @@ public struct CashFlowView: Codable, Sendable, Equatable {
     public var chart: Chart
     public var table: [Row]
     public var panel: Panel?
+    public var longer: OverviewView.Longer?
 }

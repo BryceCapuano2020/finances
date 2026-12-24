@@ -251,6 +251,9 @@ export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeU
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
 
+export const transactionsHref = (id: string, day: string): string =>
+  `${transactionHref(id)}&from=${day}&to=${day}`;
+
 const PANEL_KEYS: Record<ObjectTarget["kind"], string> = {
   merchant: "merchant",
   category: "categoryPage",

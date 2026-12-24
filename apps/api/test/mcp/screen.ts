@@ -69,8 +69,7 @@ export const screenWorld = async (extra: Transaction[] = []) => {
     return (await res.json()) as T;
   };
   /** The snapshot the web app computes from: hidden accounts are not in its list. */
-  const screen = async (): Promise<Snapshot> => {
-    const from = historyStart(TODAY);
+  const screen = async (from = historyStart(TODAY)): Promise<Snapshot> => {
     const loaded = await get<Snapshot>(`/api/snapshot?from=${from}&to=${TODAY}`);
     return { ...loaded, accounts: loaded.accounts.filter((a) => !a.hidden) };
   };

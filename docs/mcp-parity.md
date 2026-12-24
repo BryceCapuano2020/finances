@@ -8,6 +8,14 @@ The second audit used the app in demo mode on 2026-12-23. Every screen, object p
 
 One row is open, on purpose. Limits of the audit: actions were matched to tools from the controls on screen and were not each performed in the app, and linking flows were not run.
 
+## Connections limited to some accounts
+
+A limited connection sees only its accounts. It gets the figures a household with only those accounts would get. Naming another account reads as not found. Its sync state comes from its own banks, and it gets no sync error text.
+
+It can still change settings that belong to the whole household. It can change the plan, add, rename, regroup or turn off a category, rename a tag and change preferences. These changes also change how the other accounts count. They are allowed. They edit no transaction, account or rule of another account, and Undo reverses them.
+
+It cannot reorder rules, delete tags, or save a rule that names no account. It cannot delete, merge or relink a row that is tied to another account. It gets no insights, net worth history, export or bank connections.
+
 ## Open
 
 | Screen | Action or figure | Reason |

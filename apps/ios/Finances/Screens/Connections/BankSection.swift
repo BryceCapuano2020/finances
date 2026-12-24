@@ -21,8 +21,7 @@ struct BankSection: View {
                     ConnectionAccountRow(account: line) { account($0, line) }
                 }
                 if bank.canAdd {
-                    Button("Add account", systemImage: "plus") { act(.web) }
-                        .disabled(!canLink)
+                    link("Add account", "plus")
                 }
                 Button("Remove bank", systemImage: "trash", role: .destructive) { act(.remove) }
             }
@@ -82,8 +81,15 @@ struct BankSection: View {
     }
 
     private func link(_ title: String, _ symbol: String) -> some View {
-        Button(title, systemImage: symbol) { act(.web) }
-            .disabled(!canLink)
+        Button { act(.web) } label: {
+            Label {
+                Text(title).foregroundStyle(canLink ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            } icon: {
+                Image(systemName: symbol)
+                    .foregroundStyle(canLink ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
+        }
+        .disabled(!canLink)
     }
 
     private var symbol: String {

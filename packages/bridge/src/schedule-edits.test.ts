@@ -99,13 +99,13 @@ describe("adding", () => {
   });
 
   test.each([
-    [{ name: " " }, "Name is needed"],
+    [{ name: " " }, "Name needed"],
     [{ name: "—" }, "Name needs a letter or number"],
-    [{ amount: "" }, "Amount is needed"],
-    [{ amount: "0" }, "Amount is needed"],
-    [{ amount: "99999999999" }, "Amount is too large"],
-    [{ choice: "" }, "How often is needed"],
-    [{ endsOn: "2030-01-01" }, "Ends is before the first date"],
+    [{ amount: "" }, "Amount needed"],
+    [{ amount: "0" }, "Amount needed"],
+    [{ amount: "99999999999" }, "Amount too large"],
+    [{ choice: "" }, "Pick how often"],
+    [{ endsOn: "2030-01-01" }, "Ends before it starts"],
   ])("refuses %j with web's message", (over, message) => {
     expect(edit("scheduleSave", { draft: { ...typed(), ...over } }).error).toBe(message);
     expect(schedule()).toHaveLength(2);

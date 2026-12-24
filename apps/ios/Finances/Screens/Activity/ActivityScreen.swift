@@ -94,15 +94,24 @@ struct ActivityScreen: View {
 
     @ViewBuilder
     private func entry(_ row: ActivityRow, indent: CGFloat = 0) -> some View {
+        let asked = row.undo.flatMap { undo in model.asked.flatMap { $0.run == undo.op.id ? (undo.op, $0.view) : nil } }
+        let shown = asked == nil ? row : row.withoutUndo
         ActivityRowView(
-            row: row, busy: model.busy, open: opened.contains(row.id),
+            row: shown, busy: model.busy, open: opened.contains(row.id),
             toggle: { opened.formSymmetricDifference([row.id]) }, run: run
         )
         .padding(.leading, indent)
         .swipeActions {
-            if let action = row.undo ?? row.redo {
+            if let action = shown.undo ?? shown.redo {
                 Button(action.label) { run(action) }.tint(.accentColor)
             }
+        }
+        if let (op, question) = asked {
+            RunQuestionRow(
+                question: question, busy: model.busy != nil,
+                cancel: model.cancel, confirm: { Task { await model.confirm(op, store) } }
+            )
+            .padding(.leading, indent)
         }
         if opened.contains(row.id) {
             let all = shownAll.contains(row.id)
@@ -147,5 +156,13 @@ struct ActivityScreen: View {
         launch = nil
         if state == "expanded" { opened = ActivityLaunch.opened(in: view) }
         if let action = ActivityLaunch.action(for: state, in: view) { run(action) }
+    }
+}
+
+private extension ActivityRow {
+    var withoutUndo: ActivityRow {
+        var row = self
+        row.undo = nil
+        return row
     }
 }

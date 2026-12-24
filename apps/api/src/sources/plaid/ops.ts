@@ -1,16 +1,23 @@
-import type { ChangeRow } from "@finances/core";
+import { type ChangeRow, WHOLE_RECORD } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
+import { nameDropped } from "../../db/write/bank-removal.ts";
 import { heldBlocker, undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
 import { linkBlocker, linkLock, undoLink, withLinkLock } from "./link-drive.ts";
 import { isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
-import type { Blocked } from "./undo-blockers.ts";
+import { type Blocked, guardLost, lostWithRun, waitingAfter } from "./undo-blockers.ts";
 
 const LINK_PREFIX = "link:";
 
 export type UndoResult =
-  | { kind: "done"; skipped: ChangeRow[]; batchId: string | null; dropped?: number }
+  | {
+      kind: "done";
+      skipped: ChangeRow[];
+      batchId: string | null;
+      dropped?: number;
+      waiting?: number;
+    }
   | { kind: "nothing_restored"; skipped: ChangeRow[] }
   | {
       kind:
@@ -60,6 +67,23 @@ export const linkUndoRefusal = async (
   return found ? refusal(found) : null;
 };
 
+/** The rows the undo itself says it will take away, as a JSON list. */
+const goingWith = async (ledger: OverridableLedger, run: string) => {
+  const plan = await ledger.undoSession(run, { allowSync: true, dryRun: true });
+  const gone = plan.kind === "preview" ? plan.rows : [];
+  return JSON.stringify(
+    gone
+      .filter(
+        (r) =>
+          r.field === WHOLE_RECORD &&
+          r.after === null &&
+          "account_id" in Object(r.before) &&
+          r.entity === "transaction",
+      )
+      .map((r) => r.entityId),
+  );
+};
+
 const undoLinkSession = async (
   db: D1Database,
   id: string,
@@ -87,6 +111,16 @@ const undoLinkSession = async (
   }
 };
 
+export const runUndoRefusal = async (
+  db: D1Database,
+  ledger: OverridableLedger,
+  run: string,
+  drop = 0,
+) => {
+  const { blocked } = await lostWithRun(db, run, await goingWith(ledger, run), drop);
+  return blocked ? refusal({ blocked }) : null;
+};
+
 export const undoRun = async (
   db: D1Database,
   items: PlaidItems,
@@ -104,15 +138,30 @@ export const undoRun = async (
   if (!(await tryLock(db, now))) return { kind: "sync_running" };
   try {
     const stamp = now.toISOString();
+    const going = await goingWith(ledger, run.id);
+    const { blocked, dropped } = await lostWithRun(db, run.id, going, drop);
+    if (blocked) return { kind: "edited", ...blocked };
+    const waiting = await waitingAfter(db, going);
     const outcome = await ledger.undoSession(run.id, {
       allowSync: true,
-      also: [items.rewound(run.itemId, run.cursorBefore, stamp), runs.undone(run.id, stamp)],
+      first: [guardLost(db, run.id, going, drop)],
+      also: [
+        items.rewound(run.itemId, run.cursorBefore, stamp),
+        runs.undone(run.id, stamp),
+        ...nameDropped(db, dropped),
+      ],
     });
+    if (outcome.kind === "stale") {
+      const late = await lostWithRun(db, run.id, await goingWith(ledger, run.id), drop);
+      if (late.blocked) return { kind: "edited", ...late.blocked };
+    }
     if (outcome.kind === "stale") return { kind: "nothing_restored", skipped: outcome.rows };
     const skipped = outcome.kind === "done" ? outcome.skipped : [];
     return {
       kind: "done",
       skipped,
+      ...(dropped && { dropped }),
+      ...(waiting && { waiting }),
       batchId: outcome.kind === "done" ? (outcome.batches[0]?.id ?? null) : null,
     };
   } finally {

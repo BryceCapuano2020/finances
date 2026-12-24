@@ -214,8 +214,6 @@ const difference = (house: Household): Household => ({
   },
 });
 
-afterAll(() => setShowCents(false));
-
 describe("overview reads the same on web and in the shared view", () => {
   const all = households();
 

@@ -1,4 +1,5 @@
 public struct ScheduleView: Codable, Sendable, Equatable {
+    public var longer: OverviewView.Longer?
     public struct Offer: Codable, Sendable, Equatable {
         public var reason: String
         public var text: String

@@ -78,7 +78,7 @@ struct GoldenTests {
     static let types: [String: any (Codable & Sendable).Type] = [
         "agentCap": AgentCapView.self, "agents": AgentsView.self, "display": DisplayView.self,
         "syncStatus": SyncStatusView.self,
-        "activity": ActivityView.self, "activityResult": ActivityResultView.self,
+        "activity": ActivityView.self, "activityResult": ActivityResultView.self, "runUndo": RunUndoView.self,
         "categories": CategoryListView.self, "categoryEditor": CategoryEditorView.self,
         "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
         "bill": BillPageView.self, "budgetSuggest": BudgetSuggestView.self, "schedule": ScheduleView.self,

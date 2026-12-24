@@ -16,7 +16,7 @@ import {
 } from "@finances/core";
 import { planMoves } from "../../../db/plan-moves.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
-import { commandTool, refuse } from "../../plan/command-tool.ts";
+import { commandTool } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, type Reference, reference, resolveOne } from "./refs.ts";
 import { newScheduleIds } from "./schedule-ids.ts";
@@ -47,18 +47,6 @@ const EXAMPLE = {
 
 const openTo = (ctx: ToolContext) => (e: { accountId: string | null }) =>
   e.accountId === null || ctx.allows(e.accountId);
-
-/**
- * The stored list, refused when a named entry is out of reach. This comes before the command
- * checks anything, so its messages say nothing about a hidden entry.
- */
-const reachable = async (ctx: ToolContext, ids: (string | undefined)[]) => {
-  const stored = await ctx.ledger.scheduleEntries();
-  const hidden = stored.some((e) => ids.includes(e.id) && !openTo(ctx)(e));
-  return hidden
-    ? refuse("account_not_allowed", "this connection cannot change that account")
-    : ok(stored);
-};
 
 interface Item {
   id?: string;
@@ -107,11 +95,7 @@ export const saveScheduleEntryTool = commandTool<
   example: EXAMPLE,
   command: saveScheduleEntry,
   async prepare({ entries, plan_month: month }, ctx) {
-    const stored = await reachable(
-      ctx,
-      entries.map((e) => e.id),
-    );
-    if (!stored.ok) return stored;
+    const stored = (await ctx.ledger.scheduleEntries()).filter(openTo(ctx));
     const ref = await reference(ctx);
     const resolved: Item[] = [];
     for (const item of entries) {
@@ -130,9 +114,7 @@ export const saveScheduleEntryTool = commandTool<
       create: !id,
     })) as SaveSchedule["entries"];
     // A suggestion in a hidden account stays; the next sync drops it if the new entry covers it.
-    const suggestionIds = stored.value
-      .filter((e) => e.state === "suggested" && openTo(ctx)(e))
-      .map((e) => e.id);
+    const suggestionIds = stored.filter((e) => e.state === "suggested").map((e) => e.id);
     const amounts = items.flatMap(({ create, id, amountCents }) =>
       create || amountCents === undefined ? [] : [{ id: id as string, amountCents }],
     );
@@ -153,11 +135,6 @@ export const decideScheduleEntryTool = commandTool<
   input: { decisions: list(snakeFields(decideScheduleArgs)) },
   command: decideScheduleEntry,
   async prepare({ decisions }, ctx) {
-    const found = await reachable(
-      ctx,
-      decisions.map((d) => d.id as string),
-    );
-    if (!found.ok) return found;
     return ok({
       decisions: decisions.map((d) => camelKeys(d)) as unknown as DecideSchedule["decisions"],
       today: ctx.today,
@@ -173,9 +150,6 @@ export const deleteScheduleEntryTool = commandTool<DeleteSchedule, DeleteSchedul
     "Deletes bills, paychecks or subscriptions. Undo restores them. Dismiss instead to stop sync suggesting one again.",
   input: deleteScheduleArgs,
   command: deleteScheduleEntry,
-  async prepare(args, ctx) {
-    const found = await reachable(ctx, args.ids);
-    return found.ok ? ok(args) : found;
-  },
+  prepare: async (args) => ok(args),
   summary: ({ ids }) => `Deleted ${counted(ids.length, "schedule item")}`,
 });

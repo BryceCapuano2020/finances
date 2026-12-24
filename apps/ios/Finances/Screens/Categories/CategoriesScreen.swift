@@ -15,7 +15,7 @@ struct CategoriesScreen: View {
             } else if store.hasData || store.sync == .syncing {
                 ProgressView().frame(maxWidth: .infinity)
             } else {
-                EmptyLine(text: "No data yet")
+                EmptyLine(text: "No data")
             }
         }
         .navigationTitle("Categories")
@@ -41,7 +41,7 @@ struct CategoriesScreen: View {
             ForEach(group.rows) { line($0) }
         } header: {
             SectionTitle(title: group.title) {
-                Text("Transactions").foregroundStyle(.secondary)
+                Text("Transactions").foregroundStyle(Color.secondary)
             }
         }
     }

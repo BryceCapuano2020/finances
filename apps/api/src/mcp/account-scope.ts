@@ -32,6 +32,18 @@ const rawAccounts = (row: ChangeRow): string[] =>
     return typeof id === "string" ? [`${PLAID_PREFIX}${id}`] : [];
   });
 
+const namedAccounts = (json: JsonValue | undefined): string[] => {
+  if (typeof json !== "string") return [];
+  const parsed = JSON.parse(json) as { accountIds?: string[] };
+  return parsed.accountIds ?? [];
+};
+
+// The accounts in a stored value: the whole row, or the one changed field.
+const listed = (row: ChangeRow, field: string) =>
+  [row.before, row.after].flatMap((v) =>
+    namedAccounts(isRecord(v) ? v[field] : row.field === field ? v : undefined),
+  );
+
 export const accountScope = (ctx: ToolContext) => {
   const cache = new Map<string, Promise<string>>();
   const accountOfTransaction = (id: string) => {
@@ -49,7 +61,12 @@ export const accountScope = (ctx: ToolContext) => {
     const id = row.entityId.slice(found.prefix.length);
     switch (found.rule) {
       case "entry":
-        return []; // allowsEntry decides these
+      case "rule":
+      case "filter":
+      case "whole":
+        return []; // allowsRow decides these
+      case "stream":
+        return [id.split("|")[1] ?? OUTSIDE];
       case "key":
         return [id.split("|")[0] as string];
       case "column":
@@ -76,6 +93,19 @@ export const accountScope = (ctx: ToolContext) => {
     const found = ruleOf(row.entity, row.entityId);
     if (found?.rule === "none") return true;
     if (found?.rule === "entry") return allowsEntry(row, row.entityId.slice(found.prefix.length));
+    if (found?.rule === "whole") return false;
+    if (found?.rule === "rule" || found?.rule === "filter") {
+      const id = row.entityId.slice(found.prefix.length);
+      const now =
+        found.rule === "rule"
+          ? (await ctx.ledger.rules()).find((r) => r.id === id)?.criteria.accountIds
+          : (await ctx.ledger.savedFilters()).find((f) => f.id === id)?.query.accountIds;
+      const named = [
+        ...(now ?? []),
+        ...listed(row, found.rule === "rule" ? "criteria_json" : "query_json"),
+      ];
+      return (found.rule === "filter" || named.length > 0) && named.every(ctx.allows);
+    }
     const accounts = await accountsOf(row);
     return accounts.length > 0 && accounts.every((id) => ctx.allows(id));
   };
