@@ -2,6 +2,7 @@ import FinancesKit
 import SwiftUI
 
 struct NetWorthSection: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var explaining = false
     let view: WealthView
     @Binding var range: String
@@ -11,7 +12,7 @@ struct NetWorthSection: View {
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
-                figure
+                header
                 if let chart = view.chart {
                     WealthNetWorthChart(chart: chart, selected: $point)
                 } else if view.netWorth.empty {
@@ -25,6 +26,20 @@ struct NetWorthSection: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    private var dragged: (chart: WealthView.Chart, index: Int)? {
+        guard typeSize < .xxLarge, let point, let chart = view.chart else { return nil }
+        return (chart, min(max(point, 0), chart.days.count - 1))
+    }
+
+    private var header: some View {
+        figure
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(dragged == nil ? 1 : 0)
+            .overlay(alignment: .topLeading) {
+                if let dragged { NetWorthBreakdown(chart: dragged.chart, index: dragged.index) }
+            }
     }
 
     private var figure: some View {

@@ -3,6 +3,7 @@ import FinancesKit
 import SwiftUI
 
 struct WealthNetWorthChart: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let chart: WealthView.Chart
     @Binding var selected: Int?
 
@@ -59,14 +60,21 @@ struct WealthNetWorthChart: View {
             if let point {
                 RuleMark(x: .value("Day", point))
                     .foregroundStyle(Color.secondary.opacity(0.5))
+                ForEach(chart.bands.filter { _ in point >= chart.bandsFrom }, id: \.key) { band in
+                    PointMark(x: .value("Day", point), y: .value("To", band.to[point - chart.bandsFrom]))
+                        .foregroundStyle(Self.color(band.key))
+                        .symbolSize(36)
+                }
                 PointMark(x: .value("Day", point), y: .value("Net worth", chart.net[point]))
                     .foregroundStyle(Color.primary)
                     .symbolSize(60)
-                RuleMark(x: .value("Day", point))
-                    .foregroundStyle(.clear)
-                    .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        tip(point)
-                    }
+                if typeSize >= .xxLarge {
+                    RuleMark(x: .value("Day", point))
+                        .foregroundStyle(.clear)
+                        .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                            tip(point)
+                        }
+                }
             }
         }
         .chartXScale(domain: 0...max(chart.days.count - 1, 1))
@@ -107,18 +115,10 @@ struct WealthNetWorthChart: View {
         else { .top }
     }
 
-    private func rows(_ index: Int) -> [(key: String, name: String, value: String)] {
-        let day = chart.days[index]
-        let all = zip(chart.columns, day.values).compactMap { column, value in
-            value.map { (column.key, column.name, $0) }
-        }
-        return all.filter { $0.0 == "net" } + all.filter { $0.0 != "net" }
-    }
-
     private func tip(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(chart.days[index].date).foregroundStyle(Color(.secondaryLabel))
-            ForEach(rows(index), id: \.key) { row in
+            ForEach(chart.breakdown(at: index)) { row in
                 HStack(spacing: 6) {
                     Circle().fill(Self.color(row.key)).frame(width: 7, height: 7)
                     Text(row.name)
