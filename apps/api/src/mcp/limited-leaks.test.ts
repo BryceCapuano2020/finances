@@ -261,6 +261,7 @@ const CASES: Record<string, (w: World) => object[]> = {
   get_recurring: () => [{}, { include_dismissed: true, response_format: "detailed" }],
   get_schedule: () => [{}, { state: "all" }, window],
   get_investments: () => [{}, { series: true }, { series: true, interval: "day", ...window }],
+  get_holdings: () => [{}, window, { account: "a1" }, { account: H1 }],
   get_plan: () => [
     { month: "2030-01", response_format: "detailed" },
     { month: "2030-02", response_format: "detailed" },

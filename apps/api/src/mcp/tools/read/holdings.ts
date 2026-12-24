@@ -1,0 +1,131 @@
+import {
+  accountCheckAt,
+  holdingRows,
+  invalidInput,
+  investmentPerformance,
+  investmentReturns,
+  pageLimit,
+  paginate,
+  portfolioReturnCovered,
+  type ReturnFigures,
+  readCursor,
+  arg as s,
+  shownReturns,
+  staleAccounts,
+} from "@finances/core";
+import { investmentInput } from "../../../db/investment-input.ts";
+import { bankChecks } from "./banks.ts";
+import { investmentRange, percent } from "./investments.ts";
+import { loadReference } from "./load.ts";
+import { CURRENCY, PAGING, readTool, YEAR_RANGE } from "./tool.ts";
+
+const figures = {
+  value_cents: s.cents(),
+  start_value_cents: s.nullable(s.cents()),
+  net_contributions_cents: s.nullable(s.cents()),
+  market_change_cents: s.nullable(s.cents()),
+  twr_pct: s.nullable(s.num()),
+};
+
+const shared = (r: ReturnFigures) => ({
+  value_cents: r.valueCents,
+  start_value_cents: r.startValueCents,
+  net_contributions_cents: r.netContributionsCents,
+  market_change_cents: r.marketChangeCents,
+});
+
+export const getHoldings = readTool({
+  name: "get_holdings",
+  title: "Holdings and returns",
+  description:
+    "Open investment accounts over a range, in cents and percent. accounts and portfolio: value_cents, start_value_cents, net_contributions_cents, market_change_cents, twr_pct; accounts add account_id, twr_annualized_pct, cash_cents. holdings: account_id, symbol, quantity, value_cents, cost_basis_cents, gain_cents, gain_pct, share_of_account_pct. null: missing, never guess. Hidden accounts left out.",
+  input: s.obj({
+    ...YEAR_RANGE,
+    account: s.describe(s.opt(s.str()), "Only this account id"),
+    ...PAGING,
+  }),
+  output: s.obj({
+    currency: s.str(),
+    portfolio: s.obj(figures),
+    accounts: s.arr(s.json()),
+    holdings: s.arr(s.json()),
+    next_cursor: s.nullable(s.str()),
+  }),
+  async run(input, ctx) {
+    const { from, to } = investmentRange(input, ctx.today);
+    const found = await investmentInput(ctx.ledger, from, to);
+    const accounts = input.account
+      ? found.accounts.filter((a) => a.id === input.account)
+      : found.accounts;
+    if (input.account && !accounts.length)
+      throw invalidInput(
+        `${input.account} is not an open investment account`,
+        "Use an investment account id from list_accounts.",
+        { account: "account-id" },
+      );
+
+    const checks = await bankChecks(ctx);
+    const lastCheck = (a: (typeof accounts)[number]) => accountCheckAt(a, checks);
+    const stale = new Set(staleAccounts(accounts, ctx.today, lastCheck).map((a) => a.id));
+    const returns = shownReturns(
+      investmentReturns({ ...found, accounts }, from, to).accounts,
+      stale,
+    );
+
+    const perf = investmentPerformance(found, from, to);
+    const total = input.account
+      ? returns.accounts[0]?.twr
+      : returns.portfolio.marketChangeCents !== null && portfolioReturnCovered(found, from)
+        ? perf.twr
+        : null;
+
+    const { holdings } = await loadReference(ctx);
+    const rows = accounts.map((a) => ({
+      id: a.id,
+      rows: holdingRows(
+        holdings.filter((h) => h.accountId === a.id),
+        a.balanceCents,
+      ),
+    }));
+    const listed = rows.flatMap(({ id, rows }) =>
+      rows.flatMap((r) =>
+        r.symbol === null
+          ? []
+          : [
+              {
+                account_id: id,
+                symbol: r.symbol,
+                quantity:
+                  holdings.find((h) => h.accountId === id && h.symbol === r.symbol)?.quantity ??
+                  null,
+                value_cents: r.valueCents,
+                cost_basis_cents: r.costBasisCents,
+                gain_cents: r.gainCents,
+                gain_pct: r.gainRatio === null ? null : percent(r.gainRatio),
+                share_of_account_pct: r.sharePercent,
+              },
+            ],
+      ),
+    );
+
+    const query = JSON.stringify({ from, to, account: input.account });
+    const offset = readCursor(input.cursor, query);
+    const limit = pageLimit(input.limit);
+    const page = paginate(listed.slice(offset, offset + limit + 1), { limit, offset, query });
+    return {
+      currency: CURRENCY,
+      portfolio: { ...shared(returns.portfolio), twr_pct: total ? percent(total.total) : null },
+      accounts: returns.accounts.map((r) => ({
+        account_id: r.accountId,
+        ...shared(r),
+        twr_pct: r.twr ? percent(r.twr.total) : null,
+        twr_annualized_pct: r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
+        cash_cents:
+          rows.find((x) => x.id === r.accountId)?.rows.find((x) => x.symbol === null)?.valueCents ??
+          0,
+      })),
+      holdings: page.rows,
+      next_cursor: page.next_cursor,
+    };
+  },
+});

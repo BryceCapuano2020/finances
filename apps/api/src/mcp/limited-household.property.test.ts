@@ -190,6 +190,7 @@ const ASKED: Record<string, object[]> = {
     { series: true },
     { series: true, interval: "day", from: "2030-11-01", to: "2030-12-15" },
   ],
+  get_holdings: [{}, { from: "2030-11-01", to: "2030-12-15" }],
 };
 
 const REFUSED = ["list_connections", "get_bank_matches", "export_data"];

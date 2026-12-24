@@ -38,6 +38,7 @@ describe("the read tools", () => {
       "get_paybacks",
       "list_changes",
       "get_run",
+      "get_holdings",
     ]);
   });
 

@@ -1,6 +1,7 @@
 import {
   accountCheckAt,
   daysBetween,
+  type IsoDate,
   invalidInput,
   investmentPerformance,
   pageLimit,
@@ -20,7 +21,7 @@ import { CURRENCY, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 const MAX_DAYS = 5 * 366;
 const PERCENT = 10_000;
 
-const percent = (ratio: number) => Math.round(ratio * PERCENT) / 100;
+export const percent = (ratio: number) => Math.round(ratio * PERCENT) / 100;
 
 const holding = s.obj({
   account_id: s.str(),
@@ -42,6 +43,17 @@ const point = s.obj({ date: s.date(), value_cents: s.cents() });
 
 const linePoints = (rows: { date: string; valueCents: number }[], daily: boolean) =>
   (daily ? rows : monthEnds(rows)).map((p) => ({ date: p.date, value_cents: p.valueCents }));
+
+export const investmentRange = (input: { from?: IsoDate; to?: IsoDate }, today: IsoDate) => {
+  const range = yearRange(input, today);
+  if (range.from > range.to || daysBetween(range.from, range.to) > MAX_DAYS)
+    throw invalidInput(
+      "the range must run forward and cover at most five years",
+      "Pass from and to as dates.",
+      { from: "2030-01-01", to: "2030-12-31" },
+    );
+  return range;
+};
 
 export const getInvestments = readTool({
   name: "get_investments",
@@ -74,16 +86,7 @@ export const getInvestments = readTool({
     next_cursor: s.nullable(s.str()),
   }),
   async run(input, ctx) {
-    const { from, to } = yearRange(input, ctx.today);
-    if (from > to || daysBetween(from, to) > MAX_DAYS)
-      throw invalidInput(
-        "the range must run forward and cover at most five years",
-        "Pass from and to as dates.",
-        {
-          from: "2030-01-01",
-          to: "2030-12-31",
-        },
-      );
+    const { from, to } = investmentRange(input, ctx.today);
     const daily = input.interval === "day";
     if (daily && daysBetween(from, to) > MAX_DAY_RANGE)
       throw invalidInput(

@@ -1,6 +1,7 @@
 import { ownCheckAt } from "../accounts/checks.ts";
 import type { Account, IsoDate } from "../domain.ts";
 import { staleAccounts } from "../networth/stale.ts";
+import type { InvestmentInput } from "./performance.ts";
 import { type AccountReturn, type InvestmentReturns, totalReturns } from "./returns.ts";
 
 /**
@@ -34,3 +35,14 @@ export const shownReturns = (
   );
   return { accounts: shown, portfolio: totalReturns(shown) };
 };
+
+/** Whether every account's deposits are known from the first day the total has it. */
+export const portfolioReturnCovered = (input: InvestmentInput, from: IsoDate): boolean =>
+  input.accounts.every((account) => {
+    const [first] = input.balances
+      .filter((b) => b.accountId === account.id && b.balanceCents > 0)
+      .map((b) => b.date)
+      .sort();
+    const since = account.depositsKnownSince;
+    return !first || (since !== undefined && since <= (first > from ? first : from));
+  });
