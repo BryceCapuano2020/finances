@@ -3,6 +3,7 @@ import { listAccounts } from "./accounts.ts";
 import { getCashFlow } from "./cashflow.ts";
 import { listChanges } from "./changes.ts";
 import { findDuplicates } from "./duplicates.ts";
+import { getHoldings } from "./holdings.ts";
 import { getInvestments } from "./investments.ts";
 import { getNetWorth } from "./networth.ts";
 import { getOverview } from "./overview.ts";
@@ -33,4 +34,5 @@ export const READ_TOOLS: readonly ReadToolDef<never, unknown>[] = [
   getPaybacks,
   listChanges,
   getRun,
+  getHoldings,
 ];

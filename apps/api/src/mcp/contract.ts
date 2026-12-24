@@ -21,6 +21,7 @@ export const TOOL_ORDER = [
   "list_changes",
   "start_run",
   "get_run",
+  "get_holdings",
   "export_data",
   "update_transactions",
   "split_transaction",

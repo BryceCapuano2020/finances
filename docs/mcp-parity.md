@@ -47,7 +47,7 @@ Not gaps, because the app cannot do them either: setting a budget buffer, net wo
 | Bills and paychecks | The day a new entry is owed from | `get_schedule` as `counts_from`, read only |
 | Wealth | Net worth, change, series, groups, account history, include before connected | `get_net_worth`, `set_preferences` |
 | Wealth | Balances, rename, hide, close, keep by statement | `list_accounts`, `update_account` |
-| Wealth | Value, returns, holdings | `get_investments` |
+| Wealth | Value, returns, holdings | `get_investments`, `get_holdings` |
 | Category and merchant pages | Figures, months, weekdays, top merchants | `get_spending` |
 | Category pages | Edit, merge, delete, history | `save_category`, `merge_categories`, `list_changes` |
 | Categories and Rules | Add, edit, hide, merge, apply, reorder, delete | `save_category`, `save_tag`, `save_rule`, `apply_rules`, `reorder_rules`, `delete_item` |

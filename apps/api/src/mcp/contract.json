@@ -9588,6 +9588,127 @@
       }
     },
     {
+      "name": "get_holdings",
+      "title": "Holdings and returns",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Defaults to one year before to."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Defaults to today."
+          },
+          "account": {
+            "type": "string",
+            "description": "Only this account id"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["currency", "portfolio", "accounts", "holdings", "next_cursor"],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "portfolio": {
+            "type": "object",
+            "required": [
+              "value_cents",
+              "start_value_cents",
+              "net_contributions_cents",
+              "market_change_cents",
+              "twr_pct"
+            ],
+            "properties": {
+              "value_cents": {
+                "type": "integer"
+              },
+              "start_value_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "net_contributions_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "market_change_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "twr_pct": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {}
+          },
+          "holdings": {
+            "type": "array",
+            "items": {}
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "export_data",
       "title": "Export data",
       "scope": "ledger:read",
