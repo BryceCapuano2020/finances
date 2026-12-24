@@ -130,7 +130,7 @@ export const changeLog = (
       .prepare(
         `INSERT OR IGNORE INTO change_batches
            (id, at, actor_json, undoes, counts_json, connection_id, session_id, tool, summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?12, ?13, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE(?8,
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?12, ?13, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE((SELECT ?8 WHERE ?8 NOT IN (SELECT id FROM agent_runs)),
            (SELECT session_id FROM change_batches
             WHERE ?6 IS NOT NULL AND connection_id = ?6 AND session_id IS NOT NULL AND at >= ?9
               AND session_id NOT IN (SELECT id FROM agent_runs)
