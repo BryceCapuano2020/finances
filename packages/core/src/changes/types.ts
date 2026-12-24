@@ -83,6 +83,7 @@ export interface ChangeBatch {
   undoes?: string;
   counts?: SyncCounts;
   connectionId?: string;
+  runOwner?: string;
   sessionId?: string;
   run?: { id: string; name: string };
   tool?: string;

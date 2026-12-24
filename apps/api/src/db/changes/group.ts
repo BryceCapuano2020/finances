@@ -29,11 +29,10 @@ const ordered = async (db: D1Database, ids: string[]) =>
   (
     await db
       .prepare(
-        `SELECT id, undone_by, actor_json, session_id IN (SELECT id FROM agent_runs) AS in_run
-         FROM change_batches WHERE id IN (SELECT value FROM json_each(?)) ORDER BY seq`,
+        "SELECT id, undone_by, actor_json FROM change_batches WHERE id IN (SELECT value FROM json_each(?)) ORDER BY seq",
       )
       .bind(JSON.stringify(ids))
-      .all<{ id: string; undone_by: string | null; actor_json: string; in_run: number | null }>()
+      .all<{ id: string; undone_by: string | null; actor_json: string }>()
   ).results;
 
 const rowKey = (r: StoredRow) => `${r.tbl}${r.key_json}`;
@@ -147,7 +146,8 @@ export const undoGroup = async (
         ...links.after,
       ],
       {
-        undoes: (found.findLast((b) => b.in_run) ?? newest).id,
+        undoes: newest.id,
+        targets: restored,
         id: undoId,
         first: [...guards, ...links.before, ...down.statements],
       },
