@@ -53,7 +53,7 @@ test("a $0 on a bill keeps the row and its amount, and Bills left counts quarter
   await expect(page.getByRole("alert")).toHaveText("Invalid");
   await page.keyboard.press("Escape");
   await expect(bill.getByRole("button", { name: "Edit plan for Streaming" })).toHaveText("$16");
-  expect(cents(await tileValue(page, "Bills left"))).toBe(
+  expect(cents(await tileValue(page, "Bills remaining"))).toBe(
     billsView(demoSnapshot(), "2026-12", DEMO_TODAY).leftCents,
   );
 });

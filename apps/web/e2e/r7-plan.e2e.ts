@@ -17,7 +17,7 @@ test("Bills left on Plan matches Overview in every month", async ({ page }) => {
     [JAN, "/spending?p=month:2027-01-01"],
   ] as const) {
     await openDemo(page, plan);
-    const onPlan = await tile(page, "Bills left").locator(".value").innerText();
+    const onPlan = await tile(page, "Bills remaining").locator(".value").innerText();
     await openDemo(page, spending);
     const onOverview = await page.locator(".strip-bills .value").innerText();
     expect(onPlan).toBe(onOverview);
@@ -57,7 +57,7 @@ test("a closed month shows spent only, no bills left, days left or paycheck call
     page.locator('section[aria-label="Budget pace"] .tile .label', { hasText: "Flexible" }),
   ).toHaveText("Flexible");
   await expect(page.getByText("Projected flexible")).toHaveCount(0);
-  await expect(page.getByText("Bills left")).toHaveCount(0);
+  await expect(page.getByText("Bills remaining")).toHaveCount(0);
   await expect(page.getByText("Days left")).toHaveCount(0);
   await expect(page.locator(".callout")).toHaveCount(0);
 });

@@ -163,10 +163,9 @@ describe("overviewStrip figures as shown", () => {
 });
 
 describe("overviewStrip bills block", () => {
-  it("uses the bills figure and names the next unpaid bill", () => {
+  it("holds only the bills figure", () => {
     const bills = overviewStrip(withBill, month, TODAY).bills;
-    expect(bills?.leftCents).toBe(billsView(withBill, "2026-12", TODAY).leftCents);
-    expect(bills?.nextLabel).toBe("Next: rent, Dec 20");
+    expect(bills).toEqual({ leftCents: billsView(withBill, "2026-12", TODAY).leftCents });
   });
 
   it("is hidden with no unpaid bills", () => {

@@ -170,7 +170,11 @@ test("day totals agree on the calendar, the day list and Transactions", async ({
 test("Plan tiles are label over number with no caption lines", async ({ page }) => {
   await openDemo(page, `/budget?p=${DEC}`);
   const tiles = page.locator('section[aria-label="Budget pace"]');
-  await expect(tiles.locator(".tile .label")).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles.locator(".tile .label")).toHaveText([
+    "Flexible",
+    "Bills remaining",
+    "Days left",
+  ]);
   await expect(tiles.locator(".sub")).toHaveCount(0);
 });
 
@@ -361,10 +365,12 @@ test("a bill with a steady rhythm projects into an upcoming month", async ({ pag
   await expect(gas).toContainText("Jan 9");
   const left = await page
     .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ hasText: "Bills left" })
+    .filter({ hasText: "Bills remaining" })
     .innerText();
   await goTo(page, `/spending?p=${JAN}`);
-  await expect(page.locator(".hero-stats")).toContainText(left.replace("Bills left", "").trim());
+  await expect(page.locator(".hero-stats")).toContainText(
+    left.replace("Bills remaining", "").trim(),
+  );
   await expect(page.locator('[data-date="2027-01-09"]')).toContainText("$");
 });
 

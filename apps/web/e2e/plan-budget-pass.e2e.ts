@@ -8,7 +8,7 @@ const flex = (page: import("@playwright/test").Page) =>
 
 test("the tiles read label over number", async ({ page }) => {
   const tiles = page.locator('section[aria-label="Budget pace"] .tile .label');
-  await expect(tiles).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles).toHaveText(["Flexible", "Bills remaining", "Days left"]);
   await expect(page.locator('section[aria-label="Savings"]')).toHaveCount(0);
 });
 

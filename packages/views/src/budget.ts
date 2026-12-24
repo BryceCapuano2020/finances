@@ -202,7 +202,7 @@ export const budgetScreen = (context: ViewContext, params: Params = {}) => {
       ? [flexible]
       : [
           flexible,
-          tile("Bills left", money.formatDollars(bills.leftCents)),
+          tile("Bills remaining", money.formatDollars(bills.leftCents)),
           tile("Days left", String(daysLeft(month, today))),
         ];
   })();
