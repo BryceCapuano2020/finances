@@ -25,7 +25,7 @@ import { committed, SYNC_ACTOR, syncLedger, toBankAccounts } from "./writes.ts";
 
 type PlainResult = Awaited<ReturnType<Source["sync"]>>;
 
-const STALE_HOURS = 12;
+const STALE_HOURS = 11;
 
 interface Counts {
   accounts: number;

@@ -388,3 +388,23 @@ it("logs one sync.run per item with counts and an opaque ref", async () => {
     },
   ]);
 });
+
+it.each([
+  ["about 12 hours later, a fraction of a second early", "2030-11-10T18:00:57.854Z", 2],
+  ["6 hours later", "2030-11-10T12:00:59.104Z", 0],
+])("fetches the banks on a run %s", async (_, run, banks) => {
+  const db = testD1();
+  const fake = fakePlaid();
+  const items = await seedItem(db);
+  await seedItem(db, {
+    itemId: "item-2",
+    institutionId: "ins_two",
+    accessToken: "access-secret-2",
+  });
+  for (const id of ["item-1", "item-2"]) await items.markSynced(id, "2030-11-10T06:00:58.291Z");
+  const now = () => new Date(run);
+  const source = plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now });
+  await source.sync(plaidLedger(db).ledger, "2030-10-01");
+  const fetched = fake.seen.filter((s) => s.path === "/accounts/get");
+  expect(fetched).toHaveLength(banks);
+});
