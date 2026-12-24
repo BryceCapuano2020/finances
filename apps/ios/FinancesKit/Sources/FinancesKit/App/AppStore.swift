@@ -43,7 +43,7 @@ public final class AppStore {
     private var loadingOlder = false
     private var longerAt: Int?
     private var longerFrom = ""
-    private var readAt: ContinuousClock.Instant?
+    private(set) var readAt: ContinuousClock.Instant?
 
     public init(
         logic: FinanceLogic, credentials: CredentialStore, snapshots: SnapshotLoading, writer: ApiWriter,
