@@ -1,4 +1,4 @@
-import { findTransferPairs } from "@finances/core";
+import { categoryMonthly, findTransferPairs, merchantMonthly } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { linkWorld, PICKS } from "../../../test/plaid/link-world.ts";
 import { plaidTx } from "../../../test/plaid/rows.ts";
@@ -40,12 +40,31 @@ const suggested = async () => {
     expect(pair).toBeDefined();
     await world.ledger.deleteTransferPair(pair?.id ?? "");
   };
-  return { ...world, detect, pairs, undoNewest, dismiss };
+  return { ...world, read, detect, pairs, undoNewest, dismiss };
 };
 
 const PAIR = "plaid:out plaid:in false";
 
 describe("a dismissed transfer suggestion", () => {
+  it("counts its money out on the category page and the merchant page", async () => {
+    const world = await suggested();
+    await world.sync({ added: [OUT, { ...IN, name: "Deposit", merchant_name: "Deposit" }] });
+    await world.db
+      .prepare("UPDATE transactions SET category_id = 'food' WHERE id = 'plaid:out'")
+      .run();
+    await world.detect();
+    const pages = async () => {
+      const snapshot = await world.read();
+      return [
+        categoryMonthly(snapshot, "food", "2030-11").at(-1)?.cents ?? 0,
+        merchantMonthly(snapshot, "Transfer", "2030-11-10").at(-1)?.cents ?? 0,
+      ];
+    };
+    const [category = 0, merchant = 0] = await pages();
+    await world.dismiss();
+    expect(await pages()).toEqual([category + 25_000, merchant + 25_000]);
+  });
+
   it("is not suggested again by what a screen works out", async () => {
     const world = await suggested();
     await world.sync({ added: [OUT, IN] });
