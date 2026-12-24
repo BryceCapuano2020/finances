@@ -32,12 +32,13 @@ export const suggestedLines = (context: ViewContext, params: Params = {}) => {
   const lines: BudgetLine[] = suggestBudget(typed, autoBudget(snapshot, month)).map((line) => {
     const text = draft[line.categoryId]?.trim();
     if (text === undefined) return line;
-    const parsed = text === "" ? { ok: true as const, cents: 0 } : parsePlanned(text);
+    const parsed = parsePlanned(text);
     if (parsed.ok) return { ...line, month, plannedCents: parsed.cents };
     errors.set(line.categoryId, parsed.error);
     return line;
   });
-  return { month, typed, lines, names, errors, money };
+  const written = [...typed, ...lines.map((l) => ({ ...l, month }))];
+  return { month, typed, lines, written, names, errors, money };
 };
 
 export const budgetSuggest: View = (context, params) => {
