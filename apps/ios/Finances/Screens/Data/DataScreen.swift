@@ -56,7 +56,7 @@ struct DataScreen: View {
             } catch {
                 self.error = "Export failed"
             }
-            busy = nil
+            if !Task.isCancelled { busy = nil }
         }
     }
 }

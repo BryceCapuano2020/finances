@@ -44,6 +44,7 @@ struct EntrySheet: View {
             LabeledContent("Amount") {
                 TextField("Amount", text: draft.amount)
                     .keyboardType(.decimalPad)
+                    .ungrouping(draft.amount)
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
             }

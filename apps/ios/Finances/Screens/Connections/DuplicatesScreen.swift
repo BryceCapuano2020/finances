@@ -76,10 +76,7 @@ struct DuplicatesScreen: View {
     }
 
     private func merge(_ refs: String) {
-        Task {
-            try? await store.mergeDuplicates(refs)
-            choices = [:]
-        }
+        Task { try? await store.mergeDuplicates(refs) }
     }
 
     private func read() async {

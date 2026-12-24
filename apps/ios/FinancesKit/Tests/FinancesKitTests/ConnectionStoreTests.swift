@@ -119,6 +119,17 @@ struct ExportFolderTests {
         #expect(!exists)
     }
 
+    @Test func aCancelledDownloadThatThrowsIsNotAFailure() async throws {
+        let folder = folder
+        let export = Task {
+            try await folder.save("a.json") {
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw CancellationError()
+            }
+        }
+        #expect(try await export.value == nil)
+    }
+
     @MainActor
     @Test(.enabled(if: Golden.ready))
     func startingTheAppDeletesALeftoverExport() async throws {

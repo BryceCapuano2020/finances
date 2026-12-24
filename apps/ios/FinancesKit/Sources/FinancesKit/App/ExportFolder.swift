@@ -11,7 +11,13 @@ public struct ExportFolder: Sendable {
         _ name: String, isolation: isolated (any Actor)? = #isolation, _ download: () async throws -> Data
     ) async throws -> URL? {
         clear()
-        let data = try await download()
+        let data: Data
+        do {
+            data = try await download()
+        } catch {
+            if Task.isCancelled { return nil }
+            throw error
+        }
         guard !Task.isCancelled else { return nil }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let url = root.appending(path: name)

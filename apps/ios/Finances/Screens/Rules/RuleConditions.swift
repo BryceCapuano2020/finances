@@ -38,10 +38,12 @@ struct RuleConditions: View {
                     .labelsHidden()
                     TextField(draft.amountOp == "between" ? "From" : "Value", text: $draft.from)
                         .keyboardType(.decimalPad)
+                        .ungrouping($draft.from)
                         .frame(minHeight: 44)
                     if draft.amountOp == "between" {
                         TextField("To", text: $draft.to)
                             .keyboardType(.decimalPad)
+                            .ungrouping($draft.to)
                             .frame(minHeight: 44)
                     }
                 }

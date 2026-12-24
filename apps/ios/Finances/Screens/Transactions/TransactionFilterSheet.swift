@@ -132,6 +132,7 @@ struct TransactionFilterSheet: View {
             Text(label)
             TextField("Any", text: text)
                 .keyboardType(.decimalPad)
+                .ungrouping(text)
                 .multilineTextAlignment(.trailing)
         }
         .onChange(of: text.wrappedValue) { _, typed in

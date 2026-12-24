@@ -20,6 +20,7 @@ struct SuggestSheet: View {
                                 LabeledContent(line.name) {
                                     TextField(line.input, text: typed(line))
                                         .keyboardType(.decimalPad)
+                                        .ungrouping(typed(line))
                                         .multilineTextAlignment(.trailing)
                                         .monospacedDigit()
                                 }

@@ -16,6 +16,10 @@ extension AppStore {
         _ = try await writer.send(ApiRequest(method: .delete, path: "api/connections/\(id)", body: nil))
     }
 
+    public func read(_ path: String, keeping last: String?) async -> String? {
+        (try? await fetch(path)) ?? last
+    }
+
     public func download(_ path: String) async throws -> Data {
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }

@@ -26,7 +26,7 @@ struct RunQuestionRow: View {
         } else {
             Text("Undo first")
                 .font(.subheadline.weight(.semibold))
-            ForEach(question.blockers, id: \.text) { blocker in
+            ForEach(Array(question.blockers.enumerated()), id: \.offset) { _, blocker in
                 if let target = destination(blocker) {
                     NavigationLink(value: target) { Text(blocker.text) }
                 } else {

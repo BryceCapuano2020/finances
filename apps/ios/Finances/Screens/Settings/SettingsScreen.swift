@@ -55,8 +55,8 @@ struct SettingsScreen: View {
 
     private func readServer() async {
         guard !store.demo, store.hasData else { return }
-        items = try? await store.fetch("api/plaid/items")
-        syncs = try? await store.fetch("api/sync-status")
+        items = await store.read("api/plaid/items", keeping: items)
+        syncs = await store.read("api/sync-status", keeping: syncs)
     }
 
     private func page(_ title: String, _ symbol: String, _ destination: Destination) -> some View {

@@ -21,6 +21,7 @@ struct AmountSheet: View {
                 Section {
                     TextField("Amount", text: $text)
                         .keyboardType(.decimalPad)
+                        .ungrouping($text)
                         .focused($focused)
                         .font(.title3)
                         .monospacedDigit()

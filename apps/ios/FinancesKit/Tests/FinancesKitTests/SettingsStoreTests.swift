@@ -50,6 +50,14 @@ struct SettingsStoreTests {
         #expect(writer.sent.withLock { $0.map(\.path) } == ["api/transactions", "api/changes/b1/undo"])
     }
 
+    @Test(.enabled(if: Golden.ready))
+    func aFailedReadKeepsTheLastAnswer() async throws {
+        for failure in [ApiError.offline, .expired] {
+            let store = try makeStore(writer: FakeWriter(failing: failure))
+            #expect(await store.read("api/plaid/items", keeping: "[1]") == "[1]")
+        }
+    }
+
     @Test func readsARefusalWithItsStatus() async throws {
         let transport = FakeTransport(status: 409, body: Data(#"{"error":"Already undone"}"#.utf8))
         let client = ApiClient(credentials: MemoryCredentialStore(sampleCredentials), transport: transport)

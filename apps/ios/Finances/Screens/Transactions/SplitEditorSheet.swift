@@ -63,6 +63,7 @@ struct SplitEditorSheet: View {
             } else {
                 TextField("0", text: amount(index))
                     .keyboardType(.decimalPad)
+                    .ungrouping(amount(index))
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
                     .frame(width: 110)
