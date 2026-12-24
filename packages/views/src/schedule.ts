@@ -175,19 +175,20 @@ export const scheduleForm = (context: ViewContext, params: Params = {}) => {
   const { snapshot, accounts: all, today } = withHistory(context, params).view;
   const row = scheduleRow(snapshot, today, text(params, "id"));
   const draft = draftOf(row, today);
-  const accounts = all.filter((a) => !a.hidden || a.id === draft.accountId);
   const fields: FormDraft = {
     ...draft,
     second: String(draft.second),
     accountId: draft.accountId ?? "",
     categoryId: draft.categoryId ?? "",
   };
+  const edited = kept(params, fields);
+  const accounts = all.filter((a) => !a.hidden || a.id === edited.accountId);
   return {
     id: row?.entry.id ?? null,
     title: row ? "Edit" : "Add",
     today,
     base: fields,
-    draft: kept(params, fields),
+    draft: edited,
     kinds: KINDS,
     choices: cadenceChoices.map((c) => ({ value: c, label: c })),
     days: DAYS,

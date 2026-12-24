@@ -73,5 +73,12 @@ describe("the schedule form", () => {
     const choice = { value: account.id, label: account.name };
     expect(shown("scheduleDraft", snapshot, { id: "linked" }).accounts).toContainEqual(choice);
     expect(shown("scheduleDraft", snapshot, { id: null }).accounts).not.toContainEqual(choice);
+    const { base } = shown("scheduleDraft", snapshot, { id: "linked" });
+    const moved = {
+      id: "linked",
+      base,
+      draft: { ...base, accountId: (rest[0] as Snapshot["accounts"][number]).id },
+    };
+    expect(shown("scheduleDraft", snapshot, moved).accounts).not.toContainEqual(choice);
   });
 });
