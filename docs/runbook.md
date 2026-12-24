@@ -38,7 +38,7 @@ Each **Look** below is a read-only query in [metrics.md](metrics.md#checks-and-a
 
 Checks of balances and duplicates run once a day, on the first cron run after midnight in the app's time zone. A fixed cause can take a day to clear. A line `daily checks failed` in the logs means a check did not run, so silence that day proves nothing.
 
-Pausing or removing a bank does not clear its alert. The row stays open and nothing new is raised for it.
+Pausing or removing a bank closes its alerts. An alert already stuck that way closes on the next run.
 
 ## Bank sync fails
 
@@ -95,7 +95,7 @@ JSON
 npx -y -p "node@$(cat .nvmrc)" -- npx wrangler d1 execute DB --config "$COPY/wrangler.json" --local --file "$COPY/copy.sql"
 ```
 
-A copy with a very long text value, about 100 kB, or with a zero byte in text does not load this way.
+A copy with a very long text value, or with a zero byte in text, does not load this way. Stored values today are far shorter than that limit.
 
 SQL totals are not the app's figures. Those come from `packages/core`.
 
@@ -169,7 +169,7 @@ Then check these. **Owner's yes needed** for each.
 npx -y -p node@24 -- apps/api/scripts/restore-drill.sh
 ```
 
-Run it after `npm ci`. It takes under a minute on an idle machine. It takes no arguments and never touches a remote database or a token.
+It runs every night, and a failure holds the release. To run it by hand, do it after `npm ci`. It takes under a minute on an idle machine. It takes no arguments and never touches a remote database or a token.
 
 It builds a throwaway database from every migration and fills every table and column with made up rows. It records a count and a checksum for each table. It exports, damages the rows, loads the export into a second empty database and compares. Any difference fails it. A new table or column fails it until `restore-drill-seed.sql` has a value for it.
 
