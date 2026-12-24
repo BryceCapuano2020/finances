@@ -4,36 +4,60 @@ import SwiftUI
 struct MonthTrend: View {
     let chart: ObjectChart
     var picked: String?
+    var namesLine = false
     let pick: (String) -> Void
     private let plot: CGFloat = 96
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FigureStrip {
-                Figure(chart.average.label, text: chart.average.value)
-                if let bar = chart.bars.first(where: { $0.key == picked }) {
-                    Figure(bar.label, text: bar.value)
+            if !namesLine {
+                FigureStrip {
+                    Figure(chart.average.label, text: chart.average.value)
+                    if let bar = chart.bars.first(where: { $0.key == picked }) {
+                        Figure(bar.label, text: bar.value)
+                    }
                 }
             }
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(chart.bars) { bar in
-                    Button { pick(bar.key) } label: { column(bar) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(bar.label) \(bar.value)")
-                        .accessibilityAddTraits(bar.key == picked ? .isSelected : [])
+            HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(chart.bars) { bar in
+                        Button { pick(bar.key) } label: { column(bar) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(bar.label) \(bar.value)")
+                            .accessibilityAddTraits(strong(bar) ? .isSelected : [])
+                    }
                 }
-            }
-            .overlay(alignment: .top) { line(at: chart.averageAt, color: .secondary) }
-            .overlay(alignment: .top) {
-                if let plan = chart.planAt { line(at: plan, color: .primary) }
+                .overlay(alignment: .top) { line(at: chart.averageAt, color: .secondary) }
+                .overlay(alignment: .top) {
+                    if let plan = chart.planAt { line(at: plan, color: .primary) }
+                }
+                if namesLine { lineName }
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .padding(.vertical, 4)
     }
 
+    private func strong(_ bar: ObjectChart.Bar) -> Bool {
+        bar.key == picked || (picked == nil && bar.selected)
+    }
+
+    private var lineName: some View {
+        let top = plot * (1 - chart.averageAt) - 13
+        return VStack(alignment: .trailing, spacing: 0) {
+            Text(chart.average.label)
+            Text(chart.average.value).fontWeight(.semibold).monospacedDigit()
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .frame(height: 26)
+        .offset(y: min(max(top, 0), plot - 26))
+        .accessibilityElement(children: .combine)
+    }
+
     private func column(_ bar: ObjectChart.Bar) -> some View {
-        let strong = bar.key == picked || (picked == nil && bar.selected)
+        let strong = strong(bar)
         return VStack(spacing: 4) {
             ZStack(alignment: .bottom) {
                 Color.clear

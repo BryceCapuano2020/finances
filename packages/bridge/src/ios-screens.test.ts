@@ -26,3 +26,37 @@ test("every amount field drops stale commas as it is edited", () => {
   expect(counts.filter((c) => c.fields !== c.ungrouped)).toEqual([]);
   expect(counts.filter((c) => c.fields > 0).length).toBeGreaterThan(4);
 });
+
+test("the category page shows the average only on its chart line", () => {
+  const screen = source("apps/ios/Finances/Screens/Category/CategoryScreen.swift");
+  expect(screen).not.toContain("view.average");
+  expect(screen).toContain("namesLine: true");
+});
+
+test("the transaction page names the merchant once", () => {
+  const screen = source("apps/ios/Finances/Screens/Transactions/TransactionDetailScreen.swift");
+  expect(screen).not.toMatch(/navigationTitle\(view\?\.title|"Merchant page"|"Category page"/);
+  expect(screen).not.toContain('LabeledField("Merchant")');
+});
+
+test("the merchant page does not repeat its name on each visit", () => {
+  const screen = source("apps/ios/Finances/Screens/Merchant/MerchantScreen.swift");
+  expect(screen).toContain("pageName: view?.name");
+});
+
+test("the transaction page links push onto the stack the tabs keep", () => {
+  const screen = source("apps/ios/Finances/Screens/Transactions/TransactionDetailScreen.swift");
+  expect(screen).not.toContain("navigationDestination(item:");
+  expect(screen).toContain("PageStack {");
+});
+
+test("every stack is a page stack, which sets destinations and push together", () => {
+  const container = "apps/ios/Finances/App/Destination.swift";
+  const rest = globSync("apps/ios/Finances/**/*.swift", { cwd: root }).filter(
+    (p) => p !== container,
+  );
+  const own = /NavigationStack|destinations\(\)|navigationDestination\(for:/;
+  expect(rest.filter((p) => own.test(source(p)))).toEqual([]);
+  expect(source(container)).toContain("root.destinations()");
+  expect(source(container)).toContain(".environment(\\.push)");
+});

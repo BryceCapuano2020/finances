@@ -33,7 +33,7 @@ struct CategoryMergeSheet: View {
     @State private var view: CategoryEditorView?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             CategoryMergeList(targets: view?.targets ?? []) { into in
                 Task { try? await store.mergeCategory(id, into: into, verb: "Merged") }
                 dismiss()

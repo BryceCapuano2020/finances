@@ -17,7 +17,7 @@ struct CashFlowPanelSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScreenList {
                 if let panel = view?.panel {
                     content(panel)
@@ -29,7 +29,6 @@ struct CashFlowPanelSheet: View {
             }
             .navigationTitle(view?.panel?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .destinations()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

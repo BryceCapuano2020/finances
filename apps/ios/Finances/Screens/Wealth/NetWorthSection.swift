@@ -84,7 +84,7 @@ struct WealthTableSheet: View {
     let table: WealthView.Table
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             List {
                 ForEach(table.rows.indices, id: \.self) { index in
                     let row = table.rows[index]

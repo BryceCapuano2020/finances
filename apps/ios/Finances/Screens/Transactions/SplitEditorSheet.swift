@@ -10,7 +10,7 @@ struct SplitEditorSheet: View {
     @State private var picking: Int?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             List {
                 ForEach(Array((view?.lines ?? []).enumerated()), id: \.offset) { index, line in
                     row(index, line)

@@ -11,7 +11,7 @@ struct SuggestSheet: View {
     private var params: SuggestParams { SuggestParams(month: month, draft: draft) }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 if let view {
                     Section {

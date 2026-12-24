@@ -21,7 +21,7 @@ struct CategoryEditSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             ScrollViewReader { proxy in
                 form.task {
                     if !into.isEmpty { proxy.scrollTo("merge", anchor: .bottom) }
@@ -112,7 +112,7 @@ struct CategoryDeleteSheet: View {
     @State private var into = ""
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 TargetPicker(label: "Move transactions to", targets: targets, selection: $into)
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(into) }

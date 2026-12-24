@@ -4,6 +4,8 @@ import SwiftUI
 struct TransactionRow: View {
     let row: TransactionRowData
     var showsDate = false
+    var pageName: String?
+    var pageCategory: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -32,14 +34,16 @@ struct TransactionRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var repeatsName: Bool { row.title == pageName }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(row.title)
+            Text(repeatsName ? row.date : row.title)
                 .lineLimit(2)
             HStack(spacing: 8) {
-                if showsDate {
+                if showsDate && !repeatsName {
                     Text(row.date)
-                } else {
+                } else if !repeatsName || row.category.text != pageCategory {
                     Text(row.category.text)
                         .foregroundStyle(row.category.tone == .caution ? Color.orange : .secondary)
                 }

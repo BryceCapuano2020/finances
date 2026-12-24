@@ -15,7 +15,7 @@ struct TransactionFilterSheet: View {
     @State private var named: SavedFiltersView?
 
     var body: some View {
-        NavigationStack {
+        PageStack {
             Form {
                 Section {
                     Picker("Group", selection: $group) {
