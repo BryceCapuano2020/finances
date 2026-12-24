@@ -71,7 +71,10 @@ export const useRuleActions = () => {
             wanted,
           ),
         );
-      await editSnapshot(place, () => Promise.resolve());
+      await editSnapshot(
+        (s) => setRules(s, [...s.rules.filter((r) => !back.has(r.id)), ...restored]),
+        () => Promise.resolve(),
+      );
       await editSnapshot(place, () => sendOrder(next.map((r) => r.id)));
     });
 
@@ -168,8 +171,10 @@ export const useRuleActions = () => {
             order,
           ),
         );
-      // The rule is on the server already, so only its place can be refused.
-      await editSnapshot(place, () => Promise.resolve());
+      await editSnapshot(
+        (s) => setRules(s, [...s.rules.filter((r) => r.id !== made.id), made]),
+        () => Promise.resolve(),
+      );
       await editSnapshot(place, () => sendOrder(order));
       onMade(made.id);
       run(() =>

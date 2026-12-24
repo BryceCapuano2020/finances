@@ -33,6 +33,9 @@ const withSplit = () => {
   return snapshot;
 };
 
+const ruleIds = (page: Page) =>
+  page.locator("[data-rule]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-rule")));
+
 const tables = async (page: Page) => {
   await expect(page.locator("main section.card tbody tr").first()).toBeVisible();
   await page.clock.runFor(2_000).catch(() => {});
@@ -83,6 +86,37 @@ test("an undone merge is gone even after a read landed under it", async ({ page 
   await nav.getByRole("link", { name: "Budget" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => tables(page)).toEqual(before);
+});
+
+test("a merge made after a reread keeps the plan typed before it", async ({ page }) => {
+  let reads = 0;
+  await openLive(page, "/budget", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads < 3 ? { json: withSplit() } : { status: 500, json: {} });
+    },
+    "PUT /api/budget/2026-12/shopping": (r) => r.fulfill({ status: 500, json: {} }),
+    "PUT /api/budget/2026-12/groceries": (r) => r.fulfill({ json: {} }),
+  });
+  const againstPlan = () => page.getByRole("button", { name: "Against plan", exact: true }).click();
+  const plan = async (name: string, amount: string) => {
+    await againstPlan();
+    await page.getByRole("button", { name: `Edit plan for ${name}` }).click();
+    await page.keyboard.type(amount);
+    await page.keyboard.press("Enter");
+  };
+  await plan("Shopping", "1111");
+  await expect.poll(() => reads).toBe(2);
+  await plan("Groceries", "7777");
+  await palette(page, "merge restaurants into groceries");
+  await againstPlan();
+  const groceries = page.getByRole("button", { name: "Edit plan for Groceries" });
+  await expect(groceries).not.toHaveText("$7,777");
+  const merged = await groceries.innerText();
+  await plan("Shopping", "2222");
+  await expect.poll(() => reads).toBe(3);
+  await againstPlan();
+  await expect(groceries).toHaveText(merged);
 });
 
 test("an undone merge leaves the demo's Budget tables as they were", async ({ page }) => {
@@ -143,5 +177,27 @@ test("a new rule stays when only its order is refused", async ({ page }) => {
   await pick(editor, "Category", "Groceries");
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Order refused").first()).toBeVisible();
-  await expect(page.locator('[data-rule="fresh-rule"]')).toHaveCount(1);
+  await expect.poll(async () => (await ruleIds(page)).at(-1)).toBe("fresh-rule");
+});
+
+test("a restored rule stands where the server put it when its order is refused", async ({
+  page,
+}) => {
+  let reads = 0;
+  await openLive(page, "/settings/rules", {
+    "GET /api/snapshot": (r) => {
+      reads += 1;
+      return r.fulfill(reads === 1 ? { json: demoSnapshot() } : { status: 500, json: {} });
+    },
+    "DELETE /api/rules/rule1": (r) => r.fulfill({ json: {} }),
+    "POST /api/rules": (r) =>
+      r.fulfill({ json: { id: "restored-rule", ...r.request().postDataJSON() } }),
+    "PUT /api/rules/order": (r) => r.fulfill({ status: 500, json: { error: "Order refused" } }),
+  });
+  await page.locator('[data-rule="rule1"] .rule-open').click();
+  await page.getByRole("button", { name: "Delete rule" }).click();
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Order refused").first()).toBeVisible();
+  await expect.poll(() => ruleIds(page)).toContain("restored-rule");
+  expect((await ruleIds(page))[0]).not.toBe("restored-rule");
 });

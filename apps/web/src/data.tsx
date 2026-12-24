@@ -32,7 +32,7 @@ import { createEditLog } from "./lib/editLog.ts";
 import { ALL_HISTORY_FROM, firstReads } from "./lib/firstReads.ts";
 import { dropFirstTransactions, startFirstTransactions } from "./lib/firstTransactions.ts";
 import { setShowCents } from "./lib/format.ts";
-import { captureHeld, holdOverReads } from "./lib/heldChanges.ts";
+import { captureHeld, heldSoFar, holdOverReads } from "./lib/heldChanges.ts";
 import { createLatest } from "./lib/latest.ts";
 import { announceBankRows } from "./lib/listEdits.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
@@ -104,7 +104,7 @@ export interface Data extends Loaded, Loading {
   setBackfill(on: boolean): Promise<void>;
 }
 
-type Read = Loaded & { withHeld: (s: Snapshot) => Snapshot };
+type Read = Loaded & { withHeld: ReturnType<typeof captureHeld> };
 
 type State =
   | { status: "loading" }
@@ -357,7 +357,8 @@ export const DataProvider = ({
     ({ withHeld, ...fresh }: Read) => {
       shownBackfill.current = backfillOf(fresh.snapshot);
       log.read(fresh);
-      log.add((d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, withHeld) }));
+      const kept = heldSoFar();
+      log.add((d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, (s) => withHeld(s, kept)) }));
       commit(log.replay() ?? fresh);
       if (bankRowsDue.current) announceBankRows();
       bankRowsDue.current = false;
