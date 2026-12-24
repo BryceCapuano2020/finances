@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, settledText } from "./helpers.ts";
+import { openDemo } from "./helpers.ts";
 
 const vertices = (d: string): number[][] =>
   [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
@@ -43,10 +43,15 @@ test.describe("investments chart", () => {
     const last = v.at(-1) ?? [0, 0];
     const prev = v.at(-2) ?? [0, 0];
     expect(Math.abs(last[1] - prev[1])).toBeLessThan(10);
-    const tile = await settledText(
-      s.locator(".tile").filter({ hasText: "Portfolio value" }).locator(".value"),
-    );
-    const box = (await s.locator("svg").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+    const end = s.locator(".hchart-end", { hasText: "Portfolio" }).locator(".hchart-end-value");
+    await expect(end).toContainText("$");
+    const tile = (await end.textContent()) ?? "";
+    const box = (await s.locator(".hchart svg").boundingBox()) ?? {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    };
     await page.mouse.move(box.x + box.width - 8, box.y + 80);
     await expect(s.locator(".hchart-tip strong")).toHaveText(tile);
     const heading = (await s.locator("h2").boundingBox()) ?? { y: 0, height: 0 };

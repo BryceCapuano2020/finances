@@ -87,6 +87,11 @@ describe("holdingRows", () => {
   });
 });
 
+it("gives no share count to a position too small to print", () => {
+  const tiny = { accountId: "a", symbol: "TINY", valueCents: 100, costBasisCents: null };
+  expect(holdingRows([{ ...tiny, quantity: 0.00001 }], 100)[0]?.quantity).toBeNull();
+});
+
 describe("formatQuantity", () => {
   it.each([
     [300, "300"],

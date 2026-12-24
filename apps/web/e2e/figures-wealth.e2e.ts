@@ -92,5 +92,5 @@ test("the investment chart gridlines follow the core axis", async ({ page }) => 
   const values = [...performance.series, ...(performance.benchmark?.series ?? [])].map(
     (p) => p.valueCents,
   );
-  await expectGridlines(section, values);
+  await expectGridlines(section.locator(".hchart"), values);
 });

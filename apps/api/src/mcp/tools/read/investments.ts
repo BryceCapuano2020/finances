@@ -138,7 +138,7 @@ export const getInvestments = readTool({
       ...(input.series ? { series: linePoints(perf.series, daily) } : {}),
       net_contributions_cents: perf.contributions?.netCents ?? 0,
       as_of: perf.asOf,
-      ...(trusted ? {} : { net_contributions_untrusted: true }),
+      ...(trusted && perf.contributions ? {} : { net_contributions_untrusted: true }),
       returns_trusted: trusted,
       holdings: page.rows,
       next_cursor: page.next_cursor,

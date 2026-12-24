@@ -3,7 +3,9 @@ import {
   accountLead,
   accountRowIds,
   accountTransactions,
+  changeOf,
   dayTotals,
+  formatPercent,
   isImportedTotal,
   MAX_ACCOUNT_NAME,
   reviewQueue,
@@ -86,10 +88,30 @@ export const account: View = (context, params = {}) => {
       ...spark(money, found, today, feed),
       holdings:
         found.type === "investment"
-          ? accountHoldings(snapshot, id).map((h) => ({
-              symbol: h.symbol,
-              value: money.formatDollars(h.valueCents),
-            }))
+          ? accountHoldings(
+              // A hidden account is left out of the shown list, not out of its own page.
+              { holdings: snapshot.holdings, accounts: context.snapshot.accounts },
+              id,
+              { whole: money.whole },
+            ).map((h) => {
+              const gain = h.gainCents === null ? null : changeOf(h.gainCents, money);
+              return {
+                symbol: h.symbol ?? "Cash and other",
+                shares:
+                  h.quantity === null
+                    ? null
+                    : `${h.quantity} ${h.quantity === "1" ? "share" : "shares"}`,
+                cost:
+                  gain && h.costBasisCents !== null
+                    ? `Cost ${money.formatDollars(h.costBasisCents)}`
+                    : null,
+                gainArrow: gain?.arrow ?? null,
+                gain: gain ? money.formatDollars(gain.size) : null,
+                gainRatio: h.gainRatio ? formatPercent(Math.abs(h.gainRatio)) : null,
+                value: money.formatDollars(h.shownCents),
+                portion: `${h.sharePercent}%`,
+              };
+            })
           : [],
       days: days(view, rows, all),
       accountIds: accountRowIds(source, id),

@@ -1,20 +1,22 @@
-import { portfolioValue, returnsShown } from "@finances/core";
+import { portfolioValue } from "@finances/core";
 import { type CSSProperties, useState } from "react";
 import { TimeSeriesChart } from "../../charts/TimeSeriesChart.tsx";
+import { ChangeFigure } from "../../components/ChangeFigure.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
 import { sinceDate } from "../../lib/dates.ts";
 import { formatDollars, signed } from "../../lib/format.ts";
 import {
-  hasHistory,
   INVESTMENT_RANGES,
   type InvestmentRange,
   percentLabel,
   performanceVisible,
+  sectionFigures,
   toSeries,
 } from "../../lib/investments.ts";
 import { accountCheckAt } from "../../lib/lastCheck.ts";
+import { ByAccount } from "./ByAccount.tsx";
 
 export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const [range, setRange] = useState<InvestmentRange>("1Y");
@@ -22,11 +24,14 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const { snapshot, today, plaidItems } = useData();
   const portfolio = toSeries(data?.series);
   const value = data ? portfolioValue(snapshot.accounts) : undefined;
-  const history = hasHistory(data?.series);
-  const trusted = returnsShown(data?.availability?.flows ?? false, snapshot.accounts, today, (a) =>
-    accountCheckAt(a, plaidItems),
+  const lastCheck = (a: (typeof snapshot.accounts)[number]) => accountCheckAt(a, plaidItems);
+  const { history, trusted, stale, compared, market, end } = sectionFigures(
+    data,
+    snapshot.accounts,
+    today,
+    lastCheck,
   );
-  const compared = trusted ? data?.benchmark : null;
+  const charted = history && portfolio.at(-1)?.cents === value;
   const benchmark = toSeries(compared?.series);
   const firstDay = data?.series?.[0]?.date;
   const c = data?.contributions;
@@ -34,7 +39,10 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
     return <section className="investments held" aria-hidden="true" />;
   const held = portfolioValue(snapshot.accounts);
   if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
-  const tileCount = 1 + (trusted ? 1 + (history ? 1 : 0) + (history && compared ? 1 : 0) : 0);
+  const tileCount =
+    (charted ? 0 : 1) +
+    (market === null ? 0 : 1) +
+    (trusted ? 1 + (history ? 1 : 0) + (history && compared ? 1 : 0) : 0);
 
   return (
     <section className="investments" aria-label="Investment performance">
@@ -47,6 +55,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
             </span>
           ) : null}
         </h2>
+        {end ? <span className="muted small num investments-end">{end}</span> : null}
         {full && (history || range !== INVESTMENT_RANGES[0]) ? (
           <Segmented
             label="Investment range"
@@ -59,7 +68,9 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       </div>
       {error ? <p className="neg small">{error}</p> : null}
       <div className="tiles" style={{ "--tile-count": tileCount } as CSSProperties}>
-        <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
+        {charted ? null : (
+          <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
+        )}
         {history && trusted ? (
           <>
             <Stat
@@ -84,6 +95,14 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
             ) : null}
           </>
         ) : null}
+        {market === null ? null : (
+          <div data-figure="market-change" data-cents={market}>
+            <Stat
+              label="Market change"
+              value={<ChangeFigure value={market} format={formatDollars} />}
+            />
+          </div>
+        )}
         {trusted ? <Stat label="Net contributions" value={c ? signed(c.netCents) : "-"} /> : null}
       </div>
       {history ? (
@@ -104,6 +123,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
           </div>
         </div>
       ) : null}
+      {data ? <ByAccount data={data} stale={stale} /> : null}
     </section>
   );
 };

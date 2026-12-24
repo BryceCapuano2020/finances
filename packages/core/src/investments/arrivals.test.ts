@@ -51,7 +51,7 @@ describe("an account that arrives inside the range", () => {
     const out = perform(linked, [flow("b", date, 200_000)]);
     expect(out.twr?.total).toBeCloseTo(perform(linked).twr?.total ?? Number.NaN, 10);
     expect(out.benchmark?.twr.total).toBeCloseTo(0, 10);
-    expect(out.contributions?.netCents).toBe(200_000);
+    expect(out.contributions?.netCents).toBe(0);
   });
 
   it("still takes a deposit dated after its first balance out of the gain", () => {

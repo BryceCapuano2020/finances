@@ -84,3 +84,26 @@ it("defaults to the year ending today", async () => {
   expect(data).toEqual(given.data);
   expect(getInvestments.input.from?.description).toContain("year");
 });
+
+it("trusts no return over days before deposits are known", async () => {
+  const snapshot = demoSnapshot();
+  const accounts = async (since: string) =>
+    snapshot.accounts.map((a) => ({
+      ...a,
+      depositsKnownSince: since,
+      depositsCheckedOn: DEMO_TODAY,
+      updatedAt: `${DEMO_TODAY}T08:00:00Z`,
+    }));
+  const read = async (since: string) => {
+    const ledger = { ...fakeLedger(), accounts: () => accounts(since) };
+    const context = readContext({}, { ledger });
+    const { data } = await call(getInvestments, { from: FROM, to: DEMO_TODAY }, context);
+    return data as Record<string, unknown>;
+  };
+  expect(await read("2024-01-01")).toMatchObject({ returns_trusted: true });
+  expect(await read("2026-10-01")).toMatchObject({
+    returns_trusted: false,
+    twr_pct: null,
+    net_contributions_untrusted: true,
+  });
+});

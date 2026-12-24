@@ -97,6 +97,7 @@ export const demoNetWorthByAccount = (backfill = true): NetWorthBandPoint[] =>
 const INVESTMENT_START_CENTS = 9_000_000;
 const BENCHMARK_GAIN_RATIO = 1.05;
 const MONTHLY_DEPOSIT_CENTS = 100_000;
+const EARLY_TILT_CENTS = 200_000;
 
 const depositsOn = (points: ValuePoint[]) =>
   points
@@ -191,11 +192,20 @@ const demoPortfolio = (
   };
 };
 
+// Money moved between the accounts early in the range, so each has its own return.
 const splitByAccount = (
   { series, portfolioValueCents, availability }: Portfolio,
   hiddenIds: readonly string[],
 ): InvestmentInput => {
   const held = demoInvested(hiddenIds);
+  const lift = new Map(
+    series.map((p, i) => [
+      p.date,
+      Math.round(EARLY_TILT_CENTS * (1 - i / (series.length - 1 || 1))),
+    ]),
+  );
+  const tiltOf = (i: number, cents: number): number =>
+    held.length < 2 ? 0 : i === 0 ? -cents : i === held.length - 1 ? cents : 0;
   const split = <T>(cents: number, row: (accountId: string, part: number) => T): T[] => {
     let left = cents;
     return held.map((a, i) => {
@@ -214,7 +224,9 @@ const splitByAccount = (
         }))
       : held,
     balances: series.flatMap(({ date, valueCents }) =>
-      split(valueCents, (accountId, balanceCents) => ({ accountId, date, balanceCents })),
+      split(valueCents, (accountId, balanceCents) => ({ accountId, date, balanceCents })).map(
+        (b, i) => ({ ...b, balanceCents: b.balanceCents + tiltOf(i, lift.get(date) ?? 0) }),
+      ),
     ),
     flows: availability.flows
       ? depositsOn(series).flatMap(({ date, amountCents }) =>

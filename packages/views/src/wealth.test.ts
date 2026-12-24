@@ -101,6 +101,7 @@ describe("wealth", () => {
       "Portfolio value",
       "Return",
       "SPY return",
+      "Market change",
       "Net contributions",
     ]);
     const old = open((s) => ({

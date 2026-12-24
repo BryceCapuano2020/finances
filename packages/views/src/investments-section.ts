@@ -1,23 +1,24 @@
 import {
   type Account,
   addDays,
+  changeOf,
   daysBetween,
   formatAxis,
   portfolioValue,
-  returnsShown,
   valueAxis,
 } from "@finances/core";
 import type { Sources } from "./account-sources.ts";
 import { dateInputLabel, sinceDate } from "./dates.ts";
 import type { MoneyFormat } from "./format.ts";
 import {
-  hasHistory,
+  byAccountRows,
   INVESTMENT_RANGES,
   type InvestmentRange,
   investmentFrom,
   percentLabel,
   performanceVisible,
   type SeriesPoint,
+  sectionFigures,
   toSeries,
 } from "./investments.ts";
 import { axisDate, tickIndexes } from "./wealth-chart.ts";
@@ -26,6 +27,12 @@ const aYear = (ratio: number | null | undefined): string | null =>
   ratio === null || ratio === undefined ? null : `${percentLabel(ratio)} a year`;
 
 const tile = (label: string, value: string, sub: string | null = null) => ({ label, value, sub });
+
+const changeText = (money: MoneyFormat, cents: number): string => {
+  const { arrow, size } = changeOf(cents, money);
+  const word = arrow === "up" ? "Up " : arrow === "down" ? "Down " : "";
+  return `${word}${money.formatDollars(size)}`;
+};
 
 const chartOf = (
   money: MoneyFormat,
@@ -87,18 +94,37 @@ export const investmentsSection = (
   const held = portfolioValue(accounts);
   const error = feed.investmentsError;
   if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
-  const history = hasHistory(data?.series);
-  const trusted = returnsShown(data?.availability?.flows ?? false, accounts, today, lastCheck);
-  const compared = trusted ? data?.benchmark : null;
+  const { history, trusted, stale, compared, market, end } = sectionFigures(
+    data,
+    accounts,
+    today,
+    lastCheck,
+  );
   const c = data?.contributions;
   const firstDay = data?.series?.[0]?.date;
   return {
-    since: history && firstDay ? `since ${sinceDate(firstDay, today)}` : null,
+    since:
+      [history && firstDay ? `since ${sinceDate(firstDay, today)}` : "", end]
+        .filter(Boolean)
+        .join(" ") || null,
     ranges:
       history || range !== INVESTMENT_RANGES[0]
         ? INVESTMENT_RANGES.map((value) => ({ value, selected: value === range }))
         : [],
     error,
+    byAccount: (data ? byAccountRows(data, accounts, stale, today, money) : []).map((r) => {
+      const market = r.shownMarketChangeCents;
+      const change = market === null ? null : changeOf(market, money);
+      return {
+        id: r.accountId,
+        name: r.name,
+        since: r.since,
+        value: money.formatDollars(r.shownBalanceCents),
+        marketArrow: change?.arrow ?? null,
+        marketChange: change ? money.formatDollars(change.size) : "-",
+        return: r.returnLabel,
+      };
+    }),
     tiles: [
       tile("Portfolio value", data ? money.formatDollars(held) : "-"),
       ...(history && trusted
@@ -115,6 +141,7 @@ export const investmentsSection = (
               : []),
           ]
         : []),
+      ...(market === null ? [] : [tile("Market change", changeText(money, market))]),
       ...(trusted ? [tile("Net contributions", c ? money.formatSigned(c.netCents) : "-")] : []),
     ],
     chart: history

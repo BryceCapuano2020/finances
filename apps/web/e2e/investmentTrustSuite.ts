@@ -12,7 +12,7 @@ export const defineInvestmentTrustTests = () => {
   test("returns are hidden when deposits are not known", async ({ page }) => {
     await page.goto("/?demo&investments=no-flows#/wealth");
     const s = section(page);
-    await expect(s).toContainText("Portfolio value");
+    await expect(s.locator(".hchart-end")).toContainText("Portfolio");
     await expect(s).not.toContainText("Return");
     await expect(s).not.toContainText("Net contributions");
     await expect(s.locator(".hchart-reference")).toHaveCount(0);

@@ -35,7 +35,7 @@ export const Stat = ({
   bar,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   sub?: string | undefined;
   tone?: "pos" | "neg" | "muted";
   delta?: string | undefined;
