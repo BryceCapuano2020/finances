@@ -30,7 +30,7 @@ test("the Bills card unpaid total equals the Bills left tile, with no due senten
 }) => {
   for (const route of ["/budget", JAN]) {
     await openDemo(page, route);
-    expect(await leftTotal(page)).toBe(cents(await tileValue(page, "Bills left")));
+    expect(await leftTotal(page)).toBe(cents(await tileValue(page, "Bills remaining")));
     await expect(page.getByText(/\d+ due this month/)).toHaveCount(0);
   }
 });

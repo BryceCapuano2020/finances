@@ -83,7 +83,6 @@ const stripTokens = (v: Overview) =>
     v.headline.flexible?.daysLabel,
     v.bills?.label,
     v.bills?.value,
-    v.bills?.next,
   );
 
 const breakdownTokens = (v: Overview) =>

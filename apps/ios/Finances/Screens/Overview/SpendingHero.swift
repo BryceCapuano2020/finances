@@ -53,16 +53,8 @@ struct SpendingHero: View {
     }
 
     private func billsBlock(_ bills: OverviewView.Bills) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Figure(bills.label, text: bills.value)
-            if let next = bills.next {
-                Text(next)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Figure(bills.label, text: bills.value)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var customize: some View {

@@ -46,7 +46,6 @@ public struct OverviewView: Codable, Sendable, Equatable {
     public struct Bills: Codable, Sendable, Equatable {
         public var label: String
         public var value: String
-        public var next: String?
     }
 
     public struct Review: Codable, Sendable, Equatable {

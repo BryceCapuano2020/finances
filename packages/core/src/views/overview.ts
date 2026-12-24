@@ -8,7 +8,6 @@ import { billsView } from "./bills.ts";
 import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 const REVIEW_CAP = 99;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** The Flexible spending block. Without a plan it is only the spent figure. */
 export interface FlexibleBlock {
@@ -29,8 +28,6 @@ export interface FlexibleBlock {
 
 export interface BillsBlock {
   leftCents: Cents;
-  /** `Next: <bill>, <Mon D>`, or null when no due date is known. */
-  nextLabel: string | null;
 }
 
 export interface OverviewStrip {
@@ -41,9 +38,6 @@ export interface OverviewStrip {
   reviewCount: number;
   reviewLabel: string | null;
 }
-
-const dayLabel = (date: IsoDate): string =>
-  `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
 
 const daysToGo = (days: number): string => `${days} ${days === 1 ? "day" : "days"} to go`;
 
@@ -84,14 +78,7 @@ const billsBlock = (
 ): BillsBlock | null => {
   const month = monthOf(period.start);
   const view = billsView(snapshot, month, today, { whole });
-  if (view.leftCents <= 0) return null;
-  const next = view.rows
-    .filter((r) => r.owedCents > 0)
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  return {
-    leftCents: view.leftCents,
-    nextLabel: next ? `Next: ${next.name}, ${dayLabel(next.dueDate)}` : null,
-  };
+  return view.leftCents > 0 ? { leftCents: view.leftCents } : null;
 };
 
 export const overviewStrip = (

@@ -54,7 +54,7 @@ test("the hero has no side column, legend or fills, and draws ticks with gridlin
   expect(await card(page).locator(".spend-grid").count()).toBeGreaterThanOrEqual(3);
   expect(await card(page).locator(".spend-ytick").count()).toBeGreaterThanOrEqual(3);
   const bills = card(page).locator(".hero-stats .hero-fig");
-  await expect(bills.locator(".label")).toHaveText("Bills still to pay");
+  await expect(bills.locator(".label")).toHaveText("Bills remaining");
   await expect(bills.locator(".value")).toHaveText(/^\$[\d,]+$/);
   await expect(card(page).locator(".strip-flex .strip-sub span").nth(1)).toHaveText(
     /^\d+ days to go$/,

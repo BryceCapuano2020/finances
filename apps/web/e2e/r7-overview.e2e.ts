@@ -26,7 +26,7 @@ test.describe("chart states", () => {
     await openDemo(page, "/spending?p=month:2027-01-01");
     await expect(chip(page)).toHaveCount(0);
     await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
-      "Bills still to pay",
+      "Bills remaining",
     ]);
     await expect(hero(page).getByText("days to go")).toHaveCount(0);
     await expect(hero(page).locator(".spend-today")).toHaveCount(0);
