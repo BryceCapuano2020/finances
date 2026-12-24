@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Snapshot } from "../domain.ts";
+import { category, line } from "../insights/testkit.ts";
 import { type ScheduleEntry, scheduleView, settle } from "../schedule/index.ts";
 import { row } from "../testkit/schedule.ts";
+import { planView } from "../views/plan.ts";
 import type { SaveSchedule } from "./schedule.ts";
 import { asAdded } from "./schedule-added.ts";
 import { decided, withFields } from "./schedule-apply.ts";
@@ -124,6 +127,30 @@ describe("a new entry with an old first date that has not ended yet", () => {
 
   it("counts from the first date when it ended yesterday", () => {
     expect(added({ endsOn: "2030-01-31" }).countsFrom).toBeUndefined();
+  });
+});
+
+describe("the Budget view with an old-dated bill that ends later", () => {
+  it("plans the line's amount, and the total and row follow it", () => {
+    const bill = added(
+      { amountCents: -4_300, categoryId: "power", endsOn: "2030-12-31", anchor: "2029-09-05" },
+      "2030-02-20",
+    );
+    const snapshot: Snapshot = {
+      asOf: "2030-02-20",
+      accounts: [],
+      categories: [category({ id: "power", variability: "fixed" })],
+      transactions: [],
+      budget: [line({ categoryId: "power", plannedCents: 1_000, month: "2030-02" })],
+      recurring: [],
+      rules: [],
+      holdings: [],
+      schedule: [bill],
+    };
+    const view = planView(snapshot, "2030-02", { today: "2030-02-20" });
+    const [power] = view.sections.flatMap((s) => s.rows);
+    expect(power).toMatchObject({ id: "power", planCents: 1_000 });
+    expect(view.top.plannedCents).toBe(1_000);
   });
 });
 
