@@ -4,7 +4,7 @@ import { openDemo } from "./helpers.ts";
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const row = (page: import("@playwright/test").Page, name: string) =>
-  page.locator("tr", { has: page.getByRole("rowheader", { name }) });
+  page.locator("table:not(.by-account) tr", { has: page.getByRole("rowheader", { name }) });
 
 test("Wealth is the home for accounts", async ({ page }) => {
   await openDemo(page, "/accounts");
