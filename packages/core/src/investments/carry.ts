@@ -1,4 +1,5 @@
 import type { Cents, DatedBalance, IsoDate, PricePoint } from "../domain.ts";
+import { upperBound } from "../networth/bisect.ts";
 
 export const carriedTotal = (balances: DatedBalance[], date: IsoDate): Cents => {
   const latest = new Map<string, DatedBalance>();
@@ -11,8 +12,23 @@ export const carriedTotal = (balances: DatedBalance[], date: IsoDate): Cents => 
   return total;
 };
 
-export const carriedClose = (prices: PricePoint[], date: IsoDate): Cents => {
-  const sorted = [...prices].sort((a, b) => a.date.localeCompare(b.date));
-  const onOrBefore = sorted.filter((p) => p.date <= date).pop();
-  return (onOrBefore ?? sorted[0])?.closeCents ?? 0;
+const byDate = (a: { date: IsoDate }, b: { date: IsoDate }) => a.date.localeCompare(b.date);
+
+/** `carriedTotal` for one history asked about many days. */
+export const carriedTotals = (balances: DatedBalance[]) => {
+  const sorted = [...balances].sort(byDate);
+  const latest = new Map<string, Cents>();
+  let total = 0;
+  const totals = sorted.map((b) => {
+    total += b.balanceCents - (latest.get(b.accountId) ?? 0);
+    latest.set(b.accountId, b.balanceCents);
+    return total;
+  });
+  return (date: IsoDate): Cents => totals[upperBound(sorted, date, (b) => b.date) - 1] ?? 0;
+};
+
+export const carriedCloses = (prices: PricePoint[]) => {
+  const sorted = [...prices].sort(byDate);
+  return (date: IsoDate): Cents =>
+    (sorted[upperBound(sorted, date, (p) => p.date) - 1] ?? sorted[0])?.closeCents ?? 0;
 };
