@@ -46,7 +46,7 @@ describe("scheduleView", () => {
 
 describe("scheduleRead", () => {
   it("keeps the rows and edits of the screen's window when given older history", () => {
-    const bill = entry({ anchor: "2027-06-05", cadence: monthly(5) });
+    const bill = entry({ amountCents: -9_000, anchor: "2027-06-05", cadence: monthly(5) });
     const old = row("2028-01-05", bill.amountCents, bill.name);
     const range = { from: "2029-01-01", to: "2029-03-31" };
     const read = scheduleRead([bill], [old], range, "2030-02-01", []);
