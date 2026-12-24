@@ -117,7 +117,7 @@ expect "PRs GitHub may decide land before the rest" "$(fast_first 0 1 2 3 4)" "[
 expect "a batch of one kind lands together" "$(fast_first 0 2 3)" "[0 2 3]"
 expect "a batch of only scripts lands together" "$(fast_first 1 4)" "[1 4]"
 
-eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p;/^merged_pr()/p;/^raise_merged()/,/^}/p' "$here/merge-pr.sh")"
 report() {
   (
     set -euo pipefail
@@ -140,6 +140,15 @@ printf '> test\n\033[31m FAIL \033[39m src/a/b.test.ts > suite > adds cents\n Te
   report_fail 1635 vsha "It fails local CI alone." "$tmp/empty.log" "$tmp/check.log" 2>/dev/null
 )
 expect "report_fail lists vitest failures with their workspace" "$(grep -F 'b.test.ts' "$tmp/logdir2/verdicts/vsha.md" 2>/dev/null)" "packages/core/src/a/b.test.ts > suite > adds cents"
+printf '  1) [chromium] \xe2\x80\xba e2e/holdout/feat/secret.e2e.ts:3:1 \xe2\x80\xba hidden name\n FAIL  src/holdout/secret.test.ts > hidden name\n' >"$tmp/hidden.log"
+(
+  logdir="$tmp/logdir3" verify_dir="$tmp/none" root="$tmp" dry=false
+  git() { echo abc1234; }
+  gh() { case "$*" in *"--jq .merged"*) echo true ;; *-f\ title=*) echo "$*" >"$tmp/issue" ;; esac; }
+  report_fail 1636 hsha "It fails local CI alone." "$tmp/hidden.log" "$tmp/check.log" 2>/dev/null
+)
+expect "the issue names the failing file, head and main" "$(grep -c -e 'packages/core/src/a/b.test.ts' -e 'Head hsha, main abc1234' "$tmp/issue" 2>/dev/null)" 2
+expect "the issue holds no hidden test name or path" "$(grep -ciE 'holdout|hidden|secret' "$tmp/issue" 2>/dev/null)" 0
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
@@ -460,7 +469,10 @@ case "$all" in
     jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
   *"pulls?state=open"*) jq -s 'map(select(.state == "open"))' "$BOX"/pr/*.json | jq -r "$filter" ;;
   *"-X PUT"*/merge*) n="${all#*pulls/}"; echo "merge ${n%%/*}" >>"$BOX/calls"; land_elsewhere "${n%%/*}" >/dev/null 2>&1; event="MERGING${n%%/*}"; eval "${!event:-}" >/dev/null 2>&1; true ;;
-  *"-X POST"*statuses/*) sha="${all#*statuses/}"; state="${all#*state=}"; echo "status ${sha%% *} ${state%% *}" >>"$BOX/calls" ;;
+  *"-X POST"*statuses/*) sha="${all#*statuses/}"; state="${all#*state=}"; echo "status ${sha%% *} ${state%% *}" >>"$BOX/calls"; echo "text ${state%% *} ${all#*description=}" >>"$BOX/raised" ;;
+  *"issues?state=open"*) [ ! -e "$BOX/issues.json" ] || jq -r "$filter" "$BOX/issues.json" ;;
+  "api repos/{owner}/{repo}/issues -f title="*) echo "issue $all" >>"$BOX/raised" ;;
+  "api repos/{owner}/{repo}/issues/"*"/comments -f body="*) n="${all#*issues/}"; echo "comment ${n%%/*} ${all#*body=}" >>"$BOX/raised" ;;
   "api repos/{owner}/{repo}/pulls/"*)
     n="${all#*pulls/}"; n="${n%% *}"
     [ ! -e "$BOX/unreadable/$n" ] || exit 1
@@ -512,6 +524,7 @@ NPM
   echo "node: $(cat "$box/node" 2>/dev/null | tr '\n' ' ')"
   echo "fails: $(cat "$box/verify/verdicts/"*.md | grep -c '^Verdict: FAIL')"
   cat "$box/out"
+  cat "$box/raised" 2>/dev/null
   rm -rf "$box"
 )
 said() { grep -cE "$1" <<<"$run"; }
@@ -637,11 +650,13 @@ run="$(IOS=1 lock_wait : 1 2)"
 expect "a running iPhone build holds up no other PR" "$(head -n 1 <<<"$run")" "rc=1 locks=free status head2 pending;tested file2;status head2 success;merge 2;"
 
 run="$(during take_lock 1)"
-expect "a run that lost the merge lock during the test merges nothing" "$(outcome)" "rc=70 locks=held status head1 pending;tested file1;status head1 error; fails: 0 "
+expect "a run that lost the merge lock during the test merges nothing" "$(outcome)" "rc=71 locks=held status head1 pending;tested file1;status head1 error; fails: 0 "
 run="$(AFTER_LOCK=take_lock lock_wait : 1)"
-expect "a run that lost the merge lock does not test" "$(outcome)" "rc=70 locks=held status head1 pending;status head1 error; fails: 0 "
+expect "a run that lost the merge lock does not test" "$(outcome)" "rc=71 locks=held status head1 pending;status head1 error; fails: 0 "
 run="$(MERGING1=take_lock lock_wait : 1 2)"
-expect "a merge lock lost between two merges stops before the next" "$(first)" "rc=70 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error;"
+expect "a merge lock lost between two merges stops before the next" "$(first)" "rc=71 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error;"
+run="$(MERGING1=take_lock lock_wait : --ready)"
+expect "--ready stops on a lost lock after a merge" "$(head -n 1 <<<"$run" | grep -c '^rc=71 ') $(said '^Looking for more ready PRs\.$')" "1 0"
 run="$(MERGING1="$waits2" lock_wait : 1 2)"
 expect "a hold put on a later PR while an earlier one merges counts" "$(first)" "rc=0 locks=free status head1 pending;status head2 pending;tested file1 file2;status head1 success;merge 1;status head2 error;"
 run="$(MERGING1='echo "Verdict: FAIL" >"$BOX/verify/verdicts/$(cat "$BOX/head2").md"; git_in verify commit -qam fail; git_in verify push -q' lock_wait : 1 2)"
@@ -649,22 +664,25 @@ expect "a FAIL written for a later PR while an earlier one merges counts" "$(fir
 run="$(PRS=3 MERGING1="$waits2" lock_wait : 1 2 3)"
 expect "the PRs after a held one are tested again without it" "$(first)" "rc=0 locks=free status head1 pending;status head2 pending;status head3 pending;tested file1 file2 file3;status head1 success;merge 1;status head2 error;tested file1 file3;status head3 success;merge 3;"
 run="$(during 'land_elsewhere 1; exit 1' 1)"
-expect "a PR merged elsewhere during a failing test gets no red status" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 success; fails: 1 "
+expect "a PR merged elsewhere during a failing test stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+expect "its status says it merged elsewhere" "$(said '^text failure Verdict PASS\. Merged elsewhere before this run failed$')" 1
+expect "it raises one issue for a person" "$(said '^issue .*title=merged PR #1 fails its merge test') $(said 'labels\[\]=needs-lead') $(said '^comment 1 Verifier FAIL')" "1 1 1"
+run="$(BEFORE='echo "[{\"number\": 40, \"title\": \"merged PR #1 fails its merge test\"}]" >"$BOX/issues.json"' during 'land_elsewhere 1; exit 1' 1)"
+expect "an open issue gets a comment instead" "$(said '^issue ') $(said '^comment 40 PR #1 merged elsewhere')" "0 1"
 run="$(during 'exit 1' 1)"
 expect "a failing PR that is still open stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+expect "a failing PR that is still open raises no issue" "$(said '^issue ')" 0
 run="$(during 'land_elsewhere 1; touch "$BOX/unreadable/1"; exit 1' 1)"
 expect "a failing PR GitHub cannot show stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
 
 broken='touch "$BOX/e2e_fails"'
-lost="rc=70 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 error;status head2 error; fails: 0 "
+lost="rc=71 locks=held status head1 pending;status head2 pending;tested file1 file2;status head1 error;status head2 error; fails: 0 "
 run="$(AFTER_LOCK="$broken" during take_lock 1 2)"
 expect "a lock lost during a failing test writes no FAIL" "$(outcome)" "$lost"
 run="$(AFTER_LOCK="$broken" RERUN1=take_lock lock_wait : 1 2)"
 expect "a lock lost during the rerun writes no FAIL" "$(outcome)" "$lost"
 run="$(AFTER_LOCK="$broken" RERUN2=take_lock lock_wait : 1 2)"
-expect "a lock lost while blaming a PR writes no FAIL" "$(outcome | grep -o 'rc=70 .*fails: 0' | grep -c 'status head1 error;')" 1
-run="$(during 'set_pr 1 ".head.sha = \"feedface\" | .merged = true | .state = \"closed\""; exit 1' 1)"
-expect "a failed head that is not the merged one stays red" "$(outcome)" "rc=1 locks=free status head1 pending;tested file1;status head1 failure; fails: 1 "
+expect "a lock lost while blaming a PR writes no FAIL" "$(outcome | grep -o 'rc=71 .*fails: 0' | grep -c 'status head1 error;')" 1
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
   gh() { local arg; for arg in "$@"; do case "$arg" in description=*) arg="${arg#description=}"; echo "${#arg}" >"$tmp/length" ;; esac; done; }

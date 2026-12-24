@@ -30,6 +30,7 @@ if $ready; then
       code=0
       "$0" "$@" || code=$?
       [ "$code" -ne 70 ] || exit 70
+      [ "$code" -ne 71 ] || exit 71
       [ "$code" -lt 128 ] && { [ -s "$MERGE_PR_STATE/merged" ] || [ -e "$MERGE_PR_STATE/changed" ]; } || exit "$code"
       if [ "$(main_scripts || echo "$started_with")" != "$started_with" ]; then
         echo "The scripts changed on main, so this run stops. Start it again to use the new ones."
@@ -94,10 +95,12 @@ verdict_note() {
 
 status() { local note; note="$(verdict_note "$1")$3"; gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="${note:0:140}" >/dev/null 2>&1 || true; }
 
+merged_pr() { [ "$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .merged 2>/dev/null)" = true ]; }
+
 merged_elsewhere() {
   local i
   for i in "${!heads[@]}"; do
-    [ "${heads[$i]}" != "$1" ] || { [ "$(gh api "repos/{owner}/{repo}/pulls/${prs[$i]}" --jq 'select(.merged) | .head.sha' 2>/dev/null)" = "$1" ]; return; }
+    [ "${heads[$i]}" != "$1" ] || { merged_pr "${prs[$i]}"; return; }
   done
   return 1
 }
@@ -106,8 +109,8 @@ resolve() {
   local state="$2" note="${3:-}"
   pending="${pending// $1 / }"
   [ "$state" != merged ] && ! $dry || return 0
-  if [ "$state" != success ] && merged_elsewhere "$1"; then
-    state=success note="Already merged, so not judged here: $note"
+  if [ "$state" = failure ] && merged_elsewhere "$1"; then
+    note="Merged elsewhere before this run failed"
   fi
   status "$1" "$state" "$note" || true
 }
@@ -259,6 +262,21 @@ report_fail() {
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
 $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+  ! merged_pr "$pr" || raise_merged "$pr" "$head" "${@:4}"
+}
+
+raise_merged() {
+  local pr="$1" head="$2" title files body open
+  title="merged PR #$pr fails its merge test"
+  files="$(failed_tests "${@:3}" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec|e2e)\.tsx?' | grep -v holdout | sort -u || true)"
+  body="PR #$pr merged elsewhere before this merge run failed it. Head $head, main $(git -C "$root" rev-parse --short origin/main). Failing files:
+$(printf '%s\n' "${files:-see the merge log}" | sed 's/^/- /')"
+  open="$(gh api --paginate 'repos/{owner}/{repo}/issues?state=open&per_page=100' --jq ".[] | select(.title == \"$title\") | .number" 2>/dev/null | head -n 1)" || true
+  if [ -n "$open" ]; then
+    gh api "repos/{owner}/{repo}/issues/$open/comments" -f body="$body"
+  else
+    gh api "repos/{owner}/{repo}/issues" -f title="$title" -f body="$body" -f 'labels[]=needs-lead'
+  fi >/dev/null 2>&1 || echo "Could not raise an issue for merged PR #$pr." >&2
 }
 
 ran_out() {
@@ -576,17 +594,17 @@ install() {
 
 stop_round() {
   local head
-  for head in $pending; do resolve "$head" error "$1. No test failed"; done
-  echo "$1, so this round stops. No test failed." >&2
-  exit 70
+  for head in $pending; do resolve "$head" error "$2. No test failed"; done
+  echo "$2, so this round stops. No test failed." >&2
+  exit "$1"
 }
 
-install_or_stop() { install || stop_round "The install failed"; }
+install_or_stop() { install || stop_round 70 "The install failed"; }
 
 lock_or_stop() {
   $holding_remote || return 0
   git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || true
-  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || stop_round "This run no longer holds the merge lock"
+  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || stop_round 71 "This run no longer holds the merge lock"
 }
 
 stack() {
