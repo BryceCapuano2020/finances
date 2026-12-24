@@ -34,6 +34,20 @@ const startOf = (balances: DatedBalance[], from: IsoDate, to: IsoDate): IsoDate 
   return first > from ? first : from;
 };
 
+const balanceDate = (balances: DatedBalance[], date: IsoDate): IsoDate =>
+  balances.reduce((latest, b) => (b.date <= date && b.date > latest ? b.date : latest), "");
+
+const empty = (accountId: string, startDate: IsoDate | null): AccountReturn => ({
+  accountId,
+  startDate,
+  startValueCents: 0,
+  valueCents: 0,
+  valueChangeCents: 0,
+  netContributionsCents: 0,
+  marketChangeCents: 0,
+  twr: null,
+});
+
 const accountReturn = (
   account: Account,
   input: InvestmentInput,
@@ -43,14 +57,16 @@ const accountReturn = (
   const balances = input.balances.filter((b) => b.accountId === account.id);
   const flows = input.flows.filter((f) => f.accountId === account.id);
   const startDate = startOf(balances, from, to);
-  const startValueCents = startDate === null ? null : carriedTotal(balances, startDate);
   const valueCents = balances.some((b) => b.date > to)
     ? carriedTotal(balances, to)
     : account.balanceCents;
+  const startValueCents = startDate === null ? null : carriedTotal(balances, startDate);
+  if (flows.length === 0 && valueCents === 0 && !startValueCents)
+    return empty(account.id, startDate);
   const valueChangeCents = startValueCents === null ? null : valueCents - startValueCents;
   const known = startDate !== null && flows.length > 0;
   const netContributionsCents = known
-    ? contributionsSummary(flows, addDays(startDate, 1), to).netCents
+    ? contributionsSummary(flows, addDays(balanceDate(balances, startDate), 1), to).netCents
     : null;
   return {
     accountId: account.id,

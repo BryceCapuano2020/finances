@@ -128,6 +128,35 @@ describe("investmentReturns", () => {
     expect(figures(portfolio)).toEqual([null, 70_000, null, null, null]);
   });
 
+  it.each([
+    ["a deposit", 300, 1_500, [30_000, 20_000]],
+    ["a withdrawal", -300, 900, [-30_000, 20_000]],
+  ])("does not read %s on a first day with no balance as market", (_, moved, end, split) => {
+    const gap = input(
+      [invest("a", end)],
+      [at("a", "2029-12-31", 1_000), at("a", "2030-01-05", end)],
+      [flow("a", FROM, moved)],
+    );
+    const [a] = investmentReturns(gap, FROM, TO).accounts;
+    expect([a?.netContributionsCents, a?.marketChangeCents]).toEqual(split);
+  });
+
+  it.each([
+    ["was never funded", [at("e", FROM, 0), at("e", TO, 0)]],
+    ["was emptied before the range", [at("e", "2029-01-01", 90), at("e", "2029-02-01", 0)]],
+    ["opened after the range", [at("e", "2031-01-01", 5)]],
+    ["has no balance rows", []],
+  ])("lets an account that %s change nothing", (_, balances) => {
+    const withEmpty = input(
+      [...first.accounts, invest("e", 0)],
+      [...first.balances, ...balances],
+      first.flows,
+    );
+    const { portfolio, accounts } = investmentReturns(withEmpty, FROM, TO);
+    expect(accounts[1]).toMatchObject({ valueChangeCents: 0, marketChangeCents: 0, twr: null });
+    expect(figures(portfolio)).toEqual([1_000_000, 1_265_000, 265_000, 100_000, 165_000]);
+  });
+
   it("totals no accounts as zero", () => {
     expect(figures(investmentReturns(input([], []), FROM, TO).portfolio)).toEqual([0, 0, 0, 0, 0]);
   });
