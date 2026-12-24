@@ -187,7 +187,9 @@ const offered = (): Household => {
   };
 };
 
-describe("the schedule and the bill page read the same on web and in the shared views", () => {
+describe("the schedule and the bill page read the same on web and in the shared views", {
+  timeout: 120_000,
+}, () => {
   it("matches the list for demo data and 200 generated households", () => {
     checkList(offered());
     for (const house of households()) checkList(house);

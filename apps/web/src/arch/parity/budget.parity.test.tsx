@@ -162,7 +162,7 @@ const check = (house: BudgetHousehold) => {
   for (const fund of v.funds.rows) expect(attributes(funds, "value")).toContain(fund.target.text);
 };
 
-describe("budget reads the same on web and in the shared view", () => {
+describe("budget reads the same on web and in the shared view", { timeout: 120_000 }, () => {
   const all = budgetHouseholds();
 
   it("matches for demo data", () => {

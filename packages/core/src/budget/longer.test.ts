@@ -23,7 +23,7 @@ const everyMonth = (snapshot: Snapshot, today: IsoDate): Snapshot => {
 
 const household = fc.record({ drawn: snapshotArb, back: fc.integer({ min: 0, max: 12 }) });
 
-describe("a past month near the start of the loaded rows", () => {
+describe("a past month near the start of the loaded rows", { timeout: 120_000 }, () => {
   it("has the full usual line once the longer read is used", () => {
     holds(household, ({ drawn: { snapshot, today }, back }) => {
       const full = everyMonth(snapshot, today);

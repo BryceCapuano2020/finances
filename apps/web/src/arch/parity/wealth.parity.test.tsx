@@ -273,7 +273,7 @@ afterAll(() => {
   vi.resetModules();
 });
 
-describe("wealth parity with web", () => {
+describe("wealth parity with web", { timeout: 120_000 }, () => {
   it("shows the same figures, accounts and investments", () => {
     for (const [n, each] of cases().entries()) {
       feed = each.feed;

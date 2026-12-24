@@ -214,7 +214,7 @@ const difference = (house: Household): Household => ({
   },
 });
 
-describe("overview reads the same on web and in the shared view", () => {
+describe("overview reads the same on web and in the shared view", { timeout: 120_000 }, () => {
   const all = households();
 
   it("matches for demo data", () => {

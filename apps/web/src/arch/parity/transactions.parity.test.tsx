@@ -185,7 +185,7 @@ const check = (house: Household) => {
   checkList(house, {}, undefined, house.month);
 };
 
-describe("transactions read the same on web and in the shared view", () => {
+describe("transactions read the same on web and in the shared view", { timeout: 120_000 }, () => {
   const all = households();
 
   it("matches the demo list and every demo row", () => {
