@@ -112,6 +112,14 @@ it("undoes every batch of a 3 batch sync in one call and one write", async () =>
   expect((await undoOnce(db)).status).toBe(409);
 });
 
+it("closes the alerts of the bank the undo pauses", async () => {
+  const { db } = await syncedRun();
+  await db.prepare("INSERT INTO check_alerts VALUES ('item_error', 'item-1', '2030-11-01')").run();
+  expect((await undoOnce(db)).status).toBe(200);
+  const open = await db.prepare("SELECT COUNT(*) AS n FROM check_alerts").first<{ n: number }>();
+  expect(open?.n).toBe(0);
+});
+
 it("changes nothing when the undo write fails, so one retry undoes the whole run", async () => {
   const { db, before, synced } = await syncedRun();
   const { wrapped } = countingBatches(db, true);

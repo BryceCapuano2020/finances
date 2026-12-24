@@ -1,4 +1,5 @@
 import type { ChangeRow } from "@finances/core";
+import { closeQuietAlerts } from "../../checks/closing.ts";
 import { changeLog } from "../../db/changes/capture.ts";
 import { byKey, capture } from "../../db/changes/index.ts";
 import { closeSpent } from "../../db/changes/spent.ts";
@@ -156,6 +157,7 @@ export const undoLink = async (
             "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
           )
           .bind(error, stamp, itemId),
+        closeQuietAlerts(db),
       ],
     },
   });
