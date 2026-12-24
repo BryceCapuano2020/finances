@@ -12,6 +12,15 @@ export interface BreakdownSplit {
   inside: number[];
 }
 
+export interface Ranked {
+  cents: number;
+  name: string;
+  id: string;
+}
+
+export const bySpend = (a: Ranked, b: Ranked): number =>
+  b.cents - a.cents || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
 /**
  * Shown amounts for category totals ranked largest first. The named rows and Other add up to the
  * shown total, and the rows inside Other add up to Other. The Breakdown and Group by Category both
