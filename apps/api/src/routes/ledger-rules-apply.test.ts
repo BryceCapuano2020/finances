@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "../db/ledger.ts";
@@ -15,11 +15,12 @@ const setup = async () => {
   ]);
   await store.setOverride("t3", { categoryId: "c1" });
   const app = ledgerRoutes(() => store);
-  const send = async (method: string, path: string, body?: unknown) => {
+  // `raw` is sent as is, for bodies that JSON.stringify cannot make.
+  const send = async (method: string, path: string, body?: unknown, raw?: string) => {
     const res = await app.request(path, {
       method,
       headers: { "content-type": "application/json" },
-      body: body === undefined ? null : JSON.stringify(body),
+      body: raw ?? (body === undefined ? null : JSON.stringify(body)),
     });
     return {
       status: res.status,
@@ -83,6 +84,47 @@ it("applies only the saved rule and keeps a manual category", async () => {
 it("rejects an unknown rule id", async () => {
   const { send } = await setup();
   expect((await send("POST", "/rules/apply", { ruleId: "nope" })).status).toBe(404);
+});
+
+// Without a `today` in the body the route uses the clock, and the rows are dated 2030.
+const pinClock = () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2030-06-01T12:00:00Z") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+};
+
+it.each([
+  ["a number ruleId", '{"ruleId":5}'],
+  ["a null ruleId", '{"ruleId":null}'],
+  ["a list ruleId", '{"ruleId":["r1"]}'],
+  ["malformed JSON", "{not json"],
+  ["a body that is not an object", '"r1"'],
+  ["a blank body", "  "],
+])("refuses to apply with %s and writes nothing", async (_, raw) => {
+  pinClock();
+  const { store, send, rows } = await setup();
+  await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "c2" },
+  });
+  const before = await rows();
+  expect((await send("POST", "/rules/apply", undefined, raw)).status).toBe(400);
+  expect(await rows()).toEqual(before);
+});
+
+it.each([
+  ["no body", undefined],
+  ["an empty object", {}],
+])("applies every rule with %s", async (_, body) => {
+  pinClock();
+  const { store, send, rows } = await setup();
+  await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "c2" },
+  });
+  expect((await send("POST", "/rules/apply", body)).status).toBe(200);
+  expect((await rows()).find((t) => t.id === "t1")?.categoryId).toBe("c2");
 });
 
 it("refuses a restore that would name a category merged away since", async () => {
