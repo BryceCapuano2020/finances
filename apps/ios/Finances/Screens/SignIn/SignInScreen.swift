@@ -44,12 +44,12 @@ struct SignInScreen: View {
         checking = true
         error = nil
         Task {
-            let refusal = await store.signIn(credentials)
+            let refusal = await store.signIn(credentials) {
+                demo = false
+                saved = form.credentials == credentials
+            }
             checking = false
-            if refusal == nil { demo = false }
-            guard form.credentials == credentials else { return }
-            saved = refusal == nil
-            error = refusal
+            if form.credentials == credentials { error = refusal }
         }
     }
 
