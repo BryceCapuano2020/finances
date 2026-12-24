@@ -131,6 +131,8 @@ struct MerchantScreen: View {
         }
         if asked == "excluded", let row = view?.visits?.first {
             try? await store.patch([row.id], RowPatch(countAsSpending: .some(false)))
+            try? await Task.sleep(for: .milliseconds(600))
+            proxy.scrollTo(row.id, anchor: .center)
         }
         if asked == "rename" {
             try? await Task.sleep(for: .milliseconds(600))
