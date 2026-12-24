@@ -25,6 +25,15 @@ export const formatCents = (cents: number, options: MoneyOptions = {}): string =
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
 
+/** With `whole`, cents that show as $0 get no arrow. */
+export const changeOf = (
+  value: number,
+  { whole = false }: { whole?: boolean } = {},
+): { arrow: "up" | "down" | null; size: number } => {
+  const size = whole && Math.round(Math.abs(value) / 100) === 0 ? 0 : Math.abs(value);
+  return { arrow: size === 0 ? null : value > 0 ? "up" : "down", size };
+};
+
 export const formatNet = (spentCents: number, options: MoneyOptions = {}): string =>
   spentCents < 0 ? formatSigned(-spentCents, options) : formatDollars(spentCents, options);
 

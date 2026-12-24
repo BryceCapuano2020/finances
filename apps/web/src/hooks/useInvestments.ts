@@ -1,12 +1,9 @@
+import type { InvestmentPerformance } from "@finances/core";
 import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../api.ts";
 import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
-import {
-  type InvestmentPerformance,
-  type InvestmentRange,
-  investmentFrom,
-} from "../lib/investments.ts";
+import { type InvestmentRange, investmentFrom } from "../lib/investments.ts";
 import { useBankRows } from "../lib/listEdits.ts";
 
 export const useInvestments = (range: InvestmentRange) => {

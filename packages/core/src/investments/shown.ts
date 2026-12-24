@@ -23,11 +23,14 @@ const UNKNOWN = {
   marketChangeCents: null,
 };
 
+export const shownReturn = (row: AccountReturn, stale: ReadonlySet<string>): AccountReturn =>
+  stale.has(row.accountId) ? { ...row, ...UNKNOWN, twr: null } : row;
+
 export const shownReturns = (
   { accounts, portfolio, depositsKnown }: InvestmentReturns,
   stale: ReadonlySet<string>,
 ): InvestmentReturns => {
-  const hide = (a: AccountReturn) => (stale.has(a.accountId) ? { ...a, ...UNKNOWN, twr: null } : a);
+  const hide = (a: AccountReturn) => shownReturn(a, stale);
   const anyStale = accounts.some((a) => stale.has(a.accountId));
   return {
     depositsKnown,

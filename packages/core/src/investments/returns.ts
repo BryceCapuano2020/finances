@@ -1,5 +1,6 @@
 import { addDays } from "../dates.ts";
 import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+import { smoothDips } from "../networth/smooth.ts";
 import { newMoney, oneSidedMoves, returnFlows } from "./arrivals.ts";
 import { carriedTotal } from "./carry.ts";
 import type { Return } from "./chain.ts";
@@ -110,7 +111,11 @@ const accountReturn = (
   to: IsoDate,
   until?: IsoDate,
 ): AccountReturn => {
-  const balances = input.balances.filter((b) => b.accountId === account.id);
+  const balances = smoothDips(
+    input.balances
+      .filter((b) => b.accountId === account.id)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
   const flows = newMoney(
     balances,
     input.flows.filter((f) => f.accountId === account.id),

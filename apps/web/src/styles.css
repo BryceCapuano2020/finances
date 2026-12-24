@@ -3051,7 +3051,10 @@ main:focus {
   margin-bottom: var(--s4);
   min-height: 84px;
 }
-@media (max-width: 900px) {
+.investments .tiles:empty {
+  display: none;
+}
+@media (max-width: 600px) {
   .investments .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5001,4 +5004,109 @@ tr:focus-within .account-actions .btn.icon-only,
 .rule-field-body input,
 .rule-field-body button {
   scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s4));
+}
+
+.change-figure {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.holding-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
+}
+.holding-ratio {
+  margin-left: var(--s2);
+}
+.returns-range {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.investments-end {
+  margin-left: auto;
+  margin-right: var(--s2);
+  align-self: center;
+}
+section[aria-label="Returns"] {
+  container-type: inline-size;
+}
+.returns-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+@container (min-width: 460px) {
+  .returns-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.obj .obj-row[data-holding],
+.obj .obj-row[data-row="cash-other"] {
+  padding-block: var(--s3);
+}
+.by-account a {
+  color: inherit;
+  text-decoration: none;
+}
+.by-account a:hover {
+  text-decoration: underline;
+}
+
+.by-account {
+  width: 100%;
+  margin-top: var(--s5);
+  border-collapse: collapse;
+  text-align: right;
+}
+.by-account th,
+.by-account td {
+  padding: var(--s2) 0 var(--s2) var(--s4);
+  font-weight: 400;
+  vertical-align: top;
+}
+.by-account thead th {
+  font-weight: 500;
+}
+.by-account th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.by-account th .sub {
+  display: block;
+}
+@media (max-width: 600px) {
+  .by-account,
+  .by-account thead,
+  .by-account tbody {
+    display: block;
+  }
+  .by-account tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--s3);
+  }
+  .by-account th:first-child {
+    grid-column: 1 / -1;
+  }
+  .by-account th,
+  .by-account td {
+    padding-left: 0;
+    text-align: left;
+  }
+  .by-account tbody th {
+    padding-bottom: 0;
+  }
+  .by-account tbody th a {
+    margin-bottom: calc(-1 * var(--s2));
+  }
+  .by-account td {
+    padding-top: 0;
+  }
+  .by-account thead th:first-child {
+    padding-bottom: 0;
+  }
 }

@@ -1,5 +1,4 @@
 import {
-  accountHoldings,
   accountLead,
   accountRowIds,
   accountRowName,
@@ -19,9 +18,9 @@ import { SPARK_DAYS, useAccountHistory } from "../../hooks/useAccountHistory.ts"
 import { useActivity } from "../../hooks/useActivity.ts";
 import { balanceSeries } from "../../lib/accountData.ts";
 import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
-import { accountBalance, formatDollars, rowShown } from "../../lib/format.ts";
+import { accountBalance, rowShown } from "../../lib/format.ts";
 import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
-import { brandTransactions, coreSnapshot, coreTransactions } from "../../lib/merchant.ts";
+import { brandTransactions, coreTransactions } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
 import { readLocation, replace, setParams } from "../../router.ts";
 import { AccountLogo } from "../accounts/AccountLogo.tsx";
@@ -29,6 +28,8 @@ import { AgeFigure } from "../accounts/AgeFigure.tsx";
 import { RenameField, renamedTo } from "../accounts/RenameField.tsx";
 import { ACCOUNT_TYPES } from "../accounts/types.ts";
 import { useAccountChecks, useSaveAccount } from "../accounts/useAccounts.ts";
+import { AccountReturns } from "./AccountReturns.tsx";
+import { HoldingList } from "./HoldingList.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
 
@@ -76,7 +77,6 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
   if (!account) return null;
 
   const name = accountRowName(account);
-  const holdings = account.type === "investment" ? accountHoldings(coreSnapshot(snapshot), id) : [];
   const series = balanceSeries(balances.rows, account, checks.linkedOn(account), {
     from: addDays(today, -SPARK_DAYS),
     to: today,
@@ -137,31 +137,27 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
             <AgeFigure account={account} checks={checks} />
           </PropertyRow>
         </div>
-        {series.length > 1 ? (
-          <div className="obj-chart-wrap">
-            <div className="obj-chart-head">
-              <span className="label">Last 90 days</span>
+        <div className="obj-lead">
+          {series.length > 1 ? (
+            <div className="obj-chart-wrap">
+              <div className="obj-chart-head">
+                <span className="label">Last 90 days</span>
+              </div>
+              <Sparkline
+                values={series}
+                width={520}
+                height={120}
+                label={`${name} balance, 90 days`}
+              />
             </div>
-            <Sparkline
-              values={series}
-              width={520}
-              height={120}
-              label={`${name} balance, 90 days`}
-            />
-          </div>
-        ) : null}
-        {holdings.length > 0 ? (
-          <ObjectSection title="Holdings">
-            <ul className="obj-rows">
-              {holdings.map((h) => (
-                <li className="obj-row" key={h.symbol} data-holding={h.symbol}>
-                  <span className="obj-row-main">{h.symbol}</span>
-                  <span className="num">{formatDollars(h.valueCents)}</span>
-                </li>
-              ))}
-            </ul>
-          </ObjectSection>
-        ) : null}
+          ) : null}
+          {account.type === "investment" ? (
+            <>
+              <HoldingList accountId={id} />
+              {variant === "page" && !account.hidden ? <AccountReturns account={account} /> : null}
+            </>
+          ) : null}
+        </div>
         <ObjectSection
           title="Transactions"
           aside={

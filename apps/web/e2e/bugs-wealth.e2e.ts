@@ -55,13 +55,12 @@ test.describe("desktop", () => {
     await expect(page.locator("main h1")).not.toBeFocused();
   });
 
-  test("hiding an investment account moves the Performance chart end with the tile", async ({
+  test("hiding an investment account moves the Performance chart end with the account", async ({
     page,
   }) => {
     await openDemo(page, "/wealth");
     await page.getByRole("button", { name: "Hide Roth IRA" }).click();
-    const tile = page.locator(".investments .tile", { hasText: "Portfolio value" }).locator(".num");
-    const value = await tile.first().innerText();
+    const value = await page.locator('tr:has(a[data-account-id="brokerage"]) .balance').innerText();
     await expect(
       page.locator(".investments .hchart text", { hasText: value }).first(),
     ).toBeVisible();
