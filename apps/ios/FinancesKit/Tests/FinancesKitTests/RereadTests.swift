@@ -44,7 +44,6 @@ struct RereadTests {
     @Test func comingBackAfterFiveMinutesReadsAgain() async throws {
         let (store, _) = try await loaded()
         let read = try #require(store.readAt)
-        try await Task.sleep(for: .seconds(5))
         await store.returned(at: read + .seconds(299))
         #expect(await title(store) == "Bakery")
         await store.returned(at: read + .seconds(301))
