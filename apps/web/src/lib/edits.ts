@@ -44,23 +44,6 @@ export const deleteRule = (s: Snapshot, id: string): Snapshot => ({
   rules: s.rules.filter((r) => r.id !== id),
 });
 
-export const moveRuleTo = (s: Snapshot, id: string, to: number): Snapshot => {
-  const from = s.rules.findIndex((r) => r.id === id);
-  if (from < 0) return s;
-  const rules = [...s.rules];
-  const [moved] = rules.splice(from, 1);
-  if (moved) rules.splice(Math.max(0, Math.min(rules.length, to)), 0, moved);
-  return { ...s, rules };
-};
-
-export const reinsertRules = (current: Rule[], restored: Rule[], order: string[]): Rule[] => {
-  const rank = (id: string) => {
-    const at = order.indexOf(id);
-    return at < 0 ? order.length : at;
-  };
-  return [...current, ...restored].sort((a, b) => rank(a.id) - rank(b.id));
-};
-
 export const setRules = (s: Snapshot, rules: Rule[]): Snapshot => ({ ...s, rules });
 
 export const setMonthLines = (s: Snapshot, month: IsoMonth, lines: BudgetLine[]): Snapshot => ({
@@ -72,3 +55,5 @@ export const setBudgetSettings = (s: Snapshot, budgetSettings: BudgetSettings): 
   ...s,
   budgetSettings,
 });
+
+export { moveRuleTo, reinsertRules } from "@finances/views/rules/order";
