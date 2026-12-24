@@ -2,6 +2,7 @@ import { addMonths } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { categoryAverages } from "./averages.ts";
+import { bySpend } from "./breakdown-split.ts";
 import { vsAverageCents } from "./figures.ts";
 import { budgetFor } from "./for-month.ts";
 import { monthLines } from "./month-lines.ts";
@@ -95,7 +96,7 @@ const rank = (rows: Transaction[]): MerchantSpend[] => {
   for (const r of rows) {
     const id = sourceMerchantOf(r);
     const seen = totals.get(id);
-    const newest = !seen || r.date >= seen.date;
+    const newest = !seen || r.date > seen.date || (r.date === seen.date && r.merchant < seen.name);
     totals.set(id, {
       name: newest ? r.merchant : (seen?.name ?? r.merchant),
       date: newest ? r.date : (seen?.date ?? r.date),
@@ -105,7 +106,7 @@ const rank = (rows: Transaction[]): MerchantSpend[] => {
   return [...totals]
     .map(([id, { name, cents }]) => ({ id, name, cents }))
     .filter((m) => m.cents > 0)
-    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
+    .sort(bySpend)
     .slice(0, TOP_MERCHANTS);
 };
 
