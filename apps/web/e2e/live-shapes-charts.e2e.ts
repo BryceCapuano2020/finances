@@ -1,4 +1,4 @@
-import { investmentPerformance } from "@finances/core";
+import { type Account, investmentPerformance } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive } from "./liveApi.ts";
@@ -112,10 +112,9 @@ for (const size of [
       await expect(hub.locator(".sankey-value")).not.toContainText("$");
     });
 
-    test("investments with late history, a partial last day and early SPY prices render clean", async ({
-      page,
-    }) => {
+    const lateHistory = (deposits: Partial<Account>) => {
       const account = (id: string, balanceCents: number) => ({
+        ...deposits,
         id,
         source: "plaid" as const,
         externalId: id,
@@ -131,7 +130,7 @@ for (const size of [
         date,
         balanceCents,
       });
-      const payload = investmentPerformance(
+      return investmentPerformance(
         {
           accounts: [account("a1b2", 1_100_000), account("c3d4", 400_000)],
           balances: [
@@ -149,15 +148,43 @@ for (const size of [
         "2025-12-10",
         "2026-12-10",
       );
+    };
+
+    const section = async (page: Page, deposits: Partial<Account>) => {
+      const payload = lateHistory(deposits);
       await openLive(page, "/wealth", {
         "GET /api/investments/performance": (r) => r.fulfill(json(payload)),
       });
       const s = page.locator('section[aria-label="Investment performance"]');
       await expect(s.locator(".hchart-line")).toHaveCount(1);
+      return s;
+    };
+
+    test("investments with late history, a partial last day and early SPY prices render clean", async ({
+      page,
+    }) => {
+      const s = await section(page, {
+        depositsKnownSince: "2024-12-10",
+        depositsCheckedOn: "2026-12-10",
+      });
       await expect(s.locator(".tile").filter({ hasText: /^Return/ })).toContainText("%");
       await expect(s.locator(".tile").filter({ hasText: "SPY return" })).toContainText("%");
       const spy = s.locator("svg").getByText(/^SPY/).last();
       await expect(spy).not.toContainText("$0");
+    });
+
+    test("investments with no known deposit date show no return and render clean", async ({
+      page,
+    }) => {
+      const s = await section(page, {});
+      await expect(s.locator(".tile").filter({ hasText: /^Return/ })).toHaveCount(0);
+      await expect(s).not.toContainText(/NaN|undefined|null|Infinity/);
+      expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
     });
   });
 }
