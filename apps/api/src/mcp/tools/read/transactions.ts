@@ -25,6 +25,7 @@ import {
 import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";
+import { searched } from "./searched.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const MAX_IDS = 200;
@@ -279,7 +280,7 @@ export const searchTransactions = readTool({
     const accountIds = named && withMergedAccounts(accounts, named);
     const categoryIds = resolveAll(args.category, reference.categories, "category");
     const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
-    const matched = await ctx.ledger.transactions({
+    const matched = await searched(ctx, {
       limit: EVERY_ROW,
       ...(args.text && !args.counted_month ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),
