@@ -30,8 +30,8 @@ A view that needs rows the app has not loaded returns `longer: { from }`. Fetch 
 | `agents` | `demo, body, caps, nowMs` | connections | No server address, activity link, revoke undo, or loading state. |
 | `syncStatus` | `demo, items, syncs, nowMs` | banks, sync status | none |
 | `cashFlow` | `p, period, projected, compare, all, open, selected, sort, width, longer` | longer, when a panel lists rows before the snapshot | No tooltips. |
-| `merchantPage` | `id, rhythm` | `context.older` | Adds visits, an always categorize offer, a rename target and a not found state. No This visit or History, which `objectHistory` serves. |
-| `categoryPage` | `id, month, longer` | longer, when top merchants lack rows | No History, edit, delete, merged redirect, logos in top lists or chart scrub. |
+| `merchantPage` | `id, rhythm` | `context.older` | Adds visits, an always categorize offer, a rename target and a not found state. No This visit or History, which `objectHistory` serves. Shows the average's figure on the chart, which web does not. |
+| `categoryPage` | `id, month, longer` | longer, when top merchants lack rows | No History, edit, delete, merged redirect, logos in top lists or chart scrub. A charge partly paid back shows "Paid back" and its net, which web does not. |
 | `categoryDraft` | `draft` | none | Returns whether the draft is taken or valid. |
 | `objectHistory` | `kind, id, page` | changes for the object | No folding, loading state or demo changes. |
 
