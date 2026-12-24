@@ -68,5 +68,5 @@ test("week period hides the month figures and names the week", async ({ page }) 
   await choose(page, "Previous week");
   await expect(hero(page)).not.toContainText("Flex left");
   await expect(hero(page)).not.toContainText("days to go");
-  await expect(hero(page)).not.toContainText("Bills still to pay");
+  await expect(hero(page)).not.toContainText("Bills remaining");
 });

@@ -3904,6 +3904,7 @@ main:focus {
   flex-wrap: nowrap;
 }
 .ov-strip .customize {
+  align-self: flex-start;
   margin-left: auto;
 }
 .hero-of {
@@ -3931,10 +3932,6 @@ main:focus {
   font-size: 12px;
   line-height: 16px;
   color: var(--text-3);
-}
-.strip-bills .strip-sub {
-  display: block;
-  white-space: nowrap;
 }
 .spend-lower {
   display: grid;

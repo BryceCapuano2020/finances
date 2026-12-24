@@ -1,4 +1,11 @@
-import { DEMO_TODAY, heroFigures, overviewStrip, periodOf, type Snapshot } from "@finances/core";
+import {
+  DEMO_TODAY,
+  formatDollars,
+  heroFigures,
+  overviewStrip,
+  periodOf,
+  type Snapshot,
+} from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openDemo } from "./helpers.ts";
@@ -41,6 +48,11 @@ const fits = async (page: Page) => {
   }
 };
 
+const customizeOffset = async (page: Page) => {
+  const top = async (selector: string) => (await page.locator(selector).boundingBox())?.y ?? 0;
+  return (await top(".ov-strip .customize")) - (await top(".ov-strip"));
+};
+
 for (const width of [1440, 390]) {
   test.describe(`Overview strip at ${width}`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -68,12 +80,15 @@ for (const width of [1440, 390]) {
         core.flexible?.daysLabel ?? "",
       ]);
       expect(core.flexible?.daysLabel).toBe(`${hero.daysLeft} days to go`);
-      await expect(s.locator(".strip-bills .label")).toHaveText("Bills still to pay");
-      await expect(s.locator(".strip-bills .strip-sub")).toHaveText(core.bills?.nextLabel ?? "");
+      await expect(s.locator(".strip-bills > *")).toHaveText([
+        "Bills remaining",
+        formatDollars(core.bills?.leftCents ?? 0),
+      ]);
       const customize = s.getByRole("button", { name: "Customize" });
       await expect(customize).toHaveAttribute("title", "Customize");
       await expect(customize).toHaveText("");
       await expect(s.locator(".hero-fig")).toHaveCount(1);
+      expect(await customizeOffset(page)).toBe(0);
       await fits(page);
     });
 
@@ -81,7 +96,7 @@ for (const width of [1440, 390]) {
       await openDemo(page, "/spending");
       const main = page.locator("main");
       await expect(main).not.toContainText(/net worth/i);
-      for (const old of ["Plan left", "Bills left", "Days left", "To review"])
+      for (const old of ["Plan left", "Bills left", "Bills still to pay", "Days left", "To review"])
         await expect(strip(page)).not.toContainText(old);
       await expect(strip(page).locator(".chip")).toHaveCount(0);
     });
@@ -127,7 +142,8 @@ for (const width of [1440, 390]) {
       });
       await expect(strip(page).locator(".hero-number")).toBeVisible();
       await expect(strip(page).locator(".strip-bills")).toHaveCount(0);
-      await expect(strip(page)).not.toContainText("Bills still to pay");
+      await expect(strip(page)).not.toContainText("Bills remaining");
+      expect(await customizeOffset(page)).toBe(0);
       await fits(page);
     });
 
@@ -159,7 +175,7 @@ for (const width of [1440, 390]) {
 
     test("an upcoming month shows bills and no tick or days", async ({ page }) => {
       await openDemo(page, "/spending?p=month:2027-01-01");
-      await expect(strip(page).locator(".strip-bills .label")).toHaveText("Bills still to pay");
+      await expect(strip(page).locator(".strip-bills .label")).toHaveText("Bills remaining");
       await expect(strip(page).locator(".bar-tick")).toHaveCount(0);
       await expect(strip(page)).not.toContainText("days to go");
       await fits(page);

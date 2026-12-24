@@ -54,7 +54,7 @@ export const PlanTiles = ({
         />
         {closed ? null : (
           <>
-            <Stat label="Bills left" value={formatDollars(billsLeftCents)} />
+            <Stat label="Bills remaining" value={formatDollars(billsLeftCents)} />
             <Stat label="Days left" value={String(days)} />
           </>
         )}

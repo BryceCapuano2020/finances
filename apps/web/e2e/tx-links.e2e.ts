@@ -11,7 +11,7 @@ const NAMES = [
   ),
 ];
 
-const BILL_NAMES = "[data-open-bill], [data-bill-name]";
+const BILL_NAMES = "[data-open-bill]";
 
 const RULE_CRITERIA: Record<string, string> = { "/settings/rules": ".rule-when" };
 

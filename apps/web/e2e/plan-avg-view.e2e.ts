@@ -35,7 +35,7 @@ test("the avg view is the default and shows spent, avg month and a chip per row"
     .locator(".plan-row .compare-chip")
     .allInnerTexts())
     expect(text).not.toContain("+");
-  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles(page)).toHaveText(["Flexible", "Bills remaining", "Days left"]);
 });
 
 test("nothing is red against the avg month", async ({ page }) => {

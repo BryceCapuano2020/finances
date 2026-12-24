@@ -404,9 +404,8 @@ export const overview: View = (context, params: Params = {}) => {
     longer: compared.lacking ? { from: longerStart(today) } : null,
     headline: headline(view, model),
     bills: bills && {
-      label: "Bills still to pay",
+      label: "Bills remaining",
       value: money.formatDollars(bills.leftCents),
-      next: bills.nextLabel,
     },
     review: { count: reviewCount, label: reviewLabel },
     customize: {

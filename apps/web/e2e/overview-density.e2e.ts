@@ -121,10 +121,10 @@ test.describe("Overview at 1440x900", () => {
       strip.flexible?.leftLabel ?? "",
       strip.flexible?.daysLabel ?? "",
     ]);
-    await expect(page.locator(".strip-bills .value")).toHaveText(
+    await expect(page.locator(".strip-bills > *")).toHaveText([
+      "Bills remaining",
       formatDollars(strip.bills?.leftCents ?? 0),
-    );
-    await expect(page.locator(".strip-bills .strip-sub")).toHaveText(strip.bills?.nextLabel ?? "");
+    ]);
     expect(strip.flexible?.daysLabel).toBe(`${hero.daysLeft} days to go`);
   });
 
