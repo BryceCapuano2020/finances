@@ -122,7 +122,7 @@ export const getSchedule = readTool({
   }),
   async run(input, ctx) {
     const range = rangeOf(input.from, input.to);
-    const screenFrom = scheduleReadsFrom(ctx.today, range?.from);
+    const screenFrom = scheduleReadsFrom(ctx.today);
     const snapshot = await (range ? loadHistory(ctx) : loadSnapshot(ctx, screenFrom));
     const entries = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.accountId === null || ctx.allows(e.accountId),
