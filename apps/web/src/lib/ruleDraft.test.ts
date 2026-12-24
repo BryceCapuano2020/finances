@@ -118,7 +118,7 @@ describe("draftIssues", () => {
       from: "10",
       paybackCategoryId: "dining",
     };
-    expect(draftIssues(d).payback).toBe("Needs money in, Amount is money out");
+    expect(draftIssues(d).payback).toBe("Needs money in");
   });
 
   it("marks a payback rule that also sets a category", () => {

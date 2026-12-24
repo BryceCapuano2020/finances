@@ -17,7 +17,7 @@ const rowsFrom = (start: number, count: number) => {
 };
 
 const showAll = async (page: Page) => {
-  const button = page.getByRole("button", { name: "Load older transactions" });
+  const button = page.getByRole("button", { name: "Load older" });
   await expect(async () => {
     // Playwright's scrollIntoViewIfNeeded does not move the page in WebKit here.
     await page
@@ -102,7 +102,7 @@ test("Load older stays hidden until the first page is in, then pages with a curs
     release = resolve;
   });
   const cursors: string[] = [];
-  const older = page.getByRole("button", { name: "Load older transactions" });
+  const older = page.getByRole("button", { name: "Load older" });
   await openLive(page, "/spending/transactions", {
     "GET /api/transactions": async (r) => {
       const before = new URL(r.request().url()).searchParams.get("before");

@@ -61,5 +61,5 @@ test("#455 a failed save on Back says so and Back with no edit sends nothing", a
   await page.locator(".drawer").waitFor();
   await page.getByLabel("Notes").fill("will fail");
   await page.goBack();
-  await expect(page.getByText("Could not save the changes")).toBeVisible();
+  await expect(page.getByText("Not saved. Reopen and retry")).toBeVisible();
 });

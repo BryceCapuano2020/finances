@@ -82,19 +82,19 @@ export const rebased = (base: Draft, draft: Draft, fresh: Draft): Draft => ({
 });
 
 const endsEarly = ({ endsOn }: Draft, anchor: IsoDate) =>
-  endsOn && endsOn < anchor ? { error: "Ends is before the first date" } : null;
+  endsOn && endsOn < anchor ? { error: "Ends before it starts" } : null;
 
 export const inputOf = (
   draft: Draft,
   row: ScheduleRow | null,
   today: IsoDate,
 ): { input: ScheduleInput } | { error: string } => {
-  if (!draft.name.trim()) return { error: "Name is needed" };
+  if (!draft.name.trim()) return { error: "Name needed" };
   const parsed = parsePlanned(draft.amount);
-  if (!parsed.ok && parsed.error === "Too large") return { error: "Amount is too large" };
+  if (!parsed.ok && parsed.error === "Too large") return { error: "Amount too large" };
   const cents = parsed.ok ? parsed.cents : 0;
-  if (!cents) return { error: "Amount is needed" };
-  if (!draft.choice) return { error: "How often is needed" };
+  if (!cents) return { error: "Amount needed" };
+  if (!draft.choice) return { error: "Pick how often" };
   const fields = fieldsOf(draft, Math.abs(cents), row);
   if (!row && !/[\p{L}\p{N}]/u.test(draft.name)) return { error: "Name needs a letter or number" };
   if (!row) return endsEarly(draft, fields.anchor as IsoDate) ?? { input: fields };
@@ -103,7 +103,7 @@ export const inputOf = (
   const changed = new Set(
     (Object.keys(fields) as (keyof ScheduleInput)[]).filter((k) => !same(fields[k], before[k])),
   );
-  if (changed.has("cadence") && !draft.next) return { error: "Next date is needed" };
+  if (changed.has("cadence") && !draft.next) return { error: "Next date needed" };
   if (changed.has("cadence") || changed.has("anchor")) changed.add("cadence").add("anchor");
   const anchor = changed.has("anchor") ? (fields.anchor as IsoDate) : row.entry.anchor;
   const early = changed.has("endsOn") || changed.has("anchor") ? endsEarly(draft, anchor) : null;

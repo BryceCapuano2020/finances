@@ -45,6 +45,7 @@ import { RuleOffer } from "./RuleOffer.tsx";
 import { SplitSection } from "./SplitSection.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
+import { NOT_SAVED_TRY_AGAIN, TRANSACTION_NOT_FOUND } from "../../lib/copy.ts";
 import { useRowTitle } from "./TxTitle.tsx";
 import { useDraft } from "./useDraft.ts";
 
@@ -145,11 +146,11 @@ export const Panel = ({
   const goneText = (e: unknown) => {
     if (!(e instanceof ApiError) || e.status !== 404) return null;
     onGone?.();
-    return tx.pending ? `Not saved. ${PENDING_GONE}` : "This transaction no longer exists.";
+    return tx.pending ? `Not saved. ${PENDING_GONE}` : TRANSACTION_NOT_FOUND;
   };
   const fail = (e: unknown) => {
     const gone = goneText(e);
-    const message = gone ?? "Could not save. Try again.";
+    const message = gone ?? NOT_SAVED_TRY_AGAIN;
     if (open.current) setError(message);
     if (gone || !open.current) toast.refuse(message);
   };
@@ -187,11 +188,7 @@ export const Panel = ({
   flush.current = () => {
     const patch = draftPatch();
     if (Object.keys(patch).length)
-      send(patch).catch((e) =>
-        toast.refuse(
-          goneText(e) ?? "Could not save the changes. Reopen the transaction and retry.",
-        ),
-      );
+      send(patch).catch((e) => toast.refuse(goneText(e) ?? "Not saved. Reopen and retry"));
   };
   useEffect(() => () => flush.current(), []);
   const saveOnBlur = () => saveDrafts().catch(fail);
@@ -436,7 +433,7 @@ export const Panel = ({
                   label: "Undo",
                   run: () => onSetPayback(before).catch(fail),
                 }),
-              () => setError("Could not link. Try again."),
+              () => setError("Not linked. Try again"),
             );
           }}
         />

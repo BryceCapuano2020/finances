@@ -60,7 +60,7 @@ const settle = async (page: Page, rows?: number) => {
       return (
         (want === undefined || document.getElementsByClassName("tx-block").length >= want) &&
         [...document.querySelectorAll("button")].some(
-          (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
+          (x) => x.textContent?.includes("Load older") && !x.disabled,
         )
       );
     },
@@ -152,7 +152,7 @@ const loadOlder = async (page: Page, timed: boolean) => {
     const traced = await styleLayoutWork(cdp, async () => {
       const ms = await page.evaluate(async () => {
         const b = [...document.querySelectorAll("button")].find((x) =>
-          x.textContent?.includes("Load older transactions"),
+          x.textContent?.includes("Load older"),
         );
         const rowsBefore = document.getElementsByClassName("tx-block").length;
         const t0 = performance.now();
@@ -240,7 +240,7 @@ test("Load older leaves the rows already on screen untouched", async ({ page }) 
       .poll(
         async () => {
           await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-          return page.getByRole("button", { name: "Load older transactions" }).count();
+          return page.getByRole("button", { name: "Load older" }).count();
         },
         { timeout: 60_000, intervals: [250] },
       )
@@ -264,7 +264,7 @@ test("Load older leaves the rows already on screen untouched", async ({ page }) 
         characterData: true,
       });
       const b = [...document.querySelectorAll("button")].find((x) =>
-        x.textContent?.includes("Load older transactions"),
+        x.textContent?.includes("Load older"),
       );
       b?.click();
       while (document.getElementsByClassName("tx-block").length <= old.size)

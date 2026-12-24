@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useEditors } from "../../hooks/useEditors.ts";
+import { NOT_SAVED_TRY_AGAIN, PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
 import { categoryHref, transactionHref } from "../../lib/hashRoute.ts";
@@ -52,7 +53,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
           label: "Undo",
           run: () => setBill({ billId: id }, true),
         }),
-      () => toast.refuse("Could not save. Try again."),
+      () => toast.refuse(NOT_SAVED_TRY_AGAIN),
     );
   };
 
@@ -88,7 +89,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
               onSave={(cents) => {
                 editors
                   .savePlanned(month, bill.categoryId, cents)
-                  .catch(() => toast.refuse("Could not save the plan"));
+                  .catch(() => toast.refuse(PLAN_NOT_SAVED));
               }}
             />
           </PropertyRow>

@@ -3,6 +3,7 @@ import { Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { NO_DATA } from "../lib/copy.ts";
 import { sinceDate } from "../lib/dates.ts";
 import { formatBalance, formatDollars } from "../lib/format.ts";
 import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
@@ -130,7 +131,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
       <ErrorText message={error} />
       <div key={range} className="swap-in">
         {view.empty ? (
-          <p className="muted pad">No data yet.</p>
+          <p className="muted pad">{NO_DATA}</p>
         ) : (
           <WealthTimeline timeline={timeline} range={range} table={table} />
         )}

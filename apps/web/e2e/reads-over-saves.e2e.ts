@@ -135,7 +135,7 @@ for (const older of [false, true]) {
       [`PATCH /api/transactions/${row.id}`]: respond(500, { error: "No" }),
     });
     await redateRefused(page, "2025-06-10");
-    await expect(page.getByText("Could not save", { exact: false })).toBeVisible();
+    await expect(page.getByText("Not saved. Try again")).toBeVisible();
   });
 }
 
@@ -151,7 +151,7 @@ test("a date change refused after the panel closed still says so", async ({ page
   await page.getByRole("button", { name: "Close details" }).click();
   await expect(page.locator(".drawer")).toHaveCount(0);
   save.open();
-  await expect(page.getByText("Could not save", { exact: false })).toBeVisible();
+  await expect(page.getByText("Not saved. Try again")).toBeVisible();
 });
 
 test("a refused date change does not wait for the read after it", async ({ page }) => {
@@ -168,7 +168,7 @@ test("a refused date change does not wait for the read after it", async ({ page 
     "PATCH /api/transactions/t-sam": respond(500, { error: "No" }),
   });
   await redateRefused(page, "2025-06-10");
-  await expect(page.getByText("Could not save", { exact: false })).toBeVisible();
+  await expect(page.getByText("Not saved. Try again")).toBeVisible();
   // The second read never answers. The app gives a request up in the end, so a notice that had
   // waited for the read could only show after that.
   await expect.poll(() => reads).toBe(2);

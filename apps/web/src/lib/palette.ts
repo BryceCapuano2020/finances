@@ -1,4 +1,5 @@
 import type { Account, Category } from "@finances/core";
+import { ADD_BANK } from "./copy.ts";
 import { longDay } from "./dates.ts";
 import { formatNet } from "./format.ts";
 import { nearText, squash } from "./fuzzy.ts";
@@ -107,8 +108,8 @@ const PAGES = pageEntries();
 
 const ACTIONS: Entry[] = [
   entry(
-    { kind: "action", label: "Connect an account", hint: "Action", href: "#/settings/connections" },
-    "bank plaid",
+    { kind: "action", label: ADD_BANK, hint: "Action", href: "#/settings/connections" },
+    "connect account plaid",
   ),
 ];
 
@@ -116,7 +117,7 @@ const SETTINGS: Entry[] = [
   entry(
     {
       kind: "setting",
-      label: "Reconnect a bank",
+      label: "Reconnect bank",
       hint: "Setting",
       href: "#/settings/connections?focus=reconnect",
     },
