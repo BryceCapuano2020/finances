@@ -12,7 +12,7 @@ import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./cli
 import { accountsAdded, waitingAccounts } from "./held.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
-import { linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
+import { alreadyMatched, linkRefusal, linkState, runningMatch } from "./link-confirm.ts";
 import { confirmItem, isConfirmation, previewItem, runLink } from "./link-review.ts";
 import { isLocked } from "./locks.ts";
 import {
@@ -237,6 +237,12 @@ export const plaidService = (
           });
         const error = await linkRefusal(linkDeps(env, deps, config), item, body);
         return error ? refusedMatch(error) : ok(null);
+      }),
+    matchedAlready: (id, body) =>
+      onItem(id, async (_, item) => {
+        if (!isConfirmation(body)) return ok(false);
+        const { refusal, done } = await alreadyMatched(env.DB, item.itemId, body);
+        return refusal ? refusedMatch(refusal) : ok(done);
       }),
     confirmMatches: (id, body) =>
       onItem(id, async (config, item) => {

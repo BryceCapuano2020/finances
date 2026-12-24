@@ -160,6 +160,36 @@ test.describe("live", () => {
     await expect(page.locator(".px-acct")).toHaveCount(3);
   });
 
+  for (const [when, after, shows] of [
+    ["finished", { status: "live", done: 0, total: 0, error: null }, "Nothing to review"],
+    ["running", { status: "linking", done: 1, total: 4, error: null }, "Linking Harbor Card"],
+  ] as const)
+    test(`a review left open reads the current state once another pick ${when}`, async ({
+      page,
+    }) => {
+      let pressed = false;
+      await openLive(page, REVIEW, {
+        "GET /api/plaid/items/item5/preview": (r) =>
+          r.fulfill({
+            json: pressed
+              ? { ...demoLinkPreview("item5"), accounts: [] }
+              : demoLinkPreview("item5"),
+          }),
+        "GET /api/plaid/items/item5/link": (r) => r.fulfill({ json: pressed ? after : {} }),
+        "POST /api/plaid/items/item5/confirm": (r) => {
+          pressed = true;
+          return respond(409, { error: "Already matched to Harbor Travel Card", stale: true })(r);
+        },
+      });
+      await account(page, "Harbor Rewards Visa")
+        .getByRole("radio", { name: "New account" })
+        .click();
+      await confirm(page).click();
+      await expect(page.getByText(shows)).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveText("Already matched to Harbor Travel Card");
+      await expect(page.locator(".px-acct")).toHaveCount(0);
+    });
+
   test("Confirm shows progress, survives a reload and lands linked", async ({ page }) => {
     let state: Record<string, unknown> = {};
     const linking = { status: "linking", done: 1, total: 4, error: null };

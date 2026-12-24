@@ -145,6 +145,149 @@ const status = async (db: D1Database) =>
 
 const moved = "SELECT COUNT(*) n FROM transactions WHERE account_id LIKE 'monarch:%'";
 
+describe("a second Confirm after the match finished", () => {
+  const finished = async (matches: Record<string, unknown> = ONE) => {
+    const { world, call } = await held();
+    expect(await call("decide_bank_matches", snake(matches))).toMatchObject({ ok: true });
+    return { world, call };
+  };
+
+  it.each([
+    ["an imported account", ONE],
+    ["a new account", { "plaid:new": null }],
+  ])("says it was already done for %s, and changes nothing", async (_, matches) => {
+    const { world, call } = await finished(matches);
+    const app = await world.send("/items/item-1/confirm", { matches });
+    expect(app.status).toBe(202);
+    const before = await ledgerState(world.db);
+    for (const dry_run of [true, false]) {
+      const out = await call("decide_bank_matches", { ...snake(matches), dry_run });
+      expect(out).toMatchObject({
+        ok: true,
+        value: { rows_changed: 0, summary: "Already matched 1 account. Nothing changed" },
+      });
+    }
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+
+  it.each([
+    ["another imported account", { "plaid:new": "monarch:too" }],
+    ["a new account instead", { "plaid:new": null }],
+    ["an account that was never held", { "plaid:typo": "monarch:new" }],
+    ["one done and one still waiting, differently", { ...ONE, "plaid:too": "monarch:new" }],
+  ])("still refuses %s", async (_, matches) => {
+    const { world, call } = await finished();
+    const before = await ledgerState(world.db);
+    for (const dry_run of [true, false])
+      expect(await call("decide_bank_matches", { ...snake(matches), dry_run })).toMatchObject({
+        ok: false,
+      });
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+});
+
+describe("a second Confirm with a different pick", () => {
+  const press = async (world: Awaited<ReturnType<typeof held>>["world"], matches: object) => {
+    const res = await world.send("/items/item-1/confirm", { matches });
+    return { status: res.status, body: (await res.json()) as { error?: string; stale?: boolean } };
+  };
+
+  const afterFinish = async (matches: Record<string, unknown>) => {
+    const made = await held();
+    expect(await made.call("decide_bank_matches", snake(matches))).toMatchObject({ ok: true });
+    return made;
+  };
+  const whileRunning = async (matches: Record<string, string | null>) => {
+    const made = await held();
+    await made.world.claim({ matches });
+    return made;
+  };
+  const NEW = { "plaid:new": null };
+
+  it.each([
+    [
+      "finished",
+      afterFinish,
+      ONE,
+      { "plaid:new": "monarch:too" },
+      "Already matched to Old new (...2222)",
+    ],
+    ["finished", afterFinish, ONE, NEW, "Already matched to Old new (...2222)"],
+    ["finished", afterFinish, NEW, ONE, "Already added as a new account"],
+    [
+      "running",
+      whileRunning,
+      ONE,
+      { "plaid:new": "monarch:too" },
+      "Already matched to Old new (...2222)",
+    ],
+    ["running", whileRunning, ONE, NEW, "Already matched to Old new (...2222)"],
+  ])("is refused by the route and the tool once %s", async (_, make, was, now, sentence) => {
+    const { world, call } = await make(was);
+    const before = await ledgerState(world.db);
+    expect(await press(world, now)).toEqual({
+      status: 409,
+      body: { error: sentence, stale: true },
+    });
+    for (const dry_run of [true, false])
+      expect(await call("decide_bank_matches", { ...snake(now), dry_run })).toMatchObject({
+        ok: false,
+        error: { code: "conflict", message: sentence },
+      });
+    expect(await ledgerState(world.db)).toEqual(before);
+  });
+
+  it("uses the name the owner gave the account", async () => {
+    const { world } = await afterFinish(ONE);
+    await world.db
+      .prepare("UPDATE accounts SET user_name = 'Rainy day' WHERE id = 'monarch:new'")
+      .run();
+    expect((await press(world, NEW)).body.error).toBe("Already matched to Rainy day");
+  });
+
+  it("joins a running match when the pick is the same", async () => {
+    const { world } = await whileRunning(ONE);
+    expect((await press(world, ONE)).status).toBe(202);
+  });
+
+  it("still refuses an earlier match while a later one rolls back", async () => {
+    const { world, call } = await afterFinish(ONE);
+    await world.claim({ matches: { "plaid:too": "monarch:too" } });
+    const step = await world.db
+      .prepare("SELECT session_id AS id FROM plaid_link_steps LIMIT 1")
+      .first<{ id: string }>();
+    await world.db.batch([
+      world.db.prepare("DELETE FROM plaid_link_steps"),
+      world.db
+        .prepare(
+          `INSERT INTO plaid_link_steps (item_id, seq, command, input_json, session_id)
+           VALUES ('item-1', 0, 'rollback', '{"error":"x"}', ?)`,
+        )
+        .bind(step?.id),
+    ]);
+    const sentence = "Already matched to Old new (...2222)";
+    expect((await press(world, NEW)).body.error).toBe(sentence);
+    expect(await call("decide_bank_matches", snake(NEW))).toMatchObject({
+      ok: false,
+      error: { message: sentence },
+    });
+  });
+
+  it("is refused while a first link runs, and the same picks join", async () => {
+    const { world } = await first();
+    const item = await world.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(world.deps(), item, PICKS);
+    const other = { ...PICKS.matches, "plaid:acc_chk": null };
+    const res = await world.send("/items/item-1/confirm", { matches: other });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({
+      error: expect.stringMatching(/^Already matched to /),
+    });
+    expect((await world.send("/items/item-1/confirm", PICKS)).status).toBe(202);
+  });
+});
+
 describe("a match that stalled", () => {
   it("is finished by confirming again, for a first link", async () => {
     const { world, call } = await first();
@@ -252,16 +395,16 @@ describe("a match that is already running", () => {
   };
 
   it.each([
-    ["no history", { "plaid:new": null }],
-    ["another account", { "plaid:new": "monarch:too" }],
-    ["nothing named", {}],
-  ])("refuses other picks than the stored ones: %s", async (_, matches) => {
+    ["no history", { "plaid:new": null }, "Already matched to Old new"],
+    ["another account", { "plaid:new": "monarch:too" }, "Already matched to Old new"],
+    ["nothing named", {}, "monarch:new"],
+  ])("refuses other picks than the stored ones: %s", async (_, matches, said) => {
     const { world, call } = await stalled();
     const before = await ledgerState(world.db);
     for (const dry_run of [true, false]) {
       const out = await call("decide_bank_matches", { ...snake(matches), dry_run });
       expect(out).toMatchObject({ ok: false, error: { code: "conflict" } });
-      expect(out.error?.message).toContain("monarch:new");
+      expect(out.error?.message).toContain(said);
     }
     expect(await ledgerState(world.db)).toEqual(before);
   });

@@ -56,7 +56,7 @@ export const heldActions = (env: Env, deps: PlaidDeps = {}) => {
     confirm: (itemId: string, body: Confirmation) =>
       withItem(itemId, async (at, item) => {
         const started = await startHeldLink(at, item, body);
-        return started.ok ? started : refused(409, started.error);
+        return started.ok ? started : { ...refused(409, started.error), stale: "stale" in started };
       }),
     discard: async (itemId: string) => {
       const found = await discardable(itemId);

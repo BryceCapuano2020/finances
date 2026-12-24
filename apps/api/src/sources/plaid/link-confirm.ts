@@ -283,12 +283,55 @@ const movedOn = async (deps: ConfirmDeps, itemId: string) => {
   return now !== null && now.status !== "preview";
 };
 
+const decidedPicks = async (db: D1Database, itemId: string) => {
+  const { undoing, picks } = await runningMatch(db, itemId);
+  if (undoing && !(await matchingSession(db, itemId))) return { decided: {}, running: true };
+  const { results } = await db
+    .prepare(
+      `SELECT plaid_account_id AS id, monarch_account_id AS pick FROM plaid_account_links
+       WHERE item_id = ? AND plaid_account_id NOT IN
+         (SELECT account_id FROM plaid_held_accounts WHERE matched_at IS NULL)`,
+    )
+    .bind(itemId)
+    .all<{ id: string; pick: string | null }>();
+  const saved = Object.fromEntries(results.map((r) => [r.id, r.pick]));
+  return {
+    decided: { ...saved, ...(undoing ? {} : picks) } as Record<string, string | null>,
+    running: undoing || Object.keys(picks).length > 0,
+  };
+};
+
+const matchedTo = async (db: D1Database, pick: string | null) => {
+  if (!pick) return "Already added as a new account";
+  const account = await db
+    .prepare("SELECT COALESCE(user_name, name) AS name FROM accounts WHERE id = ?")
+    .bind(pick)
+    .first<{ name: string }>();
+  return `Already matched to ${account?.name ?? pick}`;
+};
+
+export const alreadyMatched = async (db: D1Database, itemId: string, body: Confirmation) => {
+  const { decided, running } = await decidedPicks(db, itemId);
+  const asked = Object.keys(body.matches);
+  const other = asked.find(
+    (id) => Object.hasOwn(decided, id) && decided[id] !== (body.matches[id] ?? null),
+  );
+  if (other !== undefined)
+    return { refusal: await matchedTo(db, decided[other] ?? null), done: false };
+  return { refusal: null, done: !running && (await allMatched(db, itemId, asked)) };
+};
+
 export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
-  if (item.status !== "preview") return { ok: true as const };
+  const join = async () => {
+    const { refusal } = await alreadyMatched(deps.db, item.itemId, body);
+    return refusal ? { ok: false as const, error: refusal, stale: true } : { ok: true as const };
+  };
+  if (item.status !== "preview") return join();
   const planned = await planSteps(deps, item, body);
-  if (!planned.ok) return (await movedOn(deps, item.itemId)) ? { ok: true as const } : planned;
-  await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString());
-  return { ok: true as const };
+  if (!planned.ok) return (await movedOn(deps, item.itemId)) ? join() : planned;
+  return (await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString()))
+    ? { ok: true as const }
+    : join();
 };
 
 export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
@@ -296,6 +339,8 @@ export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
     const planned = await planSteps(deps, item, body);
     return planned.ok ? null : planned.error;
   }
+  const { refusal } = await alreadyMatched(deps.db, item.itemId, body);
+  if (refusal) return refusal;
   if (item.status === "linking") return null;
   const waiting = await waitingAccounts(deps.db, item.itemId);
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
@@ -338,11 +383,10 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
   // A first press may still be running, or may have finished while this one was on its way.
   const join = async () => {
+    const { refusal, done } = await alreadyMatched(deps.db, item.itemId, body);
+    if (refusal) return { ok: false as const, error: refusal, stale: true };
     const running = await matchingSession(deps.db, item.itemId);
-    if (!running)
-      return (await allMatched(deps.db, item.itemId, Object.keys(body.matches)))
-        ? { ok: true as const }
-        : null;
+    if (!running) return done ? { ok: true as const } : null;
     const claimed = await sessionAccounts(deps.db, running);
     return [...named].every((id) => claimed.includes(id))
       ? { ok: true as const }
