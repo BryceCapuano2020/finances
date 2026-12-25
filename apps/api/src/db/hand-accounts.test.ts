@@ -15,9 +15,6 @@ const jarAfterTenDaysOfSyncs = async () => {
   return { db, store };
 };
 
-const balances = async (store: ReturnType<typeof d1Ledger>) =>
-  (await store.snapshot(day(1))).balanceHistory ?? [];
-
 it("a sync stores no daily balance for an account kept by hand", async () => {
   const { db } = await jarAfterTenDaysOfSyncs();
   const { results } = await db.prepare("SELECT * FROM account_balances").all();
@@ -26,12 +23,13 @@ it("a sync stores no daily balance for an account kept by hand", async () => {
 
 it("reads no balance a sync stored for one before", async () => {
   const { db, store } = await jarAfterTenDaysOfSyncs();
-  const before = await balances(store);
+  const before = await store.accountBalances();
   await db
     .prepare("INSERT OR REPLACE INTO account_balances VALUES ('hand:jar', ?, 1)")
     .bind(day(5))
     .run();
-  expect(await balances(store)).toEqual(before);
+  expect(before.length).toBeGreaterThan(0);
+  expect(await store.accountBalances()).toEqual(before);
 });
 
 it("moves every day since an entry dated back, across the syncs in between", async () => {
