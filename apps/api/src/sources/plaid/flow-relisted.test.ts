@@ -35,7 +35,7 @@ const sync = async (rows: PlaidInvestmentTransaction[], today = "2030-10-31") =>
 it("counts a deposit listed again under a new id once", async () => {
   await sync([old, recent]);
   const again = { ...recent, investment_transaction_id: "again" };
-  expect(await sync([inside, again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20"]);
+  expect(await sync([again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20"]);
 });
 
 const inside = row("div", "2030-10-02", "dividend");
@@ -50,6 +50,24 @@ it("keeps a row older than every row answered, which the bank may have forgotten
   await sync([old, recent, paid]);
   expect(await sync([paid], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20", "2030-10-25"]);
   expect(await sync([], "2030-11-02")).toHaveLength(3);
+});
+
+const twin = row("twin", "2030-10-20");
+const relisted = row("again", "2030-10-20");
+
+it.each([[[recent, relisted]], [[recent]]])(
+  "keeps two equal deposits of one day as two, answered %#",
+  async (answer) => {
+    await sync([old, recent, twin]);
+    expect(await sync(answer, "2030-11-01")).toHaveLength(3);
+  },
+);
+
+it("counts once a deposit listed again within the first days of a re-read", async () => {
+  const early = row("early", "2030-10-05");
+  await sync([old, early]);
+  const again = { ...early, investment_transaction_id: "again" };
+  expect(await sync([inside, again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-05"]);
 });
 
 it("keeps a row of the answer's oldest day, which may be cut in half", async () => {

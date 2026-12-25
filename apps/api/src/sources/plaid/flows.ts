@@ -214,7 +214,14 @@ export const syncFlows = async (
   // A list read in pages can skip a row at a border, which then only looks gone.
   const gone =
     pages === 1
-      ? await removeUnlisted(db, { seen: [...seen], earliest, floor: decided, today, at })
+      ? await removeUnlisted(db, {
+          seen: [...seen],
+          flows,
+          earliest,
+          floor: decided,
+          today,
+          at,
+        })
       : [];
   await db.batch([
     removeFlows(db, twice),
