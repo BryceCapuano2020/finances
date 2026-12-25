@@ -1,7 +1,7 @@
 import { type Account, closingWorth } from "@finances/core";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { NetWorth } from "../../components/NetWorth.tsx";
+import { NetWorth, signedChange } from "../../components/NetWorth.tsx";
 import { CloseButton } from "./CloseButton.tsx";
 import { useCloseAccount } from "./useCloseAccount.ts";
 
@@ -16,6 +16,7 @@ export const CloseImported = ({
 }) => {
   const close = useCloseAccount(account);
   const [asking, setAsking] = useState(false);
+  const worth = closingWorth(accounts, account.id);
   if (!asking)
     return (
       <div>
@@ -24,7 +25,7 @@ export const CloseImported = ({
     );
   return (
     <div className="close-imported">
-      <NetWorth {...closingWorth(accounts, account.id)} />
+      <NetWorth {...worth} />
       <div>
         <Button onClick={() => setAsking(false)}>Cancel</Button>
         <Button
@@ -35,7 +36,7 @@ export const CloseImported = ({
             onClosed?.();
           }}
         >
-          Confirm close
+          {worth.difference ? `Confirm close ${signedChange(worth.difference)}` : "Confirm close"}
         </Button>
       </div>
     </div>

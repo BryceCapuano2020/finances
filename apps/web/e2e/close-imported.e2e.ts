@@ -72,6 +72,9 @@ for (const size of SIZES)
     const worth = page.getByRole("region", { name: "Net worth" });
     await expect(worth.locator(".caution")).toHaveText("-$20,000");
     expect(sent).toEqual([]);
+    await expect(page.getByRole("button", { name: /^Confirm close/ })).toHaveAccessibleName(
+      "Confirm close -$20,000",
+    );
     await shot("close-2-confirm");
     await page.getByRole("button", { name: "Confirm close" }).click();
     await expect(page.getByText(/^Old investments.* closed$/)).toBeVisible();
