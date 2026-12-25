@@ -21,14 +21,18 @@ describe("the account the returns wait for", () => {
 
   it("names one whose balance is missing and whose days end early", () => {
     expect(
-      waitingOnBank({ ownAccounts: [to("a", "2026-05-03")] }, [account("a", "Alder")], today),
+      waitingOnBank(
+        { asOf: "2026-05-03", ownAccounts: [to("a", "2026-05-03")] },
+        [account("a", "Alder")],
+        today,
+      ),
     ).toEqual({ id: "a", name: "Alder", others: 0 });
   });
 
   it("names the first by name and counts the rest", () => {
     const accounts = [account("c", "Cedar"), account("a", "Alder"), account("b", "Birch")];
     const ownAccounts = [to("c", "2026-05-01"), to("a", "2026-05-05"), to("b", "2026-05-03")];
-    expect(waitingOnBank({ ownAccounts }, accounts, today)).toEqual({
+    expect(waitingOnBank({ asOf: "2026-05-01", ownAccounts }, accounts, today)).toEqual({
       id: "a",
       name: "Alder",
       others: 2,
@@ -42,6 +46,18 @@ describe("the account the returns wait for", () => {
       account("gone", "Cedar"),
     ];
     const ownAccounts = [to("late", "2026-05-03"), to("fresh", "2026-05-09")];
-    expect(waitingOnBank({ ownAccounts }, accounts, today)).toBeNull();
+    expect(waitingOnBank({ asOf: "2026-05-03", ownAccounts }, accounts, today)).toBeNull();
+  });
+
+  it("says nothing when an account with its balance sets the date", () => {
+    const accounts = [account("a", "Alder"), account("b", "Birch", { balanceMissing: undefined })];
+    const ownAccounts = [to("a", "2026-05-05"), to("b", "2026-05-01")];
+    expect(waitingOnBank({ asOf: "2026-05-01", ownAccounts }, accounts, today)).toBeNull();
+  });
+
+  it("leaves out a closed account", () => {
+    const accounts = [account("a", "Alder", { closedOn: "2026-05-08" })];
+    const ownAccounts = [to("a", "2026-05-03")];
+    expect(waitingOnBank({ asOf: "2026-05-03", ownAccounts }, accounts, today)).toBeNull();
   });
 });

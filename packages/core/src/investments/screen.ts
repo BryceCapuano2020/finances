@@ -85,13 +85,18 @@ export const shownRangeEnd = (asOf: IsoDate, today: IsoDate): IsoDate | null =>
   asOf < addDays(today, -1) ? asOf : null;
 
 export const waitingOnBank = (
-  { ownAccounts }: Pick<InvestmentPerformance, "ownAccounts">,
+  { asOf, ownAccounts }: Pick<InvestmentPerformance, "asOf" | "ownAccounts">,
   accounts: Account[],
   today: IsoDate,
 ) => {
-  const missing = accounts.filter((a) => a.balanceMissing === "stale");
-  const [first, ...rest] = missing
-    .filter((a) => ownAccounts.some((r) => r.accountId === a.id && shownRangeEnd(r.asOf, today)))
+  const behind = accounts.flatMap((account) => {
+    if (account.balanceMissing !== "stale" || account.closedOn) return [];
+    const own = ownAccounts.find((r) => r.accountId === account.id);
+    return own && shownRangeEnd(own.asOf, today) ? [{ account, end: own.asOf }] : [];
+  });
+  if (!behind.some((b) => b.end === asOf)) return null;
+  const [first, ...rest] = behind
+    .map((b) => b.account)
     .map((a) => ({ id: a.id, name: accountDisplayName(a) }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return first ? { ...first, others: rest.length } : null;
