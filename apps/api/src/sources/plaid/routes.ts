@@ -4,7 +4,7 @@ import { forgetKept } from "../../db/write/kept-removal.ts";
 import type { Env } from "../../env.ts";
 import { optionalString, plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
-import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
+import { ledgerFor, type PlaidConfig, type PlaidDeps } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
 import { matchingSession } from "./held.ts";
 import { heldActions } from "./held-actions.ts";
@@ -13,6 +13,7 @@ import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
+import { removeAtPlaid } from "./remove.ts";
 import { runRoutes } from "./run-routes.ts";
 import { syncRuns } from "./runs.ts";
 import { syncRunning } from "./sync-now.ts";
@@ -65,11 +66,6 @@ const markHistoryReady = async (
     }
   }
 };
-
-const removeAtPlaid = (api: PlaidConfig["api"], accessToken: string) =>
-  api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
-    if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
-  });
 
 const removeItem = (deps: PlaidDeps) =>
   handle(deps, async (c, { api, vault }) => {

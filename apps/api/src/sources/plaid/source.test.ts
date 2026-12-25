@@ -12,7 +12,7 @@ import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { captureEvents } from "../../../test/telemetry.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { investmentFlows } from "./flows.ts";
-import { tryLock } from "./locks.ts";
+import { ERASE_LOCK, tryLock } from "./locks.ts";
 import { plaidSource } from "./source.ts";
 
 const NOW = new Date("2030-11-10T12:00:00Z");
@@ -340,6 +340,15 @@ it("does not record a skipped run in sync history", async () => {
   const { runPlaidSync } = await import("./source.ts");
   await runPlaidSync(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW });
   expect(await db.prepare("SELECT 1 FROM sync_runs").first()).toBeNull();
+});
+
+it("asks the bank for nothing and writes nothing while everything is being deleted", async () => {
+  const { db, fake } = await setup();
+  await tryLock(db, NOW, ERASE_LOCK);
+  const { runPlaidSync } = await import("./source.ts");
+  expect(await runPlaidSync(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW })).toBeNull();
+  expect(fake.seen).toEqual([]);
+  expect(await db.prepare("SELECT 1 FROM account_balances").first()).toBeNull();
 });
 
 it.each([

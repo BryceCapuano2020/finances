@@ -16,6 +16,7 @@ import { ledgerRoutes } from "./routes/ledger.ts";
 import { metricsRoutes } from "./routes/metrics.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidService, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
+import { unlessErasing } from "./sources/plaid/locks.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { staticMiss } from "./static-miss.ts";
 import { runSync } from "./sync.ts";
@@ -61,9 +62,11 @@ const scheduledJobs = (env: Env, at: Date) => {
   const ledger = d1Ledger(env.DB);
   return {
     sync: () =>
-      syncThenCheck({ db: env.DB, ledger, at, timeZone: env.APP_TIME_ZONE }, () =>
-        runSync(ledger, sourcesFor(env), today),
-      ),
+      unlessErasing(env.DB, new Date(), () =>
+        syncThenCheck({ db: env.DB, ledger, at, timeZone: env.APP_TIME_ZONE }, () =>
+          runSync(ledger, sourcesFor(env), today),
+        ),
+      ).then(() => undefined),
     prices: () => syncPrices(env, env.DB, today).then(() => undefined),
     mcp: () => pruneMcp(env.DB, new Date()),
   };

@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { firstSeen, tryLock, unlock } from "./locks.ts";
+import { ERASE_LOCK, firstSeen, isLocked, tryLock, unlessErasing, unlock } from "./locks.ts";
 
 const T0 = new Date("2030-11-10T12:00:00Z");
 const after = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
@@ -21,4 +21,44 @@ it("treats a repeated body hash inside five minutes as a replay", async () => {
   expect(await firstSeen(db, "hash", after(4))).toBe(false);
   expect(await firstSeen(db, "other", after(4))).toBe(true);
   expect(await firstSeen(db, "hash", after(6))).toBe(true);
+});
+
+it("runs a background write, and marks it as running while it does", async () => {
+  const db = testD1();
+  const seen: number[] = [];
+  const answer = await unlessErasing(db, T0, async () => {
+    const running = await db.prepare("SELECT 1 FROM plaid_locks WHERE name LIKE 'run:%'").all();
+    seen.push(running.results.length);
+    return "wrote";
+  });
+  expect(answer).toBe("wrote");
+  expect(seen).toEqual([1]);
+  expect((await db.prepare("SELECT * FROM plaid_locks").all()).results).toEqual([]);
+});
+
+it("is never stopped by the mark a dead write left, and sweeps the mark once it expires", async () => {
+  const db = testD1();
+  await tryLock(db, T0, "run:dead");
+  const marks = async () =>
+    (await db.prepare("SELECT name FROM plaid_locks").all()).results.map((r) => r.name);
+  expect(await unlessErasing(db, after(1), async () => "wrote")).toBe("wrote");
+  expect(await marks()).toEqual(["run:dead"]);
+  expect(await unlessErasing(db, after(11), async () => "wrote")).toBe("wrote");
+  expect(await marks()).toEqual([]);
+});
+
+it("takes its mark down when the write throws", async () => {
+  const db = testD1();
+  const failed = unlessErasing(db, T0, () => Promise.reject(new Error("died")));
+  await expect(failed).rejects.toThrow("died");
+  expect((await db.prepare("SELECT 1 FROM plaid_locks").all()).results).toEqual([]);
+});
+
+it("skips a background write while everything is being deleted", async () => {
+  const db = testD1();
+  await tryLock(db, T0, ERASE_LOCK);
+  const write = vi.fn(async () => "wrote");
+  expect(await unlessErasing(db, T0, write)).toBeNull();
+  expect(write).not.toHaveBeenCalled();
+  expect(await isLocked(db, T0, ERASE_LOCK)).toBe(true);
 });

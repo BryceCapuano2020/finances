@@ -6,7 +6,7 @@ export interface UserTable {
   redact: Record<string, string>;
 }
 
-type TableEntry = UserTable | { name: string; class: "secret" | "operator" };
+type TableEntry = UserTable | { name: string; class: "secret" | "operator"; kept?: true };
 
 const words = (text: string) => text.split(" ").filter(Boolean);
 
@@ -25,6 +25,9 @@ const user = (
 
 const unexported = (kind: "secret" | "operator", names: string): TableEntry[] =>
   words(names).map((name) => ({ name, class: kind }));
+
+const survivesDelete = (names: string): TableEntry[] =>
+  unexported("operator", names).map((t) => ({ ...t, kept: true }));
 
 const withoutActorIds = "json_remove(actor_json, '$.clientId', '$.connectionId')";
 
@@ -142,8 +145,20 @@ export const REGISTRY: TableEntry[] = [
   ...unexported("secret", "mcp_auth_requests mcp_idempotency mcp_previews oauth_tokens"),
   ...unexported(
     "operator",
-    "check_alerts check_snapshots institution_logos plaid_locks plaid_webhook_seen prices sqlite_sequence write_guards",
+    "check_alerts check_snapshots institution_logos plaid_webhook_seen sqlite_sequence write_guards",
   ),
+  ...survivesDelete("plaid_locks prices"),
 ];
 
 export const userTables = () => REGISTRY.filter((t): t is UserTable => t.class === "user");
+
+const DELETED_AFTER_THEIR_ROWS = [
+  ["transactions", "tags"],
+  ["accounts", "categories"],
+];
+
+export const eraseTiers = (): string[][] => {
+  const last = DELETED_AFTER_THEIR_ROWS.flat();
+  const first = REGISTRY.filter((t) => !("kept" in t) && !last.includes(t.name)).map((t) => t.name);
+  return [first, ...DELETED_AFTER_THEIR_ROWS];
+};
