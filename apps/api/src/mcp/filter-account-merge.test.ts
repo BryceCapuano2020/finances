@@ -48,4 +48,19 @@ describe("saved filters follow merge_accounts", () => {
     await merge(f, { move_unpaired: false });
     expect(await filters(f)).toEqual({ Only: ["a1", "a2"], Both: ["a1", "a2"], Other: [] });
   });
+
+  it("refuses a limited connection when a filter reaches a hidden account", async () => {
+    const f = await household();
+    await f.ledger.createSavedFilter({ name: "Wide", query: { accountIds: ["a2", "a4"] } });
+    const args = { from_account: "a2", into_account: "a1", idempotency_key: "m1", dry_run: true };
+    const refused = await f.call("merge_accounts", args, { accountIds: ["a1", "a2"] });
+    expect(refused).toMatchObject({ ok: false, error: { code: "account_not_allowed" } });
+    expect(JSON.stringify(refused)).not.toContain("a4");
+  });
+
+  it("lets a limited connection merge when its filters stay inside", async () => {
+    const f = await household();
+    const args = { from_account: "a2", into_account: "a1", idempotency_key: "m1", dry_run: true };
+    expect((await f.call("merge_accounts", args, { accountIds: ["a1", "a2"] })).ok).toBe(true);
+  });
 });
