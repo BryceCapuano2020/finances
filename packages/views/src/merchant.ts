@@ -155,7 +155,7 @@ export const merchantPage: View = (context, params: Params = {}) => {
         ? {
             transactionId: latest.id,
             label: `Always categorize ${name.title} as ${category.name}`,
-            matches: `Matches ${snapshot.transactions.filter((t) => matchesRule(preview, t)).length}`,
+            matches: `Matches ${listedRows(snapshot).filter((t) => matchesRule(preview, t)).length}`,
           }
         : null,
     chart: chartOf(view, id, params.rhythm === true, versus.usualMonthCents),
