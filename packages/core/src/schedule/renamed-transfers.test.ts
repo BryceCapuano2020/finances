@@ -164,6 +164,41 @@ describe("money moved between own accounts that only the counterparty gives away
     expect(offered(history)).toHaveLength(1);
   });
 
+  const pay = { counterparty: "Savings", categoryId: "pay" };
+
+  it("is not offered when the bank's code filed the arriving row as income", () => {
+    expect(offered([...rows(PAYDAYS, 200_000, "From Savings", pay), ...left("Out")])).toEqual([]);
+  });
+
+  it.each<[string, Partial<Transaction>]>([
+    ["filed", { categoryFromUser: true }],
+    ["split", { splits: [{ categoryId: "pay", amountCents: 200_000 }] }],
+  ])("is still offered once the person has %s the row", (_, over) => {
+    const arrived = rows(PAYDAYS, 200_000, "Contoso", { ...pay, ...over });
+    expect(offered([...arrived, ...left("Out")])).toHaveLength(1);
+  });
+
+  it("is still offered when the other row names a third account", () => {
+    const history = [
+      ...rows(PAYDAYS, 200_000, "Contoso"),
+      ...left("Out", { counterparty: "Brokerage" }),
+    ];
+    const three = [...ACCOUNTS, account("a3", "Brokerage")];
+    expect(offered(history, three)).toHaveLength(1);
+  });
+
+  it("still offers a lender's new name when the loan account carries it", () => {
+    const loan = { id: "a2", name: "Harbor Lending", type: "loan" } as Account;
+    const history = [
+      ...paidOnce(rent),
+      ...rows(PAYDAYS, -140_000, "Harbor Lending", { counterparty: "Harbor Lending" }),
+      ...rows(PAYDAYS, 140_000, "Payment received", { accountId: "a2" }),
+    ];
+    const accounts = [ACCOUNTS[0] as Account, loan];
+    const edits = proposeEdits([rent], history, TODAY, CATEGORIES, accounts);
+    expect(edits).toMatchObject([{ payee: "Harbor Lending" }]);
+  });
+
   it("goes by the bank's name for an account the owner renamed", () => {
     const renamed = [
       ACCOUNTS[0] as Account,
