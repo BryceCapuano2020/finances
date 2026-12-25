@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeCategory } from "../../../../test/builders.ts";
+import { makeCategory, makeTransaction } from "../../../../test/builders.ts";
 import {
   READ_ONLY,
   SOME,
@@ -305,6 +305,18 @@ describe("apply_rules", () => {
     expect(await must(f, "apply_rules", {})).toMatchObject({ rows_changed: 0, change_id: null });
     await must(f, "undo_change", { change_id: done.change_id });
     expect(await f.dump()).toEqual(start);
+  });
+
+  it("says a charge once when its posted row replaced the pending copy", async () => {
+    const plain = await writeFixture();
+    const said = await must(plain, "apply_rules", { dry_run: true });
+    const f = await writeFixture();
+    await f.ledger.upsertTransactions([
+      makeTransaction({ id: "p1", date: "2030-01-09", categoryId: null, pending: true }),
+    ]);
+    const done = await must(f, "apply_rules", {});
+    expect(done.summary).toBe(said.summary);
+    expect(done.rows_changed).toBe(said.rows_changed + 1);
   });
 
   it("refuses an unknown rule", async () => {
