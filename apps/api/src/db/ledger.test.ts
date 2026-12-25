@@ -54,6 +54,36 @@ describe("accounts()", () => {
   });
 });
 
+describe("search with a pasted text", () => {
+  const pasted = `Payment to Zoë Ångström 100%_off Conf# ${"9ZQ4".repeat(30)}`.slice(0, 120);
+  const found = async (text: string) => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([
+      txn({ id: "exact", merchant: pasted }),
+      txn({ id: "upper", merchant: pasted.replace(/[a-z]/g, (c) => c.toUpperCase()) }),
+      txn({ id: "near", merchant: pasted.replace("%_", "xy") }),
+    ]);
+    const month = { from: "2026-01-01", to: "2026-12-31", limit: 100 };
+    return (await ledger.transactions({ ...month, text })).map((t) => t.id).sort();
+  };
+
+  it("finds 120 characters with signs and letters outside ASCII", async () => {
+    expect(pasted).toHaveLength(120);
+    expect(await found(pasted)).toEqual(["exact", "upper"]);
+    expect(await found("100%_off")).toEqual(["exact", "upper"]);
+  });
+
+  it("matches the same on both sides of the length D1 allows in a pattern", async () => {
+    for (const length of [46, 47, 48, 49, 50, 51])
+      expect(await found(pasted.slice(0, length))).toEqual(["exact", "upper"]);
+  });
+
+  it("folds case for ASCII letters only", async () => {
+    expect(await found("PAYMENT TO ZOë")).toEqual(["exact", "near", "upper"]);
+    expect(await found("zoË")).toEqual([]);
+  });
+});
+
 describe("transactions", () => {
   it("keeps the provider category", async () => {
     const ledger = await setup();
