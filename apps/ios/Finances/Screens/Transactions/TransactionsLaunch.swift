@@ -32,7 +32,7 @@ struct TransactionsLaunch {
         switch wanted {
         case "split": rows.first { $0.category.text == "Split" }
         case "payback": rows.first { $0.net != nil }
-        default: rows.first
+        default: rows.first { $0.id == wanted } ?? rows.first
         }
     }
 }

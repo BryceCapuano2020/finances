@@ -1,24 +1,80 @@
 import {
   type Direction,
+  listedRows,
   monthBarFigures,
   monthOf,
+  olderStart,
   personFigures,
+  personKey,
+  personOf,
   personRows,
+  personStartKnown,
   personSummary,
+  type Transaction,
 } from "@finances/core";
-import { type Params, prepare, text, type View } from "./context.ts";
+import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { monthLabel } from "./dates.ts";
-import { heldRows, newestFirst, objectRows } from "./merchant.ts";
+import { initials } from "./initials.ts";
+import { longerRows } from "./longer-rows.ts";
+import { objectRows } from "./merchant.ts";
+import { titles } from "./row.ts";
 
+const SHOWN = 10;
 const WORD = { in: "In", out: "Out" };
 
+const institutionOf = (view: Prepared, tx: Transaction) =>
+  view.accounts.find((a) => a.id === tx.accountId)?.institution;
+
+const noteRows = (view: Prepared, name: string, rows: Transaction[]) => {
+  const row = objectRows(view, rows);
+  const title = titles(view.accounts);
+  return (tx: Transaction) => {
+    const said = tx.notes || title(tx).memo || tx.rawDescription;
+    const repeats = said.toLowerCase().includes(name.toLowerCase());
+    return { ...row(tx), title: repeats ? name : said, memo: null };
+  };
+};
+
 export const personPage: View = (context, params: Params = {}) => {
-  const view = prepare(context, params);
-  const { today, money } = view;
+  const base = prepare(context, params);
+  const { today, money } = base;
   const id = text(params, "id") ?? "";
-  const snapshot = { ...view.snapshot, transactions: heldRows(context, view) };
+  const all = params.all === true;
+  const since = olderStart(base.snapshot);
+  const lacking =
+    since !== undefined &&
+    (all ||
+      personRows(base.snapshot, id).length < SHOWN ||
+      !personStartKnown(base.snapshot, id, today));
+  const ranked = longerRows(base, params, lacking, since);
+  const view = ranked.view;
+  const { snapshot } = view;
   const rows = personRows(snapshot, id);
-  if (rows.length === 0) return { id, missing: "Person not found" };
+  const [latest] = rows;
+  const name = (latest && personOf(latest, institutionOf(view, latest))) ?? id;
+  const unread = since !== undefined && (!lacking || ranked.loading || ranked.failed);
+  const page = {
+    id,
+    missing: null,
+    name,
+    initials: initials(name),
+    longer: ranked.wanted,
+    loading: ranked.loading,
+    failed: ranked.failed ? "Could not load the transactions" : null,
+    more: !all && (rows.length > SHOWN || unread),
+    visits: (all ? rows : rows.slice(0, SHOWN)).map(noteRows(view, name, rows)),
+  };
+  if (rows.length === 0)
+    return {
+      ...page,
+      more: false,
+      empty: ranked.loading || ranked.failed ? null : "None",
+      figure: null,
+      totals: [],
+      direction: null,
+      directions: [],
+      chart: null,
+    };
   const summary = personSummary(snapshot, id, today);
   const direction = (text(params, "direction") as Direction | null) ?? summary.leading;
   const signed = (cents: number) => money.formatNet(direction === "in" ? -cents : cents);
@@ -39,9 +95,8 @@ export const personPage: View = (context, params: Params = {}) => {
   const both = other !== undefined;
   const single = side && !both ? totals[side === "in" ? 0 : 1] : undefined;
   return {
-    id,
-    missing: null,
-    name: id,
+    ...page,
+    empty: null,
     figure: single ?? shown("Net 12 months", figures.netCents),
     totals: both ? totals : [],
     direction,
@@ -63,6 +118,20 @@ export const personPage: View = (context, params: Params = {}) => {
         selected: m.month === monthOf(today),
       })),
     },
-    visits: newestFirst(rows).map(objectRows(view, rows)),
   };
+};
+
+const PEOPLE_FOUND = 3;
+
+export const peopleNamed = (view: Prepared, query: string | undefined) => {
+  const wanted = query ? personKey(query) : "";
+  if (!wanted) return [];
+  const found = new Map<string, string>();
+  for (const tx of listedRows(view.snapshot)) {
+    const name = personOf(tx, institutionOf(view, tx));
+    if (name && personKey(name).includes(wanted)) found.set(personKey(name), name);
+  }
+  return [...found.values()]
+    .slice(0, PEOPLE_FOUND)
+    .map((name) => ({ name, initials: initials(name) }));
 };

@@ -1,6 +1,7 @@
 import {
   headlineFigures,
   type Insight,
+  personOf,
   type ReviewItem,
   reviewQueue,
   type Snapshot,
@@ -91,6 +92,7 @@ const cardFor = (view: Prepared, item: ReviewItem, tx: Transaction, reviewed: bo
     kind: item.kind,
     compact: refund,
     ...face(tx),
+    person: personOf(tx, view.accounts.find((a) => a.id === tx.accountId)?.institution),
     date: longDay(tx.date, view.today),
     account: snapshot.accounts.find((a) => a.id === tx.accountId)?.name ?? "",
     chips: [

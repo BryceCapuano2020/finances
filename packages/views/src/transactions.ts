@@ -25,6 +25,7 @@ import { dateInputLabel, longDay, monthLabel, shortDay } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
 import { transferIds } from "./paybacks.ts";
+import { peopleNamed } from "./person.ts";
 import { inTone, type Text, titles, toneName } from "./row.ts";
 import { isEmptyQuery, knownIdsOnly } from "./transaction-filters.ts";
 import { txAmount } from "./tx-amount.ts";
@@ -280,5 +281,6 @@ export const transactions: View = (context, params: Params = {}) => {
     groups,
     more,
     empty: groups.length === 0 ? "No results" : null,
+    people: peopleNamed(view, filters.query.text),
   };
 };

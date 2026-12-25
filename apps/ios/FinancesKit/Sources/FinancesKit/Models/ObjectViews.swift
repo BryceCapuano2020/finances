@@ -26,8 +26,8 @@ public struct ObjectChart: Codable, Sendable, Equatable {
 
     public var title: String
     public var rhythm: Bool
-    public var average: LabeledValue
-    public var averageAt: Double
+    public var average: LabeledValue?
+    public var averageAt: Double?
     public var planAt: Double?
     public var bars: [Bar]
 }
@@ -75,6 +75,41 @@ public struct MerchantPageView: Codable, Sendable, Equatable {
     public var chart: ObjectChart?
     public var paybacks: [TransactionRowData]?
     public var visits: [TransactionRowData]?
+}
+
+public struct PersonParams: Encodable, Sendable, Hashable {
+    public var id: String
+    public var direction: String?
+    public var all: Bool
+
+    public init(id: String, direction: String?, all: Bool) {
+        self.id = id
+        self.direction = direction
+        self.all = all
+    }
+}
+
+public struct PersonPageView: Codable, Sendable, Equatable {
+    public struct Direction: Codable, Sendable, Equatable {
+        public var key: String
+        public var label: String
+    }
+
+    public var id: String
+    public var missing: String?
+    public var name: String?
+    public var initials: String?
+    public var empty: String?
+    public var figure: ObjectFigure?
+    public var totals: [ObjectFigure]?
+    public var direction: String?
+    public var directions: [Direction]?
+    public var chart: ObjectChart?
+    public var visits: [TransactionRowData]?
+    public var more: Bool?
+    public var loading: Bool?
+    public var failed: String?
+    public var longer: OverviewView.Longer?
 }
 
 public struct CategoryDraft: Codable, Sendable, Equatable, Hashable {

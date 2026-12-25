@@ -10,6 +10,7 @@ import {
   isNeverPosted,
   parentId,
   paybackNet,
+  personOf,
   type Rule,
   type Snapshot,
   type Transaction,
@@ -128,13 +129,15 @@ export const transaction: View = (context, params: Params = {}) => {
   const stream = entryFor(snapshot.schedule ?? [], tx);
   const name = titles(view.accounts)(tx);
   const effects = deletionEffects(snapshot, tx);
+  const person = personOf(tx, view.accounts.find((a) => a.id === tx.accountId)?.institution);
   const tagNames = new Map((snapshot.tags ?? []).map((t) => [t.id, t.name]));
   return {
     id: tx.id,
     ...name,
     icon: category ? iconFor(snapshot.categories, category.name, category.group) : null,
     logoUrl: tx.logoUrl ?? null,
-    merchantId: name.venmo ? null : (tx.sourceMerchant ?? tx.merchant),
+    person,
+    merchantId: name.venmo || person ? null : (tx.sourceMerchant ?? tx.merchant),
     amount: { text: amount.text, tone: toneName(amount.tone) },
     badge: unposted ? "Never posted" : tx.pending ? "Pending" : null,
     source: [

@@ -75,6 +75,11 @@ public struct TransactionsParams: Encodable, Sendable, Hashable {
 }
 
 public struct TransactionsView: Codable, Sendable, Equatable {
+    public struct Person: Codable, Sendable, Equatable {
+        public var name: String
+        public var initials: String
+    }
+
     public struct Chip: Codable, Sendable, Equatable {
         public var key: String
         public var label: String
@@ -118,6 +123,7 @@ public struct TransactionsView: Codable, Sendable, Equatable {
     public var groups: [Group]
     public var more: Bool
     public var empty: String?
+    public var people: [Person]
 }
 
 public struct TransactionPageView: Codable, Sendable, Equatable {
@@ -182,6 +188,7 @@ public struct TransactionPageView: Codable, Sendable, Equatable {
     public var venmo: Bool?
     public var icon: String?
     public var logoUrl: String?
+    public var person: String?
     public var merchantId: String?
     public var amount: Amount?
     public var badge: String?

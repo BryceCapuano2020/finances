@@ -28,6 +28,7 @@ export const views: Record<string, View> = {
   scheduleDraft: shared.scheduleDraft as View,
   cashFlow: shared.cashFlow as View,
   merchantPage: shared.merchantPage as View,
+  personPage: shared.personPage as View,
   categoryPage: shared.categoryPage as View,
   categoryDraft: shared.categoryDraft as View,
   objectHistory: shared.objectHistory as View,

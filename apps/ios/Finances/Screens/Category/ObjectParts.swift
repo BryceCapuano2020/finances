@@ -35,10 +35,15 @@ struct ObjectHeading: View {
     let figure: ObjectFigure?
     var chip: CompareBadge?
     var over: String?
+    var initials: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            CategoryIcon(key: icon, size: 44)
+            if let initials {
+                AccountLogo(logo: nil, initials: initials, venmo: false, size: 44)
+            } else {
+                CategoryIcon(key: icon, size: 44)
+            }
             if let figure {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .bottom, spacing: 12) {
