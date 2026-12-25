@@ -55,7 +55,7 @@ struct DataScreen: View {
                 if let page { openURL(page) }
             } label: {
                 HStack {
-                    Text("Delete all data").foregroundStyle(Color.primary)
+                    Text("Delete all data").foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "arrow.up.forward")
                 }
@@ -63,7 +63,6 @@ struct DataScreen: View {
             }
             .disabled(page == nil)
             .accessibilityHint("Opens the web page")
-            if store.demo { EmptyLine(text: "Not in demo") }
         }
     }
 
