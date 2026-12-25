@@ -182,7 +182,7 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
       });
 
       test("the sheet covers the tab bar and its last control is reachable", async ({ page }) => {
-        const realClock = engine === "chromium" && size.width === 390;
+        const realClock = size.width === 390;
         if (!realClock) await page.clock.install();
         await openSheet(page);
         await addTags(page, ["a1", "a2", "a3", "a4"]);
