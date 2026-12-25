@@ -42,6 +42,8 @@ const anyLine = (condition: string) =>
 const parentOrLine = (parent: string, line: string) =>
   `((NOT ${isSplit} AND ${parent}) OR ${anyLine(line)})`;
 
+const wholeOrLine = (whole: string, line: string) => `((${whole}) OR ${anyLine(line)})`;
+
 const ANY_OF = "IN (SELECT value FROM json_each(?))";
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
@@ -84,7 +86,7 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   ];
   if (bounds.length)
     add(
-      parentOrLine(
+      wholeOrLine(
         bounds.map((b) => `ABS(t.amount_cents) ${b.op} ?`).join(" AND "),
         bounds.map((b) => `${lineAmount} ${b.op} ?`).join(" AND "),
       ),
@@ -121,7 +123,7 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
     }
     if (amount !== null) {
       clauses.push(
-        parentOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),
+        wholeOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),
       );
       values.push(amount.min, amount.max, amount.min, amount.max);
     }

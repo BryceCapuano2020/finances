@@ -44,3 +44,13 @@ test("a counted month filtered by category adds only the part of a split", async
     .poll(async () => Math.abs((await dollars(headline)) - before - (price - 10)))
     .toBeLessThanOrEqual(1);
 });
+
+test("an amount filter finds a split row by one part", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await splitTheGymCharge(page);
+  const rows = page.locator(".tx-block").filter({ hasText: "Ironworks Gym" });
+  for (const query of ["min=1000&max=1000", "q=10.00"]) {
+    await goTo(page, `/spending/transactions?${query}`);
+    await expect(rows.first()).toBeVisible();
+  }
+});

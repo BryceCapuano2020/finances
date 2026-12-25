@@ -138,3 +138,28 @@ describe("split rows", () => {
     expect(filterTransactions([moved], { direction: "out" }, kinds)).toEqual([]);
   });
 });
+
+describe("split rows and amounts", () => {
+  const split = row("split", "Big Store", "BIG STORE", {
+    splits: [
+      { categoryId: "dine", amountCents: -2_000 },
+      { categoryId: "home", amountCents: -500 },
+    ],
+  });
+  const found = (query: TransactionQuery) => filterTransactions([split], query, categories).length;
+
+  it("are found by the whole amount or any part", () => {
+    for (const cents of [2_500, 2_000, 500]) {
+      expect(found({ minCents: cents, maxCents: cents })).toBe(1);
+      expect(found({ text: (cents / 100).toFixed(2) })).toBe(1);
+    }
+    expect(found({ minCents: 900, maxCents: 900 })).toBe(0);
+    expect(found({ text: "9.00" })).toBe(0);
+  });
+
+  it("need one amount that meets both ends of a range", () => {
+    expect(found({ minCents: 600, maxCents: 1_900 })).toBe(0);
+    expect(found({ minCents: 2_600 })).toBe(0);
+    expect(found({ maxCents: 400 })).toBe(0);
+  });
+});
