@@ -367,7 +367,7 @@ test("rules work on messy live data and persist moves, deletes and undo", async 
     }),
   });
   await expect(page.locator("[data-rule='m1'] .rule-when")).toContainText("Venmo");
-  await expect(page.locator("[data-rule='m1'] .rule-matches")).toHaveText("2");
+  await expect(page.locator("[data-rule='m1'] .rule-matches")).toHaveText("1");
   await expect(page.locator("[data-rule='m3'] .rule-when")).toContainText("Roth IRA");
   await expect(page.locator("[data-rule='m3'] .rule-when")).not.toContainText("(...");
   await page.locator("[data-rule='m2'] .rule-when").click();

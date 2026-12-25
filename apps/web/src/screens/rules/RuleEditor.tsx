@@ -1,9 +1,9 @@
 import {
   type Account,
   accountDisplayName,
-  analyzeRules,
   type Category,
   type Rule,
+  ruleStats,
   type Tag,
 } from "@finances/core";
 import { X } from "lucide-react";
@@ -16,7 +16,7 @@ import { useData } from "../../data.tsx";
 import { shortDay } from "../../lib/dates.ts";
 import { createGate } from "../../lib/exclusive.ts";
 import { formatSigned } from "../../lib/format.ts";
-import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
+import { coreSnapshot, coreTransactions, type Transaction } from "../../lib/merchant.ts";
 import {
   type AmountOp,
   criteriaFromDraft,
@@ -175,6 +175,7 @@ export const RuleEditor = ({
   onDelete,
   onClose,
 }: Props) => {
+  const { snapshot } = useData();
   const [shown, setShown] = useState<Set<Field>>(() => usedFields(draft));
   const [all, setAll] = useState(false);
   const merchant = useRef<HTMLInputElement>(null);
@@ -199,10 +200,12 @@ export const RuleEditor = ({
     const self = { id: rule?.id ?? "draft", criteria, actions: body?.actions ?? {} };
     const list = rule ? rules.map((r) => (r.id === rule.id ? self : r)) : [self, ...rules];
     const ids = new Set(
-      analyzeRules(list, coreTransactions(transactions)).find((s) => s.id === self.id)?.matchIds,
+      ruleStats(coreSnapshot(snapshot), list, coreTransactions(transactions)).find(
+        (s) => s.id === self.id,
+      )?.matchIds,
     );
     return transactions.filter((t) => ids.has(t.id));
-  }, [criteria, body, rule, rules, transactions]);
+  }, [criteria, body, rule, rules, transactions, snapshot]);
   const accountName = (id: string) => {
     const account = accounts.find((a) => a.id === id);
     return account ? accountDisplayName(account) : id;

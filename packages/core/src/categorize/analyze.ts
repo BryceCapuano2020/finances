@@ -1,4 +1,5 @@
-import type { Rule, Transaction } from "../domain.ts";
+import type { Rule, Snapshot, Transaction } from "../domain.ts";
+import { listedRows } from "../flows/listed.ts";
 import { ruleSignature } from "../insights/duplicate-rules.ts";
 import { matchesRule } from "./match.ts";
 
@@ -65,4 +66,16 @@ export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => 
       duplicateOf: original,
     };
   });
+};
+
+export const ruleStats = (
+  snapshot: Snapshot,
+  rules: Rule[] = snapshot.rules,
+  rows: readonly Transaction[] = snapshot.transactions,
+): RuleStats[] => {
+  const shown = new Set(listedRows(snapshot, rows).map((t) => t.id));
+  return analyzeRules(rules, [...rows]).map((s) => ({
+    ...s,
+    matchIds: s.matchIds.filter((id) => shown.has(id)),
+  }));
 };
