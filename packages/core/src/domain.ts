@@ -28,6 +28,7 @@ export interface Account {
   partOf?: string;
   partCents?: Cents;
   partOn?: IsoDate;
+  rest?: { ofCents: Cents; since: IsoDate };
   disconnected?: boolean;
   /** Set while the bank's answers leave this account out: the last day it was in one. */
   bankLastReportedOn?: IsoDate;

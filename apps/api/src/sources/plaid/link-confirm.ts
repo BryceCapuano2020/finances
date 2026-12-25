@@ -1,12 +1,19 @@
 import {
+  type Account,
   type AdoptHistory,
   adoptHistory,
   type BankRow,
+  leavesMoneyOut,
   linkAccount,
+  linkWorth,
   moveAccountRefs,
   type RowMatches,
   type RowPair,
+  replaceAccount,
+  type SeenWorth,
+  seenOf,
   syncAccounts,
+  todayIso,
 } from "@finances/core";
 import { stillHolds } from "../../db/changes/spent.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
@@ -21,19 +28,30 @@ import {
   heldSessionPrefix,
   matchingSession,
   sessionAccounts,
+  unbalancedParts,
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
+import { type PartChoices, replacements, withFirstBalances } from "./link-parts.ts";
+import {
+  type AccountPlan,
+  awaitedInvestments,
+  fetchItem,
+  openEarlierAccounts,
+  openWholes,
+  planAccount,
+  replacingFigures,
+} from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
 
 const CHUNK = 200;
 
-export interface Confirmation {
+export interface Confirmation extends PartChoices {
   matches: Record<string, string | null>;
   likelyAccepted?: string[];
+  seen?: SeenWorth;
 }
 
 export interface ConfirmDeps {
@@ -49,6 +67,7 @@ type Command =
   | "sync_accounts"
   | "link_account"
   | "adopt_history"
+  | "replace_account"
   | "move_account_refs"
   | "rollback"
   | "finish";
@@ -178,23 +197,78 @@ const COMMANDS = {
   link_account: linkAccount,
   adopt_history: adoptHistory,
   move_account_refs: moveAccountRefs,
+  replace_account: replaceAccount,
 } as const;
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
+
+const CHANGED = "Balances changed. Check the new figures, then Confirm";
+
+const stillShows = async (
+  db: D1Database,
+  accounts: Account[],
+  body: Confirmation,
+  seen: SeenWorth,
+) => {
+  const read = {
+    ...(await replacingFigures(db)),
+    accounts: accounts.map((a) => ({
+      plaidAccount: a.id,
+      cents: a.balanceMissing ? null : a.balanceCents,
+    })),
+  };
+  const shown = seenOf(linkWorth(read, body));
+  return shown.now === seen.now && shown.after === seen.after && shown.left === seen.left;
+};
+
+const saidAllEarly = async (
+  db: D1Database,
+  itemId: string,
+  listed: Account[],
+  accounts: Account[],
+  body: Confirmation,
+  day: string,
+) => {
+  const waits = await awaitedInvestments(db, itemId, listed);
+  if (!waits.length) return null;
+  const { wholes } = await replacingFigures(db);
+  const sent = accounts.map((a) => ({ id: a.id, cents: a.balanceCents }));
+  return leavesMoneyOut(wholes, sent, body, day)
+    ? `The bank has not sent ${waits.join(", ")} yet. Choose More to come. If it never comes, close the old account by hand`
+    : null;
+};
 
 const planSteps = async (
   deps: ConfirmDeps,
   item: PlaidItem,
   body: Confirmation,
   only?: Set<string>,
-): Promise<{ ok: false; error: string } | { ok: true; steps: Step[]; absent: string[] }> => {
+): Promise<
+  | { ok: false; error: string; stale?: boolean }
+  | {
+      ok: true;
+      steps: Step[];
+      absent: string[];
+      unbalanced: string[];
+      names: ReadonlyMap<string, string>;
+    }
+> => {
   if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
+  const sent = fetched.accounts;
   if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
   const listed = new Set(fetched.accounts.map((a) => a.id));
   const absent = [...(only ?? [])].filter((id) => !listed.has(id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
+  const unbalanced = await unbalancedParts(deps.db, fetched.accounts);
+  const names = new Map(fetched.accounts.map((a) => [a.id, a.name]));
+  fetched.accounts = fetched.accounts.filter((a) => !unbalanced.includes(a.id));
+  const day = todayIso(deps.now, deps.timeZone);
+  const early = await saidAllEarly(deps.db, item.itemId, sent, fetched.accounts, body, day);
+  if (early) return { ok: false, error: early };
+  if (body.seen && !(await stillShows(deps.db, fetched.accounts, body, body.seen)))
+    return { ok: false, error: CHANGED, stale: true };
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const asked = only ? [...only] : fetched.accounts.map((a) => a.id);
   const picks = asked.map((id) => chosen(body.matches[id], open));
@@ -205,6 +279,14 @@ const planSteps = async (
   ];
   if (new Set(taken).size !== taken.length)
     return { ok: false, error: "A Monarch account is matched twice" };
+  const replaced = replacements(
+    body,
+    fetched.accounts,
+    await openWholes(deps.db),
+    new Map(fetched.accounts.map((a) => [a.id, chosen(body.matches[a.id], open) || null])),
+    day,
+  );
+  if (!replaced) return { ok: false, error: "That account cannot be replaced" };
   const plans = await Promise.all(
     fetched.accounts.map((account) => {
       const pick = chosen(body.matches[account.id], open) || null;
@@ -237,6 +319,8 @@ const planSteps = async (
     for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
       steps.push({ command: "adopt_history", input });
   }
+  for (const input of await withFirstBalances(deps.db, replaced, fetched.accounts))
+    steps.push({ command: "replace_account", input });
   const refs = await refsStep(
     deps.db,
     plans.flatMap((p) => (p.monarch ? [{ from: p.monarch.id, to: p.account.id }] : [])),
@@ -247,7 +331,7 @@ const planSteps = async (
     products: fetched.products,
   };
   steps.push({ command: "finish", input: finish });
-  return { ok: true, steps, absent };
+  return { ok: true, steps, absent, unbalanced, names };
 };
 
 const waitingPicks = async (db: D1Database, asked: string[]) =>
@@ -263,11 +347,29 @@ const waitingPicks = async (db: D1Database, asked: string[]) =>
 
 const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND status = 'preview')";
 
-const claim = async (db: D1Database, itemId: string, steps: Step[], now: string) => {
+const claim = async (
+  db: D1Database,
+  itemId: string,
+  {
+    steps,
+    unbalanced,
+    names,
+  }: { steps: Step[]; unbalanced: string[]; names: ReadonlyMap<string, string> },
+  now: string,
+) => {
   const results = await db.batch([
     db
       .prepare(`DELETE FROM plaid_link_steps WHERE item_id = ? AND ${inPreview}`)
       .bind(itemId, itemId),
+    ...unbalanced.map((id) =>
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO plaid_held_accounts
+             (account_id, item_id, held_at, no_balance, waiting_name)
+           SELECT ?, ?, ?, 1, ? WHERE ${inPreview}`,
+        )
+        .bind(id, itemId, now, names.get(id) ?? null, itemId),
+    ),
     ...steps.map((step, seq) =>
       db
         .prepare(
@@ -345,7 +447,7 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   if (item.status !== "preview") return join();
   const planned = await planSteps(deps, item, body);
   if (!planned.ok) return (await movedOn(deps, item.itemId)) ? join() : planned;
-  return (await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString()))
+  return (await claim(deps.db, item.itemId, planned, deps.now.toISOString()))
     ? { ok: true as const }
     : join();
 };
@@ -374,7 +476,7 @@ const claimHeld = async (
   db: D1Database,
   itemId: string,
   { accounts, later }: { accounts: string[]; later: [string, string][] },
-  steps: Step[],
+  { steps, unbalanced }: { steps: Step[]; unbalanced: string[] },
 ) => {
   const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
   const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";
@@ -388,6 +490,12 @@ const claimHeld = async (
         )
         .bind(session, answer, account, itemId),
     ),
+    db
+      .prepare(
+        `UPDATE plaid_held_accounts SET no_balance = 1
+         WHERE account_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(unbalanced)),
     db
       .prepare(
         `UPDATE plaid_held_accounts SET session_id = ?, answer_json = NULL
@@ -437,8 +545,8 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
       at: deps.now.toISOString(),
     }),
   ]);
-  const accounts = [...named].filter((id) => !absent.has(id));
-  await claimHeld(deps.db, item.itemId, { accounts, later }, planned.steps);
+  const accounts = [...named].filter((id) => !absent.has(id) && !planned.unbalanced.includes(id));
+  await claimHeld(deps.db, item.itemId, { accounts, later }, planned);
   return (await join()) ?? { ok: true as const };
 };
 

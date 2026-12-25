@@ -9,6 +9,7 @@ import type {
 } from "../domain.ts";
 
 export { isBackfillBlocked } from "./backfill.ts";
+export { currentNetWorth } from "./current.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 export { onePairPerRow } from "./own-moves.ts";
 export { rangeSeries } from "./range.ts";

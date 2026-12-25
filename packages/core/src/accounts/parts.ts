@@ -21,7 +21,10 @@ export const withoutParts = (accounts: Account[]): Account[] => {
   const parts = partsByWhole(accounts);
   return accounts.map((a) => {
     const taken = parts.get(a.id);
-    return taken ? { ...a, balanceCents: rest(a.balanceCents, sum(taken)) } : a;
+    if (!taken) return a;
+    const since = taken.reduce((last, p) => (p.on > last ? p.on : last), "");
+    const balanceCents = rest(a.balanceCents, sum(taken));
+    return { ...a, balanceCents, rest: { ofCents: a.balanceCents, since } };
   });
 };
 

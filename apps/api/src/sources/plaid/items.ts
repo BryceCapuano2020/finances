@@ -22,6 +22,7 @@ interface Row {
   created_at: string;
   waiting?: number;
   matching?: number;
+  awaiting?: string | null;
 }
 
 export interface PlaidItem {
@@ -47,6 +48,7 @@ export interface PublicItem {
   newAccounts: boolean;
   waiting?: true;
   matching?: true;
+  awaiting?: string[];
 }
 
 export interface NewItem {
@@ -70,6 +72,7 @@ const toPublic = (r: Row): PublicItem => ({
   newAccounts: r.new_accounts === 1,
   ...(r.waiting === 1 && { waiting: true }),
   ...(r.matching === 1 && { matching: true }),
+  ...(r.awaiting && r.awaiting !== "[]" && { awaiting: JSON.parse(r.awaiting) as string[] }),
 });
 
 const PATCH_COLUMNS: Record<keyof ItemPatch, string> = {
@@ -111,9 +114,13 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         .prepare(
           `SELECT i.*,
              EXISTS (SELECT 1 FROM plaid_held_accounts h WHERE h.item_id = i.item_id
-               AND h.matched_at IS NULL AND h.dismissed_at IS NULL AND h.answer_json IS NULL) AS waiting,
+               AND h.matched_at IS NULL AND h.dismissed_at IS NULL AND h.answer_json IS NULL
+               AND h.no_balance IS NULL) AS waiting,
              EXISTS (SELECT 1 FROM plaid_link_steps s WHERE s.item_id = i.item_id
-               AND s.session_id IS NOT NULL) AS matching
+               AND s.session_id IS NOT NULL) AS matching,
+             (SELECT json_group_array(waiting_name) FROM plaid_held_accounts h
+               WHERE h.item_id = i.item_id AND h.no_balance = 1 AND h.waiting_name IS NOT NULL
+               AND h.matched_at IS NULL AND h.dismissed_at IS NULL) AS awaiting
            FROM plaid_items i ORDER BY created_at`,
         )
         .all<Row>();

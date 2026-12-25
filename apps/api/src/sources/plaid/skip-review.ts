@@ -7,6 +7,7 @@ import {
   fetchAccounts,
   matchable,
   openEarlierAccounts,
+  openWholes,
 } from "./link-preview.ts";
 
 export const startIfNothingToMatch = async (deps: ConfirmDeps, item: PlaidItem) => {
@@ -18,6 +19,8 @@ export const startIfNothingToMatch = async (deps: ConfirmDeps, item: PlaidItem) 
     await openEarlierAccounts(deps.db),
   );
   if (twins.length) return false;
+  if (accounts.some((a) => a.type === "investment") && (await openWholes(deps.db)).length)
+    return false;
   const matches = Object.fromEntries(accounts.map((a) => [a.id, null]));
   return (await startLink(deps, item, { matches })).ok;
 };

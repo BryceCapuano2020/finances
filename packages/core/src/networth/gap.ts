@@ -15,6 +15,18 @@ export const gapCents = (before: Cents, after: Cents): Cents =>
     ? before - after
     : 0;
 
+const room = (of: Cents, importedOn: IsoDate | undefined, day: IsoDate): Cents => {
+  const stale = importedOn !== undefined && importedOn < addDays(day, -STALE_DAYS);
+  return Math.abs(of) * (stale ? STALE_MARKET_MOVE : MARKET_MOVE);
+};
+
+export const closeAmounts = (
+  before: Cents,
+  after: Cents,
+  importedOn: IsoDate | undefined,
+  day: IsoDate,
+): boolean => Math.abs(after - before) <= room(before, importedOn, day);
+
 const sum = (cents: Cents[]): Cents => cents.reduce((total, c) => total + c, 0);
 
 const fillGap =
@@ -35,11 +47,10 @@ export const oldMoney = (
   const short = handed.filter((h) => gapCents(h.before, h.after) !== 0);
   const before = sum(short.map((h) => h.before));
   const gap = sum(short.map((h) => h.before - h.after));
-  const stale = importedOn !== undefined && importedOn < addDays(day, -STALE_DAYS);
-  const room = Math.abs(before) * (stale ? STALE_MARKET_MOVE : MARKET_MOVE);
+  const slack = room(before, importedOn, day);
   const beside = (cents: Cents) => cents * gap > 0;
   const total = sum([...short.map((h) => h.after), ...joined.filter(beside)]);
-  if (gap !== 0 && Math.abs(total - before) <= room)
+  if (gap !== 0 && closeAmounts(before, total, importedOn, day))
     return (arrived) => (beside(arrived) ? arrived : 0);
-  return fillGap(gap, room);
+  return fillGap(gap, slack);
 };

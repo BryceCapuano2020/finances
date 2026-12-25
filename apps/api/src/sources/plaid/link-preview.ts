@@ -4,6 +4,7 @@ import {
   type AccountTieOut,
   accountTieOut,
   type BankRow,
+  currentNetWorth,
   linkFigures,
   type MatchableAccount,
   type MatchableRow,
@@ -11,6 +12,8 @@ import {
   matchRows,
   type RowMatches,
 } from "@finances/core";
+import { firstBalances, lastBalances } from "../../db/first-balances.ts";
+import { d1Ledger } from "../../db/ledger.ts";
 import { toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import { accountDetailsById } from "./details.ts";
@@ -78,6 +81,18 @@ export const openEarlierAccounts = async (db: D1Database): Promise<MatchableAcco
            AND id NOT IN (SELECT part_of FROM accounts WHERE part_of IS NOT NULL)`,
       )
       .all<MatchableAccount>()
+  ).results;
+
+export const openWholes = async (db: D1Database): Promise<{ id: string; name: string }[]> =>
+  (
+    await db
+      .prepare(
+        `SELECT id, COALESCE(user_name, name) AS name FROM accounts
+         WHERE source = 'monarch' AND closed_on IS NULL AND type = 'investment'
+           AND id NOT IN (SELECT monarch_account_id FROM plaid_account_links WHERE monarch_account_id IS NOT NULL)
+         ORDER BY name, id`,
+      )
+      .all<{ id: string; name: string }>()
   ).results;
 
 export const allEarlierAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
@@ -188,6 +203,41 @@ const named = (match: AccountMatch, names: Map<string, string>) =>
     ? { ...match, candidates: match.candidates.map((id) => ({ id, name: names.get(id) ?? id })) }
     : match;
 
+export const replacingFigures = async (db: D1Database) => {
+  const [offered, accounts] = await Promise.all([openWholes(db), d1Ledger(db).accounts()]);
+  const ids = offered.map((w) => w.id);
+  const [since, days] = await Promise.all([firstBalances(db, ids), lastBalances(db, ids)]);
+  return {
+    netWorthCents: currentNetWorth(accounts),
+    earlierCents: Object.fromEntries(
+      accounts.map((a) => [a.id, a.hidden ? null : a.closedOn ? 0 : a.balanceCents]),
+    ),
+    wholes: offered.map((whole) => ({
+      ...whole,
+      cents: accounts.find((a) => a.id === whole.id)?.balanceCents ?? 0,
+      since: since.find((b) => b.account === whole.id)?.day ?? null,
+      asOf: days.find((b) => b.account === whole.id)?.day ?? null,
+      counted: accounts
+        .filter((a) => a.partOf === whole.id)
+        .map((a) => ({ name: a.name, cents: a.partCents ?? 0, on: a.partOn ?? "" })),
+    })),
+  };
+};
+
+export const awaitedInvestments = async (db: D1Database, itemId: string, listed: Account[]) => {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM accounts UNION SELECT account_id FROM plaid_held_accounts
+       WHERE item_id = ? AND dismissed_at IS NOT NULL`,
+    )
+    .bind(itemId)
+    .all<{ id: string }>();
+  const settled = new Set(results.map((r) => r.id));
+  return listed
+    .filter((a) => a.type === "investment" && a.balanceMissing && !settled.has(a.id))
+    .map((a) => a.name);
+};
+
 const summary =
   (names: Map<string, string>) =>
   ({ account, match, rows, monarch, kept, matches, tieOut }: AccountPlan) => ({
@@ -195,6 +245,8 @@ const summary =
     name: account.name,
     type: account.type,
     mask: account.mask ?? null,
+    cents: account.balanceMissing ? null : account.balanceCents,
+    ...(account.balanceMissing && { balanceMissing: true }),
     match: named(match, names),
     monarchAccount: monarch?.id ?? null,
     adopted: {
@@ -224,6 +276,7 @@ export const reviewLink = async (
   only?: Set<string>,
 ) => {
   const fetched = await fetchItem(api, item, now);
+  const listed = fetched.accounts;
   if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
   const linked = await linkedMonarch(
     db,
@@ -249,5 +302,7 @@ export const reviewLink = async (
     status: item.status,
     historyReady: fetched.historyReady,
     accounts: plans.map(summary(names)),
+    ...(await replacingFigures(db)),
+    awaiting: await awaitedInvestments(db, item.itemId, listed),
   };
 };

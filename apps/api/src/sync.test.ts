@@ -1,5 +1,6 @@
 import type { Insight, Snapshot, Source, SyncResult } from "@finances/core";
 import { expect, it } from "vitest";
+import { makeAccount } from "../test/builders.ts";
 import type { SyncStore } from "./db/ledger-sync-state.ts";
 import { runSync } from "./sync.ts";
 
@@ -207,4 +208,25 @@ it("does not record a skipped run", async () => {
   }));
   await runSync(store, [skipped], "2030-01-31", () => "t");
   expect(recorded).toEqual([]);
+});
+
+it("records no balance for a closed account, a missing one, or one replaced in part", async () => {
+  const { store } = fakeStore();
+  const account = (id: string, more = {}) =>
+    makeAccount({ id, externalId: id, type: "investment", ...more });
+  const accounts = [
+    account("closed", { closedOn: "2030-01-01" }),
+    account("unsent", { balanceMissing: "never" }),
+    account("whole"),
+    account("part", { partOf: "whole" }),
+  ];
+  const recorded: { accountId: string }[] = [];
+  Object.assign(store, {
+    snapshot: async () => ({ ...emptySnapshot, accounts }),
+    recordBalances: async (rows: { accountId: string }[]) => void recorded.push(...rows),
+  });
+
+  await runSync(store, [], "2030-01-31");
+
+  expect(recorded.map((r) => r.accountId)).toEqual(["part"]);
 });

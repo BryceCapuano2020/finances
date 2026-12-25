@@ -7,6 +7,7 @@ import {
   fetchAccounts,
   matchable,
   openEarlierAccounts,
+  openWholes,
 } from "./link-preview.ts";
 
 const idsOf = async (db: D1Database, sql: string, ...params: string[]) =>
@@ -25,10 +26,29 @@ const UNMATCHED =
 export const heldAccounts = (db: D1Database, itemId: string) => idsOf(db, UNMATCHED, itemId);
 
 export const answerableAccounts = (db: D1Database, itemId: string) =>
-  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL`, itemId);
+  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL AND no_balance IS NULL`, itemId);
 
 export const waitingAccounts = (db: D1Database, itemId: string) =>
-  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL AND answer_json IS NULL`, itemId);
+  idsOf(
+    db,
+    `${UNMATCHED} AND dismissed_at IS NULL AND answer_json IS NULL AND no_balance IS NULL`,
+    itemId,
+  );
+
+/** Accounts that could be part of an imported one, which the bank has sent no balance for. */
+export const unbalancedParts = async (db: D1Database, listed: Account[]) =>
+  (await openWholes(db)).length
+    ? listed.filter((a) => a.type === "investment" && a.balanceMissing).map((a) => a.id)
+    : [];
+
+const balanceCame = (db: D1Database, itemId: string, listed: Account[]) =>
+  db
+    .prepare(
+      `UPDATE plaid_held_accounts SET no_balance = NULL
+       WHERE item_id = ? AND account_id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(itemId, JSON.stringify(listed.filter((a) => !a.balanceMissing).map((a) => a.id)))
+    .run();
 
 export const allMatched = async (db: D1Database, itemId: string, accounts: string[]) => {
   const matched = await idsOf(
@@ -93,24 +113,42 @@ export const holdNewTwins = async (
   listed: Account[],
   now: string,
 ) => {
-  if (listed.length) await forgetUnlisted(db, itemId, listed);
+  if (listed.length) {
+    await forgetUnlisted(db, itemId, listed);
+    await balanceCame(db, itemId, listed);
+  }
   const held = await heldAccounts(db, itemId);
   const known = await knownAccounts(db);
   const arriving = listed.filter((a) => !held.has(a.id) && !known.has(a.id));
   if (!arriving.length) return held;
-  const twins = importedTwins(
-    arriving.map(matchable),
-    [...(await allEarlierAccounts(db)), ...(await leftOut(db, itemId, listed))],
-    await openEarlierAccounts(db),
-  );
+  const parts = (await openWholes(db)).length
+    ? arriving.filter((a) => a.type === "investment").map((a) => a.id)
+    : [];
+  const twins = [
+    ...new Set([
+      ...importedTwins(
+        arriving.map(matchable),
+        [...(await allEarlierAccounts(db)), ...(await leftOut(db, itemId, listed))],
+        await openEarlierAccounts(db),
+      ),
+      ...parts,
+    ]),
+  ];
+  const unbalanced = new Set(await unbalancedParts(db, arriving));
   if (twins.length)
     await db.batch(
       twins.flatMap((id) => [
         db
           .prepare(
-            "INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at, no_balance, waiting_name) VALUES (?, ?, ?, ?, ?)",
           )
-          .bind(id, itemId, now),
+          .bind(
+            id,
+            itemId,
+            now,
+            unbalanced.has(id) ? 1 : null,
+            listed.find((a) => a.id === id)?.name ?? null,
+          ),
         db
           .prepare(
             "DELETE FROM plaid_raw_transactions WHERE ? || json_extract(json, '$.account_id') = ?",

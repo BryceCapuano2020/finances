@@ -3,6 +3,7 @@ import {
   type AgentCall,
   type ChangeActor,
   closeAccount,
+  closingWhenCovered,
   keepByStatement,
   type ReplaceAccount,
   replaceAccount,
@@ -121,8 +122,11 @@ export const d1Ledger = (
     feedEnded: (accountId) => feedEnded(db, accountId),
     callClaimed: () => log.claimedBatch(),
     closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
-    replaceAccount: async (replaced) =>
-      commands.run(replaceAccount, { ...replaced, since: await firstBalances(db, replaced.parts) }),
+    replaceAccount: async (replaced) => {
+      const since = await firstBalances(db, replaced.parts);
+      const input = closingWhenCovered(await reads.accounts(), { ...replaced, since });
+      return commands.run(replaceAccount, input);
+    },
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,
