@@ -19,7 +19,7 @@ import {
 } from "../budget/plan-lines.ts";
 import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
-import { monthEnd } from "../dates.ts";
+import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import type { PlanEdit } from "./cell-edit.ts";
@@ -493,7 +493,7 @@ const planBuilder = (
   const kept = new Set(rest.transactions);
   const moved = new Set(
     pinUnposted(snapshot)
-      .transactions.filter((t) => !kept.has(t))
+      .transactions.filter((t) => !kept.has(t) && monthOf(t.date) === month)
       .map((t) => t.categoryId ?? ""),
   );
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
