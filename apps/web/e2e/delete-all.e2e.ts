@@ -14,7 +14,7 @@ import { openLive, respond } from "./liveApi.ts";
 
 test("the demo has nothing to delete", async ({ page }) => {
   await openDemo(page, "/settings/data");
-  await expect(card(page).getByRole("button", { name: "Delete all data" })).toBeDisabled();
+  await expect(card(page).getByRole("button", { name: "Delete" })).toBeDisabled();
 });
 
 for (const width of [1440, 390]) {
@@ -128,6 +128,8 @@ test("names a bank that refused, retries, and can go on without it", async ({ pa
     "First BankUnlinked",
     "Second BankNot unlinked",
   ]);
+  await expect(dialog(page).getByRole("button", { name: "Try again" })).toHaveClass(/primary/);
+  await expect(dialog(page)).toContainText("Plaid keeps this bank linked, and its fee can go on.");
   await dialog(page).getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => sent.length).toBe(2);
   await dialog(page).getByRole("button", { name: "Delete without it" }).click();

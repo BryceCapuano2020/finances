@@ -59,7 +59,7 @@ const DeleteCard = () => {
             title={demo ? "Not in demo" : undefined}
             onClick={() => preview && setErasing(preview.figures)}
           >
-            {preview?.unfinished ? "Finish delete" : "Delete all data"}
+            {preview?.unfinished ? "Finish delete" : "Delete"}
           </Button>
         )}
       </div>

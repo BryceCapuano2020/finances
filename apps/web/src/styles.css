@@ -3009,6 +3009,11 @@ h1:focus {
   gap: var(--s3);
   margin: var(--s4) 0 0;
 }
+@media (max-width: 600px) {
+  .shortcuts .erase-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .erase-figures dd {
   margin: 0;
 }

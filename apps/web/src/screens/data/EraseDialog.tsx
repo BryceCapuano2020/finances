@@ -190,11 +190,13 @@ export const EraseDialog = ({
                     </li>
                   ))}
                 </ul>
-                <p className="muted small">A bank not unlinked stays linked at Plaid.</p>
+                <p className="muted small">Plaid keeps this bank linked, and its fee can go on.</p>
                 <div className="actions">
                   <Button onClick={dismiss}>Cancel</Button>
-                  <Button onClick={run}>Try again</Button>
-                  <Button variant="primary" onClick={goOn}>
+                  <Button variant="primary" onClick={run}>
+                    Try again
+                  </Button>
+                  <Button onClick={goOn}>
                     Delete without it
                   </Button>
                 </div>
