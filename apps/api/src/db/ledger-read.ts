@@ -75,6 +75,7 @@ export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netW
     waitingCopiesOf(ids: string[]): Promise<WaitingCopy[]>;
     accounts(): Promise<Account[]>;
     linkedAccounts(): Promise<Account[]>;
+    partLinks(): Promise<{ id: string; whole: string }[]>;
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
     ruleInputs(from: IsoDate, to: IsoDate): Promise<RuleInputs>;
@@ -243,6 +244,9 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     },
 
     linkedAccounts: accountsWithReplacements,
+
+    partLinks: async () =>
+      (await parted()).flatMap((a) => (a.partOf ? [{ id: a.id, whole: a.partOf }] : [])),
 
     async netWorth(from, to, { backfill = false, perAccount = false } = {}) {
       const [accountRows, raw, transactions, transfers] = await Promise.all([
