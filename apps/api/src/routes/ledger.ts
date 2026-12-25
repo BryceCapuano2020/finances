@@ -113,6 +113,13 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   };
   const unknownCategory = () => bad("category not found");
 
+  const namesUnknownTag = async (rows: { addTags?: string[] }[]) => {
+    const added = rows.flatMap((r) => r.addTags ?? []);
+    if (!added.length) return false;
+    const known = new Set((await store().tags()).map((t) => t.id));
+    return added.some((id) => !known.has(id));
+  };
+
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = plainObject(body) ?? {};
@@ -125,6 +132,8 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     if (parsed.ok) {
       const { set, updates } = parsed.value;
       if (await namesUnknownCategory(updates?.map((u) => u.set) ?? [set])) return unknownCategory();
+      if (await namesUnknownTag(updates ?? [parsed.value]))
+        return bad("tagIds must be existing tags");
     }
     const outcome = await store().run(updateTransactions, { ...edit, today: appToday(c) });
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId, skipped }) : refusal(outcome);
