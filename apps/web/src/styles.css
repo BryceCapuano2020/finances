@@ -1498,7 +1498,7 @@ button.chip[aria-pressed="true"] {
   }
 }
 @media (max-width: 640px) {
-  main[data-route="/spending/transactions"] {
+  main[data-route="/spending/transactions"]:not(:has(.empty)) {
     gap: var(--s4);
   }
   .card > section:first-child > .day-head {
@@ -2920,6 +2920,9 @@ h1:focus {
   gap: var(--s3);
   padding: var(--s7) 0;
   text-align: center;
+}
+.empty > svg {
+  color: var(--accent-ink);
 }
 .empty h2 {
   font-size: 20px;

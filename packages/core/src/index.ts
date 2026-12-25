@@ -15,6 +15,7 @@ export * from "./demo/index.ts";
 export * from "./domain.ts";
 export { transactionsCsv } from "./export/transactions-csv.ts";
 export * from "./figures/index.ts";
+export * from "./first-run/index.ts";
 export * from "./flows/index.ts";
 export { withoutPostedPending } from "./flows/pending.ts";
 export * from "./insights/index.ts";
