@@ -47,7 +47,6 @@ test.describe("link review", () => {
     await expect(rewards.getByText("Pick one")).toBeVisible();
     await rewards.getByRole("radio", { name: "Harbor Travel Card" }).click();
     await expect(confirm(page)).toBeEnabled();
-    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     await expect(page.getByText("New", { exact: true })).toBeVisible();
   });
 
@@ -99,6 +98,7 @@ test.describe("link review", () => {
   test("Discard leaves with nothing saved", async ({ page }) => {
     await openDemo(page, REVIEW);
     await page.getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("button", { name: "Confirm discard" }).click();
     await expect(page.getByRole("heading", { name: "Link discarded" })).toBeVisible();
     await page.getByRole("link", { name: "Back to Connections" }).click();
     await expect(page).toHaveURL(/#\/settings\/connections$/);
@@ -291,6 +291,7 @@ test.describe("live", () => {
       },
     });
     await page.getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("button", { name: "Confirm discard" }).click();
     await expect(page.getByRole("heading", { name: "Link discarded" })).toBeVisible();
     expect(discarded).toBe(true);
   });

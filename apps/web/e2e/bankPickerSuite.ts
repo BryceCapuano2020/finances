@@ -107,6 +107,7 @@ export const defineBankPickerTests = () => {
       "POST /api/plaid/items/item1/discard": (r) => r.fulfill({ json: { ok: true } }),
     });
     await page.getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("button", { name: "Confirm discard" }).click();
     await expect(page.getByRole("heading", { name: "Not added" })).toBeVisible();
     await page.getByRole("link", { name: "Back to Connections" }).click();
     await expect(bankRow(page, "Example Bank")).toBeVisible();

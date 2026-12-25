@@ -1,8 +1,9 @@
 import { d1Ledger } from "../../src/db/ledger.ts";
+import type { ItemStatus } from "../../src/sources/plaid/items.ts";
 import { plaidRoutes } from "../../src/sources/plaid/routes.ts";
 import { makeAccount } from "../builders.ts";
 import { testD1 } from "../d1.ts";
-import { executionCtx, fakePlaid, plaidEnv } from "./fake.ts";
+import { executionCtx, fakePlaid, plaidEnv, seedItem } from "./fake.ts";
 
 export const NOW = new Date("2030-11-10T12:00:00Z");
 export const LUMP = "monarch:lump";
@@ -32,12 +33,13 @@ export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
         balanceCents: 1_000_000,
       }),
     ]);
+  const banks: Record<string, ReturnType<typeof account>[]> = {};
   const fake = fakePlaid({
     "/item/get": { item: { item_id: "item-1", products: ["investments"] } },
-    "/accounts/get": {
+    "/accounts/get": (body: Record<string, unknown>) => ({
       item: { item_id: "item-1", error: null },
-      accounts: listed,
-    },
+      accounts: banks[String(body.access_token)] ?? listed,
+    }),
     "/investments/holdings/get": { holdings: [], securities: [] },
     "/investments/transactions/get": {
       investment_transactions: [],
@@ -63,7 +65,19 @@ export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
   await send("/exchange", { public_token: "p", institution_name: "Test Bank" });
   const lump = async () => (await ledger.accounts()).find((a) => a.id === LUMP);
   const confirm = (body: object) => send("/items/item-1/confirm", body);
-  return { db, ledger, send, lump, confirm, fake, env, deps, listed };
+  const otherBank = async (
+    accounts: ReturnType<typeof account>[],
+    status: ItemStatus = "preview",
+  ) => {
+    banks["access-other"] = accounts;
+    await seedItem(db, {
+      itemId: "item-2",
+      institutionName: "Other Bank",
+      accessToken: "access-other",
+      status,
+    });
+  };
+  return { db, ledger, send, lump, confirm, fake, env, deps, listed, otherBank };
 };
 
 export const NEW = { "plaid:roth": null, "plaid:brokerage": null };

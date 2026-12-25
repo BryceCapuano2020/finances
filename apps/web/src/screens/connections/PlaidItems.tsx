@@ -129,6 +129,7 @@ export const PlaidItems = ({
                 panel={
                   <AccountsPanel
                     accounts={accounts}
+                    awaiting={item.awaiting}
                     onKeep={keepByStatement}
                     onRemove={() => remove(item)}
                     add={

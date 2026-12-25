@@ -9,11 +9,13 @@ const iconFor = (type: Account["type"]) =>
 
 export const AccountsPanel = ({
   accounts,
+  awaiting = [],
   onKeep,
   onRemove,
   add,
 }: {
   accounts: Account[];
+  awaiting?: string[] | undefined;
   onKeep: (account: Account) => void;
   onRemove: () => void;
   add: { run: () => void; unavailable: boolean; title: string | undefined } | undefined;
@@ -54,6 +56,17 @@ export const AccountsPanel = ({
           </div>
         );
       })}
+      {awaiting.map((name) => (
+        <div className="px-ar" key={name}>
+          <div className="px-ar-name">
+            <span className="px-ico sm">
+              <TrendingUp aria-hidden="true" strokeWidth={2} />
+            </span>
+            <span>{name}</span>
+          </div>
+          <Chip tone="caution">Waiting for the bank</Chip>
+        </div>
+      ))}
       <div className="px-ar-foot">
         {add ? (
           <button

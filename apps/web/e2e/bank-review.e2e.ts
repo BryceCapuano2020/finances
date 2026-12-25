@@ -36,6 +36,7 @@ test.describe("waiting banks in Connections", () => {
     await expect(page).toHaveURL(/connections\/review\?item=item5$/);
     await expect(page.locator(".px-acct")).toHaveCount(3);
     await page.getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("button", { name: "Confirm discard" }).click();
     await expect(page.getByRole("heading", { name: "Link discarded" })).toBeVisible();
     await page.getByRole("link", { name: "Back to Connections" }).click();
     await expect(page).toHaveURL(/#\/settings\/connections$/);

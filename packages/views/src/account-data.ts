@@ -83,7 +83,7 @@ export const balanceSeries = (
   );
   if (own.length < MIN_REAL_POINTS) return [];
   return days
-    ? perDay(own, account.balanceCents, days)
+    ? perDay(own, account.balanceCents, account.rest ? { ...days, checkedOn: days.to } : days)
     : [...own.map((r) => r.balanceCents), account.balanceCents];
 };
 

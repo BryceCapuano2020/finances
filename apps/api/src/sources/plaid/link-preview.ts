@@ -14,10 +14,11 @@ import {
 } from "@finances/core";
 import { firstBalances, lastBalances } from "../../db/first-balances.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { awaitedElsewhere, awaitedHere } from "./awaited.ts";
 import { toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import { accountDetailsById } from "./details.ts";
-import type { PlaidItem } from "./items.ts";
+import type { PlaidItem, PlaidItems } from "./items.ts";
 import { mapAccounts, type PlaidAccount } from "./map.ts";
 import { fetchChanges } from "./pages.ts";
 
@@ -224,20 +225,6 @@ export const replacingFigures = async (db: D1Database) => {
   };
 };
 
-export const awaitedInvestments = async (db: D1Database, itemId: string, listed: Account[]) => {
-  const { results } = await db
-    .prepare(
-      `SELECT id FROM accounts UNION SELECT account_id FROM plaid_held_accounts
-       WHERE item_id = ? AND dismissed_at IS NOT NULL`,
-    )
-    .bind(itemId)
-    .all<{ id: string }>();
-  const settled = new Set(results.map((r) => r.id));
-  return listed
-    .filter((a) => a.type === "investment" && a.balanceMissing && !settled.has(a.id))
-    .map((a) => a.name);
-};
-
 const summary =
   (names: Map<string, string>) =>
   ({ account, match, rows, monarch, kept, matches, tieOut }: AccountPlan) => ({
@@ -273,6 +260,7 @@ export const reviewLink = async (
   db: D1Database,
   item: PlaidItem,
   now: Date,
+  items: PlaidItems,
   only?: Set<string>,
 ) => {
   const fetched = await fetchItem(api, item, now);
@@ -297,12 +285,16 @@ export const reviewLink = async (
     }),
   );
   const names = new Map(candidates.map((m) => [m.id, m.name]));
+  const figures = await replacingFigures(db);
+  const elsewhere = figures.wholes.length
+    ? await awaitedElsewhere({ api, db, items, now }, item.itemId)
+    : [];
   return {
     itemId: item.itemId,
     status: item.status,
     historyReady: fetched.historyReady,
     accounts: plans.map(summary(names)),
-    ...(await replacingFigures(db)),
-    awaiting: await awaitedInvestments(db, item.itemId, listed),
+    ...figures,
+    awaiting: [...(await awaitedHere(db, listed)), ...elsewhere],
   };
 };

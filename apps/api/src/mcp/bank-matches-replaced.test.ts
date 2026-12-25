@@ -53,6 +53,15 @@ describe("saying by assistant that accounts replace an imported one", () => {
     expect((await world.lump())?.closedOn).toBe(closedOn);
   });
 
+  it("refuses that was all while another bank has one unanswered, by its name", async () => {
+    const { world, call } = await make();
+    await world.otherBank([account("rollover", 1000)]);
+    const out = await call("decide_bank_matches", decide({ parts: BOTH, finished: [LUMP] }));
+    expect(out).toMatchObject({ ok: false });
+    expect(JSON.stringify(out)).toContain("rollover at another bank");
+    expect((await world.lump())?.balanceCents).toBe(1_000_000);
+  });
+
   it("refuses a part that cannot be one", async () => {
     const { call } = await make();
     const out = await call("decide_bank_matches", decide({ parts: { "plaid:roth": "none" } }));
