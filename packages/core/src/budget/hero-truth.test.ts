@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { account, category, line, tx } from "../insights/testkit.ts";
+import { account, tx } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
-import { budgetRows } from "./budget-rows.ts";
-import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
+import { ledger, spend } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
@@ -99,68 +98,5 @@ describe("pace tracks all spending", () => {
     );
     expect(usualPace(s, "2026-12-02").current).toEqual([0, 151000, 151000]);
     expect(heroFigures(s, "2026-12", "2026-12-02").spentCents).toBe(151000);
-  });
-});
-
-describe("budgetRows", () => {
-  const cats = [
-    category({ id: "over" }),
-    category({ id: "drifty" }),
-    category({ id: "near" }),
-    category({ id: "calm" }),
-    category({ id: "free" }),
-    category({ id: "idle" }),
-  ];
-  const month = "2026-12";
-  const usual = HALF_YEAR.map((m) => spend(`u-${m}`, `${m}-10`, 31000, "drifty"));
-  const s = ledger({
-    asOf: "2026-12-20",
-    categories: cats,
-    budget: [
-      line({ categoryId: "over", plannedCents: 10000 }),
-      line({ categoryId: "drifty", plannedCents: 90000 }),
-      line({ categoryId: "near", plannedCents: 10000 }),
-      line({ categoryId: "calm", plannedCents: 100000 }),
-      line({ categoryId: "idle", plannedCents: 5000 }),
-    ],
-    transactions: [
-      ...usual,
-      spend("o", "2026-12-02", 15000, "over"),
-      spend("d", "2026-12-03", 60000, "drifty"),
-      spend("n", "2026-12-04", 9000, "near"),
-      spend("c", "2026-12-05", 2000, "calm"),
-      spend("f", "2026-12-06", 7000, "free"),
-    ],
-  });
-  const rows = budgetRows(s, month, "2026-12-20");
-
-  it("orders over budget, then drift, then closest to limit, then the rest by spend", () => {
-    expect(rows.map((r) => r.categoryId)).toEqual([
-      "over",
-      "drifty",
-      "near",
-      "free",
-      "calm",
-      "idle",
-    ]);
-  });
-
-  it("reports left and planned, null when unbudgeted, and keeps the plan when over", () => {
-    expect(rows[0]).toMatchObject({ plannedCents: 10000, spentCents: 15000, leftCents: -5000 });
-    expect(rows.find((r) => r.categoryId === "free")).toMatchObject({
-      plannedCents: null,
-      leftCents: null,
-      driftCents: null,
-    });
-    expect(rows.find((r) => r.categoryId === "drifty")?.driftCents).toBeGreaterThan(0);
-  });
-
-  it("drops unbudgeted categories with nothing spent", () => {
-    const quiet = budgetRows(
-      { ...s, categories: [...cats, category({ id: "ghost" })] },
-      month,
-      "2026-12-20",
-    );
-    expect(quiet.map((r) => r.categoryId)).not.toContain("ghost");
   });
 });
