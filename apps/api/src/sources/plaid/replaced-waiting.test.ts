@@ -3,8 +3,8 @@ import "../../../test/cloudflare-workers.ts";
 import { TOKEN_KEY } from "../../../test/plaid/fake.ts";
 import { account, BOTH, LUMP, lumpWorld, NEW, NOW } from "../../../test/plaid/lump-world.ts";
 import { plaidItems } from "./items.ts";
-import { tokenVault } from "./vault.ts";
 import { runPlaidSync } from "./source.ts";
+import { tokenVault } from "./vault.ts";
 
 type World = Awaited<ReturnType<typeof lumpWorld>>;
 
@@ -50,6 +50,16 @@ describe("an investment account the bank has sent no balance for", () => {
     expect((await w.confirm(answer)).status).toBe(202);
     expect(await ids(w)).toEqual([LUMP, "plaid:brokerage", "plaid:roth"]);
     expect(await w.lump()).toMatchObject({ balanceCents: 400_000 });
+  });
+
+  it("stays unanswered when the balance is gone again at the answer", async () => {
+    const w = await linked();
+    await sends(w, 0, 6000);
+    Object.assign(w.listed[0] as object, account("roth", null));
+    await w.confirm({ matches: { "plaid:roth": null } });
+    expect(await ids(w)).toEqual([LUMP, "plaid:brokerage"]);
+    await sends(w, 0, 6000);
+    expect(await waiting(w)).toBe(true);
   });
 
   it("links as before with no imported investment", async () => {

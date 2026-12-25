@@ -111,3 +111,4 @@ UPDATE transaction_overrides SET notes = 'Drill', count_as_spending = 1, date = 
 UPDATE accounts SET balance_missing = 'stale' WHERE id = 'drill-a2';
 UPDATE plaid_held_accounts SET answer_json = '{}';
 INSERT INTO plaid_kept_removals VALUES ('drill-t1', 'drill-a1', 'drill-item');
+UPDATE plaid_held_accounts SET no_balance = 1;

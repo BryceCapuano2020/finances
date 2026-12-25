@@ -21,16 +21,17 @@ export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
   const db = testD1();
   const ledger = d1Ledger(db, () => NOW.toISOString());
   const listed = [account("roth", roth), account("brokerage", 3000)];
-  if (whole) await ledger.upsertAccounts([
-    makeAccount({
-      id: LUMP,
-      externalId: "lump",
-      name: "Old lump",
-      institution: "Imported",
-      type: "investment",
-      balanceCents: 1_000_000,
-    }),
-  ]);
+  if (whole)
+    await ledger.upsertAccounts([
+      makeAccount({
+        id: LUMP,
+        externalId: "lump",
+        name: "Old lump",
+        institution: "Imported",
+        type: "investment",
+        balanceCents: 1_000_000,
+      }),
+    ]);
   const fake = fakePlaid({
     "/item/get": { item: { item_id: "item-1", products: ["investments"] } },
     "/accounts/get": {

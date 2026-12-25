@@ -414,7 +414,7 @@ const claimHeld = async (
   db: D1Database,
   itemId: string,
   { accounts, later }: { accounts: string[]; later: [string, string][] },
-  steps: Step[],
+  { steps, unbalanced }: { steps: Step[]; unbalanced: string[] },
 ) => {
   const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
   const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";
@@ -428,6 +428,12 @@ const claimHeld = async (
         )
         .bind(session, answer, account, itemId),
     ),
+    db
+      .prepare(
+        `UPDATE plaid_held_accounts SET no_balance = 1
+         WHERE account_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(unbalanced)),
     db
       .prepare(
         `UPDATE plaid_held_accounts SET session_id = ?, answer_json = NULL
@@ -477,8 +483,8 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
       at: deps.now.toISOString(),
     }),
   ]);
-  const accounts = [...named].filter((id) => !absent.has(id));
-  await claimHeld(deps.db, item.itemId, { accounts, later }, planned.steps);
+  const accounts = [...named].filter((id) => !absent.has(id) && !planned.unbalanced.includes(id));
+  await claimHeld(deps.db, item.itemId, { accounts, later }, planned);
   return (await join()) ?? { ok: true as const };
 };
 
