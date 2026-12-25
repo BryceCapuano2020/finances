@@ -59,7 +59,7 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | Web | Reason |
 | --- | --- |
 | `room first-run` | To build. First run. |
-| `write POST api/data/delete` | To build. Delete all data. |
+| `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. The Data page opens that page. |
 | `preference accent` | To build. Accent color on Display. |
 | `preference categoryIcons` | To build. Category icons on Display. |
 | `preference compareTo` | To build. Compare with last year on Display. |
