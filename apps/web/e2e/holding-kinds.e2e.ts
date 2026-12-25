@@ -38,9 +38,9 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const section = await openHoldings(page, 980_000, [
       held("VTI", 40, 1_000_000, 800_000),
-      held("VTI301220P00100000", -1, -20_000, 30_000),
+      held("VTI Dec 2030 100 Put", -1, -20_000, 30_000),
     ]);
-    const short = section.locator('[data-holding="VTI301220P00100000"]');
+    const short = section.locator('[data-holding="VTI Dec 2030 100 Put"]');
     await expect(short).toContainText("-1 share");
     await expect(short).toContainText("-$200");
     await expect(short.locator("[data-gain]")).toHaveCount(0);

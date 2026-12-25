@@ -210,3 +210,38 @@ it("gives an unnamed holding the same placeholder whatever order the bank answer
       .sort();
   expect(named([...held].reverse())).toEqual(named(held));
 });
+
+it("shows an option by the bank's name for it, with the code only to tell two apart", () => {
+  const option = (id: string, name: string | null) => ({
+    security_id: id,
+    type: "derivative",
+    ticker_symbol: id,
+    name,
+  });
+  const securities = [
+    option("TST301220P00100000", "TST Dec 2030 100 Put"),
+    option("TST301220C00100000", "TST Option"),
+    option("TST301220C00200000", "TST Option"),
+    option("TST301220C00300000", null),
+  ];
+  const rows = mapHoldings(
+    securities.map((s) => ({
+      account_id: "a",
+      security_id: s.security_id,
+      quantity: -1,
+      institution_value: -5,
+    })),
+    securities,
+  );
+  expect(
+    rows
+      .get("plaid:a")
+      ?.map((h) => h.symbol)
+      .sort(),
+  ).toEqual([
+    "TST Dec 2030 100 Put",
+    "TST Option TST301220C00100000",
+    "TST Option TST301220C00200000",
+    "TST301220C00300000",
+  ]);
+});

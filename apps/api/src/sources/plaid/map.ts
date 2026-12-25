@@ -145,6 +145,12 @@ const add = (a: number | null, b: number | null) => (a === null || b === null ? 
 const foreign = (h: PlaidHolding) =>
   !!h.unofficial_currency_code || (h.iso_currency_code ?? "USD") !== "USD";
 
+const optionName = (option: PlaidSecurity, all: PlaidSecurity[]) => {
+  if (option.type !== "derivative" || !option.name) return undefined;
+  const shared = all.some((s) => s !== option && s.name === option.name);
+  return shared && option.ticker_symbol ? `${option.name} ${option.ticker_symbol}` : option.name;
+};
+
 export const mapHoldings = (
   holdings: PlaidHolding[],
   securities: PlaidSecurity[],
@@ -164,7 +170,10 @@ export const mapHoldings = (
     const symbol =
       security?.type === "cash" && (!ticker || ticker === currency)
         ? `CUR:${currency}`
-        : (ticker ?? security?.name ?? placeholder(h.security_id));
+        : ((security && optionName(security, securities)) ??
+          ticker ??
+          security?.name ??
+          placeholder(h.security_id));
     const accountId = prefixed(h.account_id);
     const symbols = byAccount.get(accountId) ?? new Map<string, Holding>();
     const next = {
