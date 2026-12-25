@@ -3,6 +3,7 @@ import { recordCheckSnapshots } from "../checks/snapshots.ts";
 import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
+import { monthSnapshot, startPlanAgainIfChanged } from "./write/plan-history.ts";
 
 export type LedgerWrites = LedgerWriter &
   SyncStateWrites &
@@ -200,6 +201,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
     },
 
     async replaceBudget(month, lines) {
+      const was = await monthSnapshot(db, month);
       await db.batch([
         db.prepare("DELETE FROM budget_lines WHERE month = ? AND source = 'monarch'").bind(month),
         ...lines.map((l) =>
@@ -210,6 +212,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
             )
             .bind(l.month, l.categoryId, l.plannedCents, l.rolloverCents),
         ),
+        startPlanAgainIfChanged(db, month, was),
       ]);
     },
 

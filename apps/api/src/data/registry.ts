@@ -64,6 +64,10 @@ export const REGISTRY: TableEntry[] = [
       after_json: withoutItemSecrets("after_json"),
     },
   ),
+  user("plan_left_out", "batch_id month category_id"),
+  user("plan_start", "id after_seq lines_json"),
+  user("plan_undo_targets", "batch_id target_id"),
+  user("plan_write_downs", "batch_id month source_month"),
   user(
     "goals",
     "id source name target_cents current_cents monthly_planned_cents account_ids_json target_month",

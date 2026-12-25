@@ -128,7 +128,7 @@ export const commandRunner = (
       else
         await log.write(opCaptures(ops), editStatements(db, ops, budget), {
           id: changeId,
-          first: [...down.statements, ...guards],
+          first: [...down.statements(changeId), ...guards],
           ...(options.actor ? { actor: options.actor } : {}),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
           ...(options.connectionId ? { connectionId: options.connectionId } : {}),

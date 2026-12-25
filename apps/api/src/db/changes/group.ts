@@ -1,5 +1,6 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
+import { leftOutRecords, undoTargetRecords } from "../write/plan-history.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
 import { guardedUndo, stopped, undoGuards } from "./guard.ts";
 import { linkGuards } from "./links.ts";
@@ -140,6 +141,8 @@ export const undoGroup = async (
       ],
       [
         ...restoreStatements(db, restores),
+        ...leftOutRecords(db, undoId, changed.filter(stale)),
+        ...undoTargetRecords(db, undoId, restored, batchRows.flat()),
         db
           .prepare(
             "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
@@ -156,7 +159,7 @@ export const undoGroup = async (
         undoes: newest.id,
         targets: restored,
         id: undoId,
-        first: [...guards, ...links.before, ...down.statements],
+        first: [...guards, ...links.before, ...down.statements(undoId)],
       },
     );
   const result = await guardedUndo(db, restored, guards, write);

@@ -12,6 +12,7 @@ import {
 import type { ChangeLog } from "../changes/capture.ts";
 import type { StoredRow } from "../changes/read.ts";
 import { type BudgetLineRow, toBudgetLine } from "../ledger-rows.ts";
+import { writeDownRecords } from "./plan-history.ts";
 import { at, opCaptures, opStatements } from "./sql.ts";
 
 export type OpenMonth = () => IsoMonth;
@@ -75,13 +76,16 @@ export const writeDown = (
   restores: (line: BudgetLine) => boolean = () => false,
 ) => {
   const lines = writtenDown(budget, months, openMonth).filter((l) => !restores(l));
-  const statements = [...new Set(lines.map((l) => l.month))].map((month) =>
-    writeOnce(
-      db,
-      month,
-      lines.filter((l) => l.month === month),
+  const statements = (batchId: string) => [
+    ...writeDownRecords(db, batchId, budget, lines),
+    ...[...new Set(lines.map((l) => l.month))].map((month) =>
+      writeOnce(
+        db,
+        month,
+        lines.filter((l) => l.month === month),
+      ),
     ),
-  );
+  ];
   return { lines, statements };
 };
 
@@ -136,6 +140,10 @@ export const writePlan = async (
   const ops = wholePlanOps(planned, budget);
   if (!ops.length) return false;
   const down = writeDown(db, budget, planMonths(ops), open);
-  await log.write(opCaptures(ops), editStatements(db, ops, budget), { first: down.statements });
+  const id = log.callBatch ?? crypto.randomUUID();
+  await log.write(opCaptures(ops), editStatements(db, ops, budget), {
+    id,
+    first: down.statements(id),
+  });
   return true;
 };

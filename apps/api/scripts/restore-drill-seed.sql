@@ -51,6 +51,10 @@ INSERT INTO kept_pending_edits VALUES ('drill-k1', 'drill-a1', '2026-01-02', -10
 INSERT INTO removed_bank_rows VALUES ('drill-x1', 'drill-a1', '2026-01-02', -100, 'DRILL');
 INSERT INTO change_batches (id, at, actor_json) VALUES ('drill-b0', '2026-01-01T00:00:00Z', '{}'), ('drill-b1', '2026-01-02T00:00:00Z', '{}');
 DELETE FROM change_batches WHERE id = 'drill-b0';
+INSERT INTO plan_write_downs VALUES ('drill-b1', '2026-02', '2026-01');
+INSERT INTO plan_left_out VALUES ('drill-b1', '2026-01', 'drill-c1');
+INSERT INTO plan_undo_targets VALUES ('drill-b1', 'drill-b0');
+INSERT INTO plan_start VALUES (1, 1, '[["2026-01","drill-c1",5000,0]]');
 INSERT INTO change_rows (batch_id, tbl, key_json, before_json, after_json)
 VALUES ('drill-b1', 'tags', '["b"]', NULL, '{"name":"b"}'), ('drill-b1', 'tags', '["a"]', NULL, '{"name":"a"}');
 INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json)

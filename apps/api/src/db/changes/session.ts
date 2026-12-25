@@ -123,7 +123,7 @@ export const undoSession = async (
     ...guards,
     ...links.before,
     ...first,
-    ...down.statements,
+    ...down.statements(undoIds[0] ?? ""),
     ...plans.flatMap((plan, i) =>
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
     ),

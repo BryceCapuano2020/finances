@@ -1,5 +1,6 @@
 import type { ChangeBatch, ChangeEntity, ChangeFilter } from "@finances/core";
 import { type OpenMonth, openMonthOf } from "../write/budget.ts";
+import { rollPlanStart } from "../write/plan-history.ts";
 import type { ChangeLog } from "./capture.ts";
 import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
@@ -56,6 +57,7 @@ export const pruneChanges = (db: D1Database, now: string) => {
   cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
   const at = cutoff.toISOString();
   return [
+    rollPlanStart(db, at),
     db
       .prepare(
         "DELETE FROM change_rows WHERE batch_id IN (SELECT id FROM change_batches WHERE at < ?)",

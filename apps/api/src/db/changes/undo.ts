@@ -6,6 +6,7 @@ import {
   TOMBSTONES_TABLE,
 } from "@finances/core";
 import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
+import { leftOutRecords } from "../write/plan-history.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { guardedUndo, type SeenRow, stopped, undoGuards } from "./guard.ts";
 import { linkGuards } from "./links.ts";
@@ -117,6 +118,7 @@ export interface UndoPlan {
   batch: ChangeBatch;
   fresh: SeenRow[];
   skipped: ChangeRow[];
+  leftOut: StoredRow[];
 }
 
 export type Planned =
@@ -142,7 +144,7 @@ export const planUndo = async (
   const skippedRows = skipped.flatMap(toChangeRows);
   if (!fresh.length) return { kind: "stale", rows: skippedRows };
   for (const r of fresh) overlay.set(rowKey(r), r.before_json);
-  return { kind: "plan", plan: { batch, fresh, skipped: skippedRows } };
+  return { kind: "plan", plan: { batch, fresh, skipped: skippedRows, leftOut: skipped } };
 };
 
 const DEPENDENTS = [
@@ -214,7 +216,7 @@ const reopenedBy = (db: D1Database, fresh: StoredRow[]) => {
 export const undoStatements = (
   db: D1Database,
   log: ChangeLog,
-  { batch, fresh }: UndoPlan,
+  { batch, fresh, leftOut }: UndoPlan,
   undoId: string,
   extra: LoggedWrites = { captures: [], statements: [] },
 ) => {
@@ -227,6 +229,7 @@ export const undoStatements = (
       ...restoreStatements(db, fresh.map(toRestore)),
       ...forwardScheduleRefs(db, batch.id),
       ...reopened.statements,
+      ...leftOutRecords(db, undoId, leftOut),
       ...extra.statements,
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
@@ -256,7 +259,7 @@ export const undoChange = async (
   const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh], plan.fresh);
   const guards = await undoGuards(db, [id], plan.fresh);
   const links = linkGuards(db, options.allowSync ? [] : plan.fresh);
-  const first = [...guards, ...links.before, ...down.statements];
+  const first = [...guards, ...links.before, ...down.statements(undoId)];
   const extra = { first, captures: [], statements: links.after };
   const result = await guardedUndo(db, [id], guards, () =>
     db.batch(undoStatements(db, log, plan, undoId, extra)),
