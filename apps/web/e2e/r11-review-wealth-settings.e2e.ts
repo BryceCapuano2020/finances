@@ -66,12 +66,25 @@ test("the review picker leaves with an exit", async ({ page }) => {
 
 test("Wealth tables do not move when Performance arrives", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Performance can land before the runner looks, so the page notes where the table first showed.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { __firstTableY?: number };
+    new MutationObserver((_, observer) => {
+      const table = document.querySelector(".accounts-grid");
+      const card = table?.closest(".card");
+      if (!table || !card || getComputedStyle(card).opacity === "0") return;
+      seen.__firstTableY = table.getBoundingClientRect().y;
+      observer.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
   await page.goto("/?demo#/wealth");
-  const table = page.locator(".accounts-grid").first();
-  await table.waitFor();
-  const before = (await table.boundingBox())?.y ?? 0;
   await expect(page.locator(".investments:not(.held)")).toBeVisible();
-  expect((await table.boundingBox())?.y).toBe(before);
+  const table = page.locator(".accounts-grid").first();
+  await expect(table).toBeVisible();
+  const first = await page.evaluate(
+    () => (window as unknown as { __firstTableY?: number }).__firstTableY,
+  );
+  expect((await table.boundingBox())?.y).toBe(first);
 });
 
 test("stale Details opens and closes inside a reveal", async ({ page }) => {

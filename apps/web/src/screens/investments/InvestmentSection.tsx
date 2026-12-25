@@ -1,5 +1,5 @@
 import { portfolioValue } from "@finances/core";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { TimeSeriesChart } from "../../charts/TimeSeriesChart.tsx";
 import { ChangeFigure } from "../../components/ChangeFigure.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
@@ -18,7 +18,15 @@ import {
 import { accountCheckAt } from "../../lib/lastCheck.ts";
 import { ByAccount } from "./ByAccount.tsx";
 
-export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
+export const InvestmentSection = ({
+  full = false,
+  children,
+}: {
+  full?: boolean;
+  // What sits below. On Wealth it stays unseen until Performance has its data, because only then
+  // is the section's height known. A failed or timed out request shows it too.
+  children?: ReactNode;
+}) => {
   const [range, setRange] = useState<InvestmentRange>("1Y");
   const { data, error } = useInvestments(range);
   const { snapshot, today, plaidItems } = useData();
@@ -35,16 +43,15 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const benchmark = toSeries(compared?.series);
   const firstDay = data?.series?.[0]?.date;
   const c = data?.contributions;
-  if (full && !data && !error && portfolioValue(snapshot.accounts) > 0)
-    return <section className="investments held" aria-hidden="true" />;
   const held = portfolioValue(snapshot.accounts);
-  if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
+  const waiting = full && !data && !error && held > 0;
+  const shown = (!!error && held > 0) || performanceVisible(held, data?.series);
   const tileCount =
     (charted ? 0 : 1) +
     (market === null ? 0 : 1) +
     (trusted ? 1 + (history ? 1 : 0) + (history && compared ? 1 : 0) : 0);
 
-  return (
+  const section = !shown ? null : (
     <section className="investments" aria-label="Investment performance">
       <div className="row-between">
         <h2>
@@ -125,5 +132,17 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       ) : null}
       {data ? <ByAccount data={data} stale={stale} /> : null}
     </section>
+  );
+
+  // One shape in every state, so what sits below is never remounted.
+  return (
+    <>
+      {waiting ? <section className="investments held" aria-hidden="true" /> : section}
+      {children ? (
+        <div className="below-investments" data-waiting={waiting || undefined}>
+          {children}
+        </div>
+      ) : null}
+    </>
   );
 };
