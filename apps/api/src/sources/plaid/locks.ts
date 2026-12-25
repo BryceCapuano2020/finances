@@ -1,5 +1,6 @@
 const LOCK_MINUTES = 10;
 const REPLAY_MINUTES = 5;
+export const RUN_MINUTES = 20;
 
 const minutesFrom = (now: Date, minutes: number) =>
   new Date(now.getTime() + minutes * 60_000).toISOString();
@@ -31,6 +32,13 @@ export const unlock = async (db: D1Database, name = "sync") => {
   await db.prepare("DELETE FROM plaid_locks WHERE name = ?").bind(name).run();
 };
 
+export const extendLock = async (db: D1Database, now: Date, name: string, minutes: number) => {
+  await db
+    .prepare("UPDATE plaid_locks SET expires_at = ? WHERE name = ?")
+    .bind(minutesFrom(now, minutes), name)
+    .run();
+};
+
 export const firstSeen = async (
   db: D1Database,
   deliveryKey: string,
@@ -56,7 +64,7 @@ export const unlessErasing = async <T>(
   write: () => Promise<T>,
 ): Promise<T | null> => {
   const running = `run:${crypto.randomUUID()}`;
-  await tryLock(db, now, running);
+  await tryLock(db, now, running, RUN_MINUTES);
   try {
     return (await isLocked(db, now, ERASE_LOCK)) ? null : await write();
   } finally {

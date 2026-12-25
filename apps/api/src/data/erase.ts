@@ -1,7 +1,14 @@
-import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { deletionSummary } from "@finances/core";
 import { deleteAllRows } from "../db/write/erase.ts";
-import { ERASE_LOCK, ERASE_STARTED, isLocked, tryLock, unlock } from "../sources/plaid/locks.ts";
+import {
+  ERASE_LOCK,
+  ERASE_STARTED,
+  extendLock,
+  isLocked,
+  RUN_MINUTES,
+  tryLock,
+  unlock,
+} from "../sources/plaid/locks.ts";
 import { emitFor } from "../telemetry/context.ts";
 
 const UNTIL_FINISHED_MINUTES = 1e9;
@@ -11,7 +18,7 @@ const ATTEMPT_MINUTES = 10;
 export interface EraseDeps {
   db: D1Database;
   now: () => Date;
-  helpers: OAuthHelpers;
+  kv: KVNamespace;
   unlink: (itemId: string) => Promise<void>;
 }
 
@@ -22,6 +29,7 @@ interface Bank {
 
 export type EraseResult =
   | { status: "busy" }
+  | { status: "unfinished" }
   | { status: "refused"; banks: Bank[]; unlinked: string[] }
   | { status: "done"; leftLinked: string[] };
 
@@ -73,19 +81,13 @@ const unlinkBanks = async ({ db, unlink }: EraseDeps, leaveLinked: string[]) => 
   return { refused, left, unlinked };
 };
 
-const revokeGrants = async ({ db, helpers, now }: EraseDeps) => {
-  const users = await rows<{ userId: string }>(
-    db,
-    "SELECT DISTINCT user_id AS userId FROM mcp_connections",
-  );
-  for (const { userId } of users) {
-    let cursor: string | undefined;
-    do {
-      const page = await helpers.listUserGrants(userId, cursor ? { cursor } : {});
-      for (const grant of page.items) await helpers.revokeGrant(grant.id, userId);
-      cursor = page.cursor;
-    } while (cursor);
-  }
+const signOutAgents = async ({ db, kv, now }: EraseDeps) => {
+  let cursor: string | undefined;
+  do {
+    const page = await kv.list(cursor ? { cursor } : {});
+    for (const { name } of page.keys) await kv.delete(name);
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
   await db
     .prepare("UPDATE mcp_connections SET revoked_at = ? WHERE revoked_at IS NULL")
     .bind(now().toISOString())
@@ -111,10 +113,10 @@ export const attemptAllowed = async (db: D1Database, now: Date) => {
 
 export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
   const { db, now } = deps;
-  if (!(await tryLock(db, now()))) return { status: "busy" };
+  if (!(await tryLock(db, now(), "sync", RUN_MINUTES))) return { status: "busy" };
   let release = false;
   try {
-    release = await tryLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
+    release = await tryLock(db, now(), ERASE_LOCK, RUN_MINUTES);
     if (await otherWriters(db, now())) return { status: "busy" };
     const first = await tryLock(db, now(), ERASE_STARTED, UNTIL_FINISHED_MINUTES);
     const banks = await step(db, "banks", () => unlinkBanks(deps, leaveLinked));
@@ -122,9 +124,10 @@ export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise
       if (first && banks.unlinked.length === 0) await unlock(db, ERASE_STARTED);
       return { status: "refused", banks: banks.refused, unlinked: banks.unlinked };
     }
+    await step(db, "agents", () => signOutAgents(deps));
+    await extendLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
     release = false;
-    await step(db, "agents", () => revokeGrants(deps));
-    await step(db, "ledger", () => deleteAllRows(db));
+    if (!(await step(db, "ledger", () => deleteAllRows(db)))) return { status: "unfinished" };
     await unlock(db, ERASE_LOCK);
     await unlock(db, ERASE_STARTED);
     emitFor(db, "data.delete", { step: "done", outcome: "ok" });

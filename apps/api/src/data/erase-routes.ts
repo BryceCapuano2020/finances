@@ -34,11 +34,22 @@ export const holdAssistantsWhileErasing = async (
   return answered ?? Response.json(NOT_FINISHED, { status: 409 });
 };
 
+const PLAID_WAIT_MS = 15_000;
+
 const unlinkWith = (env: Env, deps: PlaidDeps) => async (itemId: string) => {
-  const config = await plaidConfig(env, deps);
+  const config = await plaidConfig(env, {
+    ...deps,
+    fetch: (url, init) =>
+      (deps.fetch ?? fetch)(url, { ...init, signal: AbortSignal.timeout(PLAID_WAIT_MS) }),
+  });
   if (!config) throw new Error("Plaid not configured");
-  const token = await plaidItems(env.DB, config.vault).accessToken(itemId);
-  if (token) await removeAtPlaid(config.api, token);
+  const items = plaidItems(env.DB, config.vault);
+  const token = await items.accessToken(itemId);
+  if (!token) return;
+  await removeAtPlaid(config.api, token);
+  const stamp = new Date().toISOString();
+  await items.setError(itemId, "USER_PERMISSION_REVOKED", stamp);
+  await items.setStatus(itemId, "paused", stamp);
 };
 
 export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: PlaidDeps = {}) =>
@@ -56,12 +67,14 @@ export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: Pla
         {
           db: c.env.DB,
           now: () => new Date(),
-          helpers: c.env.OAUTH_PROVIDER,
+          kv: c.env.OAUTH_KV,
           unlink: unlinkWith(c.env, deps),
         },
         leaveLinked,
       );
-      if (result.status === "busy") return c.json({ error: "A sync is running. Try again." }, 409);
+      if (result.status === "unfinished")
+        return c.json({ error: "Delete not finished. Try again." }, 409);
+      if (result.status === "busy") return c.json({ error: "The app is busy. Try again." }, 409);
       if (result.status === "refused") {
         const { banks, unlinked } = result;
         return c.json({ error: "A bank refused the unlink", banks, unlinked }, 502);

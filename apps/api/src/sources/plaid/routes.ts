@@ -11,6 +11,7 @@ import { heldActions } from "./held-actions.ts";
 import { editedSinceMatch, undoHeld } from "./held-undo.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
+import { unlessErasing } from "./locks.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { removeAtPlaid } from "./remove.ts";
@@ -216,8 +217,10 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(
-            markHistoryReady(items, api, gathering, stamp, (id) =>
-              skipReview(c.env, deps, config, id),
+            unlessErasing(c.env.DB, clock(deps), () =>
+              markHistoryReady(items, api, gathering, stamp, (id) =>
+                skipReview(c.env, deps, config, id),
+              ),
             ).catch(() => undefined),
           );
         const syncing = await syncRunning(c.env.DB, clock(deps));

@@ -1,19 +1,23 @@
-import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
 import { testD1 } from "../../test/d1.ts";
 import type { AccessConfig } from "../access.ts";
 import type { Env } from "../env.ts";
 import { buildApp } from "../index.ts";
+import { isWrite } from "../mcp/contract.ts";
 import { TOOLS } from "../mcp/registry.ts";
 import { ERASE_LOCK, tryLock } from "../sources/plaid/locks.ts";
+import { tokenVault } from "../sources/plaid/vault.ts";
+import { eraseRoutes, holdAssistantsWhileErasing } from "./erase-routes.ts";
 
 const access = (): AccessConfig => ({
   verify: async (token) => token === "person" || token === "service",
   person: async (token) => token === "person",
 });
 
-const helpers = { listUserGrants: async () => ({ items: [] }) } as unknown as OAuthHelpers;
+const kv = {
+  list: async () => ({ keys: [], list_complete: true }),
+} as unknown as KVNamespace;
 
 const household = async () => {
   const db = testD1();
@@ -27,7 +31,7 @@ const call = (
   path: string,
   { as = "person", body, headers = {} }: { as?: string; body?: unknown; headers?: object } = {},
 ) => {
-  const env = { DB: db, APP_TIME_ZONE: "UTC", OAUTH_PROVIDER: helpers } as unknown as Env;
+  const env = { DB: db, APP_TIME_ZONE: "UTC", OAUTH_KV: kv } as unknown as Env;
   return buildApp(env, access).request(
     path,
     {
@@ -49,6 +53,46 @@ const erase = (db: D1Database, body: unknown, options: Parameters<typeof call>[3
 
 const tags = async (db: D1Database) =>
   (await db.prepare("SELECT COUNT(*) AS n FROM tags").first<{ n: number }>())?.n;
+
+const linked = async (db: D1Database, ids: string[]) => {
+  const key = Buffer.alloc(32, 7).toString("base64");
+  const vault = await tokenVault(key);
+  const sealed: string[] = [];
+  for (const id of ids) {
+    sealed.push(await vault.seal(`token-${id}`));
+    await db
+      .prepare(
+        `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)
+         VALUES (?, ?, ?, '2026-01-01', '2026-01-01')`,
+      )
+      .bind(id, id, sealed.at(-1))
+      .run();
+  }
+  const env = {
+    DB: db,
+    OAUTH_KV: kv,
+    PLAID_CLIENT_ID: "id",
+    PLAID_SECRET: "secret",
+    PLAID_ENV: "sandbox",
+    PLAID_TOKEN_KEY: key,
+  } as unknown as Env;
+  return { env, sealed };
+};
+
+const viaPlaid = (env: Env, fetch: (url: unknown, init?: RequestInit) => Promise<Response>) =>
+  eraseRoutes(access, { fetch: fetch as typeof globalThis.fetch }).request(
+    "/delete",
+    {
+      method: "POST",
+      headers: {
+        "cf-access-jwt-assertion": "person",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ confirm: "DELETE" }),
+    },
+    env,
+  );
 
 describe("POST /api/data/delete", () => {
   it("deletes for the signed-in person who typed DELETE, and clears the browser", async () => {
@@ -103,9 +147,73 @@ describe("POST /api/data/delete", () => {
     expect(await gone.json()).toEqual({ ok: true, leftLinked: ["Test Bank"] });
     expect(await tags(db)).toBe(0);
   });
+  it("shows a bank it did unlink as revoked when another refuses", async () => {
+    const db = await household();
+    const { env } = await linked(db, ["ok", "no"]);
+    const res = await viaPlaid(env, async (_, init) =>
+      String(init?.body).includes("token-no")
+        ? Response.json({ error_code: "INSTITUTION_DOWN", error_message: "down" }, { status: 400 })
+        : Response.json({}),
+    );
+    expect(res.status).toBe(502);
+    const { results } = await db
+      .prepare("SELECT item_id, status, error FROM plaid_items ORDER BY item_id")
+      .all();
+    expect(results).toEqual([
+      { item_id: "no", status: "live", error: null },
+      { item_id: "ok", status: "paused", error: "USER_PERMISSION_REVOKED" },
+    ]);
+  });
+  it("keeps the bank and its token when Plaid does not answer", async () => {
+    const db = await household();
+    const { env, sealed } = await linked(db, ["item-1"]);
+    const signals: unknown[] = [];
+    const fetch = async (_: unknown, init?: RequestInit) => {
+      signals.push(init?.signal);
+      throw new TypeError("network down");
+    };
+    const res = await viaPlaid(env, fetch);
+    expect(res.status).toBe(502);
+    expect(signals).toEqual([expect.any(AbortSignal)]);
+    const { results } = await db.prepare("SELECT access_token_enc AS t FROM plaid_items").all();
+    expect(results).toEqual([{ t: sealed[0] }]);
+    expect(await tags(db)).toBe(1);
+  });
 });
 
 describe("while a delete is unfinished", () => {
+  it("refuses every route that writes", async () => {
+    const db = await household();
+    await tryLock(db, new Date(), ERASE_LOCK);
+    const app = buildApp({ DB: db, APP_TIME_ZONE: "UTC" } as unknown as Env, access);
+    const writes = app.routes.filter(
+      (r) =>
+        r.path.startsWith("/api/") &&
+        !["GET", "ALL"].includes(r.method) &&
+        !["/api/data/delete", "/api/metrics"].includes(r.path),
+    );
+    expect(writes.length).toBeGreaterThan(40);
+    for (const { method, path } of writes) {
+      const res = await call(db, method, path.replace(/:\w+/g, "x"));
+      expect([method, path, res.status]).toEqual([method, path, 409]);
+    }
+  });
+
+  it("refuses every writing tool of an assistant before it runs", async () => {
+    const db = await household();
+    await tryLock(db, new Date(), ERASE_LOCK);
+    const writing = TOOLS.filter(isWrite);
+    expect(writing.length).toBeGreaterThan(5);
+    for (const { name } of writing) {
+      const request = new Request("https://app.test/mcp", {
+        method: "POST",
+        body: JSON.stringify({ method: "tools/call", params: { name } }),
+      });
+      const res = await holdAssistantsWhileErasing(request, db, async () => new Response("ran"));
+      expect([name, res.status]).toEqual([name, 409]);
+    }
+  });
+
   it("refuses other writes, says so on read, and lets the delete through", async () => {
     const db = await household();
     await tryLock(db, new Date(), ERASE_LOCK);

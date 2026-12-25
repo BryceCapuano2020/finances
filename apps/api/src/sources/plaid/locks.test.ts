@@ -39,13 +39,22 @@ it("runs a background write, and marks it as running while it does", async () =>
 
 it("is never stopped by the mark a dead write left, and sweeps the mark once it expires", async () => {
   const db = testD1();
-  await tryLock(db, T0, "run:dead");
+  await tryLock(db, T0, "run:dead", 20);
   const marks = async () =>
     (await db.prepare("SELECT name FROM plaid_locks").all()).results.map((r) => r.name);
-  expect(await unlessErasing(db, after(1), async () => "wrote")).toBe("wrote");
+  expect(await unlessErasing(db, after(19), async () => "wrote")).toBe("wrote");
   expect(await marks()).toEqual(["run:dead"]);
-  expect(await unlessErasing(db, after(11), async () => "wrote")).toBe("wrote");
+  expect(await unlessErasing(db, after(21), async () => "wrote")).toBe("wrote");
   expect(await marks()).toEqual([]);
+});
+
+it("marks a write for twenty minutes, longer than a scheduled run can last", async () => {
+  const db = testD1();
+  const until: unknown[] = [];
+  await unlessErasing(db, T0, async () => {
+    until.push((await db.prepare("SELECT expires_at AS u FROM plaid_locks").first())?.u);
+  });
+  expect(until).toEqual([after(20).toISOString()]);
 });
 
 it("takes its mark down when the write throws", async () => {

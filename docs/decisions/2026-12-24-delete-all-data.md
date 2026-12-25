@@ -5,7 +5,7 @@
 - Settings, Data can delete everything the app holds. It cannot be undone.
 - It asks the person to type DELETE. This is the one exception to "Destructive and bulk actions show an Undo toast instead of a confirm or a native dialog" in `../decisions.md`, because nothing is left to undo from.
 - The dialog offers the JSON export before the delete.
-- Every bank is unlinked at Plaid, then every assistant connection is revoked, then the rows go. A bank Plaid refuses stops the delete until the person tries again or leaves that bank linked.
+- Every bank is unlinked at Plaid, then the assistant sign-in store (`OAUTH_KV`) is emptied, then the rows go. A bank Plaid refuses stops the delete until the person tries again or leaves that bank linked.
 - Assistants cannot do this. It is a deliberate exception to assistants doing what the app does: text from banks reaches them, so no tool may delete everything.
 - Only a person signed in to the web app can call it. A service token is refused.
 - It keeps the benchmark prices and the locks. Neither holds anything about the person.

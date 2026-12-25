@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { describe, expect, it, vi } from "vitest";
 import { testD1 } from "../../test/d1.ts";
 import { connectionsStore } from "../mcp/auth/connections-store.ts";
@@ -30,13 +29,17 @@ const bank = (db: D1Database, id: string, name: string) =>
     .bind(id, name)
     .run();
 
-const grants = (...ids: string[]) => {
-  const live = new Set(ids);
-  const helpers = {
-    listUserGrants: vi.fn(async () => ({ items: [...live].map((id) => ({ id })) })),
-    revokeGrant: vi.fn(async (id: string) => void live.delete(id)),
+const oauthKv = (...keys: string[]) => {
+  const live = new Set(keys);
+  const kv = {
+    list: vi.fn(async () => ({
+      keys: [...live].slice(0, 2).map((name) => ({ name })),
+      list_complete: live.size <= 2,
+      cursor: "next",
+    })),
+    delete: vi.fn(async (key: string) => void live.delete(key)),
   };
-  return { live, helpers: helpers as unknown as OAuthHelpers };
+  return { live, kv: kv as unknown as KVNamespace };
 };
 
 const erase = (
@@ -44,7 +47,7 @@ const erase = (
   {
     refuse = [] as string[],
     leaveLinked = [] as string[],
-    oauth = grants("g1", "g2"),
+    oauth = oauthKv("grant:u:g1", "token:u:g1:t", "client:c"),
     unlinked = [] as string[],
   } = {},
 ) =>
@@ -52,7 +55,7 @@ const erase = (
     {
       db,
       now: () => NOW,
-      helpers: oauth.helpers,
+      kv: oauth.kv,
       unlink: async (itemId) => {
         if (refuse.includes(itemId)) throw new Error("INSTITUTION_DOWN");
         unlinked.push(itemId);
@@ -84,11 +87,11 @@ describe("deleting everything", () => {
     expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(false);
   });
 
-  it("unlinks every bank and revokes every assistant grant before any row goes", async () => {
+  it("unlinks every bank and empties the assistant sign-in store, page by page", async () => {
     const db = await household();
     await bank(db, "second", "Second Bank");
     const unlinked: string[] = [];
-    const oauth = grants("g1", "g2");
+    const oauth = oauthKv("grant:u:g1", "token:u:g1:t", "client:c");
     await erase(db, { unlinked, oauth });
     expect(unlinked.sort()).toEqual(["drill-item", "second"]);
     expect([...oauth.live]).toEqual([]);
@@ -98,14 +101,14 @@ describe("deleting everything", () => {
     const db = await household();
     await bank(db, "second", "Second Bank");
     const before = await count(db, "transactions");
-    const oauth = grants("g1");
+    const oauth = oauthKv("grant:u:g1");
     expect(await erase(db, { refuse: ["second"], oauth })).toEqual({
       status: "refused",
       banks: [{ itemId: "second", name: "Second Bank" }],
       unlinked: ["Drill Bank"],
     });
     expect(await count(db, "transactions")).toBe(before);
-    expect([...oauth.live]).toEqual(["g1"]);
+    expect([...oauth.live]).toEqual(["grant:u:g1"]);
     expect(await unfinished(db)).toBe(true);
     expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(false);
     expect((await erase(db, { oauth })).status).toBe("done");
@@ -177,7 +180,7 @@ describe("deleting everything", () => {
       {
         db,
         now: () => NOW,
-        helpers: grants().helpers,
+        kv: oauthKv().kv,
         unlink: async () => {
           seen.push(
             await isLocked(db, NOW, ERASE_LOCK),
@@ -224,6 +227,71 @@ describe("deleting everything", () => {
     expect((await erase(db)).status).toBe("done");
     expect((await erase(db)).status).toBe("done");
     expect(await rowsOf(db)).toEqual(await rowsOf(testD1()));
+  });
+
+  it("waits for a sync marked nineteen minutes ago and not one marked twenty-one ago", async () => {
+    const db = await household();
+    const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+    await tryLock(db, ago(19), "run:slow", 20);
+    expect(await erase(db)).toEqual({ status: "busy" });
+    await db.exec("DELETE FROM plaid_locks");
+    await tryLock(db, ago(21), "run:dead", 20);
+    expect((await erase(db)).status).toBe("done");
+  });
+
+  it("lets syncs back in by itself if it dies while unlinking", async () => {
+    const db = await household();
+    const until: string[] = [];
+    await eraseData(
+      {
+        db,
+        now: () => NOW,
+        kv: oauthKv().kv,
+        unlink: async () => {
+          const lock = await db
+            .prepare("SELECT expires_at AS until FROM plaid_locks WHERE name = 'erase'")
+            .first<{ until: string }>();
+          until.push(lock?.until ?? "");
+        },
+      },
+      [],
+    );
+    expect(until).toEqual([new Date(NOW.getTime() + 20 * 60_000).toISOString()]);
+  });
+
+  it("lets syncs back in when it fails before any row is deleted", async () => {
+    const db = await household();
+    const kv = {
+      list: async () => Promise.reject(new Error("KV went away")),
+    } as unknown as KVNamespace;
+    await expect(erase(db, { oauth: { live: new Set(), kv } })).rejects.toThrow("KV");
+    expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(false);
+    expect(await unfinished(db)).toBe(true);
+  });
+
+  it("is not done while a writer keeps putting rows back", async () => {
+    const db = await household();
+    const batch = db.batch.bind(db);
+    let n = 0;
+    db.batch = (async (statements: D1PreparedStatement[]) => {
+      const done = await batch(statements);
+      await db.exec(`INSERT INTO saved_filters VALUES ('late${++n}', 'Late ${n}', '{}')`);
+      return done;
+    }) as D1Database["batch"];
+    expect(await erase(db)).toEqual({ status: "unfinished" });
+    expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(true);
+    expect(await unfinished(db)).toBe(true);
+    db.batch = batch as D1Database["batch"];
+    expect((await erase(db)).status).toBe("done");
+    expect(await count(db, "saved_filters")).toBe(0);
+  });
+
+  it("leaves the migration counter alone", async () => {
+    const db = await household();
+    await db.exec("INSERT INTO sqlite_sequence (name, seq) VALUES ('d1_migrations', 63)");
+    expect((await erase(db)).status).toBe("done");
+    const { results } = await db.prepare("SELECT name, seq FROM sqlite_sequence").all();
+    expect(results).toEqual([{ name: "d1_migrations", seq: 63 }]);
   });
 
   it("counts what will go", async () => {

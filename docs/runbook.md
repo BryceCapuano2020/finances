@@ -189,6 +189,10 @@ Settings, Data, Delete all data. Only the signed-in person can run it.
 
 - "Delete not finished" means a run stopped part way. Press Finish delete. Every step can run again.
 - While rows are being deleted the app refuses other changes and skips syncs.
+- Before the first real use, find the restore point: run `w d1 time-travel info finances` and keep the bookmark it prints. Restore with the steps above.
+- It waits for a running sync. A sync that died is ignored after 20 minutes.
+- A run that died while unlinking leaves every row. Syncs start again by themselves within 20 minutes. A run that died while deleting keeps syncs off until Finish delete works, which can take 20 minutes.
+- A bank Plaid did not answer for in 15 seconds counts as refused. Its token stays.
 - A bank Plaid would not unlink can be left linked. Its token is gone, so remove it at my.plaid.com.
 - Cloudflare keeps database history (Time Travel) for up to 30 days, so the old state can still be restored for that long. Workers Logs and analytics hold no names or amounts and expire on their own.
 
