@@ -1,4 +1,4 @@
-import { applyBankChanges, type BankRow, todayIso } from "@finances/core";
+import { type Account, applyBankChanges, type BankRow, todayIso } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
 import { backfillItem } from "./backfill.ts";
@@ -7,6 +7,7 @@ import type { PlaidApi } from "./client.ts";
 import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { claimKept, handFields } from "./kept.ts";
+import { removalsNow } from "./kept-removals.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
 import type { SyncRuns } from "./runs.ts";
@@ -23,6 +24,7 @@ export interface SyncItemDeps {
   now: () => string;
   timeZone?: string | undefined;
   newId?: () => string;
+  listed?: Account[];
 }
 
 interface Chunk {
@@ -93,7 +95,13 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   const runId = (deps.newId ?? (() => crypto.randomUUID()))();
   const upserts = withoutHeld(changes.upserts, await heldAccounts(deps.db, item.itemId));
   const rows = upserts.map(toBankRow);
-  const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
+  const removed = await removalsNow(
+    deps.db,
+    item.itemId,
+    changes.removed.map((id) => `${PLAID_PREFIX}${id}`),
+    rows.map((r) => r.id),
+    async () => deps.listed ?? [],
+  );
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
   await storeRawTransactions(deps.db, upserts, deps.now());
   const added = new Set(changes.added.map((id) => `${PLAID_PREFIX}${id}`));
