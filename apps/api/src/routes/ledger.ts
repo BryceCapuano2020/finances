@@ -1,5 +1,6 @@
 import {
   deleteTransactions,
+  MAX_SNAPSHOT_DAYS,
   type SourceName,
   splitTransaction,
   type TransactionPatch,
@@ -34,7 +35,6 @@ const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 
 const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
 
-const MAX_SNAPSHOT_DAYS = 731;
 const FIRST_DATE = "0001-01-01";
 
 const syncSources: SourceName[] = ["plaid"];

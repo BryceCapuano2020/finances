@@ -11,6 +11,8 @@ import { median } from "./stats.ts";
 
 const LONGER_MONTHS = 23;
 
+export const MAX_SNAPSHOT_DAYS = 731;
+
 export const longerStart = (today: IsoDate): IsoDate =>
   `${addMonths(monthOf(today), -LONGER_MONTHS)}-01`;
 
