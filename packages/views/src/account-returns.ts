@@ -69,7 +69,19 @@ export const accountReturns = (
   range: InvestmentRange,
   feed: Sources,
 ) => {
-  const data = feed.investments(investmentFrom(range, today, feed.netWorth?.[0]?.date));
+  const data = feed.returns(investmentFrom(range, today, feed.netWorth?.[0]?.date), range);
+  const ranges = INVESTMENT_RANGES.map((value) => ({ value, selected: value === range }));
+  if (!data && range !== INVESTMENT_RANGES[0])
+    return {
+      dates: null,
+      ranges,
+      figures: [
+        changed(money, "Value change", null),
+        changed(money, "Market change", null),
+        paidInFigure(money, null),
+        figure("Return", "-"),
+      ],
+    };
   const own = data?.ownAccounts?.find((a) => a.accountId === account.id);
   if (!data || !own || !returnSectionShown(own)) return null;
   const stale = staleAccounts([account], today, (a) => accountCheckAt(a, feed.banks));
@@ -82,7 +94,7 @@ export const accountReturns = (
   );
   return {
     dates: dates || null,
-    ranges: INVESTMENT_RANGES.map((value) => ({ value, selected: value === range })),
+    ranges,
     figures: [
       changed(money, "Value change", parts.valueChangeCents),
       changed(money, "Market change", parts.marketChangeCents),

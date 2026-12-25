@@ -150,6 +150,7 @@ export const wealth: View = (context, params = {}) => {
     investments: investmentsSection(
       money,
       snapshot.accounts,
+      view.accounts,
       today,
       investmentRange,
       feed,

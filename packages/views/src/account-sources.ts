@@ -65,12 +65,15 @@ export interface Sources {
   nowMs: number;
   investments: (from: string) => InvestmentPerformance | null;
   investmentsError: string | null;
+  returns: (from: string, range: string) => InvestmentPerformance | null;
 }
 
 export const sources = ({ snapshot, today }: ViewContext, params: Params): Sources => {
   const demo = params.demo === true;
   const nowMs = demo ? Date.parse(`${today}T08:00:00Z`) : Number(params.nowMs ?? Date.parse(today));
   const data = (params.data ?? {}) as Params;
+  const demoReturns = (from: string) =>
+    demoInvestments(from, today, null, hiddenInvestments(snapshot));
   return {
     netWorth: demo ? demoNetWorthByAccount(backfillOf(snapshot)) : parsed(params, "netWorth"),
     history: demo
@@ -83,10 +86,8 @@ export const sources = ({ snapshot, today }: ViewContext, params: Params): Sourc
         ? []
         : (parsed<{ batches: ChangeBatch[] }>(params, `changes-${accountId}`)?.batches ?? null),
     nowMs,
-    investments: (from) =>
-      demo
-        ? demoInvestments(from, today, null, hiddenInvestments(snapshot))
-        : parsed(params, "investments"),
+    investments: (from) => (demo ? demoReturns(from) : parsed(params, "investments")),
+    returns: (from, range) => (demo ? demoReturns(from) : parsed(params, `returns-${range}`)),
     investmentsError: demo ? null : text(data, "investmentsError"),
   };
 };

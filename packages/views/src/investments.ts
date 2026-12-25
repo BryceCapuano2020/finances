@@ -53,6 +53,12 @@ export const investmentsRead = (
     `investments-${range}`,
   );
 
+export const returnsRead = (
+  today: IsoDate,
+  range: InvestmentRange,
+  feed: Pick<Sources, "netWorth">,
+) => ({ ...investmentsRead(today, range, feed), key: `returns-${range}` });
+
 export const toSeries = (points: ValuePoint[] | undefined): SeriesPoint[] =>
   (points ?? []).map((p) => ({ date: p.date, cents: p.valueCents }));
 

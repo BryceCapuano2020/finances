@@ -21,7 +21,7 @@ import { actorView, historySummary, nameLookup } from "./activity/log.ts";
 import { oneOf, type Prepared, prepare, text, type View } from "./context.ts";
 import { longDay, shortDate } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
-import { INVESTMENT_RANGES, investmentsRead } from "./investments.ts";
+import { INVESTMENT_RANGES, returnsRead } from "./investments.ts";
 import { listRows, total } from "./transactions.ts";
 
 const LATEST = 10;
@@ -86,7 +86,7 @@ export const account: View = (context, params = {}) => {
         : [
             ...sharedReads(today),
             read(`changes-${id}`, changes),
-            ...(invested ? [investmentsRead(today, range, feed)] : []),
+            ...(invested ? [returnsRead(today, range, feed)] : []),
           ],
     movedTo: null,
     account: {
@@ -96,7 +96,9 @@ export const account: View = (context, params = {}) => {
       age: accountAge(found, today, feed),
       ...spark(money, found, today, feed),
       holdingsNote:
-        found.holdingsMissed && found.holdingsReadOn
+        found.holdingsMissed &&
+        found.holdingsReadOn &&
+        snapshot.holdings.some((h) => h.accountId === id)
           ? `As of ${shortDate(found.holdingsReadOn)}`
           : found.holdingsMissed === "loading"
             ? "Loading"

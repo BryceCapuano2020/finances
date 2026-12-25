@@ -221,6 +221,7 @@ const sent = (accountIds: string[]) => ({
   history: JSON.stringify(feed.history),
   banks: JSON.stringify({ items: feed.banks }),
   investments: JSON.stringify(feed.investments),
+  "returns-1Y": JSON.stringify(feed.investments),
   ...Object.fromEntries(
     accountIds.map((id) => [`changes-${id}`, JSON.stringify({ batches: changes })]),
   ),

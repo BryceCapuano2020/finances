@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, type Snapshot } from "@finances/core";
+import { DEMO_TODAY, demoInvestments, demoSnapshot, type Snapshot } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { views } from "./index.ts";
 
@@ -95,7 +95,7 @@ describe("returns on the account page", () => {
       { id: "brokerage", returnsRange: "3Y" },
     ) as Shown;
     expect(found.reads.map((r: Shown) => r.file)).toContain("investments-3Y");
-    expect(found.account.returns).toBeNull();
+    expect(found.account.returns.figures[0].value).toBe("-");
   });
 });
 
@@ -106,5 +106,35 @@ describe("by account", () => {
     const row = rows.find((r: Shown) => r.id === "brokerage");
     expect(row.name).toBe(page("brokerage", {}, short).name);
     expect(row.name).toBe("Brokerage 12");
+  });
+});
+
+describe("answers read from the server", () => {
+  const answer = JSON.stringify(demoInvestments("2025-12-10", DEMO_TODAY));
+  const live = (name: string, params: object, snapshot: Snapshot = demo) =>
+    views[name]?.({ snapshot, today: DEMO_TODAY }, params) as Shown;
+  const returns = (returnsRange: string, data: object) =>
+    live("account", { id: "brokerage", returnsRange, data }).account.returns;
+
+  it("never shows one range's returns under another", () => {
+    const data = { "returns-1Y": answer, investments: answer };
+    expect(returns("1Y", data).figures[0].value).not.toBe("-");
+    const unread = returns("3Y", data);
+    expect(unread.ranges[1]).toEqual({ value: "3Y", selected: true });
+    expect(unread.figures.map((f: Shown) => f.value)).toEqual(["-", "-", "-", "-"]);
+  });
+
+  it("names a row for an account hidden since the answer", () => {
+    const hidden = withAccount("ira", { hidden: true });
+    const { investments } = live("wealth", { data: { investments: answer } }, hidden);
+    expect(investments.byAccount.map((r: Shown) => r.name)).not.toContain("ira");
+  });
+
+  it("dates no holdings when there are none to date", () => {
+    const old = withAccount("brokerage", {
+      holdingsMissed: "old" as const,
+      holdingsReadOn: "2026-11-02",
+    });
+    expect(page("brokerage", {}, { ...old, holdings: [] }).holdingsNote).toBeNull();
   });
 });

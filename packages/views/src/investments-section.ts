@@ -84,6 +84,7 @@ const chartOf = (
 export const investmentsSection = (
   money: MoneyFormat,
   accounts: Account[],
+  named: Account[],
   today: string,
   range: InvestmentRange,
   feed: Sources,
@@ -112,7 +113,7 @@ export const investmentsSection = (
         ? INVESTMENT_RANGES.map((value) => ({ value, selected: value === range }))
         : [],
     error,
-    byAccount: (data ? byAccountRows(data, accounts, stale, today, money) : []).map((r) => {
+    byAccount: (data ? byAccountRows(data, named, stale, today, money) : []).map((r) => {
       const market = r.shownMarketChangeCents;
       const change = market === null ? null : changeOf(market, money);
       return {
