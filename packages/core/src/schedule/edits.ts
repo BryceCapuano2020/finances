@@ -1,7 +1,7 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays, daysBetween } from "../dates.ts";
 import type { Account, Category, IsoDate, Transaction } from "../domain.ts";
-import { namesAnotherAccount } from "../flows/pairs.ts";
+import { ownName } from "../flows/pairs.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, owedFrom, windowDays } from "./cadence.ts";
 import { atAnEarlierAmount } from "./candidates.ts";
@@ -19,24 +19,36 @@ const SAME_PRICE_PERCENT = 10;
 const TRANSFER_GAP_DAYS = 5;
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
 
+const namedMoves = (accounts: Account[]) => {
+  const names = new Map(accounts.filter((a) => a.type !== "loan").map((a) => [a.id, ownName(a)]));
+  const namesAccountOf = (t: Transaction, other: Transaction) =>
+    t.counterparty !== undefined && t.counterparty.toLowerCase() === names.get(other.accountId);
+  const byPerson = (t: Transaction) => t.categoryFromUser === true || Boolean(t.splits?.length);
+  return (t: Transaction, leg: Transaction): boolean =>
+    !byPerson(t) && !byPerson(leg) && (namesAccountOf(t, leg) || namesAccountOf(leg, t));
+};
+
 const movesMoney = (rows: Transaction[], categories: Category[], accounts: Account[]) => {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const marked = (t: Transaction): boolean =>
     t.providerCategory === CARD_PAYMENT ||
     isTransfer(byId.get(t.categoryId ?? "")) ||
     (t.categoryId === null && (t.providerCategory?.startsWith("TRANSFER_") ?? false));
-  const namesOwn = namesAnotherAccount(accounts);
+  const named = namedMoves(accounts);
   const byAmount = new Map<number, Transaction[]>();
-  for (const t of rows) byAmount.set(t.amountCents, [...(byAmount.get(t.amountCents) ?? []), t]);
+  for (const t of rows) {
+    const same = byAmount.get(t.amountCents);
+    if (same) same.push(t);
+    else byAmount.set(t.amountCents, [t]);
+  }
   return (t: Transaction): boolean =>
     marked(t) ||
-    (t.categoryId === null &&
-      (byAmount.get(-t.amountCents) ?? []).some(
-        (leg) =>
-          leg.accountId !== t.accountId &&
-          Math.abs(daysBetween(leg.date, t.date)) <= TRANSFER_GAP_DAYS &&
-          (marked(leg) || namesOwn(leg) || namesOwn(t)),
-      ));
+    (byAmount.get(-t.amountCents) ?? []).some(
+      (leg) =>
+        leg.accountId !== t.accountId &&
+        Math.abs(daysBetween(leg.date, t.date)) <= TRANSFER_GAP_DAYS &&
+        ((t.categoryId === null && marked(leg)) || named(t, leg)),
+    );
 };
 
 const priceChange = (

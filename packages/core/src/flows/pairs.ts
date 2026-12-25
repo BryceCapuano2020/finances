@@ -43,28 +43,24 @@ const score = (
   );
 };
 
-const ownName = (a: Account): string => (a.sourceName ?? a.name).toLowerCase();
+export const ownName = (a: Account): string => (a.sourceName ?? a.name).toLowerCase();
 
-export const namesAnotherAccount = (accounts: Account[]) => {
-  const byId = new Map(accounts.map((a) => [a.id, ownName(a)]));
-  const ownNames = new Set(byId.values());
-  return (t: Transaction): boolean => {
-    const named = t.counterparty?.toLowerCase();
-    return named !== undefined && ownNames.has(named) && named !== byId.get(t.accountId);
-  };
-};
+const optionalName = (a: Account | undefined): string | undefined => a && ownName(a);
 
 const hasTransferSignal = (
   out: Transaction,
   into: Transaction,
   categories: Map<string, Category>,
-  namesOwn: (t: Transaction) => boolean,
+  accounts: Map<string, Account>,
+  ownNames: Set<string>,
 ): boolean =>
   [out, into].some(
     (t) =>
       isTransfer(categories.get(t.categoryId ?? "")) ||
       TRANSFER_PROVIDER.test(t.providerCategory ?? "") ||
-      namesOwn(t),
+      (t.counterparty !== undefined &&
+        ownNames.has(t.counterparty.toLowerCase()) &&
+        t.counterparty.toLowerCase() !== optionalName(accounts.get(t.accountId))),
   );
 
 const ruled = (snapshot: Snapshot, t: Transaction): boolean => {
@@ -95,7 +91,7 @@ const filedAsSpendingOrIncome = (
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
-  const namesOwn = namesAnotherAccount(snapshot.accounts);
+  const ownNames = new Set(snapshot.accounts.map(ownName));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const open = free.filter((t) => !filedAsSpendingOrIncome(snapshot, t, categories));
   const outflows = open.filter((t) => t.amountCents < 0);
@@ -114,7 +110,7 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
           into.accountId !== out.accountId &&
           pairGapDays(out, into) <= MAX_GAP_DAYS &&
           !rejected.has(pairId(out.id, into.id)) &&
-          hasTransferSignal(out, into, categories, namesOwn),
+          hasTransferSignal(out, into, categories, accounts, ownNames),
       )
       .map((into) => ({ out, into, score: score(out, into, categories, accounts) })),
   );
