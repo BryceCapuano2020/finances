@@ -120,7 +120,7 @@ cleanup() {
   code=$?
   trap - EXIT
   [ -z "$stage_pid" ] || kill -TERM -- "-$stage_pid" 2>/dev/null || true
-  [ -z "$watchdog_pid" ] || kill "$watchdog_pid" 2>/dev/null || true
+  [ -z "$watchdog_pid" ] || kill -KILL "$watchdog_pid" 2>/dev/null || true
   local head
   for head in $pending; do resolve "$head" failure "Local CI did not pass"; done
   if [ -n "$work" ]; then
@@ -746,7 +746,7 @@ run_e2e_limited() {
   perl -e 'sleep shift; open(my $mark, ">", $ARGV[1]); kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" "$log.timeout" &
   watchdog_pid=$!
   wait "$stage_pid" || code=$?
-  kill "$watchdog_pid" 2>/dev/null || true
+  { kill -KILL "$watchdog_pid" && wait "$watchdog_pid"; } 2>/dev/null || true
   stage_pid="" watchdog_pid=""
   lock_or_stop
   [ ! -e "$log.timeout" ] && { [ "$code" -eq 0 ] || { finished "$log" && ! stopped_early "$log" && grep -qE '^ +[0-9]+ failed' "$log"; }; }
@@ -1025,7 +1025,7 @@ test_batch() {
   perl -e 'sleep shift; open(my $mark, ">", $ARGV[1]); kill "TERM", -$ARGV[0]' "$stage_limit" "$stage_pid" "$logbase.timeout" &
   watchdog_pid=$!
   wait "$stage_pid" || code=$?
-  kill "$watchdog_pid" 2>/dev/null || true
+  { kill -KILL "$watchdog_pid" && wait "$watchdog_pid"; } 2>/dev/null || true
   stage_pid=""
   watchdog_pid=""
   stage_took=$((SECONDS - started))

@@ -534,7 +534,8 @@ NPM
   [ -z "${HIDDEN:-}" ] || (. "$box/lib" && mkdir -p "$box/verify/holdout/feat" && touch "$box/verify/holdout/feat/q.e2e.ts" && git_in verify add -A && git_in verify commit -qm holdout && git_in verify push -q && set_pr 1 '.labels = [{name: "feature:feat"}]') >/dev/null 2>&1
   (. "$box/lib" && eval "${BEFORE:-}") >/dev/null 2>&1
   cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT="$([ -n "${IOS:-}" ] && echo 600 || echo 0)" CLOUD_POLL="$([ -n "${IOS:-}" ] && echo 7 || echo 0)" \
-    bash scripts/merge-pr.sh "${@:2}" 2>&1 | cat >"$box/out"
+    perl -e 'alarm shift; exec @ARGV' "${case_limit:-240}" bash scripts/merge-pr.sh "${@:2}" 2>&1 |
+    perl -e 'alarm shift; exec "cat"' "${case_limit:-240}" >"$box/out"
   code="${PIPESTATUS[0]}"
   g verify pull -q >/dev/null 2>&1
   calls="$(cat "$box/calls")"
@@ -737,6 +738,8 @@ run="$(CRASH=1 ONCE=1 RERUN1='touch "$BOX/e2e_fails"' RERUN2='rm "$BOX/e2e_fails
 expect "a crashed shard merges no batch when no PR fails the files alone" "$(merges)" ""
 run="$(CRASH=once ONCE=1 lock_wait : 1 2)"
 expect "a shard that crashes once costs another full run and then merges" "$(merges)" "merge 1 merge 2 "
+run="$(case_limit=5 DURING1='/bin/sleep 30' lock_wait : 1)"
+expect "a case that runs past its limit ends" "$(head -n 1 <<<"$run" | cut -d' ' -f1)" rc=142
 stop='  1 interrupted\n  40 did not run\n  Testing stopped early after 5 maximum allowed failures.\n'
 run="$(CUT="$stop" HIDDEN='[ -e ../../file2 ]' lock_wait : 1 2)"
 expect "an early stop with an interrupted test still fails the guilty PR and merges the other" "$(judged)" "rc=1 merged[merge 1 ] fails: 1 public=0"
@@ -842,6 +845,21 @@ limited() (
   echo $?
 )
 expect "a rerun past the lane's time limit is no result" "$(limited)" 1
+swallowed() (
+  set -uo pipefail
+  eval "$(sed -n '/^finished()/,/^}/p; /^stopped_early()/p; /^run_e2e_limited()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/swallowed" stage_limit=1 stage_pid="" watchdog_pid=""
+  mkdir -p "$work-e2e/apps/web"
+  lock_or_stop() { :; }
+  npx() { command sleep 1; echo '  1 passed (1s)'; }
+  perl() { case "$2" in 'sleep shift;'*) trap '' TERM; exec /bin/sleep 60 ;; *) command perl "$@" ;; esac; }
+  run_e2e_limited "$tmp/swallowed.log" >/dev/null
+)
+started=$SECONDS
+swallowed 2>&1 | cat >/dev/null
+expect "a time limit watch that misses its stop does not hold the output" "$([ $((SECONDS - started)) -lt 40 ] && echo free || echo held)" free
+expect "every time limit watch is stopped with a signal it cannot miss" "$(grep -c 'kill "\$watchdog_pid"' "$here/merge-pr.sh")" 0
+expect "an empty rerun log is not judged" "$(judged_logs @failed '' ' ')" 2
 placed() (
   eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
   work="$tmp/placed" kept=(0) features=("own") carried="other"
