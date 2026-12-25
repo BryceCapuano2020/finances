@@ -678,11 +678,18 @@ check_part() {
   bash scripts/merge-pr.test.sh && bash scripts/cloud-run.test.sh && npm run build || return 1
   sed 's/^/Passed alone: /' <<<"$specs"
 }
+took() {
+  local name="$1" from=$SECONDS rc=0
+  shift
+  "$@" || rc=$?
+  echo "$name took $((SECONDS - from))s." >>"$logbase.times"
+  return "$rc"
+}
 e2e_part() {
   local s pids=() rc=0 only=()
   ! $cloud_only_holdouts || only=(e2e/holdout)
   for s in 1 2; do
-    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
+    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) took "Playwright shard $s of 2" npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace on-first-retry --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
     pids+=($!)
   done
   for s in "${pids[@]}"; do wait "$s" || rc=1; done
@@ -1016,7 +1023,7 @@ split_batch() {
 part() {
   local name="$1"
   shift
-  ("$@") >"$logbase.$name.log" 2>&1 </dev/null && { : >"$logbase.$name.done"; return; }
+  (took "$name" "$@") >"$logbase.$name.log" 2>&1 </dev/null && { : >"$logbase.$name.done"; return; }
   : >"$logbase.$name.done"
   echo "$name" >>"$logbase.failed"
   [ "$name" = e2e ] || kill -TERM 0
@@ -1078,7 +1085,8 @@ test_batch() {
   add_holdouts
   rm -rf "$work-e2e2"
   copy_tree "$work-e2e" "$work-e2e2"
-  local started=$SECONDS code=0
+  local started=$SECONDS code=0 load
+  load="$(load_now)"
   set -m
   run_stage &
   stage_pid=$!
@@ -1091,6 +1099,8 @@ test_batch() {
   watchdog_pid=""
   stage_took=$((SECONDS - started))
   echo "Check and Playwright took ${stage_took}s."
+  echo "$(getconf _NPROCESSORS_ONLN) cores. Load $load at the start and $(load_now) at the end."
+  cat "$logbase.times" 2>/dev/null || true
   lock_or_stop
   awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
   sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
