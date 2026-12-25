@@ -61,6 +61,14 @@ const barOf = (m: { month: IsoMonth; cents: number }): BarDatum => ({
   cents: m.cents,
 });
 
+const Trend = ({ name, values }: { name: string; values: (number | null)[] | undefined }) => (
+  <span style={{ width: 56, flex: "none" }}>
+    {values ? (
+      <Sparkline values={values} width={56} height={16} label={`${name} spending by month`} />
+    ) : null}
+  </span>
+);
+
 const Merchants = ({
   title,
   rows,
@@ -94,16 +102,7 @@ const Merchants = ({
             >
               <MerchantLogo name={r.name} url={logos.get(r.id)} />
               <span className="obj-row-main">{r.name}</span>
-              {trends ? (
-                <span style={{ width: 56, flex: "none" }}>
-                  <Sparkline
-                    values={trends.get(r.id) ?? []}
-                    width={56}
-                    height={16}
-                    label={`${r.name} spending, 12 months`}
-                  />
-                </span>
-              ) : null}
+              {trends ? <Trend name={r.name} values={trends.get(r.id)} /> : null}
               <span className="num">{formatDollars(r.cents)}</span>
             </a>
           </li>
