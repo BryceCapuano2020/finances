@@ -13,6 +13,16 @@ const migrated = (() => {
   return db.serialize();
 })();
 
+const d1Limits = {
+  compoundSelect: 5,
+  variableNumber: 100,
+  likePatternLength: 50,
+  sqlLength: 100_000,
+  column: 100,
+  exprDepth: 100,
+  functionArg: 100,
+};
+
 type Prepare = (sql: string) => StatementSync;
 
 class Statement {
@@ -50,7 +60,7 @@ class Statement {
 }
 
 export const testD1 = (): D1Database => {
-  const db = new DatabaseSync(":memory:");
+  const db = new DatabaseSync(":memory:", { limits: d1Limits });
   db.deserialize(migrated);
   db.exec("PRAGMA foreign_keys = ON");
   const compiled = new Map<string, StatementSync>();

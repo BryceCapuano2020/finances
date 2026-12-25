@@ -134,6 +134,15 @@ const cascadeGuards = (db: D1Database, rows: StoredRow[]) =>
       .bind(JSON.stringify(removed), JSON.stringify(keysIn(rows, table)));
   });
 
+const D1_COMPOUND_TERMS = 5;
+
+const namedNow = (links: Link[]) =>
+  Array.from({ length: Math.ceil(links.length / D1_COMPOUND_TERMS) }, (_, i) =>
+    links.slice(i * D1_COMPOUND_TERMS, (i + 1) * D1_COMPOUND_TERMS).map((l) => l.now),
+  )
+    .map((group) => `w.value IN (${group.join(" UNION ALL ")})`)
+    .join(" OR ");
+
 const danglingGuards = (db: D1Database, rows: StoredRow[]) =>
   Object.entries(LINKS).flatMap(([target, links]) => {
     const ids = atRisk(target, links, rows);
@@ -142,7 +151,7 @@ const danglingGuards = (db: D1Database, rows: StoredRow[]) =>
       .prepare(
         `INSERT INTO write_guards (ok) SELECT 0 FROM json_each(?) w
          WHERE NOT EXISTS (SELECT 1 FROM ${target} WHERE id = w.value)
-           AND w.value IN (${links.map((l) => l.now).join(" UNION ALL ")})`,
+           AND (${namedNow(links)})`,
       )
       .bind(JSON.stringify(ids));
   });
