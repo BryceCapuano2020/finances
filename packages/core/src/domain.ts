@@ -19,6 +19,8 @@ export interface Account {
   type: AccountType;
   subtype: string;
   balanceCents: Cents;
+  /** The bank gave no balance: the one here is the last it gave, or there never was one. */
+  balanceMissing?: "stale" | "never";
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
   replacedById?: string;

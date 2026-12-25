@@ -42,8 +42,10 @@ const balanceHistory = async (ctx: ToolContext, account: string, from: string, t
 
 const group = s.obj({
   group: s.oneOf(TYPES),
-  total_cents: s.cents(),
-  accounts: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), balance_cents: s.cents() }))),
+  total_cents: s.nullable(s.cents()),
+  accounts: s.opt(
+    s.arr(s.obj({ id: s.str(), name: s.str(), balance_cents: s.nullable(s.cents()) })),
+  ),
 });
 
 const rangeView = async (ctx: ToolContext, range: (typeof RANGES)[number]) => {
@@ -64,7 +66,7 @@ export const getNetWorth = readTool({
   name: "get_net_worth",
   title: "Net worth over time",
   description:
-    "Net worth series and totals by account type, as the Wealth screen shows. Hidden and closed accounts are left out. Days before per-account history have no series_bands. interval month (default) keeps each month's last point. For a change in net worth, pass range and read change; do not subtract points.",
+    "Net worth series and totals by account type, as Wealth shows. null: not known. Hidden, closed accounts left out. No series_bands before per-account history. interval month (default) keeps month-end points. For a change, pass range and read change; never subtract points.",
   input: s.obj({
     ...YEAR_RANGE,
     range: s.describe(s.opt(s.oneOf(RANGES)), "Replaces from and to and adds change"),
@@ -195,13 +197,15 @@ export const getNetWorth = readTool({
         return [
           {
             group: type,
-            total_cents: ofType.reduce((sum, a) => sum + a.balanceCents, 0),
+            total_cents: ofType.every((a) => a.balanceMissing === "never")
+              ? null
+              : ofType.reduce((sum, a) => sum + a.balanceCents, 0),
             ...(detailed
               ? {
                   accounts: [...grouped.assets, ...grouped.debts].map((a) => ({
                     id: a.id,
                     name: accountDisplayName(a),
-                    balance_cents: a.balanceCents,
+                    balance_cents: a.balanceMissing === "never" ? null : a.balanceCents,
                   })),
                 }
               : {}),

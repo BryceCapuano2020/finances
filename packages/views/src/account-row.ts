@@ -15,9 +15,12 @@ import { initials } from "./initials.ts";
 
 export const balanceText = (
   money: MoneyFormat,
-  account: Pick<Account, "type">,
+  account: Pick<Account, "type" | "balanceMissing">,
   cents: number,
-): string => (isDebt(account) ? money.formatCents : money.formatBalance)(cents);
+): string => {
+  if (account.balanceMissing === "never") return "-";
+  return (isDebt(account) ? money.formatCents : money.formatBalance)(cents);
+};
 
 export const accountAge = (account: Account, today: string, { banks, nowMs }: Sources) => {
   const age = dataAge(

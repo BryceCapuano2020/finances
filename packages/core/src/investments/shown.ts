@@ -13,7 +13,9 @@ export const returnsShown = (
   today: IsoDate,
   lastCheck: (account: Account) => string = ownCheckAt,
 ): boolean => {
-  const included = accounts.filter((a) => a.type === "investment" && !a.hidden);
+  const included = accounts.filter(
+    (a) => a.type === "investment" && !a.hidden && a.balanceMissing !== "never",
+  );
   return flowsAvailable && staleAccounts(included, today, lastCheck).length === 0;
 };
 

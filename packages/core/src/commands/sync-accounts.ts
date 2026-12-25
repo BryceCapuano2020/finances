@@ -15,7 +15,7 @@ const accountFields: Args = {
   type: { kind: "enum", values: ["cash", "credit", "investment", "loan", "other"] },
   subtype: { kind: "text" },
   mask: nullableText,
-  balance_cents: { kind: "cents" },
+  balance_cents: { kind: "cents", nullable: true },
   available_cents: { kind: "cents", nullable: true, optional: true },
   credit_limit_cents: { kind: "cents", nullable: true, optional: true },
   persistent_account_id: { ...nullableText, optional: true },
@@ -31,6 +31,15 @@ export const syncAccountsArgs: Args = {
   },
 };
 
+// No balance keeps the last one, on its own day.
+const balanceValues = (current: ChangeRecord | null, next: ChangeRecord): ChangeRecord => {
+  if (next.balance_cents !== null) return { ...next, balance_missing: null };
+  if (!current) return { ...next, balance_cents: 0, balance_missing: "never" };
+  const { balance_cents, updated_at } = current;
+  const balance_missing = current.balance_missing === "never" ? "never" : "stale";
+  return { ...next, balance_cents, updated_at, balance_missing } as ChangeRecord;
+};
+
 const providerValues = ({ id: _, ...account }: BankAccount): ChangeRecord => ({
   source: "plaid",
   available_cents: null,
@@ -41,7 +50,7 @@ const providerValues = ({ id: _, ...account }: BankAccount): ChangeRecord => ({
 });
 
 const changed = (current: ChangeRecord, next: ChangeRecord) =>
-  [...ACCOUNT_BANK_OWNED, "bank_last_reported_on"].some(
+  [...ACCOUNT_BANK_OWNED, "bank_last_reported_on", "balance_missing"].some(
     (f) => (current[f] ?? null) !== (next[f] ?? null),
   );
 
@@ -69,7 +78,10 @@ export const syncAccounts: Command<SyncAccounts> = {
   plan(rows, input, now) {
     const ops = input.accounts.flatMap((account, i): Op[] => {
       const current = rows[i];
-      const values = { ...providerValues(account), updated_at: now };
+      const values = balanceValues(current ?? null, {
+        ...providerValues(account),
+        updated_at: now,
+      });
       const key = { id: account.id };
       if (!current)
         return [

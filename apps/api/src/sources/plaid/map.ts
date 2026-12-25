@@ -91,7 +91,9 @@ export const mapAccounts = (
 ): Account[] =>
   accounts.map((a) => {
     const type = accountTypes[a.type] ?? "other";
-    const cents = toCents(a.balances.current ?? a.balances.available ?? 0);
+    // Only a bank account's spendable money is its balance. Elsewhere it is something else.
+    const balance = a.balances.current ?? (type === "cash" ? a.balances.available : null);
+    const cents = toCents(balance ?? 0);
     return {
       id: prefixed(a.account_id),
       source: "plaid",
@@ -103,6 +105,7 @@ export const mapAccounts = (
       type,
       subtype: a.subtype ?? a.type,
       balanceCents: type === "credit" || type === "loan" ? negate(cents) : cents,
+      ...(balance == null && { balanceMissing: "never" as const }),
       updatedAt,
     };
   });

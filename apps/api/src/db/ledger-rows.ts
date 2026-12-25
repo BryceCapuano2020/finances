@@ -36,6 +36,7 @@ export interface AccountRow {
   type: AccountType;
   subtype: string;
   balance_cents: number;
+  balance_missing?: "stale" | "never" | null;
   updated_at: string;
   closed_on: string | null;
   replaced_by?: string | null;
@@ -145,6 +146,7 @@ export const toAccount = (r: AccountRow): Account => ({
   type: r.type,
   subtype: r.subtype,
   balanceCents: r.balance_cents,
+  ...(r.balance_missing ? { balanceMissing: r.balance_missing } : {}),
   updatedAt: r.updated_at,
   ...(r.closed_on ? { closedOn: r.closed_on } : {}),
   ...(r.replaced_by ? { replacedById: r.replaced_by } : {}),

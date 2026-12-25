@@ -63,13 +63,18 @@ export const accountTransactions = <T extends Transaction>(
 };
 
 export const accountHoldings = (
-  snapshot: { holdings: Holding[]; accounts: Pick<Account, "id" | "balanceCents">[] },
+  snapshot: {
+    holdings: Holding[];
+    accounts: Pick<Account, "id" | "balanceCents" | "balanceMissing">[];
+  },
   accountId: string,
   { whole = true }: ViewOptions = {},
 ): (HoldingRow & { shownCents: Cents | null })[] => {
+  const account = snapshot.accounts.find((a) => a.id === accountId);
+  // An old balance and newer holdings make no cash row.
   const rows = holdingRows(
     snapshot.holdings.filter((h) => h.accountId === accountId),
-    snapshot.accounts.find((a) => a.id === accountId)?.balanceCents ?? 0,
+    account?.balanceMissing ? 0 : (account?.balanceCents ?? 0),
   );
   const shown = apportionShown(
     rows.map((r) => r.valueCents ?? 0),

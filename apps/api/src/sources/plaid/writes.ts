@@ -20,7 +20,7 @@ export const toBankAccounts = (
     type: a.type,
     subtype: a.subtype,
     mask: a.mask ?? null,
-    balance_cents: a.balanceCents,
+    balance_cents: a.balanceMissing ? null : a.balanceCents,
     ...details.get(a.id),
   }));
 
