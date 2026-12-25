@@ -1,5 +1,6 @@
 import type { Snapshot } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { categoryPage } from "./category-page.ts";
 import { overview } from "./overview/index.ts";
 
 const TODAY = "2030-12-20";
@@ -53,5 +54,21 @@ describe("the year card where an amount cannot be told", () => {
     const bars = year("month:2030-04-01").bars;
     expect(bars[0].label).toBe("Jan 2030");
     expect(bars[2].label).toBe("Mar 2030 $40");
+  });
+});
+
+describe("the category page where an average cannot be told", () => {
+  const page = (month: string) =>
+    categoryPage({ snapshot, today: TODAY }, { id: "food", month }) as any;
+
+  it("shows no amount and no line in the first month with data", () => {
+    const shown = page("2030-03");
+    expect(shown.average.value).toBe("-");
+    expect(shown.chart.average.value).toBe("-");
+    expect(shown.chart.bars.some((b: any) => b.over)).toBe(false);
+  });
+
+  it("shows the average once a month lies before", () => {
+    expect(page("2030-04").average.value).toBe("$40");
   });
 });

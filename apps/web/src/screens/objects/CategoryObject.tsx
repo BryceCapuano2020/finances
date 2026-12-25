@@ -124,7 +124,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
 
   const month = [picked, asked].find((m) => m && months.some((x) => x.month === m)) ?? current;
   const pace = useMemo(() => categoryPace(core, id, month, today), [core, id, month, today]);
-  const avgMonthCents = pace.avgMonthCents;
+  const avgMonthCents = pace.avgKnown ? pace.avgMonthCents : null;
   const { longer, loading, failed } = useLongerSnapshot(merchantsLackRows(core, month));
   const ranked = longer ?? snapshot;
   const top = useMemo(
@@ -222,7 +222,9 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             label="Average month"
             mark={<span className="obj-swatch avg" aria-hidden="true" />}
           >
-            <span className="num">{formatDollars(avgMonthCents)}</span>
+            <span className="num">
+              {avgMonthCents === null ? "-" : formatDollars(avgMonthCents)}
+            </span>
           </PropertyRow>
         </div>
         <div className="obj-chart-wrap">
