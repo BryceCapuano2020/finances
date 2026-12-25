@@ -71,11 +71,10 @@ export const historyLimits = (snapshot: Snapshot, today: IsoDate): PeriodLimits 
 const AVERAGE_REACH_MONTHS = 7;
 
 export const needsHistory = (snapshot: Snapshot, period: Period, today: IsoDate): boolean => {
-  if (!olderStart(snapshot)) return false;
+  if (!olderStart(snapshot) || period.end >= today) return false;
   const before = snapshot.older?.before ?? "";
   const yearCardFrom = `${period.start.slice(0, 4)}-01-01`;
   if (yearCardFrom < before) return true;
-  if (period.end >= today) return false;
   const reach =
     period.kind === "year"
       ? shiftPeriod(period, -1).start
