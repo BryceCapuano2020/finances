@@ -15,7 +15,7 @@ import { PreferenceControl, type PreferenceValue } from "./display/PreferenceCon
 const ROOMS = [
   ["spending", "Spending"],
   ["transactions", "Transactions"],
-  ["colour", "Colour"],
+  ["color", "Color"],
 ] as const;
 
 export const Display = () => {
