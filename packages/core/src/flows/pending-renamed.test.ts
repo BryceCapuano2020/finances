@@ -43,6 +43,7 @@ const charge = fc.record({
   day: fc.integer({ min: 1, max: 5 }),
   posts: fc.boolean(),
   late: fc.integer({ min: 0, max: 1 }),
+  excluded: fc.boolean(),
 });
 const rules = fc.array(
   fc
@@ -57,12 +58,13 @@ const household = fc.record({ charges: fc.array(charge, { maxLength: 6 }), rules
 type Household = { charges: (typeof charge extends fc.Arbitrary<infer T> ? T : never)[] };
 
 const rowsOf = ({ charges }: Household): Transaction[] =>
-  charges.flatMap(({ merchant, pendingBank, postedBank, day, posts, late }, i) => [
+  charges.flatMap(({ merchant, pendingBank, postedBank, day, posts, late, excluded }, i) => [
     tx(`monarch:p${i}`, {
       merchant: pendingBank,
       date: `2031-03-0${day}`,
       pending: true,
       rawDescription: `AUTH ${merchant}`,
+      ...(excluded ? { countAsSpending: false } : {}),
     }),
     ...(posts
       ? [
@@ -87,16 +89,13 @@ const judged = (rows: Transaction[]) => {
   const row = (id: string) => byId.get(id) as Transaction;
   const before = pairsOf(asShownOnly(rows));
   const after = pairsOf(rows);
-  const takers = new Map([...after].map(([p, q]) => [q, p]));
-  const broken = [...before].filter(([p, q]) => after.get(p) !== q);
-  const unexplained = broken.filter(([p, q]) => {
-    if (bank(row(p)) !== bank(row(q))) return false;
-    const taker = takers.get(q);
-    return !taker || bank(row(taker)) !== bank(row(q));
-  });
-  const crosswise = [...after].filter(([p, q]) => toldApart(row(p), row(q)));
-  const unproven = broken.filter(([p, q]) => bank(row(p)) === bank(row(q)));
-  return { before, after, unexplained, crosswise, unproven };
+  const changed = [...before].filter(
+    ([p, q]) => after.get(p) !== q && row(p).countAsSpending !== false,
+  );
+  const crosswise = [...after].filter(
+    ([p, q]) => before.get(p) !== q && toldApart(row(p), row(q)),
+  );
+  return { before, after, changed, crosswise };
 };
 
 describe("a rename rule and a pending charge's posted row", () => {
@@ -125,13 +124,24 @@ describe("a rename rule and a pending charge's posted row", () => {
     expect(listed(named)).toEqual(["monarch:p", "monarch:q"]);
   });
 
-  test("keep every pair the shown names made, unless the bank's names say otherwise", () => {
+  test("keep every counted pair the shown names made, and never end with fewer", () => {
     holds(household, ({ charges, rules }) => {
-      const rows = applied(rowsOf({ charges }), rules);
-      const { unexplained, crosswise } = judged(rows);
-      expect(unexplained).toEqual([]);
+      const { before, after, changed, crosswise } = judged(applied(rowsOf({ charges }), rules));
+      expect(changed).toEqual([]);
+      expect(after.size).toBeGreaterThanOrEqual(before.size);
       expect(crosswise).toEqual([]);
     });
+  });
+
+  test("give a posted row to the counted pending charge before an excluded one", () => {
+    const rows = [
+      tx("monarch:p", { merchant: "SQ SAMPLE", pending: true, rawDescription: "AUTH SAMPLE" }),
+      tx("monarch:x", { merchant: "Diner Co", pending: true, countAsSpending: false }),
+      tx("monarch:q", { merchant: "SQ SAMPLE" }),
+    ];
+    const named = applied(rows.slice(0, 1), [renaming("AUTH", "Diner Co")]);
+    const posted = { ...rows[2], merchant: "SQ SAMPLE" } as Transaction;
+    expect(listed([...named, rows[1] as Transaction, posted])).toEqual(["monarch:q", "monarch:x"]);
   });
 
   test("pair as before with no rule at all", () => {

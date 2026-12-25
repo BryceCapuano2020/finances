@@ -28,15 +28,14 @@ const toldApart = (a: Transaction, b: Transaction): boolean =>
 type Match = (pending: Transaction, posted: Transaction) => boolean;
 
 const PASSES: { key: (t: Transaction) => string; match: Match }[] = [
-  { key: bankKey, match: (a, b) => shownKey(a) === shownKey(b) },
-  { key: bankKey, match: (a, b) => !toldApart(a, b) },
   { key: shownKey, match: () => true },
+  { key: bankKey, match: (a, b) => !toldApart(a, b) },
 ];
 
 /**
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount
- * and merchant, dated that day or the next. The bank's name for the merchant is tried first, never
- * across two rows that rules named apart, then the shown name. Sync already deletes a bank feed's pending row when its
+ * and merchant, dated that day or the next. The shown name is tried first. What is left pairs by the
+ * bank's name for the merchant, never across two rows that rules named apart. Sync already deletes a bank feed's pending row when its
  * posted row arrives, so two feed rows side by side are two charges. One posted row cancels one
  * pending row: same day first, then the same shown name, then a bank feed's posted row, then by id,
  * so the order of the rows decides nothing. Excluded pending rows choose after all the others, because totals leave them
