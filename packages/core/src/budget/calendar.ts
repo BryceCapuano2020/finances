@@ -1,12 +1,12 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { countedAs, countedTransactions } from "../flows/counted.ts";
+import { countedAs } from "../flows/counted.ts";
 import { listedRows } from "../flows/listed.ts";
 import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
-import { lessBillMoney, withoutBillMoney } from "./bill-money.ts";
+import { billsOut, lessOlderBills } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
 import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -218,17 +218,17 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const paired = pairedIds(snapshot);
   const kept = (t: { categoryId: string | null }) => !dropped.has(t.categoryId ?? "");
   const pinned = pinUnposted(snapshot);
-  const counted = lessBillMoney(pinned, countedTransactions(pinned, true)).filter(kept);
+  const rest = billsOut(pinned);
+  const counted = rest.counted.filter(kept);
   const parts = new Set(counted.map((t) => t.splitOf ?? t.id));
-  const left = new Map(withoutBillMoney(snapshot).transactions.map((t) => [t.id, t]));
-  const rows = pinned.transactions
+  const rows = rest.rows
     .filter((t) => (kept(t) && !paired.has(t.id)) || parts.has(t.id))
-    .map(({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 });
+    .map(({ splits, ...t }) => t);
   return {
     ...pinned,
     ...(pinned.older
       ? {
-          older: olderWhere(pinned.older, (t) => {
+          older: olderWhere(lessOlderBills(pinned.older), (t) => {
             const counts = t.part === undefined ? t : { categoryId: t.part };
             return kept(counts) && !t.paired;
           }),
