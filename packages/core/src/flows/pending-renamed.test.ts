@@ -37,7 +37,7 @@ const listed = (rows: Transaction[]) =>
     .sort();
 
 const charge = fc.record({
-  merchant: fc.constantFrom("STREAMCO", "SONGCO", "DINER"),
+  merchant: fc.constantFrom("STREAMCO", "SONGCO", "GAMECO"),
   pendingBank: fc.constantFrom("PayPal", "Sample Diner"),
   postedBank: fc.constantFrom("PayPal", "Sample Diner", "Diner Co"),
   day: fc.integer({ min: 1, max: 5 }),
@@ -48,7 +48,7 @@ const charge = fc.record({
 const rules = fc.array(
   fc
     .tuple(
-      fc.constantFrom("AUTH", "DONE", "STREAMCO", "SONGCO", "DINER"),
+      fc.constantFrom("AUTH", "DONE", "STREAMCO", "SONGCO", "GAMECO"),
       fc.constantFrom("Diner Co", "Streamco", "Songco"),
     )
     .map(([text, to]) => renaming(text, to)),
@@ -112,6 +112,29 @@ describe("a rename rule and a pending charge's posted row", () => {
     expect(listed(applied(rows, [renaming("AUTH", "Diner Co")]))).toEqual(["monarch:q"]);
   });
 
+  test("never pair two shops behind one processor when only one is renamed", () => {
+    const rows = [
+      tx("monarch:p", { merchant: "PayPal", pending: true, rawDescription: "AUTH SONGCO 4411" }),
+      tx("monarch:q", { merchant: "PayPal", rawDescription: "DONE STREAMCO 12/26" }),
+    ];
+    const named = applied(rows, [renaming("AUTH", "Songco")]);
+    expect(listed(named)).toEqual(["monarch:p", "monarch:q"]);
+  });
+
+  test.each([
+    ["AUTH SONGCO", "POS PURCHASE SONGCO REF 118 ON 03/02"],
+    ["PENDING AUTHORIZED DEBIT CARD 4411", "DONE SONGCO"],
+  ])("pair one shop whose texts read %s and %s", (before, after) => {
+    const rows = [
+      tx("monarch:p", { merchant: "PayPal", pending: true, rawDescription: before }),
+      tx("monarch:q", { merchant: "PayPal", rawDescription: after }),
+    ];
+    const named = applied(rows, [
+      { ...renaming("", "Songco"), criteria: { statementContains: before } },
+    ]);
+    expect(listed(named)).toEqual(["monarch:q"]);
+  });
+
   test("never pair crosswise when rules tell two processor payments apart", () => {
     const rows = [
       tx("monarch:p", { merchant: "PayPal", pending: true, rawDescription: "AUTH STREAMCO" }),
@@ -139,6 +162,22 @@ describe("a rename rule and a pending charge's posted row", () => {
     const named = applied(rows.slice(0, 1), [renaming("AUTH", "Diner Co")]);
     const posted = { ...rows[2], merchant: "SQ SAMPLE" } as Transaction;
     expect(listed([...named, rows[1] as Transaction, posted])).toEqual(["monarch:q", "monarch:x"]);
+  });
+
+  test("never make a new pair across two shops", () => {
+    holds(household, ({ charges, rules }) => {
+      const rows = applied(rowsOf({ charges }), rules);
+      const shop = new Map(rows.map((t) => [t.id, t.rawDescription.split(" ")[1]]));
+      const { before, after } = judged(rows);
+      expect(
+        [...after].filter(
+          ([p, q]) =>
+            before.get(p) !== q &&
+            shop.get(p) !== shop.get(q) &&
+            rows.find((t) => t.id === p)?.countAsSpending !== false,
+        ),
+      ).toEqual([]);
+    });
   });
 
   test("pair as before with no rule at all", () => {
