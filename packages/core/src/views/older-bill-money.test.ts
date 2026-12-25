@@ -230,8 +230,7 @@ describe("many households with a bill, read loaded and in full", () => {
   });
 
   it("has the same spending left in every month once bills are out", () => {
-    for (const made of households) {
-      const full = { ...made, paybackLinks: [] };
+    for (const full of households) {
       const loaded = load(full);
       const spent = (s: Snapshot, month: string) =>
         [...monthSpendByCategory(withoutBillMoney(s), month)].filter(([, c]) => c !== 0).sort();
