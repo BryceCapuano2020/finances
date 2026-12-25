@@ -36,6 +36,24 @@ it("runs a background write, and marks it as running while it does", async () =>
   expect((await db.prepare("SELECT * FROM plaid_locks").all()).results).toEqual([]);
 });
 
+it("is never stopped by the mark a dead write left, and sweeps the mark once it expires", async () => {
+  const db = testD1();
+  await tryLock(db, T0, "run:dead");
+  const marks = async () =>
+    (await db.prepare("SELECT name FROM plaid_locks").all()).results.map((r) => r.name);
+  expect(await unlessErasing(db, after(1), async () => "wrote")).toBe("wrote");
+  expect(await marks()).toEqual(["run:dead"]);
+  expect(await unlessErasing(db, after(11), async () => "wrote")).toBe("wrote");
+  expect(await marks()).toEqual([]);
+});
+
+it("takes its mark down when the write throws", async () => {
+  const db = testD1();
+  const failed = unlessErasing(db, T0, () => Promise.reject(new Error("died")));
+  await expect(failed).rejects.toThrow("died");
+  expect((await db.prepare("SELECT 1 FROM plaid_locks").all()).results).toEqual([]);
+});
+
 it("skips a background write while everything is being deleted", async () => {
   const db = testD1();
   await tryLock(db, T0, ERASE_LOCK);

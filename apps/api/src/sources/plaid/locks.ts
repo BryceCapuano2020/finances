@@ -59,6 +59,9 @@ export const unlessErasing = async <T>(
   try {
     return (await isLocked(db, now, ERASE_LOCK)) ? null : await write();
   } finally {
-    await unlock(db, running);
+    await db
+      .prepare("DELETE FROM plaid_locks WHERE name = ? OR (name LIKE 'run:%' AND expires_at <= ?)")
+      .bind(running, now.toISOString())
+      .run();
   }
 };
