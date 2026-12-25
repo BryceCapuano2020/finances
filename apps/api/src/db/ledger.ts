@@ -109,11 +109,7 @@ export const d1Ledger = (
     ...ledgerImport(db),
     ...commands,
     ...scheduleAdds(
-    ...scheduleAdds(
       addingOnce(balanceSetting(commands, reads, db), db),
-      reads,
-      schedule.scheduleEntries,
-    ),
       reads,
       schedule.scheduleEntries,
     ),
