@@ -52,7 +52,7 @@ const EDITS = `WITH here AS (
     SELECT r.tbl, json_extract(r.key_json, '$[0]') AS id, r.before_json, r.after_json
       FROM change_batches b JOIN change_rows r ON r.batch_id = b.id
       WHERE b.seq > (SELECT MIN(seq) FROM change_batches WHERE session_id = ?2 AND undone_by IS NULL)
-        AND (b.session_id IS NULL OR (b.session_id <> ?2 AND b.session_id NOT LIKE ?2 || ':%'))
+        AND (b.session_id IS NULL OR (b.session_id <> ?2 AND instr(b.session_id, ?2 || ':') <> 1))
         AND b.undone_by IS NULL AND b.undoes IS NULL
         AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
   ), named AS (
@@ -64,9 +64,10 @@ const EDITS = `WITH here AS (
     SELECT json_extract(r.key_json, '$[0]') AS id,
       json_extract(r.after_json, '$.account_id') AS given FROM change_batches b
       JOIN change_rows r ON r.batch_id = b.id
-      WHERE (b.session_id = ?2 OR b.session_id LIKE ?2 || ':%') AND r.tbl = 'schedule_entries'
+      WHERE (b.session_id = ?2 OR instr(b.session_id, ?2 || ':') = 1) AND r.tbl = 'schedule_entries'
         AND json_extract(r.before_json, '$.account_id') NOT IN (SELECT value FROM json_each(?1))
   )
+  SELECT * FROM (
   SELECT 'transaction' AS thing, CASE WHEN id LIKE '${PLAID_PREFIX}%' OR NOT EXISTS (
       SELECT 1 FROM since s WHERE (s.tbl IN (${ROW_TABLES}) AND s.id = bank.known)
         OR (s.tbl IN (${PAIR_TABLES}) AND ${NAMES_ROW}
@@ -83,7 +84,8 @@ const EDITS = `WITH here AS (
       AND json_extract(before_json, '$.account_id') ${IN_IDS}
   UNION SELECT 'account', 'drop', id, name, '' FROM accounts
     WHERE id ${IN_IDS} AND id IN (SELECT id FROM since WHERE tbl = 'accounts')
-  UNION SELECT 'rule', 'fix', id, 'Rule ' || COALESCE(json_extract(criteria_json, '$.merchant.value'), ''), ''
+  ) UNION SELECT * FROM (
+  SELECT 'rule', 'fix', id, 'Rule ' || COALESCE(json_extract(criteria_json, '$.merchant.value'), ''), ''
     FROM rules WHERE id IN (SELECT id FROM named WHERE tbl = 'rules') AND EXISTS (
       SELECT 1 FROM json_each(criteria_json, '$.accountIds') WHERE value ${IN_IDS})
   UNION SELECT 'filter', 'fix', id, 'Filter ' || name, '' FROM saved_filters
@@ -97,11 +99,12 @@ const EDITS = `WITH here AS (
     WHERE account_id ${IN_IDS} AND (json_extract(state_json, '$.override') IS NOT NULL
       OR json_extract(state_json, '$.split') IS NOT NULL OR json_array_length(state_json, '$.tags') > 0
       OR json_extract(state_json, '$.base.notes') <> '' OR json_extract(state_json, '$.base.reviewed') = 1)
+  )
 `;
 
 const cutFrom = (table: string, a: string, z: string) => `SELECT v.value FROM change_rows r
   JOIN change_batches b ON b.id = r.batch_id, json_each(r.after_json) v
-  WHERE (b.session_id = ?2 OR b.session_id LIKE ?2 || ':%') AND r.tbl = '${table}'
+  WHERE (b.session_id = ?2 OR instr(b.session_id, ?2 || ':') = 1) AND r.tbl = '${table}'
     AND r.before_json IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${table} p
       WHERE p.id = json_extract(r.after_json, '$.id')
         AND p.${a} = json_extract(r.after_json, '$.${a}')

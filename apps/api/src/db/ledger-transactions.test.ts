@@ -36,6 +36,16 @@ const expected = (from = "2000-01-01", to = "2100-01-01") =>
 const ids = (rows: Transaction[]) => rows.map((t) => t.id);
 
 describe("transaction pages", () => {
+  it.each(["accountIds", "categoryIds", "tagIds"])(
+    "take more %s than D1 binds values",
+    async (key) => {
+      const { ledger } = await setup();
+      const picked = Array.from({ length: 101 }, (_, i) => `none${i}`);
+      const query = { from: day(1), to: day(30), limit: 5, [key]: picked };
+      expect(await ledger.transactions(query)).toEqual([]);
+    },
+  );
+
   it("walk every row in effective date order by cursor, moved dates included", async () => {
     const { ledger } = await setup();
     const seen: string[] = [];
