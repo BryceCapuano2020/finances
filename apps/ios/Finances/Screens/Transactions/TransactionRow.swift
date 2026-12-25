@@ -47,15 +47,19 @@ struct TransactionRow: View {
                     Text(row.category.text)
                         .foregroundStyle(row.category.tone == .caution ? Color.orange : .secondary)
                 }
-                if let hit = row.hit {
-                    reason(hit)
-                } else if let memo = row.memo {
+                if row.hit == nil, let memo = row.memo {
                     Text(memo).truncationMode(.tail)
                 }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            if let hit = row.hit {
+                reason(hit)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             if !row.tags.isEmpty {
                 FlowLayout(spacing: 4) {
                     ForEach(row.tags, id: \.self) { Mark(text: $0) }
