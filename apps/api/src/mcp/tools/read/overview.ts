@@ -1,9 +1,12 @@
 import {
   banksToReconnect,
   headlineFigures,
+  includedFlexible,
   itemFor,
   latestCheckAt,
   monthOf,
+  periodCompareAvailability,
+  periodOf,
   reviewQueue,
   type SourceName,
   arg as s,
@@ -32,8 +35,8 @@ const output = s.obj({
     s.cents(),
     "Spending this month in flexible categories. Excludes fixed bills; includes uncategorized spending.",
   ),
-  usual_cents: s.cents(),
-  drift_cents: s.cents(),
+  usual_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
+  drift_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
   projected_month_end_cents: s.nullable(s.cents()),
   bills_paid_cents: s.cents(),
   saved_cents: s.cents(),
@@ -62,6 +65,12 @@ export const getOverview = readTool({
     const snapshot = await loadSnapshot(ctx);
     const figures = headlineFigures(snapshot, ctx.today, historyFrom(ctx));
     const detailed = input.response_format === "detailed";
+    const usualKnown = periodCompareAvailability(
+      includedFlexible(snapshot),
+      periodOf("month", ctx.today),
+      ctx.today,
+      historyFrom(ctx),
+    ).usual;
     const runs = await Promise.all(SYNCED.map((source) => ctx.ledger.lastSync(source)));
     // A run can succeed while skipping a bank whose login lapsed, so each connection is read too.
     const checks = await bankChecks(ctx);
@@ -87,8 +96,8 @@ export const getOverview = readTool({
       currency: CURRENCY,
       month: monthOf(ctx.today),
       flexible_spent_cents: figures.spentCents,
-      usual_cents: figures.usualCents,
-      drift_cents: figures.driftCents,
+      usual_cents: usualKnown ? figures.usualCents : null,
+      drift_cents: usualKnown ? figures.driftCents : null,
       projected_month_end_cents: figures.projectedCents,
       bills_paid_cents: figures.billsPaidCents,
       saved_cents: figures.savedCents,

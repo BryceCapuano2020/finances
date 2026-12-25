@@ -73,7 +73,7 @@ const agree = async (made: Awaited<ReturnType<typeof setup>>, month: string) => 
   expect(out.category_page).toMatchObject({
     spent_cents: pace.spentCents,
     avg_month_cents: pace.avgMonthCents,
-    gap_cents: pace.gapCents,
+    gap_cents: pace.against === null ? null : pace.gapCents,
   });
   expect(out.category_page.top_merchants_year.map((m: { merchant: string }) => m.merchant)).toEqual(
     categoryTopMerchants(whole, "c2", month).year.map((m) => m.id),
@@ -176,10 +176,10 @@ describe("a category page for a month older than the loaded year", () => {
     );
   });
 
-  it("says when there is no average to show", async () => {
+  it("gives no average where none is known", async () => {
     const { tool } = await setup();
     const page = (await tool({ month: "2029-01", category: "c2" })).category_page;
-    expect(page.avg_known).toBe(false);
+    expect(page).toMatchObject({ avg_month_cents: null, avg_to_date_cents: null });
   });
 });
 

@@ -18,3 +18,6 @@ export const spendHistory = (snapshot: Snapshot, month: IsoMonth, count: number)
   const spentBefore = (categoryId: string) => months.some((m) => older.get(m)?.has(categoryId));
   return { months, spentIn, spentBefore };
 };
+
+export const hasSpendHistory = (snapshot: Snapshot, month: IsoMonth, count: number): boolean =>
+  spendHistory(snapshot, month, count).months.length > 0;

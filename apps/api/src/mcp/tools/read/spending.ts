@@ -3,9 +3,11 @@ import {
   breakdownView,
   calendarView,
   daysBetween,
+  hasSpendHistory,
   invalidInput,
   monthEnd,
   monthOf,
+  NORMAL_MONTHS,
   netCents,
   otherByDay,
   pageLimit,
@@ -100,7 +102,7 @@ const transfersByDay = (snapshot: Snapshot, month: string) => {
 
 const yearSection = s.obj({
   total_cents: s.cents(),
-  avg_month_cents: s.cents(),
+  avg_month_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
   months: s.arr(s.obj({ month: s.str(), spent_cents: s.cents() })),
   changes: s.arr(s.obj({ name: s.str(), spent_cents: s.cents(), change_cents: s.cents() })),
 });
@@ -118,7 +120,7 @@ const yearSectionOf = (
   const view = yearView(onApp ? app : history, year, ctx.today, since, month, EXACT);
   return {
     total_cents: view.totalCents,
-    avg_month_cents: view.avgCents,
+    avg_month_cents: view.avgKnown ? view.avgCents : null,
     months: view.months.map((m) => ({ month: m.month, spent_cents: m.cents })),
     changes: view.changes.map((c) => ({
       name: c.name,
@@ -171,7 +173,7 @@ export const getSpending = readTool({
     from: s.str(),
     to: s.str(),
     total_cents: s.cents(),
-    usual_total_cents: s.cents(),
+    usual_total_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
     breakdown: s.opt(breakdown),
     calendar: s.opt(calendar),
     year_view: s.opt(yearSection),
@@ -244,7 +246,9 @@ export const getSpending = readTool({
       from,
       to,
       total_cents: month && shares ? shares.total_cents : totals.spentCents,
-      usual_total_cents: totals.usualCents,
+      usual_total_cents: hasSpendHistory(snapshot, monthOf(from), NORMAL_MONTHS)
+        ? totals.usualCents
+        : null,
       ...(monthly
         ? {
             calendar: {

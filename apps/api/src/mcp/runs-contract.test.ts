@@ -9,8 +9,8 @@ const file = JSON.parse(
 ) as ContractFile;
 
 describe("the run tools in the contract", () => {
-  it("keeps version 3 with nothing breaking", () => {
-    expect(file.version).toBe(3);
+  it("keeps version 4 with nothing breaking", () => {
+    expect(file.version).toBe(4);
     expect(breakingChanges(file.baseline, file.tools)).toEqual([]);
     expect(breakingChanges(file.baseline, snapshotTools(TOOLS))).toEqual([]);
   });

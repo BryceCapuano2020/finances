@@ -74,7 +74,11 @@ export const getPlan = readTool({
     off_category_ids: s.arr(s.str()),
     averages: s.opt(
       s.arr(
-        s.obj({ category_id: s.str(), avg_month_cents: s.cents(), avg_to_date_cents: s.cents() }),
+        s.obj({
+          category_id: s.str(),
+          avg_month_cents: s.cents(),
+          avg_to_date_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
+        }),
       ),
     ),
     sections: s.arr(section),
@@ -158,7 +162,7 @@ export const getPlan = readTool({
             .map((a) => ({
               category_id: a.categoryId,
               avg_month_cents: a.avgMonthCents,
-              avg_to_date_cents: a.avgToDateCents,
+              avg_to_date_cents: month > monthOf(ctx.today) ? null : a.avgToDateCents,
             }))
         : undefined;
     return {

@@ -5,7 +5,7 @@ import { categoryAverages } from "./averages.ts";
 import { bySpend } from "./breakdown-split.ts";
 import { vsAverageCents } from "./figures.ts";
 import { budgetFor } from "./for-month.ts";
-import { spendHistory } from "./history.ts";
+import { hasSpendHistory } from "./history.ts";
 import { monthLines } from "./month-lines.ts";
 import { monthSpendByCategory } from "./older.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -76,7 +76,7 @@ export const categoryPace = (
   const average = categoryAverages(snapshot, month, today).find((a) => a.categoryId === categoryId);
   const avgMonthCents = average?.avgMonthCents ?? 0;
   const avgToDateCents = average?.avgToDateCents ?? 0;
-  const avgKnown = spendHistory(snapshot, month, NORMAL_MONTHS).months.length > 0;
+  const avgKnown = hasSpendHistory(snapshot, month, NORMAL_MONTHS);
   if (capCents > 0)
     return {
       spentCents: spent,
