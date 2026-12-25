@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { flexibleAverage } from "../budget/averages.ts";
 import type { Snapshot } from "../domain.ts";
 import { breakdownView, historyStart, windowed, yearView } from "../index.ts";
 
@@ -140,4 +141,76 @@ it("a split part in a fixed category stays out of the year card", () => {
   const s = { ...shared, paybackLinks: [], transactions: [split] } as unknown as Snapshot;
   for (const snapshot of [s, loaded(s)])
     expect(year(snapshot, "2030-01").months[0]?.cents).toBe(1000);
+});
+
+it("a bill payment comes off after the payback is shared", () => {
+  const row = (id: string, merchant: string, categoryId: string, amountCents: number) => ({
+    ...shared.transactions[1],
+    id,
+    merchant,
+    sourceMerchant: merchant,
+    categoryId,
+    amountCents,
+  });
+  const bill = {
+    id: "lantern gym",
+    kind: "bill",
+    name: "Lantern Gym",
+    payees: ["Lantern Gym"],
+    categoryId: "gym",
+    accountId: "a1",
+    amountCents: -2500,
+    amountVaries: false,
+    amountFrom: null,
+    cadence: { every: "month", interval: 1, day: 2 },
+    anchor: "2030-01-02",
+    endsOn: null,
+    state: "confirmed",
+    strength: null,
+    dismissedEdits: [],
+  };
+  const s = {
+    ...shared,
+    categories: [
+      ...shared.categories,
+      { id: "gym", name: "Gym", kind: "expense", variability: "non_monthly" },
+    ],
+    schedule: [bill],
+    transactions: [
+      row("plaid:bill", "Lantern Gym", "gym", -2500),
+      row("plaid:food", "Kiosk", "food", -1000),
+      row("plaid:back", "Kiosk", "rent", 1000),
+    ],
+    paybackLinks: [
+      { id: "a", chargeId: "plaid:bill", paybackId: "plaid:back", confirmed: true },
+      { id: "b", chargeId: "plaid:food", paybackId: "plaid:back", confirmed: true },
+    ],
+  } as unknown as Snapshot;
+  const slice = breakdownView(s, "2030-01-01", "2030-01-31", { whole: false }).slices.find(
+    (x) => x.categoryId === "food",
+  );
+  for (const snapshot of [s, loaded(s)])
+    expect(year(snapshot, "2030-01").months[0]?.cents).toBe(slice?.cents);
+});
+
+it("the usual month sees split parts of charges filed as fixed", () => {
+  const charge = (month: string) => ({
+    ...shared.transactions[1],
+    id: `plaid:${month}`,
+    date: `${month}-05`,
+    categoryId: "rent",
+    amountCents: -3000,
+    splits: [
+      { categoryId: "rent", amountCents: -2000 },
+      { categoryId: "food", amountCents: -1000 },
+    ],
+  });
+  const months = ["2030-07", "2030-08", "2030-09", "2030-10", "2030-11", "2030-12"];
+  const s = {
+    ...shared,
+    paybackLinks: [],
+    transactions: months.map(charge),
+  } as unknown as Snapshot;
+  for (const snapshot of [s, loaded(s)])
+    expect(flexibleAverage(snapshot, "2031-01", TODAY, historyStart(TODAY)).monthCents).toBe(1000);
 });

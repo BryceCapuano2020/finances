@@ -6,7 +6,7 @@ import { pinUnposted } from "../flows/never-posted.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
-import { withoutBillMoney } from "./bill-money.ts";
+import { lessBillMoney } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
 import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -211,19 +211,21 @@ export const withoutBills = (snapshot: Snapshot): Snapshot =>
   withoutCategories(pinUnposted(snapshot), billIds(snapshot));
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
-  const bills = withoutBillMoney(snapshot);
+  const pinned = pinUnposted(snapshot);
   const dropped = new Set([
     ...idsOf(snapshot, "fixed", "non_monthly"),
     ...(snapshot.budgetSettings?.offCategoryIds ?? []),
   ]);
   const paired = pairedIds(snapshot);
   const kept = (t: { categoryId: string | null }) => !dropped.has(t.categoryId ?? "");
+  const counted = lessBillMoney(pinned, countedTransactions(pinned, true)).filter(kept);
+  const parts = new Set(counted.map((t) => t.splitOf ?? t.id));
   return {
-    ...bills,
-    ...(bills.older ? { older: olderWhere(bills.older, kept) } : {}),
+    ...pinned,
+    ...(pinned.older ? { older: olderWhere(pinned.older, kept) } : {}),
     transactions: countedAs(
-      bills.transactions.filter((t) => kept(t) && !paired.has(t.id)),
-      countedTransactions(bills, true).filter(kept),
+      pinned.transactions.filter((t) => (kept(t) && !paired.has(t.id)) || parts.has(t.id)),
+      counted,
     ),
   };
 };
