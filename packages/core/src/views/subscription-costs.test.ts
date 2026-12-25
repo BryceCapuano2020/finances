@@ -22,12 +22,12 @@ const costs = (entries: ScheduleEntry[], whole = false) => {
 };
 
 describe("subscriptionCosts", () => {
-  it.each([
+  it.each<[string, ScheduleEntry["cadence"], number]>([
     ["weekly", { every: "week", interval: 1 }, 52 * 1200],
     ["monthly", monthly(5), 12 * 1200],
     ["quarterly", { every: "month", interval: 3, day: 5 }, 4 * 1200],
     ["twice a month", { every: "half-month", days: [1, 15] }, 24 * 1200],
-  ] as const)("is the present amount times its rhythm for a %s one", (_, cadence, cents) => {
+  ])("is the present amount times its rhythm for a %s one", (_, cadence, cents) => {
     expect(costs([sub({ cadence })]).rows.get("Tidepool")).toBe(cents);
     expect(costs([sub({ cadence })]).totalCents).toBe(cents);
   });
