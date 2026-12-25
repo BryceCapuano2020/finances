@@ -30,7 +30,9 @@ export const heldBlocker = async (db: D1Database, itemId: string, session: strin
 const holdAgain = (db: D1Database, itemId: string, ids: string, error: string | null) => [
   db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
   db
-    .prepare(`UPDATE plaid_held_accounts SET matched_at = NULL WHERE account_id ${IN_IDS}`)
+    .prepare(
+      `UPDATE plaid_held_accounts SET matched_at = NULL, answer_json = NULL WHERE account_id ${IN_IDS}`,
+    )
     .bind(ids),
   db.prepare(`DELETE FROM plaid_item_accounts WHERE account_id ${IN_IDS}`).bind(ids),
   db.prepare(`DELETE FROM plaid_account_listings WHERE account_id ${IN_IDS}`).bind(ids),

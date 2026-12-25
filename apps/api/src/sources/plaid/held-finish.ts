@@ -3,7 +3,9 @@ import type { OverridableLedger } from "../../db/ledger.ts";
 import { PLAID_PREFIX, toBankRow } from "./bank-rows.ts";
 import { syncFlows } from "./flows.ts";
 import type { PlaidItem } from "./items.ts";
+import { dueRemovals } from "./kept-removals.ts";
 import type { ConfirmDeps } from "./link-confirm.ts";
+import { fetchAccounts } from "./link-preview.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
 import { applyRows, applyRules } from "./sync-item.ts";
@@ -49,10 +51,17 @@ export const finishHeld = async (
   stamp: string,
 ) => {
   await deps.db
-    .prepare("UPDATE plaid_held_accounts SET matched_at = ? WHERE session_id = ?")
+    .prepare(
+      "UPDATE plaid_held_accounts SET matched_at = ? WHERE session_id = ? AND answer_json IS NULL",
+    )
     .bind(stamp, session)
     .run();
   await deps.items.linkAccounts(item.itemId, accounts);
+  const due = await dueRemovals(deps.db, item.itemId, () =>
+    fetchAccounts(deps.api, item, deps.now),
+  );
+  const target = { db: deps.db, ledger };
+  if (due.length) await applyRows(target, item, [], due, itemRun(item, session));
   if (products.includes("transactions"))
     await fullHistory(deps, ledger, item, new Set(accounts), session, stamp);
   if (products.includes("investments")) await investmentFlows(deps, item, accounts);
