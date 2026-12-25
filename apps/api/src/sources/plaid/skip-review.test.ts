@@ -65,10 +65,26 @@ const otherBank = {
   id: "monarch:other",
   institution: "Elsewhere Credit Union",
   type: "credit" as const,
+  closedOn: "2030-10-01",
 };
 const fitting = { id: "monarch:m1", name: "Everyday Checking", institution: "Test Bank" };
 
 describe("skip review when nothing can match", () => {
+  it("asks about an open imported account of the same type under another name", async () => {
+    const { db, send } = await setup([
+      { id: "monarch:card", type: "credit", institution: "Elsewhere Credit Union" },
+    ]);
+    await send("/items");
+    await send("/items");
+    expect(await status(db)).toBe("preview");
+    expect(await linkBatches(db)).toBe(0);
+    const review = (await (await send("/items/item-1/preview")).json()) as {
+      accounts: { type: string; match: { candidates?: { id: string }[] } }[];
+    };
+    const card = review.accounts.find((a) => a.type === "credit");
+    expect(card?.match.candidates?.map((c) => c.id)).toEqual(["monarch:card"]);
+  });
+
   it("links with no review once history is ready, and shows one link row with Undo", async () => {
     const { db, send } = await setup([otherBank]);
     expect(await status(db)).toBe("preview");

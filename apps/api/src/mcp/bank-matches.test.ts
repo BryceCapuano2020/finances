@@ -506,7 +506,11 @@ describe("mark_repaired", () => {
       .filter((r: { field: string }) => r.field === field)
       .map((r: { after: string }) => r.after);
   const added = { connection: "item-1", added_accounts: true };
-  const world = () => heldWorld([arrival("new"), arrival("fresh", { mask: "4444", twin: false })]);
+  const world = () =>
+    heldWorld([
+      arrival("new"),
+      arrival("fresh", { mask: "4444", twin: false, type: "investment" }),
+    ]);
 
   it("answers with the added accounts and the ones waiting for a match", async () => {
     const w = await world();
