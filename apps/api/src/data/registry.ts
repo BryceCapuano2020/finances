@@ -49,7 +49,7 @@ export const REGISTRY: TableEntry[] = [
   user(
     "change_batches",
     "seq id at actor_json counts_json undoes undone_by tool summary",
-    "connection_id session_id",
+    "connection_id session_id run_owner",
     { actor_json: withoutActorIds },
   ),
   user(

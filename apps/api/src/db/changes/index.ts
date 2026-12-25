@@ -62,6 +62,11 @@ export const pruneChanges = (db: D1Database, now: string) => {
       )
       .bind(at),
     db.prepare("DELETE FROM change_batches WHERE at < ?").bind(at),
-    db.prepare("DELETE FROM agent_runs WHERE started_at < ?").bind(at),
+    db
+      .prepare(
+        `DELETE FROM agent_runs WHERE started_at < ?
+         AND id NOT IN (SELECT session_id FROM change_batches WHERE session_id IS NOT NULL)`,
+      )
+      .bind(at),
   ];
 };

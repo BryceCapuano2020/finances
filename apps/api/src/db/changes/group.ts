@@ -145,7 +145,12 @@ export const undoGroup = async (
           .bind(JSON.stringify(restored)),
         ...links.after,
       ],
-      { undoes: newest.id, id: undoId, first: [...guards, ...links.before, ...down.statements] },
+      {
+        undoes: newest.id,
+        targets: restored,
+        id: undoId,
+        first: [...guards, ...links.before, ...down.statements],
+      },
     );
   const result = await guardedUndo(db, restored, guards, write);
   if (result === "raced" || result === "depends")

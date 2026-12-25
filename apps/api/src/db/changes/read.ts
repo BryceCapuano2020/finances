@@ -28,6 +28,7 @@ interface BatchRow {
   counts_json: string | null;
   undoes: string | null;
   undone_by: string | null;
+  run_owner: string | null;
   connection_id: string | null;
   session_id: string | null;
   tool: string | null;
@@ -81,6 +82,7 @@ const toBatch = (b: BatchRow, rows: StoredRow[], runs: RunNames = new Map()): Ch
   actor: JSON.parse(b.actor_json),
   rows: rows.filter((r) => r.batch_id === b.id).flatMap(toChangeRows),
   ...(b.undone_by ? { undoneBy: b.undone_by } : {}),
+  ...(b.run_owner ? { runOwner: b.run_owner } : {}),
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(b.counts_json ? { counts: JSON.parse(b.counts_json) } : {}),
   ...(b.connection_id ? { connectionId: b.connection_id } : {}),
