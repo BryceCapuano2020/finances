@@ -4,11 +4,13 @@ import {
   type Category,
   countedSpentCents,
   isIsoMonth,
+  MAX_ROWS_PER_CALL,
   paybackNet,
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
 import {
+  Suspense,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -18,6 +20,7 @@ import {
   useState,
 } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { Lazy, lazyPart } from "../components/lazyPart.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
@@ -43,6 +46,7 @@ import type { Entry } from "../lib/renderedPrefix.ts";
 import { needsReviewCount, reviewIdsOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
+  isEmptyQuery,
   knownIdsOnly,
   listedRows,
   neighborId,
@@ -57,15 +61,20 @@ import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
 import { TipCard } from "./transactions/MerchantTip.tsx";
 import { Panel, PENDING_GONE } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
+import { useHold } from "./transactions/useHold.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
+import { useSelection } from "./transactions/useSelection.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const NO_ENTRIES: Entry[] = [];
 
+const selectBar = lazyPart(() => import("./transactions/SelectBar.tsx").then((m) => m.SelectBar));
+
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
+  target.getAttribute("type") !== "checkbox" &&
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
     target.closest(".menu-popover") !== null);
 
@@ -121,6 +130,11 @@ export const Transactions = () => {
   }, [loaded, rawQuery, query, params]);
   const countedParam = params.get("counted");
   const countedMonth = countedParam && isIsoMonth(countedParam) ? countedParam : null;
+  const changeView = (p: URLSearchParams, mode: "push" | "replace") => {
+    const state = window.history.state as Record<string, unknown> | null;
+    if (state?.selecting) setParams(p, "replace", state);
+    else setParams(p, mode);
+  };
   const setQuery = (next: TransactionQuery) => {
     const typed = { text: undefined, minCents: undefined, maxCents: undefined };
     const sameButTyped =
@@ -128,12 +142,12 @@ export const Transactions = () => {
     const p = withGrouping(queryToParams(next), grouping);
     if (openId) p.set("tx", openId);
     if (countedMonth) p.set("counted", countedMonth);
-    setParams(p, sameButTyped ? "replace" : "push");
+    changeView(p, sameButTyped ? "replace" : "push");
   };
   const clearScope = () => {
     const p = new URLSearchParams(params);
     p.delete("counted");
-    setParams(p, "push");
+    changeView(p, "push");
   };
   // A second close before the first history.back() lands must not go back again (#470).
   const backPending = useRef(false);
@@ -380,11 +394,44 @@ export const Transactions = () => {
     return attempt(patch(row.id, { categoryId: category.id, reviewed: true }));
   };
 
-  const actions = { setOpenId, toggleReviewed, applyCategory };
+  const selection = useSelection(
+    visibleIds,
+    `${queryText}|${countedMonth}`,
+    buildHash(readLocation().path, params),
+  );
+  const { chosen } = selection;
+  const chosenRows = useMemo(
+    () => (chosen ? filtered.filter((t) => chosen.has(t.id)) : []),
+    [chosen, filtered],
+  );
+  const narrowed = !isEmptyQuery(deferredQuery) || countedMonth !== null;
+  const every =
+    narrowed && done && visibleIds.length > 0 && visibleIds.length <= MAX_ROWS_PER_CALL
+      ? visibleIds.length
+      : null;
+  useEffect(() => {
+    if (openId && chosen) selection.drop();
+  });
+  const pick = (id: string) => {
+    if (!selection.toggle(id)) toast.refuse(`${MAX_ROWS_PER_CALL} is the most at once`);
+  };
+  const startSelecting = (id?: string) => {
+    selectBar.preload().catch(() => {});
+    selection.start(id);
+    setPickerId(null);
+    setCursorId(null);
+  };
+  const hold = useHold((id) => {
+    if (chosen) pick(id);
+    else if (!openId) startSelecting(id);
+  });
+
+  const actions = { setOpenId, toggleReviewed, applyCategory, pick: chosen ? pick : null };
   const latest = useRef(actions);
   latest.current = actions;
   const clickedId = useRef<string | null>(null);
   const selectRow = useCallback((id: string) => {
+    if (latest.current.pick) return latest.current.pick(id);
     clickedId.current = id;
     setCursorId(id);
     latest.current.setOpenId(id);
@@ -411,6 +458,7 @@ export const Transactions = () => {
     selectedId: holds({ items }, cursorId) ? cursorId : null,
     leaving: leaving.size > 0 && items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS,
     pickerId: holds({ items }, pickerId) ? pickerId : null,
+    picked: chosen,
     onSelect: selectRow,
     onToggleReviewed: toggleRow,
     onPick: pickFor,
@@ -472,7 +520,9 @@ export const Transactions = () => {
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (pickerId) setPickerId(null);
+        if (chosen) {
+          if (!isTyping(e.target)) selection.done();
+        } else if (pickerId) setPickerId(null);
         else if (!openId) setCursorId(null);
         return;
       }
@@ -489,7 +539,7 @@ export const Transactions = () => {
         setPickerId(null);
         pendingNav.current = next ? { id: next, focus: !openId } : null;
         finishNav();
-      } else if (e.key === "r" && id) {
+      } else if (e.key === "r" && id && !chosen) {
         const row = byId.get(id);
         if (row && !row.reviewed) {
           toggleReviewed(id, true);
@@ -499,11 +549,12 @@ export const Transactions = () => {
             focus: `[data-tx-id="${id}"] .check-btn`,
           });
         }
-      } else if (e.key === "c" && id) {
+      } else if (e.key === "c" && id && !chosen) {
         e.preventDefault();
         setPickerId(id);
       } else if (
         e.key === "Enter" &&
+        !chosen &&
         cursorId &&
         (e.target === document.body || e.target instanceof HTMLHeadingElement)
       ) {
@@ -518,6 +569,15 @@ export const Transactions = () => {
     <>
       <PageHead title="Transactions">
         {toReview > 0 ? <span className="muted small">{toReview} to review</span> : null}
+        <button
+          type="button"
+          className="btn ghost"
+          style={{ visibility: chosen ? "hidden" : "visible" }}
+          disabled={!!openId || blocks.length === 0}
+          onClick={() => startSelecting()}
+        >
+          Select
+        </button>
       </PageHead>
       {countedMonth ? (
         <div className="hero-fig">
@@ -540,7 +600,7 @@ export const Transactions = () => {
         tags={tags}
         savedFilters={savedFilters}
         grouping={grouping}
-        onGrouping={(next) => setParams(withGrouping(params, next), "push")}
+        onGrouping={(next) => changeView(withGrouping(params, next), "push")}
         onChange={setQuery}
         onSave={(name) =>
           editors.saveFilter(name, query).then(
@@ -567,7 +627,7 @@ export const Transactions = () => {
         }}
       />
       <ErrorText message={error || actionError} />
-      <div ref={grid} className={opened ? "with-panel" : ""}>
+      <div ref={grid} className={opened ? "with-panel" : ""} {...hold}>
         <TipCard inert={listLags}>
           {blocks.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
@@ -637,6 +697,23 @@ export const Transactions = () => {
           />
         ) : null}
       </div>
+      {chosen ? (
+        <Suspense fallback={null}>
+          <Lazy
+            part={selectBar}
+            props={{
+              rows: chosenRows,
+              every,
+              busy: listLags || loading,
+              categories,
+              tags,
+              onAll: selection.all,
+              onNone: selection.none,
+              onDone: selection.done,
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };
