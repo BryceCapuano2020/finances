@@ -1,11 +1,12 @@
 import { useEffect } from "react";
+import type { Transaction } from "./merchant.ts";
 import type { TxPatch } from "./transactionPatch.ts";
 
 const EVENT = "transactions-edited";
 
 export interface ListEdit {
   id: string;
-  patch: TxPatch;
+  patch: TxPatch & Partial<Pick<Transaction, "tagIds">>;
   removed?: boolean;
 }
 

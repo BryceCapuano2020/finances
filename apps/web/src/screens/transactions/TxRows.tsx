@@ -21,6 +21,7 @@ export interface RowsProps {
   selectedId: string | null;
   leaving: ReadonlySet<string>;
   pickerId: string | null;
+  picked?: ReadonlySet<string> | null;
   onSelect: (id: string) => void;
   onToggleReviewed: (tx: Transaction) => void;
   onPick: (tx: Transaction, category: Category) => void;
@@ -43,6 +44,7 @@ export const TxRows = ({
   selectedId,
   leaving,
   pickerId,
+  picked,
   onSelect,
   onToggleReviewed,
   onPick,
@@ -73,6 +75,7 @@ export const TxRows = ({
           selected={t.id === selectedId}
           leaving={leaving.has(t.id)}
           pickerOpen={t.id === pickerId}
+          picked={picked ? picked.has(t.id) : undefined}
           categories={categories}
           onSelect={onSelect}
           onToggleReviewed={onToggleReviewed}

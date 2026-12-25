@@ -60,6 +60,7 @@ const focusTarget = (focus: ToastAction["focus"]) => {
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
+  target.getAttribute("type") !== "checkbox" &&
   (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 let counter = 0;

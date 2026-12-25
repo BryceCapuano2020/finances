@@ -123,6 +123,15 @@ export const setParams = (
   announce();
 };
 
+let shownEntry = 0;
+
+export const pushState = (state: Record<string, unknown>): void => {
+  flushParams();
+  const here = { [SAVED_KEY]: shownEntry, ...window.history.state };
+  window.history.replaceState(here, "");
+  window.history.pushState({ ...here, ...state }, "");
+};
+
 export const back = (): void => {
   flushParams();
   window.history.back();
@@ -135,10 +144,10 @@ export const navigate = (hash: string): void => {
   announce();
 };
 
-export const replace = (hash: string): void => {
+export const replace = (hash: string, state: HistoryState = null): void => {
   unstash();
   flushParams();
-  window.history.replaceState(null, "", hash);
+  window.history.replaceState(state, "", hash);
   announce();
 };
 
@@ -254,6 +263,7 @@ export const useRouteEffects = (title: string): void => {
       return counter.current;
     };
     current.current = stamp();
+    shownEntry = current.current;
     const onScroll = () => {
       if (!settling) lastY = window.scrollY;
     };
@@ -262,6 +272,7 @@ export const useRouteEffects = (title: string): void => {
       const state = window.history.state as Record<string, number> | null;
       const known = state && typeof state[SAVED_KEY] === "number";
       current.current = stamp();
+      shownEntry = current.current;
       restoreScroll(known ? (positions.current.get(current.current) ?? 0) : 0);
     };
     window.addEventListener("hashchange", onChange);
