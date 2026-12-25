@@ -290,6 +290,7 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
         db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
         db.prepare("DELETE FROM plaid_held_accounts WHERE item_id = ?").bind(itemId),
+        db.prepare("DELETE FROM plaid_kept_removals WHERE item_id = ?").bind(itemId),
         db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId),
         closeQuietAlerts(db),
       ]);

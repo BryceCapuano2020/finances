@@ -7,6 +7,7 @@ import type { PlaidApi } from "./client.ts";
 import { heldAccounts, withoutHeld } from "./held.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { claimKept, handFields } from "./kept.ts";
+import { removalsNow } from "./kept-removals.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
 import type { SyncRuns } from "./runs.ts";
@@ -93,7 +94,12 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   const runId = (deps.newId ?? (() => crypto.randomUUID()))();
   const upserts = withoutHeld(changes.upserts, await heldAccounts(deps.db, item.itemId));
   const rows = upserts.map(toBankRow);
-  const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
+  const removed = await removalsNow(
+    deps.db,
+    item.itemId,
+    changes.removed.map((id) => `${PLAID_PREFIX}${id}`),
+    rows.map((r) => r.id),
+  );
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
   await storeRawTransactions(deps.db, upserts, deps.now());
   const added = new Set(changes.added.map((id) => `${PLAID_PREFIX}${id}`));
