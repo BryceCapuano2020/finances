@@ -1,5 +1,6 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { countedAs, countedTransactions } from "../flows/counted.ts";
 import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
@@ -7,7 +8,7 @@ import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index
 import { parentId } from "../splits/index.ts";
 import { withoutBillMoney } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
-import { olderKeeping } from "./older-range.ts";
+import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
@@ -210,12 +211,21 @@ export const withoutBills = (snapshot: Snapshot): Snapshot =>
   withoutCategories(pinUnposted(snapshot), billIds(snapshot));
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
-  const kept = withoutCategories(
-    withoutBillMoney(snapshot),
-    idsOf(snapshot, "fixed", "non_monthly"),
-  );
+  const bills = withoutBillMoney(snapshot);
+  const dropped = new Set([
+    ...idsOf(snapshot, "fixed", "non_monthly"),
+    ...(snapshot.budgetSettings?.offCategoryIds ?? []),
+  ]);
   const paired = pairedIds(snapshot);
-  return { ...kept, transactions: kept.transactions.filter((t) => !paired.has(t.id)) };
+  const kept = (t: { categoryId: string | null }) => !dropped.has(t.categoryId ?? "");
+  return {
+    ...bills,
+    ...(bills.older ? { older: olderWhere(bills.older, kept) } : {}),
+    transactions: countedAs(
+      bills.transactions.filter((t) => kept(t) && !paired.has(t.id)),
+      countedTransactions(bills, true).filter(kept),
+    ),
+  };
 };
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
