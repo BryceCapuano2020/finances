@@ -110,6 +110,7 @@ const CASES: Record<string, Case> = {
   set_balance: {
     args: async (f) => {
       await f.call("create_account", { name: "Tin", type: "cash", balance_cents: 0 });
+      await f.call("set_balance", { account: "Tin", balance_cents: 100 });
       return { account: "Tin", balance_cents: 900 };
     },
   },
