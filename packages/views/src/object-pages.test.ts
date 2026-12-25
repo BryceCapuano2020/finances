@@ -69,3 +69,17 @@ describe("merchant page", () => {
     expect(view.visits.map((r) => r.opens)).toEqual(["old"]);
   });
 });
+
+describe("merchant page category", () => {
+  test("names the category of the rows its figures count", () => {
+    const hidden = { categoryId: "restaurants", countAsSpending: false, amountCents: -100 };
+    const view = merchantPage(
+      {
+        snapshot: snapshot([tx("a", hidden), tx("b", hidden), tx("c", { amountCents: -100 })]),
+        today,
+      },
+      { id: "Sample Stall" },
+    ) as { category: { id: string } | null };
+    expect(view.category?.id).toBe("groceries");
+  });
+});

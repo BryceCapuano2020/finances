@@ -26,12 +26,22 @@ const ofMerchant = (transactions: Transaction[], name: string): Transaction[] =>
 
 const windowStart = (asOf: IsoDate): IsoMonth => addMonths(monthOf(asOf), 1 - MERCHANT_MONTHS);
 
+const countedRows = (snapshot: Snapshot): Transaction[] =>
+  expenseTransactions(snapshot, true).filter((t) => !isExcluded(t));
+
 const countedOf = (snapshot: Snapshot, name: string): Transaction[] =>
-  ofMerchant(expenseTransactions(snapshot, true), name).filter((t) => !isExcluded(t));
+  ofMerchant(countedRows(snapshot), name);
 
 export const merchantRows = (snapshot: Snapshot): Transaction[] => {
+  const lines = new Map<string, Transaction[]>();
+  for (const t of countedRows(snapshot)) {
+    const id = t.splitOf ?? t.id;
+    lines.set(id, [...(lines.get(id) ?? []), t]);
+  }
   const never = neverPostedIds(snapshot);
-  return snapshot.transactions.filter((t) => !never.has(t.id));
+  return snapshot.transactions
+    .filter((t) => !never.has(t.id))
+    .flatMap((t) => lines.get(t.id) ?? [{ ...t, categoryId: null }]);
 };
 
 export const merchantMonthly = (snapshot: Snapshot, name: string, asOf: IsoDate): MonthSpend[] => {
@@ -84,11 +94,12 @@ export const merchantWeekdayAverageCents = (
 };
 
 export const merchantTopCategoryId = (transactions: Transaction[], name: string): string | null => {
-  const counts = new Map<string, number>();
+  const bought = new Map<string, Set<string>>();
   for (const t of ofMerchant(transactions, name))
-    if (t.categoryId) counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
+    if (t.categoryId)
+      bought.set(t.categoryId, (bought.get(t.categoryId) ?? new Set()).add(t.splitOf ?? t.id));
   let best: [string, number] | null = null;
-  for (const entry of counts) if (!best || entry[1] > best[1]) best = entry;
+  for (const [id, { size }] of bought) if (!best || size > best[1]) best = [id, size];
   return best?.[0] ?? null;
 };
 
