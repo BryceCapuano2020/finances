@@ -245,7 +245,7 @@ export const searchTransactions = readTool({
       const named = args.merchant;
       const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const theirs =
-        args.person === undefined
+        args.ids || args.person === undefined
           ? undefined
           : new Set(personRows(snapshot, args.person).map((t) => t.id));
       const ofPerson = theirs ? ofName.filter((t) => theirs.has(t.id)) : ofName;

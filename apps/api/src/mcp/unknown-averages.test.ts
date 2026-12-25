@@ -55,4 +55,17 @@ describe("an average that cannot be told is null, never 0", () => {
     expect(averages.length).toBeGreaterThan(0);
     expect(averages.map((a) => a.avg_to_date_cents)).toEqual(averages.map(() => null));
   });
+
+  it("but keeps a usual total its own rows carry", async () => {
+    const { f, ctx } = await setup();
+    await f.ledger.upsertTransactions(
+      ["2029-03", "2029-04", "2029-05"].map((m) =>
+        makeTransaction({ id: m, date: `${m}-10`, categoryId: "c1", amountCents: -3000 }),
+      ),
+    );
+    const range = { from: "2029-03-01", to: "2029-06-30" };
+    const { data } = await call(getSpending, range, ctx);
+    expect((data as any).rows.some((r: any) => r.usual_cents !== null)).toBe(true);
+    expect((data as any).usual_total_cents).not.toBeNull();
+  });
 });

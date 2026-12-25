@@ -72,6 +72,11 @@ describe("a person's page", () => {
     expect(ids(await search({ person: NAME, from: "2029-12-01" }))).toEqual(["v4", "v3"]);
   });
 
+  it("ignores the person when ids are asked for", async () => {
+    const { search } = await setup();
+    expect(ids(await search({ person: NAME, ids: ["no"] }))).toEqual(["no"]);
+  });
+
   it("shows a limited connection only its own accounts' rows", async () => {
     const { figures, search } = await setup();
     expect(ids(await search({ person: NAME }, SOME))).not.toContain("v4");

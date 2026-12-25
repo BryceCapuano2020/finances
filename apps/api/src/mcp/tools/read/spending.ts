@@ -246,9 +246,11 @@ export const getSpending = readTool({
       from,
       to,
       total_cents: month && shares ? shares.total_cents : totals.spentCents,
-      usual_total_cents: hasSpendHistory(snapshot, monthOf(from), NORMAL_MONTHS)
-        ? totals.usualCents
-        : null,
+      usual_total_cents:
+        figures.some((f) => f.usualCents !== null) ||
+        hasSpendHistory(snapshot, monthOf(from), NORMAL_MONTHS)
+          ? totals.usualCents
+          : null,
       ...(monthly
         ? {
             calendar: {
