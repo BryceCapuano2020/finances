@@ -83,7 +83,6 @@ const FLAG_FIELDS = new Set([
   "category_override",
   "kind_from_user",
 ]);
-const DATE_FIELDS = new Set(["closed_on", "part_on"]);
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const nameLookup =
@@ -91,13 +90,12 @@ export const nameLookup =
   (field, value) => {
     if (field === "part_of" && value !== null)
       return accounts.find((a) => a.id === value)?.name ?? "Removed account";
-    if (DATE_FIELDS.has(field) && typeof value === "string") return shortDate(value);
     if (CATEGORY_FIELDS.has(field)) {
       if (value === null) return "Uncategorized";
       return categories.find((c) => c.id === value)?.name ?? "Deleted category";
     }
     if (field === "tag_ids") {
-      if (Array.isArray(value)) return value.length === 0 ? "None" : undefined;
+      if (Array.isArray(value)) return undefined;
       return tags.find((t) => t.id === value)?.name ?? "Deleted tag";
     }
     if (field === "value_json" && (value === "true" || value === "false"))
@@ -153,12 +151,19 @@ export const batchSummary = (
   batch: ChangeBatch,
   nameOf: NameOf,
   money: MoneyFormat,
+  day = dayOf(batch.at),
 ): ChangeSummary => {
-  const summary = changeSummary(batch, nameOf, moneyOptions(money));
+  const summary = changeSummary(batch, nameOf, { ...moneyOptions(money), day });
   if (!batch.undoes) return summary;
   if (summary.to === "Created") return { ...summary, to: "Restored" };
   return { ...summary, what: `Undo ${summary.what}` };
 };
+
+export const historySummary = (
+  batch: ChangeBatch,
+  nameOf: NameOf,
+  money: MoneyFormat,
+): ChangeSummary => batchSummary(batch, nameOf, money, batch.at.slice(0, 10));
 
 const rowDate = (date: string | undefined): string => {
   if (!date) return "";
@@ -186,7 +191,7 @@ const rowView = (
           : "Created"
         : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions(money)),
-    after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions(money)),
+    after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions(money)) || "Removed",
     amount: moneyView(money, rowAmountCents(row), rowTone(row)),
   };
 };
@@ -314,7 +319,7 @@ export const groupSummary = (
   const net = changeSummary(
     { ...newest, rows: group.rows.length ? group.rows : newest.rows },
     nameOf,
-    moneyOptions(money),
+    { ...moneyOptions(money), day: dayOf(newest.at) },
   );
   if (group.noNet) return { ...net, from: null, to: "No net change" };
   if (group.created) return { ...net, from: null, to: "Created" };

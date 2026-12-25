@@ -1,7 +1,7 @@
 import type { Account, ChangeBatch, ChangeRow, JsonValue } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { moneyFormat } from "../format.ts";
-import { batchSummary, detailViews, nameLookup } from "./log.ts";
+import { batchSummary, detailViews, historySummary, nameLookup } from "./log.ts";
 
 const row = (field: string, before: JsonValue, after: JsonValue): ChangeRow => ({
   entity: "account",
@@ -22,7 +22,7 @@ const batch = (rows: ChangeRow[]): ChangeBatch => ({
 const nameOf = nameLookup([], [], [{ id: "monarch:all", name: "Imported investments" } as Account]);
 const money = moneyFormat(false);
 const said = (...rows: ChangeRow[]) => batchSummary(batch(rows), nameOf, money);
-const plain = (to: string) => ({ what: "Account Work 401k", field: null, from: null, to });
+const plain = (to: string) => ({ what: "Work 401k", field: null, from: null, to });
 
 describe("an account's history", () => {
   it("says which account it is now part of and with how much", () => {
@@ -40,8 +40,13 @@ describe("an account's history", () => {
   });
 
   it("says closed with the day, and reopened", () => {
-    expect(said(row("closed_on", null, "2030-12-03"))).toEqual(plain("Closed Dec 3"));
+    expect(said(row("closed_on", null, "2030-12-03"))).toEqual(plain("Closed"));
     expect(said(row("closed_on", "2030-12-03", null))).toEqual(plain("Reopened"));
+  });
+
+  it("leaves the day out only beside the same day", () => {
+    const late = { ...batch([row("closed_on", null, "2030-12-03")]), at: "2030-12-04T02:00:00Z" };
+    expect(historySummary(late, nameOf, money).to).toBe("Closed Dec 3");
   });
 
   it("never shows an internal id or a field name", () => {

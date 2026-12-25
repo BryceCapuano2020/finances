@@ -33,6 +33,9 @@ export const batchMoney = (batch: ChangeBatch) => log.batchMoney(batch, shownFor
 export const batchSummary = (batch: ChangeBatch, nameOf: NameOf) =>
   log.batchSummary(batch, nameOf, shownFormat());
 
+export const historySummary = (batch: ChangeBatch, nameOf: NameOf) =>
+  log.historySummary(batch, nameOf, shownFormat());
+
 export const detailViews = (rows: ChangeRow[], nameOf: NameOf) =>
   log.detailViews(rows, nameOf, shownFormat());
 

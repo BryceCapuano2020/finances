@@ -16,7 +16,7 @@ import {
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
 import { read, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
-import { actorView, batchSummary, nameLookup } from "./activity/log.ts";
+import { actorView, historySummary, nameLookup } from "./activity/log.ts";
 import { type Prepared, prepare, text, type View } from "./context.ts";
 import { longDay, shortDate } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
@@ -43,7 +43,7 @@ const history = (snapshot: Snapshot, { money }: Prepared, id: string, feed: Sour
   if (!changes) return null;
   const nameOf = nameLookup(snapshot.categories, snapshot.tags, snapshot.accounts);
   return changes.map((batch) => {
-    const summary = batchSummary(batch, nameOf, money);
+    const summary = historySummary(batch, nameOf, money);
     const actor = actorView(batch.actor);
     return {
       id: batch.id,

@@ -41,7 +41,7 @@ describe("changeSummary on a first edit", () => {
     expect(changeSummary({ ...batch, rows: firstEdit })).toEqual({
       what: "Corner Market",
       field: "Notes",
-      from: "None",
+      from: null,
       to: "weekly shop",
     });
   });
