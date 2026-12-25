@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { fakeGet, openLive, respond } from "./liveApi.ts";
 
-export const FIGURES = [
+const FIGURES = [
   { label: "Transactions", count: 1284 },
   { label: "Accounts", count: 6 },
   { label: "Banks", count: 2 },
