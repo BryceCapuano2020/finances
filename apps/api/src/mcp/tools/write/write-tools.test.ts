@@ -103,6 +103,13 @@ const CASES: Record<string, Case> = {
       query: { category: ["Groceries"], tag: ["Trip"], min_cents: 5_000, direction: "out" },
     }),
   },
+  create_account: { args: () => ({ name: "Wallet", type: "cash", balance_cents: 500 }) },
+  delete_account: {
+    args: async (f) => {
+      await f.call("create_account", { name: "Old", type: "cash", balance_cents: 0 });
+      return { account: "Old" };
+    },
+  },
   update_account: {
     args: () => ({ account: "a1", name: "Bills", hidden: true }),
     outside: () => ({ account: "Card", hidden: true }),

@@ -3,8 +3,12 @@ import {
   type BudgetLine,
   billMarks,
   closestNames,
+  createAccount,
+  createAccountArgs,
+  type DeleteAccount,
   decide,
   decideArgs,
+  deleteAccount,
   deleteItem,
   deleteItemArgs,
   monthLines,
@@ -172,6 +176,46 @@ export const saveTagTool = commandTool({
     return taken ? refuse("invalid_input", `A tag named ${taken.name} exists`) : ok(created(args));
   },
   summary: (args) => (args.id ? "Renamed a tag" : "Created a tag"),
+});
+
+export const deleteAccountTool = commandTool<{ account: string }, DeleteAccount>({
+  name: "delete_account",
+  title: "Delete account",
+  description:
+    "Deletes an account made by hand that has no transactions and that no rule or bill names. Undo restores it.",
+  input: { account: { kind: "ref", relation: "account" } },
+  command: deleteAccount,
+  async prepare(args, ctx) {
+    const found = resolveOne(accountsOf(await reference(ctx)), args.account, "account");
+    if (!found.ok) return found;
+    const id = found.value;
+    const named = [
+      ...(await ctx.ledger.rules()).flatMap((r) => r.criteria.accountIds ?? []),
+      ...(await ctx.ledger.scheduleEntries()).map((e) => e.accountId),
+    ];
+    if (named.includes(id))
+      return refuse("invalid_input", "A rule or a bill names this account: close it instead");
+    const rows = await ctx.ledger.transactions({ accountIds: [id], limit: 1 });
+    return ok({ id, empty: rows.length === 0 });
+  },
+  summary: () => "Deleted an account",
+});
+
+export const createAccountTool = commandTool({
+  name: "create_account",
+  title: "Create account",
+  description:
+    "Creates an account kept by hand, such as cash. It counts in net worth from today; its balance is balance_cents plus its transactions. For credit and loan give the amount owed.",
+  input: createAccountArgs,
+  command: createAccount,
+  async prepare(args: { name: string; type: string; balance_cents: number }, ctx) {
+    if (limited(ctx)) return fail(HOUSEHOLD_WIDE);
+    const taken = nameTaken(accountsOf(await reference(ctx)), args.name, undefined);
+    return taken
+      ? refuse("invalid_input", `An account named ${taken.name} exists`)
+      : ok({ ...args, id: `hand:${crypto.randomUUID()}`, today: ctx.today });
+  },
+  summary: () => "Created an account",
 });
 
 export const updateAccountTool = commandTool({
