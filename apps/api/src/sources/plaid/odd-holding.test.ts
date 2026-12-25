@@ -50,3 +50,31 @@ it("syncs a bank with a holding that lacks its quantity or value, and keeps both
   ]);
   expect((await call(getInvestments, {}, ctx())).data.holdings).toEqual([]);
 });
+
+it("keeps the bank's id of an unnamed holding in the export, to tell two apart", async () => {
+  const db = testD1();
+  await seedItem(db);
+  const { ledger } = plaidLedger(db);
+  const lot = { account_id: "acc_brk", quantity: 1, cost_basis: null };
+  const fake = fakePlaid({
+    "/investments/holdings/get": {
+      holdings: [
+        { ...lot, security_id: "sec-one", institution_value: 100 },
+        { ...lot, security_id: "sec-two", institution_value: 50 },
+        { ...lot, security_id: "sec-named", institution_value: 10 },
+      ],
+      securities: [{ security_id: "sec-named", ticker_symbol: "AAA" }],
+    },
+  });
+  const now = () => new Date("2030-11-10T12:00:00Z");
+  await plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now }).sync(ledger, "");
+
+  const table = (await exportPages(db)).find((x) => x.name === "holdings");
+  const exported: Record<string, unknown>[] = [];
+  for await (const page of table?.pages ?? []) exported.push(...page);
+  expect(exported.map((r) => [r.symbol, r.security_id]).sort()).toEqual([
+    ["AAA", null],
+    ["Unnamed holding 2", "sec-two"],
+    ["Unnamed holding", "sec-one"],
+  ]);
+});

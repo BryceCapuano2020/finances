@@ -23,22 +23,34 @@ const quantityOf = (quantity: number | null) => {
   return text === "0" ? null : text;
 };
 
-const gainOf = ({ valueCents, costBasisCents }: Holding) => {
-  if (valueCents === null || costBasisCents === null || costBasisCents <= 0)
+const gainOf = ({ quantity, valueCents, costBasisCents }: Holding) => {
+  const owed = (quantity ?? 0) < 0 || (valueCents ?? 0) < 0;
+  if (owed || valueCents === null || costBasisCents === null || costBasisCents <= 0)
     return { gainCents: null, gainRatio: null };
   const gainCents = valueCents - costBasisCents;
   const size = Math.round((Math.abs(gainCents) * RATIO_STEPS) / costBasisCents) / RATIO_STEPS;
   return { gainCents, gainRatio: gainCents < 0 ? -size : size };
 };
 
+export const sharesLabel = (quantity: string) =>
+  `${quantity} ${Math.abs(Number(quantity)) === 1 ? "share" : "shares"}`;
+
+export const isCash = ({ symbol }: Pick<Holding, "symbol">) => symbol.startsWith("CUR:");
+
 export const holdingRows = (holdings: Holding[], balanceCents: Cents | null): HoldingRow[] => {
   if (holdings.length === 0) return [];
-  const held = holdings.reduce((sum, h) => sum + (h.valueCents ?? 0), 0);
-  // No balance of the holdings' own day leaves the shares out of what is held.
+  const sumOf = (of: Holding[]) => of.reduce((sum, h) => sum + (h.valueCents ?? 0), 0);
+  const securities = holdings.filter((h) => !isCash(h));
+  const positions = holdings.filter(isCash);
+  const borrowed = positions.some((h) => (h.quantity ?? 0) < 0 || (h.valueCents ?? 0) < 0);
+  const exact = balanceCents !== null && securities.every((h) => h.valueCents !== null);
+  const cash = exact ? balanceCents - sumOf(securities) : sumOf(positions);
+  const listed = cash > 0 || (cash < 0 && borrowed) ? cash : 0;
+  const held = sumOf(securities) + listed;
   const whole = Math.max(balanceCents ?? held, held);
   const share = (cents: Cents | null) =>
-    cents === null ? null : whole === 0 ? 0 : Math.round((100 * cents) / whole);
-  const rows: HoldingRow[] = [...holdings]
+    cents === null || whole < 0 ? null : whole === 0 ? 0 : Math.round((100 * cents) / whole);
+  const rows: HoldingRow[] = securities
     .sort(
       (a, b) =>
         (b.valueCents ?? -Infinity) - (a.valueCents ?? -Infinity) ||
@@ -52,16 +64,14 @@ export const holdingRows = (holdings: Holding[], balanceCents: Cents | null): Ho
       costBasisCents: h.costBasisCents,
       ...gainOf(h),
     }));
-  const cash = (balanceCents ?? held) - held;
-  // What is left over could be the holding whose value is unknown.
-  if (cash <= 0 || holdings.some((h) => h.valueCents === null)) return rows;
+  if (listed === 0) return rows;
   return [
     ...rows,
     {
       symbol: null,
       quantity: null,
-      valueCents: cash,
-      sharePercent: share(cash),
+      valueCents: listed,
+      sharePercent: share(listed),
       costBasisCents: null,
       gainCents: null,
       gainRatio: null,
