@@ -6,6 +6,7 @@ import { Button } from "../../components/Button.tsx";
 import { useLayer } from "../../components/useLayer.ts";
 import { useData } from "../../data.tsx";
 import { trapTab } from "../../lib/focusTrap.ts";
+import { formatCount } from "../../lib/format.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { ExportButton, JSON_EXPORT } from "./ExportButton.tsx";
 
@@ -171,7 +172,7 @@ export const EraseDialog = ({
               {figures.map((f) => (
                 <div className="tile" key={f.label}>
                   <dt className="label">{f.label}</dt>
-                  <dd className="num value">{f.count.toLocaleString("en-US")}</dd>
+                  <dd className="num value">{formatCount(f.count)}</dd>
                 </div>
               ))}
             </dl>
