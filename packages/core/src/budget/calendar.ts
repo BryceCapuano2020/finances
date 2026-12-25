@@ -222,7 +222,7 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const parts = new Set(counted.map((t) => t.splitOf ?? t.id));
   return {
     ...pinned,
-    ...(pinned.older ? { older: olderWhere(pinned.older, kept) } : {}),
+    ...(pinned.older ? { older: olderWhere(pinned.older, (t) => kept(t) && !t.paired) } : {}),
     transactions: countedAs(
       pinned.transactions.filter((t) => (kept(t) && !paired.has(t.id)) || parts.has(t.id)),
       counted,

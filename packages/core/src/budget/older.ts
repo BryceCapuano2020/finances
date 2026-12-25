@@ -2,6 +2,7 @@ import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { postingEvidence, serverVerdict } from "../flows/evidence.ts";
+import { pairedIds } from "../flows/net.ts";
 import { claimableBefore } from "./older-claimable.ts";
 import { firstStart, isIncome, isSpending } from "./older-range.ts";
 import { tiedAcross } from "./older-tied.ts";
@@ -50,11 +51,16 @@ const totalsBefore = (full: Snapshot, months: IsoMonth[]): OlderSpend["totals"] 
     totalled([...spending, ...income], rowCategory, month),
   );
 
-const startsBefore = (rows: Transaction[]): NonNullable<OlderSpend["starts"]> => {
+const startsBefore = (
+  rows: Transaction[],
+  paired: ReadonlySet<string>,
+): NonNullable<OlderSpend["starts"]> => {
   const starts = new Map<string, NonNullable<OlderSpend["starts"]>[number]>();
-  for (const { accountId, categoryId, date } of rows) {
-    const key = JSON.stringify([accountId, categoryId]);
-    if (date < (starts.get(key)?.date ?? "9999")) starts.set(key, { accountId, categoryId, date });
+  for (const { id, accountId, categoryId, date } of rows) {
+    const own = paired.has(id) ? { paired: true } : {};
+    const key = JSON.stringify([accountId, categoryId, own]);
+    if (date < (starts.get(key)?.date ?? "9999"))
+      starts.set(key, { accountId, categoryId, date, ...own });
   }
   return [...starts.values()];
 };
@@ -109,7 +115,7 @@ export const windowed = (full: Snapshot, from: IsoDate, evidenceLimit?: number):
   const transactions = full.transactions.filter((t) => t.date >= from);
   if (transactions.length === full.transactions.length) return full;
   const earlier = full.transactions.filter((t) => t.date < from);
-  const starts = startsBefore(earlier);
+  const starts = startsBefore(earlier, pairedIds(full));
   const firstDate = firstStart(starts, from);
   // A range that starts inside a month gets that month's total too, for rollover.
   const partial = from.endsWith("-01") ? [] : [monthOf(from)];
