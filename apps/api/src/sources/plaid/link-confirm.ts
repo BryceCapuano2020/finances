@@ -23,6 +23,7 @@ import {
   heldSessionPrefix,
   matchingSession,
   sessionAccounts,
+  unbalancedParts,
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
@@ -198,7 +199,10 @@ const planSteps = async (
   item: PlaidItem,
   body: Confirmation,
   only?: Set<string>,
-): Promise<{ ok: false; error: string } | { ok: true; steps: Step[]; absent: string[] }> => {
+): Promise<
+  | { ok: false; error: string }
+  | { ok: true; steps: Step[]; absent: string[]; unbalanced: string[] }
+> => {
   if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
@@ -206,6 +210,8 @@ const planSteps = async (
   const listed = new Set(fetched.accounts.map((a) => a.id));
   const absent = [...(only ?? [])].filter((id) => !listed.has(id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
+  const unbalanced = await unbalancedParts(deps.db, fetched.accounts);
+  fetched.accounts = fetched.accounts.filter((a) => !unbalanced.includes(a.id));
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const asked = only ? [...only] : fetched.accounts.map((a) => a.id);
   const picks = asked.map((id) => chosen(body.matches[id], open));
@@ -268,7 +274,7 @@ const planSteps = async (
     products: fetched.products,
   };
   steps.push({ command: "finish", input: finish });
-  return { ok: true, steps, absent };
+  return { ok: true, steps, absent, unbalanced };
 };
 
 const waitingPicks = async (db: D1Database, asked: string[]) =>
@@ -284,11 +290,24 @@ const waitingPicks = async (db: D1Database, asked: string[]) =>
 
 const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND status = 'preview')";
 
-const claim = async (db: D1Database, itemId: string, steps: Step[], now: string) => {
+const claim = async (
+  db: D1Database,
+  itemId: string,
+  { steps, unbalanced }: { steps: Step[]; unbalanced: string[] },
+  now: string,
+) => {
   const results = await db.batch([
     db
       .prepare(`DELETE FROM plaid_link_steps WHERE item_id = ? AND ${inPreview}`)
       .bind(itemId, itemId),
+    ...unbalanced.map((id) =>
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at, no_balance)
+           SELECT ?, ?, ?, 1 WHERE ${inPreview}`,
+        )
+        .bind(id, itemId, now, itemId),
+    ),
     ...steps.map((step, seq) =>
       db
         .prepare(
@@ -366,7 +385,7 @@ export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confir
   if (item.status !== "preview") return join();
   const planned = await planSteps(deps, item, body);
   if (!planned.ok) return (await movedOn(deps, item.itemId)) ? join() : planned;
-  return (await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString()))
+  return (await claim(deps.db, item.itemId, planned, deps.now.toISOString()))
     ? { ok: true as const }
     : join();
 };

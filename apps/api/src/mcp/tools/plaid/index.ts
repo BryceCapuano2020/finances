@@ -481,7 +481,10 @@ const confirmable = async (
     .map((a) => ({
       id: a.plaidAccount,
       name: a.name,
-      after: picks.matches[a.plaidAccount] ?? "new account",
+      after:
+        a.cents === null && read.value.wholes.length
+          ? "waiting for the bank"
+          : (picks.matches[a.plaidAccount] ?? "new account"),
     }));
   return ok({ accounts, replaced: replacing(read.value, picks) });
 };

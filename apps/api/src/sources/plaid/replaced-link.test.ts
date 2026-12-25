@@ -26,6 +26,12 @@ describe("replacing an imported account in the matching step", () => {
     expect((await w.lump())?.closedOn).toBe("2030-11-10");
   });
 
+  it("closes it by itself when nothing is left", async () => {
+    const w = await setup(8000);
+    await w.confirm({ matches: NEW, parts: BOTH });
+    expect((await w.lump())?.closedOn).toBe("2030-11-10");
+  });
+
   it.each([
     ["an account that is matched too", { matches: { ...NEW, "plaid:roth": LUMP }, parts: BOTH }],
     ["an unknown account", { matches: NEW, parts: { "plaid:roth": "monarch:none" } }],

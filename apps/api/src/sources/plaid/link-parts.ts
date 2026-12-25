@@ -1,5 +1,11 @@
-import type { Account, IsoDate, ReplaceAccount } from "@finances/core";
+import {
+  type Account,
+  closingWhenCovered,
+  type IsoDate,
+  type ReplaceAccount,
+} from "@finances/core";
 import { firstBalances } from "../../db/first-balances.ts";
+import { d1Ledger } from "../../db/ledger.ts";
 
 export interface PartChoices {
   parts?: Record<string, string>;
@@ -41,12 +47,17 @@ export const withFirstBalances = async (
     db,
     replaced.flatMap((r) => r.parts),
   );
-  return replaced.map((input) => ({
-    ...input,
-    since: input.parts.flatMap((id) => {
-      const known = recorded.find((b) => b.account === id);
-      const fetched = accounts.find((a) => a.id === id);
-      return known ?? (fetched ? { account: id, day: input.on, cents: fetched.balanceCents } : []);
+  const ledger = await d1Ledger(db).accounts();
+  return replaced.map((input) =>
+    closingWhenCovered(ledger, {
+      ...input,
+      since: input.parts.flatMap((id) => {
+        const known = recorded.find((b) => b.account === id);
+        const fetched = accounts.find((a) => a.id === id);
+        return (
+          known ?? (fetched ? { account: id, day: input.on, cents: fetched.balanceCents } : [])
+        );
+      }),
     }),
-  }));
+  );
 };

@@ -1,4 +1,5 @@
-import type { Cents } from "../domain.ts";
+import type { ReplaceAccount } from "../commands/replace-account.ts";
+import type { Account, Cents } from "../domain.ts";
 
 export interface Replacement {
   netWorthCents: Cents;
@@ -36,4 +37,14 @@ export const replacementFigures = ({
     figures[whole.id] = { totalCents, leftCents, removed, ask };
   }
   return { wholes: figures, netWorth: { now: netWorthCents, after } };
+};
+
+export const closingWhenCovered = (accounts: Account[], input: ReplaceAccount): ReplaceAccount => {
+  const left = accounts.find((a) => a.id === input.account)?.balanceCents;
+  const fresh = (input.since ?? []).filter(
+    (s) => accounts.find((a) => a.id === s.account)?.partOf !== input.account,
+  );
+  const taken = fresh.reduce((sum, s) => sum + s.cents, 0);
+  const covered = left !== undefined && fresh.length > 0 && taken >= left;
+  return { ...input, closes: input.closes || covered };
 };

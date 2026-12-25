@@ -7,7 +7,7 @@ import { executionCtx, fakePlaid, plaidEnv } from "./fake.ts";
 export const NOW = new Date("2030-11-10T12:00:00Z");
 export const LUMP = "monarch:lump";
 
-const account = (id: string, current: number | null) => ({
+export const account = (id: string, current: number | null) => ({
   account_id: id,
   name: id,
   official_name: null,
@@ -17,10 +17,11 @@ const account = (id: string, current: number | null) => ({
   balances: { current, available: null, limit: null, iso_currency_code: "USD" },
 });
 
-export const lumpWorld = async (roth: number | null = 6000) => {
+export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
   const db = testD1();
   const ledger = d1Ledger(db, () => NOW.toISOString());
-  await ledger.upsertAccounts([
+  const listed = [account("roth", roth), account("brokerage", 3000)];
+  if (whole) await ledger.upsertAccounts([
     makeAccount({
       id: LUMP,
       externalId: "lump",
@@ -34,7 +35,7 @@ export const lumpWorld = async (roth: number | null = 6000) => {
     "/item/get": { item: { item_id: "item-1", products: ["investments"] } },
     "/accounts/get": {
       item: { item_id: "item-1", error: null },
-      accounts: [account("roth", roth), account("brokerage", 3000)],
+      accounts: listed,
     },
     "/investments/holdings/get": { holdings: [], securities: [] },
     "/investments/transactions/get": {
@@ -61,7 +62,7 @@ export const lumpWorld = async (roth: number | null = 6000) => {
   await send("/exchange", { public_token: "p", institution_name: "Test Bank" });
   const lump = async () => (await ledger.accounts()).find((a) => a.id === LUMP);
   const confirm = (body: object) => send("/items/item-1/confirm", body);
-  return { db, ledger, send, lump, confirm, fake, env, deps };
+  return { db, ledger, send, lump, confirm, fake, env, deps, listed };
 };
 
 export const NEW = { "plaid:roth": null, "plaid:brokerage": null };

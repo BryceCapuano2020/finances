@@ -111,7 +111,8 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         .prepare(
           `SELECT i.*,
              EXISTS (SELECT 1 FROM plaid_held_accounts h WHERE h.item_id = i.item_id
-               AND h.matched_at IS NULL AND h.dismissed_at IS NULL AND h.answer_json IS NULL) AS waiting,
+               AND h.matched_at IS NULL AND h.dismissed_at IS NULL AND h.answer_json IS NULL
+               AND h.no_balance IS NULL) AS waiting,
              EXISTS (SELECT 1 FROM plaid_link_steps s WHERE s.item_id = i.item_id
                AND s.session_id IS NOT NULL) AS matching
            FROM plaid_items i ORDER BY created_at`,
