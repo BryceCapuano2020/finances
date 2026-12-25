@@ -1,4 +1,4 @@
-import { activityEntries, type ChangeBatch } from "@finances/core";
+import { activityEntries, type ChangeBatch, runKeys } from "@finances/core";
 import { type Params, prepare, text, type View } from "../context.ts";
 import { demoBanks, type Op, replay } from "./demo.ts";
 import { dayLabel, entriesByDay, isRunBatch, nameLookup, shownBatches } from "./log.ts";
@@ -77,20 +77,23 @@ export const activity: View = (context, params = {}) => {
   const visible = shownBatches(batches);
   const bankOf = (id: string) => banks.find((b) => b.itemId === id)?.institutionName;
   const runs = new Map<string, SyncRunView>();
-  for (const id of new Set(visible.filter(isRunBatch).map((b) => b.sessionId ?? ""))) {
-    const own = batches.filter((b) => b.sessionId === id && isRunBatch(b));
-    runs.set(id, runView(id, own, batches, bankOf));
+  const runKey = runKeys(batches);
+  for (const batch of visible.filter(isRunBatch)) {
+    const key = runKey(batch);
+    if (runs.has(key)) continue;
+    const own = batches.filter((b) => isRunBatch(b) && runKey(b) === key);
+    runs.set(key, runView(batch.sessionId ?? "", own, batches, bankOf));
   }
   const newest = newestRunIds([...runs.values()]);
-  const days = entriesByDay(activityEntries(visible)).map(({ date, entries }) => ({
+  const days = entriesByDay(activityEntries(visible, batches)).map(({ date, entries }) => ({
     id: date,
     title: dayLabel(date),
     rows: entries.flatMap((entry): object[] => {
       if (entry.kind === "batch") return [batchRow(entry.batch, naming)];
       if (entry.kind === "group") return [groupRow(entry.group, naming)];
       if (entry.kind === "session") return [sessionRow(entry.sessionId, entry.batches, naming)];
-      const run = runs.get(entry.sessionId);
-      return run ? [runRow(run, newest.has(run.id))] : [];
+      const run = runs.get(entry.key);
+      return run ? [runRow(run, newest.has(run.key))] : [];
     }),
   }));
   const paused = banks

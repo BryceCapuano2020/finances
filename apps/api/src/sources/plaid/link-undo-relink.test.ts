@@ -78,6 +78,18 @@ const counted = async (world: World) => {
 };
 
 describe("linking a bank again after its link was undone", () => {
+  it("takes the second link back too", async () => {
+    const world = await linkWorld(5);
+    expect((await confirm(world)).status).toBe(202);
+    expect((await undo(world)).status).toBe(200);
+    const undone = await counted(world);
+
+    expect((await confirm(world)).status).toBe(202);
+    expect((await undo(world)).status).toBe(200);
+    expect(await openBatches(world.db, "link:item-1")).toBe(0);
+    expect(await counted(world)).toEqual(undone);
+  });
+
   it.each(Object.keys(STORIES))("counts every charge once after %s", async (name) => {
     const story = STORIES[name] as Story;
 
