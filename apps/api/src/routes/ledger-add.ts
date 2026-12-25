@@ -38,8 +38,9 @@ export const ledgerAddRoutes = (
     if (!made && typeof account_id !== "string") return badRequest("body needs an account");
     if (category_id !== undefined && category_id !== null && typeof category_id !== "string")
       return badRequest("category_id must be an id");
-    const now = body.balance_now_cents ?? 0;
-    if (!Number.isSafeInteger(now)) return badRequest("balance_now_cents must be cents");
+    const now = body.balance_now_cents;
+    if (now !== undefined && !Number.isSafeInteger(now))
+      return badRequest("balance_now_cents must be cents");
     const row = await addedRow(store(), today(c), {
       account_id: made ? newHandId(Date.now(), crypto.randomUUID()) : (account_id as string),
       amount_cents: amount_cents as number,
@@ -50,7 +51,13 @@ export const ledgerAddRoutes = (
     const outcome = await store().run(addTransaction, {
       ...row,
       ...(made
-        ? { new_account: { name: newHandName(made), balance_now_cents: now as number, type: made } }
+        ? {
+            new_account: {
+              name: newHandName(made),
+              type: made,
+              ...(now === undefined ? {} : { balance_now_cents: now as number }),
+            },
+          }
         : {}),
     });
     if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });

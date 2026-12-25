@@ -15,13 +15,32 @@ export interface HandEntry {
   categoryId: string | null;
 }
 
-export const handAccountChoices = (accounts: Account[]) => {
-  const open = accounts.filter((a) => a.openedOn && !a.closedOn && !a.hidden);
-  const names = new Set(open.map((a) => (a.userName ?? a.name).toLowerCase()));
-  return {
-    open,
-    fresh: NEW_HAND_ACCOUNTS.filter((t) => !names.has(newHandName(t).toLowerCase())),
-  };
+export interface HandChoice {
+  accountId: string | null;
+  newAccount: NewHandAccount | null;
+  name: string;
+}
+
+export const handAccountChoices = (accounts: Account[]): HandChoice[] => {
+  const open = accounts
+    .filter((a) => a.openedOn && !a.closedOn && !a.hidden)
+    .map((a) => ({ accountId: a.id, newAccount: null, name: a.userName ?? a.name }));
+  const names = new Set(open.map((c) => c.name.toLowerCase()));
+  const fresh = NEW_HAND_ACCOUNTS.map((t) => ({
+    accountId: null,
+    newAccount: t,
+    name: newHandName(t),
+  })).filter((c) => !names.has(c.name.toLowerCase()));
+  return [...open, ...fresh];
+};
+
+export const handBalanceLabel = (type: NewHandAccount, income: boolean) =>
+  `${type === "cash" ? "Cash" : "Balance"} ${income ? "now" : "left"}`;
+
+export const handEntryMissing = (entry: { cents: Cents; merchant: string; chosen: boolean }) => {
+  if (!entry.cents) return "Enter an amount";
+  if (!entry.merchant.trim()) return "Enter a merchant";
+  return entry.chosen ? null : "Choose an account";
 };
 
 export const handEntryBody = (entry: HandEntry) => ({

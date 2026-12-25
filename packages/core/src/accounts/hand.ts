@@ -6,6 +6,9 @@ export interface HandDay {
   cents: Cents;
 }
 
+export const isHandDate = (date: IsoDate, today: IsoDate) =>
+  date >= FIRST_HAND_DAY && date <= today;
+
 export const newHandId = (now: number, uuid: string) => {
   const time = now.toString(16).padStart(12, "0");
   return `hand:${time.slice(0, 8)}-${time.slice(8)}-7${uuid.slice(15)}`;

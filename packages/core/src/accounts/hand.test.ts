@@ -6,8 +6,8 @@ import type { Account } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { netWorthView } from "../networth/view.ts";
 import { accountFilterOptions } from "../views/accounts.ts";
-import { handBalances, newHandId, withHandBalances } from "./hand.ts";
-import { handAccountChoices } from "./hand-entry.ts";
+import { handBalances, isHandDate, newHandId, withHandBalances } from "./hand.ts";
+import { handAccountChoices, handBalanceLabel, handEntryMissing } from "./hand-entry.ts";
 
 const account = (over: Partial<Account>): Account => ({
   id: "bank",
@@ -151,7 +151,7 @@ describe("the accounts the form offers to make", () => {
       openedOn: "2030-03-01",
       closedOn: "2030-04-01",
     });
-    expect(handAccountChoices([closed]).fresh).toEqual(["cash", "other"]);
+    expect(handAccountChoices([closed]).map((c) => c.newAccount)).toEqual(["cash", "other"]);
   });
 
   it("numbers by when each was made, on one day too", () => {
@@ -159,5 +159,44 @@ describe("the accounts the form offers to make", () => {
     const [first, second] = [newHandId(1_000, "zz"), newHandId(2_000, "aa")];
     const shown = withHandBalances([made(second), made(first)], []);
     expect(shown.map((a) => a.mask)).toEqual(["2", undefined]);
+  });
+});
+
+describe("the rules every add form shares", () => {
+  const wallet = account({ id: "hand:a", name: "Wallet", openedOn: "2030-03-01" });
+
+  it("offers open hand accounts first, then the ones it can make", () => {
+    expect(handAccountChoices([account({ id: "bank" }), wallet])).toEqual([
+      { accountId: "hand:a", newAccount: null, name: "Wallet" },
+      { accountId: null, newAccount: "cash", name: "Cash" },
+      { accountId: null, newAccount: "other", name: "Other" },
+    ]);
+  });
+
+  it.each([
+    ["cash", false, "Cash left"],
+    ["cash", true, "Cash now"],
+    ["other", false, "Balance left"],
+    ["other", true, "Balance now"],
+  ] as const)("names the balance of new %s, income %s", (type, income, label) => {
+    expect(handBalanceLabel(type, income)).toBe(label);
+  });
+
+  it.each([
+    ["1999-12-31", false],
+    ["2000-01-01", true],
+    ["2030-03-01", true],
+    ["2030-03-02", false],
+  ])("takes %s: %s", (date, taken) => {
+    expect(isHandDate(date, "2030-03-01")).toBe(taken);
+  });
+
+  it.each([
+    [0, "Stall", true, "Enter an amount"],
+    [450, "  ", true, "Enter a merchant"],
+    [450, "Stall", false, "Choose an account"],
+    [450, "Stall", true, null],
+  ])("says what is missing from %s %s", (cents, merchant, chosen, message) => {
+    expect(handEntryMissing({ cents, merchant, chosen })).toBe(message);
   });
 });

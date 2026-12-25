@@ -1,9 +1,11 @@
 import {
   type HandEntry,
   handAccountChoices,
+  handBalanceLabel,
   handEntryBody,
+  handEntryMissing,
+  isHandDate,
   type NewHandAccount,
-  newHandName,
   withHandEntry,
   withoutHandEntry,
 } from "@finances/core";
@@ -19,6 +21,7 @@ import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { Segmented } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
+import { useAlive } from "../../hooks/useAlive.ts";
 import { brandSnapshot, coreSnapshot, filterCategories } from "../../lib/merchant.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
 
@@ -27,11 +30,12 @@ const NEW = "new:";
 
 export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   const { snapshot, today, allAccounts, editSnapshot } = useData();
-  const { open, fresh } = handAccountChoices(allAccounts);
-  const accounts = [
-    ...open.map((a) => ({ value: a.id, label: a.userName ?? a.name })),
-    ...fresh.map((type) => ({ value: `${NEW}${type}`, label: newHandName(type), hint: "New" })),
-  ];
+  const choices = handAccountChoices(allAccounts);
+  const accounts = choices.map((c) => ({
+    value: c.accountId ?? `${NEW}${c.newAccount}`,
+    label: c.name,
+    ...(c.newAccount ? { hint: "New" } : {}),
+  }));
   const [direction, setDirection] = useState<(typeof DIRECTIONS)[number]>("Charge");
   const [amount, setAmount] = useState("");
   const [merchant, setMerchant] = useState("");
@@ -42,40 +46,25 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const alive = useAlive();
   const amountId = useId();
   const nowId = useId();
   const made = account.startsWith(NEW) ? (account.slice(NEW.length) as NewHandAccount) : null;
 
-  const nowLabel = made === "cash" ? "Cash now" : "Balance now";
+  const income = direction === "Income";
+  const nowLabel = made ? handBalanceLabel(made, income) : "";
 
-  const save = async () => {
-    const cents = dollarsToCents(amount);
-    if (!cents) return setError("Enter an amount");
-    if (!merchant.trim()) return setError("Enter a merchant");
-    if (!account) return setError("Choose an account");
-    const nowCents = made && nowCash.trim() ? dollarsToCents(nowCash) : 0;
-    if (nowCents === null) return setError(`Enter ${nowLabel} as an amount`);
-    const entry: HandEntry = {
-      accountId: made ? null : account,
-      newAccount: made,
-      nowCents,
-      date,
-      cents,
-      income: direction === "Income",
-      merchant,
-      categoryId: categoryId || null,
-    };
+  const add = async (draft: HandEntry): Promise<void> => {
     const ids = { row: `hand:${crypto.randomUUID()}`, account: `hand:${crypto.randomUUID()}` };
-    setError("");
-    setBusy(true);
+    const name = draft.merchant.trim();
     try {
       let changeId: string | null = null;
       await editSnapshot(
-        (s) => brandSnapshot(withHandEntry(coreSnapshot(s), entry, ids)),
+        (s) => brandSnapshot(withHandEntry(coreSnapshot(s), draft, ids)),
         async () => {
           const sent = await postJson<{ changeId: string | null }>(
             "/api/transactions",
-            handEntryBody(entry),
+            handEntryBody(draft),
           );
           changeId = sent.changeId;
         },
@@ -87,15 +76,40 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
           () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
           () => true,
         );
-      toast.show(`Added ${merchant.trim()}`, {
+      toast.show(`Added ${name}`, {
         label: "Undo",
         run: () => void undo().catch((e) => toast.refuse(errorMessage(e))),
       });
-      onClose();
+      if (alive.current) onClose();
     } catch (e) {
+      if (!alive.current) {
+        toast.refuse(`Not added: ${name}`, { label: "Try again", run: () => add(draft) });
+        return;
+      }
       setError(errorMessage(e));
       setBusy(false);
     }
+  };
+
+  const save = async () => {
+    const cents = dollarsToCents(amount);
+    const missing = handEntryMissing({ cents: cents ?? 0, merchant, chosen: !!account });
+    if (missing || !cents) return setError(missing ?? "");
+    const nowCents = made && nowCash.trim() ? dollarsToCents(nowCash) : 0;
+    if (nowCents === null) return setError(`Enter ${nowLabel} as an amount`);
+    const draft: HandEntry = {
+      accountId: made ? null : account,
+      newAccount: made,
+      nowCents,
+      date,
+      cents,
+      income,
+      merchant,
+      categoryId: categoryId || null,
+    };
+    setError("");
+    setBusy(true);
+    await add(draft);
   };
 
   return (
@@ -141,7 +155,12 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
         </label>
         <div className="field">
           <span aria-hidden="true">Date</span>
-          <DateField label="Date" value={date} onChange={setDate} accepts={(d) => d <= today} />
+          <DateField
+            label="Date"
+            value={date}
+            onChange={setDate}
+            accepts={(d) => isHandDate(d, today)}
+          />
         </div>
         <Select label="Account" value={account} options={accounts} onChange={setAccount} />
         {made ? (

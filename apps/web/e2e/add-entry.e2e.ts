@@ -24,7 +24,7 @@ for (const [name, viewport] of [
     await expect(form(page)).toContainText("Enter an amount");
     await form(page).getByLabel("Amount").fill("4.50");
     await form(page).getByLabel("Merchant").fill("Corner Stall");
-    await form(page).getByLabel("Cash now").fill("20");
+    await form(page).getByLabel("Cash left").fill("20");
     await shot("3-filled");
     await form(page).getByRole("button", { name: "Add", exact: true }).click();
     await expect(form(page)).toBeHidden();

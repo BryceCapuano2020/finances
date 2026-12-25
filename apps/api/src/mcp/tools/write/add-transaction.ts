@@ -21,7 +21,7 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
   name: "add_transaction",
   title: "Add transaction",
   description:
-    "Adds a charge (negative) or income (positive) to an account made by hand, never a linked one. Give account, or new_account to create a cash account in the same step, with balance_now_cents: what that account holds after this charge or income (default 0). date defaults to today. Without category, rules apply.",
+    "Adds a charge (negative) or income (positive) to an account made by hand, never a linked one. Give account, or new_account to create a cash account in the same step, with balance_now_cents: the cash left after this charge, or held now after this income (default 0). date defaults to today. Without category, rules apply.",
   input: {
     account: { kind: "ref", relation: "account", optional: true },
     new_account: { kind: "text", maxLength: 100, optional: true },
@@ -67,7 +67,12 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
       ...row,
       ...(args.new_account
         ? {
-            new_account: { name: args.new_account, balance_now_cents: args.balance_now_cents ?? 0 },
+            new_account: {
+              name: args.new_account,
+              ...(args.balance_now_cents === undefined
+                ? {}
+                : { balance_now_cents: args.balance_now_cents }),
+            },
           }
         : {}),
     });

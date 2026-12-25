@@ -213,3 +213,18 @@ describe("a charge added by hand", () => {
     expect(after?.balanceCents).toBe(started);
   });
 });
+
+describe("a day typed wrong", () => {
+  it("is refused when added and when edited", async () => {
+    const f = await writeFixture();
+    const args = { new_account: "Cash", merchant: "Stall", amount_cents: -450 };
+    const early = { ...args, date: "0206-02-01" };
+    expect(await f.call("add_transaction", early)).toMatchObject({ ok: false });
+    expect(await f.call("add_transaction", args)).toMatchObject({ ok: true });
+    const [row] = (await f.ledger.transactions({ limit: 500 })).filter(
+      (t) => t.merchant === "Stall",
+    );
+    const moved = { ids: [row?.id], set: { date: "1999-12-31" } };
+    expect(await f.call("update_transactions", moved)).toMatchObject({ ok: false });
+  });
+});

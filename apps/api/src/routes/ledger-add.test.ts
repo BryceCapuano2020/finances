@@ -41,6 +41,7 @@ describe("what the routes of a hand account refuse", () => {
     ["a balance no account holds", { balance_now_cents: -Number.MAX_SAFE_INTEGER }],
     ["a category that is no text", { category_id: 7 }],
     ["a category nobody has", { category_id: "nope" }],
+    ["a day before 2000", { date: "0206-03-04" }],
   ])("refuses %s", async (_, extra) => {
     const { post } = await setup();
     expect(await post({ new_account: "cash", ...CHARGE, ...extra })).toBe(400);
