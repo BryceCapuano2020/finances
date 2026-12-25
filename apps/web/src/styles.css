@@ -1501,6 +1501,9 @@ button.chip[aria-pressed="true"] {
   main[data-route="/spending/transactions"]:not(:has(.empty)) {
     gap: var(--s4);
   }
+  main[data-route="/spending/transactions"]:not(:has(.empty)) > .roomhead {
+    margin-bottom: calc(var(--s4) * -1 + var(--s3));
+  }
   .card > section:first-child > .day-head {
     padding-top: var(--s2);
   }
