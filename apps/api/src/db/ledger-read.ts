@@ -13,6 +13,8 @@ import {
   type Rule,
   type RuleInputs,
   type SavedFilter,
+  type ScheduleEntry,
+  type Snapshot,
   type Tag,
   type Transaction,
   windowed,
@@ -55,8 +57,9 @@ import {
   transactionSelect,
 } from "./ledger-transactions.ts";
 
-export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
+export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
+    snapshot(from: IsoDate, to: IsoDate, schedule?: Promise<ScheduleEntry[]>): Promise<Snapshot>;
     accounts(): Promise<Account[]>;
     linkedAccounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
@@ -233,7 +236,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return netWorthSeries(input, from, to, { backfill, liveEnd: true, perAccount });
     },
 
-    async snapshot(from, to) {
+    async snapshot(from, to, schedule) {
       const [
         accountRows,
         categories,
@@ -247,6 +250,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tagRows,
         storedSettings,
         view,
+        entries,
       ] = await Promise.all([
         accountsWithReplacements(),
         allCategories(),
@@ -270,6 +274,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tags(),
         readBudgetSettings(),
         readView(),
+        schedule,
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
       const mergedKeepIds = transactions.some(mayNeverPost)
@@ -294,7 +299,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
       // Netting needs every row, so read them all and send the older ones as monthly totals.
-      return windowed(full, from);
+      return windowed({ ...full, ...(entries ? { schedule: entries } : {}) }, from);
     },
 
     async lastSync(source) {

@@ -9,6 +9,7 @@ import {
   readCursor,
   type ScheduleEntry,
   arg as s,
+  settlingRows,
   yearlyEntryCents,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
@@ -78,11 +79,12 @@ export const getRecurring = readTool({
         (e.endsOn === null || e.endsOn >= ctx.today) &&
         (input.include_dismissed || e.state !== "dismissed"),
     );
-    const statuses = entryStatuses(entries, snapshot.transactions, ctx.today);
+    const rows = settlingRows(snapshot);
+    const statuses = entryStatuses(entries, rows, ctx.today);
     const month = monthOf(ctx.today);
     const all = entries
       .map((entry) => {
-        const previous = previousAmountCents(entry, snapshot.transactions);
+        const previous = previousAmountCents(entry, rows);
         const bill =
           entry.amountCents < 0 ? billView(snapshot, month, ctx.today, entry.id, EXACT) : null;
         const decision =
@@ -103,7 +105,7 @@ export const getRecurring = readTool({
           ...(decision ? { decision } : {}),
           ...(detailed
             ? {
-                last_date: entryCharges(entry, snapshot.transactions)[0]?.date ?? null,
+                last_date: entryCharges(entry, rows)[0]?.date ?? null,
                 category_id: entry.categoryId,
                 account_id: entry.accountId,
                 ...paymentsOf(bill, entry.id),

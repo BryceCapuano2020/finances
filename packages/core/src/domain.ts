@@ -252,6 +252,7 @@ export interface OlderSpend {
   corrections?: Record<string, Cents | null>;
   unmatched?: string[];
   tied?: string[];
+  claimable?: Transaction[];
   totals: Array<{
     month: IsoMonth;
     accountId: string;

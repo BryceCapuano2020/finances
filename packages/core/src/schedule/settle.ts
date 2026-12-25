@@ -1,5 +1,5 @@
 import { addDays } from "../dates.ts";
-import type { IsoDate, Transaction } from "../domain.ts";
+import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { dueDates, owedFrom } from "./cadence.ts";
 import { type Candidate, candidates } from "./candidates.ts";
 import { type DueCalendar, dueCalendar } from "./due-calendar.ts";
@@ -117,6 +117,12 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.entryId.localeCompare(b.entryId));
   };
 };
+
+export const settlingRows = ({
+  transactions,
+  older,
+}: Pick<Snapshot, "transactions" | "older">): Transaction[] =>
+  older?.claimable ? [...older.claimable, ...transactions] : transactions;
 
 export const settle = (
   entries: ScheduleEntry[],
