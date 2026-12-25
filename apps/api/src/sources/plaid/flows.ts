@@ -1,5 +1,6 @@
 import { addDays, type InvestmentFlow, type IsoDate } from "@finances/core";
 import type { PlaidApi } from "./client.ts";
+import { boundaryOf } from "./flow-types.ts";
 
 const PAGE_SIZE = 500;
 const WINDOW_DAYS = 730;
@@ -20,33 +21,24 @@ interface StoredFlow extends InvestmentFlow {
   plaidId: string;
 }
 
-const CASH_IN = new Set(["contribution", "deposit"]);
-const CASH_OUT = new Set(["withdrawal", "distribution"]);
-
-const flowCents = (t: PlaidInvestmentTransaction): number | null => {
-  if (t.amount === null || t.amount === 0) return null;
-  if (t.type === "cash" && t.subtype !== null) {
-    if (CASH_IN.has(t.subtype)) return 0 - Math.round(t.amount * 100);
-    if (CASH_OUT.has(t.subtype)) return 0 - Math.round(t.amount * 100);
-    return null;
-  }
-  if (t.type === "transfer" && t.subtype === "transfer" && t.quantity) {
-    return Math.sign(t.quantity) * Math.abs(Math.round(t.amount * 100));
-  }
-  return null;
+// Null moves no money in or out. "unknown" moves it in a way that cannot be told.
+const flowCents = (t: PlaidInvestmentTransaction): number | "unknown" | null => {
+  const boundary = boundaryOf(t.type, t.subtype);
+  if (boundary === "inside" || (t.amount === 0 && !t.quantity)) return null;
+  if (boundary === "unknown" || !t.amount) return "unknown";
+  const cents = Math.round(t.amount * 100);
+  if (boundary === "either")
+    return t.quantity ? Math.sign(t.quantity) * Math.abs(cents) : 0 - cents;
+  // A cash row is positive when cash leaves, a buy or sell when cash pays for what arrives.
+  return t.type === "cash" ? 0 - cents : cents;
 };
 
-const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
-  const amountCents = flowCents(t);
-  return amountCents === null
-    ? null
-    : {
-        plaidId: `plaid:${t.investment_transaction_id}`,
-        accountId: `plaid:${t.account_id}`,
-        date: t.date,
-        amountCents,
-      };
-};
+const mapFlow = (t: PlaidInvestmentTransaction, amountCents: number): StoredFlow => ({
+  plaidId: `plaid:${t.investment_transaction_id}`,
+  accountId: `plaid:${t.account_id}`,
+  date: t.date,
+  amountCents,
+});
 
 const flowWrites = (db: D1Database, flows: StoredFlow[]) =>
   flows.map((f) =>
@@ -84,6 +76,17 @@ const depositReadWrites = (
       .bind(id, today, earliest.get(id) ?? null, answerStart, addDays(today, -GOOD_READ_DAYS)),
   );
 };
+
+// No return is told over a row that cannot be, so deposits are known only from the day after it.
+const unknownWrites = (db: D1Database, lastUnknown: ReadonlyMap<string, IsoDate>) =>
+  [...lastUnknown].map(([id, date]) =>
+    db
+      .prepare(
+        `UPDATE plaid_account_listings SET deposits_known_since = ?2
+         WHERE account_id = ?1 AND deposits_known_since < ?2`,
+      )
+      .bind(id, addDays(date, 1)),
+  );
 
 export const investmentFlows = async (
   db: D1Database,
@@ -135,6 +138,7 @@ export const syncFlows = async (
   const start = await startDate(db, ids, today);
   const flows: StoredFlow[] = [];
   const earliest = new Map<string, IsoDate>();
+  const lastUnknown = new Map<string, IsoDate>();
   let offset = 0;
   for (let total = 1; offset < total; ) {
     const page = await api<{
@@ -150,13 +154,21 @@ export const syncFlows = async (
       const id = `plaid:${t.account_id}`;
       const first = earliest.get(id);
       if (!first || t.date < first) earliest.set(id, t.date);
+      const cents = flowCents(t);
+      if (cents === "unknown") {
+        const last = lastUnknown.get(id);
+        if (!last || t.date > last) lastUnknown.set(id, t.date);
+      } else if (cents !== null) flows.push(mapFlow(t, cents));
     }
-    flows.push(...page.investment_transactions.flatMap((t) => mapFlow(t) ?? []));
     total = page.total_investment_transactions;
     offset += page.investment_transactions.length;
     if (page.investment_transactions.length === 0 && offset < total)
       throw new Error("the bank's answer stopped short");
   }
-  await db.batch([...flowWrites(db, flows), ...depositReadWrites(db, ids, earliest, today)]);
+  await db.batch([
+    ...flowWrites(db, flows),
+    ...depositReadWrites(db, ids, earliest, today),
+    ...unknownWrites(db, lastUnknown),
+  ]);
   return flows.length;
 };

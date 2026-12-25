@@ -36,6 +36,12 @@ const table: [string, string, number | null, number | null, number | null][] = [
   ["fee", "account fee", 10, 0, null],
   ["cancel", "buy", 400, 5, null],
   ["transfer", "split", 0, 2, null],
+  ["buy", "contribution", 500, 5, 50000],
+  ["buy", "contribution", -500, -5, -50000],
+  ["sell", "distribution", -200, -2, -20000],
+  ["transfer", "transfer", -300, 0, 30000],
+  ["transfer", "transfer", 300, null, -30000],
+  ["transfer", "send", 40, -1, -4000],
 ];
 
 // Syncs one page that holds these rows.
@@ -275,5 +281,56 @@ describe("how far back deposits are known", () => {
     const short = b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")], []);
     await expect(short).rejects.toThrow("stopped short");
     expect(await b.known()).toEqual({});
+  });
+});
+
+describe("a row that cannot be told", () => {
+  const known = async (db: D1Database) =>
+    (
+      await db
+        .prepare("SELECT deposits_known_since AS since FROM plaid_account_listings")
+        .first<{ since: string | null }>()
+    )?.since;
+  const account = async () => {
+    const db = testD1();
+    await db.exec(
+      "INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at) VALUES ('plaid:a1','plaid','a1','IRA','B','investment','roth',0,'2030-10-31')",
+    );
+    return db;
+  };
+  const on = (
+    date: string,
+    type: string,
+    subtype: string,
+    amount: number | null,
+    quantity = 0,
+  ) => ({
+    ...tx(type, subtype, amount, quantity),
+    investment_transaction_id: `${type}-${subtype}-${date}`,
+    date,
+  });
+  const early = on("2030-01-01", "cash", "dividend", -1);
+
+  it.each([
+    ["an unknown subtype", on("2030-10-05", "cash", "stock bonus", -5)],
+    ["shares moved with no value", on("2030-10-05", "transfer", "transfer", 0, 3)],
+    ["a deposit with no amount", on("2030-10-05", "cash", "contribution", null)],
+    ["shares paid in with no value", on("2030-10-05", "buy", "contribution", 0, 3)],
+  ])("starts the known deposits after %s", async (_, row) => {
+    const db = await account();
+    await sync(db, [early, row]);
+    expect(await known(db)).toBe("2030-10-06");
+    expect(await investmentFlows(db, "2030-01-01", "2030-12-31")).toEqual([]);
+    await sync(db, [on("2030-10-20", "cash", "dividend", -1)]);
+    expect(await known(db)).toBe("2030-10-06");
+  });
+
+  it.each([
+    ["inside the account", on("2030-10-05", "cash", "dividend", -5)],
+    ["moving nothing", on("2030-10-05", "cash", "stock bonus", 0)],
+  ])("keeps the known deposits for a row %s", async (_, row) => {
+    const db = await account();
+    await sync(db, [early, row]);
+    expect(await known(db)).toBe("2030-01-01");
   });
 });
