@@ -9,18 +9,19 @@ import {
   type Snapshot,
 } from "@finances/core";
 import type { Input } from "./input.ts";
-import type { World } from "./world.ts";
+import type { Apply, World } from "./world.ts";
 
 export interface History {
   of: Snapshot;
   value: Snapshot | "failed";
+  failed?: Snapshot;
 }
 
 export type HistoryState = "loading" | "failed" | "stale" | "ready";
 
 const VIEW_ONLY = new Set(["preferences", "viewSettings", "savedFilters", "insights"]);
 
-const sameRows = (a: Snapshot, b: Snapshot): boolean =>
+export const sameRows = (a: Snapshot, b: Snapshot): boolean =>
   Object.keys({ ...a, ...b }).every((key) => {
     const [was, now] = [a[key as keyof Snapshot], b[key as keyof Snapshot]];
     if (VIEW_ONLY.has(key) || was === now) return true;
@@ -73,21 +74,51 @@ export const readsHistory = (
   return !!period && needsHistory(world.snapshot, period, today);
 };
 
+const last = <A extends unknown[], R>(make: (...args: A) => R) => {
+  let known: { args: A; made: R } | undefined;
+  return (...args: A): R => {
+    const held = known;
+    if (held?.args.length === args.length && args.every((a, i) => a === held.args[i]))
+      return held.made;
+    known = { args, made: make(...args) };
+    return known.made;
+  };
+};
+
+export const historyCache = () => ({
+  edited: last((value: Snapshot, ...applies: Apply[]) =>
+    applies.reduce((snapshot, apply) => apply(snapshot), value),
+  ),
+  dressed: last(
+    (
+      data: Snapshot,
+      preferences: unknown,
+      viewSettings: unknown,
+      savedFilters: unknown,
+      insights: unknown,
+    ) =>
+      ({
+        ...data,
+        ...(preferences ? { preferences } : {}),
+        ...(viewSettings ? { viewSettings } : {}),
+        ...(savedFilters ? { savedFilters } : {}),
+        ...(insights ? { insights } : {}),
+      }) as Snapshot,
+  ),
+});
+
+export type HistoryCache = ReturnType<typeof historyCache>;
+
 export const historyInput = (
   name: string,
   params: Input,
   shown: Snapshot,
   data: Snapshot,
   today: string,
+  cache: HistoryCache,
 ) => {
   const { preferences, viewSettings, savedFilters, insights } = shown as Snapshot & Input;
-  const snapshot = {
-    ...data,
-    ...(preferences ? { preferences } : {}),
-    ...(viewSettings ? { viewSettings } : {}),
-    ...(savedFilters ? { savedFilters } : {}),
-    ...(insights ? { insights } : {}),
-  } as Snapshot;
+  const snapshot = cache.dressed(data, preferences, viewSettings, savedFilters, insights);
   const row = name === "transaction" && data.transactions.find((t) => t.id === params.id);
   return {
     snapshot,
@@ -96,11 +127,11 @@ export const historyInput = (
   };
 };
 
-export const widened = ({ snapshot, older }: World, history?: History): World => {
-  if (!history || history.value === "failed") return { snapshot, older };
+export const widened = ({ snapshot, older }: World, data?: Snapshot): World => {
+  if (!data) return { snapshot, older };
   const known = new Set([...snapshot.transactions, ...older].map((t) => t.id));
   return {
     snapshot,
-    older: [...older, ...history.value.transactions.filter((t) => !known.has(t.id))],
+    older: [...older, ...data.transactions.filter((t) => !known.has(t.id))],
   };
 };

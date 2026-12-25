@@ -9,6 +9,7 @@ import {
   windowed,
 } from "@finances/core";
 import { beforeEach, describe, expect, test } from "vitest";
+import { historyCache } from "./history.ts";
 import * as session from "./session.ts";
 
 const demo = demoSnapshot();
@@ -166,5 +167,168 @@ describe("a month older than the loaded rows", () => {
   test("limits the period to loaded rows unless history is asked for", () => {
     expect(view("periodLimits", {}).first).toBe(historyStart(DEMO_TODAY));
     expect(view("periodLimits", { history: true }).first).toBe(`${demoFirst}-01`);
+  });
+});
+
+describe("edits on an older row", () => {
+  const patch = (set: object) => edit("patch", { ids: [row.id], set });
+  const others = demo.categories.filter((c) => c.kind === "expense" && c.id !== row.categoryId);
+  const lines = [
+    { categoryId: others[0]?.id, amountCents: -100 },
+    { categoryId: others[1]?.id, amountCents: row.amountCents + 100 },
+  ];
+
+  beforeEach(() => read());
+
+  test("undo of a second edit keeps the first", () => {
+    const first = patch({ notes: "first" });
+    const second = patch({ notes: "second" });
+    session.confirm(first.token);
+    session.confirm(second.token);
+    edit("undo", { token: second.token });
+    expect(rowNow().notes).toBe("first");
+  });
+
+  test("sends the way back while the way there is in flight", () => {
+    patch({ notes: "first" });
+    expect(patch({ notes: row.notes }).requests).toHaveLength(1);
+  });
+
+  test("drafts from a split in flight", () => {
+    edit("split", { id: row.id, lines });
+    const draft = view("splitDraft", { id: row.id });
+    expect(draft.lines.map((l: { categoryId: string }) => l.categoryId)).toEqual(
+      lines.map((l) => l.categoryId),
+    );
+  });
+
+  test("marks a tag in flight as chosen", () => {
+    const { id } = edit("addTag", { name: "Older" });
+    edit("tags", { id: row.id, tagIds: [id] });
+    expect(view("tagChoices", { id: row.id }).rows).toContainEqual(
+      expect.objectContaining({ id, selected: true }),
+    );
+  });
+
+  test("refuses a category while a split is in flight, as on a loaded row", () => {
+    const recent = loaded.transactions.find(
+      (t) => !t.splits && t.amountCents < -100,
+    ) as Transaction;
+    const refusal = (id: string, amountCents: number) => {
+      edit("split", {
+        id,
+        lines: [lines[0], { ...lines[1], amountCents: amountCents + 100 }],
+      });
+      return edit("patch", { ids: [id], set: { categoryId: others[2]?.id } });
+    };
+    const loadedRefusal = refusal(recent.id, recent.amountCents);
+    expect(JSON.stringify(loadedRefusal)).toContain("Split rows keep their categories");
+    expect(refusal(row.id, row.amountCents)).toEqual(loadedRefusal);
+  });
+
+  test("reads once after a money edit that loads the rows again", () => {
+    const made = patch({ countAsSpending: false });
+    expect(made.reread).toBe(true);
+    session.confirm(made.token);
+    expect(ask()).toBeNull();
+    open(loaded);
+    expect(ask()).not.toBeNull();
+  });
+});
+
+describe("a read after a good one that fails", () => {
+  beforeEach(() => {
+    read();
+    open(loaded);
+    ask();
+    session.putHistory("");
+  });
+
+  test("keeps the rows and figures it had", () => {
+    expect(rowNow()).toMatchObject({ id: row.id, historyRead: "stale" });
+    expect(overview()).toMatchObject({ historyRead: "stale", breakdown: expect.anything() });
+  });
+
+  test("waits for the next refresh before reading again", () => {
+    expect(ask()).toBeNull();
+    open(loaded);
+    expect(ask()).not.toBeNull();
+  });
+});
+
+describe("the snapshot built from history", () => {
+  test("is kept while nothing it is made of changes", () => {
+    const cache = historyCache();
+    const apply = (s: Snapshot) => ({ ...s });
+    const data = cache.edited(full, apply);
+    expect(cache.edited(full, apply)).toBe(data);
+    expect(cache.edited(full)).toBe(full);
+    const built = cache.dressed(data, undefined, undefined, undefined, undefined);
+    expect(cache.dressed(data, undefined, undefined, undefined, undefined)).toBe(built);
+    expect(cache.dressed(full, undefined, undefined, undefined, undefined)).not.toBe(built);
+  });
+});
+
+describe("splits, paybacks and other accounts in the older rows", () => {
+  const base = demo.accounts[0] as Snapshot["accounts"][number];
+  const odd = [
+    { ...base, id: "gone", name: "Old card", closedOn: "2026-01-01" },
+    { ...base, id: "unseen", name: "Put away", hidden: true },
+    { ...base, id: "moved", name: "Before", replacedById: base.id },
+  ];
+  const spent = full.transactions.filter(
+    (t) => monthOf(t.date) === OLD && t.amountCents < -200 && !t.splits && t.categoryId,
+  );
+  const charge = spent[0] as Transaction;
+  const back = { ...charge, id: "given-back", amountCents: 100 };
+  const rich: Snapshot = {
+    ...full,
+    accounts: [...full.accounts, ...odd],
+    transactions: [
+      ...full.transactions.map((t) => {
+        const at = spent.indexOf(t);
+        if (at < 1) return t;
+        if (at > 3) return { ...t, accountId: odd[at % odd.length]?.id as string };
+        const lines = [
+          { categoryId: t.categoryId, amountCents: -100 },
+          { categoryId: charge.categoryId, amountCents: t.amountCents + 100 },
+        ];
+        return { ...t, splits: lines };
+      }),
+      back,
+    ],
+    paybackLinks: [
+      ...(full.paybackLinks ?? []),
+      { id: "older-pair", chargeId: charge.id, paybackId: back.id, confirmed: true },
+    ],
+  };
+  const screens: [string, object][] = [
+    ["overview", period],
+    ["overview", { p: `year:${OLD.slice(0, 4)}-01-01` }],
+    ["cashFlow", { ...period, compare: true, all: true }],
+    ["categoryPage", { id: charge.categoryId, month: OLD }],
+    ["merchantPage", { id: charge.sourceMerchant ?? charge.merchant, month: OLD }],
+    ["transaction", { id: charge.id }],
+  ];
+
+  test("every history figure equals that of a session with all rows", () => {
+    session.close();
+    open(windowed(rich, historyStart(DEMO_TODAY)));
+    overview();
+    read(rich);
+    const fromHistory = screens.map(([name, params]) => {
+      const { historyRead, month, ...drawn } = view(name, params);
+      expect(historyRead).toBe("ready");
+      return drawn;
+    });
+    session.close();
+    open(rich);
+    screens.forEach(([name, params], i) => {
+      const { historyRead, month, ...drawn } = view(name, {
+        ...params,
+        historyFrom: `${demoFirst}-01`,
+      });
+      expect(fromHistory[i], name).toEqual(drawn);
+    });
   });
 });

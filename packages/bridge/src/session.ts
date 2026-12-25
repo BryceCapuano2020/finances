@@ -13,9 +13,12 @@ import { encode } from "./encode.ts";
 import {
   FINDS_OLDER_ROWS,
   type History,
+  type HistoryCache,
+  historyCache,
   historyInput,
   historyState,
   readsHistory,
+  sameRows,
   widened,
 } from "./history.ts";
 import { type Input, parseInput } from "./input.ts";
@@ -58,6 +61,8 @@ interface Held {
   longer?: { of: World; value: Snapshot | "failed" };
   history?: History | undefined;
   asked?: { of: Snapshot; mark: number } | undefined;
+  cache: HistoryCache;
+  rereading?: boolean;
 }
 
 let held: Held | null = null;
@@ -111,6 +116,7 @@ export const open = (json: string, today: string, since?: number): string =>
       pages,
       history: held?.history,
       asked: held?.asked,
+      cache: held?.cache ?? historyCache(),
     };
     return { changed: missed.length > 0 };
   });
@@ -150,7 +156,10 @@ export const historyRequest = (retry = false): string =>
       state.answers.clear();
     }
     const known = historyState(state.history, state.saved.snapshot);
-    if (known === "ready" || known === "failed") return { request: null };
+    const failed = state.history?.failed;
+    const waits =
+      known === "stale" && (state.rereading || (failed && sameRows(failed, state.saved.snapshot)));
+    if (waits || known === "ready" || known === "failed") return { request: null };
     state.asked = { of: state.saved.snapshot, mark: confirmations };
     return { request: { method: "GET", path: `api/snapshot?to=${state.today}` } };
   });
@@ -162,7 +171,11 @@ export const putHistory = (json: string): string =>
     if (!asked) return { put: false };
     const missed = state.edits.filter((e) => e.confirmed !== null && e.confirmed > asked.mark);
     const value = json ? patched(parseSnapshot(json), missed) : "failed";
-    state.history = { of: asked.of, value };
+    const kept = state.history;
+    state.history =
+      value === "failed" && kept && kept.value !== "failed"
+        ? { ...kept, failed: asked.of }
+        : { of: asked.of, value };
     delete state.asked;
     show(state);
     return { put: true };
@@ -172,19 +185,23 @@ export const close = (): void => {
   held = null;
 };
 
+const seen = ({ history, edits, cache }: Held): Snapshot | undefined => {
+  if (!history || history.value === "failed") return;
+  return cache.edited(history.value, ...pending(edits).map((e) => e.change.apply));
+};
+
 const drawn = (state: Held, name: string, make: View, params: Input): object => {
   const { shown, today, history } = state;
   const longer = state.longer?.of === shown ? { longer: state.longer.value } : {};
   const input = { ...params, ...longer };
   const { snapshot } = shown;
-  const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, history).older : shown.older;
+  const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, seen(state)).older : shown.older;
   if (!readsHistory(name, params, shown, today, history))
     return make({ snapshot, older, today }, input);
   const status = historyState(history, state.saved.snapshot);
-  if (!history || history.value === "failed" || status === "loading")
-    return { historyRead: status };
-  const data = patched(history.value, pending(state.edits));
-  const long = historyInput(name, input, snapshot, data, today);
+  const data = seen(state);
+  if (!data || status === "loading") return { historyRead: status };
+  const long = historyInput(name, input, snapshot, data, today, state.cache);
   return {
     ...make({ snapshot: long.snapshot, older, today }, long.params),
     ...long.extra,
@@ -212,7 +229,7 @@ const undoing = (state: Held, token: number): Change => {
   const made = state.edits.find((e) => e.token === token && !e.undone);
   if (!made?.change.undo) throw new Error("Nothing to undo");
   made.undone = true;
-  return made.change.undo(made.replies, widened(state.shown, state.history));
+  return made.change.undo(made.replies, widened(state.shown, seen(state)));
 };
 
 export const edit = (name: string, input: string): string =>
@@ -224,7 +241,7 @@ export const edit = (name: string, input: string): string =>
     let undoes: number | null = null;
     const change = make(
       {
-        world: widened(state.shown, state.history),
+        world: widened(state.shown, seen(state)),
         today: state.today,
         localId: `local-${token}`,
         undo: (of) => {
@@ -258,6 +275,7 @@ export const confirm = (token: number, replies: string[] = []): void => {
   if (made.change.settle) made.change.apply = made.change.settle(made.replies);
   made.confirmed = ++confirmations;
   held.saved = applied(held.saved, made.change.apply);
+  if (made.change.reread) held.rereading = true;
   const { history } = held;
   if (history && history.value !== "failed")
     held.history = { ...history, value: patched(history.value, [made]) };
