@@ -61,11 +61,12 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("session was already undone");
       case "stale":
         return conflict(
-          outcome.depends
-            ? DEPENDS
-            : outcome.raced
-              ? ROW_CHANGED
-              : "later changes edited every row of the session",
+          outcome.reason ??
+            (outcome.depends
+              ? DEPENDS
+              : outcome.raced
+                ? ROW_CHANGED
+                : "later changes edited every row of the session"),
           outcome.rows,
         );
       case "done":
@@ -91,11 +92,12 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("changes were already undone");
       case "stale":
         return conflict(
-          outcome.depends
-            ? DEPENDS
-            : outcome.raced
-              ? ROW_CHANGED
-              : "later changes edited the same fields",
+          outcome.reason ??
+            (outcome.depends
+              ? DEPENDS
+              : outcome.raced
+                ? ROW_CHANGED
+                : "later changes edited the same fields"),
           outcome.rows,
         );
       case "preview":
@@ -117,11 +119,12 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("change was already undone");
       case "stale":
         return conflict(
-          outcome.depends
-            ? DEPENDS
-            : outcome.raced
-              ? ROW_CHANGED
-              : "a later change edited the same fields",
+          outcome.reason ??
+            (outcome.depends
+              ? DEPENDS
+              : outcome.raced
+                ? ROW_CHANGED
+                : "a later change edited the same fields"),
           outcome.rows,
         );
       case "preview":

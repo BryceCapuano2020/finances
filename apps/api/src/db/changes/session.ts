@@ -19,7 +19,7 @@ export type SessionUndoOutcome =
   | { kind: "sync" }
   | { kind: "undone" }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true; reason?: string }
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
 
 export interface SessionUndoOptions extends UndoOptions {
@@ -87,8 +87,9 @@ export const undoSession = async (
   const plans: UndoPlan[] = [];
   const skipped: ChangeRow[] = [];
   for (const id of ids) {
-    const planned = await planUndo(db, id, options, overlay);
+    const planned = await planUndo(db, id, options, overlay, ids);
     if (planned.kind === "sync") return { kind: "sync" };
+    if (planned.kind === "stale" && planned.reason) return planned;
     if (planned.kind === "stale") skipped.push(...planned.rows);
     if (planned.kind === "plan") {
       plans.push(planned.plan);

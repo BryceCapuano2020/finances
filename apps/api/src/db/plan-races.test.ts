@@ -247,7 +247,12 @@ describe("random pairs of overlapping writes", () => {
           for (const [k, plan] of down) if (!m.own.has(k)) m.own.set(k, { ...plan });
         };
         if (change) {
-          const fits = m.own.get(month)?.[category] === change.after;
+          const rewritten = changes
+            .slice(changes.indexOf(change) + 1)
+            .some(
+              (c) => !c.reverses && !c.undoneBy && c.month === month && c.category === category,
+            );
+          const fits = m.own.get(month)?.[category] === change.after && !rewritten;
           let status = 0;
           let id = "";
           return {
@@ -264,7 +269,7 @@ describe("random pairs of overlapping writes", () => {
                 m.put(month, category, change.before);
               for (const c of changes) if (c.undoneBy === change.id) delete c.undoneBy;
               change.undoneBy = id;
-              return { month, category, before: was, after: change.before, id };
+              return { month, category, before: was, after: change.before, id, reverses: true };
             },
           };
         }

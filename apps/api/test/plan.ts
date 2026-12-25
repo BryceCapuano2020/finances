@@ -79,6 +79,7 @@ export interface Change {
   after: number | undefined;
   id: string;
   undoneBy?: string;
+  reverses?: boolean;
 }
 
 export const model = () => {

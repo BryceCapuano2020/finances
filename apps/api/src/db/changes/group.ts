@@ -16,12 +16,20 @@ import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
 import { RETIRED_TABLE, withoutStranded } from "./undo.ts";
+import {
+  BROKEN,
+  heldByMerge,
+  inForce,
+  mergeFirst,
+  undoneMerge,
+  writtenSince,
+} from "./undo-checks.ts";
 
 export type GroupUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true; reason?: string }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -82,8 +90,10 @@ export const undoGroup = async (
   const splits = await Promise.all(batchRows.map((rows) => redoSplit(db, rows)));
   const restoring = batchRows.map((rows, i) => rows.filter((r) => !splits[i]?.moved.has(r)));
   const changed = netRows(restoring).filter((r) => r.before_json !== r.after_json);
+  const taken = await writtenSince(db, batchRows.flat(), ids);
   const stale = (r: StoredRow) =>
     r.tbl === RETIRED_TABLE ||
+    taken(r) ||
     isStale(
       parseRecord(r.before_json),
       parseRecord(r.after_json),
@@ -95,15 +105,22 @@ export const undoGroup = async (
   );
   const skipped = changed.filter(stale).flatMap(toChangeRows);
   const outside = new Set(netRows(batchRows).filter(stale).map(rowKey));
+  if (rewrittenBetween(restoring)) return { kind: "stale", rows: skipped, reason: BROKEN };
   if (
-    rewrittenBetween(restoring) ||
     splits.some((s) => s.typed.some((r) => outside.has(rowKey(r)))) ||
     (await changedBetween(db, ids, splits))
   )
     return { kind: "stale", rows: skipped };
+  const held = await heldByMerge(db, changed.filter(stale), ids);
+  if (held) return { kind: "stale", rows: skipped, reason: held };
+  const merge = await undoneMerge(db, kept);
+  if (merge) return { kind: "stale", rows: skipped, reason: await mergeFirst(db, merge) };
   const fresh = await withMergedLines(
     db,
-    kept.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
+    await inForce(
+      db,
+      kept.map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null })),
+    ),
   );
   if (!fresh.length) return changed.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
   if (dryRun)

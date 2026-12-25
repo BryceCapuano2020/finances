@@ -46,7 +46,7 @@ const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => 
     return refuse("sync_not_undoable", "Bank sync changes cannot be undone");
   if (outcome.kind === "undone") return refuse("already_undone", "This change was already undone");
   if (outcome.kind === "stale")
-    return refuse("stale", "Every row was edited since this change", {
+    return refuse("stale", outcome.reason ?? "Every row was edited since this change", {
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "This change cannot be previewed");
@@ -63,7 +63,7 @@ const previewGroup = async (ctx: ToolContext, ids: string[]): Promise<Preview> =
   if (outcome.kind === "undone")
     return refuse("already_undone", "These changes were already undone");
   if (outcome.kind === "stale")
-    return refuse("stale", "Every row was edited since these changes", {
+    return refuse("stale", outcome.reason ?? "Every row was edited since these changes", {
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "These changes cannot be previewed");
@@ -79,7 +79,8 @@ const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Prev
   if (outcome.kind === "sync")
     return refuse("sync_not_undoable", "Bank sync sessions cannot be undone here");
   if (outcome.kind === "undone") return refuse("already_undone", "This session was already undone");
-  if (outcome.kind === "stale") return refuse("stale", "Every row was edited since this session");
+  if (outcome.kind === "stale")
+    return refuse("stale", outcome.reason ?? "Every row was edited since this session");
   if (outcome.kind !== "preview") return refuse("stale", "This session cannot be previewed");
   return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
@@ -141,8 +142,11 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
     });
   },
   async apply(target, ctx) {
-    const stale = (outcome: { kind: string; depends?: true }) =>
-      refuse("stale", outcome.depends ? DEPENDS : "Rows changed while undoing. Preview again");
+    const stale = (outcome: { kind: string; depends?: true; reason?: string }) =>
+      refuse(
+        "stale",
+        outcome.reason ?? (outcome.depends ? DEPENDS : "Rows changed while undoing. Preview again"),
+      );
     const missing = refuse("not_found", "No change with that id");
     if (target.kind === "change") {
       if (!(await changesInScope(ctx, [target.id]))) return missing;

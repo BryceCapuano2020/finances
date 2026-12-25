@@ -23,12 +23,13 @@ import { type Restore, restoreStatements } from "./restore.ts";
 import { forwardScheduleRefs } from "./schedule-refs.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
+import { heldByMerge, inForce, mergeFirst, undoneMerge, writtenSince } from "./undo-checks.ts";
 
 export type UndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
-  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
+  | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true; reason?: string }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
@@ -81,16 +82,18 @@ export const withoutStranded = (fresh: StoredRow[], all: StoredRow[]) => {
   );
 };
 
-const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
+const splitStale = async (db: D1Database, id: string, overlay: Overlay, together: string[]) => {
   const rows = await storedRows(db, id);
   if (!readInFull(rows)) return { fresh: [] as SeenRow[], skipped: rows };
   const current = await currentRecords(db, id, rows);
   const now = (r: StoredRow) =>
     overlay.has(rowKey(r)) ? overlay.get(rowKey(r)) : current.get(rowKey(r));
   const orphans = new Set(await orphanedRows(db, rows));
+  const taken = await writtenSince(db, rows, together, [id]);
   const stale = (r: StoredRow) =>
     r.tbl === RETIRED_TABLE ||
     orphans.has(r) ||
+    taken(r) ||
     isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
   const { typed, moved } = await redoSplit(db, rows);
   if (typed.some(stale)) return { fresh: [] as SeenRow[], skipped: rows.filter(stale) };
@@ -99,7 +102,11 @@ const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
     checked.filter((r) => !stale(r)),
     rows,
   ).map((r) => ({ ...r, seen: current.get(rowKey(r)) ?? null }));
-  const fresh = await withMergedLines(db, kept, overlay);
+  const held = await heldByMerge(db, checked.filter(stale), together, [id]);
+  if (held) return { fresh: [] as SeenRow[], skipped: rows, reason: held };
+  const merge = await undoneMerge(db, kept, overlay);
+  if (merge) return { fresh: [] as SeenRow[], skipped: rows, reason: await mergeFirst(db, merge) };
+  const fresh = await withMergedLines(db, await inForce(db, kept), overlay);
   return { fresh, skipped: checked.filter(stale) };
 };
 
@@ -121,7 +128,7 @@ export interface UndoPlan {
 
 export type Planned =
   | { kind: "missing" | "sync" | "undone" }
-  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "stale"; rows: ChangeRow[]; reason?: string }
   | { kind: "plan"; plan: UndoPlan };
 
 /**
@@ -133,14 +140,15 @@ export const planUndo = async (
   id: string,
   options: UndoOptions = {},
   overlay: Overlay = new Map(),
+  together: string[] = [id],
 ): Promise<Planned> => {
   const batch = await changeBatch(db, id);
   if (!batch) return { kind: "missing" };
   if (refusesSync(batch, options)) return { kind: "sync" };
   if (batch.undoneBy) return { kind: "undone" };
-  const { fresh, skipped } = await splitStale(db, id, overlay);
+  const { fresh, skipped, reason } = await splitStale(db, id, overlay, together);
   const skippedRows = skipped.flatMap(toChangeRows);
-  if (!fresh.length) return { kind: "stale", rows: skippedRows };
+  if (!fresh.length) return { kind: "stale", rows: skippedRows, ...(reason && { reason }) };
   for (const r of fresh) overlay.set(rowKey(r), r.before_json);
   return { kind: "plan", plan: { batch, fresh, skipped: skippedRows } };
 };
