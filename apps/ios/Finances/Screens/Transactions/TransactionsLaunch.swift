@@ -9,10 +9,15 @@ struct TransactionsLaunch {
     let atBottom: Bool
     let needsReview: Bool
     let undo: Bool
-    let selects: Bool
+    let selecting: Selecting?
     let sample: Bool
     let splitting: Bool
     let saved: Bool
+
+    struct Selecting: Equatable {
+        let count: Int
+        let act: String?
+    }
 
     init?(defaults: UserDefaults) {
         search = defaults.string(forKey: "txSearch")
@@ -22,7 +27,9 @@ struct TransactionsLaunch {
         atBottom = defaults.bool(forKey: "txBottom")
         needsReview = defaults.bool(forKey: "txNeedsReview")
         undo = defaults.bool(forKey: "txUndo")
-        selects = defaults.bool(forKey: "txSelect")
+        selecting = defaults.bool(forKey: "txSelect")
+            ? Selecting(count: defaults.integer(forKey: "txPick"), act: defaults.string(forKey: "txAct"))
+            : nil
         sample = defaults.bool(forKey: "sample")
         splitting = defaults.bool(forKey: "txSplitting")
         saved = defaults.bool(forKey: "txSaved")

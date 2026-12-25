@@ -81,6 +81,22 @@ public struct TransactionsParams: Encodable, Sendable, Hashable {
     }
 }
 
+public struct TransactionPicksView: Codable, Sendable, Equatable {
+    public var ids: [String]
+    public var splits: [String]
+    public var all: Bool
+    public var limit: Int
+    public var full: String
+}
+
+public struct TransactionPicksParams: Encodable, Sendable, Hashable {
+    public var query: TransactionsQuery
+
+    public init(query: TransactionsQuery) {
+        self.query = query
+    }
+}
+
 public struct TransactionsView: Codable, Sendable, Equatable {
     public struct Chip: Codable, Sendable, Equatable {
         public var key: String
@@ -249,10 +265,10 @@ public struct TagChoicesView: Codable, Sendable, Equatable {
 }
 
 public struct TagChoicesParams: Encodable, Sendable, Hashable {
-    public let id: String
+    public let id: String?
     public let text: String
 
-    public init(id: String, text: String = "") {
+    public init(id: String?, text: String = "") {
         self.id = id
         self.text = text
     }

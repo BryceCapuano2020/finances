@@ -18,6 +18,7 @@ struct TransactionsScreen: View {
     @State private var picking: Picking?
     @State private var search = ""
     @State private var launch = TransactionsLaunch(defaults: .standard)
+    @State private var selecting: TransactionsLaunch.Selecting?
 
     static let page = 100
 
@@ -30,10 +31,8 @@ struct TransactionsScreen: View {
     }
 
     private struct Picking: Identifiable {
-        let ids: [String]
+        let id: String
         var current: String?
-        var reviews = false
-        var id: String { ids.joined(separator: " ") }
     }
 
     var body: some View {
@@ -62,21 +61,17 @@ struct TransactionsScreen: View {
         }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
         .autocorrectionDisabled()
-        .toolbar { toolbar }
-        .onChange(of: editMode.isEditing ? "\(selection.count) selected" : nil) { _, title in
-            navigator.selecting = title
-        }
-        .onDisappear { navigator.selecting = nil }
-        .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
+        .modifier(RowSelection(
+            query: query, olderDone: store.demo || older == .done,
+            editMode: $editMode, selection: $selection, preset: $selecting
+        ))
         .loading($view, from: "transactions", with: TransactionsParams(query: query, group: group, limit: limit))
         .onChange(of: search) { query.text = search.isEmpty ? nil : search }
         .onChange(of: query) {
             limit = Self.page
             older = .more
-            selection = []
             if query.text == nil { search = "" }
         }
-        .onChange(of: group) { selection = [] }
         .task(id: view == nil) { await runLaunch() }
         .sheet(isPresented: $filtering) {
             TransactionFilterSheet(query: $query, group: $group, filters: view?.filters)
@@ -86,9 +81,7 @@ struct TransactionsScreen: View {
         }
         .sheet(item: $picking) { target in
             CategoryPickerSheet(current: target.current) { category in
-                let set = RowPatch(categoryId: .some(category), reviewed: target.reviews ? true : nil)
-                Task { try? await store.patch(target.ids, set) }
-                finishSelecting()
+                Task { try? await store.patch([target.id], RowPatch(categoryId: .some(category), reviewed: true)) }
             }
         }
     }
@@ -237,47 +230,15 @@ struct TransactionsScreen: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        if editMode.isEditing {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") { finishSelecting() }
-            }
-        }
-        if editMode.isEditing {
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button("Reviewed") {
-                    review(selected, true)
-                    finishSelecting()
-                }
-                .disabled(selection.isEmpty)
-                Spacer()
-                Button("Category") {
-                    picking = Picking(ids: selected)
-                }
-                .disabled(selection.isEmpty)
-            }
-        }
-    }
-
-    private var selected: [String] {
-        (view?.groups.flatMap(\.rows) ?? []).map(\.id).filter(selection.contains)
-    }
-
     private func pick(_ row: TransactionRowData) {
         Task {
             let page: TransactionPageView? = await store.view("transaction", IdParams(row.id))
-            picking = Picking(ids: [row.id], current: page?.category?.id, reviews: true)
+            picking = Picking(id: row.id, current: page?.category?.id)
         }
     }
 
     private func review(_ ids: [String], _ reviewed: Bool) {
         Task { try? await store.patch(ids, RowPatch(reviewed: reviewed)) }
-    }
-
-    private func finishSelecting() {
-        editMode = .inactive
-        selection = []
     }
 
     private func loadOlder() async {
@@ -312,6 +273,9 @@ struct TransactionsScreen: View {
             query = list?.filters.first?.query ?? query
         }
         filtering = asked.filters
-        if asked.selects { editMode = .active }
+        if let preset = asked.selecting {
+            editMode = .active
+            selecting = preset
+        }
     }
 }

@@ -51,7 +51,7 @@ Launch arguments open any screen on demo data with no taps.
 `scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves a light, a dark and a large text screenshot per screen in `private/preview-ios/<screen>/`. Add `,key=value` to pass a launch argument, and `,size=narrow` to use a 375 pt phone.
 
 - Overview takes `period`, `steps`, `day`, `point`, `section`, `over`, `chart`, `compare` and `tap=categories`.
-- Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES`, `txSplitting=YES` (the split editor), `txSaved=YES` (applies a saved filter) and `sample=YES`, which adds a split row and a long name to demo data.
+- Transactions takes `txSearch`, `txGroup=category`, `txOpen=first|split|payback`, `txBottom=YES`, `txFilters=YES`, `txNeedsReview=YES`, `txUndo=YES`, `txSelect=YES` (with `txPick=3` rows picked and `txAct=reviewed|tag`), `txSplitting=YES` (the split editor), `txSaved=YES` (applies a saved filter) and `sample=YES`, which adds a split row and a long name to demo data.
 - Review takes `reviewState=payback|done|undo|review`.
 - Wealth takes `wealthRange`, `wealthPoint`, `wealthScroll=chart|investments|<group>`, `wealthTable=YES`, `wealthHide=<account id>`, `wealthRename=YES`, `account=<id>` and `accountRename=YES`.
 - `only=light` in `preview.sh` skips the dark and large text pictures.

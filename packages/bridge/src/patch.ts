@@ -1,4 +1,10 @@
-import { editMovesOlderTotals, editNeedsReread, rowTitle, type Transaction } from "@finances/core";
+import {
+  editMovesOlderTotals,
+  editNeedsReread,
+  movedCopy,
+  rowTitle,
+  type Transaction,
+} from "@finances/core";
 import { type Change, type Request, request } from "./change.ts";
 import { findRow, mapRows, type World } from "./world.ts";
 
@@ -105,9 +111,11 @@ export const patchChange = (world: World, ids: string[], set: TxPatch, verb?: Ve
   const rows = kept.filter((t) => changes(t, set));
   const befores = rows.map((t) => ({ id: t.id, set: inverse(t, set) }));
   const changed = rows.map((t) => t.id);
-  const bulk = changed.length > 1;
+  const bulk = ids.length > 1 && changed.length > 0;
+  const skipped = found.length - kept.length;
   return {
-    label: labelFor(world, rows, set, verb),
+    label:
+      skipped && rows.length ? movedCopy(found.length, skipped) : labelFor(world, rows, set, verb),
     row: ids[0],
     apply: applyRows(changed.map((id) => ({ id, set }))),
     requests: bulk

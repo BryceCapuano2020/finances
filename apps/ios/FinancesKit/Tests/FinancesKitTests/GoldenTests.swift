@@ -93,7 +93,8 @@ struct GoldenTests {
         "savedFilters": SavedFiltersView.self,
         "splitDraft": SplitDraftView.self,
         "ruleEditor": RuleEditorView.self, "ruleList": RuleListView.self, "transaction": TransactionPageView.self,
-        "transactions": TransactionsView.self, "wealth": WealthView.self,
+        "transactions": TransactionsView.self, "transactionPicks": TransactionPicksView.self,
+        "wealth": WealthView.self,
     ]
 
     @Test(.enabled(if: Golden.ready, "packages/bridge golden files and bundle are not built yet"))

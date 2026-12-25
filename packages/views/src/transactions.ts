@@ -8,8 +8,10 @@ import {
   isExcluded,
   isIsoMonth,
   isRangeInOrder,
+  isSplit,
   listedRows,
   listedSpentCents,
+  MAX_ROWS_PER_CALL,
   neverPostedIds,
   paybackNet,
   reviewQueue,
@@ -288,5 +290,19 @@ export const transactions: View = (context, params: Params = {}) => {
     groups,
     more,
     empty: groups.length === 0 ? "No results" : null,
+  };
+};
+
+export const transactionPicks: View = (context, params: Params = {}) => {
+  const view = prepare(context, params);
+  const { query, active } = filtersOf(view, queryOf(params));
+  const { rows } = listed(view, query, null, context.older ?? []);
+  const ids = rows.map((t) => t.id);
+  return {
+    ids,
+    splits: rows.filter(isSplit).map((t) => t.id),
+    all: active && ids.length > 0 && ids.length <= MAX_ROWS_PER_CALL,
+    limit: MAX_ROWS_PER_CALL,
+    full: `${MAX_ROWS_PER_CALL} is the most at once`,
   };
 };

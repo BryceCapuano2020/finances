@@ -44,5 +44,6 @@ export const views: Record<string, View> = {
   splitDraft: shared.splitDraft as View,
   transaction: shared.transaction as View,
   transactions: shared.transactions as View,
+  transactionPicks: shared.transactionPicks as View,
   wealth: shared.wealth as View,
 };

@@ -66,6 +66,7 @@ export const viewInputs = (): Record<string, object> => {
     splitDraft: { id: snapshot.transactions[0]?.id },
     transaction: { id: snapshot.transactions[0]?.id },
     transactions: { limit: 60 },
+    transactionPicks: { query: { direction: "out" } },
     wealth: { demo: true },
   };
 };

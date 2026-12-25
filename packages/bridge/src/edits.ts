@@ -20,7 +20,7 @@ import { sampleChange } from "./sample.ts";
 import { scheduleMakers } from "./schedule-edits.ts";
 import { settingsMakers } from "./settings-edits.ts";
 import { splitChange } from "./split.ts";
-import { addTag, tagsChange } from "./tags.ts";
+import { addTag, tagRows, tagsChange } from "./tags.ts";
 import type { World } from "./world.ts";
 
 export interface Making {
@@ -56,6 +56,7 @@ export const makers: Makers = {
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  tagRows: ({ world }, input) => tagRows(world, list(input, "ids"), text(input, "tagId")),
   split: ({ world }, input) => splitChange(world, text(input, "id"), list(input, "lines")),
   saveFilter: ({ localId }, input) =>
     saveFilterChange(text(input, "name"), input.query as TransactionQuery, localId),

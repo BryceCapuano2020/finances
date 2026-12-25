@@ -68,7 +68,22 @@ struct TransactionDetailScreen: View {
         }
         .sheet(isPresented: $splitting) { SplitEditorSheet(id: id) }
         .sheet(isPresented: $picksTags) {
-            TagPickerSheet(id: id, selected: view?.tags?.map(\.id) ?? [])
+            TagPickerSheet(id: id, pick: toggleTag, create: createTag)
+        }
+    }
+
+    private func toggleTag(_ tag: TagChoicesView.Choice) {
+        let selected = view?.tags?.map(\.id) ?? []
+        let next = tag.selected ? selected.filter { $0 != tag.id } : selected + [tag.id]
+        Task { try? await store.setTags(id, next) }
+    }
+
+    private func createTag(_ name: String) {
+        let selected = view?.tags?.map(\.id) ?? []
+        Task {
+            guard let made = try? await store.createTag(name) else { return }
+            let page: TransactionPageView? = await store.view("transaction", IdParams(id))
+            try? await store.setTags(id, (page?.tags?.map(\.id) ?? selected) + [made])
         }
     }
 
