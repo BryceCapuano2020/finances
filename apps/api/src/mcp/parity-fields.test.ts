@@ -95,6 +95,21 @@ const ROUTES: Record<string, Coverage> = {
       offset: "cursor",
     },
   },
+  "GET /api/transactions/total": {
+    tool: "search_transactions",
+    as: {
+      accountId: "account",
+      categoryId: "category",
+      tagId: "tag",
+      minCents: "amount.min_cents",
+      maxCents: "amount.max_cents",
+    },
+    not: {
+      grouped: "Screen layout: whether the headings or the rows are added up",
+      cents: "Screen preference for whole dollars; the tool answers in exact cents",
+      without: "Rows the screen has hidden while their delete can still be undone",
+    },
+  },
   "PATCH /api/transactions": {
     tool: "update_transactions",
     as: {

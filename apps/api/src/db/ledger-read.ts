@@ -57,7 +57,7 @@ import {
 } from "./ledger-rows.ts";
 import {
   accountsWithRowsSql,
-  type ListQuery,
+  type PageQuery,
   transactionPage,
   transactionSelect,
 } from "./ledger-transactions.ts";
@@ -76,7 +76,7 @@ export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netW
     linkedAccounts(): Promise<Account[]>;
     partLinks(): Promise<{ id: string; whole: string }[]>;
     rules(): Promise<Rule[]>;
-    transactions(query: ListQuery): Promise<Transaction[]>;
+    transactions(query: PageQuery): Promise<Transaction[]>;
     ruleInputs(from: IsoDate, to: IsoDate): Promise<RuleInputs>;
     netWorth(
       from: IsoDate,

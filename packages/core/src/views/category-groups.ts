@@ -121,8 +121,10 @@ const bySize = (a: CategoryGroup, b: CategoryGroup, other: Map<string, number>):
 export const categoryGroupsView = (
   snapshot: Snapshot,
   rows: readonly ListedRow[],
-  { whole = true }: ViewOptions = {},
+  { whole = true, categoryIds }: ViewOptions & { categoryIds?: readonly string[] | undefined } = {},
 ): CategoryGroup[] => {
+  const wanted = categoryIds?.length ? new Set(categoryIds) : null;
+  const inside = (categoryId: string | null) => !wanted || wanted.has(categoryId ?? "");
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const spending = countedLinesByParent(
     snapshot,
@@ -144,9 +146,13 @@ export const categoryGroupsView = (
   };
   const newestFirst = [...rows].sort((a, b) => b.date.localeCompare(a.date));
   for (const row of newestFirst) {
-    const lines = [...(spending.get(row.id) ?? []), ...(income.get(row.id) ?? [])];
+    const lines = [...(spending.get(row.id) ?? []), ...(income.get(row.id) ?? [])].filter((l) =>
+      inside(l.categoryId),
+    );
     if (lines.length === 0) {
-      place(row.categoryId ?? row.splits?.[0]?.categoryId ?? null, row.id, null, row.amountCents);
+      const part = wanted ? row.splits?.find((l) => inside(l.categoryId)) : undefined;
+      const own = row.categoryId ?? row.splits?.[0]?.categoryId ?? null;
+      place(part ? part.categoryId : own, row.id, null, row.amountCents);
       continue;
     }
     const byCategory = new Map<string, number>();
