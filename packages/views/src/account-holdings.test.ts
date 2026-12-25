@@ -138,3 +138,10 @@ describe("answers read from the server", () => {
     expect(page("brokerage", {}, { ...old, holdings: [] }).holdingsNote).toBeNull();
   });
 });
+
+it("gives the market change tile an arrow and a bare amount", () => {
+  const market = view("wealth", {}).investments.tiles.find(
+    (t: Shown) => t.label === "Market change",
+  );
+  expect(market).toMatchObject({ arrow: "up", value: expect.stringMatching(/^\$[\d,]+$/) });
+});

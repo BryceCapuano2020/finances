@@ -15,7 +15,7 @@ struct InvestmentsSection: View {
                 FigureGrid(columns: 2) {
                     ForEach(investments.tiles, id: \.label) { tile in
                         VStack(alignment: .leading, spacing: 0) {
-                            Figure(tile.label, text: tile.value)
+                            Figure(label: tile.label) { ArrowText(text: tile.value, arrow: tile.arrow) }
                             if let sub = tile.sub {
                                 Text(sub).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                             }

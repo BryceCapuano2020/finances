@@ -15,7 +15,7 @@ struct SignedChip: View {
             .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(amount.tone.background, in: Capsule())
+            .background(amount.text == "-" ? .clear : amount.tone.background, in: Capsule())
     }
 }
 

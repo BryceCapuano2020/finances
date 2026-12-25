@@ -29,23 +29,38 @@ struct HoldingsSection: View {
     }
 
     private func line(_ holding: AccountPageView.Holding) -> some View {
-        let wide = typeSize >= .xxLarge
-        let layout = wide
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Text(holding.symbol)
-            if !wide { Spacer(minLength: 0) }
-            if let chip = holding.chip {
-                SignedChip(change: chip.value, arrow: chip.arrow)
-                    .accessibilityLabel("\(chip.label) \(chip.arrow ?? "") \(chip.value)")
+        Group {
+            if typeSize >= .xxLarge {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(holding.symbol)
+                        Spacer(minLength: 8)
+                        value(holding)
+                    }
+                    chip(holding)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Text(holding.symbol)
+                    Spacer(minLength: 0)
+                    chip(holding)
+                    value(holding).frame(minWidth: 76, alignment: .trailing)
+                }
             }
-            Text(holding.value)
-                .monospacedDigit()
-                .frame(minWidth: wide ? nil : 76, alignment: .trailing)
         }
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func value(_ holding: AccountPageView.Holding) -> some View {
+        Text(holding.value).monospacedDigit()
+    }
+
+    @ViewBuilder private func chip(_ holding: AccountPageView.Holding) -> some View {
+        if let chip = holding.chip {
+            SignedChip(change: chip.value, arrow: chip.arrow)
+                .accessibilityLabel("\(chip.label) \(chip.arrow ?? "") \(chip.value)")
+        }
     }
 
     private func isOpen(_ symbol: String) -> Binding<Bool> {

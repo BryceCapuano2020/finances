@@ -26,12 +26,16 @@ import { axisDate, tickIndexes } from "./wealth-chart.ts";
 const aYear = (ratio: number | null | undefined): string | null =>
   ratio === null || ratio === undefined ? null : `${percentLabel(ratio)} a year`;
 
-const tile = (label: string, value: string, sub: string | null = null) => ({ label, value, sub });
+const tile = (
+  label: string,
+  value: string,
+  sub: string | null = null,
+  arrow: "up" | "down" | null = null,
+) => ({ label, value, sub, arrow });
 
-const changeText = (money: MoneyFormat, cents: number): string => {
+const marketTile = (money: MoneyFormat, cents: number) => {
   const { arrow, size } = changeOf(cents, money);
-  const word = arrow === "up" ? "Up " : arrow === "down" ? "Down " : "";
-  return `${word}${money.formatDollars(size)}`;
+  return tile("Market change", money.formatDollars(size), null, arrow);
 };
 
 const chartOf = (
@@ -142,7 +146,7 @@ export const investmentsSection = (
               : []),
           ]
         : []),
-      ...(market === null ? [] : [tile("Market change", changeText(money, market))]),
+      ...(market === null ? [] : [marketTile(money, market)]),
       ...(trusted ? [tile("Net contributions", c ? money.formatSigned(c.netCents) : "-")] : []),
     ],
     chart: history

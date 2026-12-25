@@ -317,7 +317,7 @@ describe("wealth parity with web", { timeout: 120_000 }, () => {
         view.investments?.tiles
           .filter((t: Shown) => t.label !== "Portfolio value" || !valueAtChartEnd(html))
           .flatMap((t: Shown) =>
-            present(t.label, ...String(t.value).split(/^(Up|Down) /), t.sub),
+            present(t.label, t.arrow === "up" ? "Up" : t.arrow ? "Down" : null, t.value, t.sub),
           ) ?? [],
         at,
       ).toEqual(investmentTokens(html));

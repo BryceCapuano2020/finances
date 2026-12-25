@@ -23,9 +23,9 @@ struct ByAccountSection: View {
             if let since = row.since {
                 Text(since).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
-            FigureGrid(columns: 3) {
+            FigureStrip {
                 Figure("Value", text: row.value)
-                Figure(label: "Market change") { SignedChip(change: row.marketChange, arrow: row.marketArrow) }
+                Figure(label: "Market change") { ArrowText(text: row.marketChange, arrow: row.marketArrow) }
                 Figure("Return", text: row.return)
             }
         }

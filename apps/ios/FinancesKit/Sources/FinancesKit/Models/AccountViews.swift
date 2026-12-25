@@ -113,6 +113,7 @@ public struct WealthView: Codable, Sendable, Equatable {
             public var label: String
             public var value: String
             public var sub: String?
+            public var arrow: String?
         }
 
         public struct Chart: Codable, Sendable, Equatable {
