@@ -1,7 +1,7 @@
 import { windowed } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
-import { pick } from "./helpers.ts";
+import { outlastToast, pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
 const SIZES = [
@@ -232,6 +232,7 @@ export const defineNeverPostedTests = () => {
       const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
       await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
       if (saveDuringRead) {
+        await outlastToast(page);
         await reread;
         await expect.poll(server.reads).toBe(2);
         const hold = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
@@ -255,6 +256,7 @@ export const defineNeverPostedTests = () => {
     await server.newest.locator(".tx-main").click();
     const lost = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
     await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
+    await outlastToast(page);
     await lost;
     await expect(server.newest).toHaveCount(0);
     await expect(server.tag).toHaveCount(0);

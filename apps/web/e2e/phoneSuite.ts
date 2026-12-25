@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, outlastToast } from "./helpers.ts";
 
 const SIZES = [
   { width: 390, height: 844 },
@@ -182,8 +182,11 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
       });
 
       test("the sheet covers the tab bar and its last control is reachable", async ({ page }) => {
+        const realClock = engine === "chromium" && size.width === 390;
+        if (!realClock) await page.clock.install();
         await openSheet(page);
         await addTags(page, ["a1", "a2", "a3", "a4"]);
+        if (!realClock) await outlastToast(page);
         await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
         const covered = await page.evaluate(() => {
           const el = document.elementFromPoint(innerWidth / 2, innerHeight - 32);
