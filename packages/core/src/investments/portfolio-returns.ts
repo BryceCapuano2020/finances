@@ -4,6 +4,7 @@ import { netWorthSeries } from "../networth/index.ts";
 import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import type { ValuePoint } from "./benchmark.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
+import { formerInRange, startCountedForParts } from "./former.ts";
 import type { InvestmentInput } from "./performance.ts";
 import { portfolioValue, withPortfolioValue } from "./portfolio.ts";
 import { type InvestmentReturns, investmentReturns } from "./returns.ts";
@@ -75,9 +76,16 @@ export const portfolioReturns = (
   to: IsoDate,
 ): PortfolioReturns => {
   const returns = investmentReturns(input, from, to);
-  const { depositsKnown, paidIn, received, portfolio } = returns;
+  const { paidIn, received, portfolio } = returns;
+  const former = formerInRange(input, from);
+  const depositsKnown = returns.depositsKnown && former.length === 0;
   const { asOf } = portfolio;
-  const series = valueSeries(input.accounts, input.balances, from, to);
+  const series = valueSeries(
+    [...input.accounts, ...former],
+    [...input.balances, ...(input.formerBalances ?? [])],
+    from,
+    to,
+  );
   const startDate = series[0]?.date ?? from;
   const told =
     input.balances.length > 0 &&
@@ -87,16 +95,20 @@ export const portfolioReturns = (
   const contributions = told ? contributionsSummary(paidIn, "", asOf) : null;
   // Money moved into a new account is in the start of both, so the total starts without it.
   const twice =
-    contributionsSummary(received, "", asOf).netCents + countedTwice(input, returns.accounts);
+    contributionsSummary(received, "", asOf).netCents +
+    countedTwice(input, returns.accounts) +
+    startCountedForParts(input, returns.accounts, from);
   const startValueCents =
     portfolio.startValueCents === null ? null : portfolio.startValueCents - twice;
   return {
     ...returns,
+    depositsKnown,
     series,
     contributions,
     portfolio: {
       ...portfolio,
       startValueCents,
+      marketChangeCents: former.length ? null : portfolio.marketChangeCents,
       valueChangeCents:
         startValueCents === null || portfolio.valueCents === null
           ? null
