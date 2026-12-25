@@ -78,6 +78,36 @@
 .rv-card:focus {
   outline: none;
 }
+.rv-card {
+  touch-action: pan-y pinch-zoom;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.rv-card.leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  animation: rv-fly var(--dur-fast) var(--ease) both;
+}
+@keyframes rv-fly {
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+.rv-stage[data-swiping],
+.rv-stage:has(.rv-card.leaving) {
+  overflow-x: clip;
+}
+.rv-swipe-mark {
+  position: absolute;
+  top: 80px;
+  left: var(--s5);
+  color: var(--accent-text);
+  visibility: hidden;
+}
+.rv-stage[data-swiping] .rv-swipe-mark {
+  visibility: visible;
+}
 .rv-card.compact {
   min-height: 0;
 }
