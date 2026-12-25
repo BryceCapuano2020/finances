@@ -70,14 +70,19 @@ describe("a rule's page", () => {
     expect(ids(await search({ rule: "rz" }))).toEqual(shown.rows.map((t) => t.id));
   });
 
-  it("lists every row it counts, a replaced pending copy too", async () => {
+  it("counts a replaced pending copy once, everywhere a rule is read", async () => {
     const source = { accountId: "a2" };
     const { page, search } = await setup([
       hit("monarch:p", "2029-12-05", { ...source, pending: true }),
       hit("plaid:q", "2029-12-06", source),
     ]);
-    const counted = (await page({ rule: "rz" })).rule_page.matches;
-    expect(ids(await search({ rule: "rz" }))).toHaveLength(counted);
+    const rules = { sections: ["rules"], response_format: "detailed" };
+    const preview = { id: "rz", criteria: { merchant: { op: "contains", value: "Zed" } } };
+    const listed = (await page(rules)).rules.find((r: { id: string }) => r.id === "rz");
+    expect((await page({ rule: "rz" })).rule_page.matches).toBe(1);
+    expect(listed.matches).toBe(1);
+    expect((await page({ preview_rule: preview })).preview.transaction_ids).toEqual(["plaid:q"]);
+    expect(ids(await search({ rule: "rz" }))).toEqual(["plaid:q"]);
   });
 
   it("gives no average before a month is complete", async () => {

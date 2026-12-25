@@ -1,11 +1,11 @@
 import {
-  analyzeRules,
   camelKeys,
   categoryObject,
   countTransactions,
   describePreferences,
   type PreferenceInfo,
   ruleActionsArgs,
+  ruleStats,
   arg as s,
   snakeKeys,
   type TransactionQuery,
@@ -126,7 +126,7 @@ export const getReference = readTool({
     const used =
       detailed && rules.length && ctx.connection.accountIds === "all"
         ? new Map(
-            analyzeRules(rules, (await loadSnapshot(ctx)).transactions).map((u) => [
+            ruleStats(await loadSnapshot(ctx), rules).map((u) => [
               u.id,
               {
                 matches: u.matchIds.length,
