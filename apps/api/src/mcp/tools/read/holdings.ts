@@ -108,6 +108,13 @@ export const getHoldings = readTool({
       ),
     );
 
+    // Cash is what the balance leaves over, so an unknown holding value leaves it unknown too.
+    const cashOf = (id: string) => {
+      const own = rows.find((x) => x.id === id)?.rows ?? [];
+      if (own.some((x) => x.valueCents === null)) return null;
+      return own.find((x) => x.symbol === null)?.valueCents ?? 0;
+    };
+
     const query = JSON.stringify({ from, to, account: input.account });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
@@ -122,9 +129,7 @@ export const getHoldings = readTool({
         twr_pct: r.twr ? percent(r.twr.total) : null,
         twr_annualized_pct: r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
         holdings_as_of: heldOn.get(r.accountId) ?? null,
-        cash_cents:
-          rows.find((x) => x.id === r.accountId)?.rows.find((x) => x.symbol === null)?.valueCents ??
-          0,
+        cash_cents: cashOf(r.accountId),
       })),
       holdings: page.rows,
       next_cursor: page.next_cursor,

@@ -108,8 +108,8 @@ export const account: View = (context, params = {}) => {
                 gainArrow: gain?.arrow ?? null,
                 gain: gain ? money.formatDollars(gain.size) : null,
                 gainRatio: h.gainRatio ? formatPercent(Math.abs(h.gainRatio)) : null,
-                value: money.formatDollars(h.shownCents),
-                portion: `${h.sharePercent}%`,
+                value: h.shownCents === null ? "-" : money.formatDollars(h.shownCents),
+                portion: h.sharePercent === null ? "-" : `${h.sharePercent}%`,
               };
             })
           : [],

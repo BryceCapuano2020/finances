@@ -256,10 +256,18 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
         holdings.map((h) =>
           db
             .prepare(
-              `INSERT INTO holdings (account_id, symbol, quantity, value_cents, cost_basis_cents)
-               VALUES (?, ?, ?, ?, ?)`,
+              `INSERT INTO holdings (account_id, symbol, quantity, value_cents, cost_basis_cents,
+                 quantity_unknown, value_unknown) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             )
-            .bind(accountId, h.symbol, h.quantity, h.valueCents, h.costBasisCents),
+            .bind(
+              accountId,
+              h.symbol,
+              h.quantity ?? 0,
+              h.valueCents ?? 0,
+              h.costBasisCents,
+              h.quantity === null ? 1 : 0,
+              h.valueCents === null ? 1 : 0,
+            ),
         ),
       );
     },

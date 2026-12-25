@@ -33,7 +33,7 @@ describe("demo holdings", () => {
       ["BND", 5, -0.1],
       [null, 2, null],
     ]);
-    expect(rows.reduce((sum, r) => sum + r.sharePercent, 0)).toBe(101);
+    expect(rows.reduce((sum, r) => sum + (r.sharePercent ?? 0), 0)).toBe(101);
   });
 });
 
