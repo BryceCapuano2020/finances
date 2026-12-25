@@ -173,6 +173,13 @@ describe("the rules every add form shares", () => {
     ]);
   });
 
+  it("tells two hand accounts of one name apart", () => {
+    const made = (id: string) => account({ id, name: "Cash", openedOn: "2030-03-01" });
+    const [first, second] = [newHandId(1_000, "a"), newHandId(2_000, "b")];
+    const shown = withHandBalances([made(first), made(second)], []);
+    expect(handAccountChoices(shown).map((c) => c.name)).toEqual(["Cash", "Cash 2", "Other"]);
+  });
+
   it.each([
     ["cash", false, "Cash left"],
     ["cash", true, "Cash now"],

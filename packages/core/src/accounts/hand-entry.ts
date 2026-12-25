@@ -1,4 +1,5 @@
 import type { Account, Cents, IsoDate, Snapshot } from "../domain.ts";
+import { accountRowName } from "./name.ts";
 
 export const NEW_HAND_ACCOUNTS = ["cash", "other"] as const;
 export type NewHandAccount = (typeof NEW_HAND_ACCOUNTS)[number];
@@ -23,10 +24,9 @@ export interface HandChoice {
 }
 
 export const handAccountChoices = (accounts: Account[]): HandChoice[] => {
-  const open = accounts
-    .filter((a) => a.openedOn && !a.closedOn && !a.hidden)
-    .map((a) => ({ accountId: a.id, newAccount: null, name: a.userName ?? a.name }));
-  const names = new Set(open.map((c) => c.name.toLowerCase()));
+  const hand = accounts.filter((a) => a.openedOn && !a.closedOn && !a.hidden);
+  const open = hand.map((a) => ({ accountId: a.id, newAccount: null, name: accountRowName(a) }));
+  const names = new Set(hand.map((a) => (a.userName ?? a.name).toLowerCase()));
   const fresh = NEW_HAND_ACCOUNTS.map((t) => ({
     accountId: null,
     newAccount: t,

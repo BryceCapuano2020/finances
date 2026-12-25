@@ -23,6 +23,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { Segmented } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useAlive } from "../../hooks/useAlive.ts";
+import { announceBankRows } from "../../lib/listEdits.ts";
 import { brandSnapshot, coreSnapshot, filterCategories } from "../../lib/merchant.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
 
@@ -72,12 +73,16 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
         },
         () => true,
       );
-      const undo = () =>
-        editSnapshot(
+      // A live list holds its own rows, so it has to read them again.
+      announceBankRows();
+      const undo = async () => {
+        await editSnapshot(
           (s) => brandSnapshot(withoutHandEntry(coreSnapshot(s), ids)),
           () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
           () => true,
         );
+        announceBankRows();
+      };
       toast.show(`Added ${name}`, {
         label: "Undo",
         run: () => void undo().catch((e) => toast.refuse(errorMessage(e))),
