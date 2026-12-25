@@ -16,13 +16,16 @@ export const fieldRows = (
 ): ChangeRow[] => {
   if (!partial && (!before || !after))
     return [{ entity, entityId, field: WHOLE_RECORD, before, after }];
-  return changedFields(before ?? {}, after ?? {}).map((field) => ({
-    entity,
-    entityId,
-    field,
-    before: before?.[field] ?? null,
-    after: after?.[field] ?? null,
-  }));
+  const fields = changedFields(before ?? {}, after ?? {});
+  return fields
+    .filter((f) => !(entity === "transaction" && f === "bank_merchant"))
+    .map((field) => ({
+      entity,
+      entityId,
+      field,
+      before: before?.[field] ?? null,
+      after: after?.[field] ?? null,
+    }));
 };
 
 export const isStale = (

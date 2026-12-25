@@ -128,7 +128,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ${mergedCategory(7)}, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                ON CONFLICT(id) DO UPDATE SET account_id = excluded.account_id, date = excluded.date,
                  amount_cents = excluded.amount_cents, merchant = excluded.merchant,
-                 bank_merchant = excluded.merchant,
+                 bank_merchant = NULL,
                  raw_description = excluded.raw_description, category_id = excluded.category_id,
                  provider_category = excluded.provider_category,
                  category_confidence = excluded.category_confidence, logo_url = excluded.logo_url,

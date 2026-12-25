@@ -69,6 +69,14 @@ describe("a rule's rename keeps the bank's name for pairing", () => {
     expect(kept?.notes).toBe("with friends");
   });
 
+  it("writes no bank name for a household with no rename", async () => {
+    const { db } = await start("NOTHING");
+    const stored = await db
+      .prepare("SELECT COUNT(*) AS n FROM transactions WHERE bank_merchant IS NOT NULL")
+      .first<number>("n");
+    expect(stored).toBe(0);
+  });
+
   it("stays paired when the apply is undone", async () => {
     const { ledger, shown } = await start("DONE");
     const applied = await ledger.applyRuleToExisting(null, "2026-12-12");
@@ -81,7 +89,7 @@ describe("a rule's rename keeps the bank's name for pairing", () => {
 const migrations = join(import.meta.dirname, "..", "..", "migrations");
 
 describe("the bank's name of a row from before the column", () => {
-  it("is the first name the change log holds, else the name it has", () => {
+  it("is what a rule first wrote over, while a rule's name still stands", () => {
     const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
     const files = readdirSync(migrations).sort();
     const run = (file: string) => db.exec(readFileSync(join(migrations, file), "utf8"));
@@ -89,11 +97,16 @@ describe("the bank's name of a row from before the column", () => {
     const insert = db.prepare(
       "INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, notes, pending, reviewed) VALUES (?, 'a1', '2026-12-10', -100, ?, '', '', 0, 0)",
     );
-    for (const id of ["synced", "older", "plain"]) insert.run(id, "Diner Two");
-    const log = (seq: number, id: string, before: string | null, after: string) => {
-      db.prepare(
-        "INSERT INTO change_batches (seq, id, at, actor_json) VALUES (?, ?, '', '{}')",
-      ).run(seq, `b${seq}`);
+    for (const id of ["renamed", "synced", "merged", "rewritten"]) insert.run(id, "Diner Two");
+    insert.run("plain", "Sample Stall");
+    let seq = 0;
+    const log = (kind: string, id: string, before: string | null, after: string) => {
+      seq += 1;
+      db.prepare("INSERT INTO change_batches (seq, id, at, actor_json) VALUES (?, ?, '', ?)").run(
+        seq,
+        `b${seq}`,
+        JSON.stringify({ kind }),
+      );
       db.prepare(
         "INSERT INTO change_rows (batch_id, tbl, key_json, before_json, after_json) VALUES (?, 'transactions', ?, ?, ?)",
       ).run(
@@ -103,18 +116,19 @@ describe("the bank's name of a row from before the column", () => {
         JSON.stringify({ merchant: after }),
       );
     };
-    log(1, "synced", null, "Sample Diner");
-    log(2, "synced", "Sample Diner", "Diner Co");
-    log(3, "synced", "Diner Co", "Diner Two");
-    log(5, "older", "Diner Co", "Diner Two");
-    log(4, "older", "Sample Diner", "Diner Co");
+    log("rule", "renamed", "Sample Diner", "Diner Co");
+    log("rule", "renamed", "Diner Co", "Diner Two");
+    log("sync", "synced", null, "Sample Diner");
+    log("rule", "synced", "Sample Diner", "Diner Two");
+    log("owner", "merged", "SQ 12", "Diner Two");
+    log("rule", "rewritten", "Old Name", "Diner Co");
     for (const file of files.filter((f) => f >= "0633")) run(file);
-    insert.run("new", "Sample Stall");
     expect(db.prepare("SELECT id, bank_merchant FROM transactions ORDER BY id").all()).toEqual(
       [
-        ["new", "Sample Stall"],
-        ["older", "Sample Diner"],
-        ["plain", "Diner Two"],
+        ["merged", null],
+        ["plain", null],
+        ["renamed", "Sample Diner"],
+        ["rewritten", null],
         ["synced", "Sample Diner"],
       ].map(([id, bank_merchant]) => ({ id, bank_merchant })),
     );

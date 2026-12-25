@@ -30,6 +30,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 const transactionPlan = (row: ChangeRecord, s: TransactionState) => {
   const after: ChangeRecord = { ...row, category_id: s.categoryId, merchant: s.merchant };
+  if (s.merchant !== row.merchant) {
+    const bank = row.bank_merchant ?? (row.merchant as string);
+    after.bank_merchant = s.merchant === bank ? null : bank;
+  }
   if (same(row, after)) return null;
   const { id: _, ...values } = after;
   return {
