@@ -1,4 +1,4 @@
-import { addMonths } from "../dates.ts";
+import { addMonths, isIsoMonth } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { categoryAverages } from "./averages.ts";
@@ -39,6 +39,9 @@ export interface MerchantSpend {
 
 const ofCategory = (snapshot: Snapshot, categoryId: string, month: IsoMonth) =>
   countedSpending(snapshot, month, true).filter((t) => t.categoryId === categoryId);
+
+export const categoryBarsEnd = (current: IsoMonth, asked: string | null): IsoMonth =>
+  asked && isIsoMonth(asked) && asked < addMonths(current, -CATEGORY_MONTHS) ? asked : current;
 
 export const categoryMonthly = (
   snapshot: Snapshot,

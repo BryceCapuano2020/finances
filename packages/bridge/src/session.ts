@@ -10,8 +10,17 @@ import type { Change, Reply } from "./change.ts";
 import { keptBankEdits } from "./connection-edits.ts";
 import { makers } from "./edits.ts";
 import { encode } from "./encode.ts";
+import {
+  FINDS_OLDER_ROWS,
+  type History,
+  historyInput,
+  historyState,
+  readsHistory,
+  widened,
+} from "./history.ts";
 import { type Input, parseInput } from "./input.ts";
 import { LIST_NAMES, type Lists } from "./lists.ts";
+import type { View } from "./views/context.ts";
 import { views } from "./views/index.ts";
 import { applied, type World } from "./world.ts";
 
@@ -47,6 +56,8 @@ interface Held {
   pages: Map<string, Pages>;
   reread?: Reread;
   longer?: { of: World; value: Snapshot | "failed" };
+  history?: History | undefined;
+  asked?: { of: Snapshot; mark: number } | undefined;
 }
 
 let held: Held | null = null;
@@ -91,7 +102,16 @@ export const open = (json: string, today: string, since?: number): string =>
     const kept = { ...lists, ...keptBankEdits(before, since !== undefined), ...snapshot };
     const saved = replay({ snapshot: kept, older }, missed);
     const pages = held?.pages ?? new Map();
-    held = { saved, shown: replay(saved, pending(edits)), today, edits, answers: new Map(), pages };
+    held = {
+      saved,
+      shown: replay(saved, pending(edits)),
+      today,
+      edits,
+      answers: new Map(),
+      pages,
+      history: held?.history,
+      asked: held?.asked,
+    };
     return { changed: missed.length > 0 };
   });
 
@@ -119,8 +139,56 @@ export const putLonger = (json: string): string =>
     return { put: true };
   });
 
+const patched = (value: Snapshot, edits: Made[]): Snapshot =>
+  replay({ snapshot: value, older: [] }, edits).snapshot;
+
+export const historyRequest = (retry = false): string =>
+  answer(() => {
+    const state = current();
+    if (retry) {
+      delete state.history;
+      state.answers.clear();
+    }
+    const known = historyState(state.history, state.saved.snapshot);
+    if (known === "ready" || known === "failed") return { request: null };
+    state.asked = { of: state.saved.snapshot, mark: confirmations };
+    return { request: { method: "GET", path: `api/snapshot?to=${state.today}` } };
+  });
+
+export const putHistory = (json: string): string =>
+  answer(() => {
+    const state = current();
+    const { asked } = state;
+    if (!asked) return { put: false };
+    const missed = state.edits.filter((e) => e.confirmed !== null && e.confirmed > asked.mark);
+    const value = json ? patched(parseSnapshot(json), missed) : "failed";
+    state.history = { of: asked.of, value };
+    delete state.asked;
+    show(state);
+    return { put: true };
+  });
+
 export const close = (): void => {
   held = null;
+};
+
+const drawn = (state: Held, name: string, make: View, params: Input): object => {
+  const { shown, today, history } = state;
+  const longer = state.longer?.of === shown ? { longer: state.longer.value } : {};
+  const input = { ...params, ...longer };
+  const { snapshot } = shown;
+  const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, history).older : shown.older;
+  if (!readsHistory(name, params, shown, today, history))
+    return make({ snapshot, older, today }, input);
+  const status = historyState(history, state.saved.snapshot);
+  if (!history || history.value === "failed" || status === "loading") return { historyRead: status };
+  const data = patched(history.value, pending(state.edits));
+  const long = historyInput(name, input, snapshot, data, today);
+  return {
+    ...make({ snapshot: long.snapshot, older, today }, long.params),
+    ...long.extra,
+    historyRead: status,
+  };
 };
 
 export const view = (name: string, params: string): string => {
@@ -131,10 +199,7 @@ export const view = (name: string, params: string): string => {
     if (known !== undefined) return known;
     const make = Object.hasOwn(views, name) ? views[name] : undefined;
     if (!make) throw new Error(`Unknown view: ${name}`);
-    const { snapshot, older } = state.shown;
-    const longer = state.longer?.of === state.shown ? { longer: state.longer.value } : {};
-    const input = { ...parseInput(params), ...longer };
-    const made = encode(make({ snapshot, older, today: state.today }, input));
+    const made = encode(drawn(state, name, make, parseInput(params)));
     state.answers.set(key, made);
     return made;
   } catch (error) {
@@ -146,7 +211,7 @@ const undoing = (state: Held, token: number): Change => {
   const made = state.edits.find((e) => e.token === token && !e.undone);
   if (!made?.change.undo) throw new Error("Nothing to undo");
   made.undone = true;
-  return made.change.undo(made.replies, state.shown);
+  return made.change.undo(made.replies, widened(state.shown, state.history));
 };
 
 export const edit = (name: string, input: string): string =>
@@ -158,7 +223,7 @@ export const edit = (name: string, input: string): string =>
     let undoes: number | null = null;
     const change = make(
       {
-        world: state.shown,
+        world: widened(state.shown, state.history),
         today: state.today,
         localId: `local-${token}`,
         undo: (of) => {
@@ -192,6 +257,9 @@ export const confirm = (token: number, replies: string[] = []): void => {
   if (made.change.settle) made.change.apply = made.change.settle(made.replies);
   made.confirmed = ++confirmations;
   held.saved = applied(held.saved, made.change.apply);
+  const { history } = held;
+  if (history && history.value !== "failed")
+    held.history = { ...history, value: patched(history.value, [made]) };
   show(held);
 };
 

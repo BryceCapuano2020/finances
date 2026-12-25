@@ -258,6 +258,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
     }
 
     public var period: PeriodBarView
+    public var linkMonth: String?
     public var longer: Longer?
     public var upcoming: String?
     public var headline: Headline

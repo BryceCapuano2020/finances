@@ -33,7 +33,7 @@ import { layoutSankey, type PlacedNode } from "./cash-flow-layout.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { shortDate } from "./dates.ts";
 import { longerRows } from "./longer-rows.ts";
-import { periodLabel } from "./period.ts";
+import { linkMonth, periodLabel } from "./period.ts";
 import { inTone, type Tone } from "./row.ts";
 import { listRows } from "./transactions.ts";
 
@@ -218,6 +218,7 @@ export const cashFlow: View = (context, params: Params = {}) => {
 
   return {
     label: periodLabel(period),
+    linkMonth: linkMonth(period, today),
     canProject,
     projected,
     compare,

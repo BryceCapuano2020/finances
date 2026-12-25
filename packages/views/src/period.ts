@@ -1,6 +1,7 @@
 import {
   addDays,
   type IsoDate,
+  type IsoMonth,
   monthOf,
   type Period,
   periodContains,
@@ -30,6 +31,11 @@ export const withKind = (period: Period, kind: Period["kind"], today: IsoDate): 
 
 export const budgetMonth = (period: Period): string =>
   monthOf(period.kind === "week" ? addDays(period.start, WEEK_MIDDLE) : period.start);
+
+export const linkMonth = (period: Period, today: IsoDate): IsoMonth | null => {
+  const month = budgetMonth(period);
+  return month < monthOf(today) ? month : null;
+};
 
 export const monthOnly = (period: Period, today: IsoDate): Period => {
   if (period.kind === "month") return period;

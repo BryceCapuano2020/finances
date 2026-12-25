@@ -7,6 +7,7 @@ struct CashFlowScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var view: CashFlowView?
     @State private var failed = false
+    @State private var history: HistoryState?
     @State private var choices = CashFlowChoices()
     @State private var width = 0
     @State private var picked: Picked?
@@ -37,6 +38,8 @@ struct CashFlowScreen: View {
             if let view {
                 figures(view)
                 flow(view)
+            } else if history == .failed {
+                HistoryFailedLines()
             } else if failed {
                 ErrorLine(text: "Cash flow unavailable")
             } else if store.hasData || store.sync == .syncing {
@@ -149,10 +152,11 @@ struct CashFlowScreen: View {
             if let node = asked.node { picked = Picked(id: node) }
             if self.params != params { return }
         }
-        let loaded: CashFlowView? = await store.view("cashFlow", params)
+        let read: Read<CashFlowView>? = await store.read("cashFlow", params)
         guard !Task.isCancelled else { return }
-        view = loaded
-        failed = loaded == nil && store.hasData
+        view = read?.value
+        history = read?.history
+        failed = read == nil && store.hasData
     }
 }
 

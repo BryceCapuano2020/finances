@@ -6,6 +6,7 @@ private struct ViewLoader<Params: Encodable & Sendable & Hashable, Value: Decoda
     let name: String
     let params: Params?
     @Binding var value: Value?
+    let history: Binding<HistoryState?>?
 
     private struct Key: Hashable {
         let revision: Int
@@ -18,16 +19,18 @@ private struct ViewLoader<Params: Encodable & Sendable & Hashable, Value: Decoda
                 value = nil
                 return
             }
-            value = await store.view(name, params)
+            let read: Read<Value>? = await store.read(name, params)
+            value = read?.value
+            history?.wrappedValue = read?.history
         }
     }
 }
 
 extension View {
     func loading<Value: Decodable & Sendable>(
-        _ value: Binding<Value?>, from name: String,
+        _ value: Binding<Value?>, history: Binding<HistoryState?>? = nil, from name: String,
         with params: (some Encodable & Sendable & Hashable)? = NoParams()
     ) -> some View {
-        modifier(ViewLoader(name: name, params: params, value: value))
+        modifier(ViewLoader(name: name, params: params, value: value, history: history))
     }
 }
