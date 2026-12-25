@@ -10,6 +10,14 @@ const FIELD_LABELS: Record<string, string> = {
   tag_ids: "Tags",
   criteria_json: "Match",
   actions_json: "Actions",
+  closed_on: "Closed",
+  part_of: "Part of",
+  part_cents: "Part amount",
+  part_on: "Part since",
+  official_name: "Bank name",
+  mask: "Number ends",
+  external_id: "Bank id",
+  persistent_account_id: "Bank id",
 };
 
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

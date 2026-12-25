@@ -29,13 +29,31 @@ export const RunBlockers = ({ refusal }: { refusal: RunRefusal }) => (
   </div>
 );
 
+const showBatch = (id: string) => {
+  const row = document.querySelector<HTMLElement>(`[data-batch~="${id}"]`);
+  row?.scrollIntoView({ block: "center" });
+  row?.focus();
+};
+
+export const UndoFirst = ({ blocker: { id = "", name, date = "" } }: { blocker: Blocker }) => (
+  <div className="act-ask">
+    <span role="status">
+      Undo{" "}
+      <button type="button" className="act-jump" onClick={() => showBatch(id)}>
+        {name}, {dayLabel(date)}
+      </button>{" "}
+      first
+    </span>
+  </div>
+);
+
 export const RunQuestion = ({
-  edits,
+  says,
   busy,
   onCancel,
   onConfirm,
 }: {
-  edits: number;
+  says: string;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -43,15 +61,15 @@ export const RunQuestion = ({
   const cancel = useRef<HTMLButtonElement>(null);
   // In the same commit as the question, so a late focus cannot take it from Confirm.
   useLayoutEffect(() => {
-    if (edits) cancel.current?.focus();
-  }, [edits]);
+    if (says) cancel.current?.focus();
+  }, [says]);
   const onKey = (e: { key: string; repeat: boolean; preventDefault: () => void }) => {
     if (e.repeat && e.key === "Enter") e.preventDefault();
     if (e.key === "Escape" && !busy) onCancel();
   };
   return (
     <div className="act-ask confirm">
-      <span role="status">{edits === 1 ? "1 edit" : `${edits} edits`} would be lost</span>
+      <span role="status">{says}</span>
       <span className="act-ask-actions">
         <button
           type="button"

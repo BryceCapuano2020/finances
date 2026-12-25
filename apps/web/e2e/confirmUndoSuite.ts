@@ -70,7 +70,7 @@ const open = async (page: Page, answers: Answer[], run = RUNS[0] as (typeof RUNS
   return {
     sent,
     row,
-    undo: row.getByRole("button", { name: "Undo sync" }),
+    undo: row.getByRole("button", { name: /^Undo (sync|linking) / }),
     confirm: row.getByRole("button", { name: "Confirm undo" }),
     cancel: row.getByRole("button", { name: "Cancel" }),
   };
@@ -149,6 +149,10 @@ export const defineConfirmUndoTests = () => {
             run,
           );
           await ui.undo.click();
+          if (run.id !== "run-a3") {
+            await expect(ui.row).toContainText("Removes accounts from");
+            await ui.confirm.click();
+          }
           await expect(ui.row).toContainText("3 edits would be lost");
           await expect(ui.undo).toHaveCount(0);
           await expect(ui.row.getByRole("button")).toHaveText(["Cancel", "Confirm undo"]);

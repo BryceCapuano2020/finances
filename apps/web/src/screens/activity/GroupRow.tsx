@@ -11,6 +11,8 @@ import {
   groupSummary,
   timeLabel,
 } from "../../lib/activity.ts";
+import type { Blocker } from "../../lib/syncRuns.ts";
+import { UndoFirst } from "./RunQuestion.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
 const ICONS = { user: User, agent: Bot };
@@ -32,12 +34,14 @@ export const GroupRow = ({
   group,
   nameOf,
   busy,
+  blocker = null,
   onUndo,
   onRedo,
 }: {
   group: ChangeGroup;
   nameOf: NameOf;
   busy: boolean;
+  blocker?: Blocker | null;
   onUndo: (group: ChangeGroup) => unknown;
   onRedo: (group: ChangeGroup) => unknown;
 }) => {
@@ -55,6 +59,7 @@ export const GroupRow = ({
       tabIndex={-1}
       className={`act-group${group.undoneBy ? " undone" : ""}`}
       data-group={newest.id}
+      data-batch={group.batches.map((b) => b.id).join(" ")}
     >
       <div className="act-row">
         <div className="act-cells">
@@ -100,6 +105,7 @@ export const GroupRow = ({
           )}
         </span>
       </div>
+      {blocker ? <UndoFirst blocker={blocker} /> : null}
       <button
         type="button"
         className="act-more act-group-toggle"

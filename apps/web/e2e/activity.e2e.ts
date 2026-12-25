@@ -165,7 +165,7 @@ test.describe("activity", () => {
 
   test("a sync batch shows counts and no Undo", async ({ page }) => {
     await openDemo(page, "/settings/activity");
-    const sync = batch(page, "Plaid sync");
+    const sync = batch(page, "Bank sync");
     await expect(sync).toContainText("14 added");
     await expect(sync).toContainText("2 updated");
     await expect(sync.getByRole("button", { name: /Undo/ })).toHaveCount(0);

@@ -59,6 +59,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.act-run:not(.act-paused) .act-name {
+  white-space: normal;
+}
 .act-ico {
   flex: none;
   width: 28px;
@@ -321,6 +324,9 @@
     flex: 1 1 64px;
     min-width: 64px;
   }
+  .act-what > .act-obj:has(+ .act-pill:last-child) {
+    flex: 0 1 auto;
+  }
   .act-what > .act-field {
     flex: none;
     max-width: 8em;
@@ -521,6 +527,15 @@
   gap: var(--s2) var(--s3);
   padding: var(--s2);
   font-size: 13px;
+}
+.act-jump {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .act-ask-actions {
   display: flex;

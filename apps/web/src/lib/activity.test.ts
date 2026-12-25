@@ -33,7 +33,7 @@ const nameOf = nameLookup(categories, tags);
 describe("activity", () => {
   it("names actors", () => {
     expect(actorView({ kind: "user" }).name).toBe("You");
-    expect(actorView({ kind: "sync", source: "plaid" }).name).toBe("Plaid sync");
+    expect(actorView({ kind: "sync", source: "plaid" }).name).toBe("Bank sync");
     expect(actorView({ kind: "agent", clientId: "a", name: "Claude" }).name).toBe("Claude");
   });
 

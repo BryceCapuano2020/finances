@@ -139,7 +139,7 @@ for (const size of SIZES) {
   });
 }
 
-test("a link made again after Undo has its own Undo sync", async ({ page }) => {
+test("a link made again after Undo has its own Undo", async ({ page }) => {
   const link = (id: string, at: string, over = {}) => ({
     id,
     at,
@@ -171,7 +171,7 @@ test("a link made again after Undo has its own Undo sync", async ({ page }) => {
   });
   const runs = page.locator("li.act-run[data-run='link:item1']");
   await expect(runs).toHaveCount(2);
-  await expect(runs.first().getByRole("button", { name: /^Undo sync/ })).toBeVisible();
+  await expect(runs.first().getByRole("button", { name: /^Undo linking/ })).toBeVisible();
   await expect(runs.nth(1)).toContainText("Undone");
-  await expect(runs.nth(1).getByRole("button", { name: /^Undo sync/ })).toHaveCount(0);
+  await expect(runs.nth(1).getByRole("button", { name: /^Undo linking/ })).toHaveCount(0);
 });

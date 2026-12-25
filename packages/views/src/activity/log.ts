@@ -1,4 +1,5 @@
 import {
+  type Account,
   type ActivityEntry,
   type AmountTone,
   type Category,
@@ -12,6 +13,7 @@ import {
   groupUndoRows,
   inverseRows,
   isLinkRow,
+  laterChange,
   linkItem,
   linkStates,
   movedCents,
@@ -84,14 +86,16 @@ const FLAG_FIELDS = new Set([
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const nameLookup =
-  (categories: Category[], tags: Tag[] = []): NameOf =>
+  (categories: Category[], tags: Tag[] = [], accounts: Account[] = []): NameOf =>
   (field, value) => {
+    if (field === "part_of" && value !== null)
+      return accounts.find((a) => a.id === value)?.name ?? "Removed account";
     if (CATEGORY_FIELDS.has(field)) {
       if (value === null) return "Uncategorized";
       return categories.find((c) => c.id === value)?.name ?? "Deleted category";
     }
     if (field === "tag_ids") {
-      if (Array.isArray(value)) return value.length === 0 ? "None" : undefined;
+      if (Array.isArray(value)) return undefined;
       return tags.find((t) => t.id === value)?.name ?? "Deleted tag";
     }
     if (field === "value_json" && (value === "true" || value === "false"))
@@ -105,7 +109,8 @@ export const actorView = (actor: ChangeActor): ActorView => {
   if (actor.kind === "user") return { kind: "user", name: "You" };
   if (actor.kind === "rule") return { kind: "rule", name: actor.name };
   if (actor.kind === "agent") return { kind: "agent", name: actor.name };
-  return { kind: "sync", name: actor.source === "plaid" ? "Plaid sync" : sentence(actor.source) };
+  const name = actor.source === "plaid" ? (actor.name ?? "Bank sync") : sentence(actor.source);
+  return { kind: "sync", name };
 };
 
 const clock = (at: string): Date => new Date(at);
@@ -125,16 +130,40 @@ const dayOf = (at: string): string => {
 
 export const dayLabel = shortDate;
 
+export const laterBlocker = (
+  undone: ChangeBatch[],
+  batches: ChangeBatch[],
+  nameOf: NameOf,
+  money: MoneyFormat,
+) => {
+  const later = laterChange(undone, batches);
+  if (!later) return null;
+  const name = later.row.label ?? batchSummary(later.batch, nameOf, money).what;
+  return { type: "account" as const, id: later.batch.id, name, date: dayOf(later.batch.at) };
+};
+
+export const feedTitle = ({ counts, rows }: ChangeBatch): string => {
+  if (counts && counts.added + counts.updated + counts.removed > 0) return "Bank feed";
+  return rows.some((r) => r.entity === "account") ? "Accounts updated" : "No new transactions";
+};
+
 export const batchSummary = (
   batch: ChangeBatch,
   nameOf: NameOf,
   money: MoneyFormat,
+  day = dayOf(batch.at),
 ): ChangeSummary => {
-  const summary = changeSummary(batch, nameOf, moneyOptions(money));
+  const summary = changeSummary(batch, nameOf, { ...moneyOptions(money), day });
   if (!batch.undoes) return summary;
   if (summary.to === "Created") return { ...summary, to: "Restored" };
   return { ...summary, what: `Undo ${summary.what}` };
 };
+
+export const historySummary = (
+  batch: ChangeBatch,
+  nameOf: NameOf,
+  money: MoneyFormat,
+): ChangeSummary => batchSummary(batch, nameOf, money, batch.at.slice(0, 10));
 
 const rowDate = (date: string | undefined): string => {
   if (!date) return "";
@@ -162,7 +191,7 @@ const rowView = (
           : "Created"
         : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions(money)),
-    after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions(money)),
+    after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions(money)) || "Removed",
     amount: moneyView(money, rowAmountCents(row), rowTone(row)),
   };
 };
@@ -290,7 +319,7 @@ export const groupSummary = (
   const net = changeSummary(
     { ...newest, rows: group.rows.length ? group.rows : newest.rows },
     nameOf,
-    moneyOptions(money),
+    { ...moneyOptions(money), day: dayOf(newest.at) },
   );
   if (group.noNet) return { ...net, from: null, to: "No net change" };
   if (group.created) return { ...net, from: null, to: "Created" };
