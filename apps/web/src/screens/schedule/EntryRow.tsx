@@ -5,6 +5,8 @@ import { Chip, type ChipTone } from "../../components/Chip.tsx";
 import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
 import { usePhone } from "../../hooks/usePhone.ts";
+import { PER_YEAR } from "../../lib/copy.ts";
+import { formatDollars } from "../../lib/format.ts";
 import {
   amountText,
   cadenceText,
@@ -45,7 +47,15 @@ const offerName: Record<ProposedEdit["reason"], string> = {
   payee: "new name",
 };
 
-export const EntryRow = ({ row, actions }: { row: ScheduleRow; actions: RowActions }) => {
+export const EntryRow = ({
+  row,
+  cost,
+  actions,
+}: {
+  row: ScheduleRow;
+  cost: number | undefined;
+  actions: RowActions;
+}) => {
   const { snapshot, today } = useData();
   const phone = usePhone();
   const { entry, title, edits } = row;
@@ -77,10 +87,17 @@ export const EntryRow = ({ row, actions }: { row: ScheduleRow; actions: RowActio
             {problem ?? cadenceText(row, today)}
           </span>
         </div>
-        <FitText
-          className={`num sched-amount${entry.amountCents > 0 ? " pos" : ""}`}
-          text={amountText(row)}
-        />
+        <div className="sched-money">
+          <FitText
+            className={`num sched-amount${entry.amountCents > 0 ? " pos" : ""}`}
+            text={amountText(row)}
+          />
+          {cost === undefined ? null : (
+            <span className="sched-yearly" data-yearly>
+              {PER_YEAR} <span className="num">{formatDollars(cost)}</span>
+            </span>
+          )}
+        </div>
         <span className="num sched-date">{dateText(row, today)}</span>
         <span className="sched-status">
           {status ? <Chip tone={status[1]}>{status[0]}</Chip> : null}

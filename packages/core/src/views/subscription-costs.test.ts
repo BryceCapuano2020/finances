@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { demoSnapshot } from "../demo/index.ts";
+import type { Snapshot } from "../domain.ts";
+import type { ScheduleEntry } from "../schedule/index.ts";
+import { entry, monthly } from "../testkit/schedule.ts";
+import { subscriptionCosts } from "./subscription-costs.ts";
+
+const TODAY = "2031-12-24";
+const yearly = { every: "month", interval: 12, day: 5 } as const;
+const sub = (over: Partial<ScheduleEntry> = {}) =>
+  entry({
+    name: "Tidepool",
+    kind: "subscription",
+    amountCents: -1200,
+    anchor: "2032-01-05",
+    cadence: monthly(5),
+    ...over,
+  });
+const costs = (entries: ScheduleEntry[], whole = false) => {
+  const snapshot: Snapshot = { ...demoSnapshot(), schedule: entries };
+  return subscriptionCosts(snapshot, TODAY, { whole });
+};
+
+describe("subscriptionCosts", () => {
+  it.each([
+    ["weekly", { every: "week", interval: 1 }, 52 * 1200],
+    ["monthly", monthly(5), 12 * 1200],
+    ["quarterly", { every: "month", interval: 3, day: 5 }, 4 * 1200],
+    ["twice a month", { every: "half-month", days: [1, 15] }, 24 * 1200],
+  ] as const)("is the present amount times its rhythm for a %s one", (_, cadence, cents) => {
+    expect(costs([sub({ cadence })]).rows.get("Tidepool")).toBe(cents);
+    expect(costs([sub({ cadence })]).totalCents).toBe(cents);
+  });
+
+  it("uses the amount the row shows when it varies", () => {
+    expect(costs([sub({ amountVaries: true })]).rows.get("Tidepool")).toBe(14_400);
+  });
+
+  it("counts a yearly one in the total without a line of its own", () => {
+    const both = costs([sub({ cadence: yearly }), sub({ name: "Harbor" })]);
+    expect([...both.rows.keys()]).toEqual(["Harbor"]);
+    expect(both.totalCents).toBe(1200 + 14_400);
+    expect(costs([sub({ cadence: yearly })]).totalCents).toBe(1200);
+  });
+
+  it.each([
+    ["a bill", { kind: "bill" }],
+    ["an ended one", { endsOn: "2031-11-05" }],
+    ["one ending today", { endsOn: TODAY }],
+    ["a dismissed one", { state: "dismissed" }],
+    ["a weak suggestion", { state: "suggested", strength: "weak" }],
+    ["one with no rhythm", { cadence: { every: "unknown" } }],
+  ] as const)("leaves out %s", (_, over) => {
+    expect(costs([sub(over)])).toEqual({ rows: new Map(), totalCents: null });
+  });
+
+  it("totals the rows as they are shown", () => {
+    const two = [
+      sub({ amountCents: -1204, cadence: yearly }),
+      sub({ name: "Harbor", amountCents: -1204, state: "suggested", strength: "strong" }),
+    ];
+    expect(costs(two, true).totalCents).toBe(1200 + 14_400);
+    expect(costs(two).totalCents).toBe(1204 + 12 * 1204);
+  });
+});

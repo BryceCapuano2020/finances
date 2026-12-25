@@ -1,4 +1,4 @@
-import { BILL_PAYMENTS, billView, monthOf, parentId } from "@finances/core";
+import { BILL_PAYMENTS, billView, monthOf, parentId, subscriptionCosts } from "@finances/core";
 import { Check, Clock, EyeOff } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -13,7 +13,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { useListedRows } from "../../hooks/useListedRows.ts";
 import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
-import { NOT_SAVED_TRY_AGAIN, PLAN_NOT_SAVED } from "../../lib/copy.ts";
+import { NOT_SAVED_TRY_AGAIN, PER_YEAR, PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { shortDate, shortDay } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
 import { categoryHref, transactionsHref } from "../../lib/hashRoute.ts";
@@ -62,10 +62,18 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
   const { read, loading, failed } = useListedRows(listed, older, BILL_PAYMENTS);
   const payments = useMemo(() => viewOf(read)?.payments ?? [], [viewOf, read]);
   const loaded = new Set(snapshot.transactions.map((t) => t.id));
+  const costs = useMemo(
+    () => subscriptionCosts(coreSnapshot(snapshot), today, viewOptions()),
+    [snapshot, today],
+  );
   if (!bill) return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;
   const category = snapshot.categories.find((c) => c.id === bill.categoryId);
   const status = STATUS[bill.cleared ? "cleared" : bill.status];
   const StatusIcon = status.icon;
+  const yearly = bill.streamIds.flatMap((entryId) => {
+    const cents = costs.rows.get(entryId);
+    return cents === undefined ? [] : [[entryId, cents] as const];
+  });
 
   const notABill = () => {
     onClose();
@@ -116,6 +124,21 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
             />
           </PropertyRow>
         )}
+        {yearly.map(([entryId, cents]) => (
+          <PropertyRow
+            key={entryId}
+            label={
+              yearly.length > 1
+                ? (snapshot.schedule?.find((e) => e.id === entryId)?.name ?? bill.name)
+                : PER_YEAR
+            }
+          >
+            {yearly.length > 1 ? <span className="muted small">{PER_YEAR}</span> : null}
+            <span className="num" data-yearly>
+              {formatDollars(cents)}
+            </span>
+          </PropertyRow>
+        ))}
         {category ? (
           <PropertyRow label="Category">
             {variant === "page" ? (
