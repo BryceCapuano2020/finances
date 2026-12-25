@@ -65,7 +65,6 @@ const otherBank = {
   id: "monarch:other",
   institution: "Elsewhere Credit Union",
   type: "credit" as const,
-  closedOn: "2030-10-01",
 };
 const fitting = { id: "monarch:m1", name: "Everyday Checking", institution: "Test Bank" };
 
@@ -87,6 +86,7 @@ describe("skip review when nothing can match", () => {
 
   it("links with no review once history is ready, and shows one link row with Undo", async () => {
     const { db, send } = await setup([otherBank]);
+    await db.prepare("UPDATE accounts SET closed_on = '2030-10-01'").run();
     expect(await status(db)).toBe("preview");
     await send("/items");
     await send("/items");
