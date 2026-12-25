@@ -117,7 +117,7 @@ export const RuleRow = (p: RuleRowProps) => {
       <a
         className="rule-matches num"
         href={ruleHref(rule.id)}
-        aria-label={`Rule ${p.number} matches`}
+        aria-label={`Rule ${p.number} matches, ${status ?? stats.matchIds.length}`}
         onClick={(e) => e.stopPropagation()}
       >
         {stats.unused ? (
