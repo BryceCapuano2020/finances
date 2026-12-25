@@ -12,6 +12,7 @@ import {
   groupUndoRows,
   inverseRows,
   isLinkRow,
+  laterChange,
   linkItem,
   linkStates,
   movedCents,
@@ -105,7 +106,8 @@ export const actorView = (actor: ChangeActor): ActorView => {
   if (actor.kind === "user") return { kind: "user", name: "You" };
   if (actor.kind === "rule") return { kind: "rule", name: actor.name };
   if (actor.kind === "agent") return { kind: "agent", name: actor.name };
-  return { kind: "sync", name: actor.source === "plaid" ? "Plaid sync" : sentence(actor.source) };
+  const name = actor.source === "plaid" ? (actor.name ?? "Bank sync") : sentence(actor.source);
+  return { kind: "sync", name };
 };
 
 const clock = (at: string): Date => new Date(at);
@@ -124,6 +126,24 @@ const dayOf = (at: string): string => {
 };
 
 export const dayLabel = shortDate;
+
+export const laterBlocker = (
+  undone: ChangeBatch[],
+  batches: ChangeBatch[],
+  nameOf: NameOf,
+  money: MoneyFormat,
+) => {
+  const later = laterChange(undone, batches);
+  if (!later) return null;
+  const { what } = batchSummary(later.batch, nameOf, money);
+  const name = /^\d+ rows$/.test(what) ? (later.row.label ?? what) : what;
+  return { type: "account" as const, id: later.batch.id, name, date: dayOf(later.batch.at) };
+};
+
+export const feedTitle = ({ counts, rows }: ChangeBatch): string => {
+  if (counts && counts.added + counts.updated + counts.removed > 0) return "Bank feed";
+  return rows.some((r) => r.entity === "account") ? "Balances updated" : "No new transactions";
+};
 
 export const batchSummary = (
   batch: ChangeBatch,

@@ -9,6 +9,7 @@ export {
   dayLabel,
   demoUndo,
   entriesByDay,
+  feedTitle,
   groupCount,
   groupId,
   groupUndoBatch,
@@ -40,3 +41,6 @@ export const groupSummary = (group: ChangeGroup, nameOf: NameOf) =>
 
 export const createdValue = (group: ChangeGroup, nameOf: NameOf) =>
   log.createdValue(group, nameOf, shownFormat());
+
+export const laterBlocker = (undone: ChangeBatch[], batches: ChangeBatch[], nameOf: NameOf) =>
+  log.laterBlocker(undone, batches, nameOf, shownFormat());

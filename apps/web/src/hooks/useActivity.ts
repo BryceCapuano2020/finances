@@ -26,7 +26,7 @@ import {
   undoRefusal,
 } from "../lib/activity.ts";
 import { useBankRows } from "../lib/listEdits.ts";
-import type { RunRefusal, SyncRunView } from "../lib/syncRuns.ts";
+import { type RunRefusal, runWords, type SyncRunView } from "../lib/syncRuns.ts";
 import { inBackground } from "../telemetry/index.ts";
 
 interface Page {
@@ -105,6 +105,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refused, setRefused] = useState<(RunRefusal & { runId: string }) | null>(null);
   const [skipped, setSkipped] = useState<Record<string, number>>({});
+  const [stuck, setStuck] = useState<string | null>(null);
   const loadingMore = useRef(false);
   const requestId = useRef(0);
   const oldest = useRef<string | undefined>(undefined);
@@ -205,9 +206,11 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const guarded = useCallback(
     async (key: string, work: () => Promise<void>) => {
       setBusyId(key);
+      setStuck(null);
       try {
         await work();
       } catch (e) {
+        if (e instanceof ApiError && e.status === 409) setStuck(key);
         failed(e);
       } finally {
         setBusyId(null);
@@ -318,7 +321,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
               }),
               async () => {},
             );
-            toast.show(`Undid sync for ${run.bank}`);
+            toast.show(runWords(run).done);
             return;
           }
           const { skipped = [], dropped } = await postJson<{
@@ -330,7 +333,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
           await refresh();
           toast.show(
             [
-              `Undid sync for ${run.bank}`,
+              runWords(run).done,
               ...(dropped ? [`dropped ${dropped === 1 ? "1 edit" : `${dropped} edits`}`] : []),
               ...(skipped.length > 0 ? [skippedLabel(skipped.length)] : []),
             ].join(", "),
@@ -360,6 +363,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     undoSession,
     undoRun,
     refused,
+    stuck,
     runInFlight,
     dismissRefusal,
     redo,

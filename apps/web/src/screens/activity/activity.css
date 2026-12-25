@@ -59,6 +59,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.act-run:not(.act-paused) .act-name {
+  white-space: normal;
+}
 .act-ico {
   flex: none;
   width: 28px;

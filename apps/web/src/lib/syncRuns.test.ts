@@ -84,6 +84,7 @@ describe("newestRunIds", () => {
     counts: { added: 0, updated: 0, removed: 0 },
     total: 0,
     undone,
+    linked: null,
     undoneTime: null,
   });
   it("keeps the newest live run per bank", () => {

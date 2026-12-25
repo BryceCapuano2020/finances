@@ -2,9 +2,18 @@ import { type ChangeBatch, isUndoable, type NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { memo, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
+import {
+  actorView,
+  batchMoney,
+  batchSummary,
+  feedTitle,
+  timeLabel,
+  undoneAt,
+} from "../../lib/activity.ts";
+import type { Blocker } from "../../lib/syncRuns.ts";
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
+import { RunBlockers } from "./RunQuestion.tsx";
 import { SkippedChip } from "./SkippedChip.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
@@ -16,7 +25,7 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
   if (counts)
     return (
       <>
-        <span className="act-obj">Bank feed</span>
+        <span className="act-obj">{feedTitle(batch)}</span>
         {counts.added > 0 ? <span className="act-pill">{counts.added} added</span> : null}
         {counts.updated > 0 ? <span className="act-pill">{counts.updated} updated</span> : null}
         {counts.removed > 0 ? <span className="act-pill">{counts.removed} removed</span> : null}
@@ -51,6 +60,7 @@ export const BatchRow = memo(
     busy,
     skipped = 0,
     fresh = false,
+    blocker = null,
     onUndo,
     onRedo,
   }: {
@@ -60,6 +70,7 @@ export const BatchRow = memo(
     busy: boolean;
     skipped?: number;
     fresh?: boolean;
+    blocker?: Blocker | null;
     onUndo: (batch: ChangeBatch) => unknown;
     onRedo?: (batch: ChangeBatch) => unknown;
   }) => {
@@ -129,6 +140,9 @@ export const BatchRow = memo(
           <div className="act-skipnote">
             <SkippedChip count={skipped} />
           </div>
+        ) : null}
+        {blocker ? (
+          <RunBlockers refusal={{ edits: 0, droppable: false, blockers: [blocker] }} />
         ) : null}
         {open ? <BatchDetail batch={batch} nameOf={nameOf} /> : null}
       </li>

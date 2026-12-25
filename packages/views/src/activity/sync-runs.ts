@@ -1,4 +1,4 @@
-import { type ChangeBatch, runCounts, runKeys, type SyncCounts } from "@finances/core";
+import { type ChangeBatch, runCounts, runKeys, type SyncCounts, WHOLE_RECORD } from "@finances/core";
 import { timeLabel } from "./log.ts";
 
 export interface SyncRunView {
@@ -9,11 +9,26 @@ export interface SyncRunView {
   at: string;
   counts: SyncCounts;
   total: number;
+  linked: number | null;
   undone: boolean;
   undoneTime: string | null;
 }
 
 const FALLBACK_BANK = "Bank feed";
+
+const accountsMade = (batches: ChangeBatch[]): number =>
+  new Set(
+    batches
+      .flatMap((b) => b.rows)
+      .filter(
+        (r) =>
+          r.entity === "account" &&
+          r.field === WHOLE_RECORD &&
+          r.before === null &&
+          "institution" in Object(r.after),
+      )
+      .map((r) => r.entityId),
+  ).size;
 
 export const runView = (
   sessionId: string,
@@ -34,8 +49,33 @@ export const runView = (
     at: batches.reduce((latest, b) => (b.at > latest ? b.at : latest), first?.at ?? ""),
     counts,
     total: counts.added + counts.updated + counts.removed,
+    linked: sessionId.startsWith("link:") ? accountsMade(batches) : null,
     undone: undoneBy !== undefined,
     undoneTime: undoer ? timeLabel(undoer.at) : null,
+  };
+};
+
+const accounts = (n: number): string => `${n} ${n === 1 ? "account" : "accounts"}`;
+
+export const runWords = ({ bank, linked, total }: SyncRunView) => {
+  if (linked === null)
+    return {
+      title: bank,
+      note: total ? null : "No new transactions",
+      total: `${total} ${total === 1 ? "row" : "rows"}`,
+      undo: "Undo sync",
+      spoken: `Undo sync for ${bank}`,
+      done: `Undid sync for ${bank}`,
+      ask: null,
+    };
+  return {
+    title: `Linked ${bank}`,
+    note: total || !linked ? null : accounts(linked),
+    total: total ? `${total} ${total === 1 ? "row" : "rows"}` : null,
+    undo: "Undo",
+    spoken: `Undo linking ${bank}`,
+    done: `Undid linking ${bank}`,
+    ask: linked ? `Removes ${accounts(linked)}` : `Unlinks ${bank}`,
   };
 };
 
