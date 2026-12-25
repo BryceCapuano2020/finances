@@ -214,7 +214,7 @@ const tokenRequest = async (
   const json = rec(tryParse(text));
   if (!res.ok || !json.access_token)
     throw new Error(
-      `Monarch token request failed with ${res.status}: ${text.slice(0, 500)}; reconnect at /auth/monarch/start`,
+      `Monarch token request failed with ${res.status}${res.ok ? "" : `: ${text.slice(0, 500)}`}; reconnect at /auth/monarch/start`,
     );
   const expiresIn = typeof json.expires_in === "number" ? json.expires_in : null;
   return {
@@ -223,6 +223,9 @@ const tokenRequest = async (
     expiresAt: expiresIn === null ? null : now.getTime() + expiresIn * 1000,
   };
 };
+
+/** The callback's state is not the one we issued: bad input, not a Monarch failure. */
+export class StateMismatchError extends Error {}
 
 export const finishAuth = async (
   db: D1Database,
@@ -234,7 +237,7 @@ export const finishAuth = async (
   const store = tokenStore(db);
   const row = await store.row();
   if (!row?.state || !row.pkceVerifier || row.state !== state)
-    throw new Error("Monarch authorization state mismatch");
+    throw new StateMismatchError("Monarch authorization state mismatch");
   const client = row.client as OAuthClient;
   const tokens = await tokenRequest(
     fetchFn,

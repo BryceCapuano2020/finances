@@ -2,7 +2,7 @@ import type { Source } from "@finances/core";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
 import { connectMcp, type FetchFn } from "./mcp.ts";
-import { finishAuth, monarchAuth, startAuth } from "./oauth.ts";
+import { finishAuth, monarchAuth, StateMismatchError, startAuth } from "./oauth.ts";
 import { syncMonarch } from "./sync.ts";
 
 export interface MonarchDeps {
@@ -46,7 +46,9 @@ export const monarchAuthRoutes = (deps: MonarchDeps = {}) => {
     try {
       await finishAuth(c.env.DB, deps.fetch ?? fetch, code, state, deps.now);
     } catch (e) {
-      return page(e instanceof Error ? e.message : String(e), 502);
+      if (e instanceof StateMismatchError) return page("Monarch link expired. Connect again.", 400);
+      console.error("Monarch connect failed", e);
+      return page("Monarch could not connect. Try again.", 502);
     }
     return page("Monarch connected. You can close this tab.");
   });
