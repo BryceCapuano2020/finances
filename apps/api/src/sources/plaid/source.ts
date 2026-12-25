@@ -9,6 +9,7 @@ import { accountDetailsById } from "./details.ts";
 import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
 import { holdNewTwins, withoutHeld } from "./held.ts";
+import { carryOutAnswers } from "./held-answers.ts";
 import { holdingsMissed, holdingsRead } from "./holdings-read.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
@@ -201,6 +202,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
           ledger: ctx.ledger,
           now: () => stamp,
           timeZone: ctx.timeZone,
+          listed,
         },
         item,
       );
@@ -218,6 +220,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     }
     await ctx.items.setError(item.itemId, null, stamp);
     await ctx.items.markSynced(item.itemId, stamp);
+    await carryOutAnswers(ctx, item, listed);
     emitFor(ctx.db, "sync.run", {
       itemRef: opaqueRef(itemId),
       added: counts.transactions,
