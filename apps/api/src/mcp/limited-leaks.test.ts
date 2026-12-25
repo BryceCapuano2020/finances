@@ -350,6 +350,9 @@ const CASES: Record<string, (w: World) => object[]> = {
     { id: w.mixedFilter, name: "Renamed" },
     { name: "Zzyx view", query: { text: "a" } },
   ],
+  delete_account: () =>
+    [H1, "Zzyx Vault", "Zzy", "nothing", "a1", "a3"].map((account) => ({ account })),
+  create_account: () => [{ name: "Wallet", type: "cash", balance_cents: 0 }],
   update_account: () => [
     { account: H1, name: "Mine" },
     { account: "Zzyx Vault", hidden: true },
@@ -470,6 +473,7 @@ const send = async (w: World, name: string, scope: string, args: object) => {
 };
 
 const NOTHING_HIDDEN_TO_NAME = [
+  "create_account",
   "save_tag",
   "get_overview",
   "list_accounts",
