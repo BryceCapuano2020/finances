@@ -147,6 +147,9 @@ it("an older bill payment starts the flexible history for both", () => {
       spend("plaid:gym", "2030-03-19", -3500, "Lantern Gym"),
       spend("plaid:may", "2030-05-05", -6000),
       spend("plaid:june", "2030-06-05", -8000),
+      spend("plaid:july", "2030-07-05", -5000),
+      spend("plaid:aug", "2030-08-05", -7000),
+      spend("plaid:sep", "2030-09-05", -9000),
     ],
     schedule: [
       {
@@ -163,6 +166,6 @@ it("an older bill payment starts the flexible history for both", () => {
   } as Snapshot;
   const from = "2030-04-01";
   const cut: Snapshot = JSON.parse(JSON.stringify(windowed(full, from)));
-  const avg = (s: Snapshot) => yearView(s, 2030, TODAY, from, "2030-07").avgCents;
-  expect(avg(cut)).toBe(avg(full));
+  const avg = (s: Snapshot) => yearView(s, 2030, TODAY, from, "2030-10").avgCents;
+  expect([avg(full), avg(cut)]).toEqual([6500, 6500]);
 });

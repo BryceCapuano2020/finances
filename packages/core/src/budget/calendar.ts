@@ -226,9 +226,13 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
       ),
     };
   };
+  const unbilled = flexible(withoutBillMoney(snapshot));
+  const left = new Map(unbilled.transactions.map((t) => [t.id, t]));
   const rows = flexible(pinUnposted(snapshot));
-  const counted = countedTransactions(flexible(withoutBillMoney(snapshot)), true);
-  return { ...rows, transactions: countedAs(rows.transactions, counted) };
+  const dated = rows.transactions.map(
+    ({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 },
+  );
+  return { ...rows, transactions: countedAs(dated, countedTransactions(unbilled, true)) };
 };
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
