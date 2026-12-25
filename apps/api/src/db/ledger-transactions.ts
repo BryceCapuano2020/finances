@@ -44,6 +44,15 @@ const parentOrLine = (parent: string, line: string) =>
 const ANY_OF = "IN (SELECT value FROM json_each(?))";
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
+const D1_PATTERN_BYTES = 50;
+
+const holding = (text: string) => {
+  const like = `%${escapeLike(text)}%`;
+  return new TextEncoder().encode(like).length <= D1_PATTERN_BYTES
+    ? { value: like, in: (expr: string) => `${expr} LIKE ? ESCAPE '\\'` }
+    : { value: text, in: (expr: string) => `instr(lower(${expr}), lower(?)) > 0` };
+};
+
 const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -90,19 +99,18 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
       UNMATCHED,
     );
   if (q.text) {
-    const like = `%${escapeLike(q.text)}%`;
+    const text = holding(q.text);
     const amount = searchAmountRange(q.text);
+    const named = (categoryId: string) =>
+      `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryId} AND ${text.in("c.name")})`;
     const clauses = [
-      `${merchantExpr} LIKE ? ESCAPE '\\'`,
-      "t.merchant LIKE ? ESCAPE '\\'",
-      `${notesExpr} LIKE ? ESCAPE '\\'`,
-      "t.counterparty LIKE ? ESCAPE '\\'",
-      parentOrLine(
-        `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
-        `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${lineCategory} AND c.name LIKE ? ESCAPE '\\')`,
-      ),
+      text.in(merchantExpr),
+      text.in("t.merchant"),
+      text.in(notesExpr),
+      text.in("t.counterparty"),
+      parentOrLine(named(categoryExpr), named(lineCategory)),
     ];
-    const values: unknown[] = [like, like, like, like, like, like];
+    const values: unknown[] = Array(clauses.length + 1).fill(text.value);
     if (amount !== null) {
       clauses.push(
         parentOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),
