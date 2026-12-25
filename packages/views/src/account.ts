@@ -68,13 +68,10 @@ export const account: View = (context, params = {}) => {
   const found = accounts.find((a) => a.id === id && !a.closedOn && !isImportedTotal(a));
   if (!found) return { reads: [], account: null, movedTo: null };
   const feed = sources(context, params);
-  const source = {
+  const all = accountTransactions(snapshot, id, {
     accounts,
-    transactions: params.all
-      ? [...snapshot.transactions, ...(context.older ?? [])]
-      : snapshot.transactions,
-  };
-  const all = accountTransactions(source, id);
+    rows: params.all ? [...snapshot.transactions, ...(context.older ?? [])] : snapshot.transactions,
+  });
   const rows = params.all ? all : all.slice(0, LATEST);
   const changes = `api/changes?limit=50&object=account&id=${encodeURIComponent(id)}`;
   return {
@@ -114,7 +111,7 @@ export const account: View = (context, params = {}) => {
             })
           : [],
       days: days(view, rows, all),
-      accountIds: accountRowIds(source, id),
+      accountIds: accountRowIds({ accounts, transactions: snapshot.transactions }, id),
       history: history(context.snapshot, view, id, feed),
       userName: found.userName ?? null,
       maxName: MAX_ACCOUNT_NAME,

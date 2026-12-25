@@ -69,8 +69,3 @@ export const postedCopies = (
   }
   return replaced;
 };
-
-export const withoutPostedPending = (rows: Transaction[]): Transaction[] => {
-  const replaced = postedCopies(rows);
-  return rows.filter((t) => !replaced.has(t));
-};

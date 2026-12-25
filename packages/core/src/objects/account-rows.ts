@@ -1,5 +1,5 @@
-import type { Account, Cents, Holding, Transaction } from "../domain.ts";
-import { withoutPostedPending } from "../flows/pending.ts";
+import type { Account, Cents, Holding, Snapshot, Transaction } from "../domain.ts";
+import { listedRows } from "../flows/listed.ts";
 import { type HoldingRow, holdingRows } from "../investments/holdings.ts";
 import { takeovers } from "../networth/replaced.ts";
 import { looselySame } from "../sync/words.ts";
@@ -54,12 +54,17 @@ export const accountRowIds = (snapshot: Rows<Transaction>, accountId: string): s
 };
 
 export const accountTransactions = <T extends Transaction>(
-  snapshot: Rows<T>,
+  snapshot: Snapshot,
   accountId: string,
+  {
+    rows = snapshot.transactions as T[],
+    accounts = snapshot.accounts,
+  }: { rows?: readonly T[]; accounts?: Account[] } = {},
 ): T[] => {
-  const ids = new Set(accountRowIds(snapshot, accountId));
-  const mine = snapshot.transactions.filter((t) => ids.has(t.accountId));
-  return (withoutPostedPending(mine) as T[]).sort((a, b) => b.date.localeCompare(a.date));
+  const ids = new Set(accountRowIds({ accounts, transactions: [...rows] }, accountId));
+  return listedRows(snapshot, rows)
+    .filter((t) => ids.has(t.accountId))
+    .sort((a, b) => b.date.localeCompare(a.date));
 };
 
 export const accountHoldings = (

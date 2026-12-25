@@ -28,9 +28,9 @@ import { formatNet } from "../../lib/format.ts";
 import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
 import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
-
 import { merchantTransactions } from "../../lib/objectData.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
+import { listedRows } from "../../lib/transactionFilters.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { useLocation } from "../../router.ts";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
@@ -95,10 +95,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
   const [rhythm, setRhythm] = useState(false);
   const target = useMemo(() => ({ kind: "merchant" as const, id }), [id]);
   const history = useActivity(null, target);
-  const mine = useMemo(
-    () => merchantTransactions(snapshot.transactions, id),
-    [snapshot.transactions, id],
-  );
+  const mine = useMemo(() => merchantTransactions(listedRows(snapshot), id), [snapshot, id]);
   const core = coreSnapshot(snapshot);
   const categories = snapshot.categories;
   const topId = merchantTopCategoryId(merchantRows(core), id);

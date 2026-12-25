@@ -1,4 +1,4 @@
-import { type Transaction, type TransactionQuery, withoutPostedPending } from "@finances/core";
+import type { TransactionQuery } from "@finances/core";
 
 export { filterTransactions } from "@finances/core";
 
@@ -111,9 +111,4 @@ export const neighborId = (ids: string[], current: string | null, delta: 1 | -1)
   const at = current === null ? -1 : ids.indexOf(current);
   if (at < 0) return delta === 1 ? (ids[0] ?? null) : (ids.at(-1) ?? null);
   return ids[Math.min(ids.length - 1, Math.max(0, at + delta))] ?? null;
-};
-
-export const withoutPostedTwins = <T extends Transaction>(rows: T[]): T[] => {
-  const keep = new Set(withoutPostedPending(rows).map((t) => t.id));
-  return rows.filter((t) => keep.has(t.id));
 };

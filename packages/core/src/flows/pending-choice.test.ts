@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
-import { tx } from "../insights/testkit.ts";
-import { withoutPostedPending } from "./pending.ts";
+import { tx, withSnapshot } from "../insights/testkit.ts";
+import { listedRows } from "./listed.ts";
+
+const withoutPostedPending = (rows: Transaction[]) =>
+  listedRows(withSnapshot({ transactions: rows }), rows);
 
 const row = (id: string, date: string, over: Partial<Transaction> = {}): Transaction =>
   tx({ id, date, amountCents: -1000, sourceMerchant: "SHOP", merchant: "Shop", ...over });

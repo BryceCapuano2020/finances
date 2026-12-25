@@ -1,18 +1,20 @@
 import type { Category, TransactionQuery } from "@finances/core";
+import { demoSnapshot } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant } from "../arch/asMerchant.ts";
 import type { Transaction } from "./merchant.ts";
+import { brandSnapshot } from "./merchant.ts";
 import {
   containsQuery,
   filterTransactions,
   isEmptyQuery,
   knownIdsOnly,
+  listedRows,
   mergeQuery,
   neighborId,
   queryParams,
   sameQuery,
   undoMerge,
-  withoutPostedTwins,
 } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
@@ -183,14 +185,18 @@ describe("neighborId", () => {
   });
 });
 
-describe("withoutPostedTwins", () => {
+describe("listedRows", () => {
   it("drops a pending row whose posted twin is listed", () => {
     const rows = [
       tx("Lantern Pending", { amountCents: -163, pending: true, merchant: asMerchant("Lantern") }),
       tx("Lantern Posted", { amountCents: -163, merchant: asMerchant("Lantern") }),
       tx("Other Pending", { amountCents: -500, pending: true }),
     ];
-    expect(withoutPostedTwins(rows).map((t) => t.id)).toEqual(["Lantern Posted", "Other Pending"]);
+    const snapshot = brandSnapshot({ ...demoSnapshot(), transactions: [] });
+    expect(listedRows(snapshot, rows).map((t) => t.id)).toEqual([
+      "Lantern Posted",
+      "Other Pending",
+    ]);
   });
 });
 

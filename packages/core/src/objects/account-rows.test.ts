@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Account, Holding, Transaction } from "../domain.ts";
-import { account, tx } from "../insights/testkit.ts";
+import { account, tx, withSnapshot } from "../insights/testkit.ts";
 import {
   accountHoldings,
   accountLead,
   accountRowIds,
-  accountTransactions,
+  accountTransactions as listedForAccount,
 } from "./account-rows.ts";
 
 const card = (id: string, more: Partial<Account> = {}): Account =>
@@ -26,6 +26,11 @@ const row = (id: string, accountId: string, date: string, more: Partial<Transact
   tx({ id, accountId, date, amountCents: -500, merchant: "Sample Cafe", ...more });
 
 const ids = (rows: Transaction[]): string[] => rows.map((r) => r.id);
+
+const accountTransactions = (
+  rows: { accounts: Account[]; transactions: Transaction[] },
+  id: string,
+) => listedForAccount(withSnapshot(rows), id);
 
 describe("accountTransactions", () => {
   it("lists one account's rows newest first and keeps the given order within a day", () => {

@@ -1,10 +1,10 @@
 import {
   historyStart,
+  listedRows,
   type Snapshot,
   sourceMerchantOf,
   type Transaction,
   type TransactionQuery,
-  withoutPostedPending,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
 import { loadReference, loadSnapshot } from "./load.ts";
@@ -22,7 +22,7 @@ export const onScreen = (
   const transfers = new Set(
     snapshot.categories.flatMap((c) => (c.kind === "transfer" ? [c.id] : [])),
   );
-  return withoutPostedPending(rows).filter(
+  return listedRows(snapshot, rows).filter(
     (t) => !(direction && transfers.has(t.categoryId ?? "")),
   );
 };
