@@ -210,6 +210,16 @@ feature_of() {
   gh api "repos/{owner}/{repo}/pulls/$pr" --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [(.body // "") | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
 }
 
+reviewed_features() {
+  local file name
+  for file in "$verify_dir/verdicts/$1".*.done; do
+    [ -f "$file" ] || continue
+    name="${file##*/"$1".}"
+    name="${name%.done}"
+    ! ls "$(holdout_dir "$name")/"*.e2e.ts >/dev/null 2>&1 || echo "$name"
+  done
+}
+
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
 
 read_open() {
@@ -425,6 +435,7 @@ for i in "${!prs[@]}"; do
   done
   [ -z "$missing" ] || { skip "$pr" "PR $pr names feature $missing, but $(holdout_dir "$missing") has no .e2e.ts holdout tests."; continue; }
   features[i]="$feature"
+  reviewed[i]="$(reviewed_features "$head" | tr '\n' ' ')"
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
@@ -836,9 +847,29 @@ raise_once() {
     echo "Could not raise an issue: $1." >&2
 }
 
+raise_visible() {
+  local file
+  for file in $(grep -v 'e2e/holdout/' <<<"$1" | grep -oE 'e2e/[^ :]+\.tsx?' | sort -u); do
+    raise_once "a visible test fails on main: $file at ${base:0:7}" "It fails on main at ${base:0:7}. The merge log names the test."
+  done
+}
+
 old_failure() {
   printf 'Fails on main too:\n%s\n' "$1"
-  raise_once "a check fails on main" "A check fails on main at ${base:0:7}. The merge log names it."
+  ! grep -q 'e2e/holdout/' <<<"$1" || raise_once "a check fails on main" "A check fails on main at ${base:0:7}. The merge log names it."
+  raise_visible "$1"
+}
+
+check_main() {
+  local log="$logbase.main.log" old
+  ! $dry || return 0
+  echo "Checking whether main fails them too."
+  if ! run_on_main "$log" "$@"; then
+    echo "Could not run them on main."
+    return 0
+  fi
+  old="$(comm -12 <(e2e_ids "$logbase.e2e.log") <(e2e_ids "$log"))"
+  [ -z "$old" ] || old_failure "$old"
 }
 
 judge_hidden() {
@@ -897,7 +928,7 @@ fail_check() {
 
 blame_hidden() {
   local i file log run mine ids owners=() rest=() files="$blame_files" outer="${carried-}"
-  carried="$outer $(batch_features "$@")"
+  carried="$outer $(run_features "$@")"
   for i in "$@"; do
     stack "$i"
     [ ${#kept[@]} -gt 0 ] || continue
@@ -1066,7 +1097,16 @@ place_unit() {
 }
 
 batch_features() { local i; for i in "$@"; do echo "${features[$i]-}"; done; }
-hidden_features() { { batch_features ${kept[@]+"${kept[@]}"}; echo "${carried-}"; } | tr ' ' '\n' | grep . | sort -u || true; }
+run_features() { local i; for i in "$@"; do echo "${features[$i]-} ${reviewed[$i]-}"; done; }
+reviewed_only() {
+  local i name own
+  own=" $(batch_features "$@" | tr '\n' ' ') "
+  for i in "$@"; do
+    for name in ${reviewed[$i]-}; do case "$own" in *" $name "*) ;; *) return 0 ;; esac; done
+  done
+  return 1
+}
+hidden_features() { { run_features ${kept[@]+"${kept[@]}"}; echo "${carried-}"; } | tr ' ' '\n' | grep . | sort -u || true; }
 
 add_holdouts() {
   local name own
@@ -1218,7 +1258,7 @@ only_hidden_failed() {
   esac
 }
 
-has_holdouts() { local i c="${carried-}"; [ -z "${c//[[:space:]]/}" ] || return 0; for i in "${kept[@]}"; do [ -z "${features[$i]// /}" ] || return 0; done; return 1; }
+has_holdouts() { local i c="${carried-}"; [ -z "${c//[[:space:]]/}" ] || return 0; for i in "${kept[@]}"; do [ -z "${features[$i]// /}${reviewed[$i]-}" ] || return 0; done; return 1; }
 
 cloud_stage() {
   local code=0 flaky
@@ -1333,7 +1373,7 @@ merge_kept() {
       [ "$tries" -lt 3 ] || { echo "GitHub would not merge PR ${prs[$i]}." >&2; failed_prs="$failed_prs ${prs[$i]}"; break; }
       sleep 5
     done
-    [ "$tries" -ge 3 ] || carried="${carried-} ${features[$i]-}"
+    [ "$tries" -ge 3 ] || carried="${carried-} $(run_features "$i")"
     [ "$tries" -ge 3 ] || [ -z "${MERGE_PR_STATE:-}" ] || echo "${heads[$i]}" >>"$MERGE_PR_STATE/merged"
   done
 }
@@ -1395,6 +1435,10 @@ land() {
     esac
     return 0
   fi
+  if [ -z "$ids" ] && [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && reviewed_only "${list[@]}" && ! ran_out && ! run_on_main "$logbase.main.log" e2e/holdout; then
+    cannot_judge "${list[@]}"
+    return 0
+  fi
   [ ${#list[@]} -eq 1 ] || [ -z "$files" ] || ran_all "$logbase.e2e.log" || files=""
   # shellcheck disable=SC2086
   if [ ${#list[@]} -eq 1 ] && [ -n "$files" ] && ! batch_touches "$base" $files; then
@@ -1405,6 +1449,8 @@ land() {
     fi
     echo "PR ${prs[${list[0]}]} fails only in ${files% }, which it does not change. Treating them as flaky."
     flaky_list "$logbase.e2e.log"
+    # shellcheck disable=SC2086
+    check_main $files
     if $dry; then
       resolve "${heads[${list[0]}]}" merged
       echo "Dry run passed. Would merge ${names% }."
@@ -1481,6 +1527,8 @@ land() {
     echo "Every PR of the batch fails${free} alone. Treating it as flaky."
     echo "Flaky, fix these:"
     flaky_list "$logbase.e2e.log" | grep -F "$(printf '%s:\n' $free)" || true
+    # shellcheck disable=SC2086
+    check_main $free
     rest=("${fell[@]}")
   else
     for i in ${fell[@]+"${fell[@]}"}; do fail_alone "$i"; done
