@@ -118,7 +118,7 @@ export const InvestmentSection = ({
       </div>
       {late ? (
         <p className="muted small num investments-waiting">
-          <span>{late.date}</span>
+          {late.date ? <span>{late.date}</span> : null}
           <span>
             <AccountLink id={late.accountId}>{late.name}</AccountLink> {late.more}
           </span>

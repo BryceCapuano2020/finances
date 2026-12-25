@@ -5,6 +5,7 @@ import {
   formatPercent,
   type InvestmentPerformance,
   type IsoDate,
+  missingAmong,
   performanceVisible,
   returnsShown,
   shownRangeEnd,
@@ -70,7 +71,8 @@ export const sectionFigures = (
   const figured =
     trusted || data?.accounts?.some((a) => !stale.has(a.accountId) && a.marketChangeCents !== null);
   const end = data && figured ? shownRangeEnd(data.asOf, today) : null;
-  const late = data && end ? waitingOnBank(data, accounts, today) : null;
+  const onHold = data && !figured ? missingAmong(accounts, stale) : null;
+  const late = onHold ?? (data && end ? waitingOnBank(data, accounts, today) : null);
   return {
     history: hasHistory(data?.series),
     trusted,
@@ -78,16 +80,15 @@ export const sectionFigures = (
     compared: trusted ? (data?.benchmark ?? null) : null,
     market: trusted ? (data?.marketChangeCents ?? null) : null,
     end: rangeLabel(null, end, today),
-    waiting:
-      end && late
-        ? {
-            date: `To ${sinceDate(end, today)}`,
-            accountId: late.id,
-            name: late.name,
-            more: late.others ? `and ${late.others} more` : null,
-            note: "Waiting for the bank",
-          }
-        : null,
+    waiting: late
+      ? {
+          date: end ? `To ${sinceDate(end, today)}` : null,
+          accountId: late.id,
+          name: late.name,
+          more: late.others ? `and ${late.others} more` : null,
+          note: "Waiting for the bank",
+        }
+      : null,
   };
 };
 

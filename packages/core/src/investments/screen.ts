@@ -84,6 +84,16 @@ export const returnSectionShown = (row: AccountReturn): boolean =>
 export const shownRangeEnd = (asOf: IsoDate, today: IsoDate): IsoDate | null =>
   asOf < addDays(today, -1) ? asOf : null;
 
+const firstByName = (accounts: Account[]) => {
+  const [first, ...rest] = accounts
+    .map((a) => ({ id: a.id, name: accountDisplayName(a) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return first ? { ...first, others: rest.length } : null;
+};
+
+export const missingAmong = (accounts: Account[], stale: ReadonlySet<string>) =>
+  firstByName(accounts.filter((a) => a.balanceMissing === "stale" && stale.has(a.id)));
+
 export const waitingOnBank = (
   { asOf, ownAccounts }: Pick<InvestmentPerformance, "asOf" | "ownAccounts">,
   accounts: Account[],
@@ -95,9 +105,5 @@ export const waitingOnBank = (
     return own && shownRangeEnd(own.asOf, today) ? [{ account, end: own.asOf }] : [];
   });
   if (!behind.some((b) => b.end === asOf)) return null;
-  const [first, ...rest] = behind
-    .map((b) => b.account)
-    .map((a) => ({ id: a.id, name: accountDisplayName(a) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  return first ? { ...first, others: rest.length } : null;
+  return firstByName(behind.map((b) => b.account));
 };

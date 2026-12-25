@@ -2,14 +2,16 @@ import type { Page, Route } from "@playwright/test";
 import { DEMO_TODAY, demoInvestments, demoSnapshot } from "../src/fixtures.ts";
 import { fakeGet, openLive, respond } from "./liveApi.ts";
 
-const ENDS = new Date(Date.parse(DEMO_TODAY) - 3 * 86_400_000).toISOString().slice(0, 10);
+const daysAgo = (days: number) =>
+  new Date(Date.parse(DEMO_TODAY) - days * 86_400_000).toISOString().slice(0, 10);
 
 export const investmentAccounts = () =>
   demoSnapshot()
     .accounts.filter((a) => a.type === "investment" && !a.hidden)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-export const openWaiting = async (page: Page, missing: string[]) => {
+export const openWaiting = async (page: Page, missing: string[], days = 3) => {
+  const ENDS = daysAgo(days);
   const waits = <T extends { id: string }>(a: T) =>
     missing.includes(a.id)
       ? {

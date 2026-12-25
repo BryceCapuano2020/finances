@@ -32,3 +32,20 @@ test("with every balance read there is no line", async ({ page }) => {
   await expect(page.locator(".investments:not(.held)")).toBeVisible();
   await expect(page.locator(line)).toHaveCount(0);
 });
+
+test("when it hides every return, the line stands in their place without a date", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const accounts = investmentAccounts();
+  await openWaiting(
+    page,
+    accounts.map((a) => a.id),
+    10,
+  );
+  await expect(page.locator(".investments:not(.held)")).toBeVisible();
+  await expect(page.getByText("Net contributions")).toHaveCount(0);
+  await expect(page.locator(line)).toContainText(accounts[0]?.name ?? "");
+  await expect(page.locator(line)).toContainText("Waiting for the bank");
+  await expect(page.locator(line)).not.toContainText(/To /);
+});
