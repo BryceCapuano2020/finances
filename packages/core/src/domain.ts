@@ -275,7 +275,7 @@ export interface OlderSpend {
     cents: Cents;
   }>;
   days?: Array<OlderSpend["totals"][number] & { date: IsoDate }>;
-  starts?: Array<{ accountId: string; categoryId: string | null; date: IsoDate }>;
+  starts?: Array<{ accountId: string; categoryId: string | null; date: IsoDate; paired?: boolean }>;
 }
 
 export interface Snapshot {

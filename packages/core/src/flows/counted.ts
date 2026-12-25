@@ -31,17 +31,21 @@ const countable = (snapshot: Snapshot): Transaction[] => {
 // Every screen figure starts from this list, so a snapshot pays for the pending match once.
 const settled = perSnapshot(countable);
 
-const alreadyCounted = new WeakSet<Transaction[]>();
+const precounted = new WeakMap<Transaction[], Transaction[]>();
+
+export const countedAs = (rows: Transaction[], counted: Transaction[] = rows): Transaction[] => {
+  const transactions = [...rows];
+  precounted.set(transactions, counted === rows ? transactions : counted);
+  return transactions;
+};
 
 // Counting a part of the counted rows a second time would match pending charges again.
 export const onlyCounted = (snapshot: Snapshot, rows: Transaction[]): Snapshot => {
   const { older: _, ...loaded } = snapshot;
-  const transactions = [...rows];
-  alreadyCounted.add(transactions);
-  return { ...loaded, transactions };
+  return { ...loaded, transactions: countedAs(rows) };
 };
 
 export const countedTransactions = (snapshot: Snapshot, withPending = false): Transaction[] =>
-  (alreadyCounted.has(snapshot.transactions) ? snapshot.transactions : settled(snapshot)).filter(
+  (precounted.get(snapshot.transactions) ?? settled(snapshot)).filter(
     (t) => withPending || !t.pending,
   );
