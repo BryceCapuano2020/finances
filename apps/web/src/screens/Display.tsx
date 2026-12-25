@@ -3,6 +3,7 @@ import {
   PREFERENCES,
   type PreferenceKey,
   type Preferences,
+  webDisplayPreferences,
 } from "@finances/core";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
@@ -30,21 +31,27 @@ export const Display = () => {
     });
   };
 
+  const controls = (keys: PreferenceKey[]) =>
+    keys.map((key) => (
+      <PreferenceControl
+        key={key}
+        name={key}
+        value={values[key]}
+        onChange={(next) => change(key, next)}
+      />
+    ));
+
   return (
     <>
       <PageHead stable title="Display" />
       <Card title="Money">
         <div className="pref-list">
-          {displayPagePreferences().map((key) => (
-            <PreferenceControl
-              key={key}
-              name={key}
-              value={values[key]}
-              onChange={(next) => change(key, next)}
-            />
-          ))}
+          {controls(displayPagePreferences())}
         </div>
         <ErrorText message={error} />
+      </Card>
+      <Card title="Options">
+        <div className="pref-list">{controls(webDisplayPreferences())}</div>
       </Card>
     </>
   );

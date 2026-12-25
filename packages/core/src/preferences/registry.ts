@@ -3,7 +3,7 @@ import { shortMessage } from "../short-message.ts";
 interface Described {
   label: string;
   description: string;
-  onDisplayPage?: boolean;
+  onDisplayPage?: boolean | "web";
 }
 
 export type PreferenceSpec = Described &
@@ -42,6 +42,13 @@ export const PREFERENCES = {
     default: "avg",
     label: "Plan compares against",
     description: "Whether the Plan page compares spending to the average month or to the plan.",
+  },
+  merchantSpark: {
+    type: "boolean",
+    default: false,
+    label: "Merchant trend",
+    description: "Draws a 12 month trend line beside each of a category's top merchants.",
+    onDisplayPage: "web",
   },
   netWorthBackfill: {
     type: "boolean",
@@ -108,3 +115,6 @@ export const describePreferences = (values: Preferences): PreferenceInfo[] =>
 
 export const displayPagePreferences = (): PreferenceKey[] =>
   KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === true);
+
+export const webDisplayPreferences = (): PreferenceKey[] =>
+  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === "web");

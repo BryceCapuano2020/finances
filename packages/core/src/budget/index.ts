@@ -3,6 +3,7 @@ export * from "./averages.ts";
 export * from "./bills.ts";
 export * from "./calendar.ts";
 export * from "./category-view.ts";
+export * from "./merchant-trend.ts";
 export * from "./compare-pace.ts";
 export * from "./copy-forward.ts";
 export { countedEntries, scheduleOf } from "./dues.ts";
