@@ -50,6 +50,26 @@ The target is near 1:1 with web: the same rooms, pages, figures, actions and Und
 
 Push, widgets and sign-in for a second user come after parity.
 
+### Not on the iPhone
+
+`packages/bridge/src/parity` reads the web app and the iPhone app. It fails when web has a room, a kind of page, a Display preference or a write that the iPhone lacks and this table does not name. It fails too when a row is no longer a gap. A reason starts with "To build." or "Not planned.".
+
+It cannot see a new section, figure, filter, button or reading on a screen that both apps have. Older months and holdings by account are such gaps. Check those against `docs/mcp-parity.md`.
+
+| Web | Reason |
+| --- | --- |
+| `room first-run` | To build. First run. |
+| `write POST api/data/delete` | To build. Delete all data. |
+| `preference accent` | To build. Accent color on Display. |
+| `preference categoryIcons` | To build. Category icons on Display. |
+| `preference compareTo` | To build. Compare with last year on Display. |
+| `preference gapShading` | To build. Gap shading on Display. |
+| `preference merchantSpark` | To build. Merchant trend on Display. |
+| `write POST api/connections/requests/:` | Not planned. An assistant asks for access in a browser, and that page answers it. |
+| `write POST api/plaid/link-token` | Not planned. Linking and repairing a bank opens the web page until a paid Apple account exists. |
+| `write POST api/plaid/exchange` | Not planned. Finishes a bank link, which happens on the web page. |
+| `write POST api/plaid/items/:/repaired` | Not planned. Finishes a bank repair, which happens on the web page. |
+
 ## Steps
 
 ### 1. Ground, one builder
