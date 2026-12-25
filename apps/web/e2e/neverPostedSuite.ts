@@ -267,10 +267,6 @@ export const defineNeverPostedTests = () => {
   };
 
   const events = {
-    "moving to another screen": async (page: Page) => {
-      await visit(page, "/spending");
-      await page.goBack();
-    },
     "coming back to the tab": (page: Page) =>
       page.evaluate(() => {
         window.dispatchEvent(new Event("focus"));
@@ -304,6 +300,20 @@ export const defineNeverPostedTests = () => {
       await expect(server.tag).toHaveCount(1);
       expect(server.reads()).toBe(3);
     });
+
+  test("moving to another screen does not do a lost read", async ({ page }) => {
+    const server = await deleteWithLostRead(page);
+    server.recover();
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/snapshot")) asked += 1;
+    });
+    await visit(page, "/spending");
+    await page.goBack();
+    await expect(server.newest).toHaveCount(0);
+    await expect(page.locator(`.tx-block[data-tx-id="${HOLD}"]`)).toBeVisible();
+    expect(asked).toBe(0);
+  });
 
   test("a read lost twice is still owed", async ({ page }) => {
     const server = await deleteWithLostRead(page);

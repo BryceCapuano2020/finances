@@ -49,7 +49,7 @@ import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker, readBetweenSaves } from "./lib/writeTracker.ts";
 import { loadOpened } from "./rooms.tsx";
-import { readLocation, subscribeLocation } from "./router.ts";
+import { readLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
 
 export interface Loaded {
@@ -442,17 +442,9 @@ export const DataProvider = ({
   }, [tracker, resync]);
 
   useEffect(() => {
-    let { path } = readLocation();
-    const moved = subscribeLocation(() => {
-      const next = readLocation().path;
-      if (next === path) return;
-      path = next;
-      readIfOwed();
-    });
     window.addEventListener("focus", readIfOwed);
     document.addEventListener("visibilitychange", readIfOwed);
     return () => {
-      moved();
       window.removeEventListener("focus", readIfOwed);
       document.removeEventListener("visibilitychange", readIfOwed);
     };
