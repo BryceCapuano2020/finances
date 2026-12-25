@@ -1717,6 +1717,17 @@ button.chip[aria-pressed="true"] {
   min-width: 0;
   overflow: hidden;
 }
+.bank-hit {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bank-hit mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+}
 .fit-text {
   display: block;
   min-width: 0;
@@ -2439,6 +2450,9 @@ div.stale {
     font-size: 12px;
     line-height: 18px;
   }
+  .tx-main .merchant-memo.bank-hit {
+    grid-area: 3 / 2 / 4 / 10;
+  }
   .tx-main .merchant > .tag,
   .tx-main .merchant > .chip {
     display: block;
@@ -2988,6 +3002,12 @@ h1:focus {
   height: min(340px, 50vh);
   overflow-y: auto;
   padding: var(--s1) var(--s2) var(--s2);
+}
+.palette-list .menu-option > :first-child {
+  min-width: 0;
+}
+.palette-list .menu-option > :last-child {
+  flex: none;
 }
 .palette-list .menu-option.on {
   background: var(--surface-2);

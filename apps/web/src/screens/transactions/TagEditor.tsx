@@ -1,24 +1,12 @@
 import { type Tag, tagNameProblem } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Marked } from "../../components/Marked.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type TagOption, tagOptions } from "../../lib/tagSuggestions.ts";
-
-const Marked = ({ name, text }: { name: string; text: string }) => {
-  const at = name.toLowerCase().indexOf(text.trim().toLowerCase());
-  if (!text.trim() || at < 0) return <>{name}</>;
-  const end = at + text.trim().length;
-  return (
-    <>
-      {name.slice(0, at)}
-      <mark>{name.slice(at, end)}</mark>
-      {name.slice(end)}
-    </>
-  );
-};
 
 export const TagEditor = ({
   tx,

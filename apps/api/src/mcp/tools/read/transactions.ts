@@ -1,5 +1,6 @@
 import {
   type Account,
+  bankHits,
   categoryRuleId,
   countedByParent,
   countedSpentCents,
@@ -167,7 +168,7 @@ const inCountedList = (
   );
 };
 
-const toRow = (snapshot: Snapshot, detailed: boolean) => {
+const toRow = (snapshot: Snapshot, detailed: boolean, inBank?: ReadonlyMap<string, unknown>) => {
   const paidBack = paidBackOf(snapshot);
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const unposted = neverPostedIds(snapshot);
@@ -198,6 +199,7 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
           })),
         }
       : {}),
+    ...(!detailed && inBank?.has(t.id) ? { raw_description: t.rawDescription } : {}),
     ...(detailed
       ? {
           raw_description: t.rawDescription,
@@ -220,7 +222,7 @@ const resolveAll = (
 export const searchTransactions = readTool({
   name: "search_transactions",
   title: "Search transactions",
-  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For a total, use spent_total_cents instead of adding rows. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
+  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. text also matches word starts in the bank's description, which writes by query skip unless include_bank_text is true. For a total, use spent_total_cents instead of adding rows. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
   input,
   output: s.obj({
     currency: s.str(),
@@ -251,7 +253,8 @@ export const searchTransactions = readTool({
             await ctx.ledger.accounts(),
           )
         : ofName;
-      const present = toRow(snapshot, format === "detailed");
+      const inBank = bankHits(matched, args.text, snapshot.categories);
+      const present = toRow(snapshot, format === "detailed", inBank);
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
         currency: CURRENCY,

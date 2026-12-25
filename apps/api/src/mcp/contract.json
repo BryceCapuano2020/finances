@@ -12897,6 +12897,10 @@
               },
               "include_closed": {
                 "type": "boolean"
+              },
+              "include_bank_text": {
+                "type": "boolean",
+                "description": "Also take rows that text finds only in the bank's description"
               }
             }
           },
@@ -13491,6 +13495,10 @@
               },
               "include_closed": {
                 "type": "boolean"
+              },
+              "include_bank_text": {
+                "type": "boolean",
+                "description": "Also take rows that text finds only in the bank's description"
               }
             }
           },

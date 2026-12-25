@@ -1,4 +1,4 @@
-import { type Category, isExcluded, type NetCost } from "@finances/core";
+import { type BankHit, type Category, isExcluded, type NetCost } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
@@ -24,6 +24,7 @@ export const TxRow = memo(
     inReview,
     shownCents,
     shownAsNet = false,
+    hit,
     selected,
     leaving,
     pickerOpen,
@@ -44,6 +45,7 @@ export const TxRow = memo(
     inReview: boolean;
     shownCents?: number | undefined;
     shownAsNet?: boolean;
+    hit?: BankHit | undefined;
     selected: boolean;
     leaving: boolean;
     pickerOpen: boolean;
@@ -104,7 +106,7 @@ export const TxRow = memo(
                   />
                 }
               />
-              <TxTitle tx={tx} />
+              <TxTitle tx={tx} hit={hit} />
               {neverPosted ? (
                 <span className="tag quiet">Never posted</span>
               ) : tx.pending ? (
