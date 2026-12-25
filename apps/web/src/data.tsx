@@ -274,6 +274,8 @@ export const DataProvider = ({
   const netWorthRequests = useRef(createLatest()).current;
   const savedFilterReads = useRef(createLatest()).current;
   const bankRowsDue = useRef(false);
+  const readOwed = useRef(false);
+  const fetching = useRef(0);
   const loads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
@@ -360,6 +362,7 @@ export const DataProvider = ({
       const kept = heldSoFar();
       log.add((d) => ({ ...d, snapshot: editWithEvidence(d.snapshot, (s) => withHeld(s, kept)) }));
       commit(log.replay() ?? fresh);
+      readOwed.current = false;
       if (bankRowsDue.current) announceBankRows();
       bankRowsDue.current = false;
     },
@@ -370,7 +373,15 @@ export const DataProvider = ({
   const fetchFresh = useCallback(async (): Promise<Read | null> => {
     const token = refreshes.next();
     const withHeld = captureHeld();
-    const fresh = await loadLive();
+    fetching.current += 1;
+    const fresh = await loadLive()
+      .catch((e) => {
+        if (refreshes.isLatest(token)) readOwed.current = true;
+        throw e;
+      })
+      .finally(() => {
+        fetching.current -= 1;
+      });
     if (!refreshes.isLatest(token)) return null;
     // Taken after the read: saved filters can arrive while it is in flight.
     const savedFilters = current.current?.savedFilters ?? [];
@@ -425,6 +436,20 @@ export const DataProvider = ({
     }
   }, [fetchFresh, tracker, commitRead]);
 
+  const readIfOwed = useCallback(() => {
+    if (!readOwed.current || document.visibilityState !== "visible") return;
+    if (!tracker.busy() && !tracker.reading() && !fetching.current) void resync();
+  }, [tracker, resync]);
+
+  useEffect(() => {
+    window.addEventListener("focus", readIfOwed);
+    document.addEventListener("visibilitychange", readIfOwed);
+    return () => {
+      window.removeEventListener("focus", readIfOwed);
+      document.removeEventListener("visibilitychange", readIfOwed);
+    };
+  }, [readIfOwed]);
+
   const takeIn = useCallback(async () => {
     amend((d) => ({ ...d, bankSyncing: false }));
     const { takeInRows } = await import("./lib/syncWaits.ts");
@@ -462,12 +487,12 @@ export const DataProvider = ({
         replay();
       }
       // A read already under way reads again for this save, so it needs no second one.
-      const owed = failure || (reread && !tracker.reading());
+      const owed = failure || ((reread || readOwed.current) && !tracker.reading());
       const due = tracker.finish(owed ? () => {} : undefined);
       // A refused save says so at once. The read after it can take as long as it likes.
       const read = due ? resync() : undefined;
       if (failure) throw failure.error;
-      await read;
+      if (reread || !readOwed.current) await read;
     },
     [demo, update, tracker, log, replay, resync],
   );

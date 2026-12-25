@@ -138,6 +138,66 @@ const loadedYear = () => {
   return windowed(full as never, "2026-01-01");
 };
 
+const openBehind = async (
+  page: Page,
+  answer: (r: Route, json: unknown, read: number) => Promise<void>,
+  patchStatus = 200,
+) => {
+  const whole = withHold();
+  const hold = whole.transactions.find((t) => t.id === HOLD);
+  const later = whole.transactions.find((t) => t.id === "plaid:later");
+  if (!hold || !later) throw new Error("fixture lost a row");
+  const bank = { ...later, merchant: "Harbor Depot" };
+  const older = [
+    { ...hold, date: "2025-11-01" },
+    { ...bank, id: "plaid:first", date: "2025-01-02" },
+    { ...bank, id: "plaid:second", date: "2025-11-06" },
+    { ...bank, id: "plaid:newest", date: "2025-11-07" },
+  ];
+  // The loaded year has no bank row of its own, so the older ones decide the tag.
+  const own = whole.transactions.filter((t) => t.id !== HOLD && !t.id.startsWith("plaid:"));
+  let saved = { ...whole, transactions: [...own, ...older] };
+  let reads = 0;
+  const change = (
+    id: string,
+    patch: Partial<(typeof saved.transactions)[number]>,
+  ): typeof saved => ({
+    ...saved,
+    transactions: saved.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+  });
+  await openLive(page, "/spending/transactions?q=Harbor", {
+    // The second read is the one after the delete. It answers with what was saved when asked.
+    "GET /api/snapshot": async (r) => {
+      const json = windowed(saved as never, "2026-01-01");
+      reads += 1;
+      await answer(r, json, reads);
+    },
+    "GET /api/transactions": (r) => r.fulfill({ json: saved.transactions }),
+    "DELETE /api/transactions": (r: Route) => {
+      saved = {
+        ...saved,
+        transactions: saved.transactions.filter((t) => t.id !== "plaid:newest"),
+      };
+      return r.fulfill({ json: {} });
+    },
+    [`PATCH /api/transactions/${HOLD}`]: (r: Route) => {
+      if (patchStatus === 200) saved = change(HOLD, r.request().postDataJSON());
+      return r.fulfill({ status: patchStatus, json: {} });
+    },
+  });
+  return {
+    newest: page.locator('.tx-block[data-tx-id="plaid:newest"]'),
+    tag: page.locator(`.tx-block[data-tx-id="${HOLD}"]`).getByText("Never posted", { exact: true }),
+    reads: () => reads,
+    renameBankCategory: (name: string) => {
+      saved = {
+        ...saved,
+        categories: saved.categories.map((c) => (c.id === bank.categoryId ? { ...c, name } : c)),
+      };
+    },
+  };
+};
+
 export const defineNeverPostedTests = () => {
   test("a charge refiled out of transfers is tagged without a reload", async ({ page }) => {
     const snapshot = loadedYear();
@@ -158,74 +218,159 @@ export const defineNeverPostedTests = () => {
     test(`a tag holds after the newest bank row behind it is deleted${saveDuringRead ? ", with a save during the re-read" : ""}`, async ({
       page,
     }) => {
-      const whole = withHold();
-      const hold = whole.transactions.find((t) => t.id === HOLD);
-      const later = whole.transactions.find((t) => t.id === "plaid:later");
-      if (!hold || !later) throw new Error("fixture lost a row");
-      const bank = { ...later, merchant: "Harbor Depot" };
-      const older = [
-        { ...hold, date: "2025-11-01" },
-        { ...bank, id: "plaid:first", date: "2025-01-02" },
-        { ...bank, id: "plaid:second", date: "2025-11-06" },
-        { ...bank, id: "plaid:newest", date: "2025-11-07" },
-      ];
-      // The loaded year has no bank row of its own, so the older ones decide the tag.
-      const own = whole.transactions.filter((t) => t.id !== HOLD && !t.id.startsWith("plaid:"));
-      const full = { ...whole, transactions: [...own, ...older] };
-      const after = {
-        ...full,
-        transactions: full.transactions.filter((t) => t.id !== "plaid:newest"),
-      };
-      let saved = full;
-      let reads = 0;
       let release = () => {};
       const held = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const loaded = () => windowed(saved as never, "2026-01-01");
-      await openLive(page, "/spending/transactions?q=Harbor", {
-        // The second read is the one after the delete. It answers with what was saved when asked.
-        "GET /api/snapshot": async (r) => {
-          const json = loaded();
-          reads += 1;
-          if (saveDuringRead && reads === 2) await held;
-          await r.fulfill({ json });
-        },
-        "GET /api/transactions": (r) => r.fulfill({ json: saved.transactions }),
-        "DELETE /api/transactions": (r: Route) => {
-          saved = after;
-          return r.fulfill({ json: {} });
-        },
-        [`PATCH /api/transactions/${HOLD}`]: (r: Route) => {
-          const filed = (t: (typeof saved.transactions)[number]) =>
-            t.id === HOLD ? { ...t, categoryId: "restaurants" } : t;
-          saved = { ...saved, transactions: saved.transactions.map(filed) };
-          return r.fulfill({ json: {} });
-        },
+      const server = await openBehind(page, async (r, json, read) => {
+        if (saveDuringRead && read === 2) await held;
+        await r.fulfill({ json });
       });
-      const newest = page.locator('.tx-block[data-tx-id="plaid:newest"]');
-      const tag = page
-        .locator(`.tx-block[data-tx-id="${HOLD}"]`)
-        .getByText("Never posted", { exact: true });
+      const { newest, tag } = server;
       await newest.locator(".tx-main").click();
       // The delete is sent when its Undo toast leaves, so wait for the read it causes.
       const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
       await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
       if (saveDuringRead) {
         await reread;
-        await expect.poll(() => reads).toBe(2);
+        await expect.poll(server.reads).toBe(2);
         const hold = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
         await hold.locator(".tx-main").click();
         const saved = page.waitForResponse((r) => r.request().method() === "PATCH");
         await pick(page.locator(".drawer:not(.leaving)"), "Category", "Restaurants");
         await saved;
         release();
-        await expect.poll(() => reads).toBe(3);
+        await expect.poll(server.reads).toBe(3);
         await expect(hold).toContainText("Restaurants");
       } else await reread;
       await expect(newest).toHaveCount(0);
       await expect(tag).toHaveCount(1);
     });
+
+  const deleteWithLostRead = async (page: Page) => {
+    let failing = true;
+    const server = await openBehind(page, (r, json, read) =>
+      read > 1 && failing ? r.fulfill({ status: 500, json: {} }) : r.fulfill({ json }),
+    );
+    await server.newest.locator(".tx-main").click();
+    const lost = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
+    await lost;
+    await expect(server.newest).toHaveCount(0);
+    await expect(server.tag).toHaveCount(0);
+    return {
+      ...server,
+      recover: () => {
+        failing = false;
+      },
+    };
+  };
+
+  const events = {
+    "coming back to the tab": (page: Page) =>
+      page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+      }),
+    "the page becoming visible": (page: Page) =>
+      page.evaluate(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+    "the next save": async (page: Page) => {
+      await page.locator(`.tx-block[data-tx-id="${HOLD}"] .tx-main`).click();
+      const notes = page.locator(".drawer:not(.leaving)").getByLabel("Notes");
+      await notes.fill("checked");
+      await notes.press("Tab");
+    },
+  };
+
+  for (const [name, happens] of Object.entries(events))
+    test(`a read lost after a delete is done on ${name}`, async ({ page }) => {
+      const server = await deleteWithLostRead(page);
+      server.recover();
+      await expect(async () => {
+        await happens(page);
+        await expect(server.tag).toHaveCount(1, { timeout: 1000 });
+      }).toPass();
+      expect(server.reads()).toBe(3);
+      await visit(page, "/spending");
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await page.goBack();
+      await expect(server.tag).toHaveCount(1);
+      expect(server.reads()).toBe(3);
+    });
+
+  test("moving to another screen does not do a lost read", async ({ page }) => {
+    const server = await deleteWithLostRead(page);
+    server.recover();
+    let asked = 0;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/snapshot")) asked += 1;
+    });
+    await visit(page, "/spending");
+    await page.goBack();
+    await expect(server.newest).toHaveCount(0);
+    await expect(page.locator(`.tx-block[data-tx-id="${HOLD}"]`)).toBeVisible();
+    expect(asked).toBe(0);
+  });
+
+  test("a read lost twice is still owed", async ({ page }) => {
+    const server = await deleteWithLostRead(page);
+    const again = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    await events["coming back to the tab"](page);
+    await again;
+    await expect(server.tag).toHaveCount(0);
+    server.recover();
+    await expect
+      .poll(async () => {
+        await events["coming back to the tab"](page);
+        return server.tag.count();
+      })
+      .toBe(1);
+    expect(server.reads()).toBe(4);
+  });
+
+  test("a read lost after a refused save is done later, and an older one cannot undo it", async ({
+    page,
+  }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const server = await openBehind(
+      page,
+      async (r, json, read) => {
+        if (read === 2) return r.fulfill({ status: 500, json: {} });
+        if (read === 3) await held;
+        await r.fulfill({ json });
+      },
+      500,
+    );
+    const hold = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
+    const second = page.locator('.tx-block[data-tx-id="plaid:second"]');
+    const refuse = async () => {
+      await hold.locator(".tx-main").click();
+      await pick(page.locator(".drawer:not(.leaving)"), "Category", "Restaurants");
+    };
+    const lost = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    await refuse();
+    await lost;
+    server.renameBankCategory("North supplies");
+    await expect
+      .poll(async () => {
+        await events["coming back to the tab"](page);
+        return server.reads();
+      })
+      .toBe(3);
+    server.renameBankCategory("South supplies");
+    await page.keyboard.press("Escape");
+    await refuse();
+    await expect(second).toContainText("South supplies");
+    release();
+    await expect.poll(server.reads).toBe(5);
+    await expect(second).toContainText("South supplies");
+  });
 
   test("a tag the server judged is read again after an edit", async ({ page }) => {
     const whole = withHold();
