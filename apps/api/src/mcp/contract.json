@@ -16120,9 +16120,15 @@
                 "type": "string",
                 "enum": ["usual", "previous", "lastYear"]
               },
+              "categoryIcons": {
+                "type": "boolean"
+              },
               "planCompare": {
                 "type": "string",
                 "enum": ["avg", "plan"]
+              },
+              "merchantSpark": {
+                "type": "boolean"
               },
               "netWorthBackfill": {
                 "type": "boolean"

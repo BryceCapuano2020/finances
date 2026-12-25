@@ -8,11 +8,13 @@ import {
   isIsoMonth,
   type MerchantSpend,
   merchantsLackRows,
+  merchantTrends,
   monthEnd,
   monthOf,
 } from "@finances/core";
 import { useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
+import { Sparkline } from "../../charts/Sparkline.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -27,6 +29,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
 import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
+import { usePreferences } from "../../hooks/usePreferences.ts";
 import { PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
@@ -63,15 +66,25 @@ const barOf = (m: { month: IsoMonth; cents: number }): BarDatum => ({
   cents: m.cents,
 });
 
+const Trend = ({ name, values }: { name: string; values: (number | null)[] | undefined }) => (
+  <span style={{ width: 56, flex: "none" }}>
+    {values ? (
+      <Sparkline values={values} width={56} height={16} label={`${name} spending by month`} />
+    ) : null}
+  </span>
+);
+
 const Merchants = ({
   title,
   rows,
   logos,
+  trends,
   variant,
 }: {
   title: string;
   rows: MerchantSpend[];
   logos: Map<string, string>;
+  trends: ReadonlyMap<string, (number | null)[]> | undefined;
   variant: ObjectProps["variant"];
 }) => {
   const open = useOpenObject();
@@ -94,6 +107,7 @@ const Merchants = ({
             >
               <MerchantLogo name={r.name} url={logos.get(r.id)} />
               <span className="obj-row-main">{r.name}</span>
+              {trends ? <Trend name={r.name} values={trends.get(r.id)} /> : null}
               <span className="num">{formatDollars(r.cents)}</span>
             </a>
           </li>
@@ -130,6 +144,11 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const top = useMemo(
     () => categoryTopMerchants(coreSnapshot(ranked), id, month),
     [ranked, id, month],
+  );
+  const spark = usePreferences().values.merchantSpark && !loading && !failed;
+  const trends = useMemo(
+    () => (spark ? merchantTrends(coreSnapshot(ranked), id, month) : undefined),
+    [spark, ranked, id, month],
   );
   const logos = useMemo(() => merchantLogos(ranked.transactions, id), [ranked.transactions, id]);
   const rows = useMemo(
@@ -247,6 +266,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           title={`Top merchants ${monthLabel(month)}`}
           rows={top.month.length > 1 ? top.month : []}
           logos={logos}
+          trends={trends}
           variant={variant}
         />
         {loading || failed ? (
@@ -262,6 +282,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             title="Top merchants 12 months"
             rows={top.year}
             logos={logos}
+            trends={trends}
             variant={variant}
           />
         )}
