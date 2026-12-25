@@ -47,7 +47,9 @@ struct TransactionRow: View {
                     Text(row.category.text)
                         .foregroundStyle(row.category.tone == .caution ? Color.orange : .secondary)
                 }
-                if let memo = row.memo {
+                if let hit = row.hit {
+                    reason(hit)
+                } else if let memo = row.memo {
                     Text(memo).truncationMode(.tail)
                 }
             }
@@ -60,6 +62,11 @@ struct TransactionRow: View {
                 }
             }
         }
+    }
+
+    private func reason(_ hit: BankHit) -> Text {
+        let match = Text(hit.match).bold().foregroundStyle(Color.accentColor)
+        return Text("\(hit.before)\(match)\(hit.after)")
     }
 
     private func amounts(_ alignment: HorizontalAlignment) -> some View {
