@@ -17,7 +17,7 @@ import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
 import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
-import { NetWorth, ReplacedBy } from "./ReplacedBy.tsx";
+import { NetWorth, ReplacedBy, signedChange } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [
@@ -97,6 +97,7 @@ export const LinkReview = () => {
   const { preview, status, missing } = review;
   const [discarding, setDiscarding] = useState(false);
   const wholes = new Set(preview?.wholes?.map((w) => w.id));
+  const change = review.view?.netWorth?.difference;
   return (
     <>
       <PageHead title={name} />
@@ -201,7 +202,7 @@ export const LinkReview = () => {
                     onClick={review.confirm}
                   >
                     <Check aria-hidden="true" strokeWidth={2} />
-                    Confirm
+                    {change ? `Confirm ${signedChange(change)}` : "Confirm"}
                   </Button>
                 </div>
               )}

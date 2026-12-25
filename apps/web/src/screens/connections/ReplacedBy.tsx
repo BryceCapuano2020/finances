@@ -142,6 +142,9 @@ const Figure = ({ label, cents }: { label: string; cents: number | null }) => (
   </div>
 );
 
+export const signedChange = (cents: number): string =>
+  `${cents > 0 ? "+" : "-"}${formatDollars(cents)}`;
+
 export const NetWorth = ({
   now,
   after,
@@ -158,10 +161,7 @@ export const NetWorth = ({
     {difference ? (
       <div className="px-fig">
         <div className="px-label">Change</div>
-        <div className="v caution">
-          {difference > 0 ? "+" : "-"}
-          {formatDollars(difference)}
-        </div>
+        <div className="v caution">{signedChange(difference)}</div>
       </div>
     ) : null}
   </section>

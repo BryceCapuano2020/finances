@@ -20,6 +20,7 @@ import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
 import type { CommandOutcome } from "../../db/write/run.ts";
 import { emitFor } from "../../telemetry/context.ts";
+import { awaitedElsewhere, awaitedHere } from "./awaited.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import {
@@ -35,7 +36,6 @@ import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type PartChoices, replacements, withFirstBalances } from "./link-parts.ts";
 import {
   type AccountPlan,
-  awaitedInvestments,
   fetchItem,
   openEarlierAccounts,
   openWholes,
@@ -222,19 +222,22 @@ const stillShows = async (
 };
 
 const saidAllEarly = async (
-  db: D1Database,
+  deps: ConfirmDeps,
   itemId: string,
   listed: Account[],
   accounts: Account[],
   body: Confirmation,
   day: string,
 ) => {
-  const waits = await awaitedInvestments(db, itemId, listed);
-  if (!waits.length) return null;
-  const { wholes } = await replacingFigures(db);
+  const { wholes } = await replacingFigures(deps.db);
   const sent = accounts.map((a) => ({ id: a.id, cents: a.balanceCents }));
-  return leavesMoneyOut(wholes, sent, body, day)
-    ? `The bank has not sent ${waits.join(", ")} yet. Choose More to come. If it never comes, close the old account by hand`
+  if (!leavesMoneyOut(wholes, sent, body, day)) return null;
+  const here = await awaitedHere(deps.db, listed);
+  if (here.length)
+    return `The bank has not sent ${here.join(", ")} yet. Choose More to come. If it never comes, close the old account by hand`;
+  const elsewhere = await awaitedElsewhere(deps, itemId);
+  return elsewhere.length
+    ? `${elsewhere.join(", ")} at another bank is not counted yet. Choose More to come, or link it first`
     : null;
 };
 
@@ -265,7 +268,7 @@ const planSteps = async (
   const names = new Map(fetched.accounts.map((a) => [a.id, a.name]));
   fetched.accounts = fetched.accounts.filter((a) => !unbalanced.includes(a.id));
   const day = todayIso(deps.now, deps.timeZone);
-  const early = await saidAllEarly(deps.db, item.itemId, sent, fetched.accounts, body, day);
+  const early = await saidAllEarly(deps, item.itemId, sent, fetched.accounts, body, day);
   if (early) return { ok: false, error: early };
   if (body.seen && !(await stillShows(deps.db, fetched.accounts, body, body.seen)))
     return { ok: false, error: CHANGED, stale: true };

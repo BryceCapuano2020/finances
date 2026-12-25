@@ -110,6 +110,53 @@ export const startOfReview = (preview: LinkPreview, day: string) => {
   return { picks, replaced };
 };
 
+export interface Choices {
+  picks: Picks;
+  replaced: Replaced;
+  accepted: ReadonlySet<string>;
+}
+
+export const keptChoices = (
+  before: LinkPreview,
+  kept: Choices,
+  preview: LinkPreview,
+  day: string,
+): Choices => {
+  const start = startOfReview(preview, day);
+  const wholes = wholeIds(preview);
+  const seen = new Set(before.accounts.map((a) => a.plaidAccount));
+  const stays = new Set(
+    preview.accounts.flatMap((a) =>
+      seen.has(a.plaidAccount) && !waitsForBank(preview, a) ? [a.plaidAccount] : [],
+    ),
+  );
+  const merged = <T>(fresh: Record<string, T>, old: Record<string, T>): Record<string, T> =>
+    Object.fromEntries([
+      ...Object.entries(fresh).filter(([account]) => !stays.has(account)),
+      ...Object.entries(old).filter(([account]) => stays.has(account)),
+    ]);
+  const offered = (ids: ReadonlySet<string> = new Set()) => [...ids].filter((id) => wholes.has(id));
+  const oldRows = new Set(
+    before.accounts.flatMap((a) => a.adopted.likely.map((pair) => pair.plaid_id)),
+  );
+  return {
+    picks: merged(start.picks, kept.picks),
+    replaced: {
+      parts: Object.fromEntries(
+        Object.entries(merged(start.replaced.parts, kept.replaced.parts)).filter(([, id]) =>
+          wholes.has(id),
+        ),
+      ),
+      chosenAll: new Set(offered(kept.replaced.chosenAll)),
+      none: new Set(offered(kept.replaced.none)),
+    },
+    accepted: new Set([
+      ...kept.accepted,
+      ...[...defaultAccepted(preview.accounts)].filter((row) => !oldRows.has(row)),
+    ]),
+  };
+};
+
 export const optionsFor = (
   account: ReviewAccount,
   nameOf: (id: string) => string | undefined,

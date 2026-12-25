@@ -109,11 +109,13 @@ for (const size of [
     await expect(confirm).toBeEnabled();
     await expect(worth).toContainText("$90,000");
     await expect(worth.locator(".caution")).toHaveText("+$30,000");
+    await expect(confirm).toHaveAccessibleName("Confirm +$30,000");
     await card.getByRole("checkbox", { name: /Roth/ }).click();
     await card.getByRole("checkbox", { name: /Brokerage/ }).click();
     await expect(card).toContainText("$30,000");
     await expect(worth).not.toContainText("$90,000");
     await expect(worth.locator(".caution")).toHaveCount(0);
+    await expect(confirm).toHaveAccessibleName("Confirm");
     await expect(page.getByRole("region", { name: "Roth IRA", exact: true })).toContainText(
       "Part of Old investments",
     );
@@ -139,7 +141,7 @@ for (const size of [
     await expect(worth).toContainText("$30,000");
     await expect(worth.locator(".caution")).toHaveText("-$30,000");
     await shot(page, "3-all");
-    await page.getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("button", { name: "Confirm -$30,000", exact: true }).click();
     await expect
       .poll(() => sent[0])
       .toMatchObject({
@@ -334,3 +336,43 @@ test("shows an account that waits for the bank on Connections", async ({ page })
   await expect(page.getByText("401(k)")).toBeVisible();
   await page.screenshot({ path: "test-results/replaced-7-waiting.png", animations: "disabled" });
 });
+
+for (const gone of [false, true]) {
+  test(`keeps the ticks and the choice after balances change${gone ? ", less the one that is gone" : ""}`, async ({
+    page,
+  }) => {
+    const sent: unknown[] = [];
+    const loaded = { ...preview, accounts: preview.accounts.slice(0, 2) };
+    const fresh = {
+      ...loaded,
+      accounts: [
+        account("p-roth", "Roth IRA", 2_100_000),
+        ...(gone ? [] : [account("p-brokerage", "Brokerage", 1_000_000)]),
+      ],
+    };
+    let changed = false;
+    const { card, worth } = await open(page, loaded, sent);
+    await page.route("**/api/plaid/items/item9/preview", (r) =>
+      r.fulfill({ json: changed ? fresh : loaded }),
+    );
+    await page.route("**/api/plaid/items/item9/confirm", (r) => {
+      changed = true;
+      return r.fulfill({
+        status: 409,
+        json: { error: "Balances changed. Check the new figures, then Confirm", stale: true },
+      });
+    });
+    await page.reload();
+    await card.getByRole("checkbox", { name: /Roth/ }).click();
+    await card.getByRole("checkbox", { name: /Brokerage/ }).click();
+    await card.getByRole("radio", { name: "That was all" }).click();
+    await page.getByRole("button", { name: /^Confirm/ }).click();
+    await expect(page.getByRole("alert")).toContainText("Balances changed");
+    await expect(card.getByRole("checkbox", { name: /Roth/ })).toBeChecked();
+    await expect(card.getByRole("radio", { name: "That was all" })).toBeChecked();
+    await expect(card).toContainText("$21,000");
+    if (gone) await expect(card.getByRole("checkbox", { name: /Brokerage/ })).toHaveCount(0);
+    else await expect(card.getByRole("checkbox", { name: /Brokerage/ })).toBeChecked();
+    await expect(worth.locator(".caution")).toHaveText(gone ? "-$39,000" : "-$29,000");
+  });
+}

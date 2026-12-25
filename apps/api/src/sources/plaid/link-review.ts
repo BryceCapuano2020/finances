@@ -80,12 +80,15 @@ const atLiveBank = (item: PlaidItem) => item.status === "live" || item.status ==
 export const previewItem = async (
   env: Env,
   deps: PlaidDeps,
-  { api }: PlaidConfig,
+  { api, vault }: PlaidConfig,
   item: PlaidItem,
 ) =>
   atLiveBank(item)
     ? heldActions(env, deps).preview(item.itemId)
-    : { ok: true as const, preview: await reviewLink(api, env.DB, item, clock(deps)) };
+    : {
+        ok: true as const,
+        preview: await reviewLink(api, env.DB, item, clock(deps), plaidItems(env.DB, vault)),
+      };
 
 export const confirmItem = (
   env: Env,

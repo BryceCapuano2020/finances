@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import {
+  type Choices,
   confirmBody,
   defaultAccepted,
+  keptChoices,
   type LinkPreview,
   missingPicks,
   NOTHING_REPLACED,
@@ -49,6 +51,7 @@ export const useLinkReview = (itemId: string) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<LinkProgress>(NO_PROGRESS);
+  const stale = useRef<(Choices & { preview: LinkPreview }) | null>(null);
   const base = `/api/plaid/items/${encodeURIComponent(itemId)}`;
   const held = plaidItems.some(
     (i) => i.itemId === itemId && (i.status === "live" || i.status === "paused"),
@@ -83,9 +86,13 @@ export const useLinkReview = (itemId: string) => {
           return;
         }
         setPreview(loaded);
-        const start = startOfReview(loaded, today);
+        const kept = stale.current;
+        stale.current = null;
+        const start = kept
+          ? keptChoices(kept.preview, kept, loaded, today)
+          : { ...startOfReview(loaded, today), accepted: defaultAccepted(loaded.accounts) };
         setPicks(start.picks);
-        setAccepted(defaultAccepted(loaded.accounts));
+        setAccepted(new Set(start.accepted));
         setReplaced(start.replaced);
         setStatus("ready");
       },
@@ -171,6 +178,7 @@ export const useLinkReview = (itemId: string) => {
       if (e instanceof ApiError && e.status === 408) linked({ ...NO_PROGRESS, status: "linking" });
       else {
         if (isStale(e)) {
+          if (preview) stale.current = { preview, picks, replaced, accepted };
           await refresh();
           load();
         }

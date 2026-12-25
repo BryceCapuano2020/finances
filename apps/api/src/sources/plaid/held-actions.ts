@@ -50,6 +50,7 @@ export const heldActions = (env: Env, deps: PlaidDeps = {}) => {
           at.db,
           item,
           at.now,
+          at.items,
           await waitingAccounts(at.db, itemId),
         ),
       })),
