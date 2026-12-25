@@ -23,8 +23,8 @@ import { titles } from "./row.ts";
 const SHOWN = 10;
 const WORD = { in: "In", out: "Out" };
 
-const institutionOf = (view: Prepared, tx: Transaction) =>
-  view.accounts.find((a) => a.id === tx.accountId)?.institution;
+export const personShown = ({ snapshot }: Prepared, tx: Transaction) =>
+  personOf(tx, snapshot.accounts.find((a) => a.id === tx.accountId)?.institution);
 
 const noteRows = (view: Prepared, name: string, rows: Transaction[]) => {
   const row = objectRows(view, rows);
@@ -52,7 +52,7 @@ export const personPage: View = (context, params: Params = {}) => {
   const all = params.all === true;
   const rows = personRows(snapshot, id);
   const [latest] = rows;
-  const name = (latest && personOf(latest, institutionOf(view, latest))) ?? id;
+  const name = (latest && personShown(view, latest)) ?? id;
   const page = {
     id,
     missing: null,
@@ -125,7 +125,7 @@ export const peopleNamed = (view: Prepared, query: string | undefined) => {
   if (!wanted) return [];
   const found = new Map<string, string>();
   for (const tx of listedRows(view.snapshot)) {
-    const name = personOf(tx, institutionOf(view, tx));
+    const name = personShown(view, tx);
     if (name && personKey(name).includes(wanted)) found.set(personKey(name), name);
   }
   return [...found.values()]

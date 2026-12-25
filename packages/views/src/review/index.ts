@@ -1,7 +1,6 @@
 import {
   headlineFigures,
   type Insight,
-  personOf,
   type ReviewItem,
   reviewQueue,
   type Snapshot,
@@ -11,6 +10,7 @@ import { iconFor } from "../category-icon.ts";
 import { type Params, type Prepared, prepare, type View } from "../context.ts";
 import { longDay } from "../dates.ts";
 import { initials } from "../initials.ts";
+import { personShown } from "../person.ts";
 import { inTone, titles } from "../row.ts";
 import { paidBackCents, patchFor } from "./actions.ts";
 import { nextCursor } from "./cursor.ts";
@@ -92,7 +92,7 @@ const cardFor = (view: Prepared, item: ReviewItem, tx: Transaction, reviewed: bo
     kind: item.kind,
     compact: refund,
     ...face(tx),
-    person: personOf(tx, view.accounts.find((a) => a.id === tx.accountId)?.institution),
+    person: personShown(view, tx),
     date: longDay(tx.date, view.today),
     account: snapshot.accounts.find((a) => a.id === tx.accountId)?.name ?? "",
     chips: [

@@ -65,10 +65,10 @@ export const FINDS_OLDER_ROWS = new Set(["splitDraft", "tagChoices"]);
 
 const has = (rows: readonly { id: string }[], id: string) => rows.some((t) => t.id === id);
 
-const onlyInHistory = (params: Input, { snapshot, older }: World, history?: History): boolean => {
-  if (typeof params.id !== "string" || !history || history.value === "failed") return false;
+const onlyInHistory = (params: Input, { snapshot, older }: World, data?: Snapshot): boolean => {
+  if (typeof params.id !== "string" || !data) return false;
   const id = parentId(params.id);
-  return !has(snapshot.transactions, id) && !has(older, id) && has(history.value.transactions, id);
+  return !has(snapshot.transactions, id) && !has(older, id) && has(data.transactions, id);
 };
 
 export const readsHistory = (
@@ -76,9 +76,9 @@ export const readsHistory = (
   params: Input,
   world: World,
   today: string,
-  history?: History,
+  data?: Snapshot,
 ): boolean => {
-  if (name === "transaction") return onlyInHistory(params, world, history);
+  if (name === "transaction") return onlyInHistory(params, world, data);
   if (showsWhileReading(name)) return !!PARTIAL[name]?.(params, world, today);
   const period = PERIODS[name]?.(params, today);
   return !!period && needsHistory(world.snapshot, period, today);
@@ -95,7 +95,16 @@ const last = <A extends unknown[], R>(make: (...args: A) => R) => {
   };
 };
 
+const joined = (loaded: Snapshot, held: Snapshot): Snapshot => {
+  const { older, evidence: _, transactions, ...current } = loaded;
+  if (!older) return loaded;
+  const ids = new Set(transactions.map((t) => t.id));
+  const before = held.transactions.filter((t) => t.date < older.before && !ids.has(t.id));
+  return { ...held, ...current, transactions: [...transactions, ...before] };
+};
+
 export const historyCache = () => ({
+  joined: last(joined),
   edited: last((value: Snapshot, ...applies: Apply[]) =>
     applies.reduce((snapshot, apply) => apply(snapshot), value),
   ),

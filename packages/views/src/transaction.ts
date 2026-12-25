@@ -10,7 +10,6 @@ import {
   isNeverPosted,
   parentId,
   paybackNet,
-  personOf,
   type Rule,
   type Snapshot,
   type Transaction,
@@ -20,6 +19,7 @@ import { type Params, type Prepared, prepare, text, type View } from "./context.
 import { fullDate, shortDay } from "./dates.ts";
 import { moneyFormat, signedBy } from "./format.ts";
 import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
+import { personShown } from "./person.ts";
 import { titles, toneName } from "./row.ts";
 import { txAmount } from "./tx-amount.ts";
 
@@ -129,7 +129,7 @@ export const transaction: View = (context, params: Params = {}) => {
   const stream = entryFor(snapshot.schedule ?? [], tx);
   const name = titles(view.accounts)(tx);
   const effects = deletionEffects(snapshot, tx);
-  const person = personOf(tx, view.accounts.find((a) => a.id === tx.accountId)?.institution);
+  const person = personShown(view, tx);
   const tagNames = new Map((snapshot.tags ?? []).map((t) => [t.id, t.name]));
   return {
     id: tx.id,

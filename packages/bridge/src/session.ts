@@ -186,9 +186,10 @@ export const close = (): void => {
   held = null;
 };
 
-const seen = ({ history, edits, cache }: Held): Snapshot | undefined => {
+const seen = ({ history, edits, cache, saved, shown }: Held): Snapshot | undefined => {
   if (!history || history.value === "failed") return;
-  return cache.edited(history.value, ...pending(edits).map((e) => e.change.apply));
+  const read = cache.edited(history.value, ...pending(edits).map((e) => e.change.apply));
+  return sameRows(history.of, saved.snapshot) ? read : cache.joined(shown.snapshot, read);
 };
 
 const drawn = (state: Held, name: string, make: View, params: Input): object => {
@@ -196,11 +197,11 @@ const drawn = (state: Held, name: string, make: View, params: Input): object => 
   const longer = state.longer?.of === shown ? { longer: state.longer.value } : {};
   const input = { ...params, ...longer };
   const { snapshot } = shown;
-  const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, seen(state)).older : shown.older;
-  if (!readsHistory(name, params, shown, today, history))
+  const data = seen(state);
+  const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, data).older : shown.older;
+  if (!readsHistory(name, params, shown, today, data))
     return make({ snapshot, older, today }, input);
   const status = historyState(history, state.saved.snapshot);
-  const data = seen(state);
   if (!data || status === "loading")
     return showsWhileReading(name)
       ? { ...make({ snapshot, older, today }, input), historyRead: status, historyPartial: true }

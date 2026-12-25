@@ -133,3 +133,36 @@ describe("a person, with rows older than 30 months", () => {
     expect(page("Nobody Here")).toMatchObject({ historyRead: "ready", empty: "None" });
   });
 });
+
+describe("history read before the rows changed", () => {
+  const added = paid("Ada Pine", 1, 4321);
+  const fresh = { ...added, id: "fresh" };
+  const gone = "Ada Pine 2";
+  const changed: Snapshot = {
+    ...all,
+    transactions: [...all.transactions.filter((t) => t.id !== gone), fresh],
+  };
+  const opens = () => page("Ada Pine", { all: true }).visits.map((r) => r.opens);
+  const reopen = () => {
+    read();
+    open(windowed(changed, historyStart(today)));
+    ask();
+    session.putHistory("");
+  };
+
+  test("shows a new payment from the loaded rows", () => {
+    reopen();
+    expect(page("Ada Pine", { all: true }).historyRead).toBe("stale");
+    expect(opens()).toContain("fresh");
+    expect(opens()).toContain("Ada Pine 15");
+  });
+
+  test("drops a row the loaded rows no longer hold", () => {
+    reopen();
+    expect(opens()).not.toContain(gone);
+    expect(JSON.parse(session.view("transaction", JSON.stringify({ id: gone })))).toHaveProperty(
+      "missing",
+      expect.any(String),
+    );
+  });
+});
