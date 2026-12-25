@@ -1,7 +1,7 @@
+import { matchName } from "../accounts/name.ts";
 import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays, daysBetween } from "../dates.ts";
 import type { Account, Category, IsoDate, Transaction } from "../domain.ts";
-import { ownName } from "../flows/pairs.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, owedFrom, windowDays } from "./cadence.ts";
 import { atAnEarlierAmount } from "./candidates.ts";
@@ -20,7 +20,7 @@ const TRANSFER_GAP_DAYS = 5;
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
 
 const namedMoves = (accounts: Account[]) => {
-  const names = new Map(accounts.filter((a) => a.type !== "loan").map((a) => [a.id, ownName(a)]));
+  const names = new Map(accounts.filter((a) => a.type !== "loan").map((a) => [a.id, matchName(a)]));
   const namesAccountOf = (t: Transaction, other: Transaction) =>
     t.counterparty !== undefined && t.counterparty.toLowerCase() === names.get(other.accountId);
   const byPerson = (t: Transaction) => t.categoryFromUser === true || Boolean(t.splits?.length);
