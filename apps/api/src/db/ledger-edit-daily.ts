@@ -29,8 +29,8 @@ export interface LedgerDailyEdits {
   ): Promise<RecurringDecision>;
   confirmTransferPair(outId: string, inId: string): Promise<TransferPair | null>;
   deleteTransferPair(id: string): Promise<boolean>;
-  createPaybackLink(chargeId: string, paybackId: string): Promise<PaybackLink>;
-  deletePaybackLink(id: string): Promise<boolean>;
+  createPaybackLink(chargeId: string, paybackId: string, copies?: string[]): Promise<PaybackLink>;
+  deletePaybackLink(id: string, copies?: string[]): Promise<boolean>;
   createTag(name: string): Promise<Tag>;
   updateTag(id: string, name: string): Promise<Tag | null>;
   deleteTag(id: string): Promise<boolean>;
@@ -119,19 +119,24 @@ export const ledgerDailyEdits = (
         id,
       ),
 
-    async createPaybackLink(chargeId, paybackId) {
+    async createPaybackLink(chargeId, paybackId, copies = [paybackId]) {
       const link = { id: manualId(), chargeId, paybackId, confirmed: true };
+      const paybacks = JSON.stringify(copies);
       await log.write(
         [
           capture(
             "payback_links",
-            "SELECT id AS k0 FROM payback_links WHERE payback_id = ? UNION SELECT ?",
-            paybackId,
+            `SELECT id AS k0 FROM payback_links
+             WHERE payback_id IN (SELECT value FROM json_each(?)) UNION SELECT ?`,
+            paybacks,
             link.id,
           ),
         ],
         [
-          statement("DELETE FROM payback_links WHERE payback_id = ?", paybackId),
+          statement(
+            "DELETE FROM payback_links WHERE payback_id IN (SELECT value FROM json_each(?))",
+            paybacks,
+          ),
           statement(
             "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES (?, ?, ?, 1)",
             link.id,
@@ -143,12 +148,20 @@ export const ledgerDailyEdits = (
       return link;
     },
 
-    deletePaybackLink: (id) =>
-      removed(
-        "payback_links",
-        "UPDATE payback_links SET dismissed = 1, confirmed = 0 WHERE id = ? AND dismissed = 0",
-        id,
-      ),
+    async deletePaybackLink(id, copies = []) {
+      const which = `dismissed = 0 AND (id = ? OR payback_id IN (SELECT value FROM json_each(?)))`;
+      const params = [id, JSON.stringify(copies)];
+      const [result] = await log.write(
+        [capture("payback_links", `SELECT id AS k0 FROM payback_links WHERE ${which}`, ...params)],
+        [
+          statement(
+            `UPDATE payback_links SET dismissed = 1, confirmed = 0 WHERE ${which}`,
+            ...params,
+          ),
+        ],
+      );
+      return ((result as D1Result).meta.changes ?? 0) > 0;
+    },
 
     async createTag(name) {
       const tag = { id: manualId(), name };

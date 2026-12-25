@@ -7,6 +7,7 @@ import {
   type IsoDate,
   type LedgerReader,
   type LedgerStore,
+  linksOnPosted,
   mayNeverPost,
   type NetWorthBandPoint,
   netWorthSeries,
@@ -16,6 +17,7 @@ import {
   type SavedFilter,
   type ScheduleEntry,
   type Snapshot,
+  sameRowIds,
   type Tag,
   type Transaction,
   windowed,
@@ -67,6 +69,7 @@ const ACCOUNTS = `accounts LEFT JOIN plaid_account_listings l
 export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     snapshot(from: IsoDate, to: IsoDate, schedule?: Promise<ScheduleEntry[]>): Promise<Snapshot>;
+    copiesOf(id: string): Promise<string[]>;
     accounts(): Promise<Account[]>;
     linkedAccounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
@@ -258,6 +261,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return netWorthSeries(input, from, to, { backfill, liveEnd: true, perAccount });
     },
 
+    async copiesOf(id) {
+      return sameRowIds(await this.snapshot("0000-01-01", "9999-12-31"), id);
+    },
+
     async snapshot(from, to, schedule) {
       const [
         accountRows,
@@ -321,7 +328,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
       // Netting needs every row, so read them all and send the older ones as monthly totals.
-      return windowed({ ...full, ...(entries ? { schedule: entries } : {}) }, from);
+      const moved = linksOnPosted({ ...full, ...(entries ? { schedule: entries } : {}) });
+      return windowed(moved, from);
     },
 
     async lastSync(source) {
