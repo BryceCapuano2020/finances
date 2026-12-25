@@ -24,8 +24,11 @@ const UNMATCHED =
 
 export const heldAccounts = (db: D1Database, itemId: string) => idsOf(db, UNMATCHED, itemId);
 
-export const waitingAccounts = (db: D1Database, itemId: string) =>
+export const answerableAccounts = (db: D1Database, itemId: string) =>
   idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL`, itemId);
+
+export const waitingAccounts = (db: D1Database, itemId: string) =>
+  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL AND answer_json IS NULL`, itemId);
 
 export const allMatched = async (db: D1Database, itemId: string, accounts: string[]) => {
   const matched = await idsOf(
@@ -60,7 +63,7 @@ const forgetUnlisted = (db: D1Database, itemId: string, listed: Account[]) =>
   db
     .prepare(
       `DELETE FROM plaid_held_accounts
-       WHERE item_id = ? AND matched_at IS NULL AND dismissed_at IS NULL
+       WHERE item_id = ? AND matched_at IS NULL AND dismissed_at IS NULL AND answer_json IS NULL
          AND account_id NOT IN (SELECT value FROM json_each(?))
          AND (session_id IS NULL OR session_id NOT IN
            (SELECT session_id FROM plaid_link_steps WHERE session_id IS NOT NULL))`,

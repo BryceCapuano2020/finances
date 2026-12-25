@@ -49,7 +49,9 @@ export const finishHeld = async (
   stamp: string,
 ) => {
   await deps.db
-    .prepare("UPDATE plaid_held_accounts SET matched_at = ? WHERE session_id = ?")
+    .prepare(
+      "UPDATE plaid_held_accounts SET matched_at = ? WHERE session_id = ? AND answer_json IS NULL",
+    )
     .bind(stamp, session)
     .run();
   await deps.items.linkAccounts(item.itemId, accounts);

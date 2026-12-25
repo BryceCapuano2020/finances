@@ -109,3 +109,4 @@ UPDATE schedule_entries SET category_id = 'drill-c1', account_id = 'drill-a1', a
 UPDATE sync_runs SET error = 'DRILL';
 UPDATE transaction_overrides SET notes = 'Drill', count_as_spending = 1, date = '2026-01-01';
 UPDATE accounts SET balance_missing = 'stale' WHERE id = 'drill-a2';
+UPDATE plaid_held_accounts SET answer_json = '{}';
