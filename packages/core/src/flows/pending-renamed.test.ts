@@ -77,7 +77,6 @@ const rowsOf = ({ charges }: Household): Transaction[] =>
       : []),
   ]);
 
-const bank = (t: Transaction) => t.bankMerchant ?? t.merchant;
 const pairsOf = (rows: Transaction[]) =>
   new Map([...postedCopies(rows)].map(([p, q]) => [p.id, q.id]));
 const asShownOnly = (rows: Transaction[]) => rows.map(({ bankMerchant: _, ...t }) => t);
@@ -92,9 +91,7 @@ const judged = (rows: Transaction[]) => {
   const changed = [...before].filter(
     ([p, q]) => after.get(p) !== q && row(p).countAsSpending !== false,
   );
-  const crosswise = [...after].filter(
-    ([p, q]) => before.get(p) !== q && toldApart(row(p), row(q)),
-  );
+  const crosswise = [...after].filter(([p, q]) => before.get(p) !== q && toldApart(row(p), row(q)));
   return { before, after, changed, crosswise };
 };
 
