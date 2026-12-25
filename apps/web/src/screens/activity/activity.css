@@ -325,7 +325,7 @@
     min-width: 64px;
   }
   .act-what > .act-obj:has(+ .act-pill:last-child) {
-    flex-grow: 0;
+    flex: 0 1 auto;
   }
   .act-what > .act-field {
     flex: none;
