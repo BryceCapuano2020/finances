@@ -30,6 +30,7 @@ export const FLOW_TYPES: Record<string, Record<string, Boundary>> = {
       "long-term capital gain",
       "management fee",
       "margin expense",
+      "miscellaneous fee",
       "non-qualified dividend",
       "non-resident tax",
       "qualified dividend",
@@ -51,6 +52,7 @@ export const FLOW_TYPES: Record<string, Record<string, Boundary>> = {
     "legal fee",
     "management fee",
     "margin expense",
+    "miscellaneous fee",
     "non-qualified dividend",
     "non-resident tax",
     "qualified dividend",
@@ -78,9 +80,17 @@ export const FLOW_TYPES: Record<string, Record<string, Boundary>> = {
   },
 };
 
-export const boundaryOf = (type: string | null, subtype: string | null): Boundary => {
+// Accounts no contribution or distribution can be booked in. Any other may be tax advantaged.
+export const ORDINARY_ACCOUNTS = ["brokerage", "non-taxable brokerage account", "cash management"];
+
+export const boundaryOf = (
+  type: string | null,
+  subtype: string | null,
+  ordinary = false,
+): Boundary => {
   // Every fee stays inside the account, so one without a subtype does too.
-  if (type === "fee" && subtype === null) return "inside";
+  if (subtype === null && (type === "fee" || (ordinary && (type === "buy" || type === "sell"))))
+    return "inside";
   const subtypes = FLOW_TYPES[type ?? ""] ?? {};
   return Object.hasOwn(subtypes, subtype ?? "") ? (subtypes[subtype ?? ""] as Boundary) : "unknown";
 };

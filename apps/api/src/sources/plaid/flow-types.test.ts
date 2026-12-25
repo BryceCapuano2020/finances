@@ -81,7 +81,9 @@ describe("what Plaid's investment rows do to an account", () => {
     const decided = Object.entries(FLOW_TYPES).flatMap(([type, all]) =>
       Object.keys(all).map((subtype) => `${type}/${subtype}`),
     );
-    expect(decided.sort()).toEqual([...listed, "cash/distribution"].sort());
+    // Listed as a subtype under no type, or only under another one.
+    const extra = ["cash/distribution", "cash/miscellaneous fee", "fee/miscellaneous fee"];
+    expect(decided.sort()).toEqual([...listed, ...extra].sort());
   });
 
   it.each([
@@ -103,7 +105,19 @@ describe("what Plaid's investment rows do to an account", () => {
     ["gift", "gift", "unknown"],
     [null, null, "unknown"],
     ["cash", "constructor", "unknown"],
+    ["sell", null, "unknown"],
+    ["cash", "miscellaneous fee", "inside"],
+    ["fee", "miscellaneous fee", "inside"],
   ])("%s / %s is %s", (type, subtype, boundary) => {
     expect(boundaryOf(type, subtype)).toBe(boundary);
+  });
+
+  it.each([
+    ["buy", "inside"],
+    ["sell", "inside"],
+    ["cash", "unknown"],
+    ["transfer", "unknown"],
+  ])("in an ordinary account a %s with no subtype is %s", (type, boundary) => {
+    expect(boundaryOf(type, null, true)).toBe(boundary);
   });
 });
