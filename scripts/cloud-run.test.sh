@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
 from_merge is_gate_file held_by_github hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land part failed_tests audit_evidence audits_without_evidence
-eval "$(sed -n '/^has_holdouts()/p; /^failed_files()/p; /^skip()/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^has_holdouts()/p; /^checks_finished()/p; /^importers()/,/^}/p; /^failed_files()/,/^}/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fails=0

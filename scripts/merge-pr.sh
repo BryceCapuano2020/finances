@@ -713,7 +713,20 @@ unit_holdout_part() {
   done
 }
 
-failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
+importers() {
+  local file name="${1##*/}"
+  for file in $(cd "$work/apps/web" && grep -lE "from [\"']\./${name%.ts}(\.ts)?[\"']" "${1%/*}"/*.ts 2>/dev/null); do
+    case "$file" in *.e2e.ts) printf '%s\n%s\n' "$1" "$file" ;; *) importers "$file" ;; esac
+  done
+}
+failed_files() {
+  local found file
+  found="$(awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^ :]+\.ts' | sort -u || true)"
+  grep -q '\.e2e\.ts$' <<<"$found" || return 0
+  for file in $found; do
+    case "$file" in *.e2e.ts) echo "$file" ;; *) importers "$file" ;; esac
+  done | sort -u
+}
 
 blame_passes() {
   local log="$1" file present=()
@@ -721,7 +734,7 @@ blame_passes() {
   for file in "$@"; do [ ! -f "$work/apps/web/$file" ] || present+=("$file"); done
   [ ${#present[@]} -gt 0 ] || return 0
   local code=0
-  (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null || code=$?
+  (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=list --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null || code=$?
   lock_or_stop
   return "$code"
 }
@@ -754,6 +767,17 @@ changed_ids() {
     file="$(grep -v 'e2e/holdout/' <<<"$line" | grep -oE 'e2e/[^ :]+\.tsx?' | head -n 1 || true)"
     if [ -n "$file" ] && batch_touches "$base" "$file"; then printf '%s\n' "$line"; fi
   done <<<"$1"
+}
+unanswered() { comm -23 <(e2e_ids "$logbase.e2e.log") <({ e2e_named "$1"; e2e_ids "$1"; } | sort -u) | grep . || true; }
+owed() {
+  local line file named
+  named="$(e2e_named "$2")"
+  while IFS= read -r line; do
+    file="$(grep -oE 'e2e/[^ :]+\.tsx?' <<<"$line" | head -n 1 || true)"
+    [ -n "$file" ] && [ -f "$work/apps/web/$file" ] || continue
+    [ -n "$named" ] && ! git -C "$work" diff --quiet "$1" HEAD -- "apps/web/$file" && continue
+    printf '%s\n' "$line"
+  done
 }
 visible_files() { grep -v 'e2e/holdout/' | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
 skipped_some() { perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $n = 1 if /^ +\d+ did not run/; END { exit !$n }' "$1" 2>/dev/null; }
@@ -844,7 +868,7 @@ cannot_judge() {
   local i
   for i in "$@"; do
     failed_prs="$failed_prs ${prs[$i]}"
-    resolve "${heads[$i]}" error "Could not compare with main. No test failed"
+    resolve "${heads[$i]}" error "${unjudged-Could not compare with main}. No test failed"
     echo "PR ${prs[$i]} was not judged. No test failed it and its PASS stands." >&2
   done
   raise_once "a merge run could not be judged" "A merge run on main at ${base:0:7} could not judge$(for i in "$@"; do printf ' #%s' "${prs[$i]}"; done). The merge log says why."
@@ -939,7 +963,7 @@ flaky_batch() {
   local failed files log="$logbase"
   [ -f "$log.failed" ] || return 1
   failed="$(tr '\n' ' ' <"$log.failed")"
-  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$log.e2e.log" && shards_finished "$log"; then
+  if [ "$failed" = "e2e " ] && ran_all "$log.e2e.log" && shards_finished "$log"; then
     ! e2e_ids "$log.e2e.log" | grep 'e2e/holdout/' >/dev/null || return 1
     files="$(failed_files "$log.e2e.log" | tr '\n' ' ')"
     [ -n "$files" ] || return 1
@@ -947,7 +971,8 @@ flaky_batch() {
     ! batch_touches "$base" $files || return 1
     echo "Batch failed in ${files% }. Running those files again on the same batch."
     # shellcheck disable=SC2086
-    rerun_e2e "$log.rerun.log" $files || { tail -n 25 "$log.rerun.log" >&2; return 1; }
+    rerun_e2e "$log.rerun.log" --reporter=list $files || { tail -n 25 "$log.rerun.log" >&2; return 1; }
+    [ -z "$(unanswered "$log.rerun.log")" ] || return 1
     flaky_lines "$log.e2e.log"
     return 0
   fi
@@ -991,7 +1016,8 @@ split_batch() {
 part() {
   local name="$1"
   shift
-  ("$@") >"$logbase.$name.log" 2>&1 </dev/null && return
+  ("$@") >"$logbase.$name.log" 2>&1 </dev/null && { : >"$logbase.$name.done"; return; }
+  : >"$logbase.$name.done"
   echo "$name" >>"$logbase.failed"
   [ "$name" = e2e ] || kill -TERM 0
 }
@@ -1180,8 +1206,11 @@ cloud_stage() {
   echo "GitHub passed check and Playwright on this exact commit."
 }
 
+checks_finished() { ${e2e_only-false} || { [ -e "${logbase-}.check.done" ] && [ -e "${logbase-}.holdout.done" ]; }; }
+
 stage() {
   local code=0 started=$SECONDS mode result full_log audit="" by=local
+  unfinished=false
   shadow_push || true
   mode="$(cloud_mode)"
   if [ "$mode" = cloud ]; then
@@ -1191,6 +1220,7 @@ stage() {
     fi
   fi
   if [ "$mode" = audit ]; then stage_limit="$audit_limit" test_batch || code=$?; else test_batch || code=$?; fi
+  checks_finished || unfinished=true
   result=none full_log="$logbase"
   [ -z "$shadow_branch" ] || result="$(cloud_settled "$(git -C "$work" rev-parse HEAD)" push "$SECONDS")"
   case "$mode" in
@@ -1200,6 +1230,7 @@ stage() {
   case "$mode:$code:$result" in audit:[1-9]*:pass | cloud:[1-9]*:pass)
     if ran_out && echo "The full run here ran out of time and no test failed. GitHub passed this commit." && cloud_stage "$SECONDS"; then
       shadow_record 0 $((SECONDS - started)) cloud pass "$audit" || true
+      unfinished=false
       return 0
     fi
     [ -s "$logbase.failed" ] || logbase="$full_log" ;;
@@ -1222,6 +1253,14 @@ forget_tried() {
 
 merge_kept() {
   local i tries why synced left first=true
+  if ${unfinished-false}; then
+    for i in "$@"; do
+      failed_prs="$failed_prs ${prs[$i]}"
+      resolve "${heads[$i]}" error "The check did not finish"
+      echo "PR ${prs[$i]} is not merged: the check did not finish."
+    done
+    return 0
+  fi
   while [ $# -gt 0 ]; do
     synced=true left=()
     ! $holding_remote || git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || synced=false
@@ -1326,8 +1365,14 @@ land() {
     esac
     return 0
   fi
+  [ ${#list[@]} -eq 1 ] || [ -z "$files" ] || ran_all "$logbase.e2e.log" || files=""
   # shellcheck disable=SC2086
   if [ ${#list[@]} -eq 1 ] && [ -n "$files" ] && ! batch_touches "$base" $files; then
+    [ -s "$logbase.rerun.log" ] || rerun_e2e "$logbase.rerun.log" --reporter=list $files || true
+    if ! ran_all "$logbase.e2e.log" || ! ran_all "$logbase.rerun.log" || [ -n "$(unanswered "$logbase.rerun.log")" ]; then
+      unjudged="A test got no result" cannot_judge "${list[@]}"
+      return 0
+    fi
     echo "PR ${prs[${list[0]}]} fails only in ${files% }, which it does not change. Treating them as flaky."
     flaky_lines "$logbase.e2e.log"
     if $dry; then
@@ -1375,13 +1420,14 @@ land() {
     return 0
   fi
   echo "Batch failed only in ${files% }. Running those files against each PR alone."
-  local rest=() blamed=false
+  local rest=() blamed=false quiet=() batch
+  batch="$(git -C "$work" rev-parse HEAD)"
   for i in "${list[@]}"; do
     stack "$i"
     install_or_stop
     # shellcheck disable=SC2086
     if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
-      rest+=("$i")
+      if [ -n "$(unanswered "$logmain-blame-${prs[$i]}.log" | owed "$batch" "$logmain-blame-${prs[$i]}.log")" ]; then quiet+=("$i"); else rest+=("$i"); fi
     else
       blamed=true
       failed_prs="$failed_prs ${prs[$i]}"
@@ -1396,7 +1442,8 @@ land() {
     split_batch "${list[@]}"
     return 0
   fi
-  if ! $blamed; then
+  [ ${#quiet[@]} -eq 0 ] || unjudged="A test got no result" cannot_judge "${quiet[@]}"
+  if ! $blamed && [ ${#quiet[@]} -eq 0 ]; then
     echo "No PR fails those files alone. Treating them as flaky and merging the batch."
     flaky_lines "$logbase.e2e.log"
     rest=("${list[@]}")
