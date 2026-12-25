@@ -11,9 +11,11 @@ import {
   isIsoMonth,
   type MerchantSpend,
   merchantsLackRows,
+  merchantTrends,
   monthBarFigures,
   monthEnd,
   monthOf,
+  withDefaults,
   writtenGroup,
 } from "@finances/core";
 import { exactCents } from "./budget-cells.ts";
@@ -87,10 +89,16 @@ export const categoryPage: View = (context, params: Params = {}) => {
   });
   const ranked = longerRows(view, params, merchantsLackRows(snapshot, month));
   const merchants = categoryTopMerchants(ranked.view.snapshot, id, month);
+  const trends =
+    withDefaults(snapshot.preferences ?? {}).merchantSpark && !ranked.loading && !ranked.failed
+      ? merchantTrends(ranked.view.snapshot, id, month)
+      : null;
   const merchant = (m: MerchantSpend) => ({
     id: m.id,
     name: m.name,
     amount: money.formatDollars(m.cents),
+    trend: trends ? (trends.get(m.id) ?? []) : null,
+    trendLabel: `${m.name} spending by month`,
   });
   const rows = newestFirst(categoryActivity(snapshot, id, `${month}-01`, monthEnd(month)));
   const row = objectRows(view, rows);

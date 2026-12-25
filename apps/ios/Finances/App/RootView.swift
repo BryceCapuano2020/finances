@@ -8,6 +8,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("demo") private var demo = false
     @State private var toReview = 0
+    @State private var accent: AccentColors?
+    @State private var preferred = launchState("prefer")
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -22,6 +24,7 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoToast() }
+        .environment(\.accent, accent)
         .task(id: demo) { await store.show(demo: demo) }
         .onChange(of: phase) {
             if phase == .background { sendHeld() }
@@ -40,9 +43,14 @@ struct RootView: View {
     }
 
     private func showData() async {
+        accent = await store.view("accent")
         let count: ReviewCountView? = await store.view("reviewCount")
         toReview = count?.count ?? 0
         guard store.hasData else { return }
+        if let asked = preferred {
+            preferred = nil
+            await store.prefer(asked)
+        }
         try? await periods.reset(today: store.today)
         await navigator.openLaunchRow(in: store)
     }

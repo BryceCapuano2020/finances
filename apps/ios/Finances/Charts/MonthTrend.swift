@@ -63,11 +63,11 @@ struct MonthTrend: View {
                 Color.clear
                 if bar.outline > 0 {
                     RoundedRectangle(cornerRadius: 3)
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         .frame(height: plot * bar.outline)
                 }
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.accentColor.opacity(strong ? 1 : bar.over ? 0.6 : 0.35))
+                    .fill(Color.brand.opacity(strong ? 1 : bar.over ? 0.6 : 0.35))
                     .frame(height: plot * max(0, bar.height))
             }
             .frame(height: plot)

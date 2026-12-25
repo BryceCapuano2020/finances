@@ -16,7 +16,7 @@ struct FigureStrip<Content: View>: View {
 struct ShareBar: View {
     let fraction: Double
     var tick: Double?
-    var color = Color.accentColor
+    var color = Color.brand
 
     var body: some View {
         GeometryReader { box in

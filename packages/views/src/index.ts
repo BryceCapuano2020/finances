@@ -1,3 +1,4 @@
+import { accent } from "./accent-colors.ts";
 import { account } from "./account.ts";
 import { activityViews } from "./activity/index.ts";
 import { amount } from "./amount.ts";
@@ -29,6 +30,7 @@ export { type Params, prepare, type View, type ViewContext } from "./context.ts"
 export { printView } from "./print.ts";
 
 export const views: Record<string, View> = {
+  accent,
   overview,
   transactions,
   transaction,

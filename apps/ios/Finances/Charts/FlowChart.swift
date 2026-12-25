@@ -96,7 +96,7 @@ extension FlowColor {
         case .in: .green
         case .muted: .secondary
         case .primary: .primary
-        case .accent: .accentColor
+        case .accent: Color.brand
         }
     }
 }

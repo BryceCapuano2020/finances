@@ -118,6 +118,10 @@ struct CategoryScreen: View {
                         HStack {
                             Text(merchant.name).lineLimit(2)
                             Spacer(minLength: 8)
+                            if let trend = merchant.trend {
+                                WealthSparkline(values: trend, label: merchant.trendLabel)
+                                    .frame(width: 56, height: 16)
+                            }
                             Text(merchant.amount).monospacedDigit().fixedSize()
                         }
                         .frame(minHeight: 44)

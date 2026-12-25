@@ -6,11 +6,12 @@ struct TransactionRow: View {
     var showsDate = false
     var pageName: String?
     var pageCategory: String?
+    var showsLogo = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            CategoryIcon(key: row.icon)
+            mark
                 .overlay(alignment: .topLeading) {
                     if row.inReview {
                         Circle().fill(.tint).frame(width: 9, height: 9)
@@ -32,6 +33,14 @@ struct TransactionRow: View {
         .frame(minHeight: 44)
         .opacity(row.pending ? 0.75 : 1)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var mark: some View {
+        if showsLogo, let logo = row.logoUrl {
+            AccountLogo(logo: logo, initials: row.initials, venmo: false, size: 36)
+        } else {
+            CategoryIcon(key: row.icon)
+        }
     }
 
     private var repeatsName: Bool { row.title == pageName }

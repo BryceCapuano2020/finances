@@ -24,7 +24,7 @@ extension Optional where Wrapped == ChipTone {
         case .moneyIn: .green
         case .over: .red
         case .caution: .orange
-        case .accent: .accentColor
+        case .accent: Color.brand
         case .muted: .secondary
         case nil: .primary
         }

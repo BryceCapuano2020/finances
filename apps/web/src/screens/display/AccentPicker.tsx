@@ -1,5 +1,5 @@
 import { PREFERENCES } from "@finances/core";
-import { ACCENTS } from "../../lib/accentColors.ts";
+import { ACCENTS } from "@finances/views/accent-colors";
 
 export const AccentPicker = ({
   value,

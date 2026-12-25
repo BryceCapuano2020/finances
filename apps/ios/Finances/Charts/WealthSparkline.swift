@@ -28,12 +28,12 @@ struct WealthSparkline: View {
         Chart {
             ForEach(spots) { spot in
                 LineMark(x: .value("Day", spot.id), y: .value("Balance", spot.cents), series: .value("Run", spot.run))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             ForEach(alone) { spot in
                 PointMark(x: .value("Day", spot.id), y: .value("Balance", spot.cents))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .symbolSize(8)
             }
         }

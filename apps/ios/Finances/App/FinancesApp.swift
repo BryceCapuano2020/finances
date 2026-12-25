@@ -28,7 +28,7 @@ struct FinancesApp: App {
                 .environment(periods)
                 .environment(navigator)
                 .environment(side)
-                .tint(Color("Accent"))
+                .tint(Color.brand)
         }
     }
 }

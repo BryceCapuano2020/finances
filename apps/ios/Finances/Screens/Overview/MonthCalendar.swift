@@ -62,7 +62,7 @@ private struct DayCell: View {
             if day.transfers { mark("swap") }
         }
         .fontWeight(.semibold)
-        .foregroundStyle(strong ? ink : .accentColor)
+        .foregroundStyle(strong ? ink : Color.brand)
     }
 
     private func mark(_ icon: String) -> some View {
@@ -93,13 +93,13 @@ private struct DayCell: View {
     private var background: Color {
         if day.future { return .clear }
         let tint = Self.tints[min(max(day.shade, 0), Self.tints.count - 1)]
-        return tint == 0 ? Color.primary.opacity(0.04) : Color.accentColor.opacity(tint)
+        return tint == 0 ? Color.primary.opacity(0.04) : Color.brand.opacity(tint)
     }
 
     @ViewBuilder private var ring: some View {
         let shape = RoundedRectangle(cornerRadius: 7)
         if day.selected {
-            shape.strokeBorder(Color.accentColor, lineWidth: 2.5)
+            shape.strokeBorder(Color.brand, lineWidth: 2.5)
         } else if day.today {
             shape.strokeBorder(Color.primary, lineWidth: 1.5)
         } else if day.future {

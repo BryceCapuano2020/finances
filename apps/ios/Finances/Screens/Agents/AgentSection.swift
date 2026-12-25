@@ -22,7 +22,7 @@ struct AgentSection: View {
                 Button(action: editCap) {
                     VStack(alignment: .leading, spacing: 6) {
                         Figure("Rows changed today", text: "\(row.used) of \(row.cap)")
-                        ShareBar(fraction: row.fraction, color: row.hot ? .orange : .accentColor)
+                        ShareBar(fraction: row.fraction, color: row.hot ? .orange : Color.brand)
                         if row.paused { Text("Paused").font(.subheadline).foregroundStyle(.secondary) }
                     }
                 }

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PREFERENCES } from "@finances/core";
+import { ACCENTS } from "@finances/views/accent-colors";
 import { describe, expect, it } from "vitest";
-import { ACCENTS } from "./accentColors.ts";
 
 const css = readFileSync(join(import.meta.dirname, "../styles.css"), "utf8");
 const token = (name: string) => css.match(new RegExp(`--${name}: (#[0-9a-f]{3,6});`))?.[1] ?? "";

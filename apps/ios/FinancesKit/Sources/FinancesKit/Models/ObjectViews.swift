@@ -124,6 +124,8 @@ public struct CategoryPageView: Codable, Sendable, Equatable {
         public var id: String
         public var name: String
         public var amount: String
+        public var trend: [Int?]?
+        public var trendLabel: String
     }
 
     public struct Merchants: Codable, Sendable, Equatable {

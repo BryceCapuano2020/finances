@@ -106,6 +106,16 @@ public struct OverviewView: Codable, Sendable, Equatable {
             public var rows: [LabeledValue]
         }
 
+        public struct Shade: Codable, Sendable, Equatable {
+            public struct Corner: Codable, Sendable, Equatable {
+                public var index: Double
+                public var cents: Double
+            }
+
+            public var under: Bool
+            public var points: [Corner]
+        }
+
         public var label: String
         public var spoken: String?
         public var mode: String
@@ -115,6 +125,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
         public var referenceName: String
         public var current: [Int]
         public var reference: [Int]
+        public var shade: [Shade]
         public var projection: [Int]?
         public var line: [Int]
         public var projected: [Int]?

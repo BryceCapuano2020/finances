@@ -94,7 +94,8 @@ describe("settings reads the same on web and in the shared view", () => {
 
   it("shows the Display switches web shows", () => {
     for (const house of all.slice(0, 40)) {
-      for (const row of shared(house, "display").rows as Shown[]) {
+      const rows = (shared(house, "display").sections as Shown[]).flatMap((s) => s.rows as Shown[]);
+      for (const row of rows.filter((r) => r.key !== "compareTo")) {
         const html = renderToString(
           <PreferenceControl name={row.key} value={row.on} onChange={() => {}} />,
         );

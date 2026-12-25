@@ -49,6 +49,7 @@ import {
 } from "./calendar.ts";
 import { type DayData, dayHolds, dayParts, dayRowAmount } from "./day.ts";
 import { chartEnds, type HeroModel, heroAt, heroModel, tipRows } from "./hero.ts";
+import { shadeAreas } from "./shade.ts";
 import { changeRows, yearBars, yearFigures } from "./year.ts";
 
 const X_TICKS = 4;
@@ -126,7 +127,12 @@ const headline = ({ money }: Prepared, model: HeroModel) => {
   };
 };
 
-const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel) => {
+const chartView = (
+  { money, today }: Prepared,
+  period: Period,
+  model: HeroModel,
+  gapShading: boolean,
+) => {
   const { cmp, reference, projection, planCents, difference, upcoming, name } = model;
   const current = cmp.current;
   const length = Math.max(reference.length, current.length, 2);
@@ -165,6 +171,10 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
     referenceName: name,
     current,
     reference: difference ? [] : reference,
+    shade:
+      gapShading && period.kind === "month" && !difference
+        ? shadeAreas(current, reference, from)
+        : [],
     projection,
     line: gap?.line ?? current,
     projected: gap ? gap.projection : projection,
@@ -427,7 +437,7 @@ export const overview: View = (context, params: Params = {}) => {
         available: available[o.value],
       })),
     },
-    chart: chartView(view, period, model),
+    chart: chartView(view, period, model, preferences.gapShading),
     breakdown: breakdown(view, period),
     calendar: period.kind === "year" ? null : calendar(view, period, text(params, "day")),
     year: yearSection(view, period, limits),

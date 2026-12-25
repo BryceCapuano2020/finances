@@ -16,6 +16,7 @@ import {
   type Snapshot,
   type Transaction,
   type TransactionQuery,
+  withDefaults,
 } from "@finances/core";
 import { iconFor } from "./category-icon.ts";
 import { categorySections } from "./category-sections.ts";
@@ -97,6 +98,9 @@ export const listRows = (
     };
   };
 };
+
+const iconForLogo = <Row extends { icon: string | null; logoUrl: string | null }>(row: Row): Row =>
+  row.icon ? { ...row, logoUrl: null } : row;
 
 export const total = ({ money }: Prepared, cents: number): Text | null =>
   cents === 0 ? null : { text: money.formatNet(cents), tone: inTone(cents < 0) };
@@ -269,7 +273,10 @@ export const transactions: View = (context, params: Params = {}) => {
   const spent = month ? listedSpentCents(snapshot, rows, filters.query.categoryIds) : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
   const { categoryIds, text: asked } = filters.query;
-  const groups = groupsOf(view, rows, grouping, inReview, limit, categoryIds, asked);
+  const icons = withDefaults(snapshot.preferences ?? {}).categoryIcons;
+  const groups = groupsOf(view, rows, grouping, inReview, limit, categoryIds, asked).map(
+    (group) => ({ ...group, rows: icons ? group.rows.map(iconForLogo) : group.rows }),
+  );
   const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
   return {
     title: "Transactions",

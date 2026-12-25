@@ -186,8 +186,8 @@ struct TransactionFilterSheet: View {
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
-                    .tint(preset.selected ? .accentColor : .secondary)
-                    .foregroundStyle(preset.selected ? Color.accentColor : .primary)
+                    .tint(preset.selected ? Color.brand : .secondary)
+                    .foregroundStyle(preset.selected ? Color.brand : .primary)
                     .accessibilityAddTraits(preset.selected ? .isSelected : [])
                 }
             }

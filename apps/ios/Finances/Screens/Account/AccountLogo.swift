@@ -25,7 +25,7 @@ struct AccountLogo: View {
     }
 
     private var fallback: some View {
-        mark(initials, fill: Color.accentColor.opacity(0.12), text: .accentColor)
+        mark(initials, fill: Color.brand.opacity(0.12), text: Color.brand)
     }
 
     private func mark(_ letters: String, fill: Color, text: Color) -> some View {

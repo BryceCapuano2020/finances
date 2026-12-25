@@ -5,6 +5,10 @@ extension AppStore {
         try await edit("display", DisplayInput(key: key, on: on))
     }
 
+    public func setAccent(_ value: String) async throws {
+        try await edit("display", DisplayInput(key: "accent", value: value))
+    }
+
     public func setAgentCap(_ id: String, _ cap: Int) async throws {
         guard !demo else { return }
         let body = String(decoding: try JSONEncoder().encode(["daily_row_cap": cap]), as: UTF8.self)
@@ -30,5 +34,6 @@ extension AppStore {
 
 private struct DisplayInput: Encodable, Sendable {
     let key: String
-    let on: Bool
+    var on: Bool?
+    var value: String?
 }

@@ -21,7 +21,7 @@ struct WealthInvestmentChart: View {
             FlowLayout(spacing: 16) {
                 ForEach(Array(chart.legend.enumerated()), id: \.offset) { offset, name in
                     HStack(spacing: 6) {
-                        Circle().fill(offset == 0 ? Color.accentColor : .secondary).frame(width: 8, height: 8)
+                        Circle().fill(offset == 0 ? Color.brand : .secondary).frame(width: 8, height: 8)
                         Text(name).foregroundStyle(.secondary)
                     }
                     .font(.footnote)
@@ -34,7 +34,7 @@ struct WealthInvestmentChart: View {
         Chart {
             ForEach(chart.points, id: \.day) { point in
                 AreaMark(x: .value("Day", point.day), yStart: .value("Low", chart.low), yEnd: .value("Portfolio", Double(point.cents)), series: .value("Area", "portfolio"))
-                    .foregroundStyle(Color.accentColor.opacity(0.12))
+                    .foregroundStyle(Color.brand.opacity(0.12))
             }
             ForEach(chart.reference, id: \.day) { point in
                 LineMark(x: .value("Day", point.day), y: .value("SPY", Double(point.cents)), series: .value("Line", "reference"))
@@ -43,19 +43,19 @@ struct WealthInvestmentChart: View {
             }
             ForEach(chart.points, id: \.day) { point in
                 LineMark(x: .value("Day", point.day), y: .value("Portfolio", Double(point.cents)), series: .value("Line", "portfolio"))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
             if chart.points.count == 1 {
                 PointMark(x: .value("Day", chart.points[0].day), y: .value("Portfolio", Double(chart.points[0].cents)))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .symbolSize(60)
             }
             if let index {
                 RuleMark(x: .value("Day", chart.points[index].day))
                     .foregroundStyle(Color.secondary.opacity(0.5))
                 PointMark(x: .value("Day", chart.points[index].day), y: .value("Portfolio", Double(chart.points[index].cents)))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .symbolSize(60)
                 RuleMark(x: .value("Day", chart.points[index].day))
                     .foregroundStyle(.clear)

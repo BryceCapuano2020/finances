@@ -37,7 +37,7 @@ struct SpendingHero: View {
                 }
             }
             if let block = view.headline.flexible {
-                ShareBar(fraction: block.usedFraction, tick: block.monthFraction, color: block.tone == .over ? .red : .accentColor)
+                ShareBar(fraction: block.usedFraction, tick: block.monthFraction, color: block.tone == .over ? .red : Color.brand)
                     .padding(.top, 3)
                     .padding(.bottom, 4)
                 VStack(alignment: .leading, spacing: 0) {

@@ -102,7 +102,7 @@ struct BudgetLineRow: View {
             .disabled(!row.opens)
             VStack(alignment: .leading, spacing: 6) {
                 if let bar = row.bar {
-                    ShareBar(fraction: bar.fill, tick: bar.tick, color: bar.spill > 0 ? .red : .accentColor)
+                    ShareBar(fraction: bar.fill, tick: bar.tick, color: bar.spill > 0 ? .red : Color.brand)
                         .padding(.vertical, 3)
                 }
                 if hasDetails { details }

@@ -96,7 +96,7 @@ private struct CategoryLine: View {
                     Spacer(minLength: 0)
                     Text(amount.text).monospacedDigit().foregroundStyle(amount.tone.color).fixedSize()
                 }
-                ShareBar(fraction: fill, color: .accentColor.opacity(Double(tint) / 100))
+                ShareBar(fraction: fill, color: Color.brand.opacity(Double(tint) / 100))
             }
         }
         .frame(minHeight: 44)

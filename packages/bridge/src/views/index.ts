@@ -6,6 +6,7 @@ import { periodLimits } from "./period.ts";
 import { runUndo } from "./run-undo.ts";
 
 export const views: Record<string, View> = {
+  accent: shared.accent as View,
   agentCap: shared.agentCap as View,
   agents: shared.agents as View,
   display: shared.display as View,
