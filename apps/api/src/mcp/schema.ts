@@ -28,13 +28,10 @@ const compact = (schema: unknown): unknown => {
   );
 };
 
-const anyRow = { kind: "list", of: { kind: "object", fields: {} } } as const;
-
 export const servedOutput = (tool: ToolDef): Json => {
   if (!isWrite(tool)) return compact(outputSchema(tool.output)) as Json;
-  const { report, rows: _, ...shared } = WRITE_RESULT;
-  const paired = PAIR_REPORTS.has(tool.name) ? { report } : {};
-  return compact(outputSchema({ ...shared, rows: anyRow, ...paired })) as Json;
+  const own = PAIR_REPORTS.has(tool.name) ? { report: WRITE_RESULT.report } : {};
+  return compact(outputSchema(own)) as Json;
 };
 
 export const servedAnnotations = ({ idempotentHint, ...hints }: ToolDef["annotations"]) =>
@@ -50,7 +47,7 @@ const SAID_ONCE = [
 ];
 
 export const SHARED_ARGUMENTS =
-  "Write tools take these. dry_run: preview only, writes nothing. idempotency_key: a replay returns the first result. preview_handle: from a dry run, needed above 100 rows. expected: { entity_id: { field: before } } from a dry run. run_id: a run from start_run. In read tools, response_format detailed adds raw fields.";
+  "Every write tool answers change_id (null when nothing was written), dry_run, rows_changed, rows (entity, entity_id, field, before, after, label), more_rows (rows not listed), summary and daily_rows_left, and preview_handle and expires_at when a dry run must be confirmed (over 100 rows, and always for merge_accounts). Write tools take these. dry_run: preview only, writes nothing. idempotency_key: a replay returns the first result. preview_handle: from a dry run, needed above 100 rows. expected: { entity_id: { field: before } } from a dry run. run_id: a run from start_run. In read tools, response_format detailed adds raw fields.";
 
 const saidOnce = (tool: ToolDef, name: string) =>
   SAID_ONCE.includes(name) && (isWrite(tool) || name === "response_format");
