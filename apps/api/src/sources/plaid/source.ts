@@ -10,6 +10,7 @@ import { syncFlows } from "./flows.ts";
 import { holdNewTwins, withoutHeld } from "./held.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
+import { unlessErasing } from "./locks.ts";
 import { fetchMissingLogos } from "./logos.ts";
 import {
   mapAccounts,
@@ -278,19 +279,22 @@ export const plaidSource = (
 
 export const runPlaidSync = async (env: Env, deps: PlaidDeps = {}): Promise<PlainResult | null> => {
   const source = plaidSource(env, deps, { stale: false });
+  const now = (deps.now ?? (() => new Date()))();
   let result: PlainResult | null = null;
-  await runSync(
-    ledgerFor(deps, env.DB),
-    [
-      {
-        ...source,
-        sync: async (writer, since) => {
-          result = await source.sync(writer, since);
-          return result;
+  await unlessErasing(env.DB, now, () =>
+    runSync(
+      ledgerFor(deps, env.DB),
+      [
+        {
+          ...source,
+          sync: async (writer, since) => {
+            result = await source.sync(writer, since);
+            return result;
+          },
         },
-      },
-    ],
-    todayIso((deps.now ?? (() => new Date()))(), env.APP_TIME_ZONE),
+      ],
+      todayIso(now, env.APP_TIME_ZONE),
+    ),
   );
   return result;
 };
