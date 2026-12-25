@@ -3,6 +3,7 @@ import { Button } from "../components/Button.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { useBankSetup } from "../hooks/useBankSetup.ts";
 import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
 import { ADD_BANK } from "../lib/copy.ts";
 import { dateInputLabel } from "../lib/dates.ts";
@@ -18,6 +19,7 @@ export const Connections = () => {
   const { syncs, nowMs, snapshot, demo } = useData();
   const { error, detail, connect, busy } = usePlaidConnect();
   const unavailable = demo || busy;
+  useBankSetup();
   return (
     <>
       <PageHead stable title="Connections">
