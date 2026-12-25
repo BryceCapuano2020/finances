@@ -62,6 +62,7 @@ const Balance = ({ account }: { account: Account }) => {
 export const ReviewAccount = ({
   account,
   pick,
+  part,
   accepted,
   nameOf,
   onPick,
@@ -69,6 +70,7 @@ export const ReviewAccount = ({
 }: {
   account: Account;
   pick: string | null | undefined;
+  part?: boolean;
   accepted: ReadonlySet<string>;
   nameOf: (id: string) => string | undefined;
   onPick: (value: string | null) => void;
@@ -98,7 +100,7 @@ export const ReviewAccount = ({
           {TAG_LABELS[tag]}
         </Chip>
       </div>
-      <div className="px-match">
+      <div className="px-match" hidden={part}>
         <div className="px-label">Matches</div>
         <div className="px-opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
           {options.map((o) => {
@@ -118,12 +120,14 @@ export const ReviewAccount = ({
           })}
         </div>
       </div>
-      <div className="px-figs">
-        {account.figures.map((f) => (
-          <Figure key={f.key} label={FIGURE_LABELS[f.key]} value={f.count} />
-        ))}
-        {account.tieOut ? <Balance account={account} /> : null}
-      </div>
+      {account.figures.length > 0 || account.tieOut ? (
+        <div className="px-figs">
+          {account.figures.map((f) => (
+            <Figure key={f.key} label={FIGURE_LABELS[f.key]} value={f.count} />
+          ))}
+          {account.tieOut ? <Balance account={account} /> : null}
+        </div>
+      ) : null}
       {rowTotal(account) > 0 ? (
         <details className="px-details px-rows-det">
           <summary>

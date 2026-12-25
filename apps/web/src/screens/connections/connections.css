@@ -415,6 +415,7 @@
 .px-bar .acts {
   display: flex;
   gap: 8px;
+  margin-left: auto;
 }
 .px .btn.danger,
 .px-bar .btn.danger {
@@ -631,4 +632,37 @@
   .dup-row.differ .dup-date {
     grid-column: 2;
   }
+}
+
+.px-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.px-line > span:not(.px-amt) {
+  flex: 1;
+}
+.px-line .px-label {
+  display: block;
+  margin: 0;
+}
+.px-line input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.px-amt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.px-whole,
+.px-left {
+  padding: 0;
+}
+.px-left {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }

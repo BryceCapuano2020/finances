@@ -16,6 +16,7 @@ import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
 import { footerText } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
+import { NetWorth, ReplacedBy } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [
@@ -134,17 +135,28 @@ export const LinkReview = () => {
           <p className="muted pad">Nothing to review</p>
         ) : status === "ready" && preview ? (
           <>
+            {review.view?.cards.map((whole) => (
+              <ReplacedBy
+                key={whole.id}
+                whole={whole}
+                onPart={(account) => review.togglePart(account, whole.id)}
+                onNone={() => review.toggleNone(whole.id)}
+                onAll={(all) => review.chooseAll(whole.id, all)}
+              />
+            ))}
             {preview.accounts.map((a) => (
               <ReviewAccount
                 key={a.plaidAccount}
                 account={a}
                 pick={review.picks[a.plaidAccount]}
+                part={Boolean(review.partOf[a.plaidAccount])}
                 accepted={review.accepted}
                 nameOf={review.nameOf}
                 onPick={(value) => review.pick(a.plaidAccount, value)}
                 onToggleLikely={review.toggleLikely}
               />
             ))}
+            {review.view?.cards.length ? <NetWorth {...review.view.netWorth} /> : null}
             <ErrorText message={review.error} />
             <div className="px-bar">
               {missing > 0 ? (
@@ -152,7 +164,7 @@ export const LinkReview = () => {
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
                   {footerText(missing)}
                 </Chip>
-              ) : (
+              ) : review.view?.unanswered ? null : (
                 <Chip tone="pos">
                   <Check size={12} aria-hidden="true" strokeWidth={2} />
                   {footerText(0)}
@@ -165,7 +177,7 @@ export const LinkReview = () => {
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={missing > 0 || review.busy}
+                  disabled={missing > 0 || review.view?.unanswered || review.busy}
                   onClick={review.confirm}
                 >
                   <Check aria-hidden="true" strokeWidth={2} />
