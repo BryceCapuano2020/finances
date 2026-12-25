@@ -17,10 +17,10 @@ import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import {
   allMatched,
+  answerableAccounts,
   heldSessionPrefix,
   matchingSession,
   sessionAccounts,
-  waitingAccounts,
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
@@ -187,11 +187,13 @@ const planSteps = async (
   item: PlaidItem,
   body: Confirmation,
   only?: Set<string>,
-): Promise<{ ok: false; error: string } | { ok: true; steps: Step[] }> => {
+): Promise<{ ok: false; error: string } | { ok: true; steps: Step[]; absent: string[] }> => {
   if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
   if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
+  const listed = new Set(fetched.accounts.map((a) => a.id));
+  const absent = [...(only ?? [])].filter((id) => !listed.has(id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
@@ -241,7 +243,7 @@ const planSteps = async (
     products: fetched.products,
   };
   steps.push({ command: "finish", input: finish });
-  return { ok: true, steps };
+  return { ok: true, steps, absent };
 };
 
 const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND status = 'preview')";
@@ -341,7 +343,7 @@ export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
   const { refusal } = await alreadyMatched(deps.db, item.itemId, body);
   if (refusal) return refusal;
   if (item.status === "linking") return null;
-  const waiting = await waitingAccounts(deps.db, item.itemId);
+  const waiting = await answerableAccounts(deps.db, item.itemId);
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
   const running = await matchingSession(deps.db, item.itemId);
   if (running) {
@@ -353,18 +355,31 @@ export const linkRefusal = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
   return planned.ok ? null : planned.error;
 };
 
-const claimHeld = async (db: D1Database, itemId: string, accounts: string[], steps: Step[]) => {
+const claimHeld = async (
+  db: D1Database,
+  itemId: string,
+  { accounts, later }: { accounts: string[]; later: [string, string][] },
+  steps: Step[],
+) => {
   const session = `${heldSessionPrefix(itemId)}${crypto.randomUUID()}`;
   const claimed = "EXISTS (SELECT 1 FROM plaid_held_accounts WHERE session_id = ?)";
+  const idle = "NOT EXISTS (SELECT 1 FROM plaid_link_steps WHERE item_id = ?)";
   await db.batch([
+    ...later.map(([account, answer]) =>
+      db
+        .prepare(
+          `UPDATE plaid_held_accounts SET session_id = ?, answer_json = ?
+           WHERE account_id = ? AND matched_at IS NULL AND ${idle}`,
+        )
+        .bind(session, answer, account, itemId),
+    ),
     db
       .prepare(
-        `UPDATE plaid_held_accounts SET session_id = ?
-         WHERE account_id IN (SELECT value FROM json_each(?)) AND matched_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM plaid_link_steps WHERE item_id = ?)`,
+        `UPDATE plaid_held_accounts SET session_id = ?, answer_json = NULL
+         WHERE account_id IN (SELECT value FROM json_each(?)) AND matched_at IS NULL AND ${idle}`,
       )
       .bind(session, JSON.stringify(accounts), itemId),
-    ...steps.map((step, seq) =>
+    ...(accounts.length ? steps : []).map((step, seq) =>
       db
         .prepare(
           `INSERT INTO plaid_link_steps (item_id, seq, command, input_json, session_id)
@@ -378,7 +393,7 @@ const claimHeld = async (db: D1Database, itemId: string, accounts: string[], ste
 
 /** Matches the waiting accounts the body names, at a bank that stays live. */
 export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
-  const waiting = await waitingAccounts(deps.db, item.itemId);
+  const waiting = await answerableAccounts(deps.db, item.itemId);
   const named = new Set(Object.keys(body.matches).filter((id) => waiting.has(id)));
   // A first press may still be running, or may have finished while this one was on its way.
   const join = async () => {
@@ -397,7 +412,14 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   if (!named.size) return { ok: false as const, error: "Nothing is waiting" };
   const planned = await planSteps(deps, item, body, named);
   if (!planned.ok) return (await join()) ?? planned;
-  await claimHeld(deps.db, item.itemId, [...named], planned.steps);
+  const absent = new Set(planned.absent);
+  const likelyAccepted = body.likelyAccepted ?? [];
+  const later = planned.absent.map((id): [string, string] => [
+    id,
+    JSON.stringify({ match: body.matches[id] ?? null, likelyAccepted }),
+  ]);
+  const accounts = [...named].filter((id) => !absent.has(id));
+  await claimHeld(deps.db, item.itemId, { accounts, later }, planned.steps);
   return (await join()) ?? { ok: true as const };
 };
 

@@ -52,7 +52,8 @@ const latestSession = async (db: D1Database, itemId: string) =>
     await db
       .prepare(
         `SELECT session_id AS id FROM plaid_held_accounts
-         WHERE item_id = ? AND matched_at IS NOT NULL ORDER BY matched_at DESC LIMIT 1`,
+         WHERE item_id = ? AND (matched_at IS NOT NULL OR answer_json IS NOT NULL)
+         ORDER BY answer_json IS NULL, matched_at DESC LIMIT 1`,
       )
       .bind(itemId)
       .first<{ id: string }>()

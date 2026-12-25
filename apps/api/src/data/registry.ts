@@ -100,7 +100,11 @@ export const REGISTRY: TableEntry[] = [
     "plaid_account_listings",
     "account_id listed_on deposits_known_since deposits_checked_on deposits_unclear_on deposits_pending_on holdings_read_on holdings_missed",
   ),
-  user("plaid_held_accounts", "account_id item_id held_at matched_at dismissed_at", "session_id"),
+  user(
+    "plaid_held_accounts",
+    "account_id item_id held_at matched_at dismissed_at answer_json",
+    "session_id",
+  ),
   user("plaid_item_accounts", "account_id item_id"),
   user(
     "plaid_items",
