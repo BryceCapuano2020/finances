@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeAccount } from "../../../test/builders.ts";
 import { testD1 } from "../../../test/d1.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { runSync } from "../../sync.ts";
 import { openEarlierAccounts } from "./link-preview.ts";
 
 const START = "2030-09-01";
@@ -123,6 +124,54 @@ describe("an imported account replaced by accounts linked on different days", ()
     const replaced = await w.replace(["roth"], false);
     if (!replaced.ok) throw new Error(replaced.message);
     await w.ledger.undoChange(replaced.plan.changeId ?? "", false);
+    expect(await w.rest()).toBe(1_000_000);
+  });
+
+  it("gives the middle part back to a lump already closed", async () => {
+    const w = await world();
+    await w.link("2030-11-01", [bank("roth", 500_000)]);
+    await w.replace(["roth"], false);
+    await w.link("2030-11-08", [bank("brokerage", 300_000)]);
+    const middle = await w.replace(["brokerage"], false);
+    await w.link("2030-11-15", [bank("rollover", 200_000)]);
+    await w.replace(["rollover"], true);
+    if (!middle.ok) throw new Error(middle.message);
+    await w.ledger.undoChange(middle.plan.changeId ?? "", false);
+    const lump = (await w.ledger.accounts()).find((a) => a.id === "monarch:lump");
+    expect(lump).toMatchObject({ balanceCents: 300_000 });
+    expect(lump?.closedOn).toBeUndefined();
+  });
+
+  it("takes a part once over several daily syncs", async () => {
+    const w = await world();
+    await w.link("2030-11-01", [bank("roth", 600_000)]);
+    await w.replace(["roth"], false);
+    for (const day of ["2030-11-02", "2030-11-03", "2030-11-04"]) {
+      await w.link(day, []);
+      await runSync(w.ledger, [], day);
+    }
+    expect(await w.rest()).toBe(400_000);
+    expect(totals(await w.view())).toEqual(new Set([1_500_000]));
+  });
+
+  it("takes the first known balance and its day when marked later", async () => {
+    const w = await world();
+    await w.link("2030-11-01", [bank("roth", 600_000)]);
+    await w.link("2030-11-04", [bank("roth", 630_000)]);
+    await w.replace(["roth"], false);
+    expect(await w.rest()).toBe(400_000);
+    const view = await w.view();
+    expect(view.series.find((p) => p.date === "2030-11-01")?.cents).toBe(1_500_000);
+    expect(view.changeCents).toBe(30_000);
+  });
+
+  it("is for investment accounts only", async () => {
+    const w = await world();
+    await w.ledger.upsertAccounts([
+      makeAccount({ id: "plaid:card", source: "plaid", externalId: "card", type: "credit" }),
+    ]);
+    const refused = await w.replace(["card"], false);
+    expect(refused).toMatchObject({ ok: false });
     expect(await w.rest()).toBe(1_000_000);
   });
 

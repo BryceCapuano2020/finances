@@ -10,6 +10,7 @@ import {
   updateTransaction,
   updateTransactions,
 } from "@finances/core";
+import { firstBalances } from "./first-balances.ts";
 import { feedEnded } from "./account-feed.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
@@ -120,7 +121,8 @@ export const d1Ledger = (
     feedEnded: (accountId) => feedEnded(db, accountId),
     callClaimed: () => log.claimedBatch(),
     closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
-    replaceAccount: (replaced) => commands.run(replaceAccount, replaced),
+    replaceAccount: async (replaced) =>
+      commands.run(replaceAccount, { ...replaced, since: await firstBalances(db, replaced.parts) }),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,
