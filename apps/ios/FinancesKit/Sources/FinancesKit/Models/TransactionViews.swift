@@ -1,6 +1,11 @@
 public struct Amount: Codable, Sendable, Equatable {
     public var text: String
     public var tone: ChipTone?
+
+    public init(text: String, tone: ChipTone?) {
+        self.text = text
+        self.tone = tone
+    }
 }
 
 public struct LabeledValue: Codable, Sendable, Equatable {
