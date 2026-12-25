@@ -61,7 +61,16 @@ export const bankData = (db: D1Database, ids: string, rowIds: string) => {
   ];
 };
 
+const reopenWholes = (db: D1Database, parts: string) => {
+  const where = `id IN (SELECT part_of FROM accounts WHERE id ${ANY_OF} AND part_of IS NOT NULL)`;
+  return {
+    capture: capture("accounts", `SELECT id AS k0 FROM accounts WHERE ${where}`, parts),
+    statement: db.prepare(`UPDATE accounts SET closed_on = NULL WHERE ${where}`).bind(parts),
+  };
+};
+
 export const bankAccounts = (db: D1Database, ids: string) => [
+  reopenWholes(db, ids),
   removal(db, LINKS_TABLE, "plaid_account_id AS k0", `plaid_account_id ${ANY_OF}`, ids),
   removal(db, "accounts", "id AS k0", `id ${ANY_OF}`, ids),
 ];

@@ -1,7 +1,14 @@
 import { type RuleActions, ruleCriteriaIssue, setPlan, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { closeUnlisted, isClose, isSourceChange, keepByStatement } from "./account-source.ts";
+import {
+  closeUnlisted,
+  isClose,
+  isPart,
+  isSourceChange,
+  keepByStatement,
+  replaceByPart,
+} from "./account-source.ts";
 import {
   parseAccountPatch,
   parseCategoryPatch,
@@ -54,9 +61,11 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
   app.patch("/accounts/:id", async (c) => {
     const body = await readBody(c);
     if (isSourceChange(body)) return keepByStatement(store(), c.req.param("id"), body);
+    const { APP_TIME_ZONE } = (c.env ?? {}) as { APP_TIME_ZONE?: string };
+    const today = todayIso(new Date(), APP_TIME_ZONE);
+    if (isPart(body)) return replaceByPart(store(), c.req.param("id"), body, today);
     if (isClose(body)) {
-      const { APP_TIME_ZONE } = (c.env ?? {}) as { APP_TIME_ZONE?: string };
-      return closeUnlisted(store(), c.req.param("id"), body, todayIso(new Date(), APP_TIME_ZONE));
+      return closeUnlisted(store(), c.req.param("id"), body, today);
     }
     const patch = parseAccountPatch(body);
     if (!patch) return badRequest("body must set userName or hidden");

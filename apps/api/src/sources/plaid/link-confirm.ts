@@ -6,7 +6,9 @@ import {
   moveAccountRefs,
   type RowMatches,
   type RowPair,
+  replaceAccount,
   syncAccounts,
+  todayIso,
 } from "@finances/core";
 import { stillHolds } from "../../db/changes/spent.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
@@ -24,14 +26,21 @@ import {
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
+import { type PartChoices, replacements, withFirstBalances } from "./link-parts.ts";
+import {
+  type AccountPlan,
+  fetchItem,
+  openEarlierAccounts,
+  openWholes,
+  planAccount,
+} from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
 
 const CHUNK = 200;
 
-export interface Confirmation {
+export interface Confirmation extends PartChoices {
   matches: Record<string, string | null>;
   likelyAccepted?: string[];
 }
@@ -49,6 +58,7 @@ type Command =
   | "sync_accounts"
   | "link_account"
   | "adopt_history"
+  | "replace_account"
   | "move_account_refs"
   | "rollback"
   | "finish";
@@ -178,6 +188,7 @@ const COMMANDS = {
   link_account: linkAccount,
   adopt_history: adoptHistory,
   move_account_refs: moveAccountRefs,
+  replace_account: replaceAccount,
 } as const;
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
@@ -205,6 +216,14 @@ const planSteps = async (
   ];
   if (new Set(taken).size !== taken.length)
     return { ok: false, error: "A Monarch account is matched twice" };
+  const replaced = replacements(
+    body,
+    fetched.accounts,
+    await openWholes(deps.db),
+    new Map(fetched.accounts.map((a, i) => [a.id, picks[i] || null])),
+    todayIso(deps.now, deps.timeZone),
+  );
+  if (!replaced) return { ok: false, error: "That account cannot be replaced" };
   const plans = await Promise.all(
     fetched.accounts.map((account) => {
       const pick = chosen(body.matches[account.id], open) || null;
@@ -237,6 +256,8 @@ const planSteps = async (
     for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
       steps.push({ command: "adopt_history", input });
   }
+  for (const input of await withFirstBalances(deps.db, replaced, fetched.accounts))
+    steps.push({ command: "replace_account", input });
   const refs = await refsStep(
     deps.db,
     plans.flatMap((p) => (p.monarch ? [{ from: p.monarch.id, to: p.account.id }] : [])),
