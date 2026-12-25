@@ -40,6 +40,26 @@ Checks of balances and duplicates run once a day, on the first cron run after mi
 
 Pausing or removing a bank closes its alerts. An alert already stuck that way closes on the next run.
 
+## Check the open paths
+
+Run these from a machine that is not signed in. They only read, and need no key. `APP` is the app's address. [deploy.md](deploy.md#access-and-the-webhook) says why each path is open or closed.
+
+```bash
+APP=https://ingot.example.com
+for p in /mcp /oauth/token /oauth/register /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource/mcp /oauth/authorize /api/accounts; do
+  curl -s -o /dev/null -w "$p %{http_code} %{redirect_url}\n" "$APP$p"
+done
+```
+
+| Path | Expect |
+|---|---|
+| `/mcp` | 401 |
+| `/oauth/token`, `/oauth/register` | 405 |
+| both `/.well-known` paths | 200 |
+| `/oauth/authorize`, `/api/accounts` | 302 to `cloudflareaccess.com` |
+
+A 302 on one of the first three rows means its bypass is gone and assistants cannot connect. Anything but the sign-in redirect on the last row is an incident. **Owner's yes needed** to change Access.
+
 ## Bank sync fails
 
 Syncs start from Plaid's webhook, a cron every 6 hours, Resume or Sign in, and the `sync_now` agent tool.
