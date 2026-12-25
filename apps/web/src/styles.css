@@ -4750,6 +4750,14 @@ tr:focus-within .account-actions .btn.icon-only,
 .investments.held {
   min-height: 428px;
 }
+.below-investments {
+  display: contents;
+}
+/* Unseen rather than hidden: the rows keep their place, state, focus and accessible names. */
+.below-investments[data-waiting] > * {
+  opacity: 0;
+  pointer-events: none;
+}
 @media (max-width: 900px) {
   .investments.held {
     min-height: 412px;
