@@ -7,7 +7,7 @@ const SEED_ROWS = [
    VALUES ('manual:security-deposit', 'Security deposit', 'Transfers', 'transfer', NULL, 0, '', 0)`,
 ];
 
-export const deleteAllRows = async (db: D1Database) => {
+const deleteEveryTier = async (db: D1Database) => {
   const tiers = eraseTiers();
   for (const [i, tier] of tiers.entries()) {
     const seeds = i === tiers.length - 1 ? SEED_ROWS : [];
@@ -22,4 +22,9 @@ export const deleteAllRows = async (db: D1Database) => {
       more = done.slice(0, tier.length).some((r) => r.meta.changes >= CHUNK);
     }
   }
+};
+
+export const deleteAllRows = async (db: D1Database) => {
+  await deleteEveryTier(db);
+  await deleteEveryTier(db);
 };

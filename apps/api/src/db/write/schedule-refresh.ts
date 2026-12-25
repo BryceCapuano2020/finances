@@ -20,12 +20,14 @@ export interface ScheduleWrites {
 const EVER_LISTED = `SELECT 1 FROM schedule_entries UNION ALL SELECT 1 FROM change_rows
   WHERE tbl = 'schedule_entries' AND (before_json IS NOT NULL OR after_json IS NOT NULL)`;
 
+export const ERASING = "SELECT 1 FROM plaid_locks WHERE name = 'erase'";
+
 /** Cheap, so a read that has nothing to seed does not load a snapshot. */
 export const canSeed = async (db: D1Database, from: IsoDate, to: IsoDate): Promise<boolean> =>
   (await db
     .prepare(
       `SELECT 1 WHERE EXISTS (SELECT 1 FROM transactions WHERE date BETWEEN ? AND ?)
-         AND NOT EXISTS (${EVER_LISTED})`,
+         AND NOT EXISTS (${EVER_LISTED}) AND NOT EXISTS (${ERASING})`,
     )
     .bind(from, to)
     .first()) !== null;

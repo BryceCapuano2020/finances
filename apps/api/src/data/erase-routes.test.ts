@@ -119,6 +119,25 @@ describe("while a delete is unfinished", () => {
   });
 });
 
+describe("a write that is already in flight", () => {
+  it("is marked as running, so a delete waits for it", async () => {
+    const db = await household();
+    const prepare = db.prepare.bind(db);
+    let running = 0;
+    db.prepare = ((sql: string) => {
+      if (sql.startsWith("INSERT INTO tags"))
+        void prepare("SELECT COUNT(*) AS n FROM plaid_locks WHERE name LIKE 'run:%'")
+          .first<{ n: number }>()
+          .then((r) => {
+            running = r?.n ?? 0;
+          });
+      return prepare(sql);
+    }) as D1Database["prepare"];
+    expect((await call(db, "POST", "/api/tags", { body: { name: "New" } })).status).toBe(201);
+    expect(running).toBe(1);
+  });
+});
+
 it("gives no assistant a tool that deletes everything", () => {
   expect(TOOLS.map((t) => t.name).filter((n) => /erase|delete_all|delete_data/.test(n))).toEqual(
     [],

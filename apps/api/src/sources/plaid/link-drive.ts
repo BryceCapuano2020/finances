@@ -10,7 +10,7 @@ import { heldSessionPrefix, matchingSession } from "./held.ts";
 import { undoHeld } from "./held-undo.ts";
 import type { PlaidItems } from "./items.ts";
 import { advanceLink, type ConfirmDeps, linkSession, setError } from "./link-confirm.ts";
-import { tryLock, unlock } from "./locks.ts";
+import { ERASE_LOCK, isLocked, tryLock, unlock } from "./locks.ts";
 import { syncRuns } from "./runs.ts";
 import { addedByHand, editedSince, guardEdits, rows } from "./undo-blockers.ts";
 import { SYNC_ACTOR } from "./writes.ts";
@@ -184,7 +184,7 @@ export const withLinkLock = async <T>(
   const name = linkLock(itemId);
   if (!(await tryLock(db, now, name, LOCK_MINUTES))) return null;
   try {
-    return await work();
+    return (await isLocked(db, now, ERASE_LOCK)) ? null : await work();
   } finally {
     await unlock(db, name);
   }

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
+import { withLinkLock } from "./link-drive.ts";
 import { ERASE_LOCK, firstSeen, isLocked, tryLock, unlessErasing, unlock } from "./locks.ts";
 
 const T0 = new Date("2030-11-10T12:00:00Z");
@@ -52,6 +53,14 @@ it("takes its mark down when the write throws", async () => {
   const failed = unlessErasing(db, T0, () => Promise.reject(new Error("died")));
   await expect(failed).rejects.toThrow("died");
   expect((await db.prepare("SELECT 1 FROM plaid_locks").all()).results).toEqual([]);
+});
+
+it("starts no link while everything is being deleted", async () => {
+  const db = testD1();
+  await tryLock(db, T0, ERASE_LOCK);
+  const work = vi.fn(async () => "linked");
+  expect(await withLinkLock(db, "item", T0, work)).toBeNull();
+  expect(work).not.toHaveBeenCalled();
 });
 
 it("skips a background write while everything is being deleted", async () => {

@@ -4,7 +4,11 @@ import { secureHeaders } from "hono/secure-headers";
 import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
 import { syncThenCheck } from "./checks/run.ts";
 import { sameOriginWrites } from "./csrf.ts";
-import { eraseRoutes, holdWritesWhileErasing } from "./data/erase-routes.ts";
+import {
+  eraseRoutes,
+  holdAssistantsWhileErasing,
+  holdWritesWhileErasing,
+} from "./data/erase-routes.ts";
 import { dataRoutes } from "./data/routes.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
@@ -113,7 +117,9 @@ const worker = withMcp(
 );
 
 export default {
-  fetch: (request, env, ctx) => staticMiss(request, env.ASSETS) ?? worker(request, env, ctx),
+  fetch: (request, env, ctx) =>
+    staticMiss(request, env.ASSETS) ??
+    holdAssistantsWhileErasing(request, env.DB, () => worker(request, env, ctx)),
   scheduled: async (event, env, ctx) => {
     ctx.waitUntil(runScheduled(env, undefined, new Date(event.scheduledTime)));
   },

@@ -102,6 +102,7 @@ describe("deleting everything", () => {
     expect(await erase(db, { refuse: ["second"], oauth })).toEqual({
       status: "refused",
       banks: [{ itemId: "second", name: "Second Bank" }],
+      unlinked: ["Drill Bank"],
     });
     expect(await count(db, "transactions")).toBe(before);
     expect([...oauth.live]).toEqual(["g1"]);
@@ -167,6 +168,45 @@ describe("deleting everything", () => {
     expect((await erase(db)).status).toBe("done");
     expect(await rowsOf(db)).toEqual(await rowsOf(testD1()));
     expect(await unlessErasing(db, NOW, sync)).toBe("synced");
+  });
+
+  it("holds off writes, syncs and new banks from before the first bank is unlinked", async () => {
+    const db = await household();
+    const seen: unknown[] = [];
+    await eraseData(
+      {
+        db,
+        now: () => NOW,
+        helpers: grants().helpers,
+        unlink: async () => {
+          seen.push(
+            await isLocked(db, NOW, ERASE_LOCK),
+            await unlessErasing(db, NOW, async () => 1),
+          );
+        },
+      },
+      [],
+    );
+    expect(seen).toEqual([true, null]);
+  });
+
+  it("clears a row that a read wrote back while the rows were going", async () => {
+    const db = await household();
+    const batch = db.batch.bind(db);
+    let batches = 0;
+    db.batch = (async (statements: D1PreparedStatement[]) => {
+      const done = await batch(statements);
+      if (++batches === 1) await db.exec("INSERT INTO saved_filters VALUES ('late', 'Late', '{}')");
+      return done;
+    }) as D1Database["batch"];
+    await erase(db);
+    expect(await count(db, "saved_filters")).toBe(0);
+  });
+
+  it("names the banks it did unlink when another refuses", async () => {
+    const db = await household();
+    await bank(db, "second", "Second Bank");
+    expect(await erase(db, { refuse: ["second"] })).toMatchObject({ unlinked: ["Drill Bank"] });
   });
 
   it("deletes more rows than one batch takes", async () => {

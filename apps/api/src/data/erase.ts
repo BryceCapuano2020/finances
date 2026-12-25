@@ -22,7 +22,7 @@ export interface Bank {
 
 export type EraseResult =
   | { status: "busy" }
-  | { status: "refused"; banks: Bank[] }
+  | { status: "refused"; banks: Bank[]; unlinked: string[] }
   | { status: "done"; leftLinked: string[] };
 
 const rows = async <T>(db: D1Database, sql: string) => (await db.prepare(sql).all<T>()).results;
@@ -59,11 +59,11 @@ const unlinkBanks = async ({ db, unlink }: EraseDeps, leaveLinked: string[]) => 
   );
   const refused: Bank[] = [];
   const left: string[] = [];
-  let unlinked = 0;
+  const unlinked: string[] = [];
   for (const bank of banks) {
     try {
       await unlink(bank.itemId);
-      unlinked += 1;
+      unlinked.push(bank.name);
     } catch (e) {
       console.error("bank refused the unlink", e);
       if (leaveLinked.includes(bank.itemId)) left.push(bank.name);
@@ -112,16 +112,17 @@ export const attemptAllowed = async (db: D1Database, now: Date) => {
 export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
   const { db, now } = deps;
   if (!(await tryLock(db, now()))) return { status: "busy" };
+  let release = false;
   try {
+    release = await tryLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
     if (await otherWriters(db, now())) return { status: "busy" };
     const first = await tryLock(db, now(), ERASE_STARTED, UNTIL_FINISHED_MINUTES);
     const banks = await step(db, "banks", () => unlinkBanks(deps, leaveLinked));
     if (banks.refused.length > 0) {
-      if (first && banks.unlinked === 0) await unlock(db, ERASE_STARTED);
-      return { status: "refused", banks: banks.refused };
+      if (first && banks.unlinked.length === 0) await unlock(db, ERASE_STARTED);
+      return { status: "refused", banks: banks.refused, unlinked: banks.unlinked };
     }
-    await tryLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
-    if (await otherWriters(db, now())) return { status: "busy" };
+    release = false;
     await step(db, "agents", () => revokeGrants(deps));
     await step(db, "ledger", () => deleteAllRows(db));
     await unlock(db, ERASE_LOCK);
@@ -129,6 +130,7 @@ export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise
     emitFor(db, "data.delete", { step: "done", outcome: "ok" });
     return { status: "done", leftLinked: banks.left };
   } finally {
+    if (release) await unlock(db, ERASE_LOCK);
     await unlock(db);
   }
 };
