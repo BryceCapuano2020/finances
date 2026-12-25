@@ -14,7 +14,13 @@ test("the matches in the Rules list open the rule, which edits and goes back", a
   await expect(page.locator(".obj-figure .label")).toHaveText("Matches");
   await expect(page.locator(".obj-figure .value")).toHaveText(String(listed));
   await expect(page.locator(".year-bar")).toHaveCount(12);
-  await expect(page.locator("[data-rule-transactions] [data-tx-id]")).toHaveCount(listed);
+  const rows = page.locator("[data-rule-transactions] [data-tx-id]");
+  await expect
+    .poll(async () => {
+      await rows.last().scrollIntoViewIfNeeded();
+      return rows.count();
+    })
+    .toBe(listed);
   await page.locator("[data-obj-edit]").click();
   await expect(page.locator(".rules-editor")).toBeVisible();
   await page.goBack();
