@@ -77,7 +77,7 @@ for (const width of [1440, 768, 390])
         head.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(head).paddingTop);
       return text - el.getBoundingClientRect().bottom;
     });
-    expect(Math.round(below)).toBe(24);
+    expect(Math.round(below)).toBe(width > 900 ? 16 : 24);
   });
 
 test("undo after recategorizing a split drawn as its part keeps the row's own category", async ({

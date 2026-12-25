@@ -3941,7 +3941,10 @@ main:focus {
 }
 @media (min-width: 901px) {
   .filters-block:has(> .list-total) {
-    margin-bottom: calc(-1 * var(--s7));
+    margin-bottom: calc(-1 * (var(--s7) + var(--s2)));
+  }
+  .list-total {
+    margin-top: var(--s1);
   }
 }
 @media (min-width: 641px) and (max-width: 900px) {
