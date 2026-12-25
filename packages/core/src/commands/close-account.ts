@@ -11,18 +11,23 @@ const closeAccountArgs: Args = {
   on: { kind: "date" },
 };
 
-/** Closes an account made by hand, or one the bank no longer lists, when the owner says so. */
+/** Closes, when the owner says so, an account no bank will update: made by hand, unlisted, or imported and partly replaced. */
 export const closeAccount: Command<CloseAccount> = {
   name: "close_account",
   object: "account",
   destructive: false,
   parse: (raw) => validateArgs<CloseAccount>(closeAccountArgs, raw),
-  reads: ({ account }) => [{ table: "accounts", key: { id: account } }],
+  reads: ({ account }) => [
+    { table: "accounts", key: { id: account } },
+    { table: "accounts", key: { part_of: account } },
+  ],
   accounts: (_, { account }) => [account],
-  plan([current], { account, on }) {
+  plan([current, part], { account, on }) {
     if (!current) return refused("not_found", "account not found");
     if (current.closed_on) return { ok: true, plan: { ops: [] } };
-    if (!current.bank_last_reported_on && !current.opened_on)
+    if (current.source === "monarch" && !part)
+      return refused("invalid_input", "no bank account has replaced part of this one");
+    if (current.source !== "monarch" && !current.bank_last_reported_on && !current.opened_on)
       return refused("invalid_input", "the bank still lists this account");
     return {
       ok: true,

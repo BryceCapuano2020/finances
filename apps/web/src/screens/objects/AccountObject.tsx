@@ -1,4 +1,11 @@
-import { accountLead, accountRowName, addDays, isImportedTotal, paybackNet } from "@finances/core";
+import {
+  accountLead,
+  accountRowName,
+  addDays,
+  closableByHand,
+  isImportedTotal,
+  paybackNet,
+} from "@finances/core";
 import { useEffect, useMemo } from "react";
 import { Sparkline } from "../../charts/Sparkline.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -20,6 +27,7 @@ import { transferIds } from "../../lib/paybacks.ts";
 import { readLocation, replace, setParams } from "../../router.ts";
 import { AccountLogo } from "../accounts/AccountLogo.tsx";
 import { AgeFigure } from "../accounts/AgeFigure.tsx";
+import { CloseImported } from "../accounts/CloseImported.tsx";
 import { RenameField, renamedTo } from "../accounts/RenameField.tsx";
 import { ACCOUNT_TYPES } from "../accounts/types.ts";
 import { useAccountChecks, useSaveAccount } from "../accounts/useAccounts.ts";
@@ -149,6 +157,13 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
             </PropertyRow>
           ) : null}
         </div>
+        {closableByHand(allAccounts, id) ? (
+          <CloseImported
+            account={account}
+            accounts={allAccounts}
+            onClosed={variant === "page" ? undefined : onClose}
+          />
+        ) : null}
         <div className="obj-lead">
           {series.length > 1 ? (
             <div className="obj-chart-wrap">

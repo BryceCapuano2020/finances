@@ -83,3 +83,11 @@ it("replaces the off-plan categories and checks they exist", () => {
     setPlan.plan([null, settings], { month: "2030-01", off_category_ids: ["gone"] }, "t"),
   ).toMatchObject({ ok: false, code: "not_found", details: { categories: ["gone"] } });
 });
+
+it("closes an imported account only once something has replaced part of it", () => {
+  const imported = { id: "a1", source: "monarch" };
+  const close = (rows: (Record<string, string> | null)[]) =>
+    updateAccount.plan(rows, { account: "a1", closed: true, on: "2030-02-01" }, "t");
+  expect(close([imported, { id: "a2", part_of: "a1" }])).toMatchObject({ ok: true });
+  expect(close([imported, null])).toMatchObject({ code: "invalid_input" });
+});

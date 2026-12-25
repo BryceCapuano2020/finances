@@ -453,3 +453,11 @@ test("adds no line when the waiting account is in the card", async ({ page }) =>
   await expect(card.getByRole("radio", { name: "That was all" })).toBeDisabled();
   await expect(card.getByRole("link")).toHaveCount(0);
 });
+
+test("names no amount on a link that moves net worth under 50 cents", async ({ page }) => {
+  const loaded = { ...preview, accounts: [account("p-roth", "Roth IRA", 49)] };
+  const { card, worth } = await open(page, loaded, []);
+  await card.getByRole("checkbox", { name: "None of these" }).click();
+  await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveAccessibleName("Confirm");
+  await expect(worth).not.toContainText("Change");
+});
