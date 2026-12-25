@@ -123,9 +123,11 @@ const step = async <T>(db: D1Database, name: string, run: () => Promise<T>): Pro
 };
 
 export const attemptAllowed = async (db: D1Database, now: Date) => {
-  for (let i = 0; i < ATTEMPTS; i++)
-    if (await tryLock(db, now, `erase-try-${i}`, ATTEMPT_MINUTES)) return true;
-  return false;
+  for (let i = 0; i < ATTEMPTS; i++) {
+    const slot = `erase-try-${i}`;
+    if (await tryLock(db, now, slot, ATTEMPT_MINUTES)) return slot;
+  }
+  return null;
 };
 
 const takeOverFromTheDead = async (db: D1Database, now: Date) => {

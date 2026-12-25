@@ -32,6 +32,8 @@ export const accountBalance = (
 export const exactCents = (value: number): string => exact.formatCents(value);
 export const formatNet = (value: number): string => shown.formatNet(value);
 
+export const formatCount = (value: number): string => value.toLocaleString("en-US");
+
 export const viewOptions = (): { whole: boolean } => ({ whole: shown.whole });
 export const rowShown = (value: number): number => shown.rowShown(value);
 export const totalShown = (values: number[]): number => core.totalShownCents(values, shown.whole);
