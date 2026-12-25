@@ -240,6 +240,7 @@ export const Review = () => {
           <>
             <Card
               key={r.tx.id}
+              today={today}
               item={r.item}
               reviewed={r.cursor !== null && r.done[r.cursor] === true}
               charge={r.item.match ? byId.get(r.item.match.chargeId) : undefined}

@@ -1,4 +1,4 @@
-import { neverPostedIds } from "@finances/core";
+import { neverPostedIds, todayIso } from "@finances/core";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
 import { coreSnapshot } from "../lib/merchant.ts";
@@ -9,13 +9,15 @@ import { useLayer } from "./useLayer.ts";
 import { usePaletteRun } from "./usePaletteRun.ts";
 
 export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
-  const snapshot = useContext(DataContext)?.snapshot;
+  const data = useContext(DataContext);
+  const snapshot = data?.snapshot;
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const dismiss = useLayer(onClose);
   const results = paletteResults(text, {
+    today: data?.today ?? todayIso(),
     transactions: snapshot ? listedRows(snapshot) : [],
     accounts: snapshot?.accounts ?? [],
     categories: snapshot?.categories ?? [],

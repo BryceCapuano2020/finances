@@ -161,7 +161,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
                 className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""} ${monthly ? "" : "ranged"}`}
                 data-date={d.date}
                 aria-pressed={selectedIn(d.date)}
-                aria-label={dayLabel(money, d)}
+                aria-label={dayLabel(money, d, today)}
                 tabIndex={d.date === tabStop ? 0 : -1}
                 onClick={() => choose(d.date)}
                 onKeyDown={(e) => onKey(e, d.date)}
@@ -202,6 +202,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
           {monthly && !selected ? <Recent data={data} onOpenTx={setOpenTx} /> : null}
           {monthly && selected ? (
             <DayList
+              today={today}
               date={selected}
               data={data}
               onOpenTx={setOpenTx}
@@ -215,7 +216,9 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
             ? null
             : listed
                 .filter((date) => dayHolds(data, date))
-                .map((date) => <DayList key={date} date={date} data={data} onOpenTx={setOpenTx} />)}
+                .map((date) => (
+                  <DayList key={date} today={today} date={date} data={data} onOpenTx={setOpenTx} />
+                ))}
         </div>
       </div>
       {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}

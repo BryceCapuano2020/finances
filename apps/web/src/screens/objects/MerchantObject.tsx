@@ -24,7 +24,7 @@ import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
-import { monthLabel, shortDate } from "../../lib/dates.ts";
+import { monthLabel, shortDay } from "../../lib/dates.ts";
 import { formatNet } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
@@ -74,7 +74,7 @@ const TxRowLink = ({
   category: Category | undefined;
   attr?: string;
 }) => {
-  const { snapshot, allAccounts } = useData();
+  const { snapshot, today, allAccounts } = useData();
   const transactionHref = useTransactionHref();
   const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
   const excluded = isExcluded(tx);
@@ -83,7 +83,7 @@ const TxRowLink = ({
     <a className="obj-row" href={transactionHref(tx.id)} {...{ [attr]: tx.id }}>
       <span className="obj-row-main">
         <span>{displayName(tx, allAccounts)}</span>
-        <span className="muted small num">{shortDate(tx.date)}</span>
+        <span className="muted small num">{shortDay(tx.date, today)}</span>
         {neverPosted ? <span className="tag quiet">Never posted</span> : null}
         {excluded ? <span className="tag quiet excluded">Excluded</span> : null}
       </span>

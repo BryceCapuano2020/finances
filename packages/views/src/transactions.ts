@@ -19,7 +19,7 @@ import { categorySections } from "./category-sections.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { countedRows } from "./counted-rows.ts";
 import { datePresets, isRealIsoDate } from "./date-presets.ts";
-import { dateInputLabel, longDay, monthLabel, shortDate } from "./dates.ts";
+import { dateInputLabel, longDay, monthLabel, shortDay } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
 import { transferIds } from "./paybacks.ts";
@@ -33,7 +33,7 @@ interface Heading {
 }
 
 export const listRows = (
-  { snapshot, accounts, money }: Prepared,
+  { snapshot, accounts, money, today }: Prepared,
   inReview: ReadonlySet<string>,
 ) => {
   const title = titles(accounts);
@@ -63,7 +63,7 @@ export const listRows = (
     return {
       id: tx.id,
       ...name,
-      date: shortDate(tx.date),
+      date: shortDay(tx.date, today),
       icon: category ? iconFor(snapshot.categories, category.name, category.group) : null,
       initials: initials(name.title),
       logoUrl: tx.logoUrl ?? null,
@@ -235,7 +235,7 @@ const groupsOf = (
   );
   return shown.map((g) => ({
     key: g.date,
-    title: longDay(g.date),
+    title: longDay(g.date, view.today),
     count: null,
     total: total(view, days.totals.get(g.date) ?? 0),
     rows: g.items.map((t) => row(t, { shown: days.rows, partial: days.partial })),

@@ -82,3 +82,8 @@ export const shortDay = (date: IsoDate, today: IsoDate): string => {
   const day = `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
   return date.slice(0, 4) === today.slice(0, 4) ? day : `${day}, ${date.slice(0, 4)}`;
 };
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export const longDay = (date: IsoDate, today: IsoDate): string =>
+  `${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${shortDay(date, today)}`;

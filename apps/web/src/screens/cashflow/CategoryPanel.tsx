@@ -3,9 +3,10 @@ import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { PlaceSkeleton } from "../../components/Skeleton.tsx";
+import { useData } from "../../data.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
-import { shortDate } from "../../lib/dates.ts";
+import { shortDate, shortDay } from "../../lib/dates.ts";
 import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { panelScrollBy } from "../../lib/panelScroll.ts";
@@ -68,6 +69,7 @@ export const CategoryPanel = ({
   onOpenTx,
   onClose,
 }: PanelProps) => {
+  const { today } = useData();
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -144,7 +146,7 @@ export const CategoryPanel = ({
                   <PanelIcon tx={t} />
                   <span className="grow">
                     <TxTitle tx={t} />
-                    <small>{shortDate(t.date)}</small>
+                    <small>{shortDay(t.date, today)}</small>
                   </span>
                   <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
                     {signedCents(shown.get(t.id) ?? t.amountCents)}

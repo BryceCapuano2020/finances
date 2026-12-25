@@ -1,4 +1,4 @@
-import type { Account, Category } from "@finances/core";
+import type { Account, Category, IsoDate } from "@finances/core";
 import { ADD_BANK } from "./copy.ts";
 import { longDay } from "./dates.ts";
 import { formatNet } from "./format.ts";
@@ -19,6 +19,7 @@ export interface PaletteItem {
 
 export interface PaletteData {
   neverPosted?: ReadonlySet<string>;
+  today: IsoDate;
   transactions: Transaction[];
   accounts?: Account[];
   categories?: Category[];
@@ -222,7 +223,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       ({ t, row }): PaletteItem => ({
         kind: "transaction",
         label: row.title,
-        hint: longDay(t.date),
+        hint: longDay(t.date, data.today),
         amount: { text: formatNet(-t.amountCents), tone: t.amountCents > 0 ? "pos" : "" },
         ...(data.neverPosted?.has(t.id) ? { tag: "Never posted" } : {}),
         href: transactionHref(t.id),

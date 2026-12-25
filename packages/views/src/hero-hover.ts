@@ -31,10 +31,10 @@ export const firstDataIndex = (period: Period, historyFrom?: IsoDate): number =>
   return daysBetween(period.start, historyFrom) + 1;
 };
 
-export const hoverLabel = (period: Period, index: number): string =>
+export const hoverLabel = (period: Period, index: number, today: IsoDate): string =>
   period.kind === "year"
     ? monthLabel(`${period.start.slice(0, 4)}-${String(index).padStart(2, "0")}`)
-    : longDay(addDays(period.start as IsoDate, index - 1));
+    : longDay(addDays(period.start as IsoDate, index - 1), today);
 
 export const tickLabel = (period: Period, index: number): string =>
   period.kind === "year"

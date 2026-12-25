@@ -1,13 +1,14 @@
 import {
   accountDisplayName,
   analyzeRules,
+  type IsoDate,
   type Rule,
   rowTitle,
   type Snapshot,
   type Transaction,
 } from "@finances/core";
 import { type Params, prepare, text, type View } from "../context.ts";
-import { shortDate } from "../dates.ts";
+import { shortDay } from "../dates.ts";
 import type { MoneyFormat } from "../format.ts";
 import { inTone } from "../row.ts";
 import { restoreBody } from "./describe.ts";
@@ -82,7 +83,8 @@ const matchesOf = (snapshot: Snapshot, rule: Rule | undefined, d: RuleDraft): Tr
 };
 
 const previewRow =
-  (snapshot: Snapshot, accounts: Snapshot["accounts"], money: MoneyFormat) => (t: Transaction) => {
+  (snapshot: Snapshot, accounts: Snapshot["accounts"], money: MoneyFormat, today: IsoDate) =>
+  (t: Transaction) => {
     const own = accounts.find((a) => a.id === t.accountId);
     const { title, venmo } = rowTitle(t, own?.institution);
     const shown = snapshot.accounts.find((a) => a.id === t.accountId);
@@ -90,7 +92,7 @@ const previewRow =
     return {
       id: t.id,
       title,
-      detail: [venmo ? "Venmo" : null, shortDate(t.date), account].filter(Boolean).join(", "),
+      detail: [venmo ? "Venmo" : null, shortDay(t.date, today), account].filter(Boolean).join(", "),
       amount: { text: money.formatSigned(t.amountCents), tone: inTone(t.amountCents > 0) },
     };
   };
@@ -99,7 +101,7 @@ const draftIn = (params: Params, rule: Rule | undefined): RuleDraft =>
   (params.draft as RuleDraft | undefined) ?? (rule ? draftFromRule(rule) : emptyDraft());
 
 export const ruleEditor: View = (context, params: Params = {}) => {
-  const { snapshot, accounts, money } = prepare(context, params);
+  const { snapshot, accounts, money, today } = prepare(context, params);
   const id = text(params, "id");
   const rule = snapshot.rules.find((r) => r.id === id);
   const draft = draftIn(params, rule);
@@ -136,7 +138,7 @@ export const ruleEditor: View = (context, params: Params = {}) => {
     })),
     matches: {
       count: `${matched.length} ${matched.length === 1 ? "transaction" : "transactions"}`,
-      rows: listed.map(previewRow(snapshot, accounts, money)),
+      rows: listed.map(previewRow(snapshot, accounts, money, today)),
       more:
         matched.length <= PREVIEW_LIMIT
           ? null
