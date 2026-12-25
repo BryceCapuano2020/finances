@@ -202,6 +202,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
           ledger: ctx.ledger,
           now: () => stamp,
           timeZone: ctx.timeZone,
+          listed,
         },
         item,
       );

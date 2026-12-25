@@ -25,8 +25,14 @@ const swapped = async (removedWithSwap: boolean) => {
 
 type World = Awaited<ReturnType<typeof heldWorld>>;
 
-const answer = (world: World, matches: Record<string, string | null>) =>
-  world.send("/items/item-1/confirm", { matches });
+let minutes = 0;
+
+const answer = (world: World, matches: Record<string, string | null>) => {
+  minutes += 1;
+  const at = NOW.getTime() + minutes * 60_000;
+  world.deps.now = () => new Date(at);
+  return world.send("/items/item-1/confirm", { matches });
+};
 
 const rowsOn = (world: World, account: string) =>
   world.column(`SELECT id AS v FROM transactions WHERE account_id = '${account}'`);
@@ -105,4 +111,56 @@ it("drops a pending row the bank cancelled once it is the same account", async (
   await answer(world, SAME);
   await world.sync();
   expect(await rowsOn(world, "plaid:new")).toEqual(["plaid:new-t0", "plaid:new-t1"]);
+});
+
+describe.each([
+  ["different digits", "3333"],
+  ["the same digits", "2222"],
+])("two questions with %s", (_, digits) => {
+  const AGAIN = { "plaid:new2": "plaid:two" };
+  const both = async () => {
+    const world = await heldWorld([card("old"), arrival("two", { twin: false, mask: digits })]);
+    await world.sync();
+    world.gone.push(
+      ...["old", "two"].flatMap((k) => [0, 1, 2].map((i) => ({ transaction_id: `${k}-t${i}` }))),
+    );
+    const next = [card("new"), arrival("new2", { twin: false, mask: digits })];
+    world.listed.splice(1, Number.POSITIVE_INFINITY, ...next);
+    await world.sync();
+    return world;
+  };
+  const counts = (world: World) =>
+    Promise.all(
+      ["old", "two", "new", "new2"].map(async (k) => (await rowsOn(world, `plaid:${k}`)).length),
+    );
+
+  it.each([
+    ["the new account first", AS_NEW, AGAIN],
+    ["the same account first", AGAIN, AS_NEW],
+  ])("settles both, %s, and Undo of the second takes it back", async (_, first, second) => {
+    const world = await both();
+    await answer(world, first);
+    await world.sync();
+    const between = await counts(world);
+    await answer(world, second);
+    await world.sync();
+    expect(await counts(world)).toEqual([0, 0, 3, 3]);
+    expect((await undo(world)).status).toBeLessThan(300);
+    await world.sync();
+    expect(await counts(world)).toEqual(between);
+  });
+
+  it("brings back with Undo of the first only what it settled", async () => {
+    const world = await both();
+    await answer(world, AS_NEW);
+    const first = (await (await world.send("/items/item-1/link")).json()) as {
+      linkSession: string;
+    };
+    await answer(world, AGAIN);
+    await world.sync();
+    const res = await world.send(`/runs/${first.linkSession}/undo`, {});
+    expect(res.status).toBeLessThan(300);
+    await world.sync();
+    expect(await counts(world)).toEqual([digits === "3333" ? 3 : 0, 0, 0, 3]);
+  });
 });
