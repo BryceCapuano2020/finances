@@ -1,5 +1,5 @@
 import type { LedgerWriter } from "@finances/core";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { fakeMonarch, MCP_URL } from "../../../test/monarch/fake.ts";
 import { transactionsResult } from "../../../test/monarch/fixtures.ts";
@@ -52,8 +52,30 @@ it("runs the full connect flow through the routes", async () => {
 it("rejects a bad callback", async () => {
   const { env, routes } = await setup();
   await routes.request("/start", {}, env);
-  expect((await routes.request("/callback?code=abc&state=bad", {}, env)).status).toBe(502);
+  expect((await routes.request("/callback?code=abc&state=bad", {}, env)).status).toBe(400);
   expect((await routes.request("/callback", {}, env)).status).toBe(400);
+});
+
+it("answers a never-issued state with 400 and a short fixed message", async () => {
+  const { env, routes } = await setup();
+  const res = await routes.request("/callback?code=abc&state=never-issued", {}, env);
+  expect(res.status).toBe(400);
+  const body = await res.text();
+  expect(body.length).toBeLessThan(100);
+  expect(body).not.toMatch(/error|mismatch/i);
+});
+
+it("answers a failed call to Monarch with 502 and no raw error text", async () => {
+  const { env, routes } = await setup();
+  const start = await routes.request("/start", {}, env);
+  const state = new URL(start.headers.get("location") ?? "").searchParams.get("state");
+  const failing = monarchAuthRoutes({
+    fetch: async () => new Response("upstream-detail", { status: 500 }),
+  });
+  const res = await failing.request(`/callback?code=abc&state=${state}`, {}, env);
+  expect(res.status).toBe(502);
+  expect(await res.text()).not.toContain("upstream-detail");
+  expect((await routes.request(`/callback?code=abc&state=${state}`, {}, env)).status).toBe(200);
 });
 
 it("syncs every entity in FK order and reports counts", async () => {
@@ -188,4 +210,16 @@ it("escapes error text", async () => {
   }).request("/start", {}, env);
   expect(res.status).toBe(502);
   expect(await res.text()).not.toContain("<script>");
+});
+
+it("keeps a successful token reply out of the error message", async () => {
+  const { env, routes } = await setup();
+  const start = await routes.request("/start", {}, env);
+  const state = new URL(start.headers.get("location") ?? "").searchParams.get("state");
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const odd = monarchAuthRoutes({ fetch: async () => Response.json({ accessToken: "secret-at" }) });
+  const res = await odd.request(`/callback?code=abc&state=${state}`, {}, env);
+  expect(res.status).toBe(502);
+  expect(String(logged.mock.calls[0]?.[1])).not.toContain("secret-at");
+  logged.mockRestore();
 });
