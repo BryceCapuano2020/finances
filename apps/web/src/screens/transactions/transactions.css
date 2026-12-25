@@ -467,7 +467,6 @@ body:has(.select-bar) .toast-region {
   .filters.primary .search {
     flex-basis: 200px;
   }
-  }
 }
 .set-balance {
   align-self: flex-start;
