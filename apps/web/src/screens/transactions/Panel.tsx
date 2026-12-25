@@ -46,7 +46,7 @@ import { SplitSection } from "./SplitSection.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
 import { NOT_SAVED_TRY_AGAIN, TRANSACTION_NOT_FOUND } from "../../lib/copy.ts";
-import { useRowTitle } from "./TxTitle.tsx";
+import { usePersonTarget, useRowTitle } from "./TxTitle.tsx";
 import { useDraft } from "./useDraft.ts";
 
 export const PENDING_GONE = "This pending charge has posted or been removed.";
@@ -120,6 +120,7 @@ export const Panel = ({
     setError("");
   }
   const { title, venmo } = useRowTitle(tx);
+  const person = usePersonTarget(tx);
   const openObject = useOpenObject();
   const deleted = useRef(false);
   const saved: typeof toast.show = (...args) => (deleted.current ? 0 : toast.show(...args));
@@ -289,14 +290,14 @@ export const Panel = ({
     <Drawer label="Transaction details" onClose={(byMouse) => closeSaving(byMouse)}>
       <div className="row-between">
         <h2>
-          {venmo ? (
+          {venmo && !person ? (
             <span className="panel-title">{title}</span>
           ) : (
             <button
               type="button"
               className="obj-link"
-              data-open-merchant
-              onClick={() => openObject(merchantTarget(tx), "tx")}
+              {...(person ? { "data-open-person": true } : { "data-open-merchant": true })}
+              onClick={() => openObject(person ?? merchantTarget(tx), "tx")}
             >
               <span className="panel-title">{title}</span>
               <ArrowUpRight className="obj-link-arrow" size={16} aria-hidden="true" />

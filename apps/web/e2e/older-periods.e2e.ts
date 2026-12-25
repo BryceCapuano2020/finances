@@ -234,3 +234,14 @@ test("a month that is not a month leaves a category's bars on the last year", as
   const bars = page.locator(".obj-chart-wrap button[aria-label]");
   await expect(bars.last()).toHaveAttribute("aria-label", /Dec 2026/);
 });
+
+test("a person opened on an old month reads the older rows once", async ({ page }) => {
+  const searches: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).searchParams.has("text")) searches.push(r.url());
+  });
+  const reads = await open(page, `/?month=${OLD}&person=Dana%20Brooks`);
+  await expect(page.locator("[data-person-transactions] .tx-main").first()).toBeVisible();
+  expect(reads.history).toBe(1);
+  expect(searches).toEqual([]);
+});

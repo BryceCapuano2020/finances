@@ -119,7 +119,10 @@ describe("paletteResults", () => {
       rawDescription: "VENMO PAYMENT Riley Chen",
     } as Transaction;
     const out = paletteResults("riley", { today: data.today, transactions: [venmo] });
-    expect(out[0]).toMatchObject({ kind: "transaction", label: "Riley Chen" });
+    expect(out.slice(0, 2)).toMatchObject([
+      { kind: "person", label: "Riley Chen", href: "#/spending/person/Riley%20Chen" },
+      { kind: "transaction", label: "Riley Chen" },
+    ]);
     expect(
       paletteResults("venmo", { today: data.today, transactions: [venmo] }).some(
         (r) => r.kind === "merchant",

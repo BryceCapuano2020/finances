@@ -169,7 +169,7 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   await settled(page);
   expect((await nodes(page)) - firstNodes).toBeLessThanOrEqual(GROWTH_NODES * 2);
   await scrollListToEnd(page);
-  expect(await rows(page)).toBe(564);
+  expect(await rows(page)).toBe(577);
   await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
 });
 
@@ -194,8 +194,8 @@ test("growing loses and reorders nothing", async ({ page }) => {
   const ids = await page
     .locator(".tx-block")
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-tx-id")));
-  expect(ids).toHaveLength(564);
-  expect(new Set(ids).size).toBe(564);
+  expect(ids).toHaveLength(577);
+  expect(new Set(ids).size).toBe(577);
   const dates = await dayHeads(page).evaluateAll((els) => els.map((e) => e.textContent ?? ""));
   expect(new Set(dates).size).toBe(dates.length);
 });

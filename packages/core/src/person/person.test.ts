@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
-import { personKey, personOf, personRows, personSummary } from "./index.ts";
+import { personFigures, personKey, personOf, personRows, personSummary } from "./index.ts";
 
 const base = demoSnapshot();
 const TODAY = "2031-12-11";
@@ -136,9 +136,12 @@ describe("personSummary", () => {
   });
 
   test("averages each direction over complete months since its first row", () => {
-    const recent = rows.filter((t) => t.id !== "too-old");
+    const recent = [
+      ...rows.filter((t) => t.id !== "too-old"),
+      tx("sep", { date: "2031-09-03", amountCents: 500 }),
+    ];
     const s = personSummary(snapshot(recent), "Jane Sample", TODAY);
-    expect(s.averageInCents).toBe(3500);
+    expect(s.averageInCents).toBe(2500);
     expect(s.averageOutCents).toBe(0);
   });
 
@@ -162,13 +165,43 @@ describe("personSummary", () => {
     expect(s.averageInCents).toBe(100);
   });
 
+  test.each([
+    ["cents hidden", true, { inCents: 2000, outCents: 1000, netCents: -1000 }],
+    ["cents shown", false, { inCents: 2040, outCents: 1060, netCents: -980 }],
+  ])("in less out is the net shown, with %s", (_, whole, figures) => {
+    const s = personSummary(
+      snapshot([tx("a", { amountCents: 2040 }), tx("b", { amountCents: -1060 })]),
+      "Jane Sample",
+      TODAY,
+    );
+    expect(personFigures(s, whole)).toEqual(figures);
+  });
+
+  test("no average until three months are complete", () => {
+    const s = personSummary(
+      snapshot([tx("a", { date: "2031-10-17" }), tx("b", { date: "2031-12-04" })]),
+      "Jane Sample",
+      TODAY,
+    );
+    expect([s.averageInCents, s.averageOutCents]).toEqual([null, null]);
+  });
+
+  test("names the sides money moved", () => {
+    const sides = (rows: Transaction[]) =>
+      personSummary(snapshot(rows), "Jane Sample", TODAY).sides;
+    expect(sides([tx("a")])).toEqual(["in"]);
+    expect(sides([tx("a", { amountCents: -700 })])).toEqual(["out"]);
+    expect(sides([tx("a"), tx("b", { amountCents: -700 })])).toEqual(["in", "out"]);
+    expect(sides([])).toEqual([]);
+  });
+
   test("nobody", () => {
     expect(personSummary(snapshot([]), "Nobody Here", TODAY)).toMatchObject({
       inCents: 0,
       outCents: 0,
       netCents: 0,
-      averageInCents: 0,
-      averageOutCents: 0,
+      averageInCents: null,
+      averageOutCents: null,
     });
   });
 });
