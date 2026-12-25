@@ -1,8 +1,9 @@
-import { type ChangeBatch, runCounts, type SyncCounts } from "@finances/core";
+import { type ChangeBatch, runCounts, runKeys, type SyncCounts } from "@finances/core";
 import { timeLabel } from "./log.ts";
 
 export interface SyncRunView {
   id: string;
+  key: string;
   itemId: string | null;
   bank: string;
   at: string;
@@ -27,6 +28,7 @@ export const runView = (
   const undoer = all.find((b) => b.id === undoneBy);
   return {
     id: sessionId,
+    key: first ? runKeys(all)(first) : sessionId,
     itemId,
     bank: (itemId ? bankOf(itemId) : undefined) ?? first?.summary ?? FALLBACK_BANK,
     at: batches.reduce((latest, b) => (b.at > latest ? b.at : latest), first?.at ?? ""),
@@ -46,5 +48,5 @@ export const newestRunIds = (runs: SyncRunView[]): Set<string> => {
     const best = newest.get(bankKey(run));
     if (!best || run.at > best.at) newest.set(bankKey(run), run);
   }
-  return new Set([...newest.values()].map((r) => r.id));
+  return new Set([...newest.values()].map((r) => r.key));
 };

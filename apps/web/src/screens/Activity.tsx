@@ -1,4 +1,4 @@
-import { activityEntries } from "@finances/core";
+import { activityEntries, runKeys } from "@finances/core";
 import { useEffect, useRef } from "react";
 import { Button } from "../components/Button.tsx";
 import { Chip } from "../components/Chip.tsx";
@@ -62,19 +62,15 @@ export const Activity = () => {
     if (status === "ready") seen.current = new Set(batches.map((b) => b.id));
   });
   const visible = shownBatches(batches);
-  const groups = entriesByDay(activityEntries(visible));
+  const groups = entriesByDay(activityEntries(visible, batches));
   const bankOf = (id: string) => plaidItems.find((i) => i.itemId === id)?.institutionName;
   const runs = new Map<string, SyncRunView>();
-  for (const id of new Set(visible.filter(isRunBatch).map((b) => b.sessionId ?? ""))) {
-    runs.set(
-      id,
-      runView(
-        id,
-        batches.filter((b) => b.sessionId === id && isRunBatch(b)),
-        batches,
-        bankOf,
-      ),
-    );
+  const runKey = runKeys(batches);
+  for (const batch of visible.filter(isRunBatch)) {
+    const key = runKey(batch);
+    if (runs.has(key)) continue;
+    const own = batches.filter((b) => isRunBatch(b) && runKey(b) === key);
+    runs.set(key, runView(batch.sessionId ?? "", own, batches, bankOf));
   }
   const newest = newestRunIds([...runs.values()]);
   const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
@@ -136,11 +132,11 @@ export const Activity = () => {
                   onRedo={redoGroup}
                 />
               ) : entry.kind === "run" ? (
-                runs.has(entry.sessionId) ? (
+                runs.has(entry.key) ? (
                   <RunRow
-                    key={entry.sessionId}
-                    run={runs.get(entry.sessionId) as SyncRunView}
-                    canUndo={newest.has(entry.sessionId)}
+                    key={entry.key}
+                    run={runs.get(entry.key) as SyncRunView}
+                    canUndo={newest.has(entry.key)}
                     busy={runInFlight || busyId === `session:${entry.sessionId}`}
                     onUndo={undoRun}
                     refused={refused?.runId === entry.sessionId ? refused : null}

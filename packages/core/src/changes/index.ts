@@ -1,4 +1,4 @@
-export { type ActivityEntry, activityEntries } from "./entries.ts";
+export { type ActivityEntry, activityEntries, runKeys } from "./entries.ts";
 export { fieldLabel } from "./field-label.ts";
 export { type ChangeEntry, type ChangeGroup, groupChanges, groupUndoRows } from "./group.ts";
 export { inverseRows } from "./inverse.ts";
