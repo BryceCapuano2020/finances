@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -196,7 +196,7 @@ expect "a file named in a hidden test title stays hidden" "$(grep -c 'a hidden c
   report_fail 1640 lsha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
 )
 expect "an unreadable issue list still raises the issue" "$([ -e "$tmp/unlisted.issue" ] && echo raised || echo none)" raised
-expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
+expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(sed -n '/^importers()/,/^}/p; /^failed_files()/,/^}/p' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
 verified() {
@@ -387,7 +387,7 @@ expect "broken script tests with no fix queued still stop the run" "$(fix_behind
 expect "--ready stops at once when the lane itself is broken" "$(grep -c '"\$code" -ne 70 \] || exit 70' "$here/merge-pr.sh")" 1
 for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
 shadow_run() (
-  eval "$(sed -n "/^stage()/,/^}/p" "$here/merge-pr.sh")"
+  eval "$(sed -n "/^checks_finished()/p; /^stage()/,/^}/p" "$here/merge-pr.sh")"
   shadowed_sha=""
   box="$(mktemp -d)" && work="$box/work" && verify_dir="$box/verify" && base=base1 && dry="${DRY:-false}" && logbase="$box/log" && merge_id=lane-abc-1-2
   prs=(11 12) && kept=(0 1)
@@ -505,8 +505,8 @@ while [ $# -gt 0 ]; do [ "$1" != --jq ] || filter="$2"; shift; done
 sha="${all#*head_sha=}" sha="${sha%%&*}"
 case "$all" in
   *workflows/ios.yml/runs*) echo "ios-$sha" ;;
-  *workflows/ci.yml/runs*) [ -n "${IOS:-}" ] || exit 1; echo "web-$sha" ;;
-  *actions/runs/web-*) sha="${all#*runs/web-}"; for job in check "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)"; do echo "$job|completed|success|${sha%%/*}"; done ;;
+  *workflows/ci.yml/runs*) [ -n "${IOS:-}${GITHUB_RUN:-}" ] || exit 1; [ "${GITHUB_RUN:-}" = missing ] || echo "web-$sha" ;;
+  *actions/runs/web-*) sha="${all#*runs/web-}"; for job in check "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)"; do echo "$job|completed|$([ "${GITHUB_RUN:-}" = red ] && echo failure || echo success)|${sha%%/*}"; done ;;
   *actions/runs/ios-*)
     sha="${all#*runs/ios-}"; sha="${sha%%/*}"
     echo "touched|completed|success|$sha"
@@ -539,11 +539,15 @@ case "$*" in
     case "${BROKEN:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) add e2e/x.e2e.ts:1:1 x ;; esac
     case "${ONCE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     case "${SHARED:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/suite.ts:2:28 shared ;; esac
+    case "${SILENT:-}:$*" in ?*:*--reporter=list*) exit 0 ;; esac
     case "$*" in *--reporter=list*)
       for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared'; do
-        printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
+        ran=false
+        case " $* " in *" e2e "* | *" ${id%%:*} "*) ran=true ;; *" e2e/holdout "*) case "$id" in e2e/holdout/*) ran=true ;; esac ;; esac
+        ! $ran || printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
       done ;;
     esac
+    case "${GUILTY:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     if [ -n "${HIDDEN:-}" ] && [ -e e2e/holdout/feat/q.e2e.ts ]; then
       case "$*" in *--shard=* | *e2e/holdout* | *" e2e")
         if eval "$HIDDEN"; then add "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1" 'purple walrus'; fi ;;
@@ -553,8 +557,8 @@ case "$*" in
     [ "$n" -eq 0 ] || { printf "  $n failed\n$out"; case "$*" in *--shard=*) printf '%b' "${CUT:-}" ;; esac; exit 1; }
     case "$*" in *--shard=*) echo "  1 passed (1s)" ;; esac
     case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
-    [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
-    [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
+    [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
+    [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e "$BOX/ci_fails" ] || [ -d ../../node_modules ] || exit 1 ;;
 esac
 NPX
@@ -798,6 +802,25 @@ run="$(CUT="$stop" BROKEN=1 PRS=1 lock_wait : 1)"
 expect "a single PR stopped early on ordinary tests merges nothing" "$(merges)" ""
 run="$(CUT="$stop" BROKEN=1 lock_wait : 1 2)"
 expect "an early stop on ordinary tests splits the batch rather than rerunning files" "$(said '^Splitting the batch in half\.$')" 1
+run="$(ONCE=1 SILENT=1 PRS=1 lock_wait : 1)"
+expect "an empty rerun that exits well merges nothing" "$(merges)" ""
+run="$(ONCE=1 SILENT=1 lock_wait : 1 2)"
+expect "empty reruns merge no batch" "$(merges)" ""
+run="$(ONCE=1 CUT='  12 did not run\n' PRS=1 lock_wait : 1)"
+expect "a first run with tests that did not run merges nothing and fails nothing" "$(judged) $(said '^text error .*A test got no result')" "rc=1 merged[] fails: 0 public=0 1"
+outer='  1 error was not a part of any test, see above for details\n'
+run="$(ONCE=1 CUT="$outer" PRS=1 lock_wait : 1)"
+expect "a first run with an error outside any test merges nothing" "$(judged)" "rc=1 merged[] fails: 0 public=0"
+run="$(ONCE=1 CUT="$outer" lock_wait : 1 2)"
+expect "a flaky batch with an error outside any test is not merged as it is" "$(said '^Splitting the batch in half\.$')" 1
+run="$(GUILTY=1 CUT="$outer" lock_wait : 1 2)"
+expect "an innocent PR beside a guilty one still merges after an error outside any test" "$(merges)" "merge 1 "
+run="$(GUILTY=1 lock_wait : 1 2)"
+expect "an innocent PR beside a guilty one still merges" "$(merges)" "merge 1 "
+run="$(ONCE=1 SHARED=1 PRS=1 lock_wait : 1)"
+expect "a failure in a helper file that was never run again merges nothing" "$(merges)" ""
+run="$(BROKEN=1 PRS=1 lock_wait : 1)"
+expect "a visible test that fails twice in an untouched file still merges after a full first run" "$(merges)" "merge 1 "
 run="$(HIDDEN='[ -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
 expect "a new check that cannot load on main still fails its PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 run="$(HIDDEN='[ -e ../../file2 ] || { [ -e ../../file1 ] || exit 1; false; }' lock_wait : 1 2)"
@@ -909,6 +932,36 @@ swallowed 2>&1 | cat >/dev/null
 expect "a time limit watch that misses its stop does not hold the output" "$([ $((SECONDS - started)) -lt 40 ] && echo free || echo held)" free
 expect "every time limit watch is stopped with a signal it cannot miss" "$(grep -c 'kill "\$watchdog_pid"' "$here/merge-pr.sh")" 0
 expect "an empty rerun log is not judged" "$(judged_logs @failed '' ' ')" 2
+owed_after() (
+  set -euo pipefail
+  eval "$(sed -n '/^e2e_named()/,/^}/p; /^owed()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/owed-$1"
+  git init -q "$work" && mkdir -p "$work/apps/web/e2e"
+  echo batch >"$work/apps/web/e2e/x.e2e.ts"
+  git -C "$work" add -A && git -C "$work" -c user.name=t -c user.email=t@t commit -qm batch
+  batch="$(git -C "$work" rev-parse HEAD)"
+  [ "$1" = same ] || { echo alone >"$work/apps/web/e2e/x.e2e.ts" && git -C "$work" -c user.name=t -c user.email=t@t commit -qam alone; }
+  : >"$tmp/owed.log"
+  [ "$1" = silent ] || printf '  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba old (1ms)\n' >"$tmp/owed.log"
+  printf '[chromium] \xe2\x80\xba e2e/x.e2e.ts \xe2\x80\xba added\n' | owed "$batch" "$tmp/owed.log" | grep -c . || true
+)
+expect "a PR is not asked for a test that another PR added" "$(owed_after other)" 0
+expect "a PR with the batch's file answers for every test in it" "$(owed_after same)" 1
+expect "a run that names nothing answers for nothing" "$(owed_after silent)" 1
+rerun_list() (
+  set -euo pipefail
+  eval "$(sed -n '/^importers()/,/^}/p; /^failed_files()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/suites"
+  mkdir -p "$work/apps/web/e2e"
+  : >"$work/apps/web/e2e/aSuite.ts"
+  echo 'import { a } from "./aSuite.ts";' >"$work/apps/web/e2e/bSuite.ts"
+  echo 'import { a } from "./aSuite.ts";' >"$work/apps/web/e2e/phone.e2e.ts"
+  echo 'import { b } from "./bSuite";' >"$work/apps/web/e2e/wide.e2e.ts"
+  { printf '  %s failed\n' "$#"; printf '    [chromium] \xe2\x80\xba e2e/%s:1:1 \xe2\x80\xba t\n' "$@"; } >"$tmp/suites.log"
+  failed_files "$tmp/suites.log" | tr '\n' ' '
+)
+expect "a failed suite test reruns every file that runs its suite" "$(rerun_list aSuite.ts y.e2e.ts)" "e2e/aSuite.ts e2e/bSuite.ts e2e/phone.e2e.ts e2e/wide.e2e.ts e2e/y.e2e.ts "
+expect "only suite failures leave no files to rerun, as before" "$(rerun_list aSuite.ts)" ""
 placed() (
   eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
   work="$tmp/placed" kept=(0) features=("own") carried="other"
@@ -919,6 +972,23 @@ placed() (
   ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
 )
 expect "a carried feature brings its e2e checks and no unit checks" "$(placed)" "own core own api other own "
+
+run="$(GITHUB_RUN=green BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+expect "a check that fails twice in an untouched file merges on a green GitHub run" "$(merges)" "merge 1 "
+for state in red missing; do
+  run="$(GITHUB_RUN=$state BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+  expect "and is held on a $state GitHub run" "$(head -n 1 <<<"$run" | cut -d' ' -f1) $(merges)$(said '^PR 1 is held: its cloud run') $(said '^Testing ')" "rc=1 1 0"
+done
+
+short='perl -pi -e "s/^stage_limit=1800\$/stage_limit=20/" "$BOX/run/scripts/merge-pr.sh" && touch "$BOX/e2e_fails"'
+hang='/bin/sleep 90'
+unfinished() { echo "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run") $(said '^text error .*The check did not finish')"; }
+run="$(BEFORE="$short" DURING1="$hang" PRS=1 lock_wait : 1)"
+expect "a run whose check did not finish does not merge on a flaky failure" "$(unfinished)" "rc=1 merged[] fails: 0 1"
+run="$(BEFORE="$short" DURING1="$hang" RERUN1='rm "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+expect "nor after a rerun that passes" "$(unfinished)" "rc=1 merged[] fails: 0 1"
+run="$(BEFORE="$short" DURING1="$hang" RERUN2='rm "$BOX/e2e_fails"' lock_wait : 1 2)"
+expect "nor does a batch that no PR fails alone" "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run")" "rc=1 merged[] fails: 0"
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
