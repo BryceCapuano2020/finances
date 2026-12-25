@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
@@ -18,6 +18,7 @@ import { linkFor, patchFor, spentPreview } from "./preview.ts";
 import { useFocusKeeper } from "./useFocusKeeper.ts";
 import { useReview } from "./useReview.ts";
 import { useSettle } from "./useSettle.ts";
+import { useSwipe } from "./useSwipe.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
@@ -55,10 +56,16 @@ export const Review = () => {
     }
     r.dispatch(command, on);
   };
+  const swipe = useSwipe(r.tx?.id, (id, card) => {
+    if (r.item && r.tx?.id === id && patchFor({ type: "confirm" }, r.item, r.tx)) leaveRef(card)?.();
+    lastClick.current.at = Number.NEGATIVE_INFINITY;
+    settle.acted(id);
+    r.dispatch({ type: "confirm" }, id);
+  });
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
-  useFocusKeeper(root, ".rv-stage .rv-card");
+  useFocusKeeper(root, ".rv-stage .rv-card:not(.leaving)");
   const currentId = useRef(r.tx?.id);
   currentId.current = r.tx?.id;
   useEffect(() => {
@@ -235,9 +242,12 @@ export const Review = () => {
           </button>
         </div>
       ) : null}
-      <div className="rv-stage" ref={stage}>
+      <div className="rv-stage" ref={stage} {...swipe}>
         {r.item && r.tx ? (
           <>
+            <span className="rv-swipe-mark" aria-hidden="true">
+              <Check size={28} strokeWidth={2} />
+            </span>
             <Card
               key={r.tx.id}
               today={today}
