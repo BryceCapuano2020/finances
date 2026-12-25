@@ -97,6 +97,10 @@ test("stops at the first month with data", async ({ page }) => {
   await expect(title(page)).toHaveText("March 2023");
   await expect(total(page)).toHaveText(monthTotal(FIRST));
   await expect(previous(page)).toHaveAttribute("aria-disabled", "true");
+  const year = page.locator("section.year-section");
+  await expect(year).toContainText("Flexible spent");
+  await expect(year).not.toContainText("Avg month");
+  await expect(year.locator(".year-avg")).toHaveCount(0);
 });
 
 test("opens the year before last", async ({ page }) => {
