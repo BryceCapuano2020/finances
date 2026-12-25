@@ -477,6 +477,9 @@
   }
 }
 @media (max-width: 760px) {
+  .px-worth > b {
+    flex-basis: 100%;
+  }
   .px-acct {
     padding: 16px;
   }
