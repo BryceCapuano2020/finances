@@ -4,6 +4,8 @@ import {
   type ChangeActor,
   closeAccount,
   keepByStatement,
+  type ReplaceAccount,
+  replaceAccount,
   type TransactionPatch,
   updateTransaction,
   updateTransactions,
@@ -11,6 +13,7 @@ import {
 import { feedEnded } from "./account-feed.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
+import { firstBalances } from "./first-balances.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerDuplicates, ledgerDuplicates } from "./ledger-duplicates.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
@@ -62,6 +65,7 @@ export interface OverridableLedger
   ): Promise<CommandOutcome>;
   keepByStatement(accountId: string): Promise<CommandOutcome>;
   closeAccount(accountId: string, on: string): Promise<CommandOutcome>;
+  replaceAccount(replaced: ReplaceAccount): Promise<CommandOutcome>;
   feedEnded(accountId: string): Promise<boolean>;
   callClaimed(): string | null;
 }
@@ -117,6 +121,8 @@ export const d1Ledger = (
     feedEnded: (accountId) => feedEnded(db, accountId),
     callClaimed: () => log.claimedBatch(),
     closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
+    replaceAccount: async (replaced) =>
+      commands.run(replaceAccount, { ...replaced, since: await firstBalances(db, replaced.parts) }),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,

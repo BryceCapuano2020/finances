@@ -2,6 +2,7 @@ INSERT INTO accounts (id, source, external_id, name, institution, type, subtype,
 VALUES ('drill-a1', 'plaid', 'x1', 'Drill Checking', 'Drill Bank', 'cash', 'checking', 123456, '2026-01-02T00:00:00Z', '0000'),
        ('drill-a2', 'plaid', 'x2', 'Drill "Card"; O''Test', 'Drill Bank', 'credit', 'credit card', -4200, '2026-01-02T00:00:00Z', '0000'),
        ('drill-a3', 'demo', 'x3', 'Drill Empty 🧪', 'Drill Invest', 'investment', 'brokerage', 9007199254740991, '2026-01-02T00:00:00Z', NULL);
+UPDATE accounts SET part_of = 'drill-a3', part_cents = 100, part_on = '2026-01-02' WHERE id = 'drill-a1';
 INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
 VALUES ('drill-c1', 'Drill Food', 'Drill', 'expense', NULL, 0, 'x', 0),
        ('drill-c2', 'Drill Fun', 'Drill', 'expense', 'flexible', 1, 'y', 0);
