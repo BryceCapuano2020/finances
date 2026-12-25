@@ -41,7 +41,7 @@ export interface BankAccount {
   type: AccountType;
   subtype: string;
   mask: string | null;
-  balance_cents: Cents;
+  balance_cents: Cents | null;
   available_cents?: Cents | null;
   credit_limit_cents?: Cents | null;
   persistent_account_id?: string | null;

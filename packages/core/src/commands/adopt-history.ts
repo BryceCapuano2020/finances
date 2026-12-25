@@ -75,6 +75,18 @@ const accountSteps = (
       key: { id: input.plaid_account },
       values: user,
     });
+  // A bank that has given no balance yet keeps the history's last one, on its day.
+  if (plaid.balance_missing === "never" && monarch.balance_missing !== "never")
+    steps.insert.push({
+      kind: "update",
+      table: "accounts",
+      key: { id: input.plaid_account },
+      values: {
+        balance_cents: monarch.balance_cents ?? 0,
+        updated_at: monarch.updated_at ?? null,
+        balance_missing: "stale",
+      },
+    });
   if (!monarch.closed_on)
     steps.insert.push({
       kind: "update",

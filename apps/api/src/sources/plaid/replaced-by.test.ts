@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeAccount } from "../../../test/builders.ts";
 import { testD1 } from "../../../test/d1.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { replaceByPart } from "../../routes/account-source.ts";
 import { openEarlierAccounts } from "./link-preview.ts";
 
 const START = "2030-09-01";
@@ -101,14 +102,8 @@ describe("an imported account replaced by accounts linked on different days", ()
     await w.link("2030-11-01", [bank("roth", 600_000)]);
     await w.link("2030-11-04", []);
     expect((await w.view()).series.at(-1)?.cents).toBe(2_100_000);
-    const answered = await w.ledger.replaceAccount({
-      account: "monarch:lump",
-      parts: ["plaid:roth"],
-      closes: false,
-      on: "2030-11-01",
-      cents: 600_000,
-    });
-    expect(answered.ok).toBe(true);
+    const answered = await replaceByPart(w.ledger, "monarch:lump", { part: "plaid:roth" });
+    expect(answered.status).toBe(200);
     const view = await w.view();
     expect(totals(view)).toEqual(new Set([1_500_000]));
     expect(view.changeCents).toBe(0);
@@ -142,6 +137,21 @@ describe("an imported account replaced by accounts linked on different days", ()
     if (!replaced.ok) throw new Error(replaced.message);
     await w.ledger.undoChange(replaced.plan.changeId ?? "", false);
     expect(await w.rest()).toBe(1_000_000);
+  });
+
+  it("gives the middle part back to a lump already closed", async () => {
+    const w = await world();
+    await w.link("2030-11-01", [bank("roth", 500_000)]);
+    await w.replace(["roth"], false);
+    await w.link("2030-11-08", [bank("brokerage", 300_000)]);
+    const middle = await w.replace(["brokerage"], false);
+    await w.link("2030-11-15", [bank("rollover", 200_000)]);
+    await w.replace(["rollover"], true);
+    if (!middle.ok) throw new Error(middle.message);
+    await w.ledger.undoChange(middle.plan.changeId ?? "", false);
+    const lump = (await w.ledger.accounts()).find((a) => a.id === "monarch:lump");
+    expect(lump).toMatchObject({ balanceCents: 300_000 });
+    expect(lump?.closedOn).toBeUndefined();
   });
 
   it("takes a part once, and refuses an account matched elsewhere", async () => {

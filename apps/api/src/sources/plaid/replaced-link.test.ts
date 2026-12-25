@@ -9,7 +9,7 @@ import { plaidRoutes } from "./routes.ts";
 const NOW = new Date("2030-11-10T12:00:00Z");
 const LUMP = "monarch:lump";
 
-const account = (id: string, current: number) => ({
+const account = (id: string, current: number | null) => ({
   account_id: id,
   name: id,
   official_name: null,
@@ -19,7 +19,7 @@ const account = (id: string, current: number) => ({
   balances: { current, available: null, limit: null, iso_currency_code: "USD" },
 });
 
-const setup = async () => {
+const setup = async (roth: number | null = 6000) => {
   const db = testD1();
   const ledger = d1Ledger(db, () => NOW.toISOString());
   await ledger.upsertAccounts([
@@ -36,7 +36,7 @@ const setup = async () => {
     "/item/get": { item: { item_id: "item-1", products: ["investments"] } },
     "/accounts/get": {
       item: { item_id: "item-1", error: null },
-      accounts: [account("roth", 6000), account("brokerage", 3000)],
+      accounts: [account("roth", roth), account("brokerage", 3000)],
     },
     "/investments/holdings/get": { holdings: [], securities: [] },
     "/investments/transactions/get": {
@@ -58,7 +58,7 @@ const setup = async () => {
   await send("/exchange", { public_token: "p", institution_name: "Test Bank" });
   const lump = async () => (await ledger.accounts()).find((a) => a.id === LUMP);
   const confirm = (body: object) => send("/items/item-1/confirm", body);
-  return { db, send, lump, confirm };
+  return { db, send, lump, confirm, fake };
 };
 
 const NEW = { "plaid:roth": null, "plaid:brokerage": null };
@@ -92,5 +92,16 @@ describe("replacing an imported account in the matching step", () => {
   ])("refuses %s", async (_, body) => {
     const w = await setup();
     expect((await w.confirm(body)).status).toBe(409);
+  });
+
+  it("waits for a balance before an account can be part of it", async () => {
+    const w = await setup(null);
+    const preview = (await (await w.send("/items/item-1/preview")).json()) as {
+      accounts: { balanceMissing?: boolean }[];
+    };
+    expect(preview.accounts.map((a) => Boolean(a.balanceMissing))).toEqual([true, false]);
+    expect((await w.confirm({ matches: NEW, parts: BOTH })).status).toBe(409);
+    expect((await w.confirm({ matches: NEW })).status).toBe(202);
+    expect(await w.lump()).toMatchObject({ balanceCents: 1_000_000 });
   });
 });

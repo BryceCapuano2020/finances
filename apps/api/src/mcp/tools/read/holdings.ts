@@ -84,9 +84,10 @@ export const getHoldings = readTool({
       id: a.id,
       rows: holdingRows(
         holdings.filter((h) => h.accountId === a.id),
-        a.balanceCents,
+        a.balanceMissing ? 0 : a.balanceCents,
       ),
     }));
+    const noBalance = new Set(accounts.filter((a) => a.balanceMissing).map((a) => a.id));
     const listed = rows.flatMap(({ id, rows }) =>
       rows.flatMap((r) =>
         r.symbol === null
@@ -122,9 +123,10 @@ export const getHoldings = readTool({
         twr_pct: r.twr ? percent(r.twr.total) : null,
         twr_annualized_pct: r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
         holdings_as_of: heldOn.get(r.accountId) ?? null,
-        cash_cents:
-          rows.find((x) => x.id === r.accountId)?.rows.find((x) => x.symbol === null)?.valueCents ??
-          0,
+        cash_cents: noBalance.has(r.accountId)
+          ? null
+          : (rows.find((x) => x.id === r.accountId)?.rows.find((x) => x.symbol === null)
+              ?.valueCents ?? 0),
       })),
       holdings: page.rows,
       next_cursor: page.next_cursor,

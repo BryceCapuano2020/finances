@@ -202,6 +202,7 @@ const summary =
     name: account.name,
     type: account.type,
     mask: account.mask ?? null,
+    ...(account.balanceMissing === "never" && { balanceMissing: true }),
     match: named(match, names),
     monarchAccount: monarch?.id ?? null,
     adopted: {

@@ -22,8 +22,13 @@ export const formatWealthRow = ({ key, cents: value }: core.WealthRow): string =
   if (value === null) return "";
   return key === "net" ? formatBalance(value) : formatDollars(value);
 };
-export const accountBalance = (account: Pick<core.Account, "type">, value: number): string =>
-  (core.isDebt(account) ? formatCents : formatBalance)(value);
+export const accountBalance = (
+  account: Pick<core.Account, "type" | "balanceMissing">,
+  value: number,
+): string => {
+  if (account.balanceMissing === "never") return "-";
+  return (core.isDebt(account) ? formatCents : formatBalance)(value);
+};
 export const exactCents = (value: number): string => exact.formatCents(value);
 export const formatNet = (value: number): string => shown.formatNet(value);
 

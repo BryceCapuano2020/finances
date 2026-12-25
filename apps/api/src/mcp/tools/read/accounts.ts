@@ -57,7 +57,8 @@ export const listAccounts = readTool({
     ...pageOf(row),
   }),
   async run(input, ctx) {
-    const all = await ctx.ledger.accounts();
+    // The output has no way to say unknown, and 0 would be a lie.
+    const all = (await ctx.ledger.accounts()).filter((a) => a.balanceMissing !== "never");
     const shown = input.include_hidden ? all : all.filter((a) => !a.closedOn && !a.hidden);
     const grouped = groupAccounts(shown);
     const offset = readCursor(input.cursor, input.include_hidden ? "all" : "open");

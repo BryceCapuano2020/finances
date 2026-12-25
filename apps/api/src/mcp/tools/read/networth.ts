@@ -198,11 +198,13 @@ export const getNetWorth = readTool({
             total_cents: ofType.reduce((sum, a) => sum + a.balanceCents, 0),
             ...(detailed
               ? {
-                  accounts: [...grouped.assets, ...grouped.debts].map((a) => ({
-                    id: a.id,
-                    name: accountDisplayName(a),
-                    balance_cents: a.balanceCents,
-                  })),
+                  accounts: [...grouped.assets, ...grouped.debts]
+                    .filter((a) => a.balanceMissing !== "never")
+                    .map((a) => ({
+                      id: a.id,
+                      name: accountDisplayName(a),
+                      balance_cents: a.balanceCents,
+                    })),
                 }
               : {}),
           },
