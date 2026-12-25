@@ -1,4 +1,4 @@
-import { monthBarFigures, monthOf, ruleActivity } from "@finances/core";
+import { monthBarFigures, monthOf, ruleActivity, ruleAverageMonth } from "@finances/core";
 import { iconFor } from "../category-icon.ts";
 import { type Params, prepare, text, type View } from "../context.ts";
 import { monthLabel } from "../dates.ts";
@@ -13,7 +13,9 @@ export const rulePage: View = (context, params: Params = {}) => {
   const id = text(params, "id") ?? "";
   const rule = snapshot.rules.find((r) => r.id === id);
   if (!rule) return { id, missing: "Rule not found" };
-  const { rows, months, average, since } = ruleActivity(snapshot, id, today);
+  const activity = ruleActivity(snapshot, id, today);
+  const { rows, months, since } = activity;
+  const average = ruleAverageMonth(activity, today);
   const when = whenView(rule, snapshot.accounts);
   const condition = [when.lead, when.main].filter(Boolean).join(" ");
   const then = thenView(rule, snapshot.categories, snapshot.tags ?? []);

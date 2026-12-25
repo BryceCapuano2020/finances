@@ -8,7 +8,7 @@ const RULE_MONTHS = 12;
 export interface RuleActivity {
   rows: Transaction[];
   months: { month: IsoMonth; count: number }[];
-  average: number | null;
+  average: number;
   since: IsoMonth | null;
 }
 
@@ -32,6 +32,6 @@ export const ruleActivity = (snapshot: Snapshot, id: string, today: IsoDate): Ru
   const first = monthOf(rows.at(-1)?.date ?? today);
   const complete = months.slice(0, -1).filter((m) => m.month >= first);
   const total = complete.reduce((sum, m) => sum + m.count, 0);
-  const average = complete.length ? Math.round(total / complete.length) : null;
+  const average = complete.length ? Math.round(total / complete.length) : 0;
   return { rows, months, average, since: loadedSince(snapshot) };
 };
