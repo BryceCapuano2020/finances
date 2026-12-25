@@ -197,7 +197,7 @@ expect "a file named in a hidden test title stays hidden" "$(grep -c 'a hidden c
 )
 expect "an unreadable issue list still raises the issue" "$([ -e "$tmp/unlisted.issue" ] && echo raised || echo none)" raised
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(sed -n '/^importers()/,/^}/p; /^failed_files()/,/^}/p' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
-eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p; /^took()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
 verified() {
   (
@@ -220,13 +220,15 @@ expect "no verifier run is not skipped" "$(verified feat)" no
 shards() {
   (
     work="$tmp/w" logbase="$tmp/sh" e2e_workers=3
-    npx() { echo "port $E2E_PORT dir $(basename "$(cd ../.. && pwd)") $*" | grep -oE 'port [0-9]+ dir [^ ]+|--shard=[0-9]/2'; [ "$E2E_PORT" != 101 ]; }
+    npx() { echo "$*" >>"$tmp/shards.args"; echo "port $E2E_PORT dir $(basename "$(cd ../.. && pwd)") $*" | grep -oE 'port [0-9]+ dir [^ ]+|--shard=[0-9]/2'; [ "$E2E_PORT" != 101 ]; }
     mkdir -p "$work-e2e/apps/web" "$work-e2e2/apps/web"
     e2e_part 100 >"$tmp/shards.out"; echo "rc $?"
   )
 }
 expect "a failing shard fails the e2e part" "$(shards)" "rc 1"
 expect "two shards run on their own copies and ports" "$(tr '\n' ' ' <"$tmp/shards.out")" "port 101 dir w-e2e --shard=1/2 port 102 dir w-e2e2 --shard=2/2 "
+expect "each shard retries once and traces the retry" "$(grep -c -- '--retries=1 .*--trace on-first-retry ' "$tmp/shards.args")" 2
+expect "each shard says how long it took, passed or failed" "$(sed -E 's/[0-9]+s\./Ns./' "$tmp/sh.times" | sort | tr '\n' ' ')" "Playwright shard 1 of 2 took Ns. Playwright shard 2 of 2 took Ns. "
 tiers() {
   (
     root="$tmp/repo"; rm -rf "$root"; mkdir -p "$root/packages/core/src/telemetry"
@@ -606,6 +608,8 @@ only_two="rc=0 locks=free status head2 pending;tested file2;status head2 success
 
 run="$(lock_wait : 1 2)"
 expect "PRs that did not change during the wait both land" "$(head -n 1 <<<"$run")" "$both_land"
+expect "a run prints its cores and its load" "$(said '^[0-9]+ cores\. Load 0 at the start and 0 at the end\.$')" 1
+expect "a run prints how long each half and shard took" "$(said '^(check|e2e|holdout|Playwright shard [12] of 2) took [0-9]+s\.$')" 5
 run="$(lock_wait 'land_elsewhere 1' 1)"
 expect "a PR merged during the lock wait is not tested or given a status" "$(head -n 1 <<<"$run")" "$untouched"
 expect "a PR merged during the lock wait is named" "$(said '^PR 1 is already merged\. Left out\.$')" 1
