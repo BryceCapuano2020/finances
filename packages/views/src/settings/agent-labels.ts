@@ -24,6 +24,18 @@ export const lastUsedLabel = (iso: string | null, nowMs: number): string => {
 
 export const connectedLabel = (iso: string): string => shortDate(localDay(iso));
 
+export interface EarlierConnections {
+  ids: string[];
+  since: string;
+  write: boolean;
+}
+
+export const endEarlierTitle = ({ ids }: EarlierConnections): string =>
+  ids.length === 1 ? "End earlier connection" : `End ${ids.length} earlier connections`;
+
+export const earlierSummary = ({ since, write }: EarlierConnections): string =>
+  `Since ${connectedLabel(since)}, ${write ? "can write" : "read only"}`;
+
 export const capText = (cap: number): string => String(cap).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 export const parseCap = (text: string): number | null => {

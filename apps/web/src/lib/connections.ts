@@ -4,6 +4,9 @@ export {
   capProblem,
   capText,
   connectedLabel,
+  type EarlierConnections,
+  earlierSummary,
+  endEarlierTitle,
   lastUsedLabel,
   parseCap,
 } from "@finances/views/settings/agent-labels";
@@ -14,6 +17,7 @@ export interface ConsentRequest {
   redirect_uri: string;
   write_requested: boolean;
   tool_counts: { read: number; write: number };
+  earlier: EarlierConnections | null;
 }
 
 export const activityHref = (id: string): string => `#/settings/activity?connection=${id}`;

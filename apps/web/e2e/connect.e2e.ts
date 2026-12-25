@@ -18,7 +18,7 @@ const request = (write: boolean) => ({
   tool_counts: { read: 7, write: 9 },
 });
 
-const open = async (page: Page, write = false, status = 200) => {
+const open = async (page: Page, write = false, status = 200, earlier: object | null = null) => {
   const posted: unknown[] = [];
   await page.route("**/api/connections/requests/req1", async (route) => {
     if (route.request().method() === "POST") {
@@ -28,7 +28,7 @@ const open = async (page: Page, write = false, status = 200) => {
       });
     }
     return status === 200
-      ? route.fulfill({ json: request(write) })
+      ? route.fulfill({ json: { ...request(write), earlier } })
       : route.fulfill({ status, json: { error: "request not found or expired" } });
   });
   await page.route("https://atlas.example.com/**", (route) =>
@@ -77,6 +77,50 @@ test.describe("consent page", () => {
     await page.getByRole("button", { name: "Allow" }).click();
     await expect(page.getByText("Back in the agent")).toBeVisible();
     expect(posted).toEqual([{ allow: true, write: false, redirect_uri: RETURN }]);
+  });
+
+  const earlier = (ids: string[], write: boolean) => ({
+    ids,
+    since: "2026-03-04T12:00:00Z",
+    write,
+  });
+  const ending = (page: Page) => page.getByRole("checkbox", { name: /earlier connection/ });
+  const allowed = async (page: Page) => {
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+  };
+
+  test("has no row when there is no earlier connection", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("h1")).toHaveText("Atlas");
+    await expect(ending(page)).toHaveCount(0);
+  });
+
+  test("offers to end one earlier connection, ticked", async ({ page }) => {
+    const posted = await open(page, false, 200, earlier(["c1"], true));
+    await expect(page.getByText("End earlier connection", { exact: true })).toBeVisible();
+    await expect(page.getByText("Since Mar 4, can write")).toBeVisible();
+    await expect(ending(page)).toBeChecked();
+    await allowed(page);
+    expect(posted).toEqual([
+      { allow: true, write: false, redirect_uri: RETURN, end_earlier: ["c1"] },
+    ]);
+  });
+
+  test("ends nothing when the person unticks it", async ({ page }) => {
+    const posted = await open(page, false, 200, earlier(["c1", "c2"], false));
+    await expect(page.getByText("Since Mar 4, read only")).toBeVisible();
+    await page.getByText("End 2 earlier connections").click();
+    await expect(ending(page)).not.toBeChecked();
+    await allowed(page);
+    expect(posted).toEqual([{ allow: true, write: false, redirect_uri: RETURN }]);
+  });
+
+  test("Deny ends nothing", async ({ page }) => {
+    const posted = await open(page, false, 200, earlier(["c1"], true));
+    await page.getByRole("button", { name: "Deny" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+    expect(posted).toEqual([{ allow: false, write: false, redirect_uri: RETURN }]);
   });
 
   test("no address parameter ticks the box", async ({ page }) => {
