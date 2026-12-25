@@ -1,6 +1,6 @@
 import { shortMessage } from "../short-message.ts";
 
-export type DisplayRoom = "spending" | "transactions" | "colour";
+export type DisplayRoom = "spending" | "transactions" | "color";
 
 interface Described {
   label: string;
