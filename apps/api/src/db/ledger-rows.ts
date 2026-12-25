@@ -121,6 +121,7 @@ export interface HoldingRow {
   cost_basis_cents: number | null;
   quantity_unknown?: number;
   value_unknown?: number;
+  security_id?: string | null;
 }
 
 export interface InsightRow {
@@ -238,6 +239,7 @@ export const toHolding = (r: HoldingRow): Holding => ({
   quantity: r.quantity_unknown ? null : r.quantity,
   valueCents: r.value_unknown ? null : r.value_cents,
   costBasisCents: r.cost_basis_cents,
+  ...(r.security_id && { securityId: r.security_id }),
 });
 
 export const toInsight = (r: InsightRow): Insight => ({

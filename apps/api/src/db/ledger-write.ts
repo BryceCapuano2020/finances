@@ -257,7 +257,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
           db
             .prepare(
               `INSERT INTO holdings (account_id, symbol, quantity, value_cents, cost_basis_cents,
-                 quantity_unknown, value_unknown) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                 quantity_unknown, value_unknown, security_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               accountId,
@@ -267,6 +267,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
               h.costBasisCents,
               h.quantity === null ? 1 : 0,
               h.valueCents === null ? 1 : 0,
+              h.securityId ?? null,
             ),
         ),
       );

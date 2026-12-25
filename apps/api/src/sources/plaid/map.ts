@@ -185,6 +185,7 @@ export const mapHoldings = (
       quantity: h.quantity ?? null,
       valueCents: h.institution_value == null || foreign(h) ? null : toCents(h.institution_value),
       costBasisCents: h.cost_basis == null || foreign(h) ? null : toCents(h.cost_basis),
+      ...(unnamed.has(h.security_id) && { securityId: h.security_id }),
     };
     const known = symbols.get(symbol);
     symbols.set(
