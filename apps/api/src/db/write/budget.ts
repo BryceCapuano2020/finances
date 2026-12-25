@@ -85,6 +85,18 @@ export const writeDown = (
   return { lines, statements };
 };
 
+const emptied = async (db: D1Database, restored: StoredRow[]) => {
+  const removed = restored
+    .filter((r) => r.tbl === "categories" && !r.before_json)
+    .map((r) => (JSON.parse(r.key_json) as [string])[0]);
+  if (!removed.length) return new Set<string>();
+  const { results } = await db
+    .prepare("SELECT into_id FROM category_merges")
+    .all<{ into_id: string }>();
+  const merged = new Set(results.map((r) => r.into_id));
+  return new Set(removed.filter((id) => !merged.has(id)));
+};
+
 export const writeDownBeforeUndo = async (
   db: D1Database,
   openMonth: OpenMonth,
@@ -101,8 +113,15 @@ export const writeDownBeforeUndo = async (
     restored.filter((r) => r.tbl === "budget_lines" && r.before_json).map((r) => r.key_json),
   );
   const budget = await budgetLines(db, months, open);
-  return writeDown(db, budget, months, open, (l) =>
-    restoring.has(JSON.stringify([l.month, l.categoryId])),
+  const gone = await emptied(db, restored);
+  const dropped = (l: BudgetLine) =>
+    gone.has(l.categoryId) && !budget.some((b) => b.month < l.month && !gone.has(b.categoryId));
+  return writeDown(
+    db,
+    budget,
+    months,
+    open,
+    (l) => dropped(l) || restoring.has(JSON.stringify([l.month, l.categoryId])),
   );
 };
 
