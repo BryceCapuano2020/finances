@@ -312,6 +312,25 @@ interface LinkArgs {
   in_id?: string;
 }
 
+const onStoredLink = async (args: LinkArgs, ctx: ToolContext) => {
+  const ids = (found: (string | undefined)[]) => found.filter((id) => id !== undefined);
+  if (args.kind !== "payback" || !args.payback_id) return { args, ties: [] };
+  const paybacks = await ctx.ledger.copiesOf(args.payback_id);
+  const stored = await ctx.ledger.storedPaybacks(paybacks);
+  const shown = stored.find((l) => l.paybackId === args.payback_id) ?? stored[0];
+  if (!shown) return { args, ties: [] };
+  const charges = args.charge_id ? await ctx.ledger.copiesOf(args.charge_id) : [];
+  const same = charges.includes(shown.chargeId);
+  const found = same
+    ? { ...args, charge_id: shown.chargeId, payback_id: shown.paybackId }
+    : { ...args, existing_charge_id: (await ctx.ledger.copiesOf(shown.chargeId))[0] };
+  const copy = stored.find((l) => l.paybackId !== found.payback_id)?.paybackId;
+  return {
+    args: { ...found, ...(copy && { copy_payback_id: copy }) },
+    ties: ids(stored.flatMap((l) => [l.chargeId, l.paybackId])),
+  };
+};
+
 export const linkTransactionsTool = commandTool<
   LinkArgs,
   LinkArgs & { charge_kind?: CategoryKind }
@@ -323,16 +342,17 @@ export const linkTransactionsTool = commandTool<
   command: linkTransactions,
   effects: linkEffect,
   prepare: async (args, ctx) => {
+    const stored = await onStoredLink(args, ctx);
     const ends = [args.charge_id, args.payback_id, args.out_id, args.in_id].filter(
       (id) => id !== undefined,
     );
-    if (await tiedOutside(ctx, ends)) return fail(TIED_OUTSIDE);
+    if (await tiedOutside(ctx, [...ends, ...stored.ties])) return fail(TIED_OUTSIDE);
     const charge =
       args.kind === "payback" && args.charge_id
         ? await ctx.ledger.transactionById(args.charge_id)
         : null;
     const kind = charge?.categoryId ? await ctx.ledger.categoryKind(charge.categoryId) : null;
-    return ok({ ...args, ...(kind && { charge_kind: kind }) });
+    return ok({ ...stored.args, ...(kind && { charge_kind: kind }) });
   },
   summary: ({ kind, action }) => `${action === "link" ? "Linked" : "Unlinked"} a ${kind}`,
 });

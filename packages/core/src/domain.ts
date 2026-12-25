@@ -288,6 +288,7 @@ export interface Snapshot {
   evidence?: Transaction[];
   serverJudged?: { groups: string[]; unposted: string[] };
   unpostedIds?: ReadonlySet<string>;
+  movedLinkIds?: string[];
   tags?: Tag[];
   budgetSettings?: BudgetSettings;
   bufferTargetCents?: Cents;

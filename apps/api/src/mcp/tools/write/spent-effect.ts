@@ -1,4 +1,5 @@
 import {
+  currentRowId,
   headlineSpentCents,
   monthOf,
   type PaybackLink,
@@ -46,9 +47,16 @@ export const linkEffect = async (
   ctx: ToolContext,
 ) => {
   if (kind !== "payback" || !chargeId || !paybackId) return [];
-  const added: PaybackLink = { id: "preview", chargeId, paybackId, confirmed: true };
   return effect(ctx, [chargeId, paybackId], (s) => {
-    const others = (s.paybackLinks ?? []).filter((l) => l.paybackId !== paybackId);
+    const payback = currentRowId(s, paybackId);
+    const charge = currentRowId(s, chargeId);
+    const added: PaybackLink = {
+      id: "preview",
+      chargeId: charge,
+      paybackId: payback,
+      confirmed: true,
+    };
+    const others = (s.paybackLinks ?? []).filter((l) => l.paybackId !== payback);
     return withEdits(s, new Map(), action === "link" ? [...others, added] : others);
   });
 };
