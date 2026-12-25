@@ -12,7 +12,7 @@ interface Written {
   after: string | null;
 }
 
-export const answered = (changeId: string): CommandOutcome => ({
+const answered = (changeId: string): CommandOutcome => ({
   ok: true,
   plan: { ops: [], preview: [], count: 0, changeId },
 });
