@@ -3936,6 +3936,19 @@ main:focus {
   gap: var(--s2) var(--s6);
   min-width: 0;
 }
+.list-total {
+  margin-top: var(--s3);
+}
+@media (min-width: 901px) {
+  .filters-block:has(> .list-total) {
+    margin-bottom: calc(-1 * var(--s7));
+  }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  .filters-block:has(> .list-total) {
+    margin-bottom: calc(-1 * var(--s6));
+  }
+}
 .hero-fig .label {
   color: var(--text-3);
 }

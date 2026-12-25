@@ -2,6 +2,7 @@ import {
   accountFilterOptions,
   bankHits,
   type Category,
+  categoryParts,
   isIsoMonth,
   listedSpentCents,
   MAX_ROWS_PER_CALL,
@@ -58,6 +59,7 @@ import { CategorySection } from "./transactions/CategorySection.tsx";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
+import { ListTotalFigure } from "./transactions/ListTotalFigure.tsx";
 import { TipCard } from "./transactions/MerchantTip.tsx";
 import { Panel, PENDING_GONE } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
@@ -234,8 +236,8 @@ export const Transactions = () => {
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const days = useMemo(() => (byCategory ? [] : groupByDay(filtered)), [filtered, byCategory]);
   const sections = useMemo(
-    () => (byCategory ? categorySections(snapshot, filtered) : []),
-    [filtered, snapshot, byCategory],
+    () => (byCategory ? categorySections(snapshot, filtered, deferredQuery.categoryIds) : []),
+    [filtered, snapshot, byCategory, deferredQuery.categoryIds],
   );
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const toggleSection = useCallback(
@@ -316,8 +318,13 @@ export const Transactions = () => {
       dayShown(
         snapshot,
         shownDays.flatMap((g) => g.items),
+        deferredQuery.categoryIds,
       ),
-    [snapshot, shownDays],
+    [snapshot, shownDays, deferredQuery.categoryIds],
+  );
+  const parts = useMemo(
+    () => categoryParts(coreSnapshot(snapshot), filtered, deferredQuery.categoryIds),
+    [snapshot, filtered, deferredQuery.categoryIds],
   );
 
   useEffect(() => {
@@ -447,6 +454,7 @@ export const Transactions = () => {
     tagNames,
     nets,
     hits,
+    parts,
     transfers,
     neverPosted: unposted,
     reviewIds: reviewQueueIds,
@@ -621,7 +629,11 @@ export const Transactions = () => {
             () => setActionError("That did not save. Try again."),
           );
         }}
-      />
+      >
+        {countedMonth ? null : (
+          <ListTotalFigure query={deferredQuery} rows={filtered} grouped={byCategory} />
+        )}
+      </Filters>
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""} {...hold}>
         <TipCard inert={listLags}>

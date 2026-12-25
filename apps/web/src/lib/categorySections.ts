@@ -13,8 +13,14 @@ import {
 
 export type CategorySection = Section<Transaction>;
 
-export const categorySections = (snapshot: Snapshot, rows: Transaction[]): CategorySection[] =>
-  shared(coreSnapshot(snapshot), coreTransactions(rows), viewOptions()).map((s) => ({
-    ...s,
-    items: brandTransactions(s.items),
-  }));
+export const categorySections = (
+  snapshot: Snapshot,
+  rows: Transaction[],
+  categoryIds?: string[],
+): CategorySection[] =>
+  shared(coreSnapshot(snapshot), coreTransactions(rows), { ...viewOptions(), categoryIds }).map(
+    (s) => ({
+      ...s,
+      items: brandTransactions(s.items),
+    }),
+  );
