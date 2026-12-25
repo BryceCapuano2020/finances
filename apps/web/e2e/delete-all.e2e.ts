@@ -187,3 +187,19 @@ test("shows a delete that stopped half way", async ({ page }) => {
   await card(page).getByRole("button", { name: "Finish delete" }).click();
   await expect(dialog(page)).toBeVisible();
 });
+
+test("says them when several banks refused", async ({ page }) => {
+  const two = respond(502, {
+    error: "A bank refused the unlink",
+    banks: [
+      { itemId: "item-1", name: "First Bank" },
+      { itemId: "item-2", name: "Second Bank" },
+    ],
+    unlinked: [],
+  });
+  await openDelete(page, [two]);
+  await openDialog(page);
+  await phrase(page).fill("DELETE");
+  await confirm(page).click();
+  await expect(dialog(page).getByRole("button", { name: "Delete without them" })).toBeVisible();
+});

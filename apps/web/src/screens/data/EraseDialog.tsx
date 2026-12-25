@@ -206,7 +206,9 @@ export const EraseDialog = ({
                   <Button variant="primary" onClick={run}>
                     Try again
                   </Button>
-                  <Button onClick={goOn}>Delete without it</Button>
+                  <Button onClick={goOn}>
+                    Delete without {stage.banks.length > 1 ? "them" : "it"}
+                  </Button>
                 </div>
               </>
             ) : (
