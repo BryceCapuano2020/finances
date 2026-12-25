@@ -63,6 +63,7 @@ export const viewInputs = (): Record<string, object> => {
     tagChoices: {},
     ruleEditor: { id: snapshot.rules[0]?.id },
     ruleList: {},
+    rulePage: { id: snapshot.rules[0]?.id },
     savedFilters: { query: { direction: "out" } },
     splitDraft: { id: snapshot.transactions[0]?.id },
     transaction: { id: snapshot.transactions[0]?.id },

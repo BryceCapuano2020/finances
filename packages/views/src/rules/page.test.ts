@@ -16,7 +16,9 @@ describe("rule page", () => {
       chart: { bars: unknown[] };
     };
     expect(page.figure.value).toBe(first?.matches);
-    expect(page.visits).toHaveLength(Number(first?.matches));
+    expect(page.visits).toHaveLength(Math.min(Number(first?.matches), 10));
+    const whole = rulePage(context, { id: first?.id, all: true }) as { visits: unknown[] };
+    expect(whole.visits).toHaveLength(Number(first?.matches));
     expect(page.chart.bars).toHaveLength(12);
   });
 
@@ -38,5 +40,61 @@ describe("rule page", () => {
 
   test("a rule that is gone", () => {
     expect(rulePage(context, { id: "gone" })).toMatchObject({ missing: "Rule not found" });
+  });
+
+  type Page = {
+    since?: string;
+    figure: { label: string; value: string };
+    icon: string | null;
+    empty: string | null;
+    chart: {
+      average: { label: string } | null;
+      averageAt: number | null;
+      bars: unknown[];
+      rhythm: boolean;
+    } | null;
+    more: boolean;
+    visits: unknown[];
+  };
+  const stall = (dates: string[], older?: object) => {
+    const [template] = snapshot.transactions;
+    const rule = {
+      id: "stall",
+      criteria: { merchant: { op: "eq" as const, value: "Sample Stall" } },
+      actions: { setCategoryId: "coffee" },
+    };
+    const transactions = dates.map((date, i) => ({
+      ...template,
+      id: `s${i}`,
+      date,
+      merchant: "Sample Stall",
+      categoryFromUser: false,
+      pending: false,
+    }));
+    const made = { ...snapshot, rules: [rule], transactions, older } as typeof snapshot;
+    return rulePage({ ...context, snapshot: made }, { id: "stall" }) as Page;
+  };
+
+  test("the category gives the icon and the chart names its average", () => {
+    const page = stall(["2026-10-01"]);
+    expect(page.icon).toBe("coffee");
+    expect(page.chart?.average?.label).toBe("Average month");
+    expect(page.chart?.rhythm).toBe(false);
+  });
+
+  test("no complete month shows no average", () => {
+    expect(stall(["2026-12-01"]).chart).toMatchObject({ average: null, averageAt: null });
+  });
+
+  test("no matches shows None and no chart", () => {
+    const page = stall([]);
+    expect(page).toMatchObject({ empty: "None", chart: null, more: false });
+    expect(page.figure).toMatchObject({ label: "Matches", value: "0" });
+  });
+
+  test("shows ten rows until all are asked for", () => {
+    const page = stall(Array.from({ length: 12 }, (_, i) => `2026-11-${10 + i}`));
+    expect(page).toMatchObject({ more: true });
+    expect(page.visits).toHaveLength(10);
   });
 });

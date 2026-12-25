@@ -110,7 +110,7 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
             ))}
             {then.none ? <span className="muted">No actions</span> : null}
           </PropertyRow>
-          {all.length === 0 ? null : (
+          {activity.average === null || all.length === 0 ? null : (
             <PropertyRow
               label="Average month"
               mark={<span className="obj-swatch avg" aria-hidden="true" />}

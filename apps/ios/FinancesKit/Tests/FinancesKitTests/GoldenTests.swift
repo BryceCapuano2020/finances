@@ -92,7 +92,7 @@ struct GoldenTests {
         "connections": ConnectionsView.self, "duplicates": DuplicatesView.self, "linkReview": LinkReviewView.self,
         "savedFilters": SavedFiltersView.self,
         "splitDraft": SplitDraftView.self,
-        "ruleEditor": RuleEditorView.self, "ruleList": RuleListView.self, "transaction": TransactionPageView.self,
+        "ruleEditor": RuleEditorView.self, "ruleList": RuleListView.self, "rulePage": RulePageView.self, "transaction": TransactionPageView.self,
         "transactions": TransactionsView.self, "wealth": WealthView.self,
     ]
 

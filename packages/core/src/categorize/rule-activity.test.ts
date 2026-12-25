@@ -54,6 +54,10 @@ describe("ruleActivity", () => {
     expect(activity.average).toBe(1);
   });
 
+  test("has no average before a month is complete", () => {
+    expect(ruleActivity(snapshot([tx("a", "2026-12-01")]), "r1", TODAY).average).toBeNull();
+  });
+
   test("a match before the 12 months averages over all of them", () => {
     expect(ruleActivity(snapshot(rows), "r1", TODAY).average).toBe(0);
   });
@@ -67,6 +71,6 @@ describe("ruleActivity", () => {
 
   test("a rule that wins nothing, and a rule that is gone", () => {
     for (const id of ["r2", "missing"])
-      expect(ruleActivity(snapshot(rows), id, TODAY)).toMatchObject({ rows: [], average: 0 });
+      expect(ruleActivity(snapshot(rows), id, TODAY)).toMatchObject({ rows: [], average: null });
   });
 });

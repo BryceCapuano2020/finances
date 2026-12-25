@@ -53,6 +53,47 @@ public struct RuleListView: Codable, Sendable, Equatable {
     public var empty: String?
 }
 
+public struct RulePageParams: Encodable, Sendable, Hashable {
+    public var id: String
+    public var all: Bool
+
+    public init(id: String, all: Bool) {
+        self.id = id
+        self.all = all
+    }
+}
+
+public struct RulePageView: Codable, Sendable, Equatable {
+    public struct When: Codable, Sendable, Equatable {
+        public var lead: String
+        public var main: String
+        public var extras: [String]
+    }
+
+    public struct Then: Codable, Sendable, Equatable {
+        public struct Category: Codable, Sendable, Equatable {
+            public var id: String
+            public var name: String
+        }
+
+        public var category: Category?
+        public var notes: [String]
+        public var none: Bool
+    }
+
+    public var id: String
+    public var missing: String?
+    public var title: String?
+    public var icon: String?
+    public var when: When?
+    public var then: Then?
+    public var figure: ObjectFigure?
+    public var chart: ObjectChart?
+    public var empty: String?
+    public var more: Bool?
+    public var visits: [TransactionRowData]?
+}
+
 public struct RuleEditorParams: Encodable, Sendable, Hashable {
     public var id: String?
     public var draft: RuleDraft?
