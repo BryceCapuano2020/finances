@@ -721,8 +721,10 @@ changed_ids() {
   done <<<"$1"
 }
 visible_files() { grep -v 'e2e/holdout/' | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
-skipped_some() { grep -qE '^ +[0-9]+ did not run' "$1" 2>/dev/null; }
+skipped_some() { perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $n = 1 if /^ +\d+ did not run/; END { exit !$n }' "$1" 2>/dev/null; }
 stopped_early() { grep -q 'Testing stopped early' "$1" 2>/dev/null; }
+# A rerun covers only some files, so it cannot clear a first run like this.
+ran_all() { ! stopped_early "$1" && ! skipped_some "$1" && ! grep -q 'not a part of any test' "$1"; }
 finished() {
   perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky)/; $cut = 1 if /^ +\d+ interrupted/;
     END { exit !($done && !$cut) }' "$1" 2>/dev/null
@@ -783,7 +785,7 @@ judge_hidden() {
   changed="$(changed_ids "$first")"
   repeated="$({ comm -12 <(echo "$first") <(e2e_ids "$logbase.rerun.log"); echo "$changed"; } | grep . | sort -u || true)"
   ! skipped_some "$logbase.rerun.log" || [ "$repeated" = "$first" ] || return 2
-  [ -n "$repeated" ] || return 0
+  [ -n "$repeated" ] || { ran_all "$logbase.e2e.log" || return 2; return 0; }
   named="$(named_checks "$repeated" ${kept[@]+"${kept[@]}"})"
   certain="$(printf '%s\n%s\n' "$named" "$changed" | grep . | sort -u || true)"
   echo "Comparing with main."
@@ -799,7 +801,7 @@ judge_hidden() {
   fi
   new_failures="$(printf '%s\n%s\n' "$certain" "$fresh" | grep . | sort -u || true)"
   [ -z "$new_failures" ] || return 1
-  ! stopped_early "$logbase.e2e.log" && ! skipped_some "$logbase.rerun.log" && ! skipped_some "$logbase.main.log" || return 2
+  ran_all "$logbase.e2e.log" && ! skipped_some "$logbase.rerun.log" && ! skipped_some "$logbase.main.log" || return 2
 }
 
 cannot_judge() {

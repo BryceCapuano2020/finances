@@ -743,7 +743,7 @@ expect "a hidden check from a shared file that the PR breaks fails it" "$(judged
 
 judged_logs() (
   set -uo pipefail
-  eval "$(sed -n '/^batch_features()/p; /^named_checks()/p; /^changed_ids()/,/^}/p; /^e2e_ids()/,/^}/p; /^finished()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^visible_files()/p; /^judge_hidden()/,/^}/p' "$here/merge-pr.sh")"
+  eval "$(sed -n '/^batch_features()/p; /^named_checks()/p; /^changed_ids()/,/^}/p; /^e2e_ids()/,/^}/p; /^finished()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^visible_files()/p; /^judge_hidden()/,/^}/p' "$here/merge-pr.sh")"
   logbase="$tmp/judge" dry=true
   rm -f "$logbase".*
   one='  1 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
@@ -774,6 +774,16 @@ expect "an outdated failure that keeps others from running merges nothing" "$(ju
 expect "a run stopped early is judged and a new failure fails" "$(judged_logs "$one$cut")" 1
 expect "a run stopped early with only old failures is not judged" "$(judged_logs "$one$cut" '' '' '' "$one")" 2
 expect "an old failure whose line moved stays old" "$(judged_logs '' '' '' '' "${one/:1:1/:9:1}")" 0
+five='  5 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
+for n in 2 3 4 5; do five="$five    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:$n:1 \xe2\x80\xba t$n\n"; done
+pass='  9 passed\n'
+expect "a run stopped early whose failures all pass again merges nothing" "$(judged_logs "$five  40 did not run\n$cut" '' "$pass")" 2
+expect "the early stop alone is enough to merge nothing" "$(judged_logs "$one$cut" '' "$pass")" 2
+expect "tests that did not run keep a passing rerun from merging" "$(judged_logs "$one  40 did not run\n" '' "$pass")" 2
+expect "a colored count of tests that did not run counts too" "$(judged_logs "$one\033[33m  40 did not run\033[39m\n" '' "$pass")" 2
+expect "tests that did not run keep old failures from merging" "$(judged_logs "$one  40 did not run\n" '' '' '' "$one")" 2
+outside='  1 error was not a part of any test, see above for details\n'
+expect "an error outside any test keeps a passing rerun from merging" "$(judged_logs "$one$outside" '' "$pass")" 2
 placed() (
   eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
   work="$tmp/placed" kept=(0) features=("own") carried="other"
