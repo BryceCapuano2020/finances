@@ -52,6 +52,13 @@ export const PREFERENCES = {
     label: "Plan compares against",
     description: "Whether the Plan page compares spending to the average month or to the plan.",
   },
+  merchantSpark: {
+    type: "boolean",
+    default: false,
+    label: "Merchant trend",
+    description: "Draws a 12 month trend line beside each of a category's top merchants.",
+    onDisplayPage: "spending",
+  },
   netWorthBackfill: {
     type: "boolean",
     default: true,

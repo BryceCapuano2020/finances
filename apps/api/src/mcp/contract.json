@@ -16127,6 +16127,9 @@
                 "type": "string",
                 "enum": ["avg", "plan"]
               },
+              "merchantSpark": {
+                "type": "boolean"
+              },
               "netWorthBackfill": {
                 "type": "boolean"
               }
