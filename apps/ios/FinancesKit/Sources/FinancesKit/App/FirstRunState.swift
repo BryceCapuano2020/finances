@@ -8,6 +8,10 @@ public final class FirstRunState {
 
     public init() {}
 
+    public func checks(_ store: AppStore) -> Bool {
+        view?.moving == true && !store.demo && (store.sync == .idle || store.sync == .syncing)
+    }
+
     public func read(_ store: AppStore, preview: String? = nil) async {
         let held: FirstRunView? = await store.view("firstRun", FirstRunParams(preview: preview))
         guard !Task.isCancelled else { return }

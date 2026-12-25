@@ -78,4 +78,19 @@ struct FirstRunTests {
         await state.read(store)
         #expect(state.view == nil)
     }
+
+    @Test(.enabled(if: Golden.ready))
+    func aFailedSyncStopsTheChecking() async throws {
+        let snapshots = FakeSnapshots(fresh: .success(nothing))
+        let store = try makeStore(snapshots: snapshots, writer: banks(linked))
+        await store.load(demo: false)
+        let state = FirstRunState()
+        await state.read(store)
+        #expect(state.checks(store))
+        snapshots.fresh.withLock { $0 = .failure(.expired) }
+        await store.reload()
+        await state.read(store)
+        #expect(state.view != nil)
+        #expect(!state.checks(store))
+    }
 }

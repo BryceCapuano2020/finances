@@ -38,8 +38,8 @@ struct RootView: View {
         .task(id: Reading(revision: store.revision, idle: store.sync == .idle)) {
             await firstRun.read(store, preview: preview)
         }
-        .task(id: phase == .active && firstRun.view?.moving == true && !store.demo) {
-            guard phase == .active, firstRun.view?.moving == true, !store.demo else { return }
+        .task(id: phase == .active && firstRun.checks(store)) {
+            guard phase == .active, firstRun.checks(store) else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled else { return }

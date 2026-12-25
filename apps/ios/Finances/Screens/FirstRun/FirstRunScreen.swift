@@ -8,7 +8,8 @@ struct FirstRunScreen: View {
     let view: FirstRunView
 
     var body: some View {
-        ScrollView {
+        List {
+            if store.sync != .syncing { SyncSection() }
             ContentUnavailableView {
                 Image(systemName: tab.symbol)
                     .font(.largeTitle)
@@ -25,7 +26,9 @@ struct FirstRunScreen: View {
             } actions: {
                 action.buttonStyle(.borderedProminent)
             }
-            .containerRelativeFrame(.vertical)
+            .containerRelativeFrame(.vertical) { height, _ in height * 0.75 }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .refreshable { await store.reload() }
         .navigationTitle(tab.title)
