@@ -23,16 +23,19 @@ import {
   shaped,
 } from "./ledger-guards.ts";
 
+const MAX_PICKS = 300;
+const picks = listOf(isString, MAX_PICKS);
+
 const queryFields: Fields<TransactionQuery> = {
   text: isString,
-  accountIds: listOf(isString),
-  categoryIds: listOf(isString),
-  tagIds: listOf(isString),
-  merchants: listOf(isString),
-  exceptAccountIds: listOf(isString),
-  exceptCategoryIds: listOf(isString),
-  exceptTagIds: listOf(isString),
-  exceptMerchants: listOf(isString),
+  accountIds: picks,
+  categoryIds: picks,
+  tagIds: picks,
+  merchants: picks,
+  exceptAccountIds: picks,
+  exceptCategoryIds: picks,
+  exceptTagIds: picks,
+  exceptMerchants: picks,
   minCents: isSignedCents,
   maxCents: isSignedCents,
   from: isDate,
@@ -107,6 +110,22 @@ const toNumber = (value: string | null) =>
 
 const toBoolean = (value: string | null) =>
   value === null ? undefined : value === "true" ? true : value === "false" ? false : value;
+
+const PICK_PARAMS = [
+  "accountId",
+  "categoryId",
+  "tagId",
+  "merchant",
+  "exceptAccountId",
+  "exceptCategoryId",
+  "exceptTagId",
+  "exceptMerchant",
+];
+
+export const searchRefusal = (params: URLSearchParams): string =>
+  PICK_PARAMS.some((key) => params.getAll(key).length > MAX_PICKS)
+    ? `Choose ${MAX_PICKS} or fewer accounts, categories, tags or merchants in one filter`
+    : "invalid search filters: dates need both from and to, amounts are integers";
 
 export const parseSearchParams = (params: URLSearchParams): TransactionQuery | null => {
   const candidate = {
