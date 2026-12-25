@@ -10,6 +10,7 @@ import {
   ruleActionsArgs,
   type Tag,
 } from "@finances/core";
+import { monthLabel } from "../dates.ts";
 
 export interface WhenView {
   lead: string;
@@ -54,6 +55,9 @@ export const whenView = ({ criteria }: Rule, accounts: Account[]): WhenView => {
   const [first, ...rest] = extras;
   return { lead: "", main: first ?? "Any transaction", extras: rest };
 };
+
+export const matchesLabel = (since: string | null): string =>
+  since ? `Matches since ${monthLabel(since)}` : "Matches";
 
 export const thenView = ({ actions }: Rule, categories: Category[], tags: Tag[]): ThenView => {
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "Unknown";

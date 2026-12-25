@@ -11,6 +11,7 @@ import { BillObject } from "./BillObject.tsx";
 import { CategoryObject } from "./CategoryObject.tsx";
 import { MerchantObject } from "./MerchantObject.tsx";
 import { PersonObject } from "./PersonObject.tsx";
+import { RuleObject } from "./RuleObject.tsx";
 
 export interface ObjectProps {
   id: string;
@@ -26,6 +27,7 @@ const OBJECTS = {
   category: CategoryObject,
   bill: BillObject,
   account: AccountObject,
+  rule: RuleObject,
 };
 
 const Waiting = ({

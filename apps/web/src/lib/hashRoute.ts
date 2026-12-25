@@ -50,7 +50,7 @@ const CHILDREN: Record<string, string> = {
 };
 
 export type ObjectTarget = {
-  kind: "merchant" | "person" | "category" | "bill" | "account";
+  kind: "merchant" | "person" | "category" | "bill" | "account" | "rule";
   id: string;
 };
 
@@ -60,6 +60,7 @@ const OBJECT_ROOTS: Record<ObjectTarget["kind"], { root: string; parent: string 
   category: { root: "/spending/category/", parent: "/spending" },
   bill: { root: "/budget/bills/", parent: "/budget" },
   account: { root: "/wealth/account/", parent: "/wealth" },
+  rule: { root: "/settings/rules/view/", parent: "/settings/rules" },
 };
 
 const OBJECT_KINDS = Object.keys(OBJECT_ROOTS) as ObjectTarget["kind"][];
@@ -250,7 +251,10 @@ export const periodTransactionsHref = (
   return buildHash("/spending/transactions", params);
 };
 
-export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeURIComponent(id)}`;
+export const ruleHref = (id: string): string => `#${objectPath({ kind: "rule", id })}`;
+
+export const ruleEditHref = (id: string): string =>
+  `#/settings/rules?rule=${encodeURIComponent(id)}`;
 
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
@@ -264,6 +268,7 @@ const PANEL_KEYS: Record<ObjectTarget["kind"], string> = {
   category: "categoryPage",
   bill: "bill",
   account: "account",
+  rule: "rulePage",
 };
 
 export const panelKey = ({ kind }: { kind: ObjectTarget["kind"] }): string => PANEL_KEYS[kind];
