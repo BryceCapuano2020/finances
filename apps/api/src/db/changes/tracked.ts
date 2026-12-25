@@ -111,7 +111,15 @@ export const TRACKED: Tracked[] = [
     entity: "account",
     prefix: "holding:",
     keys: ["account_id", "symbol"],
-    columns: ["account_id", "symbol", "quantity", "value_cents", "cost_basis_cents"],
+    columns: [
+      "account_id",
+      "symbol",
+      "quantity",
+      "value_cents",
+      "cost_basis_cents",
+      "quantity_unknown",
+      "value_unknown",
+    ],
     label: ([account]) =>
       `(SELECT COALESCE(a.user_name, a.name) FROM accounts a WHERE a.id = ${account})`,
   },

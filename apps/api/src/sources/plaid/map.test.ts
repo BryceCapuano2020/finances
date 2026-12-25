@@ -107,3 +107,14 @@ it.each([
   const base = transactionPages[0]?.added[0] as PlaidTransaction;
   expect(mapTransaction({ ...base, ...over }).date).toBe(date);
 });
+
+it("keeps a holding's missing quantity or value unknown, also across lots", () => {
+  const lot = { account_id: "a", security_id: "s", quantity: 1, institution_value: 5 };
+  const of = (...lots: object[]) =>
+    mapHoldings(lots as never, [])
+      .get("plaid:a")
+      ?.map((h) => [h.quantity, h.valueCents]);
+  expect(of({ ...lot, quantity: null })).toEqual([[null, 500]]);
+  expect(of({ ...lot, institution_value: null })).toEqual([[1, null]]);
+  expect(of(lot, { ...lot, quantity: null, institution_value: undefined })).toEqual([[null, null]]);
+});

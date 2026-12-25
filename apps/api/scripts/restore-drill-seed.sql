@@ -23,7 +23,7 @@ INSERT INTO transaction_flags VALUES ('drill-t3', 'drill');
 INSERT INTO transfer_pairs VALUES ('drill-p1', 'drill-t1', 'drill-t3', 1, 0);
 INSERT INTO payback_links VALUES ('drill-l1', 'drill-t2', 'drill-t3', 1, 0);
 INSERT INTO account_balances VALUES ('drill-a1', '2026-01-01', 123556), ('drill-a1', '2026-01-02', 123456);
-INSERT INTO holdings VALUES ('drill-a3', 'DRILL', 1.2345678901, 1000, NULL);
+INSERT INTO holdings VALUES ('drill-a3', 'DRILL', 1.2345678901, 1000, NULL, 1, 1);
 INSERT INTO investment_flows VALUES ('drill-f1', 'drill-a3', '2026-01-02', 1000);
 INSERT INTO net_worth_history VALUES ('plaid', '2026-01-02', 123456, 4200);
 INSERT INTO prices VALUES ('DRILL', '2026-01-02', 810);

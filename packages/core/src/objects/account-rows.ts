@@ -66,14 +66,17 @@ export const accountHoldings = (
   snapshot: { holdings: Holding[]; accounts: Pick<Account, "id" | "balanceCents">[] },
   accountId: string,
   { whole = true }: ViewOptions = {},
-): (HoldingRow & { shownCents: Cents })[] => {
+): (HoldingRow & { shownCents: Cents | null })[] => {
   const rows = holdingRows(
     snapshot.holdings.filter((h) => h.accountId === accountId),
     snapshot.accounts.find((a) => a.id === accountId)?.balanceCents ?? 0,
   );
   const shown = apportionShown(
-    rows.map((r) => r.valueCents),
+    rows.map((r) => r.valueCents ?? 0),
     whole,
   );
-  return rows.map((r, i) => ({ ...r, shownCents: shown[i] as Cents }));
+  return rows.map((r, i) => ({
+    ...r,
+    shownCents: r.valueCents === null ? null : (shown[i] as Cents),
+  }));
 };

@@ -113,6 +113,8 @@ export interface HoldingRow {
   quantity: number;
   value_cents: number;
   cost_basis_cents: number | null;
+  quantity_unknown?: number;
+  value_unknown?: number;
 }
 
 export interface InsightRow {
@@ -221,8 +223,8 @@ export const toRule = (r: RuleRow): Rule => ({
 export const toHolding = (r: HoldingRow): Holding => ({
   accountId: r.account_id,
   symbol: r.symbol,
-  quantity: r.quantity,
-  valueCents: r.value_cents,
+  quantity: r.quantity_unknown ? null : r.quantity,
+  valueCents: r.value_unknown ? null : r.value_cents,
   costBasisCents: r.cost_basis_cents,
 });
 

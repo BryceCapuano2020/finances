@@ -105,13 +105,18 @@ export const getInvestments = readTool({
     );
     const held = snapshot.holdings
       .filter((h) => open.has(h.accountId))
-      .map((h) => ({
-        account_id: h.accountId,
-        symbol: h.symbol,
-        quantity: h.quantity,
-        value_cents: h.valueCents,
-        cost_basis_cents: h.costBasisCents,
-      }));
+      // A row with an unknown figure is left to get_holdings, which can say null.
+      .flatMap(({ accountId, symbol, quantity, valueCents, costBasisCents }) =>
+        quantity === null || valueCents === null
+          ? []
+          : {
+              account_id: accountId,
+              symbol,
+              quantity,
+              value_cents: valueCents,
+              cost_basis_cents: costBasisCents,
+            },
+      );
     const query = JSON.stringify({ from, to });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
