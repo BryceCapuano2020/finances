@@ -418,3 +418,48 @@ body:has(.select-bar) .toast-region {
     box-shadow: var(--shadow-2);
   }
 }
+
+.add-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+  align-items: end;
+}
+.add-wide {
+  grid-column: 1 / -1;
+}
+.add-wide:empty {
+  display: none;
+}
+.add-form .field input,
+.add-form .menu-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+.add-form .menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.add-form .add-amount {
+  font-size: 17px;
+  font-weight: 600;
+}
+.add-form .segmented,
+.add-form .segmented button {
+  flex: 1;
+  justify-content: center;
+}
+.add-form .segmented button,
+.add-form .add-save {
+  min-height: 44px;
+}
+.add-form .add-save {
+  justify-content: center;
+}
+.add-form .add-wide > * {
+  width: 100%;
+}

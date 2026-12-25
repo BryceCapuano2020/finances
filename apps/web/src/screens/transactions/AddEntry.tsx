@@ -20,7 +20,6 @@ import { Segmented } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { brandSnapshot, coreSnapshot, filterCategories } from "../../lib/merchant.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
-import "./add-entry.css";
 
 const DIRECTIONS = ["Charge", "Income"] as const;
 const NEW = "new:";
