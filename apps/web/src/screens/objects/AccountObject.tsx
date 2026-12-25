@@ -13,7 +13,8 @@ import { useAccountRows } from "../../hooks/useAccountRows.ts";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { balanceSeries } from "../../lib/accountData.ts";
 import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
-import { accountBalance, rowShown } from "../../lib/format.ts";
+import { shortDate } from "../../lib/dates.ts";
+import { accountBalance, formatDollars, rowShown } from "../../lib/format.ts";
 import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
 import { transferIds } from "../../lib/paybacks.ts";
 import { readLocation, replace, setParams } from "../../router.ts";
@@ -27,12 +28,18 @@ import { HoldingList } from "./HoldingList.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
 
+const accountHref = (id: string) => `#${objectPath({ kind: "account", id })}`;
+
 const LATEST = 10;
 const LIST_HEIGHT = 120;
 
 export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
   const { allAccounts, today } = useData();
-  const account = allAccounts.find((a) => a.id === id && !a.closedOn && !isImportedTotal(a));
+  const parts = allAccounts.filter((a) => a.partOf === id);
+  const account = allAccounts.find(
+    (a) => a.id === id && (!a.closedOn || parts.length > 0) && !isImportedTotal(a),
+  );
+  const whole = allAccounts.find((a) => a.id === account?.partOf);
   const target = useMemo(() => ({ kind: "account" as const, id }), [id]);
   const history = useActivity(null, target);
   const balances = useAccountHistory(SPARK_DAYS, true);
@@ -102,7 +109,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
         icon={<AccountLogo institution={account.institution} />}
         name={name}
         figure={{
-          label: "Balance",
+          label: account.closedOn ? "Left when closed" : "Balance",
           cents: rowShown(account.balanceCents),
           format: (cents) => accountBalance(account, cents),
         }}
@@ -124,9 +131,23 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
           <PropertyRow label="Type">
             {ACCOUNT_TYPES.find((t) => t.type === account.type)?.label}
           </PropertyRow>
-          <PropertyRow label="Updated">
-            <AgeFigure account={account} checks={checks} />
-          </PropertyRow>
+          {account.closedOn ? (
+            <PropertyRow label="Closed">{shortDate(account.closedOn)}</PropertyRow>
+          ) : account.rest ? (
+            <>
+              <PropertyRow label="Left of">{formatDollars(account.rest.ofCents)}</PropertyRow>
+              <PropertyRow label="Since">{shortDate(account.rest.since)}</PropertyRow>
+            </>
+          ) : (
+            <PropertyRow label="Updated">
+              <AgeFigure account={account} checks={checks} />
+            </PropertyRow>
+          )}
+          {whole ? (
+            <PropertyRow label="Part of">
+              <a href={accountHref(whole.id)}>{accountRowName(whole)}</a>
+            </PropertyRow>
+          ) : null}
         </div>
         <div className="obj-lead">
           {series.length > 1 ? (
@@ -142,7 +163,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
               />
             </div>
           ) : null}
-          {account.type === "investment" ? (
+          {account.type === "investment" && !account.closedOn ? (
             <>
               <HoldingList accountId={id} />
               {variant === "page" && !account.hidden ? <AccountReturns account={account} /> : null}
@@ -168,14 +189,24 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
           </div>
         </ObjectSection>
         <ObjectSection title="History">
-          <HistoryList
-            batches={history.batches}
-            nameOf={history.nameOf}
-            busyId={history.busyId}
-            status={history.status}
-            onRetry={history.retry}
-            onUndo={history.undo}
-          />
+          {parts.map((part) => (
+            <p key={part.id} className="small">
+              <span className="muted num">{shortDate(part.partOn ?? "")}</span>{" "}
+              <a href={accountHref(part.id)}>
+                {accountRowName(part)} now part of this, {formatDollars(part.partCents ?? 0)}
+              </a>
+            </p>
+          ))}
+          {parts.length && !history.batches?.length ? null : (
+            <HistoryList
+              batches={history.batches}
+              nameOf={history.nameOf}
+              busyId={history.busyId}
+              status={history.status}
+              onRetry={history.retry}
+              onUndo={history.undo}
+            />
+          )}
         </ObjectSection>
       </ObjectLayout>
       {list.drawer}

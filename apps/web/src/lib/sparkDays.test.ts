@@ -34,6 +34,12 @@ describe("balanceSeries by day", () => {
     ]);
   });
 
+  it("puts what is left of a replaced account on today, not on its last update", () => {
+    const left = { ...account, rest: { ofCents: 900, since: "2030-12-04" } };
+    const series = balanceSeries(rows, left, undefined, days);
+    expect(series.slice(-2)).toEqual([null, 500]);
+  });
+
   it("is empty below three real balances", () => {
     expect(balanceSeries(rows.slice(0, 2), account, undefined, days)).toEqual([]);
   });

@@ -2,12 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import {
+  type Choices,
   confirmBody,
   defaultAccepted,
-  initialPicks,
+  keptChoices,
   type LinkPreview,
   missingPicks,
+  NOTHING_REPLACED,
   type Picks,
+  type Replaced,
+  replacementView,
+  startOfReview,
+  tickNone,
+  tickPart,
+  untickFor,
 } from "../lib/plaidReview.ts";
 
 export type ReviewStatus = "loading" | "ready" | "linking" | "failed" | "saved" | "discarded";
@@ -32,16 +40,18 @@ const isStale = (e: unknown) =>
   e instanceof ApiError && (e.body as { stale?: boolean } | undefined)?.stale === true;
 
 export const useLinkReview = (itemId: string) => {
-  const { demo, edit, refresh, allAccounts, nowMs, plaidItems } = useData();
+  const { demo, edit, refresh, allAccounts, nowMs, plaidItems, today } = useData();
   const items = useRef(plaidItems);
   items.current = plaidItems;
   const [status, setStatus] = useState<ReviewStatus>("loading");
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [picks, setPicks] = useState<Picks>({});
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
+  const [replaced, setReplaced] = useState<Replaced>(NOTHING_REPLACED);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<LinkProgress>(NO_PROGRESS);
+  const stale = useRef<(Choices & { preview: LinkPreview }) | null>(null);
   const base = `/api/plaid/items/${encodeURIComponent(itemId)}`;
   const held = plaidItems.some(
     (i) => i.itemId === itemId && (i.status === "live" || i.status === "paused"),
@@ -76,8 +86,14 @@ export const useLinkReview = (itemId: string) => {
           return;
         }
         setPreview(loaded);
-        setPicks(initialPicks(loaded.accounts));
-        setAccepted(defaultAccepted(loaded.accounts));
+        const kept = stale.current;
+        stale.current = null;
+        const start = kept
+          ? keptChoices(kept.preview, kept, loaded, today)
+          : { ...startOfReview(loaded, today), accepted: defaultAccepted(loaded.accounts) };
+        setPicks(start.picks);
+        setAccepted(new Set(start.accepted));
+        setReplaced(start.replaced);
         setStatus("ready");
       },
       () => current && setStatus("failed"),
@@ -85,7 +101,7 @@ export const useLinkReview = (itemId: string) => {
     return () => {
       current = false;
     };
-  }, [demo, itemId, base]);
+  }, [demo, itemId, base, today]);
 
   useEffect(load, [load]);
 
@@ -108,15 +124,44 @@ export const useLinkReview = (itemId: string) => {
     [allAccounts],
   );
 
-  const pick = (account: string, value: string | null) =>
+  const pick = (account: string, value: string | null) => {
+    setError("");
     setPicks((current) => ({ ...current, [account]: value }));
+    setReplaced((current) => untickFor(current, account, value));
+  };
 
-  const toggleLikely = (plaidId: string) =>
+  const toggleLikely = (plaidId: string) => {
+    setError("");
     setAccepted((current) => {
       const next = new Set(current);
       if (!next.delete(plaidId)) next.add(plaidId);
       return next;
     });
+  };
+
+  const togglePart = (account: string, whole: string) => {
+    setError("");
+    const next = tickPart(picks, replaced, account, whole);
+    setPicks(next.picks);
+    setReplaced(next.replaced);
+  };
+
+  const toggleNone = (whole: string) => {
+    setError("");
+    setReplaced((current) => tickNone(current, whole));
+  };
+
+  const chooseAll = (whole: string, all: boolean) => {
+    setError("");
+    setReplaced(({ parts, chosenAll }) => {
+      const next = new Set(chosenAll);
+      if (all) next.add(whole);
+      else next.delete(whole);
+      return { parts, chosenAll: next };
+    });
+  };
+
+  const view = preview ? replacementView(preview, picks, replaced, today) : null;
 
   const linked = (state: LinkProgress | undefined) => {
     if (state?.status !== "linking") return false;
@@ -130,7 +175,10 @@ export const useLinkReview = (itemId: string) => {
     setError("");
     try {
       if (demo) return await settle("confirm", "saved");
-      const state = await postJson<LinkProgress>(`${base}/confirm`, confirmBody(picks, accepted));
+      const state = await postJson<LinkProgress>(
+        `${base}/confirm`,
+        confirmBody(picks, accepted, view?.replaced),
+      );
       if (linked(state)) return;
       await refresh();
       if (state.error) return load();
@@ -139,6 +187,7 @@ export const useLinkReview = (itemId: string) => {
       if (e instanceof ApiError && e.status === 408) linked({ ...NO_PROGRESS, status: "linking" });
       else {
         if (isStale(e)) {
+          if (preview) stale.current = { preview, picks, replaced, accepted };
           await refresh();
           load();
         }
@@ -186,7 +235,7 @@ export const useLinkReview = (itemId: string) => {
         () =>
           postJson(
             `/api/plaid/items/${encodeURIComponent(itemId)}/${path}`,
-            path === "confirm" ? confirmBody(picks, accepted) : {},
+            path === "confirm" ? confirmBody(picks, accepted, view?.replaced) : {},
           ),
       );
       if (!demo) await refresh();
@@ -210,6 +259,10 @@ export const useLinkReview = (itemId: string) => {
     nameOf,
     pick,
     toggleLikely,
+    view,
+    togglePart,
+    toggleNone,
+    chooseAll,
     progress,
     confirm,
     finishLinking,

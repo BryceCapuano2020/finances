@@ -7,15 +7,18 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
+import { useHoldNote } from "../../hooks/useHoldNote.ts";
 import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
-import { footerText } from "../../lib/plaidReview.ts";
+import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
+import { NetWorth, ReplacedBy, signedChange } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [
@@ -93,6 +96,10 @@ export const LinkReview = () => {
   const name = plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link";
   const review = useLinkReview(itemId);
   const { preview, status, missing } = review;
+  const [discarding, setDiscarding] = useState(false);
+  const wholes = new Set(preview?.wholes?.map((w) => w.id));
+  const note = useHoldNote(preview, Boolean(review.view?.cards.some((c) => c.held)));
+  const change = review.view?.netWorth?.difference;
   return (
     <>
       <PageHead title={name} />
@@ -134,44 +141,78 @@ export const LinkReview = () => {
           <p className="muted pad">Nothing to review</p>
         ) : status === "ready" && preview ? (
           <>
+            {review.view?.cards.map((whole) => (
+              <ReplacedBy
+                key={whole.id}
+                whole={whole}
+                note={whole.held ? note : null}
+                onPart={(account) => review.togglePart(account, whole.id)}
+                onNone={() => review.toggleNone(whole.id)}
+                onAll={(all) => review.chooseAll(whole.id, all)}
+              />
+            ))}
             {preview.accounts.map((a) => (
               <ReviewAccount
                 key={a.plaidAccount}
                 account={a}
                 pick={review.picks[a.plaidAccount]}
+                role={review.view?.roles[a.plaidAccount]}
+                wholes={wholes}
+                carded={wholes.size > 0 && a.type === "investment"}
+                waits={waitsForBank(preview, a)}
                 accepted={review.accepted}
                 nameOf={review.nameOf}
                 onPick={(value) => review.pick(a.plaidAccount, value)}
                 onToggleLikely={review.toggleLikely}
               />
             ))}
-            <ErrorText message={review.error} />
             <div className="px-bar">
+              {review.view?.netWorth ? <NetWorth {...review.view.netWorth} /> : null}
               {missing > 0 ? (
                 <Chip tone="caution">
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
                   {footerText(missing)}
                 </Chip>
+              ) : null}
+              {review.error ? (
+                <div className="px-bar-error">
+                  <ErrorText message={review.error} />
+                </div>
+              ) : null}
+              {discarding ? (
+                <div className="acts">
+                  <Button disabled={review.busy} onClick={() => setDiscarding(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    className="danger"
+                    disabled={review.busy}
+                    onClick={(e) => e.detail > 1 || review.discard()}
+                  >
+                    <Trash2 aria-hidden="true" strokeWidth={2} />
+                    Confirm discard
+                  </Button>
+                </div>
               ) : (
-                <Chip tone="pos">
-                  <Check size={12} aria-hidden="true" strokeWidth={2} />
-                  {footerText(0)}
-                </Chip>
+                <div className="acts">
+                  <Button
+                    className="danger"
+                    disabled={review.busy}
+                    onClick={() => setDiscarding(true)}
+                  >
+                    <Trash2 aria-hidden="true" strokeWidth={2} />
+                    Discard
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={missing > 0 || review.view?.unanswered || review.busy}
+                    onClick={review.confirm}
+                  >
+                    <Check aria-hidden="true" strokeWidth={2} />
+                    {change ? `Confirm ${signedChange(change)}` : "Confirm"}
+                  </Button>
+                </div>
               )}
-              <div className="acts">
-                <Button className="danger" disabled={review.busy} onClick={review.discard}>
-                  <Trash2 aria-hidden="true" strokeWidth={2} />
-                  Discard
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={missing > 0 || review.busy}
-                  onClick={review.confirm}
-                >
-                  <Check aria-hidden="true" strokeWidth={2} />
-                  Confirm
-                </Button>
-              </div>
             </div>
           </>
         ) : null}

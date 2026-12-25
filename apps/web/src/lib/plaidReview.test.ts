@@ -9,6 +9,7 @@ import {
   newestFirst,
   optionsFor,
   type ReviewAccount,
+  replacementView,
   rowAmount,
   rowDate,
   TAG_LABELS,
@@ -149,5 +150,54 @@ describe("review words", () => {
     expect(footerText(0)).toBe("Ready");
     expect(footerText(1)).toBe("1 to pick");
     expect(footerText(3)).toBe("3 to pick");
+  });
+});
+
+describe("replacementView while an account waits for the bank", () => {
+  const preview = {
+    itemId: "item-1",
+    status: "preview",
+    netWorthCents: 6_000_000,
+    earlierCents: { m1: 6_000_000 },
+    wholes: [{ id: "m1", name: "Old", cents: 6_000_000, since: null, counted: [] }],
+    accounts: [
+      {
+        ...account({ kind: "new", plaid: "a" }, "a"),
+        type: "investment" as const,
+        cents: 3_000_000,
+      },
+    ],
+  };
+  const replaced = { parts: { a: "m1" }, chosenAll: new Set(["m1"]) };
+
+  it("cannot take that was all", () => {
+    const view = replacementView(
+      { ...preview, awaiting: ["401(k)"] },
+      { a: null },
+      replaced,
+      "2030-11-10",
+    );
+    expect(view.cards[0]).toMatchObject({ held: true, all: false, removed: false });
+    expect(view.replaced.finished).toEqual([]);
+    expect(view.netWorth?.after).toBe(6_000_000);
+  });
+
+  it("takes it for a close match while one waits", () => {
+    const [only] = preview.accounts;
+    const close = { ...preview, accounts: [{ ...only, cents: 5_800_000 } as ReviewAccount] };
+    const view = replacementView(
+      { ...close, awaiting: ["401(k)"] },
+      { a: null },
+      replaced,
+      "2030-11-10",
+    );
+    expect(view.cards[0]).toMatchObject({ held: false, all: true, match: "a" });
+    expect(view.netWorth?.after).toBe(5_800_000);
+  });
+
+  it("takes it once nothing waits", () => {
+    const view = replacementView(preview, { a: null }, replaced, "2030-11-10");
+    expect(view.cards[0]).toMatchObject({ held: false, all: true, removed: true });
+    expect(view.replaced.finished).toEqual(["m1"]);
   });
 });
