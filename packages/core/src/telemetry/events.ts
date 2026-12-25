@@ -13,6 +13,7 @@ export const EVENT_FIELDS = {
   "sync.run": { itemRef: "string", added: "number", removed: "number", outcome: "string" },
   "webhook.received": { type: "string" },
   "cron.run": { items: "number", outcome: "string" },
+  "data.delete": { step: "string", outcome: "string" },
   "check.tie_out": { tenant: "string", accountRef: "string", outcome: "string" },
   "check.duplicates": { tenant: "string", accountRef: "string", sure: "number", likely: "number" },
   "alert.raised": { tenant: "string", kind: "string", ref: "string", count: "number" },

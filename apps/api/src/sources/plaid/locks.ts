@@ -46,3 +46,19 @@ export const firstSeen = async (
     .run();
   return result.meta.changes === 1;
 };
+
+export const ERASE_LOCK = "erase";
+
+export const unlessErasing = async <T>(
+  db: D1Database,
+  now: Date,
+  write: () => Promise<T>,
+): Promise<T | null> => {
+  const running = `run:${crypto.randomUUID()}`;
+  await tryLock(db, now, running);
+  try {
+    return (await isLocked(db, now, ERASE_LOCK)) ? null : await write();
+  } finally {
+    await unlock(db, running);
+  }
+};

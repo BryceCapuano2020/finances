@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { testD1 } from "../../test/d1.ts";
-import { REGISTRY, userTables } from "./registry.ts";
+import { eraseTiers, REGISTRY, userTables } from "./registry.ts";
 
 const SENSITIVE =
   /token|secret|cursor|verifier|session|client_id|connection_id|user_id|_enc$|password/;
@@ -54,4 +54,24 @@ it("lists each table once", () => {
 it("withholds every column whose name says it holds a secret or a grant", () => {
   const exported = userTables().flatMap((t) => t.columns.map((c) => `${t.name}.${c}`));
   expect(exported.filter((c) => SENSITIVE.test(c.split(".")[1] ?? ""))).toEqual([]);
+});
+
+it("puts every table in a delete class or keeps it on purpose", async () => {
+  const tables = await namesFrom(testD1(), "SELECT name FROM sqlite_master WHERE type = 'table'");
+  const kept = REGISTRY.filter((t) => "kept" in t).map((t) => t.name);
+  expect([...eraseTiers().flat(), ...kept].sort()).toEqual(tables.sort());
+  expect(kept).toEqual(["plaid_locks", "prices"]);
+});
+
+it("deletes a table before the tables its rows point at", async () => {
+  const db = testD1();
+  const order = eraseTiers().flatMap((tier, i) => tier.map((name) => [name, i] as const));
+  const tierOf = new Map(order);
+  for (const [name, tier] of order) {
+    const { results } = await db
+      .prepare(`SELECT "table" AS parent FROM pragma_foreign_key_list(?)`)
+      .bind(name)
+      .all<{ parent: string }>();
+    for (const { parent } of results) expect(tierOf.get(parent), name).toBeGreaterThan(tier);
+  }
 });

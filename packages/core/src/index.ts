@@ -13,6 +13,7 @@ export * from "./commands/index.ts";
 export * from "./dates.ts";
 export * from "./demo/index.ts";
 export * from "./domain.ts";
+export * from "./erase/index.ts";
 export { transactionsCsv } from "./export/transactions-csv.ts";
 export * from "./figures/index.ts";
 export * from "./flows/index.ts";
