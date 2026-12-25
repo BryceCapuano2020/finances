@@ -2,6 +2,7 @@ import { accountDisplayName } from "../accounts/name.ts";
 import { addDays, daysBetween } from "../dates.ts";
 import type { Account, Cents, IsoDate } from "../domain.ts";
 import { apportionShown, type ViewOptions } from "../views/rounding.ts";
+import type { InvestmentPerformance } from "./performance.ts";
 import type { AccountReturn } from "./returns.ts";
 
 const MIN_HISTORY_DAYS = 30;
@@ -82,3 +83,16 @@ export const returnSectionShown = (row: AccountReturn): boolean =>
 // Figures that end today or yesterday need no date beside them.
 export const shownRangeEnd = (asOf: IsoDate, today: IsoDate): IsoDate | null =>
   asOf < addDays(today, -1) ? asOf : null;
+
+export const waitingOnBank = (
+  { ownAccounts }: Pick<InvestmentPerformance, "ownAccounts">,
+  accounts: Account[],
+  today: IsoDate,
+) => {
+  const missing = accounts.filter((a) => a.balanceMissing === "stale");
+  const [first, ...rest] = missing
+    .filter((a) => ownAccounts.some((r) => r.accountId === a.id && shownRangeEnd(r.asOf, today)))
+    .map((a) => ({ id: a.id, name: accountDisplayName(a) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return first ? { ...first, others: rest.length } : null;
+};

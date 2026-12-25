@@ -155,3 +155,38 @@ it("reads the dollar balance for cash held in another currency", () => {
     [null, -300_000],
   ]);
 });
+
+it("says which account the returns wait for, and since when", () => {
+  const account = (id: string, name: string, missing: boolean): Account => ({
+    id,
+    source: "plaid",
+    externalId: id,
+    name,
+    institution: "Example Bank",
+    type: "investment",
+    subtype: "brokerage",
+    balanceCents: 100,
+    updatedAt: "2030-06-28T00:00:00Z",
+    ...(missing ? { balanceMissing: "stale" as const } : {}),
+  });
+  const data = {
+    asOf: "2030-06-24",
+    accounts: [{ accountId: "c", marketChangeCents: 100 }],
+    ownAccounts: ["a", "b", "c"].map((accountId) => ({ accountId, asOf: "2030-06-24" })),
+    availability: { flows: true },
+  } as never;
+  const waiting = (accounts: Account[]) =>
+    sectionFigures(data, accounts, "2030-06-28", (a) => a.updatedAt).waiting;
+  const current = account("c", "Cedar", false);
+
+  expect(waiting([account("a", "Alder", true), current])).toEqual({
+    date: "To Jun 24",
+    accountId: "a",
+    name: "Alder",
+    more: null,
+    note: "Waiting for the bank",
+  });
+  const three = [account("b", "Birch", true), account("a", "Alder", true), current];
+  expect(waiting(three)?.more).toBe("and 1 more");
+  expect(waiting([current])).toBeNull();
+});

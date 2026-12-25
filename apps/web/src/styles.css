@@ -5110,6 +5110,23 @@ tr:focus-within .account-actions .btn.icon-only,
 section[aria-label="Returns"] {
   container-type: inline-size;
 }
+.investments-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s3);
+  margin: calc(var(--s3) * -1) 0 0;
+}
+.investments-waiting a {
+  color: var(--text);
+}
+@media (hover: none), (max-width: 600px) {
+  .investments-waiting a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .returns-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

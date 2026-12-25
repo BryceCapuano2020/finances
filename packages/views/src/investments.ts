@@ -13,6 +13,7 @@ import {
   staleAccounts,
   type ValuePoint,
   type ViewOptions,
+  waitingOnBank,
 } from "@finances/core";
 import { sinceDate } from "./dates.ts";
 import { signedBy } from "./format.ts";
@@ -68,13 +69,25 @@ export const sectionFigures = (
   // Rows of current accounts keep their figures beside a stale one, so they keep their date.
   const figured =
     trusted || data?.accounts?.some((a) => !stale.has(a.accountId) && a.marketChangeCents !== null);
+  const end = data && figured ? shownRangeEnd(data.asOf, today) : null;
+  const late = data && end ? waitingOnBank(data, accounts, today) : null;
   return {
     history: hasHistory(data?.series),
     trusted,
     stale,
     compared: trusted ? (data?.benchmark ?? null) : null,
     market: trusted ? (data?.marketChangeCents ?? null) : null,
-    end: data && figured ? rangeLabel(null, shownRangeEnd(data.asOf, today), today) : "",
+    end: rangeLabel(null, end, today),
+    waiting:
+      end && late
+        ? {
+            date: `To ${sinceDate(end, today)}`,
+            accountId: late.id,
+            name: late.name,
+            more: late.others ? `and ${late.others} more` : null,
+            note: "Waiting for the bank",
+          }
+        : null,
   };
 };
 

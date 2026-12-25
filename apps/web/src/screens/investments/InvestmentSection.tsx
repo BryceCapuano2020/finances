@@ -1,6 +1,7 @@
 import { portfolioValue } from "@finances/core";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { TimeSeriesChart } from "../../charts/TimeSeriesChart.tsx";
+import { AccountLink } from "../../components/AccountLink.tsx";
 import { ChangeFigure } from "../../components/ChangeFigure.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
@@ -33,12 +34,15 @@ export const InvestmentSection = ({
   const portfolio = toSeries(data?.series);
   const value = data ? portfolioValue(snapshot.accounts) : undefined;
   const lastCheck = (a: (typeof snapshot.accounts)[number]) => accountCheckAt(a, plaidItems);
-  const { history, trusted, stale, compared, market, end } = sectionFigures(
-    data,
-    snapshot.accounts,
-    today,
-    lastCheck,
-  );
+  const {
+    history,
+    trusted,
+    stale,
+    compared,
+    market,
+    end,
+    waiting: late,
+  } = sectionFigures(data, snapshot.accounts, today, lastCheck);
   const charted = history && portfolio.at(-1)?.cents === value;
   const benchmark = toSeries(compared?.series);
   const firstDay = data?.series?.[0]?.date;
@@ -62,7 +66,7 @@ export const InvestmentSection = ({
             </span>
           ) : null}
         </h2>
-        {end ? <span className="muted small num investments-end">{end}</span> : null}
+        {end && !late ? <span className="muted small num investments-end">{end}</span> : null}
         {full && (history || range !== INVESTMENT_RANGES[0]) ? (
           <Segmented
             label="Investment range"
@@ -112,6 +116,15 @@ export const InvestmentSection = ({
         )}
         {trusted ? <Stat label="Net contributions" value={c ? signed(c.netCents) : "-"} /> : null}
       </div>
+      {late ? (
+        <p className="muted small num investments-waiting">
+          <span>{late.date}</span>
+          <span>
+            <AccountLink id={late.accountId}>{late.name}</AccountLink> {late.more}
+          </span>
+          <span>{late.note}</span>
+        </p>
+      ) : null}
       {history ? (
         <div key={range} className="swap-in">
           <TimeSeriesChart
