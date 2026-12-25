@@ -273,6 +273,8 @@ export interface OlderSpend {
     /** Never posted. Spending views count it, rollover does not. */
     pending?: true;
     cents: Cents;
+    /** The part of `cents` that bills took. Views that drop bills take it out. */
+    billCents?: Cents;
   }>;
   days?: Array<OlderSpend["totals"][number] & { date: IsoDate }>;
   starts?: Array<{ accountId: string; categoryId: string | null; date: IsoDate; paired?: boolean }>;

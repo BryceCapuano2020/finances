@@ -6,7 +6,7 @@ import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
-import { withoutBillMoney } from "./bill-money.ts";
+import { billCents, lessBills, olderLessBills } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
 import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -226,13 +226,22 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
       ),
     };
   };
-  const unbilled = flexible(withoutBillMoney(snapshot));
-  const left = new Map(unbilled.transactions.map((t) => [t.id, t]));
-  const rows = flexible(pinUnposted(snapshot));
-  const dated = rows.transactions.map(
-    ({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 },
-  );
-  return { ...rows, transactions: countedAs(dated, countedTransactions(unbilled, true)) };
+  const pinned = pinUnposted(snapshot);
+  const rows = flexible(pinned);
+  // Paybacks come off their charges first, then the bill money leaves.
+  const counted = lessBills(pinned, countedTransactions(rows, true));
+  const listed = billCents(pinned, rows.transactions);
+  const dated = rows.transactions.map((t) => {
+    const cents = listed.get(t.id);
+    if (cents === undefined) return t;
+    const { splits, ...row } = t;
+    return { ...row, amountCents: t.amountCents + cents };
+  });
+  return {
+    ...rows,
+    ...(rows.older ? { older: olderLessBills(rows.older) } : {}),
+    transactions: countedAs(dated, counted),
+  };
 };
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {

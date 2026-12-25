@@ -10,6 +10,8 @@ export const includedFlexible = (snapshot: Snapshot): Snapshot => {
   if (known) return known;
   const view = flexibleOnly(snapshot);
   flexibleCache.set(snapshot, view);
+  // A view is already flexible, and counting its rows again would net a bill's payback twice.
+  flexibleCache.set(view, view);
   return view;
 };
 

@@ -110,17 +110,7 @@ describe("an older month's spending in the plan", () => {
             0,
           );
           const shown = read(loaded);
-          if (bills !== "all") expect([seed, month, shown]).toEqual([seed, month, read(full)]);
-          else
-            for (const [id, cents] of shown.rows)
-              expect([seed, month, id, cents]).toEqual([
-                seed,
-                month,
-                id,
-                monthSpendByCategory(full, month, true).get(
-                  id === "uncategorized" ? "" : String(id),
-                ) ?? 0,
-              ]);
+          expect([seed, month, shown]).toEqual([seed, month, read(full)]);
           expect(Math.abs(shown.top - pages)).toBeLessThanOrEqual(whole ? 200 : 0);
         }
       }

@@ -3,6 +3,7 @@ import type { IsoDate, IsoMonth, OlderSpend, Snapshot, Transaction } from "../do
 import { countedTransactions } from "../flows/counted.ts";
 import { postingEvidence, serverVerdict } from "../flows/evidence.ts";
 import { pairedIds } from "../flows/net.ts";
+import { billCents } from "./bill-money.ts";
 import { claimableBefore } from "./older-claimable.ts";
 import { firstStart, isIncome, isSpending } from "./older-range.ts";
 import { tiedAcross } from "./older-tied.ts";
@@ -23,6 +24,7 @@ const totalled = (
   rows: Transaction[],
   rowCategory: Map<string, string | null>,
   month: IsoMonth,
+  bills: Map<string, number>,
 ): OlderSpend["totals"] => {
   const totals = new Map<string, OlderSpend["totals"][number]>();
   for (const t of rows) {
@@ -30,9 +32,11 @@ const totalled = (
     const filed = t.splitOf ? (rowCategory.get(t.splitOf) ?? null) : categoryId;
     const key = JSON.stringify([accountId, categoryId, filed, t.pending]);
     const cents = (totals.get(key)?.cents ?? 0) - amountCents;
+    const billed = (totals.get(key)?.billCents ?? 0) + (bills.get(t.id) ?? 0);
+    const took = billed ? { billCents: billed } : {};
     const filedAs = filed === categoryId ? {} : { filedAs: filed };
     const unposted = t.pending ? { pending: true as const } : {};
-    totals.set(key, { month, accountId, categoryId, ...filedAs, ...unposted, cents });
+    totals.set(key, { month, accountId, categoryId, ...filedAs, ...unposted, cents, ...took });
   }
   return [...totals.values()];
 };
@@ -42,13 +46,13 @@ const olderRows = (full: Snapshot, months: IsoMonth[]) => {
   return months.map((month) => {
     const spending = countedSpending(full, month, true);
     const income = countedIncome(full, month);
-    return { month, spending, income, rowCategory };
+    return { month, spending, income, rowCategory, bills: billCents(full, spending) };
   });
 };
 
 const totalsBefore = (full: Snapshot, months: IsoMonth[]): OlderSpend["totals"] =>
-  olderRows(full, months).flatMap(({ month, spending, income, rowCategory }) =>
-    totalled([...spending, ...income], rowCategory, month),
+  olderRows(full, months).flatMap(({ month, spending, income, rowCategory, bills }) =>
+    totalled([...spending, ...income], rowCategory, month, bills),
   );
 
 const startsBefore = (
@@ -69,7 +73,7 @@ const daysBefore = (full: Snapshot, from: IsoDate): NonNullable<OlderSpend["days
   const months: IsoMonth[] = [];
   for (let m = monthOf(addDays(from, -INCOME_DAYS)); m <= monthOf(from); m = addMonths(m, 1))
     months.push(m);
-  return olderRows(full, months).flatMap(({ month, spending, income, rowCategory }) => {
+  return olderRows(full, months).flatMap(({ month, spending, income, rowCategory, bills }) => {
     const rows = [
       ...spending.filter((t) => t.date >= addDays(from, -SPENDING_DAYS)),
       ...income.filter((t) => t.date >= addDays(from, -INCOME_DAYS)),
@@ -79,6 +83,7 @@ const daysBefore = (full: Snapshot, from: IsoDate): NonNullable<OlderSpend["days
         rows.filter((t) => t.date === date),
         rowCategory,
         month,
+        bills,
       ).map((total) => ({ ...total, date })),
     );
   });
