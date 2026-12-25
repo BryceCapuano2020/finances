@@ -5,7 +5,7 @@ WITH renames AS (
     json_extract(r.before_json, '$.merchant') AS was,
     json_extract(r.after_json, '$.merchant') AS became
   FROM change_rows r JOIN change_batches b ON b.id = r.batch_id
-  WHERE r.tbl = 'transactions' AND json_extract(b.actor_json, '$.kind') = 'rule'
+  WHERE r.tbl = 'transactions' AND (json_extract(b.actor_json, '$.kind') = 'rule' OR b.tool IN ('save_rule', 'apply_rules'))
     AND json_extract(r.before_json, '$.merchant') != json_extract(r.after_json, '$.merchant')
 ),
 first AS (SELECT id, was, MIN(seq) FROM renames GROUP BY id)

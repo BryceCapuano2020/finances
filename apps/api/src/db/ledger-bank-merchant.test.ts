@@ -97,16 +97,21 @@ describe("the bank's name of a row from before the column", () => {
     const insert = db.prepare(
       "INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, notes, pending, reviewed) VALUES (?, 'a1', '2026-12-10', -100, ?, '', '', 0, 0)",
     );
-    for (const id of ["renamed", "synced", "merged", "rewritten"]) insert.run(id, "Diner Two");
+    for (const id of ["renamed", "synced", "merged", "rewritten", "asked"])
+      insert.run(id, "Diner Two");
     insert.run("plain", "Sample Stall");
     let seq = 0;
-    const log = (kind: string, id: string, before: string | null, after: string) => {
+    const log = (
+      kind: string,
+      id: string,
+      before: string | null,
+      after: string,
+      tool: string | null = null,
+    ) => {
       seq += 1;
-      db.prepare("INSERT INTO change_batches (seq, id, at, actor_json) VALUES (?, ?, '', ?)").run(
-        seq,
-        `b${seq}`,
-        JSON.stringify({ kind }),
-      );
+      db.prepare(
+        "INSERT INTO change_batches (seq, id, at, actor_json, tool) VALUES (?, ?, '', ?, ?)",
+      ).run(seq, `b${seq}`, JSON.stringify({ kind }), tool);
       db.prepare(
         "INSERT INTO change_rows (batch_id, tbl, key_json, before_json, after_json) VALUES (?, 'transactions', ?, ?, ?)",
       ).run(
@@ -122,9 +127,11 @@ describe("the bank's name of a row from before the column", () => {
     log("rule", "synced", "Sample Diner", "Diner Two");
     log("owner", "merged", "SQ 12", "Diner Two");
     log("rule", "rewritten", "Old Name", "Diner Co");
+    log("agent", "asked", "Sample Diner", "Diner Two", "save_rule");
     for (const file of files.filter((f) => f >= "0633")) run(file);
     expect(db.prepare("SELECT id, bank_merchant FROM transactions ORDER BY id").all()).toEqual(
       [
+        ["asked", "Sample Diner"],
         ["merged", null],
         ["plain", null],
         ["renamed", "Sample Diner"],
