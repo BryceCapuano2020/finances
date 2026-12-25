@@ -220,6 +220,7 @@ export const TRACKED: Tracked[] = [
       "counterparty_website",
       "category_primary",
       "original_description",
+      "bank_merchant",
     ],
     label: transactionLabel,
     date: transactionDate,

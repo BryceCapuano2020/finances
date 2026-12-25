@@ -7,3 +7,9 @@ export const looselySame = (a: string, b: string) => {
   const [x, y] = [words(a), words(b)];
   return !x.size || !y.size || sharedWords(x, y) > 0;
 };
+
+export const BANK_WORDS = new Set(
+  "ppd ach ccd web id des indn co debit credit card pos purchase payment pmt direct dep deposit payroll online recurring transfer autopay bill".split(
+    " ",
+  ),
+);
