@@ -256,3 +256,28 @@ describe("categoryGroupsView apportions headings like the Breakdown", () => {
     expect(sumCents(groups.map((g) => g.cents))).toBe(totalCents);
   });
 });
+
+describe("a split row that is not counted", () => {
+  const split = tx({
+    id: "off",
+    date: "2026-12-08",
+    amountCents: -900,
+    categoryId: "dining",
+    countAsSpending: false,
+    splits: [
+      { categoryId: "rent", amountCents: -600 },
+      { categoryId: "dining", amountCents: -300 },
+    ],
+  });
+  const books = { ...snapshot, transactions: [split] };
+  const heading = (categoryIds?: string[]) =>
+    categoryGroupsView(books, books.transactions, { categoryIds }).map((g) => g.name);
+
+  it("stays under the row's own category when no category filter is set", () => {
+    expect(heading()).toEqual(["Dining"]);
+  });
+
+  it("goes under the filtered part's category", () => {
+    expect(heading(["rent"])).toEqual(["Rent"]);
+  });
+});

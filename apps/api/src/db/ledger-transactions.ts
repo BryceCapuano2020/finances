@@ -1,6 +1,6 @@
 import { searchAmountRange, type TransactionQuery, UNMATCHED, WORD_BREAKS } from "@finances/core";
 
-export type ListQuery = TransactionQuery & {
+type ListQuery = TransactionQuery & {
   accountId?: string;
   limit: number;
   offset?: number;
@@ -130,7 +130,7 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
 };
 
-type PageQuery = Omit<ListQuery, "limit"> & { limit?: number };
+export type PageQuery = Omit<ListQuery, "limit"> & { limit?: number };
 
 const branch = (
   { before, ...q }: Omit<PageQuery, "limit" | "offset">,

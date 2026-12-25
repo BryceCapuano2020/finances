@@ -162,7 +162,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
       all.snapshot.transactions
         .filter((t) => matches(t, query))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
-        .slice(offset, offset + limit),
+        .slice(offset, limit === undefined ? undefined : offset + limit),
     duplicateRows: async (accountIds) =>
       all.snapshot.transactions
         .filter((t) => accountIds.includes(t.accountId))

@@ -1,5 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
+import { parentId } from "../splits/index.ts";
 import { perSnapshot } from "./memo.ts";
 import { netRows } from "./net.ts";
 import { currentLinks, replacedRows } from "./replaced.ts";
@@ -12,11 +13,11 @@ const isPersonTransfer = (t: Transaction): boolean =>
 
 // Money between people counts only once it is filed as spending or income. With no category, or a
 // transfer one, it cannot be told apart from moving money around.
-const countable = (snapshot: Snapshot): Transaction[] => {
+const countable = (snapshot: Snapshot, links = currentLinks(snapshot)): Transaction[] => {
   const filed = new Set(snapshot.categories.filter((c) => !isTransfer(c)).map((c) => c.id));
   const replaced = replacedRows(snapshot);
   const rows = snapshot.transactions.filter((t) => !replaced.has(t));
-  const counted = netRows(snapshot, rows, currentLinks(snapshot)).filter(
+  const counted = netRows(snapshot, rows, links).filter(
     (t) => !isPersonTransfer(t) || filed.has(t.categoryId ?? ""),
   );
   const corrections = snapshot.older?.corrections;
@@ -29,7 +30,17 @@ const countable = (snapshot: Snapshot): Transaction[] => {
 };
 
 // Every screen figure starts from this list, so a snapshot pays for the pending match once.
-const settled = perSnapshot(countable);
+const settled = perSnapshot((snapshot: Snapshot) => countable(snapshot));
+
+export const moneyInByParent = perSnapshot((snapshot: Snapshot) => {
+  const lines = new Map<string, Transaction[]>();
+  for (const t of countable(snapshot, [])) {
+    if (t.amountCents <= 0) continue;
+    const id = parentId(t.id);
+    lines.set(id, [...(lines.get(id) ?? []), t]);
+  }
+  return lines;
+});
 
 const precounted = new WeakMap<Transaction[], Transaction[]>();
 

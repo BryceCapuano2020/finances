@@ -1,0 +1,60 @@
+import {
+  filterTransactions,
+  historyStart,
+  type IsoDate,
+  listedRows,
+  listTotal,
+  pinUnposted,
+  reviewQueueIds,
+  rowTitle,
+  withoutTransactions,
+} from "@finances/core";
+import { type Context, Hono } from "hono";
+import type { OverridableLedger } from "../db/ledger.ts";
+import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
+import { withMergedAccounts } from "../merged-accounts.ts";
+import { parseSearchParams } from "./ledger-input-daily.ts";
+import { badRequest } from "./ledger-respond.ts";
+
+export const ledgerTotalRoutes = (
+  store: () => OverridableLedger,
+  today: (c: Context) => IsoDate,
+) => {
+  const app = new Hono();
+
+  app.get("/transactions/total", async (c) => {
+    const params = new URL(c.req.url).searchParams;
+    const asked = parseSearchParams(params);
+    if (!asked) return badRequest("invalid search filters");
+    const ledger = store();
+    const accounts = await ledger.accounts();
+    const query = {
+      ...asked,
+      ...(asked.accountIds?.length
+        ? { accountIds: withMergedAccounts(accounts, asked.accountIds) }
+        : {}),
+    };
+    const gone = new Set(params.getAll("without"));
+    const found = (await ledger.transactions(query)).filter((t) => !gone.has(t.id));
+    const dates = [today(c), ...found.map((t) => t.date)].sort();
+    const loaded = await scheduledSnapshot(
+      ledger,
+      historyStart(dates[0] ?? today(c)),
+      dates.at(-1) ?? today(c),
+    );
+    const snapshot = pinUnposted(withoutTransactions(loaded, gone));
+    const institutions = new Map(accounts.map((a) => [a.id, a.institution]));
+    const rows = filterTransactions(listedRows(snapshot, found), query, snapshot.categories, {
+      titleOf: (t) => rowTitle(t, institutions.get(t.accountId)).title,
+      reviewQueueIds: new Set(reviewQueueIds(snapshot).keys()),
+    });
+    const scope = {
+      categoryIds: query.categoryIds,
+      direction: query.direction,
+      grouped: params.get("grouped") === "1",
+    };
+    return c.json(listTotal(snapshot, rows, scope, { whole: params.get("cents") !== "1" }));
+  });
+
+  return app;
+};
