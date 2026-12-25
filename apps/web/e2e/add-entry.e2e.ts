@@ -75,4 +75,9 @@ test("the phone keeps Add beside the search box, also with a long review count",
   expect(add.x).toBeGreaterThanOrEqual(search.x + search.width);
   expect(Math.abs(add.y + add.height / 2 - (search.y + search.height / 2))).toBeLessThan(4);
   expect(Math.abs((counted?.y ?? 0) - (title?.y ?? 99))).toBeLessThan(24);
+  await page.getByRole("searchbox", { name: "Search", exact: true }).fill("co");
+  await expect(page.locator(".list-total")).toBeVisible();
+  const beside = await box("Add");
+  const searched = await box("Search");
+  expect(beside.x).toBeGreaterThanOrEqual(searched.x + searched.width);
 });
