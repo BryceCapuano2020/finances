@@ -4,12 +4,13 @@ export {
   capProblem,
   capText,
   connectedLabel,
-  type EarlierConnections,
   earlierSummary,
   endEarlierTitle,
   lastUsedLabel,
   parseCap,
 } from "@finances/views/settings/agent-labels";
+
+import type { EarlierConnections } from "@finances/views/settings/agent-labels";
 
 export interface ConsentRequest {
   id: string;
