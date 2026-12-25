@@ -97,7 +97,7 @@ const criteria = (accountIds: string[]) => ({
 
 const ruled = async (...accountIds: string[]) => {
   const f = await scheduleFixture();
-  await f.ledger.createRule({ criteria: criteria(accountIds), actions: { categoryId: "c2" } });
+  await f.ledger.createRule({ criteria: criteria(accountIds), actions: { setCategoryId: "c2" } });
   return f;
 };
 

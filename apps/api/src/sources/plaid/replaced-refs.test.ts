@@ -8,7 +8,7 @@ const setup = async () => {
   const w = await lumpWorld();
   await w.ledger.createRule({
     criteria: { merchant: { op: "eq", value: "Kiosk" }, accountIds: [LUMP] },
-    actions: { reviewed: true },
+    actions: { setCategoryId: "shopping" },
   });
   await w.ledger.createSavedFilter({ name: "Old", query: { accountIds: [LUMP] } });
   const named = async () => {
@@ -31,6 +31,9 @@ const setup = async () => {
   return { ...w, named, mark };
 };
 
+const undoLink = (w: Awaited<ReturnType<typeof setup>>, item: string) =>
+  w.send(`/runs/link:${item}/undo`, {});
+
 const WHOLE = [[LUMP], [LUMP]];
 const ALL = [LUMP, ...PARTS];
 
@@ -39,7 +42,7 @@ describe("rules and saved filters of a replaced account", () => {
     const w = await setup();
     expect((await w.confirm({ matches: NEW, parts: BOTH })).status).toBe(202);
     expect(await w.named()).toEqual([ALL, ALL]);
-    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect((await undoLink(w, "item-1")).status).toBe(200);
     expect(await w.named()).toEqual(WHOLE);
   });
 
@@ -49,7 +52,7 @@ describe("rules and saved filters of a replaced account", () => {
     await w.mark("plaid:roth");
     const second = await w.mark("plaid:brokerage");
     expect(await w.named()).toEqual([ALL, ALL]);
-    await w.ledger.undoChange(second);
+    await w.ledger.undoChange(second, false);
     const one = [LUMP, "plaid:roth"];
     expect(await w.named()).toEqual([one, one]);
   });
@@ -58,7 +61,7 @@ describe("rules and saved filters of a replaced account", () => {
     const w = await setup();
     await w.confirm({ matches: NEW });
     await w.mark("plaid:roth");
-    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect((await undoLink(w, "item-1")).status).toBe(200);
     expect(await w.named()).toEqual(WHOLE);
   });
 
@@ -66,7 +69,7 @@ describe("rules and saved filters of a replaced account", () => {
     const w = await setup();
     await w.confirm({ matches: NEW, parts: { "plaid:roth": LUMP } });
     await w.mark("plaid:brokerage");
-    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect((await undoLink(w, "item-1")).status).toBe(200);
     expect(await w.named()).toEqual(WHOLE);
   });
 
@@ -78,12 +81,12 @@ describe("rules and saved filters of a replaced account", () => {
       matches: { "plaid:third": null },
       parts: { "plaid:third": LUMP },
     });
-    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect((await undoLink(w, "item-1")).status).toBe(200);
     expect(await w.named()).toEqual([
       [LUMP, "plaid:third"],
       [LUMP, "plaid:third"],
     ]);
-    expect((await w.send("/runs/link:item-2/undo", {})).status).toBe(200);
+    expect((await undoLink(w, "item-2")).status).toBe(200);
     expect(await w.named()).toEqual(WHOLE);
   });
 });
