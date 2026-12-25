@@ -224,6 +224,9 @@ const tokenRequest = async (
   };
 };
 
+/** The callback's state is not the one we issued: bad input, not a Monarch failure. */
+export class StateMismatchError extends Error {}
+
 export const finishAuth = async (
   db: D1Database,
   fetchFn: FetchFn,
@@ -234,7 +237,7 @@ export const finishAuth = async (
   const store = tokenStore(db);
   const row = await store.row();
   if (!row?.state || !row.pkceVerifier || row.state !== state)
-    throw new Error("Monarch authorization state mismatch");
+    throw new StateMismatchError("Monarch authorization state mismatch");
   const client = row.client as OAuthClient;
   const tokens = await tokenRequest(
     fetchFn,
