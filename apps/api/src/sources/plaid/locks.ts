@@ -48,6 +48,7 @@ export const firstSeen = async (
 };
 
 export const ERASE_LOCK = "erase";
+export const ERASE_STARTED = "erase-started";
 
 export const unlessErasing = async <T>(
   db: D1Database,

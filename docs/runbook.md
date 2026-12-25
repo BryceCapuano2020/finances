@@ -183,6 +183,15 @@ Then check these. **Owner's yes needed** for each.
 - Banks fetch again from the older position on the next sync. Look for doubled rows.
 - Agent sign ins live in KV, which is not restored. Reconnect an agent that fails.
 
+## Delete all data
+
+Settings, Data, Delete all data. Only the signed-in person can run it.
+
+- "Delete not finished" means a run stopped part way. Press Finish delete. Every step can run again.
+- While rows are being deleted the app refuses other changes and skips syncs.
+- A bank Plaid would not unlink can be left linked. Its token is gone, so remove it at my.plaid.com.
+- Cloudflare keeps database history (Time Travel) for up to 30 days, so the old state can still be restored for that long. Workers Logs and analytics hold no names or amounts and expire on their own.
+
 ## Restore drill, local only
 
 ```bash

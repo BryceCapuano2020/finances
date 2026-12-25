@@ -17,6 +17,7 @@ const HANDSHAKE = "Linking and removing a bank stay with the owner";
 const CONSENT = "Consent of assistants stays with the owner";
 const OPERATOR = "Operator data is never served to assistants";
 const SERVER = "The server sets it";
+const DELETE_ALL = "Deletes everything. Bank text reaches assistants, so none gets it";
 
 const LINK_STATE = "list_connections gives the status a started match moves through";
 
@@ -42,6 +43,8 @@ const ROUTES: Record<string, Coverage> = {
   "PATCH /api/connections/:id": { exempt: CONSENT },
   "DELETE /api/connections/:id": { exempt: CONSENT },
   "POST /api/metrics": { exempt: OPERATOR },
+  "GET /api/data/erase": { exempt: DELETE_ALL },
+  "POST /api/data/delete": { exempt: DELETE_ALL },
   "POST /webhooks/plaid": { exempt: "Plaid calls this, not the owner" },
   "GET /auth/monarch/start": { exempt: HANDSHAKE },
   "GET /auth/monarch/callback": { exempt: HANDSHAKE },

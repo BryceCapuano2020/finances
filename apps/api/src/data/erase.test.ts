@@ -1,0 +1,200 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import { describe, expect, it, vi } from "vitest";
+import { testD1 } from "../../test/d1.ts";
+import { connectionsStore } from "../mcp/auth/connections-store.ts";
+import { ERASE_LOCK, isLocked, tryLock, unlessErasing } from "../sources/plaid/locks.ts";
+import { attemptAllowed, eraseData, erasePreview } from "./erase.ts";
+import { REGISTRY } from "./registry.ts";
+
+const SEED = readFileSync(
+  join(import.meta.dirname, "..", "..", "scripts", "restore-drill-seed.sql"),
+  "utf8",
+);
+const NOW = new Date("2026-03-04T12:00:00Z");
+
+const household = async () => {
+  const db = testD1();
+  await db.exec(SEED);
+  await db.exec("UPDATE mcp_connections SET revoked_at = NULL; DELETE FROM plaid_locks");
+  return db;
+};
+
+const bank = (db: D1Database, id: string, name: string) =>
+  db
+    .prepare(
+      `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)
+       VALUES (?, ?, 'x', '2026-02-01', '2026-02-01')`,
+    )
+    .bind(id, name)
+    .run();
+
+const grants = (...ids: string[]) => {
+  const live = new Set(ids);
+  const helpers = {
+    listUserGrants: vi.fn(async () => ({ items: [...live].map((id) => ({ id })) })),
+    revokeGrant: vi.fn(async (id: string) => void live.delete(id)),
+  };
+  return { live, helpers: helpers as unknown as OAuthHelpers };
+};
+
+const erase = (
+  db: D1Database,
+  {
+    refuse = [] as string[],
+    leaveLinked = [] as string[],
+    oauth = grants("g1", "g2"),
+    unlinked = [] as string[],
+  } = {},
+) =>
+  eraseData(
+    {
+      db,
+      now: () => NOW,
+      helpers: oauth.helpers,
+      unlink: async (itemId) => {
+        if (refuse.includes(itemId)) throw new Error("INSTITUTION_DOWN");
+        unlinked.push(itemId);
+      },
+    },
+    leaveLinked,
+  );
+
+const rowsOf = async (db: D1Database) => {
+  const out: Record<string, unknown[]> = {};
+  for (const { name } of REGISTRY.filter((t) => !("kept" in t)))
+    out[name] = (await db.prepare(`SELECT * FROM "${name}"`).all()).results;
+  return out;
+};
+
+const count = async (db: D1Database, table: string) =>
+  (await db.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).first<{ n: number }>())?.n;
+
+const unfinished = async (db: D1Database) => (await erasePreview(db, NOW)).unfinished;
+
+describe("deleting everything", () => {
+  it("leaves every table as a fresh database has it, except the two it keeps", async () => {
+    const db = await household();
+    expect((await erase(db)).status).toBe("done");
+    expect(await rowsOf(db)).toEqual(await rowsOf(testD1()));
+    expect(await count(db, "prices")).toBeGreaterThan(0);
+    expect(await unfinished(db)).toBe(false);
+    expect(await isLocked(db, NOW)).toBe(false);
+    expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(false);
+  });
+
+  it("unlinks every bank and revokes every assistant grant before any row goes", async () => {
+    const db = await household();
+    await bank(db, "second", "Second Bank");
+    const unlinked: string[] = [];
+    const oauth = grants("g1", "g2");
+    await erase(db, { unlinked, oauth });
+    expect(unlinked.sort()).toEqual(["drill-item", "second"]);
+    expect([...oauth.live]).toEqual([]);
+  });
+
+  it("deletes nothing while one bank refuses, names it, and finishes on a retry", async () => {
+    const db = await household();
+    await bank(db, "second", "Second Bank");
+    const before = await count(db, "transactions");
+    const oauth = grants("g1");
+    expect(await erase(db, { refuse: ["second"], oauth })).toEqual({
+      status: "refused",
+      banks: [{ itemId: "second", name: "Second Bank" }],
+    });
+    expect(await count(db, "transactions")).toBe(before);
+    expect([...oauth.live]).toEqual(["g1"]);
+    expect(await unfinished(db)).toBe(true);
+    expect(await isLocked(db, NOW, ERASE_LOCK)).toBe(false);
+    expect((await erase(db, { oauth })).status).toBe("done");
+    expect(await unfinished(db)).toBe(false);
+  });
+
+  it("is not half done when the only bank refuses", async () => {
+    const db = await household();
+    await erase(db, { refuse: ["drill-item"] });
+    expect(await unfinished(db)).toBe(false);
+  });
+
+  it("goes on past a bank the person chose to leave linked, and says so", async () => {
+    const db = await household();
+    await bank(db, "second", "Second Bank");
+    expect(await erase(db, { refuse: ["second"], leaveLinked: ["second"] })).toEqual({
+      status: "done",
+      leftLinked: ["Second Bank"],
+    });
+    expect(await count(db, "plaid_items")).toBe(0);
+  });
+
+  it("still stops for a bank that was not the one left linked", async () => {
+    const db = await household();
+    await bank(db, "second", "Second Bank");
+    const answer = await erase(db, { refuse: ["second", "drill-item"], leaveLinked: ["second"] });
+    expect(answer).toMatchObject({ status: "refused", banks: [{ itemId: "drill-item" }] });
+  });
+
+  it("refuses a sixth try inside ten minutes", async () => {
+    const db = testD1();
+    for (let i = 0; i < 5; i++) expect(await attemptAllowed(db, NOW)).toBe(true);
+    expect(await attemptAllowed(db, NOW)).toBe(false);
+    expect(await attemptAllowed(db, new Date("2026-03-04T12:11:00Z"))).toBe(true);
+  });
+
+  it.each(["sync", "link:drill-item", "run:other"])("waits while %s is running", async (lock) => {
+    const db = await household();
+    await tryLock(db, NOW, lock);
+    const unlinked: string[] = [];
+    expect(await erase(db, { unlinked })).toEqual({ status: "busy" });
+    expect(unlinked).toEqual([]);
+    expect(await unfinished(db)).toBe(false);
+  });
+
+  it("keeps syncs out until a delete that stopped half way is finished", async () => {
+    const db = await household();
+    const batch = db.batch.bind(db);
+    let batches = 0;
+    db.batch = (async (statements: D1PreparedStatement[]) => {
+      if (++batches === 2) throw new Error("D1 went away");
+      return batch(statements);
+    }) as D1Database["batch"];
+    await expect(erase(db)).rejects.toThrow("D1 went away");
+    expect(await unfinished(db)).toBe(true);
+    const sync = vi.fn(async () => "synced");
+    expect(await unlessErasing(db, NOW, sync)).toBeNull();
+    expect(sync).not.toHaveBeenCalled();
+    db.batch = batch as D1Database["batch"];
+    expect((await erase(db)).status).toBe("done");
+    expect(await rowsOf(db)).toEqual(await rowsOf(testD1()));
+    expect(await unlessErasing(db, NOW, sync)).toBe("synced");
+  });
+
+  it("deletes more rows than one batch takes", async () => {
+    const db = await household();
+    await db.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12001)
+      INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, notes, pending, reviewed)
+      SELECT 'many-' || i, 'drill-a1', '2026-01-01', -1, 'Shop', 'SHOP', '', 0, 0 FROM n`);
+    await erase(db);
+    expect(await count(db, "transactions")).toBe(0);
+    expect(await count(db, "accounts")).toBe(0);
+  });
+
+  it("works on a database that holds nothing, twice", async () => {
+    const db = testD1();
+    expect((await erase(db)).status).toBe("done");
+    expect((await erase(db)).status).toBe("done");
+    expect(await rowsOf(db)).toEqual(await rowsOf(testD1()));
+  });
+
+  it("counts what will go", async () => {
+    const db = await household();
+    await connectionsStore(db).revoke("drill-mc", NOW.toISOString());
+    const { figures } = await erasePreview(db, NOW);
+    expect(figures.map((f) => [f.label, f.count])).toEqual([
+      ["Transactions", await count(db, "transactions")],
+      ["Accounts", await count(db, "accounts")],
+      ["Banks", 1],
+      ["Agents", 0],
+    ]);
+  });
+});

@@ -4,6 +4,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
 import { syncThenCheck } from "./checks/run.ts";
 import { sameOriginWrites } from "./csrf.ts";
+import { eraseRoutes, holdWritesWhileErasing } from "./data/erase-routes.ts";
 import { dataRoutes } from "./data/routes.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
@@ -41,10 +42,12 @@ export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = a
     .use(secureHeaders())
     .use(accessGuard(access))
     .use(sameOriginWrites((e: Env) => e.APP_ORIGIN))
+    .use("/api/*", holdWritesWhileErasing)
     .get("/health", (c) => c.json({ ok: true }))
     .route("/oauth", authorizeRoutes())
     .route("/api/connections", connectionRoutes())
     .route("/api/data", dataRoutes())
+    .route("/api/data", eraseRoutes(access))
     .route("/api/metrics", metricsRoutes(sink))
     .route(
       "/api",
