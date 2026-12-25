@@ -110,8 +110,10 @@ export const Filters = ({
   onSave,
   onDelete,
   children,
+  beside,
 }: {
   children: ReactNode;
+  beside?: ReactNode;
   query: TransactionQuery;
   grouping: TransactionGrouping;
   onGrouping: (grouping: TransactionGrouping) => void;
@@ -181,6 +183,7 @@ export const Filters = ({
             }
           />
         </label>
+        {beside}
         <FilterSelect
           label="Account"
           ids={shownAccount ? [shownAccount.id] : query.accountIds}

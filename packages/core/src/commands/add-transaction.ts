@@ -1,4 +1,5 @@
 import { FIRST_HAND_DAY } from "../accounts/hand.ts";
+import { NEW_HAND_ACCOUNTS, type NewHandAccount } from "../accounts/hand-entry.ts";
 import { tooLarge } from "../money.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import { createAccount } from "./create-account.ts";
@@ -14,9 +15,8 @@ export interface AddTransaction {
   category_id?: string;
   notes?: string;
   tag_ids?: string[];
-  /** What the rules made of the row, when the person named no category. */
   ruled?: { category_id: string | null; merchant: string; count_as_spending?: boolean };
-  new_account?: { name: string; balance_now_cents?: number };
+  new_account?: { name: string; balance_now_cents?: number; type?: NewHandAccount };
   today: string;
 }
 
@@ -29,6 +29,7 @@ const ruled: Args = {
 const newAccount: Args = {
   name: { kind: "text", maxLength: MAX_MERCHANT },
   balance_now_cents: { kind: "cents", optional: true },
+  type: { kind: "enum", values: [...NEW_HAND_ACCOUNTS], optional: true },
 };
 
 const fields: Args = {
@@ -75,7 +76,7 @@ export const addTransaction: Command<AddTransaction> = {
         {
           id: account_id,
           name: new_account.name,
-          type: "cash",
+          type: new_account.type ?? "cash",
           balance_cents: (new_account.balance_now_cents ?? 0) - amount_cents,
           today,
         },

@@ -61,6 +61,7 @@ describe("an entry sent again with the id of one already written", () => {
     ["tags", { tag_ids: ["work"] }],
     ["new account name", { new_account: { name: "Tin", balance_now_cents: 10_000 } }],
     ["balance left", { new_account: { name: "Jar", balance_now_cents: 7_000 } }],
+    ["kind", { new_account: { name: "Jar", balance_now_cents: 10_000, type: "other" } }],
   ])("is refused when the %s changed", async (_, change) => {
     const { store, send } = await sentOnce();
     expect(await send({ ...ENTRY, ...change })).toMatchObject({ ok: false });

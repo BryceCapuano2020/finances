@@ -17,6 +17,7 @@ import { boundedInt, objectList, plainObject, transactionCursor } from "../parse
 import { changeRoutes } from "./changes.ts";
 import { duplicateRoutes } from "./duplicates.ts";
 import { ledgerAccountHistoryRoutes } from "./ledger-account-history.ts";
+import { ledgerAddRoutes } from "./ledger-add.ts";
 import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
@@ -56,6 +57,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.route("/", ledgerCategoryMergeRoutes(store));
   app.route("/", ledgerDailyRoutes(store));
   app.route("/", ledgerInvestmentRoutes(store));
+  app.route("/", ledgerAddRoutes(store, appToday));
   app.route("/", ledgerRecurringRoutes(store, appToday));
   app.route("/", ledgerRulesApplyRoutes(store));
   app.route("/", ledgerScheduleRoutes(store, appToday));

@@ -7,7 +7,8 @@ export interface AccountFilterOption {
   accountIds: string[];
 }
 
-const keyOf = (a: Account): string => `${accountRowName(a).toLowerCase()}|${a.type}`;
+const keyOf = (a: Account): string =>
+  a.openedOn ? a.id : `${accountRowName(a).toLowerCase()}|${a.type}`;
 
 export const accountFilterOptions = (
   snapshot: {

@@ -1,3 +1,4 @@
+import { accountRowName } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
 import { allEarlierAccounts, openEarlierAccounts } from "../../../sources/plaid/link-preview.ts";
@@ -50,6 +51,20 @@ describe("an account made by hand", () => {
     const g = await made();
     expect(await g.call("update_account", { account: "Wallet", closed: true })).toMatchObject({
       ok: true,
+    });
+  });
+
+  it("numbers the second of two accounts an Undo leaves with one name", async () => {
+    const f = await made();
+    await f.call("delete_account", { account: "Wallet" });
+    const change = (await f.ledger.changes(null, 1)).batches[0];
+    await f.call("create_account", WALLET);
+    expect((await f.ledger.undoChange(change?.id ?? "", false)).kind).toBe("done");
+    const listed = (await f.ledger.accounts()).filter((a) => a.name === "Wallet");
+    expect(listed.map((a) => accountRowName(a)).sort()).toEqual(["Wallet", "Wallet 2"]);
+    expect(await f.call("delete_account", { account: "Wallet" })).toMatchObject({
+      ok: false,
+      error: { code: "ambiguous_name" },
     });
   });
 
@@ -196,5 +211,20 @@ describe("a charge added by hand", () => {
     await f.call("delete_transactions", { ids: [id] });
     const after = (await f.ledger.accounts()).find((a) => a.name === "Cash");
     expect(after?.balanceCents).toBe(started);
+  });
+});
+
+describe("a day typed wrong", () => {
+  it("is refused when added and when edited", async () => {
+    const f = await writeFixture();
+    const args = { new_account: "Cash", merchant: "Stall", amount_cents: -450 };
+    const early = { ...args, date: "0206-02-01" };
+    expect(await f.call("add_transaction", early)).toMatchObject({ ok: false });
+    expect(await f.call("add_transaction", args)).toMatchObject({ ok: true });
+    const [row] = (await f.ledger.transactions({ limit: 500 })).filter(
+      (t) => t.merchant === "Stall",
+    );
+    const moved = { ids: [row?.id], set: { date: "1999-12-31" } };
+    expect(await f.call("update_transactions", moved)).toMatchObject({ ok: false });
   });
 });
