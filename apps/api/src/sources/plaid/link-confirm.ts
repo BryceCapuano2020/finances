@@ -196,14 +196,18 @@ const planSteps = async (
   const absent = [...(only ?? [])].filter((id) => !listed.has(id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
-  const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
+  const asked = only ? [...only] : fetched.accounts.map((a) => a.id);
+  const picks = asked.map((id) => chosen(body.matches[id], open));
   if (picks.includes(false)) return { ok: false, error: "Unknown Monarch account" };
-  const taken = picks.filter((p): p is string => typeof p === "string");
+  const taken = [
+    ...picks.filter((p): p is string => typeof p === "string"),
+    ...(await waitingPicks(deps.db, asked)),
+  ];
   if (new Set(taken).size !== taken.length)
     return { ok: false, error: "A Monarch account is matched twice" };
   const plans = await Promise.all(
-    fetched.accounts.map((account, i) => {
-      const pick = picks[i] || null;
+    fetched.accounts.map((account) => {
+      const pick = chosen(body.matches[account.id], open) || null;
       return planAccount(
         deps.db,
         account,
@@ -245,6 +249,17 @@ const planSteps = async (
   steps.push({ command: "finish", input: finish });
   return { ok: true, steps, absent };
 };
+
+const waitingPicks = async (db: D1Database, asked: string[]) =>
+  (
+    await db
+      .prepare(
+        `SELECT json_extract(answer_json, '$.match') AS pick FROM plaid_held_accounts
+         WHERE answer_json IS NOT NULL AND account_id NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(asked))
+      .all<{ pick: string | null }>()
+  ).results.flatMap((r) => r.pick ?? []);
 
 const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND status = 'preview')";
 
@@ -416,7 +431,11 @@ export const startHeldLink = async (deps: ConfirmDeps, item: PlaidItem, body: Co
   const likelyAccepted = body.likelyAccepted ?? [];
   const later = planned.absent.map((id): [string, string] => [
     id,
-    JSON.stringify({ match: body.matches[id] ?? null, likelyAccepted }),
+    JSON.stringify({
+      match: body.matches[id] ?? null,
+      likelyAccepted,
+      at: deps.now.toISOString(),
+    }),
   ]);
   const accounts = [...named].filter((id) => !absent.has(id));
   await claimHeld(deps.db, item.itemId, { accounts, later }, planned.steps);
