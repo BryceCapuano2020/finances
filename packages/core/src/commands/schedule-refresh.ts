@@ -1,5 +1,6 @@
 import type { IsoDate, Snapshot } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { pairedIds } from "../flows/net.ts";
 import {
   isCarried,
   isQuiet,
@@ -43,7 +44,7 @@ export const scheduleRefresh = (
 ): ScheduleRefresh => {
   const charges = chargesOf(snapshot);
   const { categories, transactions } = snapshot;
-  const found = suggest(charges, entries, today, categories, transactions, snapshot.accounts).map(
+  const found = suggest(charges, entries, today, categories, transactions, pairedIds(snapshot)).map(
     savable,
   );
   const stored = new Map(entries.map((e) => [e.id, e]));

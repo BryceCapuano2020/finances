@@ -8,6 +8,7 @@ import {
   type IsoDate,
   monthEnd,
   monthOf,
+  pairedIds,
   type ReadDue,
   rangeProblem,
   type ScheduleEntry,
@@ -148,7 +149,7 @@ export const getSchedule = readTool({
       { from: `${month}-01`, to: monthEnd(month) },
       ctx.today,
       snapshot.categories,
-      snapshot.accounts,
+      pairedIds(snapshot),
     );
     const screen = view.rows;
     const onScreen = new Map(

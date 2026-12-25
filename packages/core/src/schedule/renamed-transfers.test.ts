@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Account, Category, Transaction } from "../domain.ts";
+import type { Category, Transaction } from "../domain.ts";
 import { proposeEdits, scheduleView } from "./index.ts";
 import { entry, monthly, rows } from "./testkit.ts";
 
@@ -114,100 +114,5 @@ describe("a transfer or card payment is never offered as a new name", () => {
     expect(scheduleView([work], history, range, TODAY, CATEGORIES).edits).not.toContainEqual(
       expect.objectContaining({ reason: "payee" }),
     );
-  });
-});
-
-describe("money moved between own accounts that only the counterparty gives away", () => {
-  const account = (id: string, name: string) => ({ id, name }) as Account;
-  const ACCOUNTS = [account("a1", "Checking"), account("a2", "Savings")];
-  const left = (merchant: string, over: Partial<Transaction> = {}) =>
-    rows(PAYDAYS, -200_000, merchant, { accountId: "a2", ...over });
-  const offered = (history: Transaction[], accounts = ACCOUNTS) =>
-    proposeEdits([work], [...paidOnce(work), ...history], TODAY, CATEGORIES, accounts).filter(
-      (e) => e.reason === "payee",
-    );
-
-  it.each<[string, Transaction[]]>([
-    [
-      "the arriving row names the other account",
-      [...rows(PAYDAYS, 200_000, "From Savings", { counterparty: "Savings" }), ...left("Out")],
-    ],
-    [
-      "the leaving row names the account it went to",
-      [
-        ...rows(PAYDAYS, 200_000, "Online Deposit"),
-        ...left("To Checking", { counterparty: "CHECKING" }),
-      ],
-    ],
-  ])("is not offered when %s", (_, history) => {
-    expect(offered(history)).toEqual([]);
-    const all = [...paidOnce(work), ...history];
-    const range = { from: "2031-05-01", to: "2031-05-31" };
-    const view = scheduleView([work], all, range, TODAY, CATEGORIES, ACCOUNTS);
-    expect(view.edits.filter((e) => e.reason === "payee")).toEqual([]);
-  });
-
-  it.each<[string, Transaction[]]>([
-    [
-      "nothing left the named account",
-      rows(PAYDAYS, 200_000, "Contoso", { counterparty: "Savings" }),
-    ],
-    [
-      "the counterparty is nobody's account",
-      [...rows(PAYDAYS, 200_000, "Contoso", { counterparty: "Contoso" }), ...left("Out")],
-    ],
-    [
-      "the counterparty is the row's own account",
-      [...rows(PAYDAYS, 200_000, "Contoso", { counterparty: "Checking" }), ...left("Out")],
-    ],
-  ])("is still offered when %s", (_, history) => {
-    expect(offered(history)).toHaveLength(1);
-  });
-
-  const pay = { counterparty: "Savings", categoryId: "pay" };
-
-  it("is not offered when the bank's code filed the arriving row as income", () => {
-    expect(offered([...rows(PAYDAYS, 200_000, "From Savings", pay), ...left("Out")])).toEqual([]);
-  });
-
-  it.each<[string, Partial<Transaction>]>([
-    ["filed", { categoryFromUser: true }],
-    ["split", { splits: [{ categoryId: "pay", amountCents: 200_000 }] }],
-  ])("is still offered once the person has %s the row", (_, over) => {
-    const arrived = rows(PAYDAYS, 200_000, "Contoso", { ...pay, ...over });
-    expect(offered([...arrived, ...left("Out")])).toHaveLength(1);
-  });
-
-  it("is still offered when the other row names a third account", () => {
-    const history = [
-      ...rows(PAYDAYS, 200_000, "Contoso"),
-      ...left("Out", { counterparty: "Brokerage" }),
-    ];
-    const three = [...ACCOUNTS, account("a3", "Brokerage")];
-    expect(offered(history, three)).toHaveLength(1);
-  });
-
-  it("still offers a lender's new name when the loan account carries it", () => {
-    const loan = { id: "a2", name: "Harbor Lending", type: "loan" } as Account;
-    const history = [
-      ...paidOnce(rent),
-      ...rows(PAYDAYS, -140_000, "Harbor Lending", { counterparty: "Harbor Lending" }),
-      ...rows(PAYDAYS, 140_000, "Payment received", { accountId: "a2" }),
-    ];
-    const accounts = [ACCOUNTS[0] as Account, loan];
-    const edits = proposeEdits([rent], history, TODAY, CATEGORIES, accounts);
-    expect(edits).toMatchObject([{ payee: "Harbor Lending" }]);
-  });
-
-  it("goes by the bank's name for an account the owner renamed", () => {
-    const renamed = [
-      ACCOUNTS[0] as Account,
-      { id: "a2", name: "Rainy day", sourceName: "Savings" },
-    ];
-    const history = [
-      ...rows(PAYDAYS, 200_000, "From Savings", { counterparty: "Savings" }),
-      ...left("Out"),
-    ];
-    expect(offered(history, renamed as Account[])).toEqual([]);
   });
 });

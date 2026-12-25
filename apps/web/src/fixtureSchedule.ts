@@ -7,6 +7,7 @@ import {
   decided,
   monthEnd,
   monthOf,
+  pairedIds,
   replaces,
   type ScheduleEntry,
   scheduleView,
@@ -75,7 +76,7 @@ export const demoSchedule = (snapshot: CoreSnapshot, commit: Commit): ScheduleCl
         { from: `${month}-01`, to: monthEnd(month) },
         DEMO_TODAY,
         latest.categories,
-        latest.accounts,
+        pairedIds(latest),
       );
     },
     add(fields) {

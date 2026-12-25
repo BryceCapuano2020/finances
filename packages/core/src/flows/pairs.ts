@@ -1,4 +1,3 @@
-import { matchName } from "../accounts/name.ts";
 import { isTransfer } from "../categorize/category-kind.ts";
 import { matchesRule } from "../categorize/match.ts";
 import { categoryRuleId } from "../categorize/source.ts";
@@ -44,7 +43,9 @@ const score = (
   );
 };
 
-const optionalName = (a: Account | undefined): string | undefined => a && matchName(a);
+const ownName = (a: Account): string => (a.sourceName ?? a.name).toLowerCase();
+
+const optionalName = (a: Account | undefined): string | undefined => a && ownName(a);
 
 const hasTransferSignal = (
   out: Transaction,
@@ -90,7 +91,7 @@ const filedAsSpendingOrIncome = (
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
-  const ownNames = new Set(snapshot.accounts.map(matchName));
+  const ownNames = new Set(snapshot.accounts.map(ownName));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const open = free.filter((t) => !filedAsSpendingOrIncome(snapshot, t, categories));
   const outflows = open.filter((t) => t.amountCents < 0);

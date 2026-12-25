@@ -5,6 +5,7 @@ import {
   lacksRowsSince,
   monthEnd,
   monthOf,
+  pairedIds,
   type ScheduleEntry,
   type ScheduleRow,
   type ScheduleRows,
@@ -78,7 +79,7 @@ export const scheduleRowsOf = (snapshot: Snapshot, today: IsoDate): ScheduleRows
     { from: `${month}-01`, to: monthEnd(month) },
     today,
     snapshot.categories,
-    snapshot.accounts,
+    pairedIds(snapshot),
   ).rows;
 };
 
