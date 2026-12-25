@@ -1,3 +1,4 @@
+import { FIRST_HAND_DAY } from "../accounts/hand.ts";
 import { tooLarge } from "../money.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import { createAccount } from "./create-account.ts";
@@ -64,6 +65,7 @@ export const addTransaction: Command<AddTransaction> = {
     if (!amount_cents) return refused("invalid_input", "amount cannot be zero");
     if ([amount_cents, new_account?.balance_cents ?? 0].some(tooLarge))
       return refused("invalid_input", "that amount is too large");
+    if (date < FIRST_HAND_DAY) return refused("invalid_input", "date cannot be before 2000");
     if (date > today) return refused("invalid_input", "date cannot be after today");
     if (category_id && !category) return refused("not_found", "category not found");
     const made =

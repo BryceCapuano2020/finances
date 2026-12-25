@@ -1,5 +1,5 @@
 export * from "./checks.ts";
-export { type HandDay, handBalances, withHandBalances } from "./hand.ts";
+export { FIRST_HAND_DAY, type HandDay, handBalances, withHandBalances } from "./hand.ts";
 export * from "./imported.ts";
 export * from "./name.ts";
 export { balancesWithoutParts, withoutParts } from "./parts.ts";
