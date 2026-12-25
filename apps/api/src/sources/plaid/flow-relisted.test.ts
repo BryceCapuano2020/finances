@@ -110,6 +110,7 @@ it("keeps a buy listed again near the first day asked, rather than lose it", asy
 
 it("drops nothing on an answer of more than one page", async () => {
   await sync([old, recent]);
+  await db.exec("UPDATE plaid_account_listings SET deposits_first_checked_on = NULL");
   const pages = [
     { investment_transactions: [inside], total_investment_transactions: 2 },
     { investment_transactions: [paid], total_investment_transactions: 2 },
