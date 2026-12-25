@@ -53,8 +53,8 @@ const months = Array.from({ length: 47 }, (_, i) => addMonths("2027-02", i));
 const rows = months.flatMap((m, i) => [
   row(`${m}-17`, -4_000 - i * 137, "food"),
   row(`${m}-03`, 300_000 + i * 100, "pay"),
-  row(`${m}-12`, -40_000 - ((i * 7_919) % 9_000), "food"),
-  row(`${m}-21`, -9_900 - i * 71, "car"),
+  row(`${m}-12`, -1_000 - ((i * i * 7_919) % 90_000), "food"),
+  row(`${m}-21`, -500 - ((i * i * 3_571) % 60_000), "car"),
   row(`${m}-28`, -100_000, "rent"),
   row(`${m}-24`, -25_000, "moves"),
   row(`${m}-25`, 25_000, "moves", { accountId: "a2" }),
@@ -123,6 +123,9 @@ describe("a period older than the loaded rows", () => {
     ["day", "2029-12-15"],
     ["day", "2027-02-17"],
     ["day", "2028-07-12"],
+    ["day", "2030-02-13"],
+    ["week", "2030-03-06"],
+    ["month", "2030-05-01"],
   ] as const)("draws the %s of %s as the full history does", (kind, date) => {
     const shown = screen(kind, date);
     expect(drawn(shown.snapshot, shown.historyFrom, kind, date)).toEqual(
@@ -149,5 +152,29 @@ describe("a period older than the loaded rows", () => {
     ["month", "2031-01-01"],
   ] as const)("reads nothing more for the %s of %s", (kind, date) => {
     expect(needsHistory(loaded, periodOf(kind, date), TODAY)).toBe(false);
+  });
+});
+
+describe("a year card for the year before this one", () => {
+  const today = "2030-03-20";
+  const rowsThen = { ...full, asOf: today, transactions: rows.filter((t) => t.date <= today) };
+  const cut = windowed(rowsThen as Snapshot, historyStart(today));
+  const card = (snapshot: Snapshot, historyFrom: string, p: string) =>
+    (overview({ snapshot, today }, { p, historyFrom }) as { year: unknown }).year;
+
+  it.each([
+    ["month", "2029-11-01"],
+    ["month", "2029-12-01"],
+    ["week", "2029-12-05"],
+    ["day", "2029-11-15"],
+    ["year", "2029-01-01"],
+  ] as const)("adds only flexible spending for the %s of %s", (kind, date) => {
+    const period = periodOf(kind, date);
+    const long = needsHistory(cut, period, today);
+    const shown = long ? windowed(rowsThen as Snapshot, "2027-02-01") : cut;
+    const p = periodParam(period);
+    expect(card(shown, long ? "2027-02-01" : historyStart(today), p)).toEqual(
+      card(rowsThen as Snapshot, "2027-02-01", p),
+    );
   });
 });
