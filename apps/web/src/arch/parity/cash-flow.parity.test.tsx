@@ -15,6 +15,8 @@ let CashFlowSection: typeof import("../../screens/CashFlowScreen.tsx").CashFlowS
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
 
+let loadedAsHistory: { from: string; snapshot: Household["snapshot"] };
+
 beforeAll(async () => {
   vi.resetModules();
   vi.doMock("../../router.ts", async (importOriginal) => ({
@@ -24,6 +26,17 @@ beforeAll(async () => {
   vi.doMock("../../lib/cashflowState.ts", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../lib/cashflowState.ts")>()),
     loadFlowState: () => state,
+  }));
+  vi.doMock("@finances/core", async (importOriginal) => {
+    const core = await importOriginal<typeof import("@finances/core")>();
+    return { ...core, historyLimits: core.periodLimits };
+  });
+  vi.doMock("../../hooks/useHistorySnapshot.ts", () => ({
+    useHistorySnapshot: (wanted: boolean) => ({
+      history: wanted ? loadedAsHistory : undefined,
+      failed: false,
+      retry: () => {},
+    }),
   }));
   vi.doMock("../../hooks/useLongerSnapshot.ts", () => ({
     useLongerSnapshot: (wanted: boolean) => ({
@@ -43,6 +56,10 @@ afterAll(() => setShowCents(false));
 
 const web = (house: Household, p: string): string => {
   params = new Map([["p", p]]);
+  loadedAsHistory = {
+    from: historyStart(house.today),
+    snapshot: presentAccounts(house.snapshot),
+  };
   setShowCents(house.snapshot.preferences?.showCents === true);
   const data = {
     snapshot: presentAccounts(house.snapshot),

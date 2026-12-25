@@ -38,8 +38,8 @@ export const YearSection = () => {
         ))}
       </div>
       <MonthBars
-        bars={yearBars(view.months)}
-        avgCents={view.avgCents}
+        bars={yearBars(view.months, view.dataFrom)}
+        avgCents={view.avgKnown ? view.avgCents : null}
         current={monthOf(today).startsWith(String(year)) ? monthOf(today) : undefined}
         projectedCents={view.avgCents}
         selected={period.kind === "month" ? monthOf(period.start) : undefined}

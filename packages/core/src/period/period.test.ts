@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { historyStart } from "../agent/usual.ts";
+import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { Snapshot } from "../domain.ts";
 import {
   clampPeriod,
@@ -138,5 +140,19 @@ describe("period limits", () => {
     expect(stepAllowed(periodOf("week", "2030-02-25"), -1, limits)).toBe(false);
     expect(stepAllowed(periodOf("year", "2030-06-01"), -1, limits)).toBe(false);
     expect(stepAllowed(periodOf("year", "2030-06-01"), 1, limits)).toBe(true);
+  });
+});
+
+describe("the loaded rows", () => {
+  it("start twelve months before the running month, so the running year's card is whole", () => {
+    for (let date = "2027-01-01"; date <= "2028-12-31"; date = addDays(date, 1)) {
+      const twelveBack = `${addMonths(monthOf(date), -12)}-01`;
+      const january = `${date.slice(0, 4)}-01-01`;
+      expect(
+        historyStart(date),
+        `On ${date} the loaded rows start late. needsHistory takes it that the running year is loaded from January 1, so its year card would be wrong without saying so.`,
+      ).toBe(twelveBack);
+      expect(historyStart(date) <= january).toBe(true);
+    }
   });
 });

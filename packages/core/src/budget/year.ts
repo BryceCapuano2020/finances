@@ -30,6 +30,8 @@ export interface YearView {
   months: YearMonth[];
   totalCents: number;
   avgCents: number;
+  avgKnown: boolean;
+  dataFrom: IsoMonth;
   changes: YearChange[];
 }
 
@@ -75,13 +77,14 @@ const usualMonthCents = (
   month: IsoMonth,
   today: IsoDate,
   historyFrom?: IsoDate,
-): number => {
+): number | null => {
   const flexible = includedFlexible(snapshot);
   const first = firstLoadedMonth(flexible) ?? month;
   const months = Array.from({ length: NORMAL_MONTHS }, (_, i) =>
     addMonths(month, i - NORMAL_MONTHS),
   ).filter((m) => m >= first && m < monthOf(today));
   const loadedFrom = monthOf(flexible.older?.before ?? "");
+  if (months.length === 0) return null;
   if (!months.some((m) => m < loadedFrom))
     return flexibleAverage(snapshot, month, today, historyFrom).monthCents;
   const spent = months.map((m) => monthSpendByCategory(flexible, m, true));
@@ -148,11 +151,13 @@ export const yearView = (
     whole,
   );
   const months = exact.map((m, i) => ({ month: m.month, cents: shown[i] ?? m.cents }));
-  const avgMonth = averageMonthOf(year, today, selected);
+  const avg = usualMonthCents(snapshot, averageMonthOf(year, today, selected), today, historyFrom);
   return {
     months,
     totalCents: months.reduce((sum, m) => sum + m.cents, 0),
-    avgCents: usualMonthCents(snapshot, avgMonth, today, historyFrom),
+    avgCents: avg ?? 0,
+    avgKnown: avg !== null,
+    dataFrom: firstLoadedMonth(snapshot) ?? monthOf(today),
     changes: yearChanges(snapshot, year, today, historyFrom),
   };
 };

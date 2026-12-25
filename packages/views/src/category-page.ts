@@ -80,7 +80,7 @@ export const categoryPage: View = (context, params: Params = {}) => {
   const pace = categoryPace(snapshot, id, month, today);
   const sizes = monthBarFigures({
     cents: months.map((m) => m.cents),
-    avgCents: pace.avgMonthCents,
+    avgCents: pace.avgKnown ? pace.avgMonthCents : null,
     planCents: pace.plannedCents,
   });
   const ranked = longerRows(view, params, merchantsLackRows(snapshot, month));
@@ -93,6 +93,7 @@ export const categoryPage: View = (context, params: Params = {}) => {
   const rows = newestFirst(categoryActivity(snapshot, id, `${month}-01`, monthEnd(month)));
   const row = objectRows(view, rows);
   const shown = dayTotals(snapshot, rows, { whole: money.whole });
+  const average = pace.avgKnown ? money.formatDollars(pace.avgMonthCents) : "-";
   const chip = pace.against === "avg" ? heroChip(money, pace.gapCents, pace.avgToDateCents) : null;
   const targets = mergeTargets(category, snapshot.categories);
   return {
@@ -119,11 +120,11 @@ export const categoryPage: View = (context, params: Params = {}) => {
       cents: pace.plannedCents,
       readOnly: month < current,
     },
-    average: { label: "Average month", value: money.formatDollars(pace.avgMonthCents) },
+    average: { label: "Average month", value: average },
     chart: {
       title: `Last ${months.length} months`,
       rhythm: false,
-      average: { label: "Average", value: money.formatDollars(pace.avgMonthCents) },
+      average: { label: "Average", value: average },
       averageAt: sizes.avg,
       planAt: pace.plannedCents > 0 ? sizes.plan : null,
       bars: months.map((m, i) => ({
