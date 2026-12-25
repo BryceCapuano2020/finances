@@ -1,4 +1,4 @@
-import type { Args, ChangeRow, IsoDate } from "@finances/core";
+import type { Args, ChangeRow, IsoDate, SeenWorth } from "@finances/core";
 import type { OverridableLedger } from "../db/ledger.ts";
 
 export type Scope = "ledger:read" | "ledger:write";
@@ -136,6 +136,7 @@ export interface PlaidPort {
 
 export interface MatchPicks {
   matches: Record<string, string | null>;
+  seen?: SeenWorth;
   likelyAccepted?: string[];
   parts?: Record<string, string>;
   finished?: string[];
@@ -159,6 +160,7 @@ export interface BankMatches {
     name: string;
     cents: number;
     since: string | null;
+    asOf: string | null;
     counted: { name: string; cents: number; on: string }[];
   }[];
 }

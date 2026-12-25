@@ -36,6 +36,16 @@ describe("an investment account the bank has sent no balance for", () => {
     expect(await waiting(w)).toBe(false);
   });
 
+  it("names it for Connections until the balance comes", async () => {
+    const w = await linked();
+    const awaiting = async () =>
+      ((await (await w.send("/items")).json()) as { items: { awaiting?: string[] }[] }).items[0]
+        ?.awaiting;
+    expect(await awaiting()).toEqual(["roth"]);
+    await sends(w, 0, 6000);
+    expect(await awaiting()).toBeUndefined();
+  });
+
   it("asks again once the balance comes, and counts nowhere until answered", async () => {
     const w = await linked();
     await sends(w, 0, 6000);
@@ -108,5 +118,48 @@ describe("an investment account that appears after part of the imported one is r
     await sync(w);
     expect(await ids(w)).not.toContain("plaid:rollover");
     expect(await waiting(w)).toBe(true);
+  });
+});
+
+describe("saying that was all while another account of the bank waits", () => {
+  const part = { matches: NEW, parts: { "plaid:brokerage": LUMP } };
+
+  it("is refused by the confirm, naming the account", async () => {
+    const w = await lumpWorld(null);
+    const said = await w.confirm({ ...part, finished: [LUMP] });
+    expect(said.status).toBe(409);
+    expect(await said.json()).toMatchObject({
+      error: expect.stringMatching(
+        /not sent roth yet.*More to come.*close the old account by hand/,
+      ),
+    });
+    const matched = await w.confirm({ matches: { ...NEW, "plaid:brokerage": LUMP } });
+    expect(matched.status).toBe(409);
+    expect(await ids(w)).toEqual([LUMP]);
+  });
+
+  it("lets a close match through", async () => {
+    const w = await lumpWorld(null);
+    Object.assign(w.listed[1] as object, account("brokerage", 9_800));
+    const answer = { matches: { ...NEW, "plaid:brokerage": LUMP } };
+    expect((await w.confirm(answer)).status).toBe(202);
+  });
+
+  it("leaves More to come open", async () => {
+    const w = await lumpWorld(null);
+    expect((await w.confirm(part)).status).toBe(202);
+  });
+
+  it("is allowed once the bank no longer lists the account", async () => {
+    const w = await lumpWorld(null);
+    w.listed.splice(0, 1);
+    const answer = { matches: { "plaid:brokerage": null }, parts: part.parts, finished: [LUMP] };
+    expect((await w.confirm(answer)).status).toBe(202);
+  });
+
+  it("names the account in the review", async () => {
+    const w = await lumpWorld(null);
+    const preview = await (await w.send("/items/item-1/preview")).json();
+    expect(preview).toMatchObject({ awaiting: ["roth"] });
   });
 });

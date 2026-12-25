@@ -19,6 +19,8 @@ export const isConfirmation = (body: unknown): body is Confirmation => {
     typeof b?.matches === "object" &&
     b.matches !== null &&
     Object.values(b.matches).every((m) => m === null || typeof m === "string") &&
+    (b.seen === undefined ||
+      [b.seen?.now, b.seen?.after, b.seen?.left].every((n) => typeof n === "number")) &&
     (b.likelyAccepted === undefined ||
       (Array.isArray(b.likelyAccepted) &&
         b.likelyAccepted.every((id) => typeof id === "string"))) &&

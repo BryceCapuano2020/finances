@@ -1,23 +1,8 @@
-import { type ChangeRow, replacementFigures } from "@finances/core";
+import { type ChangeRow, linkWorth, seenOf } from "@finances/core";
 import type { MatchPicks, BankMatches as Read } from "../../contract.ts";
 
-const figures = (read: Read, picks: MatchPicks) => {
-  const matched = new Set(Object.values(picks.matches));
-  return replacementFigures({
-    netWorthCents: read.netWorthCents,
-    wholes: read.wholes.filter((w) => !matched.has(w.id)),
-    accounts: read.accounts.map((a) => ({
-      id: a.plaidAccount,
-      cents: a.cents,
-      insteadOfCents: read.earlierCents[picks.matches[a.plaidAccount] ?? ""] ?? 0,
-    })),
-    parts: picks.parts ?? {},
-    chosenAll: new Set(picks.finished),
-  });
-};
-
 export const importedAccounts = (read: Read) => {
-  const { wholes } = figures(read, { matches: {} });
+  const { wholes } = linkWorth(read, { matches: {} });
   return read.wholes.map(({ id, name, since, counted }) => ({
     id,
     name,
@@ -29,8 +14,8 @@ export const importedAccounts = (read: Read) => {
 };
 
 export const replacing = (read: Read, picks: MatchPicks) => {
-  if (read.wholes.length === 0) return null;
-  const { wholes, netWorth } = figures(read, picks);
+  const figures = linkWorth(read, picks);
+  const { wholes, netWorth } = figures;
   const rows: ChangeRow[] = read.wholes.flatMap((w) => {
     const after = wholes[w.id];
     return after
@@ -46,5 +31,9 @@ export const replacing = (read: Read, picks: MatchPicks) => {
         ]
       : [];
   });
-  return { rows, note: `. Net worth in cents now ${netWorth.now}, after ${netWorth.after}` };
+  const { now, after, difference } = netWorth;
+  return {
+    rows,
+    note: `. Net worth in cents now ${now}, after ${after}, difference ${difference}, left ${seenOf(figures).left}`,
+  };
 };

@@ -140,9 +140,15 @@ export const holdNewTwins = async (
       twins.flatMap((id) => [
         db
           .prepare(
-            "INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at, no_balance) VALUES (?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at, no_balance, waiting_name) VALUES (?, ?, ?, ?, ?)",
           )
-          .bind(id, itemId, now, unbalanced.has(id) ? 1 : null),
+          .bind(
+            id,
+            itemId,
+            now,
+            unbalanced.has(id) ? 1 : null,
+            listed.find((a) => a.id === id)?.name ?? null,
+          ),
         db
           .prepare(
             "DELETE FROM plaid_raw_transactions WHERE ? || json_extract(json, '$.account_id') = ?",

@@ -17206,6 +17206,9 @@
             "maxItems": 20,
             "description": "imported_accounts ids where that was all: what is left is removed. Leave out while more is to come"
           },
+          "seen": {
+            "description": "{ now, after, left }: those cents from the dry run. Refused when balances have changed since"
+          },
           "dry_run": {
             "type": "boolean",
             "description": "Preview only, writes nothing"

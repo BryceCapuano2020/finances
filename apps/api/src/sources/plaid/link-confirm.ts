@@ -1,12 +1,17 @@
 import {
+  type Account,
   type AdoptHistory,
   adoptHistory,
   type BankRow,
+  leavesMoneyOut,
   linkAccount,
+  linkWorth,
   moveAccountRefs,
   type RowMatches,
   type RowPair,
   replaceAccount,
+  type SeenWorth,
+  seenOf,
   syncAccounts,
   todayIso,
 } from "@finances/core";
@@ -30,10 +35,12 @@ import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type PartChoices, replacements, withFirstBalances } from "./link-parts.ts";
 import {
   type AccountPlan,
+  awaitedInvestments,
   fetchItem,
   openEarlierAccounts,
   openWholes,
   planAccount,
+  replacingFigures,
 } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
@@ -44,6 +51,7 @@ const CHUNK = 200;
 export interface Confirmation extends PartChoices {
   matches: Record<string, string | null>;
   likelyAccepted?: string[];
+  seen?: SeenWorth;
 }
 
 export interface ConfirmDeps {
@@ -194,23 +202,73 @@ const COMMANDS = {
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
 
+const CHANGED = "Balances changed. Check the new figures, then Confirm";
+
+const stillShows = async (
+  db: D1Database,
+  accounts: Account[],
+  body: Confirmation,
+  seen: SeenWorth,
+) => {
+  const read = {
+    ...(await replacingFigures(db)),
+    accounts: accounts.map((a) => ({
+      plaidAccount: a.id,
+      cents: a.balanceMissing ? null : a.balanceCents,
+    })),
+  };
+  const shown = seenOf(linkWorth(read, body));
+  return shown.now === seen.now && shown.after === seen.after && shown.left === seen.left;
+};
+
+const saidAllEarly = async (
+  db: D1Database,
+  itemId: string,
+  listed: Account[],
+  accounts: Account[],
+  body: Confirmation,
+  day: string,
+) => {
+  const waits = await awaitedInvestments(db, itemId, listed);
+  if (!waits.length) return null;
+  const { wholes } = await replacingFigures(db);
+  const sent = accounts.map((a) => ({ id: a.id, cents: a.balanceCents }));
+  return leavesMoneyOut(wholes, sent, body, day)
+    ? `The bank has not sent ${waits.join(", ")} yet. Choose More to come. If it never comes, close the old account by hand`
+    : null;
+};
+
 const planSteps = async (
   deps: ConfirmDeps,
   item: PlaidItem,
   body: Confirmation,
   only?: Set<string>,
 ): Promise<
-  { ok: false; error: string } | { ok: true; steps: Step[]; absent: string[]; unbalanced: string[] }
+  | { ok: false; error: string; stale?: boolean }
+  | {
+      ok: true;
+      steps: Step[];
+      absent: string[];
+      unbalanced: string[];
+      names: ReadonlyMap<string, string>;
+    }
 > => {
   if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
+  const sent = fetched.accounts;
   if (only) fetched.accounts = fetched.accounts.filter((a) => only.has(a.id));
   const listed = new Set(fetched.accounts.map((a) => a.id));
   const absent = [...(only ?? [])].filter((id) => !listed.has(id));
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
   const unbalanced = await unbalancedParts(deps.db, fetched.accounts);
+  const names = new Map(fetched.accounts.map((a) => [a.id, a.name]));
   fetched.accounts = fetched.accounts.filter((a) => !unbalanced.includes(a.id));
+  const day = todayIso(deps.now, deps.timeZone);
+  const early = await saidAllEarly(deps.db, item.itemId, sent, fetched.accounts, body, day);
+  if (early) return { ok: false, error: early };
+  if (body.seen && !(await stillShows(deps.db, fetched.accounts, body, body.seen)))
+    return { ok: false, error: CHANGED, stale: true };
   const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const asked = only ? [...only] : fetched.accounts.map((a) => a.id);
   const picks = asked.map((id) => chosen(body.matches[id], open));
@@ -226,7 +284,7 @@ const planSteps = async (
     fetched.accounts,
     await openWholes(deps.db),
     new Map(fetched.accounts.map((a) => [a.id, chosen(body.matches[a.id], open) || null])),
-    todayIso(deps.now, deps.timeZone),
+    day,
   );
   if (!replaced) return { ok: false, error: "That account cannot be replaced" };
   const plans = await Promise.all(
@@ -273,7 +331,7 @@ const planSteps = async (
     products: fetched.products,
   };
   steps.push({ command: "finish", input: finish });
-  return { ok: true, steps, absent, unbalanced };
+  return { ok: true, steps, absent, unbalanced, names };
 };
 
 const waitingPicks = async (db: D1Database, asked: string[]) =>
@@ -292,7 +350,11 @@ const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND statu
 const claim = async (
   db: D1Database,
   itemId: string,
-  { steps, unbalanced }: { steps: Step[]; unbalanced: string[] },
+  {
+    steps,
+    unbalanced,
+    names,
+  }: { steps: Step[]; unbalanced: string[]; names: ReadonlyMap<string, string> },
   now: string,
 ) => {
   const results = await db.batch([
@@ -302,10 +364,11 @@ const claim = async (
     ...unbalanced.map((id) =>
       db
         .prepare(
-          `INSERT OR IGNORE INTO plaid_held_accounts (account_id, item_id, held_at, no_balance)
-           SELECT ?, ?, ?, 1 WHERE ${inPreview}`,
+          `INSERT OR IGNORE INTO plaid_held_accounts
+             (account_id, item_id, held_at, no_balance, waiting_name)
+           SELECT ?, ?, ?, 1, ? WHERE ${inPreview}`,
         )
-        .bind(id, itemId, now, itemId),
+        .bind(id, itemId, now, names.get(id) ?? null, itemId),
     ),
     ...steps.map((step, seq) =>
       db

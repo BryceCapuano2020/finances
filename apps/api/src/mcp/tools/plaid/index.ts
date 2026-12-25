@@ -400,6 +400,7 @@ interface DecideArgs {
   likely_accepted?: string[];
   parts?: unknown;
   finished?: string[];
+  seen?: unknown;
 }
 
 interface Decision {
@@ -544,6 +545,12 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
       description:
         "imported_accounts ids where that was all: what is left is removed. Leave out while more is to come",
     },
+    seen: {
+      kind: "any",
+      optional: true,
+      description:
+        "{ now, after, left }: those cents from the dry run. Refused when balances have changed since",
+    },
   },
   annotations: hints(false, false),
   limits: "exempt",
@@ -570,6 +577,7 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
       ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
       ...(args.parts ? { parts: args.parts } : {}),
       ...(args.finished ? { finished: args.finished } : {}),
+      ...(args.seen ? { seen: args.seen } : {}),
     } as MatchPicks;
     if (confirm) {
       const done = await plaid.value.matchedAlready(args.connection, picks);

@@ -318,7 +318,9 @@ describe("a match that stalled", () => {
   it("reports a start, since the rows move after the reply", async () => {
     const { call } = await held();
     const out = await call("decide_bank_matches", snake(ONE));
-    expect(out.value.summary).toBe("Started matching 1 account");
+    expect(out.value.summary).toMatch(
+      /^Started matching 1 account\. Net worth in cents now -?\d+, after -?\d+, difference -?\d+, left \d+$/,
+    );
   });
 });
 

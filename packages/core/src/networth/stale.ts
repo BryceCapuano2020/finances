@@ -13,6 +13,7 @@ export const staleAccounts = (
   return accounts.filter(
     (a) =>
       !a.closedOn &&
+      !a.rest &&
       a.source !== "manual" &&
       (needsSignIn(a) || lastCheck(a).slice(0, 10) < cutoff),
   );
