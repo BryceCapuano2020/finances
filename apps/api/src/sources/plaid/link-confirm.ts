@@ -200,8 +200,7 @@ const planSteps = async (
   body: Confirmation,
   only?: Set<string>,
 ): Promise<
-  | { ok: false; error: string }
-  | { ok: true; steps: Step[]; absent: string[]; unbalanced: string[] }
+  { ok: false; error: string } | { ok: true; steps: Step[]; absent: string[]; unbalanced: string[] }
 > => {
   if (!only && (await stillHolds(deps.db, linkSession(item.itemId))))
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
@@ -226,7 +225,7 @@ const planSteps = async (
     body,
     fetched.accounts,
     await openWholes(deps.db),
-    new Map(fetched.accounts.map((a, i) => [a.id, picks[i] || null])),
+    new Map(fetched.accounts.map((a) => [a.id, chosen(body.matches[a.id], open) || null])),
     todayIso(deps.now, deps.timeZone),
   );
   if (!replaced) return { ok: false, error: "That account cannot be replaced" };

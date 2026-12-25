@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../../test/cloudflare-workers.ts";
+import { makeAccount } from "../../../test/builders.ts";
 import { TOKEN_KEY } from "../../../test/plaid/fake.ts";
 import { account, BOTH, LUMP, lumpWorld, NEW, NOW } from "../../../test/plaid/lump-world.ts";
 import { plaidItems } from "./items.ts";
@@ -60,6 +61,32 @@ describe("an investment account the bank has sent no balance for", () => {
     expect(await ids(w)).toEqual([LUMP, "plaid:brokerage"]);
     await sends(w, 0, 6000);
     expect(await waiting(w)).toBe(true);
+  });
+
+  it("keeps each answer with its own account when the bank leaves one out", async () => {
+    const w = await lumpWorld(null);
+    Object.assign(w.listed[1] as object, account("brokerage", null));
+    expect((await w.confirm({ matches: NEW })).status).toBe(202);
+    Object.assign(w.listed[0] as object, account("roth", 6000));
+    Object.assign(w.listed[1] as object, account("brokerage", 3000));
+    await sync(w);
+    await w.ledger.upsertAccounts([
+      makeAccount({
+        id: "monarch:other",
+        source: "monarch",
+        externalId: "other",
+        type: "investment",
+        name: "Other",
+        balanceCents: 300_000,
+      }),
+    ]);
+    w.listed.splice(1, 1);
+    const said = await w.confirm({
+      matches: { "plaid:brokerage": "monarch:other", "plaid:roth": null },
+      parts: { "plaid:roth": LUMP },
+    });
+    expect(said.status).toBe(202);
+    expect(await w.lump()).toMatchObject({ balanceCents: 400_000 });
   });
 
   it("links as before with no imported investment", async () => {

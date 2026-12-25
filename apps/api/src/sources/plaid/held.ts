@@ -50,9 +50,6 @@ const balanceCame = (db: D1Database, itemId: string, listed: Account[]) =>
     .bind(itemId, JSON.stringify(listed.filter((a) => !a.balanceMissing).map((a) => a.id)))
     .run();
 
-export const waitingAccounts = (db: D1Database, itemId: string) =>
-  idsOf(db, `${UNMATCHED} AND dismissed_at IS NULL AND answer_json IS NULL`, itemId);
-
 export const allMatched = async (db: D1Database, itemId: string, accounts: string[]) => {
   const matched = await idsOf(
     db,
