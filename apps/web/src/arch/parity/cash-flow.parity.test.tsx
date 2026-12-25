@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
 import type { FlowState } from "../../lib/cashflowState.ts";
-import { type Household, households } from "./households.ts";
+import { type Household, households, inParts } from "./households.ts";
 import { element, tokens } from "./html.ts";
 
 let params = new Map<string, string>();
@@ -196,7 +196,5 @@ describe("cash flow reads the same on web and in the shared view", () => {
     ]);
   });
 
-  it("matches for 200 generated households", () => {
-    all.slice(1).forEach(run);
-  }, 120_000);
+  inParts(all, run);
 });
