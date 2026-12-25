@@ -53,7 +53,14 @@ export const merchantMonthly = (snapshot: Snapshot, name: string, asOf: IsoDate)
   });
 };
 
-export const merchantAverageCents = (snapshot: Snapshot, name: string, asOf: IsoDate): Cents => {
+export const merchantAverageCents = (snapshot: Snapshot, name: string, asOf: IsoDate): Cents =>
+  merchantKnownAverageCents(snapshot, name, asOf) ?? 0;
+
+export const merchantKnownAverageCents = (
+  snapshot: Snapshot,
+  name: string,
+  asOf: IsoDate,
+): Cents | null => {
   const prior = merchantMonthly(snapshot, name, asOf).slice(0, -1);
   const charged = new Set(
     countedOf(snapshot, name)
@@ -61,7 +68,7 @@ export const merchantAverageCents = (snapshot: Snapshot, name: string, asOf: Iso
       .map((t) => monthOf(t.date)),
   );
   const first = prior.findIndex((m) => charged.has(m.month));
-  if (first < 0) return 0;
+  if (first < 0) return null;
   const counted = prior.slice(first);
   return Math.round(counted.reduce((sum, m) => sum + m.cents, 0) / counted.length);
 };
