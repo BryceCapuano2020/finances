@@ -155,7 +155,10 @@ export const mapHoldings = (
   holdings: PlaidHolding[],
   securities: PlaidSecurity[],
 ): Map<string, Holding[]> => {
-  const byId = new Map(securities.map((s) => [s.security_id, s]));
+  const byId = new Map(
+    securities.map((s) => [s.security_id, { ...s, name: s.name?.trim() || undefined }]),
+  );
+  const named = [...byId.values()];
   const byAccount = new Map<string, Map<string, Holding>>();
   const unnamed = new Map<string, string>();
   const placeholder = (id: string) => {
@@ -170,7 +173,7 @@ export const mapHoldings = (
     const symbol =
       security?.type === "cash" && (!ticker || ticker === currency)
         ? `CUR:${currency}`
-        : ((security && optionName(security, securities)) ??
+        : ((security && optionName(security, named)) ??
           ticker ??
           security?.name ??
           placeholder(h.security_id));

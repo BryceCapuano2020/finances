@@ -245,3 +245,11 @@ it("shows an option by the bank's name for it, with the code only to tell two ap
     "TST301220C00300000",
   ]);
 });
+
+it("reads a blank name as no name", () => {
+  const rows = mapHoldings(
+    [{ account_id: "a", security_id: "o", quantity: -1, institution_value: -5 }],
+    [{ security_id: "o", type: "derivative", ticker_symbol: "TST301220P00100000", name: "  " }],
+  );
+  expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual(["TST301220P00100000"]);
+});
