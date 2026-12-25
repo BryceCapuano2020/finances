@@ -61,7 +61,7 @@ export const matchAccounts = (
   const options = plaid.map((p) => {
     const fitting = monarch.filter((m) => fits(p, m));
     // The two sources can name one bank differently. These are asked about, never picked.
-    const possible = fitting.length ? [] : monarch.filter((m) => sameKind(p, m) && sameMask(p, m));
+    const possible = monarch.filter((m) => sameKind(p, m) && !fits(p, m));
     return { fitting: ranked(p, fitting), possible: ranked(p, possible) };
   });
   const picks = plaid.map((p, i) => settled(p, options[i]?.fitting ?? [])?.id);
@@ -77,10 +77,14 @@ export const matchAccounts = (
   });
 };
 
-export const nothingToMatch = (plaid: MatchableAccount[], monarch: MatchableAccount[]): boolean =>
-  matchAccounts(plaid, monarch).every((m) => m.kind === "new");
+const resembles = (plaid: MatchableAccount, monarch: MatchableAccount) =>
+  fits(plaid, monarch) || (sameKind(plaid, monarch) && sameMask(plaid, monarch));
 
 export const importedTwins = (
   arriving: MatchableAccount[],
   earlier: MatchableAccount[],
-): string[] => arriving.filter((a) => !nothingToMatch([a], earlier)).map((a) => a.id);
+  open: MatchableAccount[],
+): string[] =>
+  arriving
+    .filter((a) => earlier.some((m) => resembles(a, m)) || open.some((m) => sameKind(a, m)))
+    .map((a) => a.id);

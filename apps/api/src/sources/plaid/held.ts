@@ -2,7 +2,12 @@ import { type Account, importedTwins } from "@finances/core";
 import { PLAID_PREFIX } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItems } from "./items.ts";
-import { allEarlierAccounts, fetchAccounts, matchable } from "./link-preview.ts";
+import {
+  allEarlierAccounts,
+  fetchAccounts,
+  matchable,
+  openEarlierAccounts,
+} from "./link-preview.ts";
 
 const idsOf = async (db: D1Database, sql: string, ...params: string[]) =>
   new Set(
@@ -77,7 +82,11 @@ export const holdNewTwins = async (
   const known = await knownAccounts(db);
   const arriving = listed.filter((a) => !held.has(a.id) && !known.has(a.id));
   if (!arriving.length) return held;
-  const twins = importedTwins(arriving.map(matchable), await allEarlierAccounts(db));
+  const twins = importedTwins(
+    arriving.map(matchable),
+    await allEarlierAccounts(db),
+    await openEarlierAccounts(db),
+  );
   if (twins.length)
     await db.batch(
       twins.flatMap((id) => [

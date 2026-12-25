@@ -12,7 +12,7 @@ export {
   type LoggedRow,
 } from "./kept.ts";
 export * from "./link-figures.ts";
-export { importedTwins, maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
+export { importedTwins, maskOf, matchAccounts } from "./match-accounts.ts";
 export { matchRows } from "./match-rows.ts";
 export {
   type MergeConflict,

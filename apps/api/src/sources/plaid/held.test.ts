@@ -40,6 +40,27 @@ describe("a new account with an imported twin waits", () => {
     expect(await world.held()).toEqual(["plaid:new"]);
   });
 
+  it("asks once about a later account while an import under another name is open", async () => {
+    const world = await heldWorld([arrival("new", { twin: false, mask: "9999" })]);
+    await world.ledger.upsertAccounts([
+      makeAccount({
+        id: "monarch:away",
+        externalId: "away",
+        name: "Away (...3333)",
+        institution: "Elsewhere",
+      }),
+    ]);
+    await world.sync();
+    expect(await world.held()).toEqual(["plaid:new"]);
+    const none = { matches: { "plaid:new": null } };
+    expect((await world.send("/items/item-1/confirm", none)).status).toBe(202);
+    await world.sync();
+    await world.sync();
+    const waiting = "SELECT account_id AS v FROM plaid_held_accounts WHERE matched_at IS NULL";
+    expect(await world.column(waiting)).toEqual([]);
+    expect(await world.column("SELECT id AS v FROM accounts")).toContain("plaid:new");
+  });
+
   it("holds an account that shares the last four digits of a linked one", async () => {
     const world = await heldWorld([arrival("new", { mask: "1111" })]);
     await world.sync();
@@ -126,12 +147,13 @@ const arrivalsFor = (seed: number): Arrival[] => {
 
 describe("figures while accounts wait", () => {
   for (let seed = 1; seed <= 25; seed++)
-    it(`moves only with accounts that have no twin, seed ${seed}`, async () => {
+    it(`moves only with accounts no open import could be, seed ${seed}`, async () => {
       const arrivals = arrivalsFor(seed);
-      const twins = arrivals.filter((a) => a.twin);
+      const imported = new Set(arrivals.filter((a) => a.twin).map((a) => a.type));
+      const asked = arrivals.filter((a) => imported.has(a.type));
       const [world, alone] = [
         await heldWorld(arrivals),
-        await heldWorld(arrivals.filter((a) => !a.twin)),
+        await heldWorld(arrivals.filter((a) => !imported.has(a.type))),
       ];
       const moved = async (w: typeof world) => {
         const before = await w.figures();
@@ -143,7 +165,7 @@ describe("figures while accounts wait", () => {
         };
       };
       expect(await moved(world)).toEqual(await moved(alone));
-      expect(await world.held()).toEqual(twins.map((a) => `plaid:${a.key}`).sort());
-      for (const twin of twins) expect(await world.everywhere(twin.key)).toEqual([]);
+      expect(await world.held()).toEqual(asked.map((a) => `plaid:${a.key}`).sort());
+      for (const twin of asked) expect(await world.everywhere(twin.key)).toEqual([]);
     });
 });
