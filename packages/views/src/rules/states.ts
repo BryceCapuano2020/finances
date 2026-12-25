@@ -1,4 +1,4 @@
-import { applyRule, type Rule, type Snapshot, type Transaction } from "@finances/core";
+import { applyRule, listedCount, type Rule, type Snapshot, type Transaction } from "@finances/core";
 
 export interface TxState {
   id: string;
@@ -51,3 +51,9 @@ export const applyStates = (snapshot: Snapshot, states: TxState[]): Snapshot => 
     }),
   };
 };
+
+export const updatedCount = (snapshot: Snapshot, states: TxState[]): number =>
+  listedCount(
+    applyStates(snapshot, states),
+    states.map((s) => s.id),
+  );

@@ -7,7 +7,7 @@ import { useAction } from "../../hooks/useAction.ts";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
 import type { Snapshot } from "../../lib/merchant.ts";
-import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
+import { applyStates, ruleChanges, type TxState, updatedCount } from "../../lib/rules.ts";
 import { restoreBody } from "../../lib/ruleView.ts";
 import { inBackground } from "../../telemetry/index.ts";
 
@@ -146,7 +146,8 @@ export const useRuleActions = () => {
       (s) => applyStates(s, after),
       () => Promise.resolve(),
     );
-    toast.show(`Rule saved, ${after.length} updated`, {
+    const updated = updatedCount(latestSnapshot.current, after);
+    toast.show(updated ? `Rule saved, ${updated} updated` : "Rule saved", {
       label: "Undo",
       run: () =>
         run(async () => {

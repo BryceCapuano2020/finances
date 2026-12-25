@@ -72,6 +72,35 @@ test("live mode sends the saved rule id and restores only what changed", async (
   expect(restored.rows.map((r: { id: string }) => r.id)).toEqual([pine?.id]);
 });
 
+test("a pending charge its posted row replaced is not counted as updated", async ({ page }) => {
+  const snapshot = demoSnapshot();
+  const pine = snapshot.transactions.find((t) => t.merchant === "Pine Street Hardware");
+  if (!pine) throw new Error("no demo row");
+  const waiting = { ...pine, id: "waiting", pending: true };
+  snapshot.transactions.push(waiting);
+  const made = {
+    id: "made",
+    criteria: { merchant: { op: "eq", value: pine.merchant } },
+    actions: { setCategoryId: "shopping" },
+  };
+  const state = (id: string, categoryId: string | null) => ({
+    id,
+    categoryId,
+    merchant: pine.merchant,
+  });
+  await openLive(page, "/settings/rules", {
+    "GET /api/snapshot": respond(200, snapshot),
+    "PUT /api/rules/order": respond(200, []),
+    "POST /api/rules": respond(200, made),
+    "POST /api/rules/apply": respond(200, {
+      before: [state(pine.id, null), state(waiting.id, null)],
+      after: [state(pine.id, "shopping"), state(waiting.id, "shopping")],
+    }),
+  });
+  await newRule(page, pine.merchant, "Shopping");
+  await expect(page.getByText("Rule saved, 1 updated")).toBeVisible();
+});
+
 test("the editor closes before applying a saved rule to old transactions finishes", async ({
   page,
 }) => {
