@@ -124,14 +124,22 @@ export const editMovesOlderTotals = (
   );
 };
 
-type Linked = Pick<Snapshot, "older" | "paybackLinks" | "transferPairs"> & {
-  transactions: readonly (OlderEdit & {
-    id: string;
-    date: IsoDate;
-    splits?: unknown;
-    amountCents: number;
-  })[];
-};
+const fixedIds = ({ categories }: Partial<Pick<Snapshot, "categories">>): string =>
+  (categories ?? [])
+    .filter((c) => c.variability === "fixed")
+    .map((c) => c.id)
+    .sort()
+    .join();
+
+type Linked = Pick<Snapshot, "older" | "paybackLinks" | "transferPairs"> &
+  Partial<Pick<Snapshot, "schedule" | "categories">> & {
+    transactions: readonly (OlderEdit & {
+      id: string;
+      date: IsoDate;
+      splits?: unknown;
+      amountCents: number;
+    })[];
+  };
 
 const linkEnds = (of: Linked): Map<string, [string, string]> =>
   new Map([
@@ -148,6 +156,7 @@ const linkEnds = (of: Linked): Map<string, [string, string]> =>
 export const editCrossesOlder = (before: Linked, after: Linked): boolean => {
   const { older } = before;
   if (!older) return false;
+  if (after.schedule !== before.schedule || fixedIds(after) !== fixedIds(before)) return true;
   const loaded = new Map(before.transactions.map((t) => [t.id, t]));
   const tied = new Set(older.tied);
   if (after.transactions !== before.transactions)
