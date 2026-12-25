@@ -7,3 +7,4 @@
 - It counts in net worth from the day it is made, or from its earliest row. Its arrival is not a gain.
 - It is no import. Linking a bank never offers it, no sync reads it, statements are not imported into it, it is never merged, and the never posted and duplicate checks leave its rows alone.
 - It can be closed. It can be deleted once it holds no rows.
+- Charges added by hand go only to accounts made by hand. Monarch also lets them into synced accounts. We do not, because the bank's own row would count the charge twice and nothing may merge a row added by hand.

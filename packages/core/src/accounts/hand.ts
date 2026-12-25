@@ -19,6 +19,8 @@ export const withHandBalances = (accounts: Account[], days: HandDay[]): Account[
       : a,
   );
 
+export const FIRST_HAND_DAY = "2000-01-01";
+
 export const handBalances = (openings: HandDay[], days: HandDay[]): DatedBalance[] =>
   openings.flatMap(({ accountId, date: openedOn, cents }) => {
     const moved = new Map<IsoDate, Cents>([[openedOn, 0]]);

@@ -1,3 +1,4 @@
+import { FIRST_HAND_DAY } from "../accounts/hand.ts";
 import { fieldRows } from "../changes/rows.ts";
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
 import type { IsoDate } from "../domain.ts";
@@ -124,6 +125,8 @@ export const updateTransaction: Command<TransactionEdit> = {
 
   plan([transaction, current], { id, set, today }, now) {
     if (!transaction) return { ok: false, code: "not_found", message: "transaction not found" };
+    if (set.date !== undefined && set.date < FIRST_HAND_DAY && id.startsWith("hand:"))
+      return { ok: false, code: "invalid_input", message: "date cannot be before 2000" };
     if (set.date !== undefined && set.date > (today ?? now.slice(0, 10)))
       return { ok: false, code: "invalid_input", message: "date cannot be after today" };
     const values = { ...nextOverride(current ?? null, set), updated_at: now };

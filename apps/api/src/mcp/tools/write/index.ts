@@ -1,4 +1,5 @@
 import type { ToolDef } from "../../contract.ts";
+import { addTransactionTool } from "./add-transaction.ts";
 import { saveSavedFilterTool } from "./filters.ts";
 import { importStatementTool } from "./import.ts";
 import {
@@ -45,6 +46,7 @@ export const WRITE_TOOLS = [
   mergeCategoriesTool,
   saveTagTool,
   saveSavedFilterTool,
+  addTransactionTool,
   createAccountTool,
   deleteAccountTool,
   updateAccountTool,

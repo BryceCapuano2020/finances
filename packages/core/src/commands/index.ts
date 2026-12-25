@@ -1,3 +1,4 @@
+export { type AddTransaction, addTransaction } from "./add-transaction.ts";
 export { adoptHistory, adoptHistoryArgs } from "./adopt-history.ts";
 export { applyBankChanges, applyBankChangesArgs } from "./apply-bank-changes.ts";
 export {
