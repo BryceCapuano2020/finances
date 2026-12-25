@@ -1,5 +1,7 @@
+import { demoSnapshot } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo, openTransactionRows } from "./helpers.ts";
+import { openLive, respond } from "./liveApi.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -39,4 +41,30 @@ test("the rule behind a category opens its page", async ({ page }) => {
 test("a rule that is gone", async ({ page }) => {
   await openDemo(page, "/settings/rules/view/gone");
   await expect(page.locator("h1")).toHaveText("Rule not found");
+});
+
+test("delete goes back to Rules, and Undo saves each rule once in its old place", async ({
+  page,
+}) => {
+  const snapshot = demoSnapshot();
+  const ids = snapshot.rules.map((r) => r.id);
+  const sent: string[][] = [];
+  await openLive(page, "/settings/rules/view/rule2", {
+    "GET /api/snapshot": respond(200, snapshot),
+    "DELETE /api/rules/rule2": respond(200),
+    "POST /api/rules": respond(201, {
+      ...snapshot.rules.find((r) => r.id === "rule2"),
+      id: "made",
+    }),
+    "PUT /api/rules/order": async (r) => {
+      sent.push(r.request().postDataJSON().ids);
+      await r.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    },
+  });
+  await page.locator(".obj-delete").click();
+  await expect(page).toHaveURL(/#\/settings\/rules$/);
+  await expect(page.locator('[data-rule="rule2"]')).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator('[data-rule="made"]')).toHaveCount(1);
+  await expect.poll(() => sent.at(-1)).toEqual(ids.map((id) => (id === "rule2" ? "made" : id)));
 });

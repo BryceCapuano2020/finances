@@ -10,8 +10,9 @@ import { monthLabel } from "../../lib/dates.ts";
 import { categoryHref, ruleEditHref } from "../../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
-import { numberRules, thenView, whenView } from "../../lib/ruleView.ts";
+import { thenView, whenView } from "../../lib/ruleView.ts";
 import { navigate } from "../../router.ts";
+import { useRuleActions } from "../rules/useRuleActions.ts";
 import { GrowSentinel } from "../transactions/GrowSentinel.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
@@ -33,6 +34,7 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
   }, [rows, snapshot]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
   const list = useTxList(rows, nets, transfers, all);
+  const { removeOne } = useRuleActions();
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const rule = snapshot.rules.find((r) => r.id === id);
   const target = { kind: "rule" as const, id };
@@ -54,7 +56,8 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
   const when = whenView(rule, snapshot.accounts);
   const then = thenView(rule, snapshot.categories, snapshot.tags ?? []);
   const category = snapshot.categories.find((c) => c.id === then.category?.id);
-  const name = [when.lead, when.main].filter(Boolean).join(" ");
+  const condition = [when.lead, when.main].filter(Boolean).join(" ");
+  const name = condition.charAt(0).toUpperCase() + condition.slice(1);
   const bars: BarDatum[] = activity.months.map((m) => ({
     key: m.month,
     label: `${monthLabel(m.month)} ${m.count}`,
@@ -76,19 +79,25 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
         scrub={hovered ? { label: monthLabel(hovered.key), cents: hovered.cents } : null}
         onClose={onClose}
         onEdit={() => navigate(ruleEditHref(id))}
+        onDelete={() => {
+          removeOne(rule);
+          navigate("#/settings/rules");
+        }}
       >
         <div className="obj-props">
-          <PropertyRow label="When">
-            <span>
-              {name}
-              {when.extras.map((x) => (
-                <span className="muted" key={x}>
-                  {" "}
-                  and {x}
-                </span>
-              ))}
-            </span>
-          </PropertyRow>
+          {when.extras.length ? (
+            <PropertyRow label="When">
+              <span>
+                {name}
+                {when.extras.map((x) => (
+                  <span className="muted" key={x}>
+                    {" "}
+                    and {x}
+                  </span>
+                ))}
+              </span>
+            </PropertyRow>
+          ) : null}
           <PropertyRow label="Then">
             {category ? (
               <a className="pill" href={categoryHref(category.id)}>
@@ -100,9 +109,6 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
               <span key={n}>{n}</span>
             ))}
             {then.none ? <span className="muted">No actions</span> : null}
-          </PropertyRow>
-          <PropertyRow label="Order">
-            <span className="num">{numberRules(snapshot.rules).get(id)}</span>
           </PropertyRow>
           <PropertyRow
             label="Average month"
