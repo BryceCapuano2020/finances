@@ -18,7 +18,7 @@ export interface CategorySection<T = Transaction> {
 export const categorySections = <T extends Transaction>(
   snapshot: Snapshot,
   rows: T[],
-  options: ViewOptions,
+  options: ViewOptions & { categoryIds?: readonly string[] | undefined },
 ): CategorySection<T>[] => {
   const byId = new Map(rows.map((t) => [t.id, t]));
   return categoryGroupsView(snapshot, rows, options).map((group) => {

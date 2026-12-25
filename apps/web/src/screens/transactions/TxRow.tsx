@@ -1,4 +1,11 @@
-import { type BankHit, type Category, isExcluded, type NetCost } from "@finances/core";
+import {
+  asPart,
+  type BankHit,
+  type Category,
+  type CategoryPart,
+  isExcluded,
+  type NetCost,
+} from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
@@ -15,6 +22,7 @@ export const TxRow = memo(
   ({
     tx,
     icon,
+    part,
     category,
     tagIds,
     tagNames,
@@ -37,6 +45,7 @@ export const TxRow = memo(
   }: {
     tx: Transaction;
     icon?: boolean;
+    part?: CategoryPart | undefined;
     category: Category | undefined;
     tagIds: string[] | undefined;
     tagNames: ReadonlyMap<string, string>;
@@ -58,10 +67,11 @@ export const TxRow = memo(
     onClosePicker: () => void;
   }) => {
     const excluded = isExcluded(tx);
+    const drawn = part ? asPart(tx, part) : tx;
     // Core gives a figure for every row that counts toward its heading. A row without one does not, and is muted, except income, which stays green.
     const uncounted = shownCents === undefined;
     const amount = txAmount(
-      tx,
+      drawn,
       category,
       isTransfer,
       shownAsNet ? undefined : shownCents,
@@ -136,8 +146,8 @@ export const TxRow = memo(
                 </span>
               ))}
             </span>
-            <span className={category || tx.splits ? "muted" : "caution"}>
-              {tx.splits ? "Split" : (category?.name ?? "Uncategorized")}
+            <span className={category || drawn.splits ? "muted" : "caution"}>
+              {drawn.splits ? "Split" : (category?.name ?? "Uncategorized")}
             </span>
             <span className={`num r ${amount.tone}`}>
               {amount.text}

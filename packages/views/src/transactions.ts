@@ -1,5 +1,7 @@
 import {
   accountFilterOptions,
+  asPart,
+  categoryParts,
   dayTotals,
   filterTransactions,
   isExcluded,
@@ -210,10 +212,16 @@ const groupsOf = (
   grouping: "day" | "category",
   inReview: ReadonlySet<string>,
   limit: number,
+  categoryIds: string[] | undefined,
 ) => {
   const { snapshot, money } = view;
-  const options = { whole: money.whole };
-  const row = listRows(view, inReview);
+  const options = { whole: money.whole, categoryIds };
+  const parts = categoryParts(snapshot, rows, categoryIds);
+  const draw = listRows(view, inReview);
+  const row = (t: Transaction, figures: Heading) => {
+    const part = parts.get(t.id);
+    return part ? draw(asPart(t, part), { ...figures, partial: new Set() }) : draw(t, figures);
+  };
   if (grouping === "category")
     return categorySections(snapshot, rows, options).map((s) => ({
       key: s.group.key,
@@ -252,7 +260,8 @@ export const transactions: View = (context, params: Params = {}) => {
   const { rows, inReview } = listed(view, filters.query, month, context.older ?? []);
   const spent = month ? listedSpentCents(snapshot, rows, filters.query.categoryIds) : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
-  const groups = groupsOf(view, rows, grouping, inReview, limit);
+  const { categoryIds } = filters.query;
+  const groups = groupsOf(view, rows, grouping, inReview, limit, categoryIds);
   const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
   return {
     title: "Transactions",

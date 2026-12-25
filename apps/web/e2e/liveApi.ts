@@ -15,6 +15,7 @@ const json = (body: unknown) => ({ contentType: "application/json", body: JSON.s
 export const fakeGet = (path: string): unknown => {
   if (path === "/api/snapshot") return demoSnapshot();
   if (path === "/api/transactions") return demoSnapshot().transactions;
+  if (path === "/api/transactions/total") return null;
   if (path === "/api/sync-status") return demoSyncs();
   if (path === "/api/plaid/items") return { items: demoPlaidItems() };
   if (path === "/api/saved-filters") return demoSavedFilters();
