@@ -1,5 +1,8 @@
+import { longDay } from "@finances/core";
+
+export { longDay, shortDay, shortDay as sinceDate } from "@finances/core";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const parts = (iso: string): [number, number, number] => {
   const [y = 0, m = 1, d = 1] = iso.split("-").map(Number);
@@ -41,14 +44,9 @@ export const monthLabel = (month: string): string => {
   return `${MONTHS[m - 1]} ${y}`;
 };
 
-export const sinceDate = (iso: string, today: string): string =>
-  iso.slice(0, 4) === today.slice(0, 4) ? shortDate(iso) : `${shortDate(iso)}, ${iso.slice(0, 4)}`;
-
-export const longDay = (iso: string): string => `${WEEKDAYS[weekday(iso)]}, ${shortDate(iso)}`;
-
 export const dateInputLabel = (iso: string): string => `${shortDate(iso)}, ${iso.slice(0, 4)}`;
 
-export const fullDate = (iso: string): string => `${longDay(iso)}, ${iso.slice(0, 4)}`;
+export const fullDate = (iso: string): string => `${longDay(iso, iso)}, ${iso.slice(0, 4)}`;
 
 export const agoLabel = (iso: string, nowMs: number): string => {
   const minutes = Math.max(0, Math.round((nowMs - Date.parse(iso)) / 60_000));

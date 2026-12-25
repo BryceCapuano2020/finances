@@ -1,4 +1,5 @@
 import {
+  addDays,
   type Snapshot as CoreSnapshot,
   editWithEvidence,
   longerStart,
@@ -21,7 +22,33 @@ export const readSaved = async (path: string): Promise<Snapshot> => {
   }
 };
 
-export const useLongerSnapshot = (wanted: boolean) => {
+const READ_DAYS = 730;
+
+const readBack = async (today: string, since: string, enough: (read: Snapshot) => boolean) => {
+  const reach = (to: string) => {
+    const furthest = addDays(to, -READ_DAYS);
+    return since > furthest ? since : furthest;
+  };
+  const span = (from: string, to: string) => readSaved(`/api/snapshot?from=${from}&to=${to}`);
+  let from = reach(today);
+  let read = await span(from, today);
+  while (from > since && !enough(read)) {
+    const to = addDays(from, -1);
+    from = reach(to);
+    const older = await span(from, to);
+    read = {
+      ...older,
+      ...(read.mergedKeepIds ? { mergedKeepIds: read.mergedKeepIds } : {}),
+      asOf: read.asOf,
+      transactions: [...read.transactions, ...older.transactions],
+    };
+  }
+  return read;
+};
+
+const never: (read: Snapshot) => boolean = () => false;
+
+export const useLongerSnapshot = (wanted: boolean, since?: string, enough = never) => {
   const { snapshot, today, hiddenIds } = useData();
   const [read, setRead] = useState<{ of: Snapshot; longer: Snapshot | null }>();
   useEffect(() => {
@@ -30,14 +57,14 @@ export const useLongerSnapshot = (wanted: boolean) => {
     const keep = (longer: Snapshot | null) => {
       if (current) setRead({ of: snapshot, longer });
     };
-    readSaved(`/api/snapshot?from=${longerStart(today)}&to=${today}`).then(
+    readBack(today, since ?? longerStart(today), (s) => !current || enough(s)).then(
       (s) => keep(presentAccounts(withoutTransactions(s, hiddenIds))),
       () => keep(null),
     );
     return () => {
       current = false;
     };
-  }, [wanted, snapshot, today, hiddenIds]);
+  }, [wanted, since, enough, snapshot, today, hiddenIds]);
   const mine = wanted && read?.of === snapshot ? read : undefined;
   return {
     longer: mine?.longer ?? undefined,

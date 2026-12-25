@@ -154,7 +154,7 @@ export const categoryPage: View = (context, params: Params = {}) => {
       const total = rows.filter((t) => t.date === g.date).length > 1 ? shown.totals.get(g.date) : 0;
       return {
         date: g.date,
-        title: longDay(g.date),
+        title: longDay(g.date, view.today),
         total: total ? money.formatNet(total) : null,
         rows: g.items.map(row),
       };

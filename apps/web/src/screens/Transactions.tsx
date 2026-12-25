@@ -75,7 +75,7 @@ const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
   id !== null && group.items.some((t) => t.id === id);
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, allAccounts, hiddenIds } = useData();
+  const { snapshot, today, savedFilters, allAccounts, hiddenIds } = useData();
   const { categories } = snapshot;
   const toast = useToast();
   const titleOf = useChargeTitle();
@@ -568,6 +568,7 @@ export const Transactions = () => {
           ) : null}
           {shownDays.map((g) => (
             <DayGroup
+              today={today}
               key={g.date}
               group={g}
               spendCents={daySpend.totals.get(g.date) ?? 0}

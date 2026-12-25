@@ -19,6 +19,7 @@ const transactions = [
   tx("3", "Corner Market", "2030-12-09", -1250),
 ];
 const data = {
+  today: "2030-12-31",
   transactions,
   accounts: [{ id: "a1", name: "Everyday Checking 0000" } as Account],
   categories: [{ id: "c1", name: "Groceries" } as Category],
@@ -27,6 +28,7 @@ const data = {
 describe("paletteResults search folding", () => {
   const withNames = (names: string[]) => ({
     ...data,
+    today: data.today,
     transactions: names.map((n, i) => tx(`n${i}`, n)),
   });
   it("finds non-Latin merchant names", () => {
@@ -92,10 +94,12 @@ describe("paletteResults", () => {
       ...tx("v", "Venmo", "2030-12-03", -4000),
       rawDescription: "VENMO PAYMENT Riley Chen",
     } as Transaction;
-    const out = paletteResults("riley", { transactions: [venmo] });
+    const out = paletteResults("riley", { today: data.today, transactions: [venmo] });
     expect(out[0]).toMatchObject({ kind: "transaction", label: "Riley Chen" });
     expect(
-      paletteResults("venmo", { transactions: [venmo] }).some((r) => r.kind === "merchant"),
+      paletteResults("venmo", { today: data.today, transactions: [venmo] }).some(
+        (r) => r.kind === "merchant",
+      ),
     ).toBe(false);
   });
   it("finds a Venmo payment by its source even when the merchant is the person", () => {
@@ -103,11 +107,12 @@ describe("paletteResults", () => {
       ...tx("v", "Riley Chen", "2030-12-03", -4000),
       rawDescription: "VENMO PAYMENT Riley Chen",
     } as Transaction;
-    const out = paletteResults("venmo", { transactions: [venmo] });
+    const out = paletteResults("venmo", { today: data.today, transactions: [venmo] });
     expect(out[0]).toMatchObject({ kind: "transaction", label: "Riley Chen" });
   });
   it("lists one merchant for names that display the same", () => {
     const out = paletteResults("harbor", {
+      today: data.today,
       transactions: [
         tx("a", "TST* HARBOR RAMEN"),
         tx("b", "Harbor Ramen", "2030-12-02"),
@@ -211,6 +216,7 @@ describe("ghostCompletion", () => {
 
 describe("in place commands", () => {
   const rich = {
+    today: data.today,
     transactions: transactions.map((t, i) => ({ ...t, categoryId: i === 1 ? "c2" : null })),
     accounts: [{ id: "a1", name: "Everyday Checking 0000" } as Account],
     categories: [

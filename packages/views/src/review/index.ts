@@ -91,7 +91,7 @@ const cardFor = (view: Prepared, item: ReviewItem, tx: Transaction, reviewed: bo
     kind: item.kind,
     compact: refund,
     ...face(tx),
-    date: longDay(tx.date),
+    date: longDay(tx.date, view.today),
     account: snapshot.accounts.find((a) => a.id === tx.accountId)?.name ?? "",
     chips: [
       ...(reviewed ? ["Reviewed"] : []),

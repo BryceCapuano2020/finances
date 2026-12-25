@@ -4,7 +4,7 @@ import { monthParam } from "./budget.ts";
 import type { BudgetCell } from "./budget-cells.ts";
 import { type IconKey, iconFor } from "./category-icon.ts";
 import { type Params, prepare, text, type View, type ViewContext } from "./context.ts";
-import { shortDate } from "./dates.ts";
+import { shortDate, shortDay } from "./dates.ts";
 
 const STATUS: Record<BillView["status"] | "cleared", { key: string; label: string }> = {
   paid: { key: "paid", label: "Paid" },
@@ -19,11 +19,11 @@ export const billPage = (context: ViewContext, params: Params = {}) => {
   const current = monthOf(today);
   const id = text(params, "id") ?? "";
   const bill = billView(snapshot, month, today, id, { whole: money.whole });
-  return { bill, snapshot, month, current, money };
+  return { bill, snapshot, month, current, money, today };
 };
 
 export const bill: View = (context, params) => {
-  const { bill: found, snapshot, month, current, money } = billPage(context, params);
+  const { bill: found, snapshot, month, current, money, today } = billPage(context, params);
   if (!found) return { missing: "Bill not found", page: null };
   const category = snapshot.categories.find((c) => c.id === found.categoryId);
   const readOnly = month < current;
@@ -59,7 +59,7 @@ export const bill: View = (context, params) => {
       month,
       payments: found.payments.map((p) => ({
         id: p.id,
-        date: shortDate(p.date),
+        date: shortDay(p.date, today),
         amount: money.formatDollars(p.shownCents),
       })),
       canNotABill: found.streamIds.length > 0,

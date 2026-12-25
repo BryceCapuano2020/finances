@@ -12,7 +12,8 @@ import { Button } from "../../components/Button.tsx";
 import { MoneyInput } from "../../components/MoneyField.tsx";
 import { Select, type SelectOption } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
-import { shortDate } from "../../lib/dates.ts";
+import { useData } from "../../data.tsx";
+import { shortDay } from "../../lib/dates.ts";
 import { createGate } from "../../lib/exclusive.ts";
 import { formatSigned } from "../../lib/format.ts";
 import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
@@ -119,9 +120,10 @@ const Line = ({
 
 const PreviewSource = ({ tx, account }: { tx: Transaction; account: string }) => {
   const { venmo } = useRowTitle(tx);
+  const { today } = useData();
   return (
     <small className="muted">
-      {[venmo ? "Venmo" : null, shortDate(tx.date), account].filter(Boolean).join(", ")}
+      {[venmo ? "Venmo" : null, shortDay(tx.date, today), account].filter(Boolean).join(", ")}
     </small>
   );
 };

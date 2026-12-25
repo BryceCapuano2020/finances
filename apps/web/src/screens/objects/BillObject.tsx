@@ -11,7 +11,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
 import { NOT_SAVED_TRY_AGAIN, PLAN_NOT_SAVED } from "../../lib/copy.ts";
-import { shortDate } from "../../lib/dates.ts";
+import { shortDate, shortDay } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
 import { categoryHref } from "../../lib/hashRoute.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
@@ -119,7 +119,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
             {bill.payments.map((p) => (
               <li key={p.id}>
                 <a className="obj-row" href={transactionHref(p.id)} data-bill-payment={p.id}>
-                  <span className="obj-row-main">{shortDate(p.date)}</span>
+                  <span className="obj-row-main">{shortDay(p.date, today)}</span>
                   <span className="num">{formatDollars(p.shownCents)}</span>
                 </a>
               </li>

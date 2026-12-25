@@ -1,26 +1,20 @@
-import {
-  accountLead,
-  accountRowIds,
-  accountRowName,
-  accountTransactions,
-  addDays,
-  isImportedTotal,
-  paybackNet,
-} from "@finances/core";
+import { accountLead, accountRowName, addDays, isImportedTotal, paybackNet } from "@finances/core";
 import { useEffect, useMemo } from "react";
 import { Sparkline } from "../../charts/Sparkline.tsx";
+import { ErrorText } from "../../components/ErrorText.tsx";
 import { HistoryList } from "../../components/object/HistoryList.tsx";
 import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayout.tsx";
 import { PropertyRow } from "../../components/object/PropertyRow.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { SPARK_DAYS, useAccountHistory } from "../../hooks/useAccountHistory.ts";
+import { useAccountRows } from "../../hooks/useAccountRows.ts";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { balanceSeries } from "../../lib/accountData.ts";
 import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
 import { accountBalance, rowShown } from "../../lib/format.ts";
 import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
-import { brandTransactions, coreSnapshot, coreTransactions } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
 import { readLocation, replace, setParams } from "../../router.ts";
 import { AccountLogo } from "../accounts/AccountLogo.tsx";
@@ -34,9 +28,10 @@ import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
 
 const LATEST = 10;
+const LIST_HEIGHT = 120;
 
 export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
-  const { snapshot, allAccounts, today } = useData();
+  const { allAccounts, today } = useData();
   const account = allAccounts.find((a) => a.id === id && !a.closedOn && !isImportedTotal(a));
   const target = useMemo(() => ({ kind: "account" as const, id }), [id]);
   const history = useActivity(null, target);
@@ -44,21 +39,13 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
   const checks = useAccountChecks();
   const save = useSaveAccount();
   const toast = useToast();
-  const source = useMemo(
-    () => ({ accounts: allAccounts, transactions: coreTransactions(snapshot.transactions) }),
-    [allAccounts, snapshot.transactions],
-  );
-  const all = useMemo(
-    () =>
-      brandTransactions(accountTransactions(coreSnapshot(snapshot), id, { accounts: allAccounts })),
-    [snapshot, allAccounts, id],
-  );
+  const { accountIds, read, all, loading, failed } = useAccountRows(id, LATEST);
   const rows = useMemo(() => all.slice(0, LATEST), [all]);
   const nets = useMemo(() => {
-    const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
-    return new Map(rows.map((t) => [t.id, paybackNet(t, snapshot.paybackLinks ?? [], byId)]));
-  }, [rows, snapshot.transactions, snapshot.paybackLinks]);
-  const list = useTxList(rows, nets, transferIds(snapshot.transferPairs), all);
+    const byId = new Map(read.transactions.map((t) => [t.id, t]));
+    return new Map(rows.map((t) => [t.id, paybackNet(t, read.paybackLinks ?? [], byId)]));
+  }, [rows, read]);
+  const list = useTxList(rows, nets, transferIds(read.transferPairs), all, read);
   const lead = accountLead(allAccounts, id);
   const movedTo =
     lead !== id && allAccounts.some((a) => a.id === lead && !a.closedOn) ? lead : null;
@@ -167,10 +154,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
           aside={
             <a
               className="obj-all"
-              href={buildHash(
-                "/spending/transactions",
-                queryToParams({ accountIds: accountRowIds(source, id) }),
-              )}
+              href={buildHash("/spending/transactions", queryToParams({ accountIds }))}
               data-all-transactions
             >
               All transactions
@@ -179,6 +163,8 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
         >
           <div className="obj-tx" data-account-transactions>
             {list.days}
+            {loading ? <PlaceSkeleton height={LIST_HEIGHT} /> : null}
+            {failed ? <ErrorText message="Could not load the transactions" /> : null}
           </div>
         </ObjectSection>
         <ObjectSection title="History">

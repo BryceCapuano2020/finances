@@ -1,3 +1,4 @@
+import type { IsoDate } from "@finances/core";
 import { memo } from "react";
 import { longDay } from "../../lib/dates.ts";
 import { formatNet } from "../../lib/format.ts";
@@ -10,10 +11,15 @@ const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
 export const DayGroup = memo(
-  ({ group, spendCents, ...rows }: RowsProps & { group: Group; spendCents: number }) => (
+  ({
+    group,
+    spendCents,
+    today,
+    ...rows
+  }: RowsProps & { group: Group; spendCents: number; today: IsoDate }) => (
     <section aria-label={group.date}>
       <h2 className="day-head">
-        <span>{longDay(group.date)}</span>
+        <span>{longDay(group.date, today)}</span>
         <DaySpend cents={spendCents} />
       </h2>
       <TxRows items={group.items} {...rows} />
