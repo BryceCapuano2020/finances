@@ -23,7 +23,7 @@ const row = s.obj({
   institution: s.str(),
   type: s.str(),
   group: s.oneOf(["assets", "debts"]),
-  balance_cents: s.cents(),
+  balance_cents: s.nullable(s.cents()),
   source: s.str(),
   has_bank_feed: s.bool(),
   hidden: s.bool(),
@@ -45,7 +45,7 @@ const filterEntry = s.obj({ id: s.str(), name: s.str(), account_ids: s.arr(s.str
 export const listAccounts = readTool({
   name: "list_accounts",
   title: "List accounts",
-  description: `Accounts with type, balance, source, sync state, plus Transactions filter names (filter_entries) with ids. history_account_ids: pass to search_transactions account for what its page's All transactions link lists. include_hidden adds hidden and closed. ${THIRD_PARTY_TEXT}`,
+  description: `Accounts with type, balance (null: not known), source, sync state, and Transactions filter names (filter_entries) with ids. history_account_ids: search_transactions account value for its page's All transactions. include_hidden adds hidden, closed. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     include_hidden: s.opt(s.bool()),
     ...PAGING,
@@ -57,8 +57,7 @@ export const listAccounts = readTool({
     ...pageOf(row),
   }),
   async run(input, ctx) {
-    // The output has no way to say unknown, and 0 would be a lie.
-    const all = (await ctx.ledger.accounts()).filter((a) => a.balanceMissing !== "never");
+    const all = await ctx.ledger.accounts();
     const shown = input.include_hidden ? all : all.filter((a) => !a.closedOn && !a.hidden);
     const grouped = groupAccounts(shown);
     const offset = readCursor(input.cursor, input.include_hidden ? "all" : "open");
@@ -99,7 +98,7 @@ export const listAccounts = readTool({
       institution: a.institution,
       type: a.type,
       group: isDebt(a) ? ("debts" as const) : ("assets" as const),
-      balance_cents: a.balanceCents,
+      balance_cents: a.balanceMissing === "never" ? null : a.balanceCents,
       source: a.source,
       has_bank_feed: a.source === "plaid",
       hidden: a.hidden === true,

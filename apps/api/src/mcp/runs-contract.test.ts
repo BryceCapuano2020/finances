@@ -9,8 +9,8 @@ const file = JSON.parse(
 ) as ContractFile;
 
 describe("the run tools in the contract", () => {
-  it("keeps version 2 with nothing breaking", () => {
-    expect(file.version).toBe(2);
+  it("keeps version 3 with nothing breaking", () => {
+    expect(file.version).toBe(3);
     expect(breakingChanges(file.baseline, file.tools)).toEqual([]);
     expect(breakingChanges(file.baseline, snapshotTools(TOOLS))).toEqual([]);
   });
@@ -18,9 +18,8 @@ describe("the run tools in the contract", () => {
   it("leaves undo_sync_run exactly as the baseline has it", () => {
     const was = file.baseline.find((t) => t.name === "undo_sync_run");
     const now = file.tools.find((t) => t.name === "undo_sync_run");
-    const { drop_edits, ...kept } = now?.input.properties ?? {};
-    expect(drop_edits).toBeDefined();
-    expect({ ...now, input: { ...now?.input, properties: kept } }).toEqual(was);
+    expect(now).toEqual(was);
+    expect(now?.input.properties?.drop_edits).toBeDefined();
     expect(now?.input.required).toEqual(["run_id"]);
   });
 

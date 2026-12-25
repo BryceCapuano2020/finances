@@ -2,7 +2,11 @@ import { demoSnapshot } from "@finances/core";
 import { views } from "@finances/views";
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
+import { call, readContext } from "../../../test/mcp-read.ts";
 import { fakePlaid, plaidEnv, plaidLedger, seedItem } from "../../../test/plaid/fake.ts";
+import { linkWorld } from "../../../test/plaid/link-world.ts";
+import { listAccounts } from "../../mcp/tools/read/accounts.ts";
+import { getNetWorth } from "../../mcp/tools/read/networth.ts";
 import { runPlaidSync } from "./source.ts";
 
 const account = (type: string, current: number | null, available: number | null = null) => ({
@@ -88,4 +92,36 @@ it("dates an unchanged balance by the last day the bank gave it", async () => {
   await sync("2030-11-01", account("depository", 50));
   await sync("2030-11-02", account("depository", 50));
   expect((await sync("2030-11-05", account("depository", null))).updated).toBe("2030-11-02");
+});
+
+it("tells an assistant of an unknown balance with null, as the app shows it", async () => {
+  const db = testD1();
+  const items = await seedItem(db);
+  const { ledger } = plaidLedger(db);
+  const now = () => new Date("2030-11-01T12:00:00Z");
+  await items.requestSync("item-1", now().toISOString());
+  const fake = fakePlaid({
+    "/accounts/get": { accounts: [account("credit", null)] },
+    "/item/get": { item: { products: [] } },
+  });
+  await runPlaidSync(plaidEnv(db), { fetch: fake.fetchFn, now });
+  const ctx = () => readContext({}, { ledger, today: "2030-11-01", now: now().toISOString() });
+  expect((await call(listAccounts, {}, ctx())).data).toMatchObject({
+    rows: [{ id: "plaid:a", balance_cents: null }],
+  });
+  expect((await call(getNetWorth, { response_format: "detailed" }, ctx())).data).toMatchObject({
+    groups: [
+      { group: "credit", total_cents: null, accounts: [{ id: "plaid:a", balance_cents: null }] },
+    ],
+  });
+});
+
+it("compares no balance in the link preview when the bank gave none", async () => {
+  const world = await linkWorld(3);
+  world.listed.splice(1);
+  Object.assign(world.listed[0]?.balances ?? {}, { current: null, available: null });
+  const preview = await (await world.send("/items/item-1/preview")).json();
+  expect(preview).toMatchObject({
+    accounts: [{ plaidAccount: "plaid:acc_chk", monarchAccount: "monarch:m1", tieOut: null }],
+  });
 });
