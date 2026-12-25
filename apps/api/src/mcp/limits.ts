@@ -4,6 +4,7 @@ import { bumpUsage } from "../db/usage.ts";
 export const LIMITS = {
   previewAboveRows: 100,
   previewTtlMs: 10 * 60_000,
+  codeClaimTtlMs: 10 * 60_000,
   callsPerMinute: 60,
   idempotencyTtlMs: 24 * 60 * 60_000,
   resultPolls: 20,

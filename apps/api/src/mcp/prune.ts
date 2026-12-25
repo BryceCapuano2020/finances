@@ -8,6 +8,7 @@ export const pruneMcp = async (db: D1Database, now: Date) => {
   await db.batch([
     db.prepare("DELETE FROM mcp_auth_requests WHERE expires_at <= ?").bind(at),
     db.prepare("DELETE FROM mcp_previews WHERE expires_at <= ?").bind(at),
+    db.prepare("DELETE FROM mcp_code_claims WHERE expires_at <= ?").bind(at),
     db
       .prepare("DELETE FROM mcp_idempotency WHERE created_at <= ?")
       .bind(ago(LIMITS.idempotencyTtlMs)),

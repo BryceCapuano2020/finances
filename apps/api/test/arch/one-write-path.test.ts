@@ -25,6 +25,7 @@ const INFRA_TABLES = new Set([
   "mcp_usage",
   "mcp_previews",
   "mcp_idempotency",
+  "mcp_code_claims",
 ]);
 
 const BURN_DOWN: Record<string, number> = {

@@ -142,7 +142,10 @@ export const REGISTRY: TableEntry[] = [
   ),
   user("transfer_pairs", "id out_id in_id confirmed dismissed"),
   user("view_settings", "id spending_chart compare_to"),
-  ...unexported("secret", "mcp_auth_requests mcp_idempotency mcp_previews oauth_tokens"),
+  ...unexported(
+    "secret",
+    "mcp_auth_requests mcp_code_claims mcp_idempotency mcp_previews oauth_tokens",
+  ),
   ...unexported(
     "operator",
     "check_alerts check_snapshots institution_logos plaid_webhook_seen sqlite_sequence write_guards",

@@ -72,6 +72,7 @@ INSERT INTO plaid_webhook_seen VALUES ('drill-hash', '2026-01-02T00:00:00Z');
 INSERT INTO mcp_connections (id, client_id, client_name, user_id, scopes, created_at, last_used_at)
 VALUES ('drill-mc', 'drill-client', 'Drill Agent', 'drill-user', 'read', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z');
 INSERT INTO mcp_auth_requests VALUES ('drill-ar', '{}', 'Drill Agent', '2026-01-02T00:00:00Z');
+INSERT INTO mcp_code_claims VALUES ('drill-code-hash', '2026-01-02T00:00:00Z');
 INSERT INTO mcp_idempotency VALUES ('drill-mc', 'drill-key', 'drill-hash', '{}', '2026-01-02T00:00:00Z');
 INSERT INTO mcp_previews VALUES ('drill-pv', 'drill-mc', 'drill', 'drill-hash', 1, '2026-01-02T00:00:00Z');
 INSERT INTO mcp_usage VALUES ('drill-mc', '2026-01-02', 1, 1);
