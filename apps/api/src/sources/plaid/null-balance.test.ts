@@ -82,3 +82,10 @@ it("reads what a checking account can spend when it gives no current balance", a
   const sync = await world();
   expect(await sync("2030-11-01", account("depository", null, 40))).toMatchObject({ cents: 4_000 });
 });
+
+it("dates an unchanged balance by the last day the bank gave it", async () => {
+  const sync = await world();
+  await sync("2030-11-01", account("depository", 50));
+  await sync("2030-11-02", account("depository", 50));
+  expect((await sync("2030-11-05", account("depository", null))).updated).toBe("2030-11-02");
+});

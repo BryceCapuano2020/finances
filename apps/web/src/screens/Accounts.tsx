@@ -156,9 +156,11 @@ export const Accounts = () => {
                       <td />
                       <td />
                       <td className="num r balance">
-                        {(isDebt({ type }) ? formatCents : formatBalance)(
-                          totalShown(counted.map((a) => a.balanceCents)),
-                        )}
+                        {counted.every((a) => a.balanceMissing === "never")
+                          ? "-"
+                          : (isDebt({ type }) ? formatCents : formatBalance)(
+                              totalShown(counted.map((a) => a.balanceCents)),
+                            )}
                       </td>
                       <td />
                     </tr>
