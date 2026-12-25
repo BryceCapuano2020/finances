@@ -980,7 +980,7 @@ flaky_batch() {
     # shellcheck disable=SC2086
     rerun_e2e "$log.rerun.log" --reporter=list $files || { tail -n 25 "$log.rerun.log" >&2; return 1; }
     [ -z "$(unanswered "$log.rerun.log")" ] || return 1
-    flaky_lines "$log.e2e.log"
+    flaky_list "$log.e2e.log"
     return 0
   fi
   [ -n "$failed" ] || return 1
@@ -992,7 +992,7 @@ flaky_batch() {
   ! batch_touches "$base" $files || return 1
   echo "Batch failed in unit tests. Running the batch once more."
   stage || return 1
-  flaky_lines "$log.check.log" "$log.holdout.log"
+  flaky_list "$log.check.log" "$log.holdout.log"
   return 0
 }
 
@@ -1011,6 +1011,26 @@ lane_fault() {
   script_tests >"$logbase.scripts-on-main.log" 2>&1 </dev/null || code=1
   git -C "$work" checkout -q --force --detach "$batch_head"
   [ "$code" -eq 1 ]
+}
+
+flaky_list() { flaky_lines "$@" | grep -v 'holdout/' || true; }
+
+fail_alone() {
+  local i="$1"
+  blamed=true
+  failed_prs="$failed_prs ${prs[$i]}"
+  resolve "${heads[$i]}" failure "Fails ${files% }"
+  echo "PR ${prs[$i]} fails ${files% }. Not merging it. Log: $logmain-blame-${prs[$i]}.log" >&2
+  report_fail "${prs[$i]}" "${heads[$i]}" "Alone it fails ${files% }, which pass on main." "$logmain-blame-${prs[$i]}.log"
+}
+
+among() { grep -F "$(printf '%s \n' "$@")" || true; }
+
+fails_them_too() {
+  local log="$1" shared="$2"
+  shift 2
+  ran_all "$log" && finished "$log" && [ -z "$(unanswered "$log" | among "$@")" ] &&
+    [ -z "$(comm -23 <(echo "$shared") <(e2e_ids "$log"))" ]
 }
 
 split_batch() {
@@ -1102,8 +1122,8 @@ test_batch() {
   echo "$(getconf _NPROCESSORS_ONLN) cores. Load $load at the start and $(load_now) at the end."
   cat "$logbase.times" 2>/dev/null || true
   lock_or_stop
-  awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
-  sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
+  awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null | grep -v 'holdout/' || true
+  sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null | grep -v 'holdout/' || true
   if [ -f "$logbase.failed" ]; then
     echo "Failed: $(tr "\n" " " <"$logbase.failed")" >&2
   elif [ "$code" -ne 0 ]; then
@@ -1384,7 +1404,7 @@ land() {
       return 0
     fi
     echo "PR ${prs[${list[0]}]} fails only in ${files% }, which it does not change. Treating them as flaky."
-    flaky_lines "$logbase.e2e.log"
+    flaky_list "$logbase.e2e.log"
     if $dry; then
       resolve "${heads[${list[0]}]}" merged
       echo "Dry run passed. Would merge ${names% }."
@@ -1430,22 +1450,41 @@ land() {
     return 0
   fi
   echo "Batch failed only in ${files% }. Running those files against each PR alone."
-  local rest=() blamed=false quiet=() batch
+  local rest=() blamed=false quiet=() fell=() batch file free="" mine log shared="" agreed=0 skipped=false
   batch="$(git -C "$work" rev-parse HEAD)"
+  for file in $files; do batch_touches "$base" "$file" || free="$free $file"; done
+  # shellcheck disable=SC2086
+  [ -z "$free" ] || shared="$(e2e_ids "$logbase.e2e.log" | among $free)"
   for i in "${list[@]}"; do
     stack "$i"
+    mine="$free"
+    for file in $files; do
+      case " $free " in *" $file "*) ;; *) if batch_touches "$base" "$file"; then mine="$mine $file"; else skipped=true; fi ;; esac
+    done
+    if [ -z "${mine// /}" ]; then
+      rest+=("$i")
+      continue
+    fi
     install_or_stop
+    log="$logmain-blame-${prs[$i]}.log"
     # shellcheck disable=SC2086
-    if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
-      if [ -n "$(unanswered "$logmain-blame-${prs[$i]}.log" | owed "$batch" "$logmain-blame-${prs[$i]}.log")" ]; then quiet+=("$i"); else rest+=("$i"); fi
+    if blame_passes "$log" $mine; then
+      if [ -n "$(unanswered "$log" | among $mine | owed "$batch" "$log")" ]; then quiet+=("$i"); else rest+=("$i"); fi
+    elif [ -n "$free" ] && fails_them_too "$log" "$shared" $mine; then
+      agreed=$((agreed + 1))
+      if [ -z "$(comm -23 <(e2e_ids "$log") <(echo "$shared"))" ]; then fell+=("$i"); else fail_alone "$i"; fi
     else
-      blamed=true
-      failed_prs="$failed_prs ${prs[$i]}"
-      resolve "${heads[$i]}" failure "Fails ${files% }"
-      echo "PR ${prs[$i]} fails ${files% }. Not merging it. Log: $logmain-blame-${prs[$i]}.log" >&2
-      report_fail "${prs[$i]}" "${heads[$i]}" "Alone it fails ${files% }, which pass on main." "$logmain-blame-${prs[$i]}.log"
+      fail_alone "$i"
     fi
   done
+  if [ ${#fell[@]} -gt 0 ] && [ "$agreed" -eq ${#list[@]} ]; then
+    echo "Every PR of the batch fails${free} alone. Treating it as flaky."
+    echo "Flaky, fix these:"
+    flaky_list "$logbase.e2e.log" | grep -F "$(printf '%s:\n' $free)" || true
+    rest=("${fell[@]}")
+  else
+    for i in ${fell[@]+"${fell[@]}"}; do fail_alone "$i"; done
+  fi
   # shellcheck disable=SC2086
   if ! $blamed && batch_touches "$base" $files; then
     echo "No PR fails those files alone, but the batch changes them."
@@ -1453,12 +1492,17 @@ land() {
     return 0
   fi
   [ ${#quiet[@]} -eq 0 ] || unjudged="A test got no result" cannot_judge "${quiet[@]}"
-  if ! $blamed && [ ${#quiet[@]} -eq 0 ]; then
+  if ! $blamed && [ ${#quiet[@]} -eq 0 ] && [ ${#fell[@]} -eq 0 ]; then
     echo "No PR fails those files alone. Treating them as flaky and merging the batch."
-    flaky_lines "$logbase.e2e.log"
+    flaky_list "$logbase.e2e.log"
     rest=("${list[@]}")
   fi
   [ ${#rest[@]} -gt 0 ] || return 0
+  if $skipped && [ ${#rest[@]} -lt ${#list[@]} ]; then
+    echo "Testing the rest again, since not every failing file ran on each."
+    land "${rest[@]}"
+    return 0
+  fi
   stack "${rest[@]}"
   [ ${#kept[@]} -gt 0 ] || return 0
   names="$(for i in "${kept[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
