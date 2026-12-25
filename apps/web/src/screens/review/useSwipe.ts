@@ -21,7 +21,7 @@ const rest = ({ card, stage }: Drag) => {
 
 export const useSwipe = (
   id: string | undefined,
-  onSwipe: (id: string, card: HTMLElement) => void,
+  onSwipe: (id: string, card: HTMLElement, at: number) => void,
 ) => {
   const drag = useRef<Drag | null>(null);
   useLayoutEffect(() => {
@@ -65,7 +65,8 @@ export const useSwipe = (
       const d = own(e);
       if (!d) return;
       drag.current = null;
-      if (d.swiping && confirms(e.clientX - d.x, d.card.offsetWidth)) onSwipe(d.id, d.card);
+      if (d.swiping && confirms(e.clientX - d.x, d.card.offsetWidth))
+        onSwipe(d.id, d.card, e.timeStamp);
       rest(d);
     },
     onPointerCancel: (e: PointerEvent) => {

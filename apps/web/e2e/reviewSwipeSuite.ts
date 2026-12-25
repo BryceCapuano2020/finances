@@ -12,7 +12,7 @@ interface Swipe {
   type?: string;
 }
 
-const swipe = (page: Page, { dx, dy = 0, fromX, hold = false, type = "touch" }: Swipe) =>
+export const swipe = (page: Page, { dx, dy = 0, fromX, hold = false, type = "touch" }: Swipe) =>
   card(page).evaluate(
     (el, s) => {
       const box = el.getBoundingClientRect();
@@ -117,6 +117,29 @@ export const defineReviewSwipeTests = () => {
     await page.keyboard.press("e");
     await expect(reviewed(page)).toHaveCount(1);
     await expect(page.locator(".rv-swipe-mark")).toBeHidden();
+  });
+
+  test("a card that left and came back mid drag is not confirmed", async ({ page }) => {
+    const first = await card(page).locator("h2").textContent();
+    await swipe(page, { dx: 9, hold: true });
+    await page.keyboard.press("j");
+    await expect(card(page).locator("h2")).not.toHaveText(first ?? "");
+    await page.keyboard.press("k");
+    await expect(card(page).locator("h2")).toHaveText(first ?? "");
+    await card(page).evaluate((el) => {
+      const clientX = el.getBoundingClientRect().x + 49;
+      el.dispatchEvent(
+        new PointerEvent("pointerup", {
+          bubbles: true,
+          isPrimary: true,
+          pointerId: 7,
+          pointerType: "touch",
+          clientX,
+        }),
+      );
+    });
+    await page.waitForTimeout(300);
+    await expect(reviewed(page)).toHaveCount(0);
   });
 
   test("reduced motion confirms without a slide", async ({ page }) => {

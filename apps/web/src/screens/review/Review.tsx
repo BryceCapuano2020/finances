@@ -5,6 +5,7 @@ import { useData } from "../../data.tsx";
 import { leaveRef } from "../../lib/motion.ts";
 import { modKeyLabel } from "../../lib/platform.ts";
 import { action } from "../../telemetry/action.ts";
+import { recordInput } from "../../telemetry/index.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
@@ -56,7 +57,8 @@ export const Review = () => {
     }
     r.dispatch(command, on);
   };
-  const swipe = useSwipe(r.tx?.id, (id, card) => {
+  const swipe = useSwipe(r.tx?.id, (id, card, at) => {
+    recordInput(at, "review.confirm");
     if (r.tx?.id === id && r.confirmsNow()) leaveRef(card)?.();
     lastClick.current.at = Number.NEGATIVE_INFINITY;
     settle.acted(id);
