@@ -137,6 +137,8 @@ export interface PlaidPort {
 export interface MatchPicks {
   matches: Record<string, string | null>;
   likelyAccepted?: string[];
+  parts?: Record<string, string>;
+  finished?: string[];
 }
 
 interface RunningMatch {
@@ -145,11 +147,20 @@ interface RunningMatch {
   paired: string[];
 }
 
-interface BankMatches {
+export interface BankMatches {
   itemId: string;
   status: string;
   historyReady: boolean;
-  accounts: { plaidAccount: string; name: string }[];
+  accounts: { plaidAccount: string; name: string; cents: number | null }[];
+  netWorthCents: number;
+  earlierCents: Record<string, number | null>;
+  wholes: {
+    id: string;
+    name: string;
+    cents: number;
+    since: string | null;
+    counted: { name: string; cents: number; on: string }[];
+  }[];
 }
 
 export interface DataPort {

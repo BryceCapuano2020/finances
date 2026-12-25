@@ -17126,8 +17126,22 @@
       },
       "output": {
         "type": "object",
-        "required": ["connection", "status", "history_ready", "accounts"],
+        "required": [
+          "net_worth_cents",
+          "imported_accounts",
+          "connection",
+          "status",
+          "history_ready",
+          "accounts"
+        ],
         "properties": {
+          "net_worth_cents": {
+            "type": "integer"
+          },
+          "imported_accounts": {
+            "type": "array",
+            "items": {}
+          },
           "connection": {
             "type": "string"
           },
@@ -17179,6 +17193,18 @@
             },
             "maxItems": 5000,
             "description": "plaid_id of each adopted.likely pair to accept"
+          },
+          "parts": {
+            "description": "{ plaid_account: imported_accounts id } for each account that is part of it. Its match is null. Leave out when none is"
+          },
+          "finished": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 20,
+            "description": "imported_accounts ids where that was all: what is left is removed. Leave out while more is to come"
           },
           "dry_run": {
             "type": "boolean",

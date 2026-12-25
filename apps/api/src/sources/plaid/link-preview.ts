@@ -4,6 +4,7 @@ import {
   type AccountTieOut,
   accountTieOut,
   type BankRow,
+  currentNetWorth,
   linkFigures,
   type MatchableAccount,
   type MatchableRow,
@@ -11,6 +12,8 @@ import {
   matchRows,
   type RowMatches,
 } from "@finances/core";
+import { firstBalances } from "../../db/first-balances.ts";
+import { d1Ledger } from "../../db/ledger.ts";
 import { toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import { accountDetailsById } from "./details.ts";
@@ -200,6 +203,26 @@ const named = (match: AccountMatch, names: Map<string, string>) =>
     ? { ...match, candidates: match.candidates.map((id) => ({ id, name: names.get(id) ?? id })) }
     : match;
 
+const replacingFigures = async (db: D1Database, earlier: MatchableAccount[]) => {
+  const [offered, accounts] = await Promise.all([openWholes(db), d1Ledger(db).accounts()]);
+  const since = await firstBalances(
+    db,
+    offered.map((w) => w.id),
+  );
+  return {
+    netWorthCents: currentNetWorth(accounts),
+    earlierCents: Object.fromEntries(earlier.map((a) => [a.id, a.balance_cents])),
+    wholes: offered.map((whole) => ({
+      ...whole,
+      cents: accounts.find((a) => a.id === whole.id)?.balanceCents ?? 0,
+      since: since.find((b) => b.account === whole.id)?.day ?? null,
+      counted: accounts
+        .filter((a) => a.partOf === whole.id)
+        .map((a) => ({ name: a.name, cents: a.partCents ?? 0, on: a.partOn ?? "" })),
+    })),
+  };
+};
+
 const summary =
   (names: Map<string, string>) =>
   ({ account, match, rows, monarch, kept, matches, tieOut }: AccountPlan) => ({
@@ -207,6 +230,7 @@ const summary =
     name: account.name,
     type: account.type,
     mask: account.mask ?? null,
+    cents: account.balanceMissing ? null : account.balanceCents,
     ...(account.balanceMissing && { balanceMissing: true }),
     match: named(match, names),
     monarchAccount: monarch?.id ?? null,
@@ -262,6 +286,6 @@ export const reviewLink = async (
     status: item.status,
     historyReady: fetched.historyReady,
     accounts: plans.map(summary(names)),
-    wholes: await openWholes(db),
+    ...(await replacingFigures(db, open)),
   };
 };
