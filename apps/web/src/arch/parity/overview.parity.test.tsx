@@ -4,7 +4,7 @@ import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Data } from "../../data.tsx";
-import { type Household, households } from "./households.ts";
+import { type Household, households, inParts } from "./households.ts";
 import { attributes, element, section, tokens } from "./html.ts";
 
 let params = new Map<string, string>();
@@ -266,10 +266,8 @@ describe("overview reads the same on web and in the shared view", { timeout: 120
     ]);
   });
 
-  it("matches for 200 generated households", () => {
-    all.slice(1).forEach((house, i) => {
-      for (const chosen of choices(house, i)) check(house, chosen);
-      check(difference(house), {});
-    });
-  }, 120_000);
+  inParts(all, (house, i) => {
+    for (const chosen of choices(house, i)) check(house, chosen);
+    check(difference(house), {});
+  });
 });
