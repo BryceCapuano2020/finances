@@ -176,6 +176,7 @@ public struct TransactionPageView: Codable, Sendable, Equatable {
 
     public var id: String?
     public var missing: String?
+    public var month: String?
     public var title: String?
     public var memo: String?
     public var venmo: Bool?

@@ -178,3 +178,17 @@ describe("a year card for the year before this one", () => {
     );
   });
 });
+
+describe("a year with no average", () => {
+  it("places no average line", () => {
+    const { year } = overview(
+      { snapshot: full, today: TODAY },
+      {
+        p: periodParam(periodOf("month", "2027-02-01")),
+        historyFrom: "2027-02-01",
+      },
+    ) as { year: { avgAt: number | null; figures: { label: string }[] } };
+    expect(year.figures.map((f) => f.label)).toEqual(["Flexible spent"]);
+    expect(year.avgAt).toBeNull();
+  });
+});

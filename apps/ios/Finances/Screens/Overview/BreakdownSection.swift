@@ -4,6 +4,7 @@ import SwiftUI
 struct BreakdownSection: View {
     let breakdown: OverviewView.Breakdown
     let period: String
+    let month: String?
     let openRow: (String) -> Void
     let showAll: () -> Void
     @State private var openFor: String?
@@ -13,7 +14,7 @@ struct BreakdownSection: View {
         Section {
             ForEach(breakdown.rows, id: \.categoryId) { slice in
                 if let id = slice.categoryId {
-                    NavigationLink(value: Destination.category(id)) {
+                    NavigationLink(value: Destination.category(id, month: month)) {
                         CategoryLine(icon: slice.icon, name: slice.name, amount: slice.amount, fill: slice.fill, tint: slice.tint)
                     }
                 } else {
@@ -48,7 +49,7 @@ struct BreakdownSection: View {
             items(slice.rows)
             ForEach(slice.inside, id: \.categoryId) { inside in
                 if let id = inside.categoryId, inside.rows.isEmpty {
-                    NavigationLink(value: Destination.category(id)) { line(inside) }
+                    NavigationLink(value: Destination.category(id, month: month)) { line(inside) }
                 } else {
                     line(inside)
                     items(inside.rows)

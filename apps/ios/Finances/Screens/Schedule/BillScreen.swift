@@ -7,6 +7,7 @@ struct BillScreen: View {
     let id: String
     let month: String
     @State private var view: BillPageView?
+    @State private var history: HistoryState?
     @State private var editing: BudgetCell?
     @State private var opened: Payment?
 
@@ -30,13 +31,15 @@ struct BillScreen: View {
                 }
             } else if let missing = view?.missing {
                 EmptyLine(text: missing)
+            } else if history == .failed {
+                HistoryFailedLines()
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
         .navigationTitle(view?.page?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .loading($view, from: "bill", with: BillParams(id: id, month: month))
+        .loading($view, history: $history, from: "bill", with: BillParams(id: id, month: month))
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .sheet(item: $editing) { cell in
             AmountSheet(title: cell.name, start: cell.input) { text in

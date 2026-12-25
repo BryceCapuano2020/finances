@@ -8,6 +8,7 @@ struct TransactionDetailScreen: View {
     var startsAtBottom = false
     var startsSplitting = false
     @State private var view: TransactionPageView?
+    @State private var history: HistoryState?
     @State private var name = ""
     @State private var notes = ""
     @State private var picksCategory = false
@@ -36,6 +37,8 @@ struct TransactionDetailScreen: View {
                     deletion(view).id("bottom")
                 } else if let missing = view?.missing {
                     EmptyLine(text: missing)
+                } else if history == .failed {
+                    HistoryFailedLines()
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -54,7 +57,7 @@ struct TransactionDetailScreen: View {
                 Button("Done") { focus = nil }
             }
         }
-        .loading($view, from: "transaction", with: IdParams(id))
+        .loading($view, history: $history, from: "transaction", with: IdParams(id))
         .onChange(of: view) { fill() }
         .onChange(of: focus) { old, _ in save(old) }
         .onDisappear { save(focus) }
@@ -124,8 +127,8 @@ struct TransactionDetailScreen: View {
     private func links(_ view: TransactionPageView) -> some View {
         if view.merchantId != nil || view.category?.id != nil || view.rule != nil {
             FlowLayout(spacing: 8) {
-                if let merchant = view.merchantId { link("Merchant", .merchant(merchant)) }
-                if let category = view.category?.id { link("Category", .category(category)) }
+                if let merchant = view.merchantId { link("Merchant", .merchant(merchant, month: view.month)) }
+                if let category = view.category?.id { link("Category", .category(category, month: view.month)) }
                 if let rule = view.rule {
                     link(rule.label, .rule(rule.id))
                         .accessibilityLabel([rule.label, rule.name].compactMap(\.self).joined(separator: " "))
@@ -175,7 +178,7 @@ struct TransactionDetailScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Split").font(.subheadline).foregroundStyle(.secondary)
             ForEach(Array((view.splits ?? []).enumerated()), id: \.offset) { _, line in
-                Button { line.categoryId.map { push(.category($0)) } } label: {
+                Button { line.categoryId.map { push(.category($0, month: view.month)) } } label: {
                     HStack {
                         Text(line.category)
                         if line.categoryId != nil {

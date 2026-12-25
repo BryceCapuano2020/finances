@@ -7,6 +7,7 @@ struct OverviewScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var view: OverviewView?
     @State private var failed = false
+    @State private var history: HistoryState?
     @State private var picked: Pick?
     @State private var point: Int?
     @State private var launch: OverviewLaunch?
@@ -40,6 +41,8 @@ struct OverviewScreen: View {
                 }
                 if let view {
                     sections(view)
+                } else if history == .failed {
+                    HistoryFailedLines()
                 } else if failed {
                     ErrorLine(text: "Overview unavailable")
                 } else if store.hasData || store.sync == .syncing {
@@ -79,7 +82,7 @@ struct OverviewScreen: View {
             .id("calendar")
         }
         if let breakdown = view.breakdown {
-            BreakdownSection(breakdown: breakdown, period: view.period.param, openRow: open) {
+            BreakdownSection(breakdown: breakdown, period: view.period.param, month: view.linkMonth, openRow: open) {
                 showTransactions(group: "category")
             }
         }
@@ -117,11 +120,13 @@ struct OverviewScreen: View {
     private func load(_ proxy: ScrollViewProxy) async {
         await applyLaunch()
         guard !Task.isCancelled, let params else { return }
-        var loaded: OverviewView? = await store.view("overview", params)
+        let read: Read<OverviewView>? = await store.read("overview", params)
         guard !Task.isCancelled else { return }
+        var loaded = read?.value
+        history = read?.history
         if launch?.over == true, let headline = loaded?.headline { loaded?.headline = headline.stagedOver }
         view = loaded
-        failed = loaded == nil && store.hasData
+        failed = read == nil && store.hasData
         if let longer = loaded?.longer { Task { await store.loadLonger(from: longer.from) } }
         guard loaded != nil, let asked = launch, asked.section != nil || asked.point != nil || asked.tapsCategories
         else { return }

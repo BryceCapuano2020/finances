@@ -104,6 +104,7 @@ public struct CashFlowView: Codable, Sendable, Equatable {
     }
 
     public var label: String
+    public var linkMonth: String?
     public var canProject: Bool
     public var projected: Bool
     public var compare: Bool

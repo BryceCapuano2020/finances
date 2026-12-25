@@ -34,7 +34,7 @@ import { longDay, mondayRow } from "../dates.ts";
 import { groupByDay } from "../group-by-day.ts";
 import { CHARTS, comparedRows, type Longer, tintFor } from "../hero.ts";
 import { indexTicks, tickLabel } from "../hero-hover.ts";
-import { PERIOD_KINDS, periodLabel, withKind } from "../period.ts";
+import { linkMonth, PERIOD_KINDS, periodLabel, withKind } from "../period.ts";
 import { presentAccounts } from "../present-accounts.ts";
 import { inTone, type Text, titles, toneName } from "../row.ts";
 import { listRows } from "../transactions.ts";
@@ -362,7 +362,7 @@ const yearSection = (
     title: String(year),
     figures: yearFigures(money, view, period.kind === "year"),
     avgCents: view.avgCents,
-    avgAt: sizes.avg,
+    avgAt: view.avgKnown ? sizes.avg : null,
     current: monthOf(today).startsWith(String(year)) ? monthOf(today) : null,
     selected: selected ?? null,
     bars: yearBars(money, view.months, view.dataFrom).map((bar, i) => ({
@@ -410,6 +410,7 @@ export const overview: View = (context, params: Params = {}) => {
   const { bills, reviewCount, reviewLabel } = model.strip;
   return {
     period: periodBar(view, period, limits),
+    linkMonth: linkMonth(period, today),
     upcoming: model.upcoming ? "Upcoming" : null,
     longer: compared.reads ? { from: longerStart(today) } : null,
     headline: headline(view, model),

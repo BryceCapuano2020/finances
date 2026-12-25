@@ -5,7 +5,7 @@ import * as session from "./session.ts";
 const full = demoSnapshot();
 const month = monthOf(DEMO_TODAY);
 const loaded = windowed(full, `${addMonths(month, -3)}-01`);
-const params = JSON.stringify({ p: `month:${addMonths(month, -2)}-01` });
+const params = JSON.stringify({ p: `month:${month}-01` });
 const overview = () => JSON.parse(session.view("overview", params));
 const usual = () => overview().chart.reference.length > 0;
 

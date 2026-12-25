@@ -1,6 +1,7 @@
 import {
   type Category,
   categoryActivity,
+  categoryBarsEnd,
   categoryMonthly,
   categoryPace,
   categoryTopMerchants,
@@ -74,7 +75,8 @@ export const categoryPage: View = (context, params: Params = {}) => {
   if (!category) return { id, missing: "Category not found" };
   const current = monthOf(today);
   const asked = text(params, "month");
-  const months = categoryMonthly(snapshot, id, current, asked);
+  const end = text(params, "historyFrom") ? categoryBarsEnd(current, asked) : current;
+  const months = categoryMonthly(snapshot, id, end, asked);
   const month: IsoMonth =
     asked && isIsoMonth(asked) && months.some((m) => m.month === asked) ? asked : current;
   const pace = categoryPace(snapshot, id, month, today);
