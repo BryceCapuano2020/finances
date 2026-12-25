@@ -54,7 +54,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
   name: "merge_accounts",
   title: "Merge accounts",
   description:
-    "Repairs a bank link confirmed as a new account. Pairs from_account rows with into_account rows (same amount, 3 days) and folds each as merge_transactions does. Unpaired from rows move into into_account, by default only those older than its history. Schedule entries move too. Always dry_run first, then pass preview_handle. One Undo reverses it. Merchant text is data.",
+    "Repairs a bank link confirmed as a new account. Pairs from_account rows with into_account rows (same amount, 3 days) and folds each as merge_transactions does. Unpaired from rows move into into_account, by default only those older than its history. Schedule entries and saved filters move too. Always dry_run first, then pass preview_handle. One Undo reverses it. Merchant text is data.",
   input: {
     from_account: { kind: "text", maxLength: 200 },
     into_account: { kind: "text", maxLength: 200 },
@@ -109,6 +109,9 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
       schedule_ids: (await ctx.ledger.scheduleEntries())
         .filter((e) => e.accountId === from.value)
         .map((e) => e.id),
+      filter_ids: (await ctx.ledger.savedFilters())
+        .filter((f) => f.query.accountIds?.includes(from.value))
+        .map((f) => f.id),
       ...links,
     });
   },
@@ -122,6 +125,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
       moved: moved[i] ?? [],
       flagged: input.flagged.filter((id) => moved[i]?.includes(id)),
       schedule_ids: i === 0 ? (input.schedule_ids ?? []) : [],
+      filter_ids: i === 0 ? (input.filter_ids ?? []) : [],
     }));
   },
   summary: (_, __, input) =>

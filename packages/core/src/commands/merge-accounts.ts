@@ -18,6 +18,7 @@ import {
   reportRows,
   usedTwice,
 } from "./merge-transactions.ts";
+import { renamedAccounts } from "./move-account-refs.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
 export interface MergeAccounts extends Omit<MergeTransactions, "on_conflict"> {
@@ -28,6 +29,7 @@ export interface MergeAccounts extends Omit<MergeTransactions, "on_conflict"> {
   left_in_from: number;
   tied: number;
   schedule_ids?: string[];
+  filter_ids?: string[];
 }
 
 export const mergeAccountsArgs: Args = {
@@ -42,10 +44,14 @@ export const mergeAccountsArgs: Args = {
   link_ids: ids,
   waiting: waitingArg,
   schedule_ids: { ...ids, optional: true },
+  filter_ids: { ...ids, optional: true },
 };
 
 const scheduleRefs = ({ schedule_ids = [] }: MergeAccounts) =>
   schedule_ids.map((id) => ({ table: "schedule_entries", key: { id } }));
+
+const filterRefs = ({ filter_ids = [] }: MergeAccounts) =>
+  filter_ids.map((id) => ({ table: "saved_filters", key: { id } }));
 
 const touched = (input: MergeAccounts) => [...new Set([...idsOf(input.pairs), ...input.moved])];
 
@@ -68,6 +74,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
     ...stateReads(touched(input)),
     ...linkReads(input.pair_ids, input.link_ids),
     ...scheduleRefs(input),
+    ...filterRefs(input),
   ],
   accounts: (_, input) => [input.from_account, input.into_account],
 
@@ -93,7 +100,8 @@ export const mergeAccounts: Command<MergeAccounts> = {
       );
     const stray = input.moved.find((id) => states.get(id)?.row?.account_id !== input.from_account);
     if (stray) return refused("invalid_input", `${stray} is not in the from account`);
-    const scheduleAt = rows.length - scheduleRefs(input).length;
+    const filterAt = rows.length - filterRefs(input).length;
+    const scheduleAt = filterAt - scheduleRefs(input).length;
     const linked = rows.slice(2 + STATE_WIDTH * ids.length, scheduleAt);
     const links = linksOf(linked, input.pair_ids.length);
     const steps = emptySteps();
@@ -113,6 +121,13 @@ export const mergeAccounts: Command<MergeAccounts> = {
         ? [{ kind: "update", table, key, values: { account_id: input.into_account } }]
         : [],
     );
+    const { from_account: from, into_account: into, left_in_from: left } = input;
+    const named = new Map([[from, left ? [from, into] : [into]]]);
+    const filtered = filterRefs(input).flatMap(({ table, key }, i): Op[] => {
+      const json = rows[filterAt + i]?.query_json;
+      const next = typeof json === "string" ? renamedAccounts(json, named) : null;
+      return next ? [{ kind: "update", table, key, values: { query_json: next } }] : [];
+    });
     const counts = {
       merged: input.pairs.length,
       moved: input.moved.length,
@@ -122,7 +137,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
     return {
       ok: true,
       plan: {
-        ops: [...orderedOps(steps), ...scheduled],
+        ops: [...orderedOps(steps), ...scheduled, ...filtered],
         holds: scheduled.map(({ table, key }) => ({
           table,
           key,
