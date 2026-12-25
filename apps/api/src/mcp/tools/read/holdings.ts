@@ -6,9 +6,7 @@ import {
   investmentPerformance,
   pageLimit,
   paginate,
-  performanceVisible,
   portfolioReturns,
-  portfolioValue,
   type ReturnFigures,
   readCursor,
   arg as s,
@@ -17,7 +15,7 @@ import {
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
 import { bankChecks } from "./banks.ts";
-import { investmentRange, percent } from "./investments.ts";
+import { investmentRange, percent, screenShowsReturns } from "./investments.ts";
 import { loadReference } from "./load.ts";
 import { CURRENCY, PAGING, readTool, YEAR_RANGE } from "./tool.ts";
 
@@ -86,10 +84,7 @@ export const getHoldings = readTool({
         ? perf.twr
         : null;
 
-    const visible = performanceVisible(
-      portfolioValue(found.accounts.filter((a) => !a.hidden)),
-      perf.series,
-    );
+    const visible = await screenShowsReturns(ctx.ledger, ctx.today);
 
     const reference = await loadReference(ctx);
     const { holdings } = reference;

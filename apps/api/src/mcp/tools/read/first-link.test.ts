@@ -47,7 +47,7 @@ const bank = (balance: number) => ({
   },
 });
 
-const linked = async (days: string[], latest = 10_000) => {
+const linked = async (days: string[], latest = 10_000, range: object = {}) => {
   const db = testD1();
   const items = await seedItem(db);
   for (const day of days) {
@@ -62,7 +62,7 @@ const linked = async (days: string[], latest = 10_000) => {
   const now = `${today}T12:00:00Z`;
   const ctx = () => readContext({}, { ledger: d1Ledger(db, () => now), today, now });
   const data = async (tool: typeof getInvestments | typeof getHoldings) =>
-    (await call(tool, {}, ctx())).data as Record<string, any>;
+    (await call(tool, range, ctx())).data as Record<string, any>;
   return { investments: await data(getInvestments), holdings: await data(getHoldings) };
 };
 
@@ -92,4 +92,13 @@ it("states them once there are 30 days", async () => {
   expect(investments).toMatchObject({ twr_pct: 1, returns_trusted: true });
   expect(holdings.portfolio).toMatchObject({ twr_pct: 1, market_change_cents: 10_000 });
   expect(holdings.accounts[0]).toMatchObject({ twr_pct: 1, market_change_cents: 10_000 });
+});
+
+it("states them for a range shorter than 30 days once the screen shows them", async () => {
+  const { investments, holdings } = await linked(["2030-10-01", "2030-11-10"], 10_100, {
+    from: "2030-11-01",
+    to: "2030-11-10",
+  });
+  expect(investments).toMatchObject({ returns_trusted: true });
+  expect(holdings.portfolio.twr_pct).not.toBeNull();
 });

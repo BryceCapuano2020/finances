@@ -1,5 +1,6 @@
 import {
   accountCheckAt,
+  addDays,
   daysBetween,
   type IsoDate,
   invalidInput,
@@ -15,6 +16,7 @@ import {
   valueAtRangeEnd,
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
+import type { AgentLedger } from "../../contract.ts";
 import { bankChecks } from "./banks.ts";
 import { loadReference } from "./load.ts";
 import { MAX_DAY_RANGE, monthEnds } from "./networth.ts";
@@ -55,6 +57,15 @@ export const investmentRange = (input: { from?: IsoDate; to?: IsoDate }, today: 
       { from: "2030-01-01", to: "2030-12-31" },
     );
   return range;
+};
+
+export const screenShowsReturns = async (ledger: AgentLedger, today: IsoDate) => {
+  const from = addDays(today, -365);
+  const input = await investmentInput(ledger, from, today);
+  return performanceVisible(
+    portfolioValue(input.accounts.filter((a) => !a.hidden)),
+    investmentPerformance(input, from, today).series,
+  );
 };
 
 export const getInvestments = readTool({
@@ -125,7 +136,7 @@ export const getInvestments = readTool({
     const page = paginate(held.slice(offset, offset + limit + 1), { limit, offset, query });
     const checks = await bankChecks(ctx);
     const trusted =
-      performanceVisible(portfolioValue(snapshot.accounts.filter((a) => !a.hidden)), perf.series) &&
+      (await screenShowsReturns(ctx.ledger, ctx.today)) &&
       returnsShown(perf.availability.flows, snapshot.accounts, ctx.today, (a) =>
         accountCheckAt(a, checks),
       );
