@@ -43,18 +43,24 @@ test.describe("consent page", () => {
     await open(page);
     await expect(page.locator("h1")).toHaveText("Atlas");
     await expect(page.getByText(RETURN)).toBeVisible();
-    await expect(page.getByText("Always granted")).toBeVisible();
-    await expect(page.getByText("Asked for")).toHaveCount(0);
+    await expect(page.getByText("Always on")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
     await expect(page.locator(".shell, .nav")).toHaveCount(0);
     await expect(page).toHaveTitle("Connect an agent | Ingot");
   });
 
-  test("marks write as asked for when the agent requested it", async ({ page }) => {
-    await open(page, true);
-    await expect(page.getByText("Asked for")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
-  });
+  for (const [asked, name] of [
+    [true, "asked for write"],
+    [false, "did not ask"],
+  ] as const)
+    test(`Write says Optional and starts unticked when the agent ${name}`, async ({ page }) => {
+      await open(page, asked);
+      const box = page.getByRole("checkbox", { name: "Allow write" });
+      await expect(page.getByText("Optional", { exact: true })).toBeVisible();
+      await expect(box).not.toBeChecked();
+      await page.getByText("Edit transactions, rules and budgets.").click();
+      await expect(box).toBeChecked();
+    });
 
   test("Allow with write ticked posts the choice and follows the redirect", async ({ page }) => {
     const posted = await open(page, true);

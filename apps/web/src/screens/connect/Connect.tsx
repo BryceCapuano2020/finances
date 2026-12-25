@@ -87,7 +87,7 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
         </span>
         <div className="cx-body">
           <div className="cx-title">
-            Read <Chip tone="pos">Always granted</Chip>
+            Read <Chip tone="pos">Always on</Chip>
           </div>
         </div>
       </div>
@@ -97,7 +97,7 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
         </span>
         <div className="cx-body">
           <div className="cx-title">
-            Write {request.write_requested ? <Chip tone="accent">Asked for</Chip> : null}
+            Write <Chip tone="accent">Optional</Chip>
           </div>
           <div className="cx-sub">
             Edit transactions, rules and budgets. Every change is logged and can be undone.
