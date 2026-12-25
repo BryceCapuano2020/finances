@@ -120,6 +120,6 @@ describe("a holding with a figure the bank did not give", () => {
   });
 
   it("says the unknown quantity with a dash", () => {
-    expect(rows.map((r) => r.quantity)).toEqual(["—", "1"]);
+    expect(rows.map((r) => r.quantity)).toEqual([null, "1"]);
   });
 });

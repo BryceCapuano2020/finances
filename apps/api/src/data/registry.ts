@@ -68,6 +68,11 @@ export const REGISTRY: TableEntry[] = [
   user(
     "holdings",
     "account_id symbol quantity value_cents cost_basis_cents quantity_unknown value_unknown",
+    "",
+    {
+      quantity: "CASE WHEN quantity_unknown THEN NULL ELSE quantity END",
+      value_cents: "CASE WHEN value_unknown THEN NULL ELSE value_cents END",
+    },
   ),
   user(
     "insights",

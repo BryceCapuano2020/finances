@@ -48,10 +48,10 @@ export const HoldingList = ({ accountId }: { accountId: string }) => {
             <Gain row={h} />
             <span className="holding-value">
               <span className="num" data-cents={h.valueCents ?? undefined}>
-                {h.shownCents === null ? "—" : formatDollars(h.shownCents)}
+                {h.shownCents === null ? "-" : formatDollars(h.shownCents)}
               </span>
               <span className="num sub muted">
-                {h.sharePercent === null ? "—" : `${h.sharePercent}%`}
+                {h.sharePercent === null ? "-" : `${h.sharePercent}%`}
               </span>
             </span>
           </li>

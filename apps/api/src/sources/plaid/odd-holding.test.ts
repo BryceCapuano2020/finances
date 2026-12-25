@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { call, readContext } from "../../../test/mcp-read.ts";
 import { fakePlaid, plaidEnv, plaidLedger, seedItem } from "../../../test/plaid/fake.ts";
+import { exportPages } from "../../data/read.ts";
 import { getHoldings } from "../../mcp/tools/read/holdings.ts";
 import { getInvestments } from "../../mcp/tools/read/investments.ts";
 import { plaidSource } from "./source.ts";
@@ -30,6 +31,14 @@ it("syncs a bank with a holding that lacks its quantity or value, and keeps both
   expect(holdings.map((h) => [h.symbol, h.quantity, h.valueCents])).toEqual([
     ["AAA", null, 10_000],
     ["BBB", 2, null],
+  ]);
+
+  const table = (await exportPages(db)).find((x) => x.name === "holdings");
+  const exported = [];
+  for await (const page of table?.pages ?? []) exported.push(...page);
+  expect(exported).toMatchObject([
+    { symbol: "AAA", quantity: null, value_cents: 10_000 },
+    { symbol: "BBB", quantity: 2, value_cents: null },
   ]);
 
   const ctx = () => readContext({}, { ledger, today: "2030-11-10", now: now().toISOString() });

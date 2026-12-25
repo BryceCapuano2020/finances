@@ -16,9 +16,9 @@ const RATIO_STEPS = 1_000;
 export const formatQuantity = (quantity: number): string =>
   String(Math.round(quantity * QUANTITY_STEPS + 1e-6) / QUANTITY_STEPS);
 
-// Too small to print is no share line, not "0 shares". Unknown is a dash.
+// Unknown, or too small to print, is no share line.
 const quantityOf = (quantity: number | null) => {
-  if (quantity === null) return "—";
+  if (quantity === null) return null;
   const text = formatQuantity(quantity);
   return text === "0" ? null : text;
 };
