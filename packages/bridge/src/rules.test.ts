@@ -1,6 +1,6 @@
 import type { Rule } from "@finances/core";
 import { beforeEach, describe, expect, test } from "vitest";
-import { category, household } from "./household.ts";
+import { category, household, row } from "./household.ts";
 import * as session from "./session.ts";
 
 const TODAY = "2030-01-15";
@@ -91,6 +91,17 @@ describe("ruleApply", () => {
     expect(held().transactions[0].categoryId).toBe("c2");
     session.confirm(back.token, []);
     expect(held().transactions[0].categoryId).toBe("c1");
+  });
+
+  test("counts a charge once when its pending copy was replaced by the posted row", () => {
+    session.close();
+    const snapshot = household({
+      categories: [category("c1"), category("c2")],
+      transactions: [row("t1", { pending: true }), row("t2", { date: "2030-01-11" })],
+      rules: [named("r1", "Market")],
+    });
+    session.open(JSON.stringify(snapshot), TODAY);
+    expect(edit("ruleApply", { id: "r1", previous: null }).label).toBe("Rule saved, 1 updated");
   });
 
   test("puts an edited rule back on undo", () => {

@@ -2,7 +2,7 @@ import { type Rule, ruleStats } from "@finances/core";
 import { restoreBody } from "@finances/views/rules/describe";
 import { type RuleDraft, ruleFromDraft } from "@finances/views/rules/draft";
 import { moveRuleTo, reinsertRules } from "@finances/views/rules/order";
-import { applyStates, ruleChanges, type TxState } from "@finances/views/rules/states";
+import { applyStates, ruleChanges, type TxState, updatedCount } from "@finances/views/rules/states";
 import { type Change, type Request, request } from "./change.ts";
 import type { Makers } from "./edits.ts";
 import { num, object, text } from "./input.ts";
@@ -79,7 +79,7 @@ const applyToExisting = (
   previous: Body | null,
 ): Change => {
   const local = ruleChanges(world.snapshot, world.snapshot.rules, found(world, id));
-  const count = local.after.length;
+  const count = updatedCount(world.snapshot, local.after);
   return {
     label: count ? `Rule saved, ${count} updated` : "Rule saved",
     apply: states(local.after),

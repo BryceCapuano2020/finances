@@ -18,7 +18,7 @@ export { transactionsCsv } from "./export/transactions-csv.ts";
 export * from "./figures/index.ts";
 export * from "./first-run/index.ts";
 export * from "./flows/index.ts";
-export { listedRows } from "./flows/listed.ts";
+export { listedCount, listedRows } from "./flows/listed.ts";
 export {
   currentRowId,
   linksOnPosted,
