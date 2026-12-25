@@ -166,7 +166,7 @@ describe("an imported account replaced by accounts linked on different days", ()
     expect(await w.rest()).toBe(400_000);
     const view = await w.view();
     expect(view.series.find((p) => p.date === "2030-11-01")?.cents).toBe(1_500_000);
-    expect(view.changeCents).toBe(30_000);
+    expect(view.series.at(-1)?.cents).toBe(1_530_000);
   });
 
   it("is for investment accounts only", async () => {
