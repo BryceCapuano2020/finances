@@ -1,6 +1,7 @@
 import { isVenmo, matchesRule, type Rule, ruleCriteriaFor } from "@finances/core";
 import {
   ruleChanges as changesIn,
+  updatedCount as countIn,
   applyStates as statesIn,
   type TxState,
 } from "@finances/views/rules/states";
@@ -50,3 +51,6 @@ export const ruleChanges = (
 
 export const applyStates = (snapshot: Snapshot, states: TxState[]): Snapshot =>
   brandSnapshot(statesIn(coreSnapshot(snapshot), states));
+
+export const updatedCount = (snapshot: Snapshot, states: TxState[]): number =>
+  countIn(coreSnapshot(snapshot), states);

@@ -2,6 +2,7 @@ import {
   addDays,
   applyRule,
   categorize,
+  listedCount,
   recategorizeTransactions,
   reorderRules,
   reorderRulesArgs,
@@ -24,6 +25,14 @@ const stateOf = (t: Snapshot["transactions"][number]): TransactionState => ({
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
 });
 
+const shownCounts = new WeakMap<TransactionState[], number>();
+
+const shownCount = (snapshot: Snapshot, changed: Snapshot["transactions"]) => {
+  const byId = new Map(changed.map((t) => [t.id, t]));
+  const transactions = snapshot.transactions.map((t) => byId.get(t.id) ?? t);
+  return listedCount({ ...snapshot, transactions }, [...byId.keys()]);
+};
+
 export const applyRulesTool = commandTool<{ rule?: string }, TransactionState[]>({
   name: "apply_rules",
   title: "Apply rules",
@@ -38,9 +47,13 @@ export const applyRulesTool = commandTool<{ rule?: string }, TransactionState[]>
       : undefined;
     if (ruleId !== undefined && !rule) return refuse("not_found", `No rule with id ${ruleId}`);
     const changed = rule ? applyRule(snapshot, rule) : categorize(snapshot);
-    return ok(changed.filter((t) => ctx.allows(t.accountId)).map(stateOf));
+    const allowed = changed.filter((t) => ctx.allows(t.accountId));
+    const states = allowed.map(stateOf);
+    shownCounts.set(states, shownCount(snapshot, allowed));
+    return ok(states);
   },
-  summary: (_, rows) => `Rules changed ${counted(rows, "transaction")}`,
+  summary: (_, rows, states) =>
+    `Rules changed ${counted(shownCounts.get(states) ?? rows, "transaction")}`,
 });
 
 export const reorderRulesTool = commandTool<{ order: string[] }, { order: string[] }>({

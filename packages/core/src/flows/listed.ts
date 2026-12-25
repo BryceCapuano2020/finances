@@ -32,3 +32,8 @@ export const listedRows = <T extends Transaction>(
     : replaced;
   return rows.filter((t) => !hidden.has(t.id));
 };
+
+export const listedCount = (snapshot: Snapshot, ids: readonly string[]): number => {
+  const { replaced } = loaded(snapshot);
+  return ids.filter((id) => !replaced.has(id)).length;
+};
