@@ -54,7 +54,9 @@ export const loadOpened = ({ path, params }: { path: string; params: URLSearchPa
 // The attribute says every prefetched part has settled (run, or failed to load), so a timing test can
 // measure an open without that work in front of it.
 const prefetchParts = (more: (() => Promise<unknown>)[]): void => {
-  const loaders = [...Object.values(ROOMS).map((r) => r.preload), ...more];
+  // First run shows only to a person without data, so it loads when it opens.
+  const rooms = Object.entries(ROOMS).filter(([room]) => room !== "first-run");
+  const loaders = [...rooms.map(([, r]) => r.preload), ...more];
   Promise.allSettled(loaders.map((load) => load())).then(() => {
     document.documentElement.dataset.prefetched = "";
   });
