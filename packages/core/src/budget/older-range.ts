@@ -48,6 +48,7 @@ export const olderWhere = (older: OlderSpend, keep: (t: Held) => boolean): Older
     ...older,
     totals: older.totals.filter(keep),
     ...(older.days ? { days: older.days.filter(keep) } : {}),
+    ...(older.claimable ? { claimable: older.claimable.filter(keep) } : {}),
     ...(starts ? { starts, firstDate: firstStart(starts, older.before) } : {}),
   };
 };

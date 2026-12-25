@@ -2,6 +2,7 @@ import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, OlderSpend, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { postingEvidence, serverVerdict } from "../flows/evidence.ts";
+import { claimableBefore } from "./older-claimable.ts";
 import { firstStart, isIncome, isSpending } from "./older-range.ts";
 import { tiedAcross } from "./older-tied.ts";
 import { countedSpending } from "./spend.ts";
@@ -121,6 +122,7 @@ export const windowed = (full: Snapshot, from: IsoDate, evidenceLimit?: number):
   };
   const tied = tiedAcross(full, from);
   const days = daysBefore(full, from);
+  const claimable = claimableBefore(full, from);
   const older = {
     before: from,
     firstDate,
@@ -128,6 +130,7 @@ export const windowed = (full: Snapshot, from: IsoDate, evidenceLimit?: number):
     totals: totalsBefore(full, months),
     ...(days.length ? { days } : {}),
     ...(tied.length ? { tied } : {}),
+    ...(claimable.length ? { claimable } : {}),
   };
   return {
     ...full,
@@ -169,5 +172,6 @@ export const mergeOlderCategory = (older: OlderSpend, from: string, to: string):
     totals: older.totals.map(refiled),
     ...(older.days ? { days: older.days.map(refiled) } : {}),
     ...(older.starts ? { starts: older.starts.map(refiled) } : {}),
+    ...(older.claimable ? { claimable: older.claimable.map(refiled) } : {}),
   };
 };

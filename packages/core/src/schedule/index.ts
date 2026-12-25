@@ -2,6 +2,7 @@ export { addedCountsFrom } from "./added.ts";
 export { SETTLES_PERCENT, within } from "./amounts.ts";
 export { dueDates, owedFrom } from "./cadence.ts";
 export { SHIFT_DAYS } from "./calendar.ts";
+export { claimants } from "./candidates.ts";
 export {
   billsIn,
   type History,
@@ -28,7 +29,7 @@ export {
 } from "./overview.ts";
 export { normalizePayee } from "./payee.ts";
 export type { ScheduleRow, ScheduleRows } from "./rows.ts";
-export { isCounted, settle, settler } from "./settle.ts";
+export { isCounted, settle, settler, settlingRows } from "./settle.ts";
 export { suggest, suggestions } from "./suggest.ts";
 export type {
   Cadence,

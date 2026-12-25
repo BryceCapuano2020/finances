@@ -225,3 +225,10 @@ export const candidates = (
   }
   return all;
 };
+
+export const claimants = (entries: ScheduleEntry[]) => {
+  const named = byName(entries, (e) => knownPayees(e.payees));
+  const entriesFor = matcher(named, soleInCategory(entries));
+  return (t: Transaction): ScheduleEntry[] =>
+    entriesFor({ date: t.date, parts: [t], cents: t.amountCents }).found;
+};

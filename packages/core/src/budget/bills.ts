@@ -1,6 +1,6 @@
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { unpaidCents } from "../schedule/index.ts";
+import { settlingRows, unpaidCents } from "../schedule/index.ts";
 import { duesIn, type EntryDue, LONGEST_LATE_MONTHS, monthBills } from "./dues.ts";
 import { budgetFor } from "./for-month.ts";
 
@@ -81,7 +81,7 @@ const rowFrom = (
   line: number | undefined,
   dues: EntryDue[],
 ) => {
-  const categories = new Map(snapshot.transactions.map((t) => [t.id, t.categoryId ?? ""]));
+  const categories = new Map(settlingRows(snapshot).map((t) => [t.id, t.categoryId ?? ""]));
   const unpaid = dues.filter((d) => d.status !== "paid");
   const expectedCents = sum(dues.map((d) => d.expectedCents));
   const paidCents = unpaid.length === 0 ? sum(dues.map((d) => d.paidCents)) : null;
