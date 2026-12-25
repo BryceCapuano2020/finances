@@ -1,14 +1,22 @@
 import type { BankHit } from "@finances/core";
-import { type ReactNode, useCallback } from "react";
+import { createContext, type ReactNode, useCallback, useContext } from "react";
 import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
+import { personTarget } from "../../lib/objectData.ts";
 import { VenmoMark } from "./MerchantLogo.tsx";
+
+export const NamedAbove = createContext(false);
 
 export const useRowTitle = (tx: Transaction): RowTitle => {
   const { allAccounts } = useData();
   return rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
+};
+
+export const usePersonTarget = (tx: Transaction) => {
+  const { allAccounts } = useData();
+  return personTarget(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
 };
 
 export const useChargeTitle = (): ((tx: Transaction) => string) => {
@@ -30,7 +38,10 @@ export const TxTitle = ({
   className?: string;
   hit?: BankHit | undefined;
 }) => {
-  const { title, memo } = useRowTitle(tx);
+  const row = useRowTitle(tx);
+  const named = useContext(NamedAbove);
+  const title = named ? tx.notes || tx.rawDescription : row.title;
+  const memo = named ? null : row.memo;
   return (
     <span className={`merchant-stack ${className}`}>
       <FitText as={heading ? "h2" : "span"} className="merchant-name" text={title} />

@@ -48,7 +48,7 @@ export const MonthBars = ({
   }, []);
   const figures = monthBarFigures({
     cents: bars.map((b) => b.cents),
-    avgCents,
+    avgCents: avgCents ?? 0,
     projectedCents,
     planCents,
   });
@@ -73,9 +73,7 @@ export const MonthBars = ({
         {avgCents === null ? null : (
           <div
             className="year-avg"
-            style={{
-              bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.avg})`,
-            }}
+            style={{ bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.avg})` }}
             aria-hidden="true"
           />
         )}
@@ -91,7 +89,7 @@ export const MonthBars = ({
         ) : null}
         {bars.map((b, index) => {
           const isSelected = selected === b.key;
-          const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${figures.over[index] ? "over" : ""}`;
+          const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${avgCents !== null && figures.over[index] ? "over" : ""}`;
           const inner = (
             <>
               <span className="year-plot">

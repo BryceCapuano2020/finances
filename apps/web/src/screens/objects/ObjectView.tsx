@@ -10,6 +10,7 @@ import { AccountObject } from "./AccountObject.tsx";
 import { BillObject } from "./BillObject.tsx";
 import { CategoryObject } from "./CategoryObject.tsx";
 import { MerchantObject } from "./MerchantObject.tsx";
+import { PersonObject } from "./PersonObject.tsx";
 
 export interface ObjectProps {
   id: string;
@@ -21,6 +22,7 @@ const CATEGORY_EDITOR = "/settings/categories";
 
 const OBJECTS = {
   merchant: MerchantObject,
+  person: PersonObject,
   category: CategoryObject,
   bill: BillObject,
   account: AccountObject,

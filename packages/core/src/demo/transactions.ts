@@ -4,6 +4,37 @@ import { DEMO_TODAY } from "./today.ts";
 
 const DEMO_HISTORY_DAYS = 365;
 
+const SHARES: [date: string, cents: number, note: string][] = [
+  ["2026-11-19", 8_640, "Internet and power"],
+  ["2026-11-04", -3_275, "Pottery class"],
+  ["2026-10-22", 11_450, "Cabin weekend"],
+  ["2026-10-06", 8_215, "Internet and power"],
+  ["2026-09-18", -7_830, "Concert tickets"],
+  ["2026-08-21", 9_385, "Internet and power"],
+  ["2026-07-24", -4_120, "Farm box"],
+  ["2026-07-08", 7_960, "Internet and power"],
+  ["2026-05-20", 8_470, "Internet and power"],
+  ["2026-04-16", -12_660, "Train fare"],
+  ["2026-03-19", 8_905, "Internet and power"],
+  ["2026-02-11", -2_945, "Birthday gift"],
+  ["2026-01-21", 9_730, "Internet and power"],
+];
+
+const demoShares = (): Transaction[] =>
+  SHARES.map(([date, amountCents, notes], i) => ({
+    id: `t-morgan-${i}`,
+    accountId: "checking",
+    date,
+    amountCents,
+    merchant: "Morgan Reyes",
+    rawDescription: "VENMO PAYMENT MORGAN REYES",
+    providerCategory: `TRANSFER_${amountCents > 0 ? "IN" : "OUT"}_OTHER_TRANSFER_${amountCents > 0 ? "IN" : "OUT"}`,
+    categoryId: "transfer",
+    notes,
+    pending: false,
+    reviewed: true,
+  }));
+
 export const demoTransactions = (): Transaction[] => {
   const list: Transaction[] = [];
   let seed = 7;
@@ -115,7 +146,7 @@ export const demoTransactions = (): Transaction[] => {
     if (t.merchant === "Skyway Air") t.tagIds = ["trip"];
     if (t.merchant === "Ironworks Gym") t.tagIds = ["work"];
   }
-  return list.reverse();
+  return [...list.reverse(), ...demoShares()];
 };
 
 const LOGO =

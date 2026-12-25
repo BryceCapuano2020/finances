@@ -316,10 +316,12 @@ a.obj-actor:hover {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     column-gap: var(--s7);
+    row-gap: 0;
     align-items: start;
   }
   .obj-page > * {
     grid-column: 2;
+    margin-bottom: var(--s5);
   }
   .obj-page > .obj-back,
   .obj-page > .obj-head,
