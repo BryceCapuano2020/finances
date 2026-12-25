@@ -1,8 +1,11 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
-const dollars = async (locator: Locator) =>
-  Number((await locator.innerText()).replace(/[^0-9.]/g, ""));
+// Waits for the figure, then reads textContent: innerText can be empty for a row not painted yet.
+const dollars = async (locator: Locator) => {
+  await expect(locator).toHaveText(/\d/);
+  return Number((await locator.textContent())?.replace(/[^0-9.]/g, ""));
+};
 
 const splitTheGymCharge = async (page: Page) => {
   const rows = page.locator(".tx-block").filter({ hasText: "Ironworks Gym" });
