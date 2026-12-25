@@ -92,7 +92,7 @@ export const connectionRoutes = () => {
     if (!r) return c.json({ error: "request not found or expired" }, 404);
     if (decision.redirectUri !== r.request.redirectUri)
       return c.json({ error: "return address does not match" }, 400);
-    await s.dropRequest(r.id);
+    if (!(await s.dropRequest(r.id))) return c.json({ error: "request not found or expired" }, 404);
     if (!decision.allow)
       return c.json({ redirectTo: authorizationErrorRedirect(r.request, "access_denied") });
     const { id, redirectTo } = await approve(c.env, {
