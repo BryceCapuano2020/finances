@@ -1,4 +1,5 @@
 import { confirmsErase, type DeletionFigure, ERASE_PHRASE } from "@finances/core";
+import { ChevronDown } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../../api.ts";
 import { Button } from "../../components/Button.tsx";
@@ -157,6 +158,7 @@ export const EraseDialog = ({
                 </li>
               ))}
             </ul>
+            <p className="muted small">Close it at my.plaid.com.</p>
             <div className="actions">
               <Button variant="primary" onClick={startOver}>
                 Done
@@ -174,6 +176,12 @@ export const EraseDialog = ({
               ))}
             </dl>
             <p>This cannot be undone.</p>
+            <details className="px-details">
+              <summary>
+                Details <ChevronDown aria-hidden="true" strokeWidth={2} />
+              </summary>
+              <p className="muted small">Cloudflare keeps a copy for up to 30 days.</p>
+            </details>
             {stage.at === "refused" ? (
               <>
                 <ul className="erase-banks" aria-live="polite">
@@ -190,7 +198,9 @@ export const EraseDialog = ({
                     </li>
                   ))}
                 </ul>
-                <p className="muted small">Plaid keeps this bank linked, and its fee can go on.</p>
+                <p className="muted small">
+                  Plaid keeps this bank linked, and its fee can go on. Close it at my.plaid.com.
+                </p>
                 <div className="actions">
                   <Button onClick={dismiss}>Cancel</Button>
                   <Button variant="primary" onClick={run}>

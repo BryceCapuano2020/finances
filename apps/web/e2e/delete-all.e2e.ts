@@ -26,8 +26,12 @@ for (const width of [1440, 390]) {
     await page.evaluate(() => localStorage.setItem("left-over", "1"));
     await openDialog(page);
     await expect(dialog(page)).toContainText("This cannot be undone.");
-    await expect(dialog(page).locator("dd")).toHaveText(["1,284", "6", "2", "1"]);
     await expect(phrase(page)).toBeFocused();
+    const kept = dialog(page).getByText("Cloudflare keeps a copy for up to 30 days.");
+    await expect(kept).toBeHidden();
+    await dialog(page).getByText("Details", { exact: true }).click();
+    await expect(kept).toBeVisible();
+    await expect(dialog(page).locator("dd")).toHaveText(["1,284", "6", "2", "1"]);
     for (const typed of ["", "delete", "DELET", "DELETE "]) {
       await phrase(page).fill(typed);
       await expect(confirm(page)).toBeDisabled();
@@ -129,11 +133,14 @@ test("names a bank that refused, retries, and can go on without it", async ({ pa
     "Second BankNot unlinked",
   ]);
   await expect(dialog(page).getByRole("button", { name: "Try again" })).toHaveClass(/primary/);
-  await expect(dialog(page)).toContainText("Plaid keeps this bank linked, and its fee can go on.");
+  await expect(dialog(page)).toContainText(
+    "Plaid keeps this bank linked, and its fee can go on. Close it at my.plaid.com.",
+  );
   await dialog(page).getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => sent.length).toBe(2);
   await dialog(page).getByRole("button", { name: "Delete without it" }).click();
   await expect(dialog(page)).toContainText("Still linked at Plaid");
+  await expect(dialog(page)).toContainText("Close it at my.plaid.com.");
   expect(sent[2]).toEqual({ confirm: "DELETE", leaveLinked: ["item-2"] });
   await dialog(page).getByRole("button", { name: "Done" }).click();
   await expect(page).toHaveURL(/#\/settings\/connections$/);
