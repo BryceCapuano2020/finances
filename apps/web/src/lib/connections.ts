@@ -13,6 +13,7 @@ export interface ConsentRequest {
   client_name: string;
   redirect_uri: string;
   write_requested: boolean;
+  tool_counts: { read: number; write: number };
 }
 
 export const activityHref = (id: string): string => `#/settings/activity?connection=${id}`;

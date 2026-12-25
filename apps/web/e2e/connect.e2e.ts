@@ -15,6 +15,7 @@ const request = (write: boolean) => ({
   redirect_uri: RETURN,
   scopes: write ? ["ledger:read", "ledger:write"] : ["ledger:read"],
   write_requested: write,
+  tool_counts: { read: 7, write: 9 },
 });
 
 const open = async (page: Page, write = false, status = 200) => {
@@ -83,8 +84,8 @@ test.describe("consent page", () => {
   test("Details lists what each grant covers", async ({ page }) => {
     await open(page);
     await page.getByText("Details").click();
-    await expect(page.getByText("Read covers 12 tools")).toBeVisible();
-    await expect(page.getByText("Write covers 13 tools")).toBeVisible();
+    await expect(page.getByText("Read covers 7 tools")).toBeVisible();
+    await expect(page.getByText("Write covers 9 tools")).toBeVisible();
   });
 
   test("an expired request says so and offers no Allow", async ({ page }) => {

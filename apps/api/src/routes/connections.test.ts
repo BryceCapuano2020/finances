@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEST_TOOLS } from "../../test/mcp-tools.ts";
 import { REDIRECT, testWorker } from "../../test/mcp-worker.ts";
 
 const TEAM = "team.example.test";
@@ -69,6 +70,24 @@ describe("consent", () => {
       scopes: ["ledger:read", "ledger:write"],
       write_requested: true,
     });
+  });
+
+  it("counts the tools each grant is served", async () => {
+    const served = async (scope: string, write: boolean) => {
+      const { clientId, verifier, id } = await startConsent(scope);
+      const shown = (await (await decide(id, {}, owner())).json()) as { tool_counts: object };
+      const res = await decide(id, { allow: true, write, redirect_uri: REDIRECT });
+      const { redirectTo } = (await res.json()) as { redirectTo: string };
+      const token = await w.exchange(clientId, redirectTo, verifier);
+      const client = await w.connect(token.access_token, { pin: "2026-07-28" });
+      const { tools } = await client.listTools();
+      const added = new Set(TEST_TOOLS.map((x) => x.name));
+      return { shown: shown.tool_counts, listed: tools.filter((x) => !added.has(x.name)).length };
+    };
+    const read = await served("ledger:read", false);
+    const both = await served("ledger:read ledger:write", true);
+    expect(read.shown).toEqual({ read: read.listed, write: both.listed - read.listed });
+    expect(both.shown).toEqual(read.shown);
   });
 
   it("grants read only when the write box is left unticked", async () => {
