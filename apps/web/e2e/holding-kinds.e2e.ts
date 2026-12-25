@@ -48,4 +48,18 @@ for (const width of [390, 1440]) {
     expect(await fits(page)).toBeLessThanOrEqual(0);
     await section.screenshot({ path: info.outputPath(`short-${width}.png`) });
   });
+
+  test(`borrowed cash is one cash row below zero at ${width}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const section = await openHoldings(page, 700_000, [
+      held("VTI", 40, 1_000_000, 800_000),
+      held("CUR:USD", -3000, -300_000, -300_000),
+    ]);
+    const cash = section.locator("[data-row=cash-other]");
+    await expect(cash).toContainText("-$3,000");
+    await expect(cash.locator("[data-gain]")).toHaveCount(0);
+    await expect(section).not.toContainText("CUR:USD");
+    expect(await fits(page)).toBeLessThanOrEqual(0);
+    await section.screenshot({ path: info.outputPath(`cash-${width}.png`) });
+  });
 }

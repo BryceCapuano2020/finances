@@ -70,6 +70,8 @@ export interface PlaidSecurity {
   security_id: string;
   ticker_symbol?: string | null;
   name?: string | null;
+  type?: string | null;
+  iso_currency_code?: string | null;
 }
 
 export const prefixed = (id: string) => `plaid:${id}`;
@@ -146,7 +148,12 @@ export const mapHoldings = (
   const byAccount = new Map<string, Map<string, Holding>>();
   for (const h of holdings) {
     const security = byId.get(h.security_id);
-    const symbol = security?.ticker_symbol ?? security?.name ?? h.security_id;
+    const currency = security?.iso_currency_code ?? "USD";
+    const ticker = security?.ticker_symbol;
+    const symbol =
+      security?.type === "cash" && (!ticker || ticker === currency)
+        ? `CUR:${currency}`
+        : (ticker ?? security?.name ?? h.security_id);
     const accountId = prefixed(h.account_id);
     const symbols = byAccount.get(accountId) ?? new Map<string, Holding>();
     const next = {

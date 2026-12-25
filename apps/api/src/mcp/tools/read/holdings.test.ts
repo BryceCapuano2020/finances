@@ -230,3 +230,46 @@ describe("get_holdings", () => {
     expect(data.holdings.map((h: any) => h.quantity)).toEqual([0.00004]);
   });
 });
+
+describe("a cash position", () => {
+  const id = invested[0]?.id ?? "";
+  const held = (symbol: string, valueCents: number) => ({
+    accountId: id,
+    symbol,
+    quantity: 1,
+    valueCents,
+    costBasisCents: valueCents,
+  });
+  const ledger = () =>
+    fakeLedger({
+      snapshot: {
+        ...demo,
+        accounts: demo.accounts.map((a) =>
+          a.id === id ? { ...a, ...read, balanceCents: 500_000, updatedAt: NOW } : a,
+        ),
+        holdings: [held("VTI", 400_000), held("CUR:USD", 100_000)],
+      },
+    });
+
+  it("is cash in get_holdings and not a holding in either tool", async () => {
+    const full = await ask(range, ledger());
+    expect(full.holdings.map((h: any) => h.symbol)).toEqual(["VTI"]);
+    expect(full.accounts.find((a: any) => a.account_id === id).cash_cents).toBe(100_000);
+    const short = await call(getInvestments, range, readContext({}, { ledger: ledger() }));
+    expect((short.data as any).holdings.map((h: any) => h.symbol)).toEqual(["VTI"]);
+  });
+
+  it("is still reported when the holdings are older than the balance", async () => {
+    const base = await ledger().snapshot(FROM, DEMO_TODAY);
+    const missed = fakeLedger({
+      snapshot: {
+        ...base,
+        accounts: base.accounts.map((a) =>
+          a.id === id ? { ...a, holdingsMissed: "failed" as const, holdingsReadOn: FROM } : a,
+        ),
+      },
+    });
+    const full = await ask(range, missed);
+    expect(full.accounts.find((a: any) => a.account_id === id).cash_cents).toBe(100_000);
+  });
+});

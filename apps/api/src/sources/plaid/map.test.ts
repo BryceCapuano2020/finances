@@ -118,3 +118,19 @@ it("keeps a holding's missing quantity or value unknown, also across lots", () =
   expect(of({ ...lot, institution_value: null })).toEqual([[1, null]]);
   expect(of(lot, { ...lot, quantity: null, institution_value: undefined })).toEqual([[null, null]]);
 });
+
+it("marks a cash security with no ticker as a cash position", () => {
+  const rows = mapHoldings(
+    [{ account_id: "a", security_id: "c", quantity: 5, institution_value: 5 }],
+    [{ security_id: "c", type: "cash", name: "U S Dollar" }],
+  );
+  expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual(["CUR:USD"]);
+});
+
+it("marks a cash security named by its currency as a cash position", () => {
+  const rows = mapHoldings(
+    [{ account_id: "a", security_id: "c", quantity: -3, institution_value: -3 }],
+    [{ security_id: "c", type: "cash", ticker_symbol: "USD" }],
+  );
+  expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual(["CUR:USD"]);
+});

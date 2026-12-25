@@ -4,6 +4,7 @@ import {
   type IsoDate,
   invalidInput,
   investmentPerformance,
+  isCash,
   pageLimit,
   paginate,
   type Return,
@@ -104,7 +105,7 @@ export const getInvestments = readTool({
         .map((a) => a.id),
     );
     const held = snapshot.holdings
-      .filter((h) => open.has(h.accountId))
+      .filter((h) => open.has(h.accountId) && !isCash(h))
       // A row with an unknown figure is left to get_holdings, which can say null.
       .flatMap(({ accountId, symbol, quantity, valueCents, costBasisCents }) =>
         quantity === null || valueCents === null
