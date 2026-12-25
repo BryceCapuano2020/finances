@@ -263,7 +263,7 @@ describe("update_account with closed", () => {
         ok: false,
         error: { code: "invalid_input", message },
       });
-    await refused({ account: "a1", closed: true }, "the bank still lists this account");
+    await refused({ account: "a1", closed: true }, "no bank account has replaced part of this one");
     await refused({ ...close, hidden: true }, "give closed true on its own");
     await refused({ account: "Card", closed: false }, "give closed true on its own");
     await refused({ account: "Cash Box", closed: true }, "the bank still lists this account");

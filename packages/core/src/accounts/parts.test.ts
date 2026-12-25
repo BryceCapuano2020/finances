@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "../domain.ts";
 import { staleAccounts } from "../networth/stale.ts";
-import { withoutParts } from "./parts.ts";
+import { closingWorth, withoutParts } from "./parts.ts";
 
 const account = (id: string, more: Partial<Account> = {}): Account => ({
   id,
@@ -35,5 +35,14 @@ describe("what is left of an imported account", () => {
 
   it("leaves an account without parts as it is", () => {
     expect(withoutParts([account("old")])).toEqual([account("old")]);
+  });
+});
+
+it("says what closing an account by hand takes out of net worth", () => {
+  const held = (id: string, balanceCents: number) => ({ id, balanceCents }) as Account;
+  expect(closingWorth([held("old", 700_000), held("new", 300_000)], "old")).toEqual({
+    now: 1_000_000,
+    after: 300_000,
+    difference: -700_000,
   });
 });

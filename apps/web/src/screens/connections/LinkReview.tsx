@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { NetWorth, signedChange } from "../../components/NetWorth.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useHoldNote } from "../../hooks/useHoldNote.ts";
@@ -18,7 +19,7 @@ import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
 import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
-import { NetWorth, ReplacedBy, signedChange } from "./ReplacedBy.tsx";
+import { ReplacedBy } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [

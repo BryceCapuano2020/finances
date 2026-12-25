@@ -1,4 +1,5 @@
 import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+import { currentNetWorth } from "../networth/current.ts";
 
 interface Part {
   on: IsoDate;
@@ -53,3 +54,13 @@ export const balancesWithoutParts = (
     ...[...parts].flatMap(([id, taken]) => carved(id, own(id), taken)),
   ].sort(byDate);
 };
+
+export const closingWorth = (accounts: Account[], id: string) => {
+  const now = currentNetWorth(accounts);
+  const after = currentNetWorth(accounts.filter((a) => a.id !== id));
+  return { now, after, difference: after - now };
+};
+
+export const closableByHand = (accounts: Account[], id: string): boolean =>
+  accounts.some((a) => a.id === id && a.source === "monarch" && !a.closedOn) &&
+  accounts.some((a) => a.partOf === id);
