@@ -148,6 +148,12 @@ export const followed = (page: Page) =>
 
 export const rowOf = (page: Page, id: string) => page.locator(`[data-tx-id="${id}"]`);
 
+// A day box the browser has not drawn yet has an estimated height, so a position read right after
+// a scroll can still change. "stable" waits for two real frames with the same box. The page's own
+// frames run on the fake clock, so they cannot be used for this.
+export const settled = async (row: Locator) =>
+  (await row.elementHandle())?.waitForElementState("stable");
+
 export const openRow = async (page: Page, id: string) => {
   await rowOf(page, id).locator(".tx-main").click();
   await expect(page.getByRole("button", { name: "Close details" })).toBeVisible();
