@@ -162,3 +162,22 @@ it.each(["401k", "403b", "457b", "401a"])("keeps the plan kind %s in a name", (k
   expect(shown.toLowerCase()).toBe(`work ${kind} 0007`);
   expect(accountDisplayName({ ...account, name: shown, mask: "0007" })).toBe(shown);
 });
+
+it.each([
+  ["Work 401(k)", "Work 401(k) 0007"],
+  ["Roth 401k 0007", "Roth 401k 0007"],
+  ["529 Plan", "529 Plan 0007"],
+  ["Visa 0007", "Visa 0007"],
+  ["Checking 2", "Checking 2 0007"],
+  ["Trust 2019", "Trust 2019 0007"],
+])("shows %s with its bank digits as %s", (name, shown) => {
+  const account = { name, institution: "Test Bank", type: "investment", mask: "0007" } as const;
+  expect(accountDisplayName(account)).toBe(shown);
+  expect(accountDisplayName({ ...account, name: shown })).toBe(shown);
+});
+
+it("still reads a year-like ending as the digits when the bank sent none", () => {
+  const account = { name: "Visa 2019", institution: "Test Bank", type: "investment" } as const;
+  expect(accountDisplayName(account)).toBe("Visa 2019");
+  expect(accountMask(account)).toBe("2019");
+});
