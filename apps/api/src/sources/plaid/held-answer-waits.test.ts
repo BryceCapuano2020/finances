@@ -24,6 +24,12 @@ const answeredWhileLeftOut = async (matches: Record<string, string | null>) => {
 
 type World = Awaited<ReturnType<typeof heldWorld>>;
 
+const two = async () => {
+  const world = await heldWorld([arrival("new"), arrival("two", { mask: "3333" })]);
+  await world.sync();
+  return world;
+};
+
 const asked = async (world: World) =>
   (
     (await (await world.send("/items/item-1/preview")).json()) as {
@@ -76,5 +82,46 @@ describe("an answer given while the bank leaves the account out", () => {
     await world.db.exec("UPDATE accounts SET closed_on = '2030-11-19' WHERE id = 'monarch:new'");
     await listAgain();
     expect(await asked(world)).toEqual(["plaid:new"]);
+  });
+
+  it.each([
+    ["an unknown account", { "plaid:new": "monarch:nope" }],
+    ["one account twice", { "plaid:new": "monarch:two", "plaid:two": "monarch:two" }],
+  ])("refuses %s for one left out", async (_, matches) => {
+    const world = await two();
+    world.listed.splice(1, 1);
+    expect((await world.send("/items/item-1/confirm", { matches })).status).toBe(409);
+  });
+
+  it("refuses an account a waiting answer already holds", async () => {
+    const world = await two();
+    world.listed.splice(1, 1);
+    await world.send("/items/item-1/confirm", { matches: SAME });
+    const taken = { matches: { "plaid:two": "monarch:new" } };
+    expect((await world.send("/items/item-1/confirm", taken)).status).toBe(409);
+  });
+
+  it("keeps the good answer when the other one can no longer be done", async () => {
+    const world = await two();
+    const left = world.listed.splice(1);
+    const matches = { ...SAME, "plaid:two": "monarch:two" };
+    await world.send("/items/item-1/confirm", { matches });
+    await world.db.exec("UPDATE accounts SET closed_on = '2030-11-19' WHERE id = 'monarch:new'");
+    world.listed.push(...left);
+    await world.sync();
+    expect(await rowsOn(world, "plaid:two")).toHaveLength(3);
+    expect(await asked(world)).toEqual(["plaid:new"]);
+  });
+
+  it("offers Undo for the newest answer", async () => {
+    const world = await two();
+    world.listed.splice(1, 1);
+    await world.send("/items/item-1/confirm", { matches: SAME });
+    const state = async () =>
+      ((await (await world.send("/items/item-1/link")).json()) as { linkSession: string })
+        .linkSession;
+    const waits = await state();
+    await world.send("/items/item-1/confirm", { matches: { "plaid:two": "monarch:two" } });
+    expect(await state()).not.toBe(waits);
   });
 });
