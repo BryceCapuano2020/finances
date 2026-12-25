@@ -58,7 +58,6 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 
 | Web | Reason |
 | --- | --- |
-| `room first-run` | To build. First run. |
 | `page person` | To build. Person page. |
 | `write POST api/transactions` | To build. Add a charge or income by hand. |
 | `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. |
