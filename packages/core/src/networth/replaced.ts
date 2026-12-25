@@ -1,5 +1,5 @@
 import { accountMask } from "../accounts/name.ts";
-import type { Account } from "../domain.ts";
+import type { Account, IsoDate, NetWorthPoint } from "../domain.ts";
 import { sharedWords, words } from "../sync/words.ts";
 
 const sameNumberOrName = (a: Account, b: Account): boolean => {
@@ -50,3 +50,28 @@ export const withTakenOver = (id: string, replaced: ReadonlyMap<string, string>)
   id,
   ...[...replaced].flatMap(([old, next]) => (next === id ? withTakenOver(old, replaced) : [])),
 ];
+
+export const laterSelves = (accounts: Account[]): ((account: Account) => Set<string>) => {
+  const next = new Map(accounts.map((a) => [a.id, a.replacedById]));
+  return ({ replacedById }) => {
+    const found = new Set<string>();
+    for (let id = replacedById; id && !found.has(id); id = next.get(id)) found.add(id);
+    return found;
+  };
+};
+
+export const adoptionDays = (accounts: Account[], points: NetWorthPoint[]): Set<IsoDate> => {
+  const seen = new Set(points.flatMap((p) => Object.keys(p.accountCents ?? {})));
+  const selves = laterSelves(accounts);
+  const handedOver = (old: Account) => {
+    const ids = [...selves(old)];
+    return points.some(
+      (p) => p.date < (old.closedOn ?? "") && ids.some((id) => p.accountCents?.[id] !== undefined),
+    );
+  };
+  return new Set(
+    accounts.flatMap((a) =>
+      a.source === "monarch" && a.closedOn && !seen.has(a.id) && handedOver(a) ? [a.closedOn] : [],
+    ),
+  );
+};

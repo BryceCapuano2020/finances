@@ -1,6 +1,7 @@
 import type { Account, Cents, DatedBalance, IsoDate, Transaction } from "../domain.ts";
 import { upperBound } from "./bisect.ts";
 import { type Rows, readEarly } from "./read-early.ts";
+import { laterSelves } from "./replaced.ts";
 
 export interface BackfillPlan {
   start: IsoDate;
@@ -14,13 +15,18 @@ const WALKS_TRANSACTIONS = new Set<Account["type"]>(["cash", "credit"]);
 export const isBackfillBlocked = (accounts: Account[]): boolean =>
   accounts.some((a) => a.source === "monarch" && !a.closedOn);
 
-export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDate =>
-  accounts
-    .filter(
-      (a) => a.source === "monarch" && a.closedOn && balances.some((b) => b.accountId === a.id),
-    )
+export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDate => {
+  const held = new Set(balances.map((b) => b.accountId));
+  const selves = laterSelves(accounts);
+  const handedOver = (old: Account) => {
+    const ids = selves(old);
+    return balances.some((b) => ids.has(b.accountId) && b.date < (old.closedOn ?? ""));
+  };
+  return accounts
+    .filter((a) => a.source === "monarch" && a.closedOn && (held.has(a.id) || handedOver(a)))
     .map((a) => a.closedOn ?? "")
     .reduce((latest, date) => (date > latest ? date : latest), "");
+};
 
 const unheldTransfers = (
   rows: Rows,

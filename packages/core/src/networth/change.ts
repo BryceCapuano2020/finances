@@ -1,5 +1,5 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
-import type { Cents, NetWorthPoint } from "../domain.ts";
+import type { Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 
 export interface NotChange {
   cents: Cents;
@@ -12,6 +12,7 @@ export interface ChangeAccounts {
   successors: ReadonlySet<string>;
   removed: ReadonlySet<string>;
   imported: ReadonlySet<string>;
+  adoptedOn: ReadonlySet<IsoDate>;
 }
 
 type Split = Record<string, Cents>;
@@ -30,11 +31,11 @@ const newcomers = (
   before: Split,
   point: NetWorthPoint,
   after: Split,
-  { successors, imported }: ChangeAccounts,
+  { successors, imported, adoptedOn }: ChangeAccounts,
 ): string[] => {
   const joined = missing(after, before).filter((id) => !isImportedTotalId(id));
   const backfilled = new Set(point.backfilled);
-  const own = joined.some((id) => !backfilled.has(id));
+  const own = adoptedOn.has(point.date) || joined.some((id) => !backfilled.has(id));
   return own
     ? joined.filter((id) => backfilled.has(id) && !successors.has(id) && !imported.has(id))
     : [];
@@ -49,7 +50,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     const before = points[i - 1]?.accountCents;
     const after = point?.accountCents;
     if (!point || !before || !after) continue;
-    if (handsOver(before, after, accounts)) {
+    if (accounts.adoptedOn.has(point.date) || handsOver(before, after, accounts)) {
       const fresh = new Set(newcomers(before, point, after, accounts));
       for (const id of missing(after, before)) {
         if (fresh.has(id)) result.cents += after[id] ?? 0;
