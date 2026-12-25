@@ -4,7 +4,7 @@ export { categoryActivity } from "./category-activity.ts";
 export { deletionEffects, deletionNeedsReread, withoutTransactions } from "./deletion.ts";
 export { editWithEvidence } from "./evidence.ts";
 export { withoutHub, withoutSingleHub } from "./hub.ts";
-export { netTransactions } from "./net.ts";
+export { netTransactions, pairedIds } from "./net.ts";
 export {
   editNeedsReread,
   isNeverPosted,

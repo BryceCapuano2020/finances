@@ -6,6 +6,7 @@ import {
   type IsoDate,
   monthEnd,
   monthOf,
+  pairedIds,
   rangeProblem,
   saveScheduleEntry,
   scheduleRead,
@@ -59,7 +60,8 @@ export const ledgerScheduleRoutes = (
     const snapshot = await ledger.snapshot(scheduleReadsFrom(day, from), day);
     const entries = await ledger.scheduleEntries();
     const range: DateRange = { from, to };
-    return c.json(scheduleRead(entries, snapshot.transactions, range, day, snapshot.categories));
+    const { transactions, categories } = snapshot;
+    return c.json(scheduleRead(entries, transactions, range, day, categories, pairedIds(snapshot)));
   });
 
   app.post("/schedule", async (c) => {

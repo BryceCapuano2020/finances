@@ -53,9 +53,15 @@ export const suggestions = (
   today: IsoDate,
   categories: Category[] = [],
   seen = transactions,
+  paired: ReadonlySet<string> = new Set(),
 ): Found[] => {
   const booked = transactions.filter(
-    (t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0 && t.date <= today,
+    (t) =>
+      !t.pending &&
+      !paired.has(t.id) &&
+      t.countAsSpending !== false &&
+      t.amountCents !== 0 &&
+      t.date <= today,
   );
   const newest = booked.reduce((last, t) => (t.date > last ? t.date : last), "");
   const start = historyStart(newest || today);
@@ -79,7 +85,7 @@ export const suggestions = (
     context,
   );
   const listed = ownedMatcher(owned, rows, today);
-  const offered = knownPayees(offeredPayees(entries, seen, today, categories));
+  const offered = knownPayees(offeredPayees(entries, seen, today, categories, paired));
   const unlisted = found.filter(
     ({ entry }) => !listed(entry) && [...knownPayees(entry.payees)].every((p) => !offered.has(p)),
   );
@@ -93,5 +99,6 @@ export const suggest = (
   today: IsoDate,
   categories: Category[] = [],
   seen = transactions,
+  paired: ReadonlySet<string> = new Set(),
 ): ScheduleEntry[] =>
-  suggestions(transactions, entries, today, categories, seen).map((found) => found.entry);
+  suggestions(transactions, entries, today, categories, seen, paired).map((found) => found.entry);
