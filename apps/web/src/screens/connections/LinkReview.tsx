@@ -16,6 +16,7 @@ import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
 import { footerText } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
+import { ReplacedBy } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [
@@ -143,6 +144,14 @@ export const LinkReview = () => {
                 nameOf={review.nameOf}
                 onPick={(value) => review.pick(a.plaidAccount, value)}
                 onToggleLikely={review.toggleLikely}
+              />
+            ))}
+            {review.wholes.map((whole) => (
+              <ReplacedBy
+                key={whole.id}
+                whole={whole}
+                onPart={(account) => review.togglePart(account, whole.id)}
+                onFinished={() => review.toggleFinished(whole.id)}
               />
             ))}
             <ErrorText message={review.error} />

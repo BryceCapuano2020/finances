@@ -30,12 +30,14 @@ export interface ReviewAccount {
   unmatched: { plaid: number; monarch: number; plaidRows: BriefRow[]; monarchRows: BriefRow[] };
   figures: { key: FigureKey; count: number }[];
   tieOut: { account: string; ties: boolean; difference_cents: number } | null;
+  balanceMissing?: boolean;
 }
 
 export interface LinkPreview {
   itemId: string;
   status: string;
   accounts: ReviewAccount[];
+  wholes?: { id: string; name: string }[];
 }
 
 export type Picks = Record<string, string | null | undefined>;
@@ -72,12 +74,53 @@ export const optionsFor = (
 export const missingPicks = (picks: Picks): number =>
   Object.values(picks).filter((p) => p === undefined).length;
 
-export const confirmBody = (picks: Picks, accepted: ReadonlySet<string>) => ({
-  matches: Object.fromEntries(
-    Object.entries(picks).map(([account, pick]) => [account, pick ?? null]),
-  ),
-  likelyAccepted: [...accepted],
-});
+export interface Replaced {
+  parts: Record<string, string>;
+  finished: ReadonlySet<string>;
+}
+
+const NOTHING_REPLACED: Replaced = { parts: {}, finished: new Set() };
+
+export const replaceable = (preview: LinkPreview, picks: Picks, { parts, finished }: Replaced) => {
+  const matched = new Set(Object.values(picks));
+  const fresh = preview.accounts.filter(
+    (a) => a.type === "investment" && picks[a.plaidAccount] === null,
+  );
+  return (preview.wholes ?? [])
+    .filter((whole) => !matched.has(whole.id))
+    .map((whole) => {
+      const accounts = fresh
+        .filter((a) => (parts[a.plaidAccount] ?? whole.id) === whole.id)
+        .map((a) => ({
+          id: a.plaidAccount,
+          name: a.name,
+          checked: parts[a.plaidAccount] === whole.id,
+          waits: Boolean(a.balanceMissing),
+        }));
+      return { ...whole, accounts, finished: finished.has(whole.id) };
+    })
+    .filter((whole) => whole.accounts.length > 0);
+};
+
+export const confirmBody = (
+  picks: Picks,
+  accepted: ReadonlySet<string>,
+  { parts, finished }: Replaced = NOTHING_REPLACED,
+) => {
+  const taken = new Set(Object.values(picks));
+  const chosen = Object.entries(parts).filter(
+    ([account, whole]) => picks[account] === null && !taken.has(whole),
+  );
+  const closed = [...finished].filter((id) => chosen.some(([, whole]) => whole === id));
+  return {
+    matches: Object.fromEntries(
+      Object.entries(picks).map(([account, pick]) => [account, pick ?? null]),
+    ),
+    likelyAccepted: [...accepted],
+    ...(chosen.length > 0 && { parts: Object.fromEntries(chosen) }),
+    ...(closed.length > 0 && { finished: closed }),
+  };
+};
 
 export type AccountTag = "sure" | "new" | "picked" | "pick";
 

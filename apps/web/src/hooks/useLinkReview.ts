@@ -8,6 +8,8 @@ import {
   type LinkPreview,
   missingPicks,
   type Picks,
+  type Replaced,
+  replaceable,
 } from "../lib/plaidReview.ts";
 
 export type ReviewStatus = "loading" | "ready" | "linking" | "failed" | "saved" | "discarded";
@@ -28,6 +30,8 @@ const DEMO_STOPPED: LinkProgress = {
   error: "Bank timed out",
 };
 
+const NONE: Replaced = { parts: {}, finished: new Set() };
+
 const isStale = (e: unknown) =>
   e instanceof ApiError && (e.body as { stale?: boolean } | undefined)?.stale === true;
 
@@ -39,6 +43,7 @@ export const useLinkReview = (itemId: string) => {
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [picks, setPicks] = useState<Picks>({});
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
+  const [replaced, setReplaced] = useState<Replaced>(NONE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<LinkProgress>(NO_PROGRESS);
@@ -78,6 +83,7 @@ export const useLinkReview = (itemId: string) => {
         setPreview(loaded);
         setPicks(initialPicks(loaded.accounts));
         setAccepted(defaultAccepted(loaded.accounts));
+        setReplaced(NONE);
         setStatus("ready");
       },
       () => current && setStatus("failed"),
@@ -118,6 +124,19 @@ export const useLinkReview = (itemId: string) => {
       return next;
     });
 
+  const togglePart = (account: string, whole: string) =>
+    setReplaced(({ parts, finished }) => {
+      const { [account]: had, ...rest } = parts;
+      return { parts: had ? rest : { ...rest, [account]: whole }, finished };
+    });
+
+  const toggleFinished = (whole: string) =>
+    setReplaced(({ parts, finished }) => {
+      const next = new Set(finished);
+      if (!next.delete(whole)) next.add(whole);
+      return { parts, finished: next };
+    });
+
   const linked = (state: LinkProgress | undefined) => {
     if (state?.status !== "linking") return false;
     setProgress(state);
@@ -130,7 +149,10 @@ export const useLinkReview = (itemId: string) => {
     setError("");
     try {
       if (demo) return await settle("confirm", "saved");
-      const state = await postJson<LinkProgress>(`${base}/confirm`, confirmBody(picks, accepted));
+      const state = await postJson<LinkProgress>(
+        `${base}/confirm`,
+        confirmBody(picks, accepted, replaced),
+      );
       if (linked(state)) return;
       await refresh();
       if (state.error) return load();
@@ -186,7 +208,7 @@ export const useLinkReview = (itemId: string) => {
         () =>
           postJson(
             `/api/plaid/items/${encodeURIComponent(itemId)}/${path}`,
-            path === "confirm" ? confirmBody(picks, accepted) : {},
+            path === "confirm" ? confirmBody(picks, accepted, replaced) : {},
           ),
       );
       if (!demo) await refresh();
@@ -210,6 +232,9 @@ export const useLinkReview = (itemId: string) => {
     nameOf,
     pick,
     toggleLikely,
+    wholes: preview ? replaceable(preview, picks, replaced) : [],
+    togglePart,
+    toggleFinished,
     progress,
     confirm,
     finishLinking,
