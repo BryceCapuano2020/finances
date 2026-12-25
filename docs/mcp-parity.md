@@ -50,6 +50,7 @@ Not gaps, because the app cannot do them either: setting a budget buffer, net wo
 | Wealth | Value, returns, holdings | `get_investments`, `get_holdings` |
 | Category and merchant pages | Figures, months, weekdays, top merchants, older months of a category | `get_spending` |
 | Person pages | In, out, net, averages, months, rows | `get_spending` with `person`, `search_transactions` with `person` |
+| Rule pages | Matches, since, months, average, rows | `get_reference` with `rule`, `search_transactions` with `rule` |
 | Holdings | Loading or failed | `get_holdings` |
 | Category pages | Edit, merge, delete, history | `save_category`, `merge_categories`, `list_changes` |
 | Categories and Rules | Add, edit, hide, merge, apply, reorder, delete | `save_category`, `save_tag`, `save_rule`, `apply_rules`, `reorder_rules`, `delete_item` |

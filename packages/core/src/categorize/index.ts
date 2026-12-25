@@ -98,3 +98,4 @@ export const applyRule = (snapshot: RuleInputs, rule: Rule): Transaction[] => {
   return categorize(snapshot).filter((t) => hit.has(t.id));
 };
 export * from "./rule-activity.ts";
+export * from "./rule-average.ts";
