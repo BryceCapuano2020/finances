@@ -25,11 +25,18 @@ const rowsOf = ({ rule_ids, filter_ids, schedule_ids = [] }: MoveAccountRefs) =>
   ...schedule_ids.map((id) => ({ table: "schedule_entries", key: { id }, column: "account_id" })),
 ];
 
-const moved = (json: string, to: Map<string, string>) => {
-  const parsed = JSON.parse(json) as { accountIds?: string[] };
-  if (!parsed.accountIds?.some((id) => to.has(id))) return null;
-  const accountIds = [...new Set(parsed.accountIds.map((id) => to.get(id) ?? id))];
-  return JSON.stringify({ ...parsed, accountIds });
+export const renamedAccounts = (json: string, to: Map<string, string[]>) => {
+  const parsed = JSON.parse(json) as Record<string, unknown> & {
+    accountIds?: string[];
+    exceptAccountIds?: string[];
+  };
+  const lists = (["accountIds", "exceptAccountIds"] as const).flatMap((key) => {
+    const ids = parsed[key];
+    return ids?.some((id) => to.has(id))
+      ? [[key, [...new Set(ids.flatMap((id) => to.get(id) ?? [id]))]]]
+      : [];
+  });
+  return lists.length ? JSON.stringify({ ...parsed, ...Object.fromEntries(lists) }) : null;
 };
 
 // Linking gives an account a new id. Rules and saved filters that name the old one move with it.
@@ -43,13 +50,15 @@ export const moveAccountRefs: Command<MoveAccountRefs> = {
 
   plan(rows: (ChangeRecord | null)[], input) {
     const to = new Map(input.moves.map((m) => [m.from, m.to]));
+    const lists = new Map(input.moves.map((m) => [m.from, [m.to]]));
     const from = new Map(
       rowsOf(input).map(({ key }, i) => [key.id, rows[i]?.account_id as string | null]),
     );
     const ops = rowsOf(input).flatMap(({ table, key, column }, i): Op[] => {
       const value = rows[i]?.[column];
       if (typeof value !== "string") return [];
-      const next = column === "account_id" ? (to.get(value) ?? null) : moved(value, to);
+      const next =
+        column === "account_id" ? (to.get(value) ?? null) : renamedAccounts(value, lists);
       return next === null ? [] : [{ kind: "update", table, key, values: { [column]: next } }];
     });
     const holds = ops.flatMap((op) =>
