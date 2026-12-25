@@ -4,18 +4,28 @@ import {
   bankSnippet,
   type Category,
   type IsoDate,
+  personKey,
+  personOf,
 } from "@finances/core";
 import { ADD_BANK } from "./copy.ts";
 import { longDay } from "./dates.ts";
 import { formatNet } from "./format.ts";
 import { nearText, squash } from "./fuzzy.ts";
-import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
-import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
+import { buildHash, objectPath, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
+import { coreTransaction, merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 import { commandItems, type PaletteCommand } from "./paletteCommands.ts";
 
 export interface PaletteItem {
   tag?: string;
-  kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
+  kind:
+    | "page"
+    | "action"
+    | "setting"
+    | "category"
+    | "account"
+    | "merchant"
+    | "person"
+    | "transaction";
   label: string;
   hint: string;
   amount?: { text: string; tone: "pos" | "" };
@@ -206,9 +216,27 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
         href: `#/spending/transactions?acct=${encodeURIComponent(a.id)}`,
       }),
     );
+  const paid = titled.map((x) => ({
+    ...x,
+    person: personOf(coreTransaction(x.t), institutions.get(x.t.accountId) ?? ""),
+  }));
+  const people = [
+    ...new Map(paid.flatMap((x) => (x.person ? [[personKey(x.person), x.person]] : []))).values(),
+  ]
+    .filter(has)
+    .map(
+      (name): PaletteItem => ({
+        kind: "person",
+        label: name,
+        hint: "Person",
+        href: `#${objectPath({ kind: "person", id: name })}`,
+      }),
+    );
   const merchants = [
     ...new Map(
-      titled.filter((x) => !x.row.venmo).map((x) => [x.row.title.toLowerCase(), x.row.title]),
+      paid
+        .filter((x) => !x.row.venmo && !x.person)
+        .map((x) => [x.row.title.toLowerCase(), x.row.title]),
     ).values(),
   ]
     .filter(has)
@@ -255,6 +283,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
     ...categories,
     ...accounts,
     ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter((e) => matches(e, q)),
+    ...people,
     ...merchants,
     ...found,
   ].slice(0, MAX_RESULTS);

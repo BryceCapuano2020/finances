@@ -1,14 +1,15 @@
 import type { ActionName, Category, IsoDate } from "@finances/core";
-import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Link2, Undo2 } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { afterPaint } from "../../lib/afterPaint.ts";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet, formatSigned } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { action } from "../../telemetry/action.ts";
-import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
+import { TxIcon, TxName, TxTitle, usePersonTarget, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import { type Hint, nextHint } from "./hint.ts";
 import type { Command } from "./keys.ts";
@@ -140,6 +141,8 @@ export const Card = ({
     onBlur: () => setHint(null),
   });
   const { title } = useRowTitle(tx);
+  const person = usePersonTarget(tx);
+  const openObject = useOpenObject();
   // The spent preview is a few milliseconds of core math. It is worked out after the hover has
   // painted, and dropped if the card changes first, so a click that follows a hover is not queued
   // behind it and the card a click removes never pays for it.
@@ -179,7 +182,20 @@ export const Card = ({
           />
         </span>
         <div className="rv-who">
-          <TxTitle tx={tx} heading />
+          <div className="rv-name">
+            <TxTitle tx={tx} heading />
+            {person ? (
+              <button
+                type="button"
+                className="btn ghost icon-only"
+                aria-label={`Open ${person.id}`}
+                data-open-person
+                onClick={() => openObject(person)}
+              >
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
           <div className="muted small">
             {longDay(tx.date, today)}
             <span className="rv-gap" />

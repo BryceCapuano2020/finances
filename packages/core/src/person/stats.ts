@@ -2,9 +2,11 @@ import { isExcluded } from "../budget/spend.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { neverPostedIds } from "../flows/never-posted.ts";
+import { apportionShown, totalShownCents } from "../views/rounding.ts";
 import { personRows } from "./person.ts";
 
 export const PERSON_MONTHS = 12;
+const MONTHS_TO_AVERAGE = 3;
 
 export interface PersonMonth {
   month: IsoMonth;
@@ -16,12 +18,13 @@ export type Direction = "in" | "out";
 
 export interface PersonSummary {
   leading: Direction;
+  sides: Direction[];
   months: PersonMonth[];
   inCents: Cents;
   outCents: Cents;
   netCents: Cents;
-  averageInCents: Cents;
-  averageOutCents: Cents;
+  averageInCents: Cents | null;
+  averageOutCents: Cents | null;
 }
 
 const sum = (amounts: Cents[]): Cents => amounts.reduce((total, c) => total + c, 0);
@@ -37,8 +40,8 @@ const monthly = (rows: Transaction[], today: IsoDate): PersonMonth[] =>
     };
   });
 
-const average = (complete: Cents[]): Cents =>
-  complete.length === 0 ? 0 : Math.round(sum(complete) / complete.length);
+const average = (complete: Cents[]): Cents | null =>
+  complete.length < MONTHS_TO_AVERAGE ? null : Math.round(sum(complete) / complete.length);
 
 export const personSummary = (snapshot: Snapshot, name: string, today: IsoDate): PersonSummary => {
   const never = neverPostedIds(snapshot);
@@ -50,6 +53,7 @@ export const personSummary = (snapshot: Snapshot, name: string, today: IsoDate):
   const complete = months.slice(0, -1).filter((m) => m.month >= monthOf(first));
   return {
     leading: inCents > outCents ? "in" : "out",
+    sides: [...(inCents > 0 ? (["in"] as const) : []), ...(outCents > 0 ? (["out"] as const) : [])],
     months,
     inCents,
     outCents,
@@ -57,4 +61,10 @@ export const personSummary = (snapshot: Snapshot, name: string, today: IsoDate):
     averageInCents: average(complete.map((m) => m.inCents)),
     averageOutCents: average(complete.map((m) => m.outCents)),
   };
+};
+
+export const personFigures = ({ inCents, outCents }: PersonSummary, whole: boolean) => {
+  const exact = [-inCents, outCents];
+  const [back = 0, sent = 0] = apportionShown(exact, whole, totalShownCents(exact, whole));
+  return { inCents: 0 - back, outCents: sent, netCents: back + sent };
 };

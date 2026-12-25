@@ -29,6 +29,7 @@ type Editor = (close: () => void) => ReactNode;
 
 const BACK = {
   merchant: { href: "#/spending/transactions", label: "Transactions" },
+  person: { href: "#/spending/transactions", label: "Transactions" },
   category: { href: "#/spending", label: "Spending" },
   bill: { href: "#/budget", label: "Budget" },
   account: { href: "#/wealth", label: "Wealth" },
@@ -95,7 +96,7 @@ export const ObjectLayout = ({
   label: string;
   icon: ReactNode;
   name: string;
-  figure: ObjectFigure;
+  figure?: ObjectFigure | undefined;
   scrub?: { label: string; cents: number } | null;
   nameEditor?: Editor;
   figureEditor?: Editor | undefined;
@@ -118,7 +119,7 @@ export const ObjectLayout = ({
   }, []);
   const href = `#${objectPath(target)}`;
   const shown = scrub ?? figure;
-  const format = figure.format ?? (figure.net ? formatNet : formatDollars);
+  const format = figure?.format ?? (figure?.net ? formatNet : formatDollars);
   const body = (
     <div
       ref={top}
@@ -169,15 +170,17 @@ export const ObjectLayout = ({
           ) : null}
         </span>
       </header>
-      <div className="obj-figure">
-        <span className="label">{shown.label}</span>
-        <InPlace prop={figure.label} editor={figureEditor} className="obj-figure-value">
-          <span className={`num value ${figure.net && shown.cents < 0 ? "pos" : ""}`}>
-            {scrub ? format(scrub.cents) : <CountUp cents={figure.cents} format={format} />}
-          </span>
-          {scrub ? null : figure.chip}
-        </InPlace>
-      </div>
+      {figure && shown ? (
+        <div className="obj-figure">
+          <span className="label">{shown.label}</span>
+          <InPlace prop={figure.label} editor={figureEditor} className="obj-figure-value">
+            <span className={`num value ${figure.net && shown.cents < 0 ? "pos" : ""}`}>
+              {scrub ? format(scrub.cents) : <CountUp cents={figure.cents} format={format} />}
+            </span>
+            {scrub ? null : figure.chip}
+          </InPlace>
+        </div>
+      ) : null}
       {children}
       {onDelete ? (
         <button type="button" className="btn ghost obj-delete" onClick={onDelete}>

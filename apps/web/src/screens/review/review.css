@@ -88,6 +88,12 @@
   align-items: center;
   gap: var(--s4);
 }
+.rv-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
 .rv-who {
   flex: 1 1 200px;
   min-width: 0;

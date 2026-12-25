@@ -49,10 +49,14 @@ const CHILDREN: Record<string, string> = {
   "/settings/connections/duplicates": "/settings/connections",
 };
 
-export type ObjectTarget = { kind: "merchant" | "category" | "bill" | "account"; id: string };
+export type ObjectTarget = {
+  kind: "merchant" | "person" | "category" | "bill" | "account";
+  id: string;
+};
 
 const OBJECT_ROOTS: Record<ObjectTarget["kind"], { root: string; parent: string }> = {
   merchant: { root: "/spending/merchant/", parent: "/spending/transactions" },
+  person: { root: "/spending/person/", parent: "/spending/transactions" },
   category: { root: "/spending/category/", parent: "/spending" },
   bill: { root: "/budget/bills/", parent: "/budget" },
   account: { root: "/wealth/account/", parent: "/wealth" },
@@ -256,6 +260,7 @@ export const transactionsHref = (id: string, day: string): string =>
 
 const PANEL_KEYS: Record<ObjectTarget["kind"], string> = {
   merchant: "merchant",
+  person: "person",
   category: "categoryPage",
   bill: "bill",
   account: "account",

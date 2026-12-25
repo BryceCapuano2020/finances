@@ -2,6 +2,7 @@ import {
   type Direction,
   monthBarFigures,
   monthOf,
+  personFigures,
   personRows,
   personSummary,
 } from "@finances/core";
@@ -23,31 +24,33 @@ export const personPage: View = (context, params: Params = {}) => {
   const signed = (cents: number) => money.formatNet(direction === "in" ? -cents : cents);
   const cents = summary.months.map((m) => (direction === "in" ? m.inCents : m.outCents));
   const average = direction === "in" ? summary.averageInCents : summary.averageOutCents;
-  const sizes = monthBarFigures({ cents, avgCents: average });
+  const sizes = monthBarFigures({ cents, avgCents: average ?? 0 });
+  const shown = (label: string, value: number) => ({
+    label,
+    value: money.formatNet(value),
+    tone: value < 0 ? ("in" as const) : null,
+  });
+  const figures = personFigures(summary, money.whole);
+  const totals = [
+    shown("In 12 months", -figures.inCents),
+    shown("Out 12 months", figures.outCents),
+  ];
+  const [side, other] = summary.sides;
+  const both = other !== undefined;
+  const single = side && !both ? totals[side === "in" ? 0 : 1] : undefined;
   return {
     id,
     missing: null,
     name: id,
-    figure: {
-      label: "Net 12 months",
-      value: money.formatNet(summary.netCents),
-      tone: summary.netCents < 0 ? ("in" as const) : null,
-    },
-    totals: [
-      {
-        label: "In 12 months",
-        value: money.formatNet(-summary.inCents),
-        tone: summary.inCents > 0 ? ("in" as const) : null,
-      },
-      { label: "Out 12 months", value: money.formatNet(summary.outCents), tone: null },
-    ],
+    figure: single ?? shown("Net 12 months", figures.netCents),
+    totals: both ? totals : [],
     direction,
-    directions: (["in", "out"] as const).map((key) => ({ key, label: WORD[key] })),
+    directions: both ? summary.sides.map((key) => ({ key, label: WORD[key] })) : [],
     chart: {
       title: "Last 12 months",
       rhythm: false,
-      average: { label: "Average", value: signed(average) },
-      averageAt: sizes.avg,
+      average: average === null ? null : { label: "Average", value: signed(average) },
+      averageAt: average === null ? null : sizes.avg,
       planAt: null,
       bars: summary.months.map((m, i) => ({
         key: m.month,
@@ -56,7 +59,7 @@ export const personPage: View = (context, params: Params = {}) => {
         short: monthLabel(m.month).slice(0, 1),
         height: sizes.bars[i] ?? 0,
         outline: 0,
-        over: sizes.over[i] ?? false,
+        over: average !== null && (sizes.over[i] ?? false),
         selected: m.month === monthOf(today),
       })),
     },
