@@ -59,9 +59,7 @@ export const Display = () => {
         );
       })}
       <Card title="Money">
-        <div className="pref-list">
-          {controls(displayPagePreferences())}
-        </div>
+        <div className="pref-list">{controls(displayPagePreferences())}</div>
         <ErrorText message={error} />
       </Card>
     </>
