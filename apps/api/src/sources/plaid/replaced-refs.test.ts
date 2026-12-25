@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import "../../../test/cloudflare-workers.ts";
-import { BOTH, LUMP, lumpWorld, NEW } from "../../../test/plaid/lump-world.ts";
+import { account, BOTH, LUMP, lumpWorld, NEW } from "../../../test/plaid/lump-world.ts";
 
 const PARTS = ["plaid:brokerage", "plaid:roth"];
 
@@ -59,6 +59,31 @@ describe("rules and saved filters of a replaced account", () => {
     await w.confirm({ matches: NEW });
     await w.mark("plaid:roth");
     expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect(await w.named()).toEqual(WHOLE);
+  });
+
+  it("forget parts marked both in the link and after it", async () => {
+    const w = await setup();
+    await w.confirm({ matches: NEW, parts: { "plaid:roth": LUMP } });
+    await w.mark("plaid:brokerage");
+    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect(await w.named()).toEqual(WHOLE);
+  });
+
+  it("forget the accounts of both banks when the older link is undone first", async () => {
+    const w = await setup();
+    await w.confirm({ matches: NEW, parts: BOTH });
+    await w.otherBank([account("third", 100)]);
+    await w.send("/items/item-2/confirm", {
+      matches: { "plaid:third": null },
+      parts: { "plaid:third": LUMP },
+    });
+    expect((await w.send("/runs/link:item-1/undo", {})).status).toBe(200);
+    expect(await w.named()).toEqual([
+      [LUMP, "plaid:third"],
+      [LUMP, "plaid:third"],
+    ]);
+    expect((await w.send("/runs/link:item-2/undo", {})).status).toBe(200);
     expect(await w.named()).toEqual(WHOLE);
   });
 });

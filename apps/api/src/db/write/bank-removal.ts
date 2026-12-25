@@ -79,8 +79,12 @@ const ACCOUNT_LISTS = [
 const forgetParts = (db: D1Database, ids: string) =>
   ACCOUNT_LISTS.map(([table, column, key]) => {
     const list = `json_each(${table}.${column}, '$.${key}')`;
-    const gone = `SELECT id FROM accounts WHERE id ${ANY_OF}
-      AND id IN (SELECT value FROM ${list}) AND part_of IN (SELECT value FROM ${list})`;
+    const gone = `SELECT json_extract(h.key_json, '$[0]') FROM change_rows h
+      WHERE h.tbl = 'accounts'
+        AND json_extract(h.after_json, '$.part_of') IN (SELECT value FROM ${list})
+        AND json_extract(h.key_json, '$[0]') IN (SELECT value FROM ${list})
+        AND NOT EXISTS (SELECT 1 FROM accounts a
+          WHERE a.id = json_extract(h.key_json, '$[0]') AND a.id NOT ${ANY_OF})`;
     const where = `EXISTS (${gone})`;
     return {
       capture: capture(table, `SELECT id AS k0 FROM ${table} WHERE ${where}`, ids),
