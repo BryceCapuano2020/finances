@@ -13,7 +13,9 @@ test("the matches in the Rules list open the rule, which edits and goes back", a
   const listed = await count(page);
   await page.locator("[data-rule='rule1'] a.rule-matches").click();
   await expect(page).toHaveURL(/#\/settings\/rules\/view\/rule1$/);
-  await expect(page.locator(".obj-figure .label")).toHaveText("Matches");
+  await expect(page.locator(".obj-figure .label")).toHaveText(
+    /^Matches since [A-Z][a-z]{2} \d{4}$/,
+  );
   await expect(page.locator(".obj-figure .value")).toHaveText(String(listed));
   await expect(page.locator(".year-bar")).toHaveCount(12);
   const rows = page.locator("[data-rule-transactions] [data-tx-id]");

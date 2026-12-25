@@ -10,7 +10,7 @@ import { monthLabel } from "../../lib/dates.ts";
 import { categoryHref, ruleEditHref } from "../../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
-import { thenView, whenView } from "../../lib/ruleView.ts";
+import { matchesLabel, thenView, whenView } from "../../lib/ruleView.ts";
 import { navigate } from "../../router.ts";
 import { useRuleActions } from "../rules/useRuleActions.ts";
 import { GrowSentinel } from "../transactions/GrowSentinel.tsx";
@@ -75,7 +75,7 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
         label={`${name} details`}
         icon={icon}
         name={name}
-        figure={{ label: "Matches", cents: all.length, format: String }}
+        figure={{ label: matchesLabel(activity.since), cents: all.length, format: String }}
         scrub={hovered ? { label: monthLabel(hovered.key), cents: hovered.cents } : null}
         onClose={onClose}
         onEdit={() => navigate(ruleEditHref(id))}

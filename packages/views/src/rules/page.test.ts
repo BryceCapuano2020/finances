@@ -20,6 +20,12 @@ describe("rule page", () => {
     expect(page.chart.bars).toHaveLength(12);
   });
 
+  test("the figure says since when it counts", () => {
+    const [first] = (ruleList(context) as { rows: { id: string }[] }).rows;
+    const page = rulePage(context, { id: first?.id }) as { figure: { label: string } };
+    expect(page.figure.label).toMatch(/^Matches since [A-Z][a-z]{2} \d{4}$/);
+  });
+
   test("the title says a one condition rule once, with a capital", () => {
     const rule = {
       id: "one",
