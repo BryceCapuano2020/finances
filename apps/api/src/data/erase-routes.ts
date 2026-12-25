@@ -6,15 +6,18 @@ import type { Env } from "../env.ts";
 import { plainObject, stringList } from "../parse.ts";
 import { type PlaidDeps, plaidConfig } from "../sources/plaid/client.ts";
 import { plaidItems } from "../sources/plaid/items.ts";
-import { ERASE_LOCK, isLocked } from "../sources/plaid/locks.ts";
+import { ERASE_DONE, ERASE_LOCK, isLocked } from "../sources/plaid/locks.ts";
 import { removeAtPlaid } from "../sources/plaid/remove.ts";
 import { attemptAllowed, eraseData, erasePreview } from "./erase.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
 
 export const sayWhenDeleting: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const startedAt = new Date();
   await next();
-  if (c.res.status >= 500 && (await isLocked(unguarded(c.env.DB), new Date(), ERASE_LOCK)))
+  if (c.res.status < 500) return;
+  const db = unguarded(c.env.DB);
+  if ((await isLocked(db, new Date(), ERASE_LOCK)) || (await isLocked(db, startedAt, ERASE_DONE)))
     c.res = Response.json({ error: "A delete is running" }, { status: 409 });
 };
 
@@ -50,7 +53,7 @@ export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: Pla
       const db = unguarded(c.env.DB);
       if (!(await attemptAllowed(db, new Date())))
         return c.json({ error: "Too many tries. Wait ten minutes." }, 429);
-      const result = await eraseData(
+      const run = eraseData(
         {
           db,
           now: () => new Date(),
@@ -59,6 +62,8 @@ export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: Pla
         },
         leaveLinked,
       );
+      c.executionCtx.waitUntil(run.catch(() => undefined));
+      const result = await run;
       if (result.status === "unfinished")
         return c.json({ error: "Delete not finished. Try again." }, 409);
       if (result.status === "busy") return c.json({ error: "The app is busy. Try again." }, 409);

@@ -1,6 +1,9 @@
 import { deletionSummary } from "@finances/core";
 import { deleteAllRows } from "../db/write/erase.ts";
 import {
+  clearOtherLocks,
+  ERASE_ALIVE,
+  ERASE_DONE,
   ERASE_LOCK,
   ERASE_STARTED,
   extendLock,
@@ -12,6 +15,8 @@ import {
 import { emitFor } from "../telemetry/context.ts";
 
 const UNTIL_FINISHED_MINUTES = 1e9;
+const ALIVE_MINUTES = 1;
+const BEAT_MS = 15_000;
 const ATTEMPTS = 5;
 const ATTEMPT_MINUTES = 10;
 
@@ -81,13 +86,17 @@ const unlinkBanks = async ({ db, unlink }: EraseDeps, leaveLinked: string[]) => 
   return { refused, left, unlinked };
 };
 
-const signOutAgents = async ({ db, kv, now }: EraseDeps) => {
+const emptyStore = async (kv: KVNamespace) => {
   let cursor: string | undefined;
   do {
     const page = await kv.list(cursor ? { cursor } : {});
     for (const { name } of page.keys) await kv.delete(name);
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
+};
+
+const signOutAgents = async ({ db, kv, now }: EraseDeps) => {
+  await emptyStore(kv);
   await db
     .prepare("UPDATE mcp_connections SET revoked_at = ? WHERE revoked_at IS NULL")
     .bind(now().toISOString())
@@ -111,9 +120,23 @@ export const attemptAllowed = async (db: D1Database, now: Date) => {
   return false;
 };
 
-export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
+const takeOverFromTheDead = async (db: D1Database, now: Date) => {
+  if (!(await isLocked(db, now, ERASE_LOCK))) return;
+  await unlock(db);
+  const rowsBegan = new Date(now.getTime() + (RUN_MINUTES + 1) * 60_000);
+  if (!(await isLocked(db, rowsBegan, ERASE_LOCK))) await unlock(db, ERASE_LOCK);
+};
+
+const deleteEverything = async ({ db, kv }: EraseDeps) => {
+  const emptied = await deleteAllRows(db);
+  await emptyStore(kv);
+  return emptied && (await kv.list()).keys.length === 0;
+};
+
+const erase = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
   const { db, now } = deps;
   if (!(await tryLock(db, now(), "sync", RUN_MINUTES))) return { status: "busy" };
+  let syncHeld = true;
   let release = false;
   try {
     if (await otherWriters(db, now())) return { status: "busy" };
@@ -128,13 +151,31 @@ export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise
     await step(db, "agents", () => signOutAgents(deps));
     await extendLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
     release = false;
-    if (!(await step(db, "ledger", () => deleteAllRows(db)))) return { status: "unfinished" };
+    if (!(await step(db, "ledger", () => deleteEverything(deps)))) return { status: "unfinished" };
+    await tryLock(db, now(), ERASE_DONE, 0);
+    await clearOtherLocks(db);
+    syncHeld = false;
     await unlock(db, ERASE_LOCK);
     await unlock(db, ERASE_STARTED);
     emitFor(db, "data.delete", { step: "done", outcome: "ok" });
     return { status: "done", leftLinked: banks.left };
   } finally {
     if (release) await unlock(db, ERASE_LOCK);
-    await unlock(db);
+    if (syncHeld) await unlock(db);
+  }
+};
+
+export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
+  const { db, now } = deps;
+  if (!(await tryLock(db, now(), ERASE_ALIVE, ALIVE_MINUTES))) return { status: "busy" };
+  const beat = setInterval(() => {
+    extendLock(db, now(), ERASE_ALIVE, ALIVE_MINUTES).catch(() => {});
+  }, BEAT_MS);
+  try {
+    await takeOverFromTheDead(db, now());
+    return await erase(deps, leaveLinked);
+  } finally {
+    clearInterval(beat);
+    await unlock(db, ERASE_ALIVE);
   }
 };

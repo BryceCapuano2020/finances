@@ -6,6 +6,7 @@ import { seedLedger } from "../../test/budgets/seed-ledger.ts";
 import { testD1 } from "../../test/d1.ts";
 import { applied } from "../../test/mcp-tools.ts";
 import { testWorker } from "../../test/mcp-worker.ts";
+import { executionCtx } from "../../test/plaid/fake.ts";
 import type { AccessConfig } from "../access.ts";
 import type { Env } from "../env.ts";
 import { buildApp } from "../index.ts";
@@ -36,7 +37,8 @@ const call = (
   { as = "person", body, headers = {} }: { as?: string; body?: unknown; headers?: object } = {},
 ) => {
   const env = { DB: db, APP_TIME_ZONE: "UTC", OAUTH_KV: kv } as unknown as Env;
-  return buildApp(env, access).request(
+  const app = buildApp(env, access);
+  return app.request(
     path,
     {
       method,
@@ -49,6 +51,7 @@ const call = (
       ...(body !== undefined && { body: JSON.stringify(body) }),
     },
     env,
+    executionCtx().ctx,
   );
 };
 
@@ -96,6 +99,7 @@ const viaPlaid = (env: Env, fetch: (url: unknown, init?: RequestInit) => Promise
       body: JSON.stringify({ confirm: "DELETE" }),
     },
     env,
+    executionCtx().ctx,
   );
 
 describe("POST /api/data/delete", () => {
@@ -129,6 +133,30 @@ describe("POST /api/data/delete", () => {
     const db = await household();
     expect((await erase(db, { confirm: "DELETE" }, options)).status).toBe(status);
     expect(await tags(db)).toBe(1);
+  });
+
+  it("keeps deleting after the tab that asked has gone", async () => {
+    const db = await household();
+    const held: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => void held.push(p) };
+    await buildApp(
+      { DB: db, OAUTH_KV: kv, APP_TIME_ZONE: "UTC" } as unknown as Env,
+      access,
+    ).request(
+      "/api/data/delete",
+      {
+        method: "POST",
+        headers: {
+          "cf-access-jwt-assertion": "person",
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      },
+      { DB: db } as unknown as Env,
+      ctx as unknown as ExecutionContext,
+    );
+    expect(held).toHaveLength(1);
   });
 
   it("answers 429 to a sixth try inside ten minutes", async () => {

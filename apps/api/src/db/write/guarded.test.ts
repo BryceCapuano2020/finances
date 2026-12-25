@@ -65,3 +65,13 @@ it("passes on any other failure as it was", async () => {
   await insert(db, "a").run();
   await expect(insert(db, "a").run()).rejects.toThrow("UNIQUE");
 });
+
+it("refuses a request that began before the last delete, and lets a later one write", async () => {
+  const { raw, tags } = setup();
+  await tryLock(raw, new Date("2026-05-01T12:00:00Z"), "erase-done", 0);
+  const early = guardedD1(raw, new Date("2026-05-01T11:59:59Z"));
+  await expect(insert(early, "a").run()).rejects.toThrow("A delete is running");
+  expect(await tags()).toEqual([]);
+  await insert(guardedD1(raw, new Date("2026-05-01T12:00:01Z")), "b").run();
+  expect(await tags()).toEqual([{ id: "b" }]);
+});

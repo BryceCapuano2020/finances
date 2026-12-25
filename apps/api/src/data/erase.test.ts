@@ -294,6 +294,74 @@ describe("deleting everything", () => {
     expect(results).toEqual([{ name: "d1_migrations", seq: 63 }]);
   });
 
+  const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+  const lockNames = async (db: D1Database) =>
+    (await db.prepare("SELECT name FROM plaid_locks").all<{ name: string }>()).results.map(
+      (r) => r.name,
+    );
+
+  it("empties a grant that reached the sign-in store while the rows were going", async () => {
+    const db = await household();
+    const oauth = oauthKv("grant:u:g1");
+    const batch = db.batch.bind(db);
+    db.batch = (async (statements: D1PreparedStatement[]) => {
+      oauth.live.add("grant:u:late");
+      db.batch = batch as D1Database["batch"];
+      return batch(statements);
+    }) as D1Database["batch"];
+    expect((await erase(db, { oauth })).status).toBe("done");
+    expect([...oauth.live]).toEqual([]);
+  });
+
+  it("is not done while the sign-in store still holds a key", async () => {
+    const db = await household();
+    const oauth = oauthKv("grant:u:stuck");
+    vi.mocked(oauth.kv.delete).mockImplementation(async () => undefined);
+    expect(await erase(db, { oauth })).toEqual({ status: "unfinished" });
+    expect(await unfinished(db)).toBe(true);
+  });
+
+  it("takes over from a delete that died, a minute after its last sign of life", async () => {
+    const db = await household();
+    await tryLock(db, ago(120), "erase-alive", 1);
+    await tryLock(db, ago(120), "sync", 20);
+    await tryLock(db, ago(120), ERASE_LOCK, 20);
+    expect((await erase(db)).status).toBe("done");
+  });
+
+  it("leaves a delete that is alive alone, however long it has run", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const db = await household();
+    let finish = () => {};
+    const first = eraseData(
+      {
+        db,
+        now: () => new Date(),
+        kv: oauthKv().kv,
+        unlink: () => new Promise<void>((done) => (finish = done)),
+      },
+      [],
+    );
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const second = await eraseData(
+      { db, now: () => new Date(), kv: oauthKv().kv, unlink: async () => {} },
+      [],
+    );
+    finish();
+    await first;
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+    expect(second).toEqual({ status: "busy" });
+  });
+
+  it("leaves no lock behind but its own, a lapsed bank link among them", async () => {
+    const db = await household();
+    await tryLock(db, ago(3600), "link:gone", 1);
+    await tryLock(db, ago(3600), "run:dead", 1);
+    await erase(db);
+    expect((await lockNames(db)).filter((n) => !n.startsWith("erase"))).toEqual([]);
+  });
+
   it("counts what will go", async () => {
     const db = await household();
     await connectionsStore(db).revoke("drill-mc", NOW.toISOString());

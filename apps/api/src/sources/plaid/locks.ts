@@ -57,6 +57,12 @@ export const firstSeen = async (
 
 export const ERASE_LOCK = "erase";
 export const ERASE_STARTED = "erase-started";
+export const ERASE_ALIVE = "erase-alive";
+export const ERASE_DONE = "erase-done";
+
+export const clearOtherLocks = async (db: D1Database) => {
+  await db.prepare("DELETE FROM plaid_locks WHERE name NOT LIKE 'erase%'").run();
+};
 
 export const unlessErasing = async <T>(
   db: D1Database,

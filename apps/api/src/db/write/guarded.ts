@@ -1,7 +1,9 @@
 export const ERASING =
   "SELECT 1 FROM plaid_locks WHERE name = 'erase' AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
-const GUARD = `INSERT INTO write_guards (ok) SELECT 0 WHERE EXISTS (${ERASING})`;
+const REFUSED = `${ERASING} OR (name = 'erase-done' AND expires_at > ?)`;
+
+const GUARD = `INSERT INTO write_guards (ok) SELECT 0 WHERE EXISTS (${REFUSED})`;
 
 const WRITES =
   /^\s*(insert|update|delete|replace)\b|^\s*with\b[\s\S]*\b(insert into|delete from|update \w+ set)\b/i;
@@ -22,13 +24,15 @@ export const keepUnguarded = (guarded: D1Database, open: D1Database) => {
 
 export const unguarded = (db: D1Database) => unguardedBy.get(db) ?? db;
 
-export const guardedD1 = (db: D1Database): D1Database => {
+export const guardedD1 = (db: D1Database, startedAt = new Date()): D1Database => {
+  const since = startedAt.toISOString();
   const together = async <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
     try {
-      const [, ...results] = await db.batch<T>([db.prepare(GUARD), ...statements]);
+      const [, ...results] = await db.batch<T>([db.prepare(GUARD).bind(since), ...statements]);
       return results;
     } catch (e) {
-      throw (await db.prepare(ERASING).first()) ? new Error("A delete is running") : e;
+      const refused = await db.prepare(REFUSED).bind(since).first();
+      throw refused ? new Error("A delete is running") : e;
     }
   };
   const alone = async <T>(statement: D1PreparedStatement) =>
