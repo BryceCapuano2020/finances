@@ -37,6 +37,7 @@ export const PREFERENCES = {
     default: "usual",
     label: "Compare spending to",
     description: "What the Spending page compares this period against.",
+    onDisplayPage: "spending",
   },
   categoryIcons: {
     type: "boolean",

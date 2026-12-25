@@ -386,17 +386,18 @@ export const overview: View = (context, params: Params = {}) => {
   const period = clampPeriod(parsePeriod(asked, today), limits);
   const preferences = withDefaults(snapshot.preferences ?? {});
   const longer = params.longer as Longer;
+  const asks = text(params, "cmp") ?? preferences.compareTo;
+  const wanted = parseCompareTo(asks, { usual: true, previous: true, lastYear: true });
   const compared = comparedRows(
     snapshot,
     period,
     today,
     historyFrom,
     typeof longer === "object" ? presentAccounts(longer as Snapshot) : longer,
+    wanted,
   );
   const available = periodCompareAvailability(compared.snapshot, period, today, compared.since);
-  const asks = text(params, "cmp") ?? preferences.compareTo;
   const to = parseCompareTo(asks, available);
-  const wanted = parseCompareTo(asks, { usual: true, previous: true, lastYear: true });
   const picked = preferences.spendingChart;
   const model = heroModel(snapshot, period, today, {
     to,
@@ -410,7 +411,7 @@ export const overview: View = (context, params: Params = {}) => {
   return {
     period: periodBar(view, period, limits),
     upcoming: model.upcoming ? "Upcoming" : null,
-    longer: compared.lacking ? { from: longerStart(today) } : null,
+    longer: compared.reads ? { from: longerStart(today) } : null,
     headline: headline(view, model),
     bills: bills && {
       label: "Bills remaining",

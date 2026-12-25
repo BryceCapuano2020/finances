@@ -20,6 +20,18 @@ export const lacksRowsSince = (snapshot: Snapshot, since: IsoDate): boolean =>
 export const usualLacksRows = (snapshot: Snapshot, { kind, start }: Period): boolean =>
   kind === "month" && lacksRowsSince(snapshot, `${addMonths(monthOf(start), -NORMAL_MONTHS)}-01`);
 
+const olderLastYear = (snapshot: Snapshot, { kind, start }: Period): boolean => {
+  const month = addMonths(monthOf(start), -12);
+  return (
+    kind !== "year" &&
+    lacksRowsSince(snapshot, `${month}-01`) &&
+    (firstLoadedMonth(snapshot) ?? "") <= month
+  );
+};
+
+export const lacksCompared = (snapshot: Snapshot, period: Period, wanted?: CompareTo): boolean =>
+  usualLacksRows(snapshot, period) || (wanted === "lastYear" && olderLastYear(snapshot, period));
+
 export const merchantsLackRows = (snapshot: Snapshot, month: IsoMonth): boolean =>
   lacksRowsSince(snapshot, `${addMonths(month, 1 - CATEGORY_MONTHS)}-01`);
 

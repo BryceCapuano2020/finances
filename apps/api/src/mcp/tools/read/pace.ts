@@ -6,6 +6,7 @@ import {
   type IsoDate,
   includedFlexible,
   invalidInput,
+  lacksCompared,
   landedCurve,
   longerStart,
   monthOf,
@@ -19,7 +20,6 @@ import {
   projectionShown,
   type Snapshot,
   arg as s,
-  usualLacksRows,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
 import { historyFrom } from "./load.ts";
@@ -62,10 +62,10 @@ export const paceOf = async (
       },
     );
   const onApp = period.end >= periodLimits(app, ctx.today).first;
-  const longer = onApp && usualLacksRows(app, period);
+  const wanted = compare ?? (await ctx.ledger.preferences()).compareTo;
+  const longer = onApp && lacksCompared(app, period, wanted);
   const snapshot = onApp && !longer ? app : history;
   const since = longer ? longerStart(ctx.today) : onApp ? historyFrom(ctx) : undefined;
-  const wanted = compare ?? (await ctx.ledger.preferences()).compareTo;
   const to = periodCompareAvailability(snapshot, period, ctx.today, since)[wanted]
     ? wanted
     : "usual";
