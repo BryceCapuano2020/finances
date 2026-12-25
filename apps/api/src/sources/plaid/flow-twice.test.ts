@@ -105,6 +105,58 @@ describe("money a bank lists as a cash row and again as the buy", () => {
       [cash("2030-10-05", 200), row("sell", "distribution", "2030-10-05", -200)],
       [-200, 200],
     ],
+    [
+      "buys a day behind their cash",
+      [
+        cash("2030-10-01", 100),
+        cash("2030-10-02", 100),
+        buy("2030-10-02", 100),
+        buy("2030-10-03", 100),
+      ],
+      [100, 100],
+    ],
+    [
+      "sales a day ahead of their cash",
+      [
+        row("sell", "distribution", "2030-10-01", -100),
+        row("sell", "distribution", "2030-10-02", -100),
+        row("cash", "withdrawal", "2030-10-02", 100),
+        row("cash", "withdrawal", "2030-10-03", 100),
+      ],
+      [-100, -100],
+    ],
+    [
+      "two payments split on one day",
+      [
+        cash("2030-10-01", 500),
+        cash("2030-10-02", 500),
+        buy("2030-10-02", 300),
+        buy("2030-10-02", 200),
+        buy("2030-10-02", 300),
+        buy("2030-10-02", 200),
+      ],
+      [500, 500],
+    ],
+    [
+      "a split beside another buy",
+      [
+        cash("2030-10-05", 500),
+        buy("2030-10-05", 300),
+        buy("2030-10-05", 75),
+        buy("2030-10-05", 200),
+      ],
+      [75, 500],
+    ],
+    [
+      "two payments in one buy beside another",
+      [
+        cash("2030-10-05", 300),
+        cash("2030-10-05", 200),
+        cash("2030-10-05", 75),
+        buy("2030-10-05", 500),
+      ],
+      [75, 200, 300],
+    ],
   ])("%s", async (_, rows, kept) => {
     expect(await sync(rows)).toEqual(kept);
   });
@@ -113,6 +165,18 @@ describe("money a bank lists as a cash row and again as the buy", () => {
     const bought = buy("2030-10-05", 500);
     expect(await sync([bought])).toEqual([500]);
     expect(await sync([bought, cash("2030-10-05", 500)], "2030-11-01")).toEqual([500]);
+  });
+
+  it("does not count a buy again when the days read again cut through a run of them", async () => {
+    const rows = [
+      cash("2030-10-01", 100),
+      cash("2030-10-02", 100),
+      buy("2030-10-02", 100),
+      buy("2030-10-03", 100),
+    ];
+    await sync(rows, "2030-10-31");
+    const read = rows.filter((r) => r.date >= "2030-10-02");
+    expect(await sync(read, "2030-11-01")).toEqual([100, 100]);
   });
 
   it("leaves a buy on the first day asked as it was decided before", async () => {

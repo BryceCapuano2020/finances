@@ -7,6 +7,7 @@ const PAGE_SIZE = 500;
 const WINDOW_DAYS = 730;
 const OVERLAP_DAYS = 30;
 const GOOD_READ_DAYS = 7;
+const EDGE_DAYS = 7;
 
 export interface PlaidInvestmentTransaction {
   investment_transaction_id: string;
@@ -198,10 +199,11 @@ export const syncFlows = async (
       throw new Error("the bank's answer stopped short");
   }
   const twice = listedTwice(found);
-  // A buy or sale of the first day asked may repeat a cash row from the day before, which this
-  // answer cannot show. It stays as it was decided when that day was inside the answer.
+  // Near the first day asked, a buy or sale may repeat a cash row this answer cannot show, directly
+  // or through a run of equal ones. Those days stay as decided when they were well inside an answer.
+  const decided = start > addDays(today, -WINDOW_DAYS) ? addDays(start, EDGE_DAYS) : "";
   const flows = found.filter(
-    (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date <= start),
+    (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date < decided),
   );
   await db.batch([
     db
