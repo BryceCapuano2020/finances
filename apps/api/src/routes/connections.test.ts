@@ -341,6 +341,229 @@ describe("write follows the person's tick and nothing else", () => {
   });
 });
 
+describe("earlier connections of the same assistant", () => {
+  const BOTH = "ledger:read ledger:write";
+
+  const ask = async (clientId: string) => {
+    const verifier = randomBytes(32).toString("base64url");
+    const res = await w.call(
+      `/oauth/authorize?${w.authorizeQuery(clientId, BOTH, verifier)}&end_earlier=true`,
+      owner(),
+    );
+    const id = (res.headers.get("location") ?? "").replace(/^.*\/connect\//, "");
+    return { clientId, verifier, id };
+  };
+
+  const shown = async (id: string) => {
+    const res = await w.call(`/api/connections/requests/${id}`, owner());
+    return ((await res.json()) as { earlier: unknown }).earlier;
+  };
+
+  type Choice = { end?: boolean; write?: boolean; end_earlier?: string[] };
+
+  const allow = async (clientId: string, choice: Choice = {}) => {
+    const a = await ask(clientId);
+    const { end, ...rest } = choice;
+    const page = (await shown(a.id)) as { ids: string[] } | null;
+    const res = await decide(a.id, {
+      allow: true,
+      write: true,
+      redirect_uri: REDIRECT,
+      ...(end && { end_earlier: page?.ids }),
+      ...rest,
+    });
+    const { redirectTo, connection_id } = (await res.json()) as {
+      redirectTo: string;
+      connection_id: string;
+    };
+    const exchange = () => w.exchange(clientId, redirectTo, a.verifier);
+    return { clientId, connectionId: connection_id, exchange };
+  };
+
+  const connect = async (clientId: string, choice: Choice = {}) => ({
+    clientId,
+    ...(await (await allow(clientId, choice)).exchange()),
+  });
+
+  type Held = Awaited<ReturnType<typeof connect>>;
+  const END = { end: true };
+
+  const writes = async (t: Held) =>
+    (
+      await w.rpc(t.access_token, "tools/call", {
+        name: "test_write",
+        arguments: { rows: 1, note: "x" },
+      })
+    ).status;
+
+  const refreshes = async (t: Held) =>
+    (
+      await w.call("/oauth/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          refresh_token: t.refresh_token,
+          client_id: t.clientId,
+        }).toString(),
+      })
+    ).status;
+
+  const rows = async () =>
+    (await (await w.call("/api/connections", owner())).json()) as {
+      id: string;
+      client_id: string;
+      daily_row_cap: number;
+      created_at: string;
+    }[];
+
+  const count = async (clientId: string) =>
+    (await rows()).filter((c) => c.client_id === clientId).length;
+
+  const lower = async (clientId: string, cap: number) => {
+    const found = (await rows()).find((c) => c.client_id === clientId);
+    await w.call(`/api/connections/${found?.id}`, json("PATCH", { daily_row_cap: cap }));
+  };
+
+  it("tells the page which there are, since when, and whether one can write", async () => {
+    const [one, two] = [await w.register("One"), await w.register("Two")];
+    expect(await shown((await ask(one)).id)).toBeNull();
+    await connect(one, { write: false });
+    const [first] = await rows();
+    await connect(two);
+    const before = { ids: [first?.id], since: first?.created_at, write: false };
+    expect(await shown((await ask(one)).id)).toEqual(before);
+    const second = await allow(one);
+    expect(await shown((await ask(one)).id)).toEqual({
+      ids: expect.arrayContaining([first?.id, second.connectionId]),
+      since: first?.created_at,
+      write: true,
+    });
+  });
+
+  it("ends only the ones the page showed", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    const a = await ask(one);
+    const { ids } = (await shown(a.id)) as { ids: string[] };
+    const unseen = await connect(one);
+    const res = await decide(a.id, { allow: true, redirect_uri: REDIRECT, end_earlier: ids });
+    const { redirectTo } = (await res.json()) as { redirectTo: string };
+    await w.exchange(one, redirectTo, a.verifier);
+    expect(await writes(old)).toBe(401);
+    expect(await writes(unseen)).toBe(200);
+  });
+
+  it("ends them at the new one's first exchange, not before, and no other", async () => {
+    const [one, two] = [await w.register("One"), await w.register("Two")];
+    const old = await connect(one);
+    const other = await connect(two);
+    const next = await allow(one, { ...END, write: false });
+    expect(await writes(old)).toBe(200);
+    const held = { clientId: one, ...(await next.exchange()) };
+
+    expect(await writes(old)).toBe(401);
+    expect(await refreshes(old)).not.toBe(200);
+    expect(await writes(held)).toBe(403);
+    expect(await refreshes(held)).toBe(200);
+    expect(await writes(other)).toBe(200);
+    expect([await count(one), await count(two)]).toEqual([1, 1]);
+  });
+
+  it("keeps the old one working when the new one never finishes", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    await allow(one, END);
+    expect(await writes(old)).toBe(200);
+    expect(await refreshes(old)).toBe(200);
+  });
+
+  it.each([{}, { end_earlier: [] }])("leaves the older ones as they are on %j", async (body) => {
+    const one = await w.register();
+    const old = await connect(one);
+    await lower(one, 7);
+    await connect(one, body);
+    expect(await writes(old)).toBe(200);
+    expect((await rows()).map((c) => c.daily_row_cap).sort()).toEqual([5000, 7]);
+  });
+
+  it("changes nothing when the answer is no", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    const a = await ask(one);
+    await decide(a.id, { allow: false, redirect_uri: REDIRECT, ...END });
+    expect(await writes(old)).toBe(200);
+    expect(await count(one)).toBe(1);
+  });
+
+  it.each(["x", true, null, [1]])("refuses %j in place of the tick", async (value) => {
+    const a = await ask(await w.register());
+    const body = { allow: true, redirect_uri: REDIRECT, end_earlier: value };
+    expect((await decide(a.id, body)).status).toBe(400);
+  });
+
+  it("carries a lowered row cap to the new one only when the old one ends", async () => {
+    const one = await w.register();
+    await connect(one);
+    await lower(one, 7);
+    const next = await allow(one, END);
+    expect((await rows()).map((c) => c.daily_row_cap).sort()).toEqual([5000, 7]);
+    await next.exchange();
+    expect((await rows()).map((c) => c.daily_row_cap)).toEqual([7]);
+  });
+
+  it("keeps the lower cap when one was set on the new one before it finished", async () => {
+    const one = await w.register();
+    await connect(one);
+    await lower(one, 7);
+    const next = await allow(one, END);
+    await w.call(`/api/connections/${next.connectionId}`, json("PATCH", { daily_row_cap: 4000 }));
+    await next.exchange();
+    expect((await rows()).map((c) => c.daily_row_cap)).toEqual([7]);
+  });
+
+  it("does not end a connection allowed after it", async () => {
+    const one = await w.register();
+    const first = await allow(one, END);
+    const later = await connect(one);
+    await first.exchange();
+    expect(await writes(later)).toBe(200);
+    expect(await count(one)).toBe(2);
+  });
+
+  it("ends nothing when the new one was removed before it finished", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    const next = await allow(one, END);
+    await w.call(`/api/connections/${next.connectionId}`, owner({ method: "DELETE" }));
+    await next.exchange().catch(() => null);
+    expect(await writes(old)).toBe(200);
+  });
+
+  it("gives no token when the old one cannot be ended", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    const next = await allow(one, END);
+    const batch = w.env.DB.batch;
+    w.env.DB.batch = () => Promise.reject(new Error("synthetic crash"));
+    await expect(next.exchange()).rejects.toThrow("synthetic crash");
+    w.env.DB.batch = batch;
+    expect(await writes(old)).toBe(200);
+  });
+
+  it("still ends the old one when clearing its grant fails", async () => {
+    const one = await w.register();
+    const old = await connect(one);
+    const next = await allow(one, END);
+    const list = w.env.OAUTH_KV.list;
+    w.env.OAUTH_KV.list = () => Promise.reject(new Error("synthetic crash"));
+    const held = { clientId: one, ...(await next.exchange()) };
+    w.env.OAUTH_KV.list = list;
+    expect(await writes(old)).toBe(401);
+    expect(await writes(held)).toBe(200);
+  });
+});
+
 describe("connections", () => {
   const connected = async () => {
     const { clientId, verifier, id } = await startConsent("ledger:read");

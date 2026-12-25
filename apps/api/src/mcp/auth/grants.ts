@@ -15,6 +15,7 @@ interface Approval {
   clientName: string;
   userId: string;
   write: boolean;
+  endEarlier?: string[];
   now: Date;
   newId?: () => string;
 }
@@ -28,7 +29,11 @@ export const approve = async (env: GrantEnv, a: Approval) => {
     userId,
     metadata: { connectionId: id, clientName: a.clientName },
     scope: scopes,
-    props: { connectionId: id, household: "self" },
+    props: {
+      connectionId: id,
+      household: "self",
+      ...(a.endEarlier?.length && { endEarlier: a.endEarlier }),
+    },
     revokeExistingGrants: false,
   });
   await connectionsStore(env.DB).insert({
@@ -59,6 +64,16 @@ export const revokeConnection = async (env: GrantEnv, c: Connection, now: Date) 
   const grantId = await grantIdOf(env.OAUTH_PROVIDER, c);
   if (grantId) await env.OAUTH_PROVIDER.revokeGrant(grantId, c.userId);
   await connectionsStore(env.DB).revoke(c.id, now.toISOString());
+};
+
+export const endEarlier = async (env: GrantEnv, id: string, shown: string[], now: Date) => {
+  const ended = await connectionsStore(env.DB).endShown(
+    id,
+    shown,
+    now.toISOString(),
+    DEFAULT_DAILY_ROW_CAP,
+  );
+  await Promise.allSettled(ended.map((c) => revokeConnection(env, c, now)));
 };
 
 export const liveConnection = async (env: GrantEnv, id: string | undefined, now: Date) => {

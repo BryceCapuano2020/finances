@@ -1,6 +1,12 @@
-import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import {
+  GrantType,
+  getOAuthApi,
+  OAuthProvider,
+  type OAuthProviderOptions,
+} from "@cloudflare/workers-oauth-provider";
 import type { Env } from "../env.ts";
 import { meteredHandler } from "../telemetry/metered-handler.ts";
+import { endEarlier } from "./auth/grants.ts";
 import { AUTHORIZE_PATH, devAutoApprove, isDevAutoApprove } from "./authorize.ts";
 import type { ToolDef } from "./contract.ts";
 import { mcpApiHandler, type PlaidFactory } from "./handler.ts";
@@ -12,8 +18,8 @@ const DAY_SECONDS = 86_400;
 
 type AppFetch = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
 
-const build = (origin: string, app: AppFetch, tools: readonly ToolDef[], plaid?: PlaidFactory) =>
-  new OAuthProvider<Env>({
+const build = (origin: string, app: AppFetch, tools: readonly ToolDef[], plaid?: PlaidFactory) => {
+  const options: OAuthProviderOptions<Env> = {
     apiRoute: MCP_PATH,
     apiHandler: { fetch: meteredHandler(MCP_PATH, mcpApiHandler(tools, plaid).fetch) },
     defaultHandler: {
@@ -30,7 +36,14 @@ const build = (origin: string, app: AppFetch, tools: readonly ToolDef[], plaid?:
     refreshTokenTTL: 30 * DAY_SECONDS,
     refreshTokenIdleTTL: 30 * DAY_SECONDS,
     clientIdMetadataDocumentEnabled: true,
-  });
+    tokenExchangeCallback: async ({ grantType, props, env }) => {
+      if (grantType !== GrantType.AUTHORIZATION_CODE || !props.endEarlier) return;
+      const grants = { DB: env.DB, OAUTH_PROVIDER: getOAuthApi(options, env) };
+      await endEarlier(grants, props.connectionId, props.endEarlier, new Date());
+    },
+  };
+  return new OAuthProvider<Env>(options);
+};
 
 export const withMcp = (
   app: AppFetch,

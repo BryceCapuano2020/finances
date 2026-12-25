@@ -41,14 +41,29 @@ const view = (c: Connection, rowsToday: number) => ({
 interface Decision {
   allow: boolean;
   write: boolean;
+  endEarlier: string[];
   redirectUri: string;
 }
 
 const parseDecision = (body: unknown): Decision | null => {
-  const b = (body ?? {}) as { allow?: unknown; write?: unknown; redirect_uri?: unknown };
+  const b = (body ?? {}) as Record<"allow" | "write" | "end_earlier" | "redirect_uri", unknown>;
   if (typeof b.allow !== "boolean" || typeof b.redirect_uri !== "string") return null;
   if (b.write !== undefined && typeof b.write !== "boolean") return null;
-  return { allow: b.allow, write: b.write === true, redirectUri: b.redirect_uri };
+  const ends = b.end_earlier === undefined ? [] : b.end_earlier;
+  if (!Array.isArray(ends) || !ends.every((id) => typeof id === "string")) return null;
+  return {
+    allow: b.allow,
+    write: b.write === true,
+    endEarlier: ends,
+    redirectUri: b.redirect_uri,
+  };
+};
+
+const earlierOf = (live: Connection[], clientId: string) => {
+  const same = live.filter((c) => c.clientId === clientId);
+  const since = same.map((c) => c.createdAt).sort()[0];
+  if (!since) return null;
+  return { ids: same.map((c) => c.id), since, write: same.some((c) => c.scopes.includes(WRITE)) };
 };
 
 const parseCap = (body: unknown) => {
@@ -79,6 +94,7 @@ export const connectionRoutes = () => {
       scopes: r.request.scope,
       write_requested: r.request.scope.includes(WRITE),
       tool_counts: toolCounts(TOOLS),
+      earlier: earlierOf(await store(c.env).active(), r.request.clientId),
     });
   });
 
@@ -100,6 +116,7 @@ export const connectionRoutes = () => {
       clientName: r.clientName,
       userId: email,
       write: decision.write,
+      endEarlier: decision.endEarlier,
       now: new Date(),
     });
     return c.json({ connection_id: id, redirectTo });
