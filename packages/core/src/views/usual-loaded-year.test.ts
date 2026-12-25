@@ -130,3 +130,39 @@ it("an older move between own accounts is no start of flexible history", () => {
   expect(yearView(full, 2030, TODAY, from, "2030-07").avgCents).toBe(7000);
   expect(yearView(cut, 2030, TODAY, from, "2030-07").avgCents).toBe(7000);
 });
+
+it("an older bill payment starts the flexible history for both", () => {
+  const spend = (id: string, date: string, amountCents: number, merchant = "Shop") =>
+    ({
+      ...sparse.transactions[0],
+      id,
+      date,
+      amountCents,
+      merchant,
+      categoryId: "food",
+    }) as Transaction;
+  const full = {
+    ...sparse,
+    transactions: [
+      spend("plaid:gym", "2030-03-19", -3500, "Lantern Gym"),
+      spend("plaid:may", "2030-05-05", -6000),
+      spend("plaid:june", "2030-06-05", -8000),
+    ],
+    schedule: [
+      {
+        ...sparse.schedule?.[0],
+        id: "lantern gym",
+        payees: ["Lantern Gym"],
+        categoryId: "food",
+        amountCents: -3500,
+        cadence: { every: "month", interval: 1, day: 19 },
+        anchor: "2030-03-19",
+        endsOn: "2030-04-30",
+      },
+    ],
+  } as Snapshot;
+  const from = "2030-04-01";
+  const cut: Snapshot = JSON.parse(JSON.stringify(windowed(full, from)));
+  const avg = (s: Snapshot) => yearView(s, 2030, TODAY, from, "2030-07").avgCents;
+  expect(avg(cut)).toBe(avg(full));
+});
