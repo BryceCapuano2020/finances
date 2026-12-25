@@ -159,7 +159,10 @@ describe("deleting everything", () => {
     const batch = db.batch.bind(db);
     let batches = 0;
     db.batch = (async (statements: D1PreparedStatement[]) => {
-      if (++batches === 2) throw new Error("D1 went away");
+      const rowsGoing = await db
+        .prepare("SELECT 1 FROM plaid_locks WHERE name = 'erase' AND expires_at > '2100'")
+        .first();
+      if (rowsGoing && ++batches === 2) throw new Error("D1 went away");
       return batch(statements);
     }) as D1Database["batch"];
     await expect(erase(db)).rejects.toThrow("D1 went away");
@@ -313,17 +316,82 @@ describe("deleting everything", () => {
     expect([...oauth.live]).toEqual([]);
   });
 
-  it("is not done while the sign-in store still holds a key", async () => {
+  it("is done once the rows are gone, though the store still lists keys", async () => {
     const db = await household();
-    const oauth = oauthKv("grant:u:stuck");
+    const oauth = oauthKv("grant:u:stale");
     vi.mocked(oauth.kv.delete).mockImplementation(async () => undefined);
-    expect(await erase(db, { oauth })).toEqual({ status: "unfinished" });
-    expect(await unfinished(db)).toBe(true);
+    expect((await erase(db, { oauth })).status).toBe("done");
+    expect(await unfinished(db)).toBe(false);
+  });
+
+  const givenUp = async (
+    db: D1Database,
+    stallAt: "unlink" | "rows",
+    meanwhile: () => Promise<unknown>,
+  ) => {
+    const batch = db.batch.bind(db);
+    const unlinked: string[] = [];
+    const takeOver = async () => {
+      db.batch = batch as D1Database["batch"];
+      await db
+        .prepare("UPDATE plaid_locks SET expires_at = ? WHERE name LIKE 'erase-alive:%'")
+        .bind(ago(1).toISOString())
+        .run();
+      expect((await erase(db)).status).toBe("done");
+      await meanwhile();
+    };
+    if (stallAt === "rows")
+      db.batch = (async (statements: D1PreparedStatement[]) => {
+        const rowsGoing = await db
+          .prepare("SELECT 1 FROM plaid_locks WHERE name = 'erase' AND expires_at > '2100'")
+          .first();
+        if (rowsGoing) await takeOver();
+        return batch(statements);
+      }) as D1Database["batch"];
+    return eraseData(
+      {
+        db,
+        now: () => NOW,
+        kv: oauthKv().kv,
+        unlink: async (itemId) => {
+          unlinked.push(itemId);
+          if (stallAt === "unlink" && unlinked.length === 1) await takeOver();
+        },
+      },
+      [],
+    ).then((result) => ({ result, unlinked }));
+  };
+
+  const addSince = (db: D1Database) => async () => {
+    await db.prepare("INSERT INTO tags (id, name) VALUES ('since', 'since')").run();
+    await bank(db, "new-bank", "New Bank");
+  };
+
+  it("takes nothing added since, when a delete given up wakes among the rows", async () => {
+    const db = await household();
+    const { result } = await givenUp(db, "rows", addSince(db));
+    expect(result).toEqual({ status: "busy" });
+    expect(await count(db, "tags")).toBe(1);
+    expect(await count(db, "plaid_items")).toBe(1);
+    expect(await unfinished(db)).toBe(false);
+  });
+
+  it("unlinks nothing more, when a delete given up wakes among the banks", async () => {
+    const db = await household();
+    await bank(db, "item-a", "First Bank");
+    await bank(db, "item-b", "Second Bank");
+    const before = await count(db, "plaid_items");
+    const { result, unlinked } = await givenUp(db, "unlink", addSince(db));
+    expect(before).toBeGreaterThan(1);
+    expect(result).toEqual({ status: "busy" });
+    expect(unlinked).toHaveLength(1);
+    expect(await count(db, "tags")).toBe(1);
+    expect(await unfinished(db)).toBe(false);
   });
 
   it("takes over from a delete that died, a minute after its last sign of life", async () => {
     const db = await household();
-    await tryLock(db, ago(120), "erase-alive", 1);
+    await tryLock(db, ago(120), "erase-alive:dead", 1);
     await tryLock(db, ago(120), "sync", 20);
     await tryLock(db, ago(120), ERASE_LOCK, 20);
     expect((await erase(db)).status).toBe("done");

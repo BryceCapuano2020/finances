@@ -1,14 +1,16 @@
 import { deletionSummary } from "@finances/core";
 import { deleteAllRows } from "../db/write/erase.ts";
+import { heldD1, Superseded } from "../db/write/guarded.ts";
 import {
   clearOtherLocks,
-  ERASE_ALIVE,
   ERASE_DONE,
   ERASE_LOCK,
   ERASE_STARTED,
   extendLock,
   isLocked,
   RUN_MINUTES,
+  renewDelete,
+  takeDelete,
   tryLock,
   unlock,
 } from "../sources/plaid/locks.ts";
@@ -65,15 +67,16 @@ const otherWriters = async (db: D1Database, now: Date) =>
     .bind(now.toISOString(), ERASE_LOCK)
     .first()) !== null;
 
-const unlinkBanks = async ({ db, unlink }: EraseDeps, leaveLinked: string[]) => {
+const unlinkBanks = async ({ unlink }: EraseDeps, mine: Held, leaveLinked: string[]) => {
   const banks = await rows<Bank>(
-    db,
+    mine.db,
     "SELECT item_id AS itemId, institution_name AS name FROM plaid_items ORDER BY created_at",
   );
   const refused: Bank[] = [];
   const left: string[] = [];
   const unlinked: string[] = [];
   for (const bank of banks) {
+    await mine.still();
     try {
       await unlink(bank.itemId);
       unlinked.push(bank.name);
@@ -86,18 +89,23 @@ const unlinkBanks = async ({ db, unlink }: EraseDeps, leaveLinked: string[]) => 
   return { refused, left, unlinked };
 };
 
-const emptyStore = async (kv: KVNamespace) => {
+type Held = ReturnType<typeof heldD1>;
+
+const emptyStore = async (kv: KVNamespace, { still }: Held) => {
   let cursor: string | undefined;
   do {
     const page = await kv.list(cursor ? { cursor } : {});
-    for (const { name } of page.keys) await kv.delete(name);
+    for (const { name } of page.keys) {
+      await still();
+      await kv.delete(name);
+    }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
 };
 
-const signOutAgents = async ({ db, kv, now }: EraseDeps) => {
-  await emptyStore(kv);
-  await db
+const signOutAgents = async ({ kv, now }: EraseDeps, mine: Held) => {
+  await emptyStore(kv, mine);
+  await mine.db
     .prepare("UPDATE mcp_connections SET revoked_at = ? WHERE revoked_at IS NULL")
     .bind(now().toISOString())
     .run();
@@ -127,14 +135,15 @@ const takeOverFromTheDead = async (db: D1Database, now: Date) => {
   if (!(await isLocked(db, rowsBegan, ERASE_LOCK))) await unlock(db, ERASE_LOCK);
 };
 
-const deleteEverything = async ({ db, kv }: EraseDeps) => {
-  const emptied = await deleteAllRows(db);
-  await emptyStore(kv);
-  return emptied && (await kv.list()).keys.length === 0;
+const deleteEverything = async ({ kv }: EraseDeps, mine: Held) => {
+  const emptied = await deleteAllRows(mine.db);
+  await emptyStore(kv, mine);
+  return emptied;
 };
 
-const erase = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
-  const { db, now } = deps;
+const erase = async (deps: EraseDeps, mine: Held, leaveLinked: string[]): Promise<EraseResult> => {
+  const { now } = deps;
+  const { db } = mine;
   if (!(await tryLock(db, now(), "sync", RUN_MINUTES))) return { status: "busy" };
   let syncHeld = true;
   let release = false;
@@ -143,21 +152,22 @@ const erase = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResul
     release = await tryLock(db, now(), ERASE_LOCK, RUN_MINUTES);
     if (await otherWriters(db, now())) return { status: "busy" };
     const first = await tryLock(db, now(), ERASE_STARTED, UNTIL_FINISHED_MINUTES);
-    const banks = await step(db, "banks", () => unlinkBanks(deps, leaveLinked));
+    const banks = await step(deps.db, "banks", () => unlinkBanks(deps, mine, leaveLinked));
     if (banks.refused.length > 0) {
       if (first && banks.unlinked.length === 0) await unlock(db, ERASE_STARTED);
       return { status: "refused", banks: banks.refused, unlinked: banks.unlinked };
     }
-    await step(db, "agents", () => signOutAgents(deps));
+    await step(deps.db, "agents", () => signOutAgents(deps, mine));
     await extendLock(db, now(), ERASE_LOCK, UNTIL_FINISHED_MINUTES);
     release = false;
-    if (!(await step(db, "ledger", () => deleteEverything(deps)))) return { status: "unfinished" };
+    if (!(await step(deps.db, "ledger", () => deleteEverything(deps, mine))))
+      return { status: "unfinished" };
     await tryLock(db, now(), ERASE_DONE, 0);
     await clearOtherLocks(db);
     syncHeld = false;
     await unlock(db, ERASE_LOCK);
     await unlock(db, ERASE_STARTED);
-    emitFor(db, "data.delete", { step: "done", outcome: "ok" });
+    emitFor(deps.db, "data.delete", { step: "done", outcome: "ok" });
     return { status: "done", leftLinked: banks.left };
   } finally {
     if (release) await unlock(db, ERASE_LOCK);
@@ -167,15 +177,20 @@ const erase = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResul
 
 export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise<EraseResult> => {
   const { db, now } = deps;
-  if (!(await tryLock(db, now(), ERASE_ALIVE, ALIVE_MINUTES))) return { status: "busy" };
+  const name = await takeDelete(db, now(), ALIVE_MINUTES);
+  if (!name) return { status: "busy" };
   const beat = setInterval(() => {
-    extendLock(db, now(), ERASE_ALIVE, ALIVE_MINUTES).catch(() => {});
+    renewDelete(db, now(), name, ALIVE_MINUTES).catch(() => {});
   }, BEAT_MS);
+  const mine = heldD1(db, name, now);
   try {
-    await takeOverFromTheDead(db, now());
-    return await erase(deps, leaveLinked);
+    await takeOverFromTheDead(mine.db, now());
+    return await erase(deps, mine, leaveLinked);
+  } catch (e) {
+    if (e instanceof Superseded) return { status: "busy" };
+    throw e;
   } finally {
     clearInterval(beat);
-    await unlock(db, ERASE_ALIVE);
+    await unlock(db, name);
   }
 };

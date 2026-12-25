@@ -71,7 +71,7 @@ const scheduledJobs = (env: Env, at: Date) => {
         ),
       ).then(() => undefined),
     prices: () => syncPrices(env, env.DB, today).then(() => undefined),
-    mcp: () => pruneMcp(env.DB, new Date()),
+    mcp: () => pruneMcp(env.DB, env.OAUTH_KV, new Date()),
   };
 };
 

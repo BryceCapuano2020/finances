@@ -8,7 +8,7 @@ const GUARD = `INSERT INTO write_guards (ok) SELECT 0 WHERE EXISTS (${REFUSED})`
 const WRITES =
   /^\s*(insert|update|delete|replace)\b|^\s*with\b[\s\S]*\b(insert into|delete from|update \w+ set)\b/i;
 
-const writes = (sql: string) => WRITES.test(sql) && !/\bplaid_locks\b/.test(sql);
+const writesData = (sql: string) => WRITES.test(sql) && !/\bplaid_locks\b/.test(sql);
 
 interface Held {
   statement: D1PreparedStatement;
@@ -24,15 +24,19 @@ export const keepUnguarded = (guarded: D1Database, open: D1Database) => {
 
 export const unguarded = (db: D1Database) => unguardedBy.get(db) ?? db;
 
-export const guardedD1 = (db: D1Database, startedAt = new Date()): D1Database => {
-  const since = startedAt.toISOString();
+interface Guard {
+  statement: () => D1PreparedStatement;
+  writes: (sql: string) => boolean;
+  refusal: (error: unknown) => Promise<unknown>;
+}
+
+const guardedBy = (db: D1Database, guard: Guard): D1Database => {
   const together = async <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
     try {
-      const [, ...results] = await db.batch<T>([db.prepare(GUARD).bind(since), ...statements]);
+      const [, ...results] = await db.batch<T>([guard.statement(), ...statements]);
       return results;
     } catch (e) {
-      const refused = await db.prepare(REFUSED).bind(since).first();
-      throw refused ? new Error("A delete is running") : e;
+      throw await guard.refusal(e);
     }
   };
   const alone = async <T>(statement: D1PreparedStatement) =>
@@ -56,7 +60,7 @@ export const guardedD1 = (db: D1Database, startedAt = new Date()): D1Database =>
     return wrapped;
   };
   return {
-    prepare: (sql: string) => wrap(db.prepare(sql), writes(sql)),
+    prepare: (sql: string) => wrap(db.prepare(sql), guard.writes(sql)),
     batch: (statements: D1PreparedStatement[]) => {
       const inner = statements.map((s) => held.get(s)?.statement ?? s);
       return statements.some((s) => held.get(s)?.write) ? together(inner) : db.batch(inner);
@@ -65,4 +69,34 @@ export const guardedD1 = (db: D1Database, startedAt = new Date()): D1Database =>
     withSession: (...args: Parameters<D1Database["withSession"]>) => db.withSession(...args),
     dump: () => db.dump(),
   } as D1Database;
+};
+
+export const guardedD1 = (db: D1Database, startedAt = new Date()): D1Database => {
+  const since = startedAt.toISOString();
+  return guardedBy(db, {
+    statement: () => db.prepare(GUARD).bind(since),
+    writes: writesData,
+    refusal: async (e) =>
+      (await db.prepare(REFUSED).bind(since).first()) ? new Error("A delete is running") : e,
+  });
+};
+
+const HOLDS = "SELECT 1 FROM plaid_locks WHERE name = ? AND expires_at > ?";
+
+export class Superseded extends Error {}
+
+export const heldD1 = (db: D1Database, name: string, now: () => Date) => {
+  const holds = () => db.prepare(HOLDS).bind(name, now().toISOString());
+  const still = async () => {
+    if (!(await holds().first())) throw new Superseded();
+  };
+  const held = guardedBy(db, {
+    statement: () =>
+      db
+        .prepare(`INSERT INTO write_guards (ok) SELECT 0 WHERE NOT EXISTS (${HOLDS})`)
+        .bind(name, now().toISOString()),
+    writes: (sql) => WRITES.test(sql),
+    refusal: async (e) => ((await holds().first()) ? e : new Superseded()),
+  });
+  return { db: held, still };
 };
