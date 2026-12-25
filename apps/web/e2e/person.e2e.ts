@@ -103,11 +103,9 @@ const openWithHistory = async (page: Page, full: Snapshot) => {
   await openLive(page, "/spending/person/Dana%20Brooks", {
     "GET /api/snapshot": (r) => {
       const asked = new URL(r.request().url()).searchParams;
-      const since = asked.get("from") ?? from;
-      if (since >= from) return r.fulfill({ json: windowed(full, from) });
-      const to = asked.get("to") ?? DEMO_TODAY;
-      const upTo = { ...full, transactions: full.transactions.filter((t) => t.date <= to) };
-      return r.fulfill({ json: { ...windowed(upTo, since), asOf: to } });
+      const to = asked.get("to");
+      if (!to || asked.has("from")) return r.fulfill({ json: windowed(full, from) });
+      return r.fulfill({ json: { ...full, asOf: to } });
     },
   });
 };

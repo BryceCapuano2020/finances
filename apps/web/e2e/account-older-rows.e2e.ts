@@ -1,9 +1,7 @@
 import {
   accountTransactions,
-  addDays,
   addMonths,
   DEMO_TODAY,
-  daysBetween,
   demoSnapshot,
   formatDollars,
   monthOf,
@@ -51,17 +49,14 @@ type Answer = (route: Route, read: Snapshot) => Promise<void> | void;
 const served: Answer = (r, read) => r.fulfill({ json: read });
 
 const open = async (page: Page, full: Snapshot, account = "savings", answer = served) => {
-  const reads: { from: string; to: string }[] = [];
+  const reads: { to: string }[] = [];
   await openLive(page, `/wealth/account/${account}`, {
     "GET /api/snapshot": (r) => {
       const asked = new URL(r.request().url()).searchParams;
-      const from = asked.get("from") ?? FROM;
-      const to = asked.get("to") ?? DEMO_TODAY;
-      if (daysBetween(from, to) > 731) return r.fulfill({ status: 400, json: {} });
-      if (from >= FROM) return r.fulfill({ json: windowed(full, FROM) });
-      reads.push({ from, to });
-      const upTo = { ...full, transactions: full.transactions.filter((t) => t.date <= to) };
-      return answer(r, { ...windowed(upTo, from), asOf: to });
+      const to = asked.get("to");
+      if (!to || asked.has("from")) return r.fulfill({ json: windowed(full, FROM) });
+      reads.push({ to });
+      return answer(r, { ...full, asOf: to });
     },
   });
   return reads;
@@ -144,20 +139,11 @@ test("an older row opens in Transactions on its day", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`tx=${third.id}&from=${third.date}&to=${third.date}`));
 });
 
-test("history older than one read allows is read in steps that meet", async ({ page }) => {
+test("rows years apart come from one read of all history", async ({ page }) => {
   const full = household("savings", [1, 40, 41, 70]);
   const reads = await open(page, full);
   await expect.poll(() => shown(page)).toEqual(latest(full, "savings"));
-  expect(reads).toHaveLength(3);
-  expect(reads.at(-1)?.from).toBe(`${addMonths(MONTH, -70)}-03`);
-  expect(reads[1]?.to).toBe(addDays(reads[0]?.from ?? "", -1));
-});
-
-test("the read stops once ten rows are listed", async ({ page }) => {
-  const full = household("savings", [...Array(11).keys()].map((n) => n + 13).concat(60));
-  const reads = await open(page, full);
-  await expect.poll(() => shown(page)).toEqual(latest(full, "savings"));
-  expect(reads.map((r) => r.to)).toEqual(reads.map(() => DEMO_TODAY));
+  expect(reads).toEqual([{ to: DEMO_TODAY }]);
 });
 
 test("two older rows on one day add up as they do with full history", async ({ page }) => {

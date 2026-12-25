@@ -47,5 +47,10 @@ export const useHistorySnapshot = (wanted: boolean) => {
       },
     };
   }, [got, snapshot, today, hiddenIds]);
-  return { history, failed: fresh && read?.got === null, retry: () => setRead(undefined) };
+  return {
+    history,
+    fresh,
+    failed: fresh && read?.got === null,
+    retry: () => setRead(undefined),
+  };
 };
