@@ -2252,6 +2252,13 @@ div.stale {
   outline-offset: 2px;
 }
 
+.pref-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
 /* toast */
 .toast-region {
   position: fixed;

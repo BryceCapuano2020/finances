@@ -31,6 +31,13 @@ export const PREFERENCES = {
     description:
       "Chart style on the Spending page: flexible lines or the difference from the comparison.",
   },
+  gapShading: {
+    type: "boolean",
+    default: false,
+    label: "Gap shading",
+    description: "Shades the Spending month chart between this month and the comparison.",
+    onDisplayPage: "spending",
+  },
   compareTo: {
     type: "enum",
     values: ["usual", "previous", "lastYear"],

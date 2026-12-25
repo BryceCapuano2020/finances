@@ -1,4 +1,5 @@
 export * from "./compare.ts";
+export * from "./gap-areas.ts";
 export * from "./overview.ts";
 export * from "./pace-axis.ts";
 export * from "./period.ts";

@@ -16116,6 +16116,9 @@
                 "type": "string",
                 "enum": ["flexible", "difference"]
               },
+              "gapShading": {
+                "type": "boolean"
+              },
               "compareTo": {
                 "type": "string",
                 "enum": ["usual", "previous", "lastYear"]

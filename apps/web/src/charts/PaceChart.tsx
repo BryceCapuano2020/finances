@@ -3,13 +3,16 @@ import { chartEnds, tipRows } from "@finances/views/overview/hero";
 import {
   type KeyboardEvent,
   type PointerEvent,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { Lazy, lazyPart } from "../components/lazyPart.tsx";
 import { useData } from "../data.tsx";
+import { usePreferences } from "../hooks/usePreferences.ts";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { shownFormat } from "../lib/format.ts";
 import type { SpendingChart } from "../lib/hero.ts";
@@ -21,6 +24,8 @@ import { EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
 import { useWidth } from "./useWidth.ts";
+
+const gapShade = lazyPart(() => import("./GapShade.tsx").then((m) => m.GapShade));
 
 const W = 1000;
 const H = 100;
@@ -46,6 +51,7 @@ export const PaceChart = ({
   planCents,
   reserveCents,
   note,
+  shade,
 }: {
   current: number[];
   reference: number[];
@@ -61,8 +67,10 @@ export const PaceChart = ({
   planCents: number | null;
   reserveCents: number | null;
   note: string | null;
+  shade?: boolean;
 }) => {
   const { today } = useData();
+  const { gapShading } = usePreferences().values;
   const [plotRef, width] = useWidth();
   const last = current.length - 1;
   const partial = period.start <= today && today <= period.end;
@@ -249,6 +257,11 @@ export const PaceChart = ({
               />
             ) : null}
             <line className="spend-base" x1="0" x2={W} y1={zeroY * H} y2={zeroY * H} />
+            {shade && gapShading && !difference ? (
+              <Suspense fallback={null}>
+                <Lazy part={gapShade} props={{ line, reference: referenceLine }} />
+              </Suspense>
+            ) : null}
             {referenceLine.length > 0 ? (
               <ReferenceLine points={referenceLine} className="spend-ref" />
             ) : null}
