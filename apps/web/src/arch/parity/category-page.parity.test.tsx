@@ -3,7 +3,7 @@ import { views } from "@finances/views";
 import { presentAccounts } from "@finances/views/present-accounts";
 import { renderToString } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { type Household, households } from "./households.ts";
+import { type Household, households, inParts } from "./households.ts";
 import { attributes, element, section, tokens } from "./html.ts";
 import { dataFor, stubbedWindow } from "./object-web.ts";
 
@@ -131,7 +131,5 @@ describe("category page reads the same on web and in the shared view", () => {
     ]);
   });
 
-  it("matches for 200 generated households", () => {
-    all.slice(1).forEach(run);
-  }, 120_000);
+  inParts(all, run);
 });

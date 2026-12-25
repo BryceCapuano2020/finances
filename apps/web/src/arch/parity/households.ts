@@ -1,5 +1,6 @@
 import { DEMO_TODAY, demoSnapshot, type Snapshot, windowed } from "@finances/core";
 import fc from "fast-check";
+import { it } from "vitest";
 import { entry } from "../../../../../packages/core/src/testkit/schedule.ts";
 import { snapshotArb } from "../../../../../packages/core/src/testkit/snapshot.ts";
 
@@ -98,3 +99,17 @@ export const households = (count = 200): Household[] => [
   { snapshot: demoSnapshot(), today: DEMO_TODAY, month: DEMO_TODAY.slice(0, 7) },
   ...fc.sample(messy, { numRuns: count, seed: SEED }).map(toHousehold),
 ];
+
+const PART = 25;
+
+export const inParts = (all: Household[], check: (house: Household, index: number) => void) => {
+  const generated = all.slice(1);
+  for (let first = 0; first < generated.length; first += PART) {
+    const part = generated.slice(first, first + PART);
+    it(`matches for generated households ${first + 1} to ${first + part.length}`, () => {
+      part.forEach((house, i) => {
+        check(house, first + i);
+      });
+    }, 120_000);
+  }
+};
