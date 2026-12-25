@@ -3,6 +3,7 @@ import { relatedIds } from "./related-ids.ts";
 export interface LedgerLinks {
   transactionLinks(ids: string[]): Promise<{ pair_ids: string[]; link_ids: string[] }>;
   linkedTo(ids: string[]): Promise<string[]>;
+  storedPaybacks(paybackIds: string[]): Promise<{ chargeId: string; paybackId: string }[]>;
 }
 
 export const ledgerLinks = (db: D1Database): LedgerLinks => ({
@@ -21,5 +22,15 @@ export const ledgerLinks = (db: D1Database): LedgerLinks => ({
       .bind(JSON.stringify(ids))
       .all<{ id: string }>();
     return results.map((r) => r.id);
+  },
+  async storedPaybacks(paybackIds) {
+    const { results } = await db
+      .prepare(
+        `SELECT charge_id AS chargeId, payback_id AS paybackId FROM payback_links
+         WHERE dismissed = 0 AND payback_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(paybackIds))
+      .all<{ chargeId: string; paybackId: string }>();
+    return results;
   },
 });

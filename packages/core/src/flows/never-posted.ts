@@ -40,6 +40,7 @@ const linkedByOwner = (snapshot: Snapshot): Set<string> =>
     ...(snapshot.paybackLinks ?? [])
       .filter((l) => l.confirmed)
       .flatMap((l) => [l.chargeId, l.paybackId]),
+    ...(snapshot.movedLinkIds ?? []),
     ...(snapshot.transferPairs ?? []).filter((p) => p.confirmed).flatMap((p) => [p.outId, p.inId]),
   ]);
 

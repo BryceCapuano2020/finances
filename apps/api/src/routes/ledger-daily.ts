@@ -41,14 +41,19 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
     const kind = charge.categoryId ? await ledger.categoryKind(charge.categoryId) : null;
     const problem = paybackProblem(charge, payback, kind);
     if (problem) return badRequest(problem);
-    return Response.json(await ledger.createPaybackLink(ids.chargeId, ids.paybackId), {
-      status: 201,
-    });
+    const copies = await ledger.copiesOf(ids.paybackId);
+    const link = await ledger.createPaybackLink(ids.chargeId, ids.paybackId, copies);
+    return Response.json(link, { status: 201 });
   });
 
-  app.delete("/payback-links/:id", async (c) =>
-    removed(await store().deletePaybackLink(c.req.param("id")), "payback link"),
-  );
+  app.delete("/payback-links/:id", async (c) => {
+    const ledger = store();
+    const id = c.req.param("id");
+    const { paybackLinks = [] } = await ledger.snapshot("0000-01-01", "9999-12-31");
+    const shown = paybackLinks.find((l) => l.id === id);
+    const copies = shown ? await ledger.copiesOf(shown.paybackId) : [];
+    return removed(await ledger.deletePaybackLink(id, copies), "payback link");
+  });
 
   const nameTaken = async (name: string) => (await store().tags()).some((t) => t.name === name);
 

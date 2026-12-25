@@ -13,6 +13,8 @@ interface LinkEdit {
   in_id?: string;
   replace?: boolean;
   charge_kind?: CategoryKind;
+  copy_payback_id?: string;
+  existing_charge_id?: string;
 }
 
 const id = { kind: "id", optional: true } as const;
@@ -35,6 +37,8 @@ export const linkTransactionsArgs: Args = {
 const parsedArgs: Args = {
   ...linkTransactionsArgs,
   charge_kind: { kind: "enum", values: ["income", "expense", "transfer"], optional: true },
+  copy_payback_id: id,
+  existing_charge_id: id,
 };
 
 const TABLES = {
@@ -64,7 +68,13 @@ export const linkTransactions: Command<LinkEdit> = {
       { table: "transactions", key: { id: b } },
       { table, key: { [from]: a, [to]: b } },
     ];
-    return input.kind === "payback" ? [...refs, { table, key: { [to]: b } }] : refs;
+    if (input.kind !== "payback") return refs;
+    const copy = input.copy_payback_id;
+    return [
+      ...refs,
+      { table, key: { [to]: b } },
+      ...(copy ? [{ table, key: { [to]: copy } }] : []),
+    ];
   },
 
   accounts: ([a = null, b = null]) => [...accountOf(a), ...accountOf(b)],
@@ -72,15 +82,21 @@ export const linkTransactions: Command<LinkEdit> = {
   plan(rows, input) {
     const { table, from, to, a, b } = ends(input);
     if (!a || !b) return refused("invalid_input", `${from} and ${to} are required`);
-    const [first, second, pair, current] = rows;
+    const [first, second, pair, current, copy] = rows;
+    const live = copy && copy.dismissed !== 1 ? copy : undefined;
     if (!first || !second) return refused("not_found", "transaction not found");
     const same = sameRowProblem(a, b);
     if (same) return refused("invalid_input", same);
     if (input.action === "unlink") {
       if (!pair || pair.dismissed === 1) return refused("not_found", "these are not linked");
       const values = { confirmed: 0, dismissed: 1 };
-      const key = { id: String(pair.id) };
-      return { ok: true, plan: { ops: [{ kind: "update", table, key, values }] } };
+      const ops: Op[] = [pair, ...(live && live.id !== pair.id ? [live] : [])].map((row) => ({
+        kind: "update",
+        table,
+        key: { id: String(row.id) },
+        values,
+      }));
+      return { ok: true, plan: { ops } };
     }
     if (input.kind === "payback") {
       const problem = paybackProblem(
@@ -91,16 +107,17 @@ export const linkTransactions: Command<LinkEdit> = {
       if (problem) return refused("invalid_input", problem);
     }
     const linkId = (pair?.id as string | undefined) ?? `manual:${input.kind}:${a}:${b}`;
-    const conflict = current && current.id !== linkId && current.dismissed !== 1;
+    const taken = current && current.id !== linkId && current.dismissed !== 1 ? current : undefined;
+    const linked = pair && pair.dismissed !== 1;
+    const conflict = taken ?? (linked ? undefined : live);
     if (conflict && !input.replace) {
       return refused("invalid_input", "this payback is already linked to another charge", {
-        existing_charge_id: String(current.charge_id),
+        existing_charge_id: input.existing_charge_id ?? String(conflict.charge_id),
       });
     }
-    const replaced: Op[] =
-      current && current.id !== linkId
-        ? [{ kind: "delete", table, key: { id: String(current.id) } }]
-        : [];
+    const replaced: Op[] = [current, live].flatMap((row) =>
+      row && row.id !== linkId ? [{ kind: "delete", table, key: { id: String(row.id) } }] : [],
+    );
     const values = { [from]: a, [to]: b, confirmed: 1, dismissed: 0 };
     return {
       ok: true,
