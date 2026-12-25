@@ -137,8 +137,8 @@ describe("dayTotals", () => {
     expect(shown.partial.size).toBe(0);
   });
 
-  it("never apportions: a $1.63 row shows $2 even when its day total rounds lower", () => {
-    const tea = [at("tea", -163), at("cafe", -163), at("bus", -163)];
+  it("never apportions: a $1.71 row shows $2 even when its day total rounds lower", () => {
+    const tea = [at("tea", -171), at("cafe", -171), at("bus", -171)];
     const shown = dayTotals(snap(tea), tea);
     expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -200]);
     expect(shown.totals.get(DAY)).toBe(600);

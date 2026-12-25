@@ -186,8 +186,8 @@ describe("neighborId", () => {
 describe("withoutPostedTwins", () => {
   it("drops a pending row whose posted twin is listed", () => {
     const rows = [
-      tx("Lantern Pending", { amountCents: -163, pending: true, merchant: asMerchant("Lantern") }),
-      tx("Lantern Posted", { amountCents: -163, merchant: asMerchant("Lantern") }),
+      tx("Lantern Pending", { amountCents: -171, pending: true, merchant: asMerchant("Lantern") }),
+      tx("Lantern Posted", { amountCents: -171, merchant: asMerchant("Lantern") }),
       tx("Other Pending", { amountCents: -500, pending: true }),
     ];
     expect(withoutPostedTwins(rows).map((t) => t.id)).toEqual(["Lantern Posted", "Other Pending"]);
