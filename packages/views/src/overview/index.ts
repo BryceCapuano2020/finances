@@ -362,7 +362,7 @@ const yearSection = (
     title: String(year),
     figures: yearFigures(money, view, period.kind === "year"),
     avgCents: view.avgCents,
-    avgAt: sizes.avg,
+    avgAt: view.avgKnown ? sizes.avg : null,
     current: monthOf(today).startsWith(String(year)) ? monthOf(today) : null,
     selected: selected ?? null,
     bars: yearBars(money, view.months, view.dataFrom).map((bar, i) => ({

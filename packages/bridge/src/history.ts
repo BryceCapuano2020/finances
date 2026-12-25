@@ -20,7 +20,7 @@ export type HistoryState = "loading" | "failed" | "stale" | "ready";
 
 const VIEW_ONLY = new Set(["preferences", "viewSettings", "savedFilters", "insights"]);
 
-export const sameRows = (a: Snapshot, b: Snapshot): boolean =>
+const sameRows = (a: Snapshot, b: Snapshot): boolean =>
   Object.keys({ ...a, ...b }).every((key) => {
     const [was, now] = [a[key as keyof Snapshot], b[key as keyof Snapshot]];
     if (VIEW_ONLY.has(key) || was === now) return true;

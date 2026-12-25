@@ -75,7 +75,7 @@ export const categoryPage: View = (context, params: Params = {}) => {
   if (!category) return { id, missing: "Category not found" };
   const current = monthOf(today);
   const asked = text(params, "month");
-  const end = snapshot.older ? current : categoryBarsEnd(current, asked);
+  const end = text(params, "historyFrom") ? categoryBarsEnd(current, asked) : current;
   const months = categoryMonthly(snapshot, id, end, asked);
   const month: IsoMonth =
     asked && isIsoMonth(asked) && months.some((m) => m.month === asked) ? asked : current;

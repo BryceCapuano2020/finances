@@ -181,7 +181,8 @@ const drawn = (state: Held, name: string, make: View, params: Input): object => 
   if (!readsHistory(name, params, shown, today, history))
     return make({ snapshot, older, today }, input);
   const status = historyState(history, state.saved.snapshot);
-  if (!history || history.value === "failed" || status === "loading") return { historyRead: status };
+  if (!history || history.value === "failed" || status === "loading")
+    return { historyRead: status };
   const data = patched(history.value, pending(state.edits));
   const long = historyInput(name, input, snapshot, data, today);
   return {

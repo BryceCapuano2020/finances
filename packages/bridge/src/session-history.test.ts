@@ -158,7 +158,9 @@ describe("a month older than the loaded rows", () => {
     read();
     expect(view("categoryPage", category)).toMatchObject({ month: OLD, historyRead: "ready" });
     expect(view("categoryPage", category).chart.bars.at(-1).key).toBe(OLD);
-    expect(view("merchantPage", merchant).visits.map((v: { id: string }) => v.id)).toContain(row.id);
+    expect(view("merchantPage", merchant).visits.map((v: { id: string }) => v.id)).toContain(
+      row.id,
+    );
   });
 
   test("limits the period to loaded rows unless history is asked for", () => {

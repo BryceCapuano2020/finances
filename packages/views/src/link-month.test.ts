@@ -23,7 +23,7 @@ describe("a category page asked for a month before the last year", () => {
   it("ends its bars on that month", () => {
     const asked = addMonths(current, -20);
     const id = context.snapshot.categories.find((c) => c.kind === "expense")?.id;
-    const page = categoryPage(context, { id, month: asked }) as {
+    const page = categoryPage(context, { id, month: asked, historyFrom: "2020-01-01" }) as {
       month: string;
       chart: { bars: { key: string }[] };
     };

@@ -16,7 +16,7 @@ struct MonthBars: View {
                     .accessibilityAddTraits(bar.key == year.selected ? .isSelected : [])
             }
         }
-        .overlay(alignment: .top) { average }
+        .overlay(alignment: .top) { if let at = year.avgAt { average(at) } }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
@@ -42,7 +42,7 @@ struct MonthBars: View {
         .contentShape(Rectangle())
     }
 
-    private var average: some View {
+    private func average(_ at: Double) -> some View {
         Path { path in
             path.move(to: CGPoint(x: 0, y: 0.5))
             path.addLine(to: CGPoint(x: 2000, y: 0.5))
@@ -50,7 +50,7 @@ struct MonthBars: View {
         .stroke(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
         .frame(height: 1)
         .clipped()
-        .offset(y: plot * (1 - year.avgAt))
+        .offset(y: plot * (1 - at))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

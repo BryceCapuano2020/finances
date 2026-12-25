@@ -14,7 +14,8 @@ struct BudgetScreen: View {
     @State private var launch = BudgetLaunch(defaults: .standard)
 
     private var params: BudgetParams? {
-        periods.loaded?.period.flatMap { period in
+        periods.shown(loadedOnly: true).flatMap { shown in
+            let period = shown.period
             guard period.kind == .month else { return nil }
             let month = String(period.start.prefix(7))
             return BudgetParams(month: month, keep: keep, opened: opened.contains(month))
