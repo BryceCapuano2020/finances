@@ -1,10 +1,14 @@
 import { addDays, type InvestmentFlow, type IsoDate } from "@finances/core";
+import { removeFlows } from "../../db/write/flow-removal.ts";
 import type { PlaidApi } from "./client.ts";
+import { type DatedFlow, listedTwice } from "./flow-twice.ts";
+import { boundaryOf, ORDINARY_ACCOUNTS } from "./flow-types.ts";
 
 const PAGE_SIZE = 500;
 const WINDOW_DAYS = 730;
 const OVERLAP_DAYS = 30;
 const GOOD_READ_DAYS = 7;
+const EDGE_DAYS = 7;
 
 export interface PlaidInvestmentTransaction {
   investment_transaction_id: string;
@@ -16,39 +20,31 @@ export interface PlaidInvestmentTransaction {
   subtype: string | null;
 }
 
-interface StoredFlow extends InvestmentFlow {
-  plaidId: string;
-}
-
-const CASH_IN = new Set(["contribution", "deposit"]);
-const CASH_OUT = new Set(["withdrawal", "distribution"]);
-
-const flowCents = (t: PlaidInvestmentTransaction): number | null => {
-  if (t.amount === null || t.amount === 0) return null;
-  if (t.type === "cash" && t.subtype !== null) {
-    if (CASH_IN.has(t.subtype)) return 0 - Math.round(t.amount * 100);
-    if (CASH_OUT.has(t.subtype)) return 0 - Math.round(t.amount * 100);
-    return null;
-  }
-  if (t.type === "transfer" && t.subtype === "transfer" && t.quantity) {
-    return Math.sign(t.quantity) * Math.abs(Math.round(t.amount * 100));
-  }
-  return null;
+// Null moves no money in or out. "unknown" moves it in a way that cannot be told.
+const flowCents = (t: PlaidInvestmentTransaction, ordinary: boolean): number | "unknown" | null => {
+  const boundary = boundaryOf(t.type, t.subtype, ordinary);
+  if (boundary === "inside" || (t.amount === 0 && !t.quantity)) return null;
+  if (boundary === "unknown" || !t.amount) return "unknown";
+  const cents = Math.round(t.amount * 100);
+  // A cash row is positive when cash leaves. Elsewhere the shares say which way, and without them
+  // a transfer reads as cash and a buy or sale by what paid for it.
+  if (t.type === "cash") return 0 - cents;
+  if (t.quantity) return Math.sign(t.quantity) * Math.abs(cents);
+  return boundary === "either" ? 0 - cents : cents;
 };
 
-const mapFlow = (t: PlaidInvestmentTransaction): StoredFlow | null => {
-  const amountCents = flowCents(t);
-  return amountCents === null
-    ? null
-    : {
-        plaidId: `plaid:${t.investment_transaction_id}`,
-        accountId: `plaid:${t.account_id}`,
-        date: t.date,
-        amountCents,
-      };
-};
+const sideOf = (type: string | null): DatedFlow["side"] =>
+  type === "cash" ? "cash" : type === "transfer" ? "other" : "trade";
 
-const flowWrites = (db: D1Database, flows: StoredFlow[]) =>
+const mapFlow = (t: PlaidInvestmentTransaction, amountCents: number): DatedFlow => ({
+  plaidId: `plaid:${t.investment_transaction_id}`,
+  accountId: `plaid:${t.account_id}`,
+  date: t.date,
+  amountCents,
+  side: sideOf(t.type),
+});
+
+const flowWrites = (db: D1Database, flows: DatedFlow[]) =>
   flows.map((f) =>
     db
       .prepare(
@@ -85,6 +81,29 @@ const depositReadWrites = (
   );
 };
 
+// A return starts from the day before the known deposits, and a balance of the row's own day may not
+// show it yet. So no return is told over a row that cannot be, until two days after it.
+export const KNOWN_SINCE = `max(deposits_known_since,
+  COALESCE(date(deposits_unclear_on, '+2 days'), ''),
+  COALESCE(date(deposits_pending_on, '+2 days'), ''))`;
+
+// An unclear day stays. A pending one is what the bank lists as pending now.
+const unclearWrites = (
+  db: D1Database,
+  accountIds: string[],
+  unclear: ReadonlyMap<string, IsoDate>,
+  pending: ReadonlyMap<string, IsoDate>,
+) =>
+  accountIds.map((id) =>
+    db
+      .prepare(
+        `UPDATE plaid_account_listings SET deposits_pending_on = ?2,
+           deposits_unclear_on = NULLIF(max(COALESCE(deposits_unclear_on, ''), ?3), '')
+         WHERE account_id = ?1`,
+      )
+      .bind(id, pending.get(id) ?? null, unclear.get(id) ?? ""),
+  );
+
 export const investmentFlows = async (
   db: D1Database,
   from: IsoDate,
@@ -104,24 +123,41 @@ export const investmentFlows = async (
   }));
 };
 
-// An account read in the last week is asked from a month before. Any other is asked the whole way.
+// An account read in the last week is asked from a month before, or from a row still pending. Any
+// other is asked the whole way.
 const startDate = async (db: D1Database, accountIds: string[], today: IsoDate) => {
   const { results } = await db
     .prepare(
-      `SELECT l.deposits_checked_on AS checked
+      `SELECT l.deposits_checked_on AS checked, l.deposits_pending_on AS pending
        FROM json_each(?) a LEFT JOIN plaid_account_listings l ON l.account_id = a.value`,
     )
     .bind(JSON.stringify(accountIds))
-    .all<{ checked: IsoDate | null }>();
+    .all<{ checked: IsoDate | null; pending: IsoDate | null }>();
   const recent = addDays(today, -GOOD_READ_DAYS);
   const [earliest] = results
-    .map((r) =>
-      r.checked && r.checked >= recent
-        ? addDays(r.checked, -OVERLAP_DAYS)
-        : addDays(today, -WINDOW_DAYS),
-    )
+    .map((r) => {
+      if (!r.checked || r.checked < recent) return addDays(today, -WINDOW_DAYS);
+      const month = addDays(r.checked, -OVERLAP_DAYS);
+      return r.pending && r.pending < month ? r.pending : month;
+    })
     .sort();
   return earliest as IsoDate;
+};
+
+const ordinaryAccounts = async (db: D1Database, accountIds: string[]) => {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM accounts WHERE id IN (SELECT value FROM json_each(?1))
+         AND subtype IN (SELECT value FROM json_each(?2))`,
+    )
+    .bind(JSON.stringify(accountIds), JSON.stringify(ORDINARY_ACCOUNTS))
+    .all<{ id: string }>();
+  return new Set(results.map((r) => r.id));
+};
+
+const later = (days: Map<string, IsoDate>, id: string, date: IsoDate) => {
+  const last = days.get(id);
+  if (!last || date > last) days.set(id, date);
 };
 
 export const syncFlows = async (
@@ -133,8 +169,11 @@ export const syncFlows = async (
 ): Promise<number> => {
   const ids = accountIds.map((id) => `plaid:${id}`);
   const start = await startDate(db, ids, today);
-  const flows: StoredFlow[] = [];
+  const ordinary = await ordinaryAccounts(db, ids);
+  const found: DatedFlow[] = [];
   const earliest = new Map<string, IsoDate>();
+  const unclear = new Map<string, IsoDate>();
+  const pending = new Map<string, IsoDate>();
   let offset = 0;
   for (let total = 1; offset < total; ) {
     const page = await api<{
@@ -150,13 +189,28 @@ export const syncFlows = async (
       const id = `plaid:${t.account_id}`;
       const first = earliest.get(id);
       if (!first || t.date < first) earliest.set(id, t.date);
+      const cents = flowCents(t, ordinary.has(id));
+      if (cents === "unknown")
+        later(t.subtype?.startsWith("pending ") ? pending : unclear, id, t.date);
+      else if (cents !== null) found.push(mapFlow(t, cents));
     }
-    flows.push(...page.investment_transactions.flatMap((t) => mapFlow(t) ?? []));
     total = page.total_investment_transactions;
     offset += page.investment_transactions.length;
     if (page.investment_transactions.length === 0 && offset < total)
       throw new Error("the bank's answer stopped short");
   }
-  await db.batch([...flowWrites(db, flows), ...depositReadWrites(db, ids, earliest, today)]);
+  const twice = listedTwice(found);
+  // Near the first day asked, a buy or sale may repeat a cash row this answer cannot show, directly
+  // or through a run of equal ones. Those days stay as decided when they were well inside an answer.
+  const decided = start > addDays(today, -WINDOW_DAYS) ? addDays(start, EDGE_DAYS) : "";
+  const flows = found.filter(
+    (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date < decided),
+  );
+  await db.batch([
+    removeFlows(db, twice),
+    ...flowWrites(db, flows),
+    ...depositReadWrites(db, ids, earliest, today),
+    ...unclearWrites(db, ids, unclear, pending),
+  ]);
   return flows.length;
 };
