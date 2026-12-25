@@ -712,6 +712,11 @@ e2e_ids() {
     next unless $on && m{\be2e/};
     s/^ +//; s/(\s|\xe2\x94\x80)+$//; s/(\.\w+):\d+:\d+/$1/; print "$_\n"' "$@" 2>/dev/null | sort -u || true
 }
+e2e_named() {
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g;
+    next unless s/^ +\xe2\x9c\x93 +\d+ +//;
+    s/( \(retry #\d+\))? \([0-9.]+(ms|s|m|h)\)$//; s/(\.\w+):\d+:\d+/$1/; print' "$1" 2>/dev/null | sort -u || true
+}
 named_checks() { local ids="$1" name; shift; for name in $(batch_features "$@"); do grep -F "e2e/holdout/$name/" <<<"$ids" || true; done; }
 changed_ids() {
   local line file
@@ -723,12 +728,12 @@ changed_ids() {
 visible_files() { grep -v 'e2e/holdout/' | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
 skipped_some() { perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $n = 1 if /^ +\d+ did not run/; END { exit !$n }' "$1" 2>/dev/null; }
 stopped_early() { grep -q 'Testing stopped early' "$1" 2>/dev/null; }
-# A rerun covers only some files, so it cannot clear a first run like this.
 ran_all() { ! stopped_early "$1" && ! skipped_some "$1" && ! grep -q 'not a part of any test' "$1"; }
 finished() {
-  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky)/; $cut = 1 if /^ +\d+ interrupted/;
-    END { exit !($done && !$cut) }' "$1" 2>/dev/null
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky)/; $cut = 1 if /^ +\d+ interrupted/; $early = 1 if /Testing stopped early/;
+    END { exit !($done && ($early || !$cut)) }' "$1" 2>/dev/null
 }
+shards_finished() { finished "$1.e2e1.log" && finished "$1.e2e2.log"; }
 
 run_e2e_limited() {
   local log="$1" code=0
@@ -776,16 +781,17 @@ old_failure() {
 }
 
 judge_hidden() {
-  local first old named changed certain fresh=""
+  local first old named changed certain unnamed fresh=""
   new_failures="" repeated="" main_failed="" main_known=true
-  [ ! -e "$logbase.timeout" ] && finished "$logbase.e2e1.log" && finished "$logbase.e2e2.log" || return 2
+  [ ! -e "$logbase.timeout" ] && shards_finished "$logbase" || return 2
   first="$(e2e_ids "$logbase.e2e.log")"
   echo "Running the failed checks again."
-  run_e2e_limited "$logbase.rerun.log" "$@" || return 2
+  run_e2e_limited "$logbase.rerun.log" --reporter=list "$@" || return 2
   changed="$(changed_ids "$first")"
   repeated="$({ comm -12 <(echo "$first") <(e2e_ids "$logbase.rerun.log"); echo "$changed"; } | grep . | sort -u || true)"
   ! skipped_some "$logbase.rerun.log" || [ "$repeated" = "$first" ] || return 2
-  [ -n "$repeated" ] || { ran_all "$logbase.e2e.log" || return 2; return 0; }
+  unnamed="$(comm -23 <(echo "$first") <({ echo "$repeated"; e2e_named "$logbase.rerun.log"; } | sort -u) | grep . || true)"
+  [ -n "$repeated" ] || { [ -z "$unnamed" ] && ran_all "$logbase.e2e.log" && ran_all "$logbase.rerun.log" || return 2; return 0; }
   named="$(named_checks "$repeated" ${kept[@]+"${kept[@]}"})"
   certain="$(printf '%s\n%s\n' "$named" "$changed" | grep . | sort -u || true)"
   echo "Comparing with main."
@@ -801,7 +807,7 @@ judge_hidden() {
   fi
   new_failures="$(printf '%s\n%s\n' "$certain" "$fresh" | grep . | sort -u || true)"
   [ -z "$new_failures" ] || return 1
-  ran_all "$logbase.e2e.log" && ! skipped_some "$logbase.rerun.log" && ! skipped_some "$logbase.main.log" || return 2
+  [ -z "$unnamed" ] && ran_all "$logbase.e2e.log" && ran_all "$logbase.rerun.log" && ! skipped_some "$logbase.main.log" || return 2
 }
 
 cannot_judge() {
@@ -898,7 +904,7 @@ flaky_batch() {
   local failed files log="$logbase"
   [ -f "$log.failed" ] || return 1
   failed="$(tr '\n' ' ' <"$log.failed")"
-  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$log.e2e.log"; then
+  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$log.e2e.log" && shards_finished "$log"; then
     ! e2e_ids "$log.e2e.log" | grep 'e2e/holdout/' >/dev/null || return 1
     files="$(failed_files "$log.e2e.log" | tr '\n' ' ')"
     [ -n "$files" ] || return 1
@@ -1261,7 +1267,7 @@ land() {
   local files="" ids=""
   if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ]; then
     ids="$(e2e_ids "$logbase.e2e.log")"
-    grep -q "stopped early" "$logbase.e2e.log" || files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+    grep -q "stopped early" "$logbase.e2e.log" || ! shards_finished "$logbase" || files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
   fi
   if grep -q 'e2e/holdout/' <<<"$ids"; then
     local judged=0 blame_files
