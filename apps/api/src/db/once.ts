@@ -38,7 +38,8 @@ const firstAdd = async (db: D1Database, asked: AddTransaction) => {
     (chosen?.category_override ? chosen.category_id : null) === (asked.category_id ?? null) &&
     String([...tags].sort()) === String([...(asked.tag_ids ?? [])].sort()) &&
     (made
-      ? account?.name === made.name && account.balance_cents === made.balance_cents
+      ? account?.name === made.name &&
+        account.balance_cents === (made.balance_now_cents ?? 0) - asked.amount_cents
       : row.account_id === asked.account_id);
   return same
     ? answered(head.batch_id)

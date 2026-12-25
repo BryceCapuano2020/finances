@@ -7,7 +7,7 @@ import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./ref
 interface AddArgs {
   account?: string;
   new_account?: string;
-  balance_cents?: number;
+  balance_now_cents?: number;
   date?: string;
   amount_cents: number;
   merchant: string;
@@ -38,11 +38,11 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
   name: "add_transaction",
   title: "Add transaction",
   description:
-    "Adds a charge (negative) or income (positive) to an account made by hand, never a linked one. Give account, or new_account to create a cash account in the same step, with balance_cents held before this row (default 0). date defaults to today. Without category, rules apply.",
+    "Adds a charge (negative) or income (positive) to an account made by hand, never a linked one. Give account, or new_account to create a cash account in the same step, with balance_now_cents: the cash left after this charge, or held now after this income (default 0). date defaults to today. Without category, rules apply.",
   input: {
     account: { kind: "ref", relation: "account", optional: true },
     new_account: { kind: "text", maxLength: 100, optional: true },
-    balance_cents: { kind: "cents", optional: true },
+    balance_now_cents: { kind: "cents", optional: true },
     date: { kind: "date", optional: true },
     amount_cents: { kind: "cents" },
     merchant: { kind: "text", maxLength: 100 },
@@ -100,7 +100,14 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
       ...(ruled.ruled ? { ruled: ruled.ruled } : {}),
       ...(tagIds.length ? { tag_ids: tagIds } : {}),
       ...(args.new_account
-        ? { new_account: { name: args.new_account, balance_cents: args.balance_cents ?? 0 } }
+        ? {
+            new_account: {
+              name: args.new_account,
+              ...(args.balance_now_cents === undefined
+                ? {}
+                : { balance_now_cents: args.balance_now_cents }),
+            },
+          }
         : {}),
     });
   },

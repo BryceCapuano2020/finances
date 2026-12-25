@@ -15172,7 +15172,7 @@
             "type": "string",
             "maxLength": 100
           },
-          "balance_cents": {
+          "balance_now_cents": {
             "type": "integer"
           },
           "date": {

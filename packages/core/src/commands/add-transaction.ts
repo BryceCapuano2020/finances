@@ -16,7 +16,7 @@ export interface AddTransaction {
   tag_ids?: string[];
   /** What the rules made of the row, when the person named no category. */
   ruled?: { category_id: string | null; merchant: string; count_as_spending?: boolean };
-  new_account?: { name: string; balance_cents: number };
+  new_account?: { name: string; balance_now_cents?: number };
   today: string;
 }
 
@@ -28,7 +28,7 @@ const ruled: Args = {
 
 const newAccount: Args = {
   name: { kind: "text", maxLength: MAX_MERCHANT },
-  balance_cents: { kind: "cents" },
+  balance_now_cents: { kind: "cents", optional: true },
 };
 
 const fields: Args = {
@@ -63,7 +63,7 @@ export const addTransaction: Command<AddTransaction> = {
     if (taken) return refused("invalid_input", "that transaction exists");
     if (!merchant) return refused("invalid_input", "merchant is required");
     if (!amount_cents) return refused("invalid_input", "amount cannot be zero");
-    if ([amount_cents, new_account?.balance_cents ?? 0].some(tooLarge))
+    if ([amount_cents, new_account?.balance_now_cents ?? 0].some(tooLarge))
       return refused("invalid_input", "that amount is too large");
     if (date < FIRST_HAND_DAY) return refused("invalid_input", "date cannot be before 2000");
     if (date > today) return refused("invalid_input", "date cannot be after today");
@@ -72,7 +72,13 @@ export const addTransaction: Command<AddTransaction> = {
       new_account &&
       createAccount.plan(
         [account ?? null],
-        { ...new_account, id: account_id, type: "cash", today },
+        {
+          id: account_id,
+          name: new_account.name,
+          type: "cash",
+          balance_cents: (new_account.balance_now_cents ?? 0) - amount_cents,
+          today,
+        },
         now,
       );
     if (made && !made.ok) return made;
