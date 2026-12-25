@@ -199,7 +199,8 @@ export const cashFlow = (
   );
 
   const allIncome = byCents([...incomeMap.values()]);
-  const income = allIncome.filter((e) => e.cents > 0);
+  const income = allIncome.filter((e) => e.cents !== 0 || e.projectedCents !== 0);
+  const paying = income.filter((e) => e.cents > 0);
   const expense = byCents([...expenseMap.values()]);
   const incomeCents = sum(allIncome);
   const expenseCents = sum(expense);
@@ -208,11 +209,14 @@ export const cashFlow = (
 
   const spending = expense.filter((e) => e.cents > 0);
   const netIn = expense.filter((e) => e.cents < 0).sort((a, b) => a.cents - b.cents);
-  const moneyIn = sum(income) + netIn.reduce((s, e) => s - e.cents, 0);
+  const backCents = netIn.reduce((s, e) => s - e.cents, 0);
+  const moneyIn = incomeCents + backCents;
   const spendingCents = sum(spending);
   const shortfall = Math.max(0, spendingCents - moneyIn);
+  // Savings that only cover income below zero reach no spending, so no ribbon carries them.
+  const drawn = Math.max(0, shortfall - (sum(paying) - incomeCents));
   const saved = Math.max(0, moneyIn - spendingCents);
-  const hubCents = Math.max(moneyIn, spendingCents);
+  const hubCents = Math.max(sum(paying) + backCents + drawn, spendingCents);
 
   const nodes: FlowNode[] = [];
   const links: FlowLink[] = [];
@@ -230,7 +234,7 @@ export const cashFlow = (
         projectedCents: e.projectedCents,
       }),
     );
-    toHub(`inc:${e.id}`, e.cents);
+    if (e.cents > 0) toHub(`inc:${e.id}`, e.cents);
   }
   for (const e of netIn) {
     nodes.push(
@@ -257,7 +261,7 @@ export const cashFlow = (
         valueCents: shortfall,
       }),
     );
-    toHub("fromSavings", shortfall);
+    if (drawn > 0) toHub("fromSavings", drawn);
   }
   if (hubCents > 0) {
     nodes.push(node({ id: "hub", label: "Money in", col: 1, kind: "hub", valueCents: hubCents }));
