@@ -4,6 +4,7 @@ import {
   paybackNet,
   personFigures,
   personRows,
+  personStartKnown,
   personSummary,
 } from "@finances/core";
 import { useCallback, useMemo, useState } from "react";
@@ -37,7 +38,11 @@ export const PersonObject = ({ id, variant, onClose }: ObjectProps) => {
     [id],
   );
   const since = snapshot.older?.starts?.map((start) => start.date).sort()[0];
-  const { read, all: rows, loading, failed } = useListedRows(listed, since, wanted);
+  const started = useCallback(
+    (from: Snapshot) => personStartKnown(coreSnapshot(from), id, today),
+    [id, today],
+  );
+  const { read, all: rows, loading, failed } = useListedRows(listed, since, wanted, started);
   const summary = useMemo(() => personSummary(coreSnapshot(read), id, today), [read, id, today]);
   const [picked, setPicked] = useState<Direction | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);

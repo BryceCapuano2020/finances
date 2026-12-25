@@ -1,4 +1,10 @@
-import { DEMO_TODAY, historyStart, type Transaction, windowed } from "@finances/core";
+import {
+  DEMO_TODAY,
+  historyStart,
+  type Snapshot,
+  type Transaction,
+  windowed,
+} from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openDemo, openTransactionRows } from "./helpers.ts";
@@ -90,18 +96,8 @@ for (const width of [320, 390]) {
   });
 }
 
-test("an older row is read like on an account page and opens in Transactions", async ({ page }) => {
-  const demo = demoSnapshot();
-  const dana = demo.transactions.find((t) => t.id === "t-dana") as Transaction;
-  const full = {
-    ...demo,
-    transactions: [...demo.transactions, { ...dana, id: "older", date: "2024-03-04" }],
-  };
+const openWithHistory = async (page: Page, full: Snapshot) => {
   const from = historyStart(DEMO_TODAY);
-  const searches: string[] = [];
-  page.on("request", (r) => {
-    if (new URL(r.url()).searchParams.has("text")) searches.push(r.url());
-  });
   await openLive(page, "/spending/person/Dana%20Brooks", {
     "GET /api/snapshot": (r) => {
       const asked = new URL(r.request().url()).searchParams;
@@ -112,12 +108,41 @@ test("an older row is read like on an account page and opens in Transactions", a
       return r.fulfill({ json: { ...windowed(upTo, since), asOf: to } });
     },
   });
+};
+
+test("an older row is read like on an account page and opens in Transactions", async ({ page }) => {
+  const demo = demoSnapshot();
+  const dana = demo.transactions.find((t) => t.id === "t-dana") as Transaction;
+  const full = {
+    ...demo,
+    transactions: [...demo.transactions, { ...dana, id: "older", date: "2024-03-04" }],
+  };
+  const searches: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).searchParams.has("text")) searches.push(r.url());
+  });
+  await openWithHistory(page, full);
   const older = page.locator('[data-person-transactions] [data-tx-id="older"]');
   await expect(older).toContainText("Dinner");
   expect(searches).toEqual([]);
   await expect(page.getByRole("button", { name: "Load older" })).toHaveCount(0);
   await older.locator(".tx-main").click();
   await expect(page).toHaveURL(/#\/spending\/transactions/);
+});
+
+test("an average starts at the first payment, not at the first loaded one", async ({ page }) => {
+  const demo = demoSnapshot();
+  const dana = demo.transactions.find((t) => t.id === "t-dana") as Transaction;
+  const recent = ["2026-10", "2026-11"].flatMap((month) =>
+    [1, 2, 3, 4, 5, 6].map((day) => ({ ...dana, id: `${month}-${day}`, date: `${month}-0${day}` })),
+  );
+  const others = demo.transactions.filter((t) => !t.rawDescription.includes(dana.rawDescription));
+  await openWithHistory(page, {
+    ...demo,
+    transactions: [...others, ...recent, { ...dana, id: "first", date: "2024-03-04" }],
+  });
+  await expect(page.locator("[data-person-transactions] [data-tx-id]")).toHaveCount(13);
+  await expect(page.locator(".year-avg")).toHaveCount(1);
 });
 
 test("a wide page ends where its last row ends", async ({ page }) => {

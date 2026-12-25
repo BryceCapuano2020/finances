@@ -5,15 +5,21 @@ import type { Snapshot, Transaction } from "../lib/merchant.ts";
 import { applyTxPatch } from "../lib/transactionPatch.ts";
 import { useLongerSnapshot } from "./useLongerSnapshot.ts";
 
+const always = () => true;
+
 export const useListedRows = (
   listed: (from: Snapshot) => Transaction[],
   since: string | undefined,
   wanted: number,
+  complete: (from: Snapshot) => boolean = always,
 ) => {
   const { snapshot } = useData();
   const loaded = useMemo(() => listed(snapshot), [listed, snapshot]);
-  const enough = useCallback((read: Snapshot) => listed(read).length >= wanted, [listed, wanted]);
-  const short = !!since && loaded.length < wanted;
+  const enough = useCallback(
+    (read: Snapshot) => listed(read).length >= wanted && complete(read),
+    [listed, wanted, complete],
+  );
+  const short = !!since && (loaded.length < wanted || !complete(snapshot));
   const { longer, loading, failed } = useLongerSnapshot(short, since, enough);
   const last = useRef<Snapshot>(undefined);
   const seen = useRef<Snapshot>(undefined);

@@ -31,7 +31,7 @@ const sum = (amounts: Cents[]): Cents => amounts.reduce((total, c) => total + c,
 
 const monthly = (rows: Transaction[], today: IsoDate): PersonMonth[] =>
   Array.from({ length: PERSON_MONTHS }, (_, i) => {
-    const month = addMonths(monthOf(today), i + 1 - PERSON_MONTHS);
+    const month = addMonths(firstShown(today), i);
     const amounts = rows.filter((t) => monthOf(t.date) === month).map((t) => t.amountCents);
     return {
       month,
@@ -43,14 +43,25 @@ const monthly = (rows: Transaction[], today: IsoDate): PersonMonth[] =>
 const average = (complete: Cents[]): Cents | null =>
   complete.length < MONTHS_TO_AVERAGE ? null : Math.round(sum(complete) / complete.length);
 
-export const personSummary = (snapshot: Snapshot, name: string, today: IsoDate): PersonSummary => {
+const movedRows = (snapshot: Snapshot, name: string): Transaction[] => {
   const never = neverPostedIds(snapshot);
-  const moved = personRows(snapshot, name).filter((t) => !isExcluded(t) && !never.has(t.id));
+  return personRows(snapshot, name).filter((t) => !isExcluded(t) && !never.has(t.id));
+};
+
+const firstShown = (today: IsoDate): IsoMonth => addMonths(monthOf(today), 1 - PERSON_MONTHS);
+
+export const personStartKnown = (snapshot: Snapshot, name: string, today: IsoDate): boolean =>
+  !snapshot.older || movedRows(snapshot, name).some((t) => monthOf(t.date) < firstShown(today));
+
+export const personSummary = (snapshot: Snapshot, name: string, today: IsoDate): PersonSummary => {
+  const moved = movedRows(snapshot, name);
   const months = monthly(moved, today);
   const inCents = sum(months.map((m) => m.inCents));
   const outCents = sum(months.map((m) => m.outCents));
   const first = moved.reduce((month, t) => (t.date < month ? t.date : month), today);
-  const complete = months.slice(0, -1).filter((m) => m.month >= monthOf(first));
+  const complete = personStartKnown(snapshot, name, today)
+    ? months.slice(0, -1).filter((m) => m.month >= monthOf(first))
+    : [];
   return {
     leading: inCents > outCents ? "in" : "out",
     sides: [...(inCents > 0 ? (["in"] as const) : []), ...(outCents > 0 ? (["out"] as const) : [])],
