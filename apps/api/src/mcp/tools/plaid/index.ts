@@ -477,17 +477,18 @@ const confirmable = async (
   const checked = await plaid.checkMatches(id, picks);
   if (!checked.ok) return checked;
   const someOnly = ["live", "paused"].includes(read.value.status);
-  const accounts = read.value.accounts
-    .filter((a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount))
-    .map((a) => ({
-      id: a.plaidAccount,
-      name: a.name,
-      after:
-        a.cents === null && read.value.wholes.length
-          ? "waiting for the bank"
-          : (picks.matches[a.plaidAccount] ?? "new account"),
-    }));
-  return ok({ accounts, replaced: replacing(read.value, picks) });
+  const answered = read.value.accounts.filter(
+    (a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount),
+  );
+  const accounts = answered.map((a) => ({
+    id: a.plaidAccount,
+    name: a.name,
+    after:
+      a.cents === null && read.value.wholes.length
+        ? "waiting for the bank"
+        : (picks.matches[a.plaidAccount] ?? "new account"),
+  }));
+  return ok({ accounts, replaced: replacing({ ...read.value, accounts: answered }, picks) });
 };
 
 const discardable = async (
