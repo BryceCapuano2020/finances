@@ -159,7 +159,10 @@ export const planAccount = async (
     monarch,
     kept,
     matches: matchRows(own, kept),
-    tieOut: account.type === "investment" ? null : tieOut(account, monarch, own, kept),
+    tieOut:
+      account.type === "investment" || account.balanceMissing
+        ? null
+        : tieOut(account, monarch, own, kept),
   };
 };
 

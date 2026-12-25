@@ -73,6 +73,7 @@ const groups = (
 ) => {
   const total = (type: AccountType, counted: Account[]) => {
     if (counted.length === 0) return null;
+    if (counted.every((a) => a.balanceMissing === "never")) return "-";
     const cents = totalShownCents(
       counted.map((a) => a.balanceCents),
       money.whole,

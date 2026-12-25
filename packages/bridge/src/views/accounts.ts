@@ -16,7 +16,10 @@ const line = (a: Account, options: MoneyOptions) => ({
   id: a.id,
   name: accountRowName(a),
   institution: a.institution,
-  balance: (isDebt(a) ? formatCents : formatBalance)(a.balanceCents, options),
+  balance:
+    a.balanceMissing === "never"
+      ? "-"
+      : (isDebt(a) ? formatCents : formatBalance)(a.balanceCents, options),
 });
 
 export const firstAccount = (context: ViewContext) => listed(context)[0];
