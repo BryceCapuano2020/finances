@@ -1,0 +1,52 @@
+import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+
+interface Part {
+  on: IsoDate;
+  cents: Cents;
+}
+
+const partsByWhole = (accounts: Account[]): Map<string, Part[]> => {
+  const parts = new Map<string, Part[]>();
+  for (const { partOf, partOn = "", partCents = 0 } of accounts)
+    if (partOf) parts.set(partOf, [...(parts.get(partOf) ?? []), { on: partOn, cents: partCents }]);
+  return parts;
+};
+
+const sum = (parts: Part[]): Cents => parts.reduce((total, p) => total + p.cents, 0);
+
+const rest = (whole: Cents, taken: Cents): Cents =>
+  whole >= 0 ? Math.max(0, whole - taken) : Math.min(0, whole - taken);
+
+export const withoutParts = (accounts: Account[]): Account[] => {
+  const parts = partsByWhole(accounts);
+  return accounts.map((a) => {
+    const taken = parts.get(a.id);
+    return taken ? { ...a, balanceCents: rest(a.balanceCents, sum(taken)) } : a;
+  });
+};
+
+const carved = (id: string, own: DatedBalance[], parts: Part[]): DatedBalance[] => {
+  const dates = [...new Set([...own.map((b) => b.date), ...parts.map((p) => p.on)])].sort();
+  return dates.flatMap((date) => {
+    const latest = own.findLast((b) => b.date <= date);
+    if (!latest) return [];
+    const taken = sum(parts.filter((p) => p.on <= date));
+    return [{ accountId: id, date, balanceCents: rest(latest.balanceCents, taken) }];
+  });
+};
+
+const byDate = (a: DatedBalance, b: DatedBalance): number =>
+  a.date.localeCompare(b.date) || a.accountId.localeCompare(b.accountId);
+
+export const balancesWithoutParts = (
+  accounts: Account[],
+  balances: DatedBalance[],
+): DatedBalance[] => {
+  const parts = partsByWhole(accounts);
+  if (parts.size === 0) return balances;
+  const own = (id: string) => balances.filter((b) => b.accountId === id).sort(byDate);
+  return [
+    ...balances.filter((b) => !parts.has(b.accountId)),
+    ...[...parts].flatMap(([id, taken]) => carved(id, own(id), taken)),
+  ].sort(byDate);
+};

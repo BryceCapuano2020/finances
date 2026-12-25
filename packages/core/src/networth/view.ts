@@ -100,6 +100,7 @@ export const netWorthView = (
     successors: successorAccounts(accounts),
     imported: new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.id)),
     takeovers: takeoverChains(accounts),
+    partOf: new Map(accounts.flatMap((a) => (a.partOf ? [[a.id, a.partOf]] : []))),
   });
   const transferCents = oneSidedCents(spanned, leftOut);
   const first = moved ? held[0] : all.at(-1);

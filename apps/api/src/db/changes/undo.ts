@@ -179,6 +179,38 @@ export interface LoggedWrites {
   statements: D1PreparedStatement[];
 }
 
+const wholesLeft = (fresh: StoredRow[]): string[] => [
+  ...new Set(
+    fresh.flatMap((r) => {
+      if (r.tbl !== "accounts") return [];
+      const whole = parseRecord(r.after_json)?.part_of;
+      return typeof whole === "string" && parseRecord(r.before_json)?.part_of !== whole
+        ? [whole]
+        : [];
+    }),
+  ),
+];
+
+const reopenedBy = (db: D1Database, fresh: StoredRow[]) => {
+  const wholes = wholesLeft(fresh);
+  if (!wholes.length) return { captures: [], statements: [] };
+  return {
+    captures: [
+      byKeys(
+        "accounts",
+        wholes.map((id) => [id]),
+      ),
+    ],
+    statements: [
+      db
+        .prepare(
+          "UPDATE accounts SET closed_on = NULL WHERE id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(JSON.stringify(wholes)),
+    ],
+  };
+};
+
 export const undoStatements = (
   db: D1Database,
   log: ChangeLog,
@@ -187,12 +219,14 @@ export const undoStatements = (
   extra: LoggedWrites = { captures: [], statements: [] },
 ) => {
   const dependents = dependentsOf(db, fresh);
+  const reopened = reopenedBy(db, fresh);
   return log.logged(
-    [...keysOf(fresh), ...dependents.captures, ...extra.captures],
+    [...keysOf(fresh), ...reopened.captures, ...dependents.captures, ...extra.captures],
     [
       ...dependents.deletes,
       ...restoreStatements(db, fresh.map(toRestore)),
       ...forwardScheduleRefs(db, batch.id),
+      ...reopened.statements,
       ...extra.statements,
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),

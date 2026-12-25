@@ -24,7 +24,7 @@ export const investmentInput = async (
     .filter((a) => a.balanceMissing !== "never")
     .map((a) => ({ ...a, ...read.get(a.id) }));
   const open = new Set(accounts.map((a) => a.id));
-  const balances = (await ledger.accountBalances()).filter((b) => open.has(b.accountId));
+  const balances = (await ledger.accountBalances(every)).filter((b) => open.has(b.accountId));
   // A range can start between two balances, so flows are read from the day of the older one.
   const [flowsFrom = from] = [...open]
     .flatMap((id) => {
