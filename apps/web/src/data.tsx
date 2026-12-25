@@ -25,6 +25,7 @@ import {
   useState,
 } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
+import { setAccent } from "./lib/accent.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { delayedCommit } from "./lib/delayedCommit.ts";
@@ -628,6 +629,7 @@ export const DataProvider = ({
   if (state.status === "loading") return <>{loading}</>;
   if (state.status === "error") return <>{failed(state.message, reload)}</>;
   setShowCents(state.data.snapshot.preferences?.showCents === true);
+  setAccent(withDefaults(state.data.snapshot.preferences ?? {}).accent);
   return (
     <DataContext.Provider
       value={{

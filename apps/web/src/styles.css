@@ -330,7 +330,7 @@ main > * {
   font-size: 14px;
 }
 .btn.primary:hover {
-  background: #b5861a;
+  background: var(--accent-hover, #b5861a);
 }
 .btn.ghost {
   background: transparent;
