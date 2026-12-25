@@ -1,5 +1,5 @@
 import type { LedgerWriter } from "@finances/core";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { fakeMonarch, MCP_URL } from "../../../test/monarch/fake.ts";
 import { transactionsResult } from "../../../test/monarch/fixtures.ts";
@@ -210,4 +210,16 @@ it("escapes error text", async () => {
   }).request("/start", {}, env);
   expect(res.status).toBe(502);
   expect(await res.text()).not.toContain("<script>");
+});
+
+it("keeps a successful token reply out of the error message", async () => {
+  const { env, routes } = await setup();
+  const start = await routes.request("/start", {}, env);
+  const state = new URL(start.headers.get("location") ?? "").searchParams.get("state");
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const odd = monarchAuthRoutes({ fetch: async () => Response.json({ accessToken: "secret-at" }) });
+  const res = await odd.request(`/callback?code=abc&state=${state}`, {}, env);
+  expect(res.status).toBe(502);
+  expect(String(logged.mock.calls[0]?.[1])).not.toContain("secret-at");
+  logged.mockRestore();
 });

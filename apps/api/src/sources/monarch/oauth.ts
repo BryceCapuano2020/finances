@@ -214,7 +214,7 @@ const tokenRequest = async (
   const json = rec(tryParse(text));
   if (!res.ok || !json.access_token)
     throw new Error(
-      `Monarch token request failed with ${res.status}: ${text.slice(0, 500)}; reconnect at /auth/monarch/start`,
+      `Monarch token request failed with ${res.status}${res.ok ? "" : `: ${text.slice(0, 500)}`}; reconnect at /auth/monarch/start`,
     );
   const expiresIn = typeof json.expires_in === "number" ? json.expires_in : null;
   return {
