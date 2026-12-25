@@ -20,6 +20,7 @@ export { mergeOlderCategory, windowed } from "./older.ts";
 export { editCrossesOlder, editMovesOlderTotals } from "./older-range.ts";
 export * from "./plan-change.ts";
 export * from "./plan-figures.ts";
+export * from "./plan-fold.ts";
 export * from "./round.ts";
 export * from "./savings.ts";
 export * from "./sinking-funds.ts";
