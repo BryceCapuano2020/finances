@@ -112,6 +112,7 @@ export const EraseDialog = ({
       window.removeEventListener("beforeunload", holdPage);
       if (mayHaveRun(e) && !refusal(e) && (await nothingLeft())) return startOver();
       setStage(refusal(e) ?? { at: "failed", message: errorMessage(e) });
+      if (navigator.onLine) refresh().catch(() => undefined);
     }
   };
 

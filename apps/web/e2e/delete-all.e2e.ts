@@ -203,3 +203,20 @@ test("says them when several banks refused", async ({ page }) => {
   await confirm(page).click();
   await expect(dialog(page).getByRole("button", { name: "Delete without them" })).toBeVisible();
 });
+
+test("goes to sign in when access has expired", async ({ page }) => {
+  let loads = 0;
+  page.on("load", () => loads++);
+  const expired = (r: Route) => r.fulfill({ status: 403, contentType: "text/html", body: "" });
+  await openDelete(page, [
+    async (r) => {
+      await page.route("**/api/**", expired);
+      await expired(r);
+    },
+  ]);
+  await openDialog(page);
+  const before = loads;
+  await phrase(page).fill("DELETE");
+  await confirm(page).click();
+  await expect.poll(() => loads).toBeGreaterThan(before);
+});

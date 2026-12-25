@@ -6,7 +6,7 @@ import type { Env } from "../env.ts";
 import { plainObject, stringList } from "../parse.ts";
 import { type PlaidDeps, plaidConfig } from "../sources/plaid/client.ts";
 import { plaidItems } from "../sources/plaid/items.ts";
-import { ERASE_DONE, ERASE_LOCK, isLocked } from "../sources/plaid/locks.ts";
+import { ERASE_DONE, ERASE_LOCK, isLocked, unlock } from "../sources/plaid/locks.ts";
 import { removeAtPlaid } from "../sources/plaid/remove.ts";
 import { attemptAllowed, eraseData, erasePreview } from "./erase.ts";
 
@@ -51,8 +51,8 @@ export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: Pla
         body.leaveLinked === undefined ? [] : stringList({ max: 100 })(body.leaveLinked);
       if (!leaveLinked) return c.json({ error: "leaveLinked must list bank ids" }, 400);
       const db = unguarded(c.env.DB);
-      if (!(await attemptAllowed(db, new Date())))
-        return c.json({ error: "Too many tries. Wait ten minutes." }, 429);
+      const attempt = await attemptAllowed(db, new Date());
+      if (!attempt) return c.json({ error: "Too many tries. Wait ten minutes." }, 429);
       const run = eraseData(
         {
           db,
@@ -68,6 +68,7 @@ export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: Pla
         return c.json({ error: "Delete not finished. Try again." }, 409);
       if (result.status === "busy") return c.json({ error: "The app is busy. Try again." }, 409);
       if (result.status === "refused") {
+        await unlock(db, attempt);
         const { banks, unlinked } = result;
         return c.json({ error: "A bank refused the unlink", banks, unlinked }, 502);
       }
