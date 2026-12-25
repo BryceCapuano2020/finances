@@ -11,7 +11,6 @@ import { heldActions } from "./held-actions.ts";
 import { editedSinceMatch, undoHeld } from "./held-undo.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
-import { unlessErasing } from "./locks.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { removeAtPlaid } from "./remove.ts";
@@ -36,16 +35,21 @@ const linkItem = async (
   const res = await api<{ access_token: string; item_id: string }>("/item/public_token/exchange", {
     public_token: publicToken,
   });
-  await plaidItems(c.env.DB, vault).add(
-    {
-      itemId: res.item_id,
-      institutionName: institution.name || "Unknown institution",
-      institutionId: institution.id ?? null,
-      accessToken: res.access_token,
-      status: "preview",
-    },
-    clock(deps).toISOString(),
-  );
+  try {
+    await plaidItems(c.env.DB, vault).add(
+      {
+        itemId: res.item_id,
+        institutionName: institution.name || "Unknown institution",
+        institutionId: institution.id ?? null,
+        accessToken: res.access_token,
+        status: "preview",
+      },
+      clock(deps).toISOString(),
+    );
+  } catch (e) {
+    await removeAtPlaid(api, res.access_token);
+    throw e;
+  }
   return res.item_id;
 };
 
@@ -217,10 +221,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(
-            unlessErasing(c.env.DB, clock(deps), () =>
-              markHistoryReady(items, api, gathering, stamp, (id) =>
-                skipReview(c.env, deps, config, id),
-              ),
+            markHistoryReady(items, api, gathering, stamp, (id) =>
+              skipReview(c.env, deps, config, id),
             ).catch(() => undefined),
           );
         const syncing = await syncRunning(c.env.DB, clock(deps));

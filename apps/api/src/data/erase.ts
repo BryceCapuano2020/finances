@@ -116,6 +116,7 @@ export const eraseData = async (deps: EraseDeps, leaveLinked: string[]): Promise
   if (!(await tryLock(db, now(), "sync", RUN_MINUTES))) return { status: "busy" };
   let release = false;
   try {
+    if (await otherWriters(db, now())) return { status: "busy" };
     release = await tryLock(db, now(), ERASE_LOCK, RUN_MINUTES);
     if (await otherWriters(db, now())) return { status: "busy" };
     const first = await tryLock(db, now(), ERASE_STARTED, UNTIL_FINISHED_MINUTES);

@@ -1,37 +1,21 @@
 import { confirmsErase } from "@finances/core";
 import { Hono, type MiddlewareHandler } from "hono";
 import { type AccessConfig, personOnly } from "../access.ts";
+import { unguarded } from "../db/write/guarded.ts";
 import type { Env } from "../env.ts";
 import { plainObject, stringList } from "../parse.ts";
 import { type PlaidDeps, plaidConfig } from "../sources/plaid/client.ts";
 import { plaidItems } from "../sources/plaid/items.ts";
-import { unlessErasing } from "../sources/plaid/locks.ts";
+import { ERASE_LOCK, isLocked } from "../sources/plaid/locks.ts";
 import { removeAtPlaid } from "../sources/plaid/remove.ts";
 import { attemptAllowed, eraseData, erasePreview } from "./erase.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
-const READS = new Set(["GET", "HEAD", "OPTIONS"]);
-const OPEN_WHILE_ERASING = new Set(["/api/data/delete", "/api/metrics"]);
 
-const NOT_FINISHED = { error: "Delete not finished" };
-
-export const holdWritesWhileErasing: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
-  if (READS.has(c.req.method) || OPEN_WHILE_ERASING.has(c.req.path)) return next();
-  const ran = await unlessErasing(c.env.DB, new Date(), async () => {
-    await next();
-    return true;
-  });
-  return ran ? undefined : c.json(NOT_FINISHED, 409);
-};
-
-export const holdAssistantsWhileErasing = async (
-  request: Request,
-  db: D1Database,
-  answer: () => Promise<Response>,
-): Promise<Response> => {
-  if (request.method !== "POST" || new URL(request.url).pathname !== "/mcp") return answer();
-  const answered = await unlessErasing(db, new Date(), answer);
-  return answered ?? Response.json(NOT_FINISHED, { status: 409 });
+export const sayWhenDeleting: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  await next();
+  if (c.res.status >= 500 && (await isLocked(unguarded(c.env.DB), new Date(), ERASE_LOCK)))
+    c.res = Response.json({ error: "A delete is running" }, { status: 409 });
 };
 
 const PLAID_WAIT_MS = 15_000;
@@ -54,21 +38,24 @@ const unlinkWith = (env: Env, deps: PlaidDeps) => async (itemId: string) => {
 
 export const eraseRoutes = (access: (env: Env) => AccessConfig | null, deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
-    .get("/erase", async (c) => c.json(await erasePreview(c.env.DB, new Date()), 200, NO_STORE))
+    .get("/erase", async (c) =>
+      c.json(await erasePreview(unguarded(c.env.DB), new Date()), 200, NO_STORE),
+    )
     .post("/delete", personOnly(access), async (c) => {
       const body = plainObject(await c.req.json().catch(() => null)) ?? {};
       if (!confirmsErase(body.confirm)) return c.json({ error: "Type DELETE to confirm" }, 400);
       const leaveLinked =
         body.leaveLinked === undefined ? [] : stringList({ max: 100 })(body.leaveLinked);
       if (!leaveLinked) return c.json({ error: "leaveLinked must list bank ids" }, 400);
-      if (!(await attemptAllowed(c.env.DB, new Date())))
+      const db = unguarded(c.env.DB);
+      if (!(await attemptAllowed(db, new Date())))
         return c.json({ error: "Too many tries. Wait ten minutes." }, 429);
       const result = await eraseData(
         {
-          db: c.env.DB,
+          db,
           now: () => new Date(),
           kv: c.env.OAUTH_KV,
-          unlink: unlinkWith(c.env, deps),
+          unlink: unlinkWith({ ...c.env, DB: db }, deps),
         },
         leaveLinked,
       );

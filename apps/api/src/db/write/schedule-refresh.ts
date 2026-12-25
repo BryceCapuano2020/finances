@@ -5,8 +5,10 @@ import {
   type ScheduleRefresh,
   scheduleRecord,
 } from "@finances/core";
+
 import { byIds, changeLog } from "../changes/capture.ts";
 import { tracked } from "../changes/tracked.ts";
+import { ERASING } from "./guarded.ts";
 
 const SYNC: ChangeActor = { kind: "sync", source: "schedule" };
 
@@ -19,8 +21,6 @@ export interface ScheduleWrites {
 // A batch logs its own rows with neither side before it writes, so those do not count.
 const EVER_LISTED = `SELECT 1 FROM schedule_entries UNION ALL SELECT 1 FROM change_rows
   WHERE tbl = 'schedule_entries' AND (before_json IS NOT NULL OR after_json IS NOT NULL)`;
-
-export const ERASING = "SELECT 1 FROM plaid_locks WHERE name = 'erase'";
 
 /** Cheap, so a read that has nothing to seed does not load a snapshot. */
 export const canSeed = async (db: D1Database, from: IsoDate, to: IsoDate): Promise<boolean> =>

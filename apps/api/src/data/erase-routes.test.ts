@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
+import { budgetApp } from "../../test/budgets/measure.ts";
+import { ALL_SCENARIOS } from "../../test/budgets/scenarios.ts";
+import { seedLedger } from "../../test/budgets/seed-ledger.ts";
 import { testD1 } from "../../test/d1.ts";
+import { applied } from "../../test/mcp-tools.ts";
+import { testWorker } from "../../test/mcp-worker.ts";
 import type { AccessConfig } from "../access.ts";
 import type { Env } from "../env.ts";
 import { buildApp } from "../index.ts";
-import { isWrite } from "../mcp/contract.ts";
 import { TOOLS } from "../mcp/registry.ts";
 import { ERASE_LOCK, tryLock } from "../sources/plaid/locks.ts";
 import { tokenVault } from "../sources/plaid/vault.ts";
-import { eraseRoutes, holdAssistantsWhileErasing } from "./erase-routes.ts";
+import { eraseRoutes } from "./erase-routes.ts";
 
 const access = (): AccessConfig => ({
   verify: async (token) => token === "person" || token === "service",
@@ -182,36 +186,34 @@ describe("POST /api/data/delete", () => {
 });
 
 describe("while a delete is unfinished", () => {
-  it("refuses every route that writes", async () => {
-    const db = await household();
+  it("refuses every measured write, changes nothing and says why", async () => {
+    const db = testD1();
+    await seedLedger(db);
     await tryLock(db, new Date(), ERASE_LOCK);
-    const app = buildApp({ DB: db, APP_TIME_ZONE: "UTC" } as unknown as Env, access);
-    const writes = app.routes.filter(
-      (r) =>
-        r.path.startsWith("/api/") &&
-        !["GET", "ALL"].includes(r.method) &&
-        !["/api/data/delete", "/api/metrics"].includes(r.path),
-    );
-    expect(writes.length).toBeGreaterThan(40);
-    for (const { method, path } of writes) {
-      const res = await call(db, method, path.replace(/:\w+/g, "x"));
-      expect([method, path, res.status]).toEqual([method, path, 409]);
+    const send = budgetApp(db);
+    const before = await db.prepare("SELECT COUNT(*) AS n FROM change_batches").first();
+    for (const scenario of ALL_SCENARIOS.filter((s) => s.method !== "GET")) {
+      const res = await send(scenario);
+      expect([scenario.url, res.status, await res.json()]).toEqual([
+        scenario.url,
+        409,
+        { error: "A delete is running" },
+      ]);
     }
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM change_batches").first()).toEqual(before);
   });
 
-  it("refuses every writing tool of an assistant before it runs", async () => {
-    const db = await household();
-    await tryLock(db, new Date(), ERASE_LOCK);
-    const writing = TOOLS.filter(isWrite);
-    expect(writing.length).toBeGreaterThan(5);
-    for (const { name } of writing) {
-      const request = new Request("https://app.test/mcp", {
-        method: "POST",
-        body: JSON.stringify({ method: "tools/call", params: { name } }),
-      });
-      const res = await holdAssistantsWhileErasing(request, db, async () => new Response("ran"));
-      expect([name, res.status]).toEqual([name, 409]);
-    }
+  it("runs no writing tool of an assistant", async () => {
+    const worker = await testWorker();
+    const { access_token } = await worker.tokenFor("ledger:read ledger:write");
+    await tryLock(worker.env.DB, new Date(), ERASE_LOCK);
+    applied.length = 0;
+    const call = worker.rpc(access_token, "tools/call", {
+      name: "test_write",
+      arguments: { rows: 1, note: "n" },
+    });
+    await expect(call).rejects.toThrow("A delete is running");
+    expect(applied).toEqual([]);
   });
 
   it("refuses other writes, says so on read, and lets the delete through", async () => {
@@ -219,7 +221,7 @@ describe("while a delete is unfinished", () => {
     await tryLock(db, new Date(), ERASE_LOCK);
     const write = await call(db, "POST", "/api/tags", { body: { name: "New" } });
     expect(write.status).toBe(409);
-    expect(await write.json()).toEqual({ error: "Delete not finished" });
+    expect(await write.json()).toEqual({ error: "A delete is running" });
     const preview = await call(db, "GET", "/api/data/erase");
     expect(await preview.json()).toMatchObject({ unfinished: true });
     expect((await erase(db, { confirm: "DELETE" })).status).toBe(200);
@@ -228,21 +230,16 @@ describe("while a delete is unfinished", () => {
 });
 
 describe("a write that is already in flight", () => {
-  it("is marked as running, so a delete waits for it", async () => {
+  it("lands nothing when the delete takes its lock first", async () => {
     const db = await household();
-    const prepare = db.prepare.bind(db);
-    let running = 0;
-    db.prepare = ((sql: string) => {
-      if (sql.startsWith("INSERT INTO tags"))
-        void prepare("SELECT COUNT(*) AS n FROM plaid_locks WHERE name LIKE 'run:%'")
-          .first<{ n: number }>()
-          .then((r) => {
-            running = r?.n ?? 0;
-          });
-      return prepare(sql);
-    }) as D1Database["prepare"];
-    expect((await call(db, "POST", "/api/tags", { body: { name: "New" } })).status).toBe(201);
-    expect(running).toBe(1);
+    const batch = db.batch.bind(db);
+    db.batch = (async (statements: D1PreparedStatement[]) => {
+      await tryLock(db, new Date(), ERASE_LOCK);
+      return batch(statements);
+    }) as D1Database["batch"];
+    const res = await call(db, "POST", "/api/tags", { body: { name: "New" } });
+    expect(res.status).toBe(409);
+    expect(await tags(db)).toBe(1);
   });
 });
 

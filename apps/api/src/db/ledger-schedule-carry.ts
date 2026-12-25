@@ -7,7 +7,7 @@ import {
   type Snapshot,
   scheduleEntryOf,
 } from "@finances/core";
-import { ERASING } from "./write/schedule-refresh.ts";
+import { ERASING } from "./write/guarded.ts";
 
 export interface CarryReads {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;

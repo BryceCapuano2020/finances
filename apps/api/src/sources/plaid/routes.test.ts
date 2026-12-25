@@ -402,3 +402,12 @@ it("treats a null body like an empty body on link-token and sync", async () => {
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ status: "done", ok: true });
 });
+
+it("takes the bank back out of Plaid when its token cannot be kept", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  await db.exec(`CREATE TRIGGER no_items BEFORE INSERT ON plaid_items
+    BEGIN SELECT RAISE(ABORT, 'refused'); END`);
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
+});

@@ -6,7 +6,7 @@ import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
 import { type WebhookEvent, webhookEffect } from "./health.ts";
 import { plaidItems } from "./items.ts";
 import { skipReview } from "./link-review.ts";
-import { firstSeen, unlessErasing } from "./locks.ts";
+import { ERASE_LOCK, firstSeen, isLocked } from "./locks.ts";
 import { runPlaidSync } from "./source.ts";
 
 const MAX_TOKEN_AGE = "5 min";
@@ -71,8 +71,8 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
       return c.json({ error: "Unauthorized" }, 401);
 
     const delivery = await sha256Hex(token);
-    const fresh = await unlessErasing(c.env.DB, now, () => firstSeen(c.env.DB, delivery, now));
-    if (!fresh) return c.json({ ok: true });
+    if (await isLocked(c.env.DB, now, ERASE_LOCK)) return c.json({ ok: true });
+    if (!(await firstSeen(c.env.DB, delivery, now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
     emitFor(c.env, "webhook.received", { type: `${event.webhook_type}:${event.webhook_code}` });
@@ -93,6 +93,6 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
       await items.requestSync(itemId, stamp);
       await runPlaidSync(c.env, deps);
     };
-    c.executionCtx.waitUntil(unlessErasing(c.env.DB, now, apply));
+    c.executionCtx.waitUntil(apply());
     return c.json({ ok: true });
   });
