@@ -220,15 +220,16 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const pinned = pinUnposted(snapshot);
   const counted = lessBillMoney(pinned, countedTransactions(pinned, true)).filter(kept);
   const parts = new Set(counted.map((t) => t.splitOf ?? t.id));
-  const left = new Map(withoutBillMoney(snapshot).transactions.map((t) => [t.id, t]));
+  const rest = withoutBillMoney(snapshot);
+  const left = new Map(rest.transactions.map((t) => [t.id, t]));
   const rows = pinned.transactions
     .filter((t) => (kept(t) && !paired.has(t.id)) || parts.has(t.id))
     .map(({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 });
   return {
     ...pinned,
-    ...(pinned.older
+    ...(rest.older
       ? {
-          older: olderWhere(pinned.older, (t) => {
+          older: olderWhere(rest.older, (t) => {
             const counts = t.part === undefined ? t : { categoryId: t.part };
             return kept(counts) && !t.paired;
           }),

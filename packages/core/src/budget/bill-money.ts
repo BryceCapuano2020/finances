@@ -1,5 +1,6 @@
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
-import type { Snapshot, Transaction } from "../domain.ts";
+import type { OlderSpend, Snapshot, Transaction } from "../domain.ts";
+import { countedTransactions } from "../flows/counted.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { duesIn, LONGEST_LATE_MONTHS } from "./dues.ts";
 
@@ -41,6 +42,21 @@ const reduced = (t: Transaction, cents: number): Transaction => {
   return { ...t, amountCents: t.amountCents + cents, ...(splits ? { splits } : {}) };
 };
 
+const lessOlderBills = (
+  older: OlderSpend,
+  fixed: (categoryId: string | null) => boolean,
+): OlderSpend => {
+  const less = <T extends OlderSpend["totals"][number]>(total: T): T => {
+    const { bill, ...held } = total;
+    return bill && !fixed(total.categoryId) ? ({ ...held, cents: total.cents - bill } as T) : total;
+  };
+  return {
+    ...older,
+    totals: older.totals.map(less),
+    ...(older.days ? { days: older.days.map(less) } : {}),
+  };
+};
+
 const cache = new WeakMap<Snapshot, Snapshot>();
 
 export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
@@ -49,7 +65,7 @@ export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
   const pinned = pinUnposted(snapshot);
   const taken = takenByBills(pinned);
   const fixed = isFixed(pinned);
-  const rest =
+  const rows =
     taken.size === 0
       ? pinned
       : {
@@ -61,17 +77,34 @@ export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
             return left.amountCents === 0 ? [] : [left];
           }),
         };
+  const older = pinned.older && lessOlderBills(pinned.older, fixed);
+  const rest = older ? { ...rows, older } : rows;
   cache.set(snapshot, rest);
   return rest;
 };
 
-export const lessBillMoney = (snapshot: Snapshot, counted: Transaction[]): Transaction[] => {
+const billParts = (snapshot: Snapshot, counted: Transaction[]): number[] => {
   const taken = takenByBills(snapshot);
-  return counted.flatMap((t) => {
+  return counted.map((t) => {
     const key = t.splitOf ?? t.id;
     const part = Math.min(taken.get(key) ?? 0, Math.max(0, -t.amountCents));
+    if (part) taken.set(key, (taken.get(key) ?? 0) - part);
+    return part;
+  });
+};
+
+export const billMoneyByRow = (snapshot: Snapshot): Map<string, number> => {
+  const pinned = pinUnposted(snapshot);
+  const counted = countedTransactions(pinned, true);
+  const parts = billParts(pinned, counted);
+  return new Map(counted.map((t, i) => [t.id, parts[i] ?? 0]));
+};
+
+export const lessBillMoney = (snapshot: Snapshot, counted: Transaction[]): Transaction[] => {
+  const parts = billParts(snapshot, counted);
+  return counted.flatMap((t, i) => {
+    const part = parts[i] ?? 0;
     if (part === 0) return [t];
-    taken.set(key, (taken.get(key) ?? 0) - part);
     const amountCents = t.amountCents + part;
     return amountCents === 0 ? [] : [{ ...t, amountCents }];
   });
