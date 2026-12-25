@@ -64,3 +64,15 @@ export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
   cache.set(snapshot, rest);
   return rest;
 };
+
+export const lessBillMoney = (snapshot: Snapshot, counted: Transaction[]): Transaction[] => {
+  const taken = takenByBills(snapshot);
+  return counted.flatMap((t) => {
+    const key = t.splitOf ?? t.id;
+    const part = Math.min(taken.get(key) ?? 0, Math.max(0, -t.amountCents));
+    if (part === 0) return [t];
+    taken.set(key, (taken.get(key) ?? 0) - part);
+    const amountCents = t.amountCents + part;
+    return amountCents === 0 ? [] : [{ ...t, amountCents }];
+  });
+};
