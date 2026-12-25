@@ -35,16 +35,21 @@ const linkItem = async (
   const res = await api<{ access_token: string; item_id: string }>("/item/public_token/exchange", {
     public_token: publicToken,
   });
-  await plaidItems(c.env.DB, vault).add(
-    {
-      itemId: res.item_id,
-      institutionName: institution.name || "Unknown institution",
-      institutionId: institution.id ?? null,
-      accessToken: res.access_token,
-      status: "preview",
-    },
-    clock(deps).toISOString(),
-  );
+  try {
+    await plaidItems(c.env.DB, vault).add(
+      {
+        itemId: res.item_id,
+        institutionName: institution.name || "Unknown institution",
+        institutionId: institution.id ?? null,
+        accessToken: res.access_token,
+        status: "preview",
+      },
+      clock(deps).toISOString(),
+    );
+  } catch (e) {
+    await removeAtPlaid(api, res.access_token);
+    throw e;
+  }
   return res.item_id;
 };
 

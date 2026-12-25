@@ -28,6 +28,15 @@ describe("first read of an empty schedule", () => {
     expect(await f.ids()).toEqual([ID]);
   });
 
+  it("writes nothing while everything is being deleted", async () => {
+    const f = await unsynced();
+    await f.db.exec("INSERT INTO plaid_locks VALUES ('erase', '9999-01-01')");
+    expect(await f.ledger.scheduleEntries()).toEqual([]);
+    expect(await f.ids()).toEqual([]);
+    expect(await f.batches()).toEqual([]);
+    expect(await f.db.prepare("SELECT 1 FROM schedule_carry").first()).toBeNull();
+  });
+
   it("is logged as sync", async () => {
     const f = await unsynced();
     await f.listed();

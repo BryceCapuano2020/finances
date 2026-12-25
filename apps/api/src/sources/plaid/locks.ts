@@ -1,5 +1,6 @@
 const LOCK_MINUTES = 10;
 const REPLAY_MINUTES = 5;
+export const RUN_MINUTES = 20;
 
 const minutesFrom = (now: Date, minutes: number) =>
   new Date(now.getTime() + minutes * 60_000).toISOString();
@@ -31,6 +32,13 @@ export const unlock = async (db: D1Database, name = "sync") => {
   await db.prepare("DELETE FROM plaid_locks WHERE name = ?").bind(name).run();
 };
 
+export const extendLock = async (db: D1Database, now: Date, name: string, minutes: number) => {
+  await db
+    .prepare("UPDATE plaid_locks SET expires_at = ? WHERE name = ?")
+    .bind(minutesFrom(now, minutes), name)
+    .run();
+};
+
 export const firstSeen = async (
   db: D1Database,
   deliveryKey: string,
@@ -48,6 +56,12 @@ export const firstSeen = async (
 };
 
 export const ERASE_LOCK = "erase";
+export const ERASE_STARTED = "erase-started";
+export const ERASE_DONE = "erase-done";
+
+export const clearOtherLocks = async (db: D1Database) => {
+  await db.prepare("DELETE FROM plaid_locks WHERE name NOT LIKE 'erase%'").run();
+};
 
 export const unlessErasing = async <T>(
   db: D1Database,
@@ -55,13 +69,45 @@ export const unlessErasing = async <T>(
   write: () => Promise<T>,
 ): Promise<T | null> => {
   const running = `run:${crypto.randomUUID()}`;
-  await tryLock(db, now, running);
+  const marked = await db
+    .prepare(
+      `INSERT INTO plaid_locks (name, expires_at) SELECT ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM plaid_locks WHERE name = ? AND expires_at > ?)`,
+    )
+    .bind(running, minutesFrom(now, RUN_MINUTES), ERASE_LOCK, now.toISOString())
+    .run();
+  if (marked.meta.changes !== 1) return null;
   try {
-    return (await isLocked(db, now, ERASE_LOCK)) ? null : await write();
+    return await write();
   } finally {
     await db
       .prepare("DELETE FROM plaid_locks WHERE name = ? OR (name LIKE 'run:%' AND expires_at <= ?)")
       .bind(running, now.toISOString())
       .run();
   }
+};
+
+const ALIVE = "erase-alive:";
+
+export const takeDelete = async (db: D1Database, now: Date, minutes: number) => {
+  const name = `${ALIVE}${crypto.randomUUID()}`;
+  const [, taken] = await db.batch([
+    db
+      .prepare("DELETE FROM plaid_locks WHERE name LIKE ? AND expires_at <= ?")
+      .bind(`${ALIVE}%`, now.toISOString()),
+    db
+      .prepare(
+        `INSERT INTO plaid_locks (name, expires_at) SELECT ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM plaid_locks WHERE name LIKE ?)`,
+      )
+      .bind(name, minutesFrom(now, minutes), `${ALIVE}%`),
+  ]);
+  return taken?.meta.changes === 1 ? name : null;
+};
+
+export const renewDelete = async (db: D1Database, now: Date, name: string, minutes: number) => {
+  await db
+    .prepare("UPDATE plaid_locks SET expires_at = ? WHERE name = ? AND expires_at > ?")
+    .bind(minutesFrom(now, minutes), name, now.toISOString())
+    .run();
 };

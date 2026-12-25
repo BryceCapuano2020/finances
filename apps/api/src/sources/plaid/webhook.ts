@@ -6,7 +6,7 @@ import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
 import { type WebhookEvent, webhookEffect } from "./health.ts";
 import { plaidItems } from "./items.ts";
 import { skipReview } from "./link-review.ts";
-import { firstSeen } from "./locks.ts";
+import { ERASE_LOCK, firstSeen, isLocked } from "./locks.ts";
 import { runPlaidSync } from "./source.ts";
 
 const MAX_TOKEN_AGE = "5 min";
@@ -70,7 +70,9 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     if (!config || !token || !(await verifyWebhook(config.api, token, body, now)))
       return c.json({ error: "Unauthorized" }, 401);
 
-    if (!(await firstSeen(c.env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
+    const delivery = await sha256Hex(token);
+    if (await isLocked(c.env.DB, now, ERASE_LOCK)) return c.json({ ok: true });
+    if (!(await firstSeen(c.env.DB, delivery, now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
     emitFor(c.env, "webhook.received", { type: `${event.webhook_type}:${event.webhook_code}` });
@@ -81,7 +83,9 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     const items = plaidItems(c.env.DB, config.vault);
     const apply = async () => {
       const stamp = now.toISOString();
-      const wasReady = (await items.list()).find((i) => i.itemId === itemId)?.historyReady;
+      const item = (await items.list()).find((i) => i.itemId === itemId);
+      if (!item) return;
+      const wasReady = item.historyReady;
       await items.patch(itemId, effect.patch, stamp);
       if (effect.patch.historyReady && wasReady === false)
         await skipReview(c.env, deps, config, itemId).catch(() => undefined);
