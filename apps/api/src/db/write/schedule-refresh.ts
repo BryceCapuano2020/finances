@@ -5,8 +5,10 @@ import {
   type ScheduleRefresh,
   scheduleRecord,
 } from "@finances/core";
+
 import { byIds, changeLog } from "../changes/capture.ts";
 import { tracked } from "../changes/tracked.ts";
+import { ERASING } from "./guarded.ts";
 
 const SYNC: ChangeActor = { kind: "sync", source: "schedule" };
 
@@ -25,7 +27,7 @@ export const canSeed = async (db: D1Database, from: IsoDate, to: IsoDate): Promi
   (await db
     .prepare(
       `SELECT 1 WHERE EXISTS (SELECT 1 FROM transactions WHERE date BETWEEN ? AND ?)
-         AND NOT EXISTS (${EVER_LISTED})`,
+         AND NOT EXISTS (${EVER_LISTED}) AND NOT EXISTS (${ERASING})`,
     )
     .bind(from, to)
     .first()) !== null;

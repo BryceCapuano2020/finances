@@ -183,6 +183,21 @@ Then check these. **Owner's yes needed** for each.
 - Banks fetch again from the older position on the next sync. Look for doubled rows.
 - Agent sign ins live in KV, which is not restored. Reconnect an agent that fails.
 
+## Delete all data
+
+Settings, Data, Delete all data. Only the signed-in person can run it.
+
+- "Delete not finished" means a run stopped part way. Press Finish delete. Every step can run again.
+- While rows are being deleted the app refuses other changes and skips syncs.
+- Before the first real use, find the restore point: run `w d1 time-travel info finances` and keep the bookmark it prints. Restore with the steps above.
+- The delete goes on if the tab is closed, but Cloudflare can stop it about 30 seconds later. A new try takes over a delete that died after one minute. Until then it says the app is busy. A delete that was taken over can no longer write.
+- A sign-in that the store still lists after a delete is cleared by the scheduled run, every 6 hours, while no assistant is connected.
+- It waits for a running sync. A sync that died is ignored after 20 minutes.
+- A run that died while unlinking leaves every row. Syncs start again by themselves within 20 minutes. A run that died while deleting keeps syncs off until Finish delete works, which can take 20 minutes.
+- A bank Plaid did not answer for in 15 seconds counts as refused. Its token stays.
+- A bank Plaid would not unlink can be left linked. Its token is gone, so remove it at my.plaid.com.
+- Cloudflare keeps database history (Time Travel) for up to 30 days, so the old state can still be restored for that long. Workers Logs and analytics hold no names or amounts and expire on their own.
+
 ## Restore drill, local only
 
 ```bash

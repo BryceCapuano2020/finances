@@ -10,7 +10,7 @@ import {
 } from "../../../test/plaid/fake.ts";
 import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { captureEvents } from "../../../test/telemetry.ts";
-import { tryLock } from "./locks.ts";
+import { ERASE_LOCK, tryLock } from "./locks.ts";
 import { plaidWebhook } from "./webhook.ts";
 
 const NOW = new Date("2030-11-10T12:00:00Z");
@@ -199,4 +199,30 @@ it("links a new item with nothing to match when its history completes", async ()
   await db.prepare("UPDATE plaid_items SET status = 'preview'").run();
   await send(again, await signed(again, "kid-skip-0001"));
   expect(await db.prepare("SELECT status FROM plaid_items").first()).toEqual({ status: "preview" });
+});
+
+const rowsWritten = async (db: D1Database) =>
+  await db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM plaid_webhook_seen) AS seen,
+           (SELECT COUNT(*) FROM plaid_items WHERE error IS NOT NULL) AS patched`,
+    )
+    .first<{ seen: number; patched: number }>();
+
+it("writes nothing while everything is being deleted", async () => {
+  const { db, fake, send } = await setup("kid-erase-0001");
+  await tryLock(db, NOW, ERASE_LOCK);
+  const body = event({ webhook_type: "ITEM", webhook_code: "ERROR" });
+  expect((await send(body, await signed(body, "kid-erase-0001"))).status).toBe(200);
+  expect(await rowsWritten(db)).toEqual({ seen: 0, patched: 0 });
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
+});
+
+it("starts no sync for a bank that is gone", async () => {
+  const { db, fake, send } = await setup("kid-gone-0001");
+  await db.exec("DELETE FROM plaid_items");
+  const body = event({});
+  await send(body, await signed(body, "kid-gone-0001"));
+  expect((await db.prepare("SELECT 1 FROM sync_runs").all()).results).toEqual([]);
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
 });

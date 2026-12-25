@@ -10,6 +10,7 @@ const HANDSHAKE = { exempt: "Plaid Link handshake, connecting and disconnecting 
 const CONSENT = { exempt: "Connection and consent management is a security boundary" };
 const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
+const DELETE_ALL = { exempt: "Deletes everything. Bank text reaches assistants, so none gets it" };
 
 const PENDING_TOOLS: string[] = [];
 
@@ -71,6 +72,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "PATCH /api/connections/:id": CONSENT,
   "DELETE /api/connections/:id": CONSENT,
   "POST /api/metrics": OPERATOR,
+  "POST /api/data/delete": DELETE_ALL,
   "POST /webhooks/plaid": WEBHOOK,
 };
 

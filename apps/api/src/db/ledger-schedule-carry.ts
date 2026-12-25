@@ -7,6 +7,7 @@ import {
   type Snapshot,
   scheduleEntryOf,
 } from "@finances/core";
+import { ERASING } from "./write/guarded.ts";
 
 export interface CarryReads {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
@@ -19,11 +20,11 @@ const rows = async (db: D1Database, sql: string) =>
 export const hasNewDecisions = async (db: D1Database): Promise<boolean> => {
   const found = await db
     .prepare(
-      `SELECT NOT EXISTS (SELECT 1 FROM schedule_carry) OR EXISTS (
+      `SELECT NOT EXISTS (${ERASING}) AND (NOT EXISTS (SELECT 1 FROM schedule_carry) OR EXISTS (
          SELECT 1 FROM recurring_decisions d, schedule_carry c
          WHERE d.decided_at > c.through OR (d.decided_at = c.through AND
            d.stream_key || '|' || d.decision NOT IN (SELECT value FROM json_each(c.keys_json)))
-       ) AS due`,
+       )) AS due`,
     )
     .first<{ due: number }>();
   return found?.due === 1;

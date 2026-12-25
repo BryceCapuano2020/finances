@@ -8,6 +8,7 @@ const TEAM = `https://${DOMAIN}`;
 const AUD = "aud-123";
 let sign: (claims: { aud?: string; iss?: string; exp?: number }) => Promise<string>;
 let config: AccessConfig;
+let signClaims: (claims: Record<string, unknown>) => Promise<string>;
 
 beforeAll(async () => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
@@ -16,6 +17,13 @@ beforeAll(async () => {
   const configured = accessConfig({ ACCESS_TEAM_DOMAIN: DOMAIN, ACCESS_AUD: AUD });
   if (!configured) throw new Error("Access is not configured");
   config = configured;
+  signClaims = (claims) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: "RS256", kid: "k1" })
+      .setAudience(AUD)
+      .setIssuer(TEAM)
+      .setExpirationTime("1h")
+      .sign(privateKey);
   sign = ({ aud = AUD, iss = TEAM, exp }) =>
     new SignJWT({ email: "owner@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -95,5 +103,25 @@ describe("accessGuard", () => {
       "cf-access-jwt-assertion": await sign({ exp: Math.floor(Date.now() / 1000) - 60 }),
     });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("a signed-in person", () => {
+  const token = (claims: Record<string, unknown>) => signClaims(claims);
+  it("is a token with an email", async () => {
+    expect(await config.person?.(await token({ email: "owner@example.com" }))).toBe(true);
+  });
+
+  it.each([
+    ["a service token", { common_name: "abc.access", sub: "" }],
+    ["a service token that also names an email", { common_name: "abc", email: "a@example.com" }],
+    ["an empty email", { email: "" }],
+    ["no email", {}],
+  ])("is not %s", async (_, claims) => {
+    expect(await config.person?.(await token(claims))).toBe(false);
+  });
+
+  it("is not a forged token", async () => {
+    expect(await config.person?.("not-a-token")).toBe(false);
   });
 });

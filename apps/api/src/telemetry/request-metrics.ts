@@ -1,6 +1,7 @@
 import { type DbCost, emptyDbCost, formatServerTiming, outcomeOfStatus } from "@finances/core";
 import type { Context, MiddlewareHandler } from "hono";
 import { routePath } from "hono/route";
+import { unguarded } from "../db/write/guarded.ts";
 import type { Env } from "../env.ts";
 import { bindTelemetry } from "./context.ts";
 import { idsFrom, TRACE_HEADER } from "./ids.ts";
@@ -31,6 +32,7 @@ export const requestMetrics =
       createTelemetry(idsFrom(c.req.raw.headers), write),
       meter.env,
       meter.env.DB,
+      meter.env.DB && unguarded(meter.env.DB),
     );
     const started = performance.now();
     await inSpan(

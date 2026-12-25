@@ -50,7 +50,12 @@ class Statement {
     };
   }
   inBatch() {
-    return /^\s*SELECT/i.test(this.sql) ? this.all() : this.run();
+    if (/^\s*SELECT/i.test(this.sql)) return this.all();
+    return /\bRETURNING\b/i.test(this.sql) ? this.returning() : this.run();
+  }
+  async returning() {
+    const { results } = await this.all();
+    return { results, success: true, meta: { changes: results.length } };
   }
   async raw<T>() {
     return this.compile(this.sql)

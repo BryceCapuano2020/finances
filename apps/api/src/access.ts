@@ -3,16 +3,20 @@ import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 export interface AccessConfig {
   verify: (token: string) => Promise<boolean>;
+  person?: (token: string) => Promise<boolean>;
 }
 
 const PUBLIC_ROUTES = new Set(["GET /health", "POST /webhooks/plaid"]);
 
-const jwtVerifier =
+const jwtClaims =
   (keys: JWTVerifyGetKey, expected: { audience: string; issuer: string }) => (token: string) =>
     jwtVerify(token, keys, { ...expected, algorithms: ["RS256"] }).then(
-      () => true,
-      () => false,
+      ({ payload }) => payload,
+      () => null,
     );
+
+const signedInPerson = (claims: Record<string, unknown> | null) =>
+  typeof claims?.email === "string" && claims.email !== "" && !("common_name" in claims);
 
 const jwks = new Map<string, JWTVerifyGetKey>();
 const jwksFor = (issuer: string) => {
@@ -29,7 +33,11 @@ export const accessConfig = (env: {
 }): AccessConfig | null => {
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
   const issuer = `https://${env.ACCESS_TEAM_DOMAIN}`;
-  return { verify: jwtVerifier(jwksFor(issuer), { audience: env.ACCESS_AUD, issuer }) };
+  const claims = jwtClaims(jwksFor(issuer), { audience: env.ACCESS_AUD, issuer });
+  return {
+    verify: async (token) => (await claims(token)) !== null,
+    person: async (token) => signedInPerson(await claims(token)),
+  };
 };
 
 export const accessGuard =
@@ -41,4 +49,12 @@ export const accessGuard =
     const jwt = c.req.header("cf-access-jwt-assertion");
     if (jwt && (await cfg.verify(jwt))) return next();
     return c.json({ error: "unauthorized" }, 401);
+  };
+
+export const personOnly =
+  <E extends object>(config: (env: E) => AccessConfig | null): MiddlewareHandler<{ Bindings: E }> =>
+  async (c, next) => {
+    const jwt = c.req.header("cf-access-jwt-assertion");
+    if (jwt && (await config(c.env)?.person?.(jwt))) return next();
+    return c.json({ error: "Only a signed-in person can do this" }, 403);
   };
