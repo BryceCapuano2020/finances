@@ -9,6 +9,7 @@ import {
 } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { breakdownView } from "../budget/hero.ts";
+import { monthSpendByCategory } from "../budget/older.ts";
 import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
 import {
   billClaims,
@@ -19,7 +20,7 @@ import {
 } from "../budget/plan-lines.ts";
 import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
-import { monthEnd } from "../dates.ts";
+import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import type { PlanEdit } from "./cell-edit.ts";
@@ -461,9 +462,13 @@ const planBuilder = (
   const billedSpent = spentCents(countedSpending(snapshot, month, true)) - spentCents(counted);
   const known = new Set(snapshot.categories.map((c) => c.id));
   const spent = new Map<string, number>();
-  for (const t of counted) {
-    const id = known.has(t.categoryId ?? "") ? (t.categoryId ?? "") : UNCATEGORIZED_ROW;
-    spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
+  const charged: [string | null, number][] =
+    `${month}-01` < (snapshot.older?.before ?? "")
+      ? [...monthSpendByCategory(snapshot, month, true)]
+      : counted.map((t) => [t.categoryId, -t.amountCents]);
+  for (const [categoryId, cents] of charged) {
+    const id = known.has(categoryId ?? "") ? (categoryId ?? "") : UNCATEGORIZED_ROW;
+    spent.set(id, (spent.get(id) ?? 0) + cents);
   }
   const shared = new Map<string, number>();
   if (whole)
@@ -493,7 +498,7 @@ const planBuilder = (
   const kept = new Set(rest.transactions);
   const moved = new Set(
     pinUnposted(snapshot)
-      .transactions.filter((t) => !kept.has(t))
+      .transactions.filter((t) => !kept.has(t) && monthOf(t.date) === month)
       .map((t) => t.categoryId ?? ""),
   );
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
