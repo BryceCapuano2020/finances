@@ -32,6 +32,7 @@ export const views: Record<string, View> = {
   categoryDraft: shared.categoryDraft as View,
   objectHistory: shared.objectHistory as View,
   firstRow,
+  firstRun: shared.firstRun as View,
   overview: shared.overview as View,
   periodLimits,
   review: shared.review as View,

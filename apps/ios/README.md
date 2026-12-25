@@ -61,6 +61,7 @@ Launch arguments open any screen on demo data with no taps.
 - Rules takes `ruleState=editor|new|unused|reorder`, for example `settings/rules,ruleState=editor`.
 - Activity takes `activityState=expanded|skipped|paused|undone|filtered`.
 - Connections takes `connState=review|linking|duplicates|accounts`.
+- `firstRun=empty|waiting` shows the first run that a new person sees.
 
 ```bash
 apps/ios/scripts/preview.sh spending/overview,period=year spending/transactions,txOpen=split,sample=YES review,reviewState=done

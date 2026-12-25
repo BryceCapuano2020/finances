@@ -8,6 +8,13 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("demo") private var demo = false
     @State private var toReview = 0
+    @State private var firstRun = FirstRunState()
+    private let preview = UserDefaults.standard.string(forKey: "firstRun")
+
+    private struct Reading: Hashable {
+        let revision: Int
+        let idle: Bool
+    }
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -15,7 +22,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.symbol, value: tab) {
                     PageStack(path: navigator.path(tab)) {
-                        TabRoot(tab: tab, demo: $demo)
+                        TabRoot(tab: tab, firstRun: firstRun.view, demo: $demo)
                     }
                 }
                 .badge(tab == .review ? toReview : 0)
@@ -25,9 +32,28 @@ struct RootView: View {
         .task(id: demo) { await store.show(demo: demo) }
         .onChange(of: phase) {
             if phase == .background { sendHeld() }
-            if phase == .active { Task { await store.returned() } }
+            if phase == .active { Task { await comeBack() } }
         }
         .task(id: store.revision) { await showData() }
+        .task(id: Reading(revision: store.revision, idle: store.sync == .idle)) {
+            await firstRun.read(store, preview: preview)
+        }
+        .task(id: phase == .active && firstRun.view?.moving == true && !store.demo) {
+            guard phase == .active, firstRun.view?.moving == true, !store.demo else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                await Task { await store.reload() }.value
+            }
+        }
+    }
+
+    private func comeBack() async {
+        if firstRun.view == nil {
+            await store.returned()
+        } else {
+            await store.reload()
+        }
     }
 
     private func sendHeld() {
@@ -50,9 +76,19 @@ struct RootView: View {
 
 struct TabRoot: View {
     let tab: AppTab
+    let firstRun: FirstRunView?
     @Binding var demo: Bool
 
     var body: some View {
+        if let firstRun, tab != .settings {
+            FirstRunScreen(tab: tab, view: firstRun)
+        } else {
+            rooms
+        }
+    }
+
+    @ViewBuilder
+    private var rooms: some View {
         switch tab {
         case .spending: SpendingScreen()
         case .review: ReviewScreen()

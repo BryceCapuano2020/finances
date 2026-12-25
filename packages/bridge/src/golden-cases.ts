@@ -54,6 +54,7 @@ export const viewInputs = (): Record<string, object> => {
     categoryDraft: { draft: snapshot.categories[0] },
     objectHistory: { kind: "category", id: snapshot.categories[0]?.id },
     firstRow: { page: "review" },
+    firstRun: { preview: "waiting" },
     overview: { period },
     periodLimits: {},
     review: {},

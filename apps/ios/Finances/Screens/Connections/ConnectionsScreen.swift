@@ -162,9 +162,7 @@ struct ConnectionsScreen: View {
     }
 
     private func openWeb() {
-        guard let base = store.serverURL?.absoluteString else { return }
-        let slash = base.hasSuffix("/") ? "" : "/"
-        if let url = URL(string: "\(base)\(slash)#/settings/connections") { openURL(url) }
+        if let url = store.webPage("settings/connections") { openURL(url) }
     }
 
     private func read() async {

@@ -85,6 +85,7 @@ struct GoldenTests {
         "scheduleDraft": ScheduleForm.self,
         "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,
         "merchantPage": MerchantPageView.self, "objectHistory": ObjectHistoryView.self, "firstRow": FirstRowView.self,
+        "firstRun": FirstRunView.self,
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,
