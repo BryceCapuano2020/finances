@@ -232,6 +232,46 @@ test.describe("category merge", () => {
     await expect.poll(() => posts.length).toBe(1);
     expect(JSON.parse(posts[0] ?? "{}")).toEqual({ intoId: "shopping" });
   });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    const mergePets = async (page: Page) => {
+      const posts: string[] = [];
+      page.on("request", (r) => {
+        if (r.method() === "POST" && r.url().includes("/merge")) posts.push(r.url());
+      });
+      await openLive(page, "/settings/categories", {
+        "POST /api/categories/pets/merge": respond(200, { ok: true }),
+      });
+      await open(page, "Pets");
+      await pick(editor(page), "Merge into", "Shopping");
+      await editor(page).getByRole("button", { name: "Merge", exact: true }).click();
+      await expect(editor(page)).toHaveCount(0);
+      // The toast lands where the Merge button was, under a pointer that has not moved.
+      await expect(page.locator(".toast:hover")).toBeVisible();
+      return posts;
+    };
+
+    test("a merge is sent when the toast appears under a resting pointer", async ({ page }) => {
+      const posts = await mergePets(page);
+      await page.clock.fastForward(11_000);
+      await expect.poll(() => posts.length).toBe(1);
+      await expect(page.locator(".toast")).toHaveCount(0);
+      expect(posts).toHaveLength(1);
+    });
+
+    test("moving the pointer on the toast holds the merge until it leaves", async ({ page }) => {
+      const posts = await mergePets(page);
+      await page.locator(".toast > span").hover();
+      await page.clock.fastForward(11_000);
+      await expect(page.locator(".toast")).toBeVisible();
+      expect(posts).toHaveLength(0);
+      await page.mouse.move(5, 5);
+      await page.clock.fastForward(11_000);
+      await expect.poll(() => posts.length).toBe(1);
+    });
+  });
 });
 
 for (const [width, height] of [
