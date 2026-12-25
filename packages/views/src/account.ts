@@ -31,7 +31,7 @@ const days = (view: Prepared, rows: Transaction[], all: Transaction[]) => {
   for (const t of all) onDay.set(t.date, (onDay.get(t.date) ?? 0) + 1);
   return groupByDay(rows).map((g) => ({
     key: g.date,
-    title: longDay(g.date),
+    title: longDay(g.date, view.today),
     total: (onDay.get(g.date) ?? 0) > 1 ? total(view, shown.totals.get(g.date) ?? 0) : null,
     rows: g.items.map((t) => row(t, { shown: shown.rows, partial: shown.partial })),
   }));

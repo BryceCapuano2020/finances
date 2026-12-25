@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   addDays,
   addMonths,
@@ -6,6 +6,7 @@ import {
   daysBetween,
   isIsoMonth,
   isRangeInOrder,
+  longDay,
   monthEnd,
   monthOf,
   todayIso,
@@ -121,4 +122,16 @@ it("numbers days so that neighbours differ by one", () => {
   expect(dayNumber("2030-03-05") - dayNumber("2030-02-03")).toBe(
     daysBetween("2030-02-03", "2030-03-05"),
   );
+});
+
+describe("longDay", () => {
+  it("names the weekday and leaves this year out", () => {
+    expect(longDay("2031-10-03", "2031-12-31")).toBe("Fri, Oct 3");
+  });
+
+  it("shows the year of any other year, December seen in January included", () => {
+    expect(longDay("2030-10-03", "2031-06-01")).toBe("Thu, Oct 3, 2030");
+    expect(longDay("2030-12-31", "2031-01-01")).toBe("Tue, Dec 31, 2030");
+    expect(longDay("2032-01-01", "2031-12-31")).toBe("Thu, Jan 1, 2032");
+  });
 });

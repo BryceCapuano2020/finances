@@ -29,8 +29,8 @@ describe("firstDataIndex", () => {
 
 describe("hoverLabel", () => {
   it("names the day of the month and the month of a year", () => {
-    expect(hoverLabel(periodOf("month", "2030-11-15"), 3)).toBe("Sun, Nov 3");
-    expect(hoverLabel(periodOf("year", "2030-06-15"), 6)).toBe("Jun 2030");
+    expect(hoverLabel(periodOf("month", "2030-11-15"), 3, "2030-12-31")).toBe("Sun, Nov 3");
+    expect(hoverLabel(periodOf("year", "2030-06-15"), 6, "2030-12-31")).toBe("Jun 2030");
   });
 });
 

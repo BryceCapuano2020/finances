@@ -1,4 +1,4 @@
-import type { ActionName, Category } from "@finances/core";
+import type { ActionName, Category, IsoDate } from "@finances/core";
 import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -70,6 +70,7 @@ interface Props {
   suggested: Category[];
   onCommand: (command: Command, event?: MouseEvent<HTMLElement>) => void;
   previewOf: (command: Command) => SpentPreview | null;
+  today: IsoDate;
 }
 
 const Effect = ({ effect }: { effect: SpentPreview }) => (
@@ -129,6 +130,7 @@ export const Card = ({
   suggested,
   onCommand,
   previewOf,
+  today,
 }: Props) => {
   const [hint, setHint] = useState<Hint | null>(null);
   const hintFor = (command: Command) => ({
@@ -179,7 +181,7 @@ export const Card = ({
         <div className="rv-who">
           <TxTitle tx={tx} heading />
           <div className="muted small">
-            {longDay(tx.date)}
+            {longDay(tx.date, today)}
             <span className="rv-gap" />
             <span className="rv-account">{account}</span>
           </div>

@@ -244,3 +244,26 @@ test("an old payment out and its match on another account stay out of the day", 
   await expect(list(page).locator('[data-tx-id="out"]')).toBeVisible();
   await expect(list(page).locator(".day-head", { hasText: "$520" })).toHaveCount(0);
 });
+
+const DAY_HEADS = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}(, \d{4})?/;
+
+test("a day from another year says which", async ({ page }) => {
+  await open(page, QUIET);
+  await expect.poll(() => shown(page)).toEqual(latest(QUIET, "savings"));
+  const heads = await list(page).locator(".day-head").allTextContents();
+  const years = accountTransactions(QUIET, "savings")
+    .slice(0, 10)
+    .map((t) => (t.date.slice(0, 4) === DEMO_TODAY.slice(0, 4) ? "" : t.date.slice(0, 4)));
+  expect(heads.map((h) => DAY_HEADS.exec(h)?.[2]?.slice(2) ?? "")).toEqual(years);
+});
+
+test("Transactions names the year of an old day", async ({ page }) => {
+  const [, , old] = accountTransactions(QUIET, "savings");
+  if (!old) throw new Error("no older row");
+  await openLive(page, `/spending/transactions?from=${old.date}&to=${old.date}`, {
+    "GET /api/transactions": (r) => r.fulfill({ json: [old] }),
+  });
+  await expect(page.locator(".day-head")).toContainText(`, ${old.date.slice(0, 4)}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: shot("transactions-390") });
+});

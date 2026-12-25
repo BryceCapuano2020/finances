@@ -19,7 +19,7 @@ import { useData } from "../../data.tsx";
 import { useDeleteTransaction } from "../../hooks/useDeleteTransaction.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
-import { shortDate } from "../../lib/dates.ts";
+import { shortDay } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, neverPosted, type Transaction } from "../../lib/merchant.ts";
@@ -422,7 +422,7 @@ export const Panel = ({
               .map((c) => ({
                 value: c.id,
                 label: displayName(c, allAccounts),
-                hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
+                hint: `${shortDay(c.date, today)} ${formatCents(Math.abs(c.amountCents))}`,
               })),
           ]}
           onChange={(id) => {

@@ -108,6 +108,7 @@ export const tipRows = (
     name: string;
     upcoming: boolean;
     difference: boolean;
+    today: IsoDate;
   },
   hover: number,
 ): { date: string; rows: TipRow[] } => {
@@ -125,7 +126,7 @@ export const tipRows = (
   const row = (label: string, cents: number | null | undefined): TipRow[] =>
     cents === null || cents === undefined ? [] : [{ label, value: money.formatNet(cents) }];
   return {
-    date: hoverLabel(period, hover),
+    date: hoverLabel(period, hover, chart.today),
     rows: [
       ...(difference ? gapRow : []),
       ...row("Spent", spentAt),

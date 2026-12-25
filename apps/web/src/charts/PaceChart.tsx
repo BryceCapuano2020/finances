@@ -159,7 +159,16 @@ export const PaceChart = ({
       ? null
       : tipRows(
           shownFormat(),
-          { period, current, reference, projection, name: referenceName, upcoming, difference },
+          {
+            period,
+            current,
+            reference,
+            projection,
+            name: referenceName,
+            upcoming,
+            difference,
+            today,
+          },
           hover,
         );
   const tipRef = useRef<HTMLDivElement | null>(null);
@@ -202,7 +211,7 @@ export const PaceChart = ({
         aria-valuemin={first}
         aria-valuemax={length - 1}
         aria-valuenow={shownIndex}
-        aria-valuetext={hoverLabel(period, shownIndex)}
+        aria-valuetext={hoverLabel(period, shownIndex, today)}
         tabIndex={steppable ? 0 : -1}
         aria-label="Spending by day. Arrow keys step through days"
         onPointerMove={move}

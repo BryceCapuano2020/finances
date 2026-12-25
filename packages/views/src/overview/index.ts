@@ -138,7 +138,7 @@ const chartView = ({ money, today }: Prepared, period: Period, model: HeroModel)
   const from = Math.max(0, model.first - 1);
   const points = Array.from({ length: Math.max(0, length - 1 - from) }, (_, i) => {
     const index = from + 1 + i;
-    const chart = { period, current, reference, projection, name, upcoming, difference };
+    const chart = { period, current, reference, projection, name, upcoming, difference, today };
     const tip = tipRows(money, chart, index);
     const { label: title, value, moneyIn } = heroAt(money, model, index);
     return {
@@ -247,11 +247,11 @@ const breakdown = (view: Prepared, period: Period) => {
   };
 };
 
-const dayList = ({ snapshot, money }: Prepared, data: DayData, row: Row, date: string) => {
+const dayList = ({ snapshot, today, money }: Prepared, data: DayData, row: Row, date: string) => {
   const day = dayParts(money, data, date);
   return {
     date,
-    title: longDay(date),
+    title: longDay(date, today),
     total: day.total,
     empty: day.empty ? "No transactions" : null,
     rows: day.rows.map((t) => row(t, money.rowShown(t.amountCents))),
@@ -306,7 +306,7 @@ const calendar = (view: Prepared, period: Period, dayParam: string | null) => {
       days: days.map((d) => ({
         date: d.date,
         number: Number(d.date.slice(8)),
-        label: dayLabel(money, d),
+        label: dayLabel(money, d, today),
         amount:
           d.spentCents > 0
             ? { text: money.formatDollars(d.spentCents), tone: null }
@@ -329,7 +329,7 @@ const calendar = (view: Prepared, period: Period, dayParam: string | null) => {
       monthly && !selected
         ? groupByDay(recent).map((g) => ({
             date: g.date,
-            title: g.date === today ? "Today" : longDay(g.date),
+            title: g.date === today ? "Today" : longDay(g.date, today),
             rows: g.items.map((t) =>
               row(
                 t,

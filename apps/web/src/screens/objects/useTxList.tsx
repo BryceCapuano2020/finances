@@ -20,7 +20,7 @@ export const useTxList = (
   dayRows: Transaction[] = rows,
   from?: Snapshot,
 ): { days: ReactNode; drawer: ReactNode } => {
-  const { snapshot, patchTransaction } = useData();
+  const { snapshot, today, patchTransaction } = useData();
   const toast = useToast();
   const [openTx, setOpenTx] = useState<string | null>(null);
   const read = from ?? snapshot;
@@ -57,6 +57,7 @@ export const useTxList = (
     days: groupByDay(rows).map((g) => (
       <DayGroup
         key={g.date}
+        today={today}
         group={g}
         spendCents={
           dayRows.filter((t) => t.date === g.date).length > 1 ? (shown.totals.get(g.date) ?? 0) : 0

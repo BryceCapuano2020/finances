@@ -26,7 +26,7 @@ export const datesOf = (period: Period): IsoDate[] =>
     ? [period.start]
     : Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
 
-export const dayLabel = (money: MoneyFormat, d: CalendarDayView): string => {
+export const dayLabel = (money: MoneyFormat, d: CalendarDayView, today: IsoDate): string => {
   // The label opens with the cell's visible text: the day number, then the amount it shows.
   const spent =
     d.spentCents > 0
@@ -37,7 +37,7 @@ export const dayLabel = (money: MoneyFormat, d: CalendarDayView): string => {
   const due =
     d.isFuture && d.bills.length > 0 ? ` ${money.formatDollars(d.futureBillCents)} due` : "";
   const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
-  return `${Number(d.date.slice(8))}${spent}${due}, ${longDay(d.date)}${bills}`;
+  return `${Number(d.date.slice(8))}${spent}${due}, ${longDay(d.date, today)}${bills}`;
 };
 
 export const calendarDays = (

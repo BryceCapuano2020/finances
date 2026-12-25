@@ -16,7 +16,7 @@ import {
 } from "@finances/core";
 import { iconFor } from "./category-icon.ts";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
-import { fullDate, shortDate } from "./dates.ts";
+import { fullDate, shortDay } from "./dates.ts";
 import { moneyFormat, signedBy } from "./format.ts";
 import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
 import { titles, toneName } from "./row.ts";
@@ -65,13 +65,13 @@ const paybackOf = (view: Prepared, tx: Transaction) => {
     choices: offered.map((c) => ({
       id: c.id,
       title: titles(view.accounts)(c).title,
-      hint: `${shortDate(c.date)} ${money.formatCents(Math.abs(c.amountCents))}`,
+      hint: `${shortDay(c.date, view.today)} ${money.formatCents(Math.abs(c.amountCents))}`,
     })),
     linked: charge
       ? {
           id: charge.id,
           title: titles(view.accounts)(charge).title,
-          date: shortDate(charge.date),
+          date: shortDay(charge.date, view.today),
           amount: money.formatCents(Math.abs(charge.amountCents)),
         }
       : null,

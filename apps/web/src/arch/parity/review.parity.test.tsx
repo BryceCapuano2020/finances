@@ -131,6 +131,7 @@ const checkEveryCard = (house: Household) => {
     const html = inContext(
       house,
       <Card
+        today={house.today}
         item={full as never}
         reviewed={v.card.chips.includes("Reviewed")}
         charge={byId.get(item.match?.chargeId) as never}

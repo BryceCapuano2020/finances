@@ -30,7 +30,7 @@ export const Recent = ({
       </div>
       {groups.map((g) => (
         <div key={g.date} className="recent-day">
-          <h3 className="day-head">{g.date === today ? "Today" : longDay(g.date)}</h3>
+          <h3 className="day-head">{g.date === today ? "Today" : longDay(g.date, today)}</h3>
           <ul>
             {g.items.map((t) => (
               <DayRow

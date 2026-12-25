@@ -13,8 +13,10 @@ export const DayList = ({
   date,
   data,
   onOpenTx,
+  today,
   back,
 }: {
+  today: IsoDate;
   date: IsoDate;
   data: DayData;
   onOpenTx: (id: string) => void;
@@ -33,7 +35,7 @@ export const DayList = ({
   return (
     <section className="day-list" aria-label="Selected day">
       <div className="row-between">
-        <h2>{longDay(date)}</h2>
+        <h2>{longDay(date, today)}</h2>
         {back ? (
           <button type="button" className="btn ghost" onClick={back}>
             Recent
