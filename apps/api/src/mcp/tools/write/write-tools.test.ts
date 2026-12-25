@@ -103,6 +103,9 @@ const CASES: Record<string, Case> = {
       query: { category: ["Groceries"], tag: ["Trip"], min_cents: 5_000, direction: "out" },
     }),
   },
+  add_transaction: {
+    args: () => ({ new_account: "Cash", merchant: "Stall", amount_cents: -450 }),
+  },
   create_account: { args: () => ({ name: "Wallet", type: "cash", balance_cents: 500 }) },
   delete_account: {
     args: async (f) => {

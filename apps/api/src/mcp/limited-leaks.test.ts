@@ -350,6 +350,12 @@ const CASES: Record<string, (w: World) => object[]> = {
     { id: w.mixedFilter, name: "Renamed" },
     { name: "Zzyx view", query: { text: "a" } },
   ],
+  add_transaction: () =>
+    [H1, "Zzyx Vault", "Zzy", "nothing", "a1", "a3"].map((account) => ({
+      account,
+      merchant: "Kiosk",
+      amount_cents: -100,
+    })),
   delete_account: () =>
     [H1, "Zzyx Vault", "Zzy", "nothing", "a1", "a3"].map((account) => ({ account })),
   create_account: () => [{ name: "Wallet", type: "cash", balance_cents: 0 }],

@@ -35,6 +35,7 @@ export const TOOL_ORDER = [
   "merge_categories",
   "save_tag",
   "save_saved_filter",
+  "add_transaction",
   "create_account",
   "delete_account",
   "update_account",

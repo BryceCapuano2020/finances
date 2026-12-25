@@ -101,6 +101,8 @@ export const mergeTransactions: Command<MergeTransactions> = {
 
   plan(rows, input, now) {
     const touched = idsOf(input.pairs);
+    if (touched.some((id) => id.startsWith("hand:")))
+      return refused("invalid_input", "a row added by hand is never merged");
     const states = statesOf(rows, touched);
     const failed = checkPairs(input.pairs, states);
     if (failed) return refused(failed.code, failed.message);
