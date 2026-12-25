@@ -12,6 +12,7 @@ import {
   filterTransactions,
   heroFigures,
   includedFlexible,
+  lacksCompared,
   landedCurve,
   longerStart,
   movedCents,
@@ -27,7 +28,6 @@ import {
   runCounts,
   staleAccounts,
   upcomingCategoryBills,
-  usualLacksRows,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import "../../test/cloudflare-workers.ts";
@@ -114,7 +114,8 @@ describe("the pace chart with more history than the app loads", () => {
     const w = await screenWorld(older);
     const period = periodOf(kind, date);
     const app = await w.screen();
-    const since = usualLacksRows(app, period) ? longerStart(TODAY) : HISTORY;
+    const lacks = lacksCompared(app, period, compare);
+    const since = lacks ? longerStart(TODAY) : HISTORY;
     const snapshot = since === HISTORY ? app : await w.screen(since);
     const available = periodCompareAvailability(snapshot, period, TODAY, since);
     const to = available[compare] ? compare : "usual";

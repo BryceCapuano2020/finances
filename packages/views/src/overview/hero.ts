@@ -41,7 +41,7 @@ export const heroModel = (
   const figures = heroFigures(snapshot, month, today);
   const cmp = spendingView(compared.snapshot, period, today, to, compared.since);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
-  const hasReference = cmp.referenceComplete && !loading && !failed;
+  const hasReference = cmp.referenceComplete && !loading && !(lacking && failed);
   const chart: SpendingChart =
     picked === "difference" && !hasReference && !loading ? "flexible" : picked;
   const curve =
@@ -52,7 +52,11 @@ export const heroModel = (
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
   const projectedCents =
-    curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
+    curve === null
+      ? null
+      : to === "lastYear"
+        ? projectedFlexibleCents(compared.snapshot, month, today, to, compared.since)
+        : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
   return {
     strip: overviewStrip(snapshot, period, today, { whole: money.whole }),
     cmp,
@@ -63,7 +67,7 @@ export const heroModel = (
     difference: chart === "difference",
     waiting: chart === "difference" && loading,
     reserveCents: lacking ? spendingReserve(snapshot, period, wanted) : null,
-    note: failed ? "Could not load the average" : null,
+    note: failed ? `Could not load ${lacking ? "the average" : "last year"}` : null,
     reference: hasReference ? cmp.reference : [],
     projection: curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve,
     planCents: period.kind === "month" && figures.flexPlanCents > 0 ? figures.flexPlanCents : null,

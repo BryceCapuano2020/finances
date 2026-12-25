@@ -4,6 +4,7 @@ import {
   comparePeriod,
   type IsoDate,
   includedFlexible,
+  lacksCompared,
   longerStart,
   type PaceComparison,
   type Period,
@@ -36,13 +37,16 @@ export const comparedRows = (
   today: IsoDate,
   historyFrom: IsoDate | undefined,
   longer: Longer,
+  wanted?: CompareTo,
 ) => {
   const lacking = usualLacksRows(snapshot, period);
-  const read = lacking && longer !== "failed" ? longer : undefined;
+  const reads = lacksCompared(snapshot, period, wanted);
+  const read = reads && longer !== "failed" ? longer : undefined;
   return {
     lacking,
-    loading: lacking && longer === undefined,
-    failed: lacking && longer === "failed",
+    reads,
+    loading: reads && longer === undefined,
+    failed: reads && longer === "failed",
     snapshot: read ?? snapshot,
     since: read ? longerStart(today) : historyFrom,
   };

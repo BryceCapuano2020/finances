@@ -5,16 +5,19 @@ import { readLocation, setParams, useParam } from "../router.ts";
 import { useAction } from "./useAction.ts";
 import { usePreferences } from "./usePreferences.ts";
 
+const ANY = { usual: true, previous: true, lastYear: true };
+
+export const useWantedCompare = (): CompareTo => {
+  const { values } = usePreferences();
+  return parseCompareTo(useParam("cmp") ?? values.compareTo, ANY);
+};
+
 export const useSpendingChoice = (available: Record<CompareTo, boolean>) => {
   const { values, save } = usePreferences();
   const [error, run] = useAction();
   const cmp = useParam("cmp");
   const to = parseCompareTo(cmp ?? values.compareTo, available);
-  const wanted = parseCompareTo(cmp ?? values.compareTo, {
-    usual: true,
-    previous: true,
-    lastYear: true,
-  });
+  const wanted = useWantedCompare();
 
   const setChart = (spendingChart: SpendingChart) => {
     void run(() => save({ spendingChart }));
