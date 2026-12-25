@@ -77,12 +77,18 @@ export const ledgerAddRoutes = (
   });
 
   app.post("/accounts/:id/balance", async (c) => {
-    const body = ((await c.req.json().catch(() => null)) ?? {}) as { balance_cents?: unknown };
+    const body = ((await c.req.json().catch(() => null)) ?? {}) as {
+      id?: unknown;
+      balance_cents?: unknown;
+    };
+    const id = clientId(body.id);
+    if (id === null) return badRequest("id must be a hand id");
     if (!Number.isSafeInteger(body.balance_cents)) return badRequest("body needs balance_cents");
     const outcome = await store().run(correctBalance, {
       account_id: c.req.param("id"),
       balance_cents: body.balance_cents,
       today: today(c),
+      once: id,
     });
     if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
     return outcome.message === "account not found"

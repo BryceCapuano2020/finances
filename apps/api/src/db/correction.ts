@@ -1,11 +1,14 @@
 import { balanceDifference, correctBalance, type IsoDate } from "@finances/core";
+import { changeBatch } from "./changes/read.ts";
 import type { LedgerReads } from "./ledger-read.ts";
+import { answered } from "./once.ts";
 import type { CommandRunner } from "./write/run.ts";
 
 export interface BalanceAsk {
   account_id: string;
   balance_cents: number;
   today: IsoDate;
+  once?: string | undefined;
 }
 
 type Reads = Pick<LedgerReads, "accounts" | "transactions">;
@@ -29,12 +32,23 @@ const correction = async (reads: Reads, { account_id, balance_cents, today }: Ba
   };
 };
 
-export const balanceSetting = (commands: CommandRunner, reads: Reads): CommandRunner => ({
+export const balanceSetting = (
+  commands: CommandRunner,
+  reads: Reads,
+  db: D1Database,
+): CommandRunner => ({
   async run(command, raw, options) {
     if (command.name !== correctBalance.name) return commands.run(command, raw, options);
+    const ask = raw as BalanceAsk;
     for (let tried = 1; ; tried += 1) {
-      const input = await correction(reads, raw as BalanceAsk);
-      const outcome = await commands.run(command, input, options);
+      const first = ask.once ? await changeBatch(db, ask.once) : null;
+      const input = await correction(reads, ask);
+      if (first && (first.undoneBy || !input.difference_cents)) return answered(first.id);
+      const changeId = first ? undefined : ask.once;
+      const outcome = await commands.run(command, input, {
+        ...options,
+        ...(changeId ? { changeId } : {}),
+      });
       if (outcome.ok || outcome.code !== "stale" || tried === TRIES) return outcome;
     }
   },

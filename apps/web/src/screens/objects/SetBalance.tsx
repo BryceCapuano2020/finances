@@ -1,4 +1,4 @@
-import { type Account, withCorrection, withoutHandEntry } from "@finances/core";
+import { type Account, newHandId, withCorrection, withoutHandEntry } from "@finances/core";
 import { useId, useState } from "react";
 import { errorMessage, postJson } from "../../api.ts";
 import { Button } from "../../components/Button.tsx";
@@ -14,6 +14,7 @@ export const SetBalance = ({ account }: { account: Account }) => {
   const { editSnapshot } = useData();
   const [amount, setAmount] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [entryId, setEntryId] = useState("");
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const alive = useAlive();
@@ -21,13 +22,18 @@ export const SetBalance = ({ account }: { account: Account }) => {
 
   if (amount === null)
     return (
-      <Button className="set-balance" onClick={() => setAmount("")}>
+      <Button
+        className="set-balance"
+        onClick={() => {
+          setEntryId(newHandId(Date.now(), crypto.randomUUID()));
+          setAmount("");
+        }}
+      >
         Set balance
       </Button>
     );
 
-  const set = async (cents: number): Promise<void> => {
-    const id = `hand:${crypto.randomUUID()}`;
+  const set = async (cents: number, id: string): Promise<void> => {
     try {
       let changeId: string | null = null;
       await editSnapshot(
@@ -35,7 +41,7 @@ export const SetBalance = ({ account }: { account: Account }) => {
         async () => {
           const sent = await postJson<{ changeId: string | null }>(
             `/api/accounts/${account.id}/balance`,
-            { balance_cents: cents },
+            { id, balance_cents: cents },
           );
           changeId = sent.changeId;
         },
@@ -54,7 +60,7 @@ export const SetBalance = ({ account }: { account: Account }) => {
       if (alive.current) setAmount(null);
     } catch (e) {
       if (!alive.current) {
-        toast.refuse("Balance not set", { label: "Try again", run: () => set(cents) });
+        toast.refuse("Balance not set", { label: "Try again", run: () => set(cents, id) });
         return;
       }
       setError(errorMessage(e));
@@ -67,7 +73,7 @@ export const SetBalance = ({ account }: { account: Account }) => {
     const cents = dollarsToCents(amount);
     if (cents === null) return setError("Enter an amount");
     setSaving(true);
-    await set(cents);
+    await set(cents, entryId);
   };
 
   return (

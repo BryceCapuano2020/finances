@@ -114,7 +114,7 @@ const ROUTES: Record<string, Coverage> = {
     tool: "add_transaction",
     as: { account_id: "account", category_id: "category", id: "idempotency_key" },
   },
-  "POST /api/accounts/:id/balance": { tool: "set_balance" },
+  "POST /api/accounts/:id/balance": { tool: "set_balance", as: { id: "idempotency_key" } },
   "PATCH /api/transactions": {
     tool: "update_transactions",
     as: {

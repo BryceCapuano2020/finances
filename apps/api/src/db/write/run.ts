@@ -54,6 +54,7 @@ export interface RunOptions {
   expected?: Expected;
   sessionId?: string;
   connectionId?: string;
+  changeId?: string;
 }
 
 export interface CommandRunner {
@@ -121,7 +122,7 @@ export const commandRunner = (
     const held = heldGuards(planned.plan.holds ?? []);
     const idle = !touched.length;
     if (dryRun || (idle && !held.length)) return { ok: true, plan: { ...result, changeId: null } };
-    const changeId = idle ? null : (log.callBatch ?? crypto.randomUUID());
+    const changeId = idle ? null : (options.changeId ?? log.callBatch ?? crypto.randomUUID());
     const guards = guardStatements(db, [...checked.guards, ...held]);
     try {
       if (changeId === null) await db.batch(guards);
