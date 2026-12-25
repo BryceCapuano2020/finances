@@ -97,3 +97,4 @@ export const applyRule = (snapshot: RuleInputs, rule: Rule): Transaction[] => {
   const hit = new Set(snapshot.transactions.filter((t) => matchesRule(rule, t)).map((t) => t.id));
   return categorize(snapshot).filter((t) => hit.has(t.id));
 };
+export * from "./rule-activity.ts";
