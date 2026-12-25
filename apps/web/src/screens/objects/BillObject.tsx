@@ -1,24 +1,29 @@
-import { billView, monthOf } from "@finances/core";
+import { BILL_PAYMENTS, billView, monthOf, parentId } from "@finances/core";
 import { Check, Clock, EyeOff } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
+import { ErrorText } from "../../components/ErrorText.tsx";
 import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayout.tsx";
 import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
+import { PlaceSkeleton } from "../../components/Skeleton.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useEditors } from "../../hooks/useEditors.ts";
+import { useListedRows } from "../../hooks/useListedRows.ts";
 import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
 import { NOT_SAVED_TRY_AGAIN, PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { shortDate, shortDay } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
-import { categoryHref } from "../../lib/hashRoute.ts";
-import { coreSnapshot } from "../../lib/merchant.ts";
+import { categoryHref, transactionsHref } from "../../lib/hashRoute.ts";
+import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 import { useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
 import { CategoryMissing } from "./CategoryMissing.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
+
+const LIST_HEIGHT = 120;
 
 const MISSING = { title: "Bill not found", href: "#/budget", room: "Budget" };
 
@@ -42,6 +47,21 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
     () => billView(coreSnapshot(snapshot), month, today, id, viewOptions()),
     [snapshot, month, today, id],
   );
+  const viewOf = useCallback(
+    (from: Snapshot) => billView(coreSnapshot(from), month, today, id, viewOptions()),
+    [month, today, id],
+  );
+  const listed = useCallback(
+    (from: Snapshot) => {
+      const ids = new Set(viewOf(from)?.payments.map((p) => p.id));
+      return from.transactions.filter((t) => ids.has(t.id));
+    },
+    [viewOf],
+  );
+  const since = snapshot.older?.starts?.map((start) => start.date).sort()[0];
+  const { read, loading, failed } = useListedRows(listed, since, BILL_PAYMENTS);
+  const payments = useMemo(() => viewOf(read)?.payments ?? [], [viewOf, read]);
+  const loaded = new Set(snapshot.transactions.map((t) => t.id));
   if (!bill) return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;
   const category = snapshot.categories.find((c) => c.id === bill.categoryId);
   const status = STATUS[bill.cleared ? "cleared" : bill.status];
@@ -114,20 +134,30 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
         ) : null}
       </div>
       <ObjectSection title="Last payments">
-        {bill.payments.length > 0 ? (
+        {payments.length > 0 ? (
           <ul className="obj-rows">
-            {bill.payments.map((p) => (
+            {payments.map((p) => (
               <li key={p.id}>
-                <a className="obj-row" href={transactionHref(p.id)} data-bill-payment={p.id}>
+                <a
+                  className="obj-row"
+                  href={
+                    loaded.has(parentId(p.id))
+                      ? transactionHref(p.id)
+                      : transactionsHref(parentId(p.id), p.date)
+                  }
+                  data-bill-payment={p.id}
+                >
                   <span className="obj-row-main">{shortDay(p.date, today)}</span>
                   <span className="num">{formatDollars(p.shownCents)}</span>
                 </a>
               </li>
             ))}
           </ul>
-        ) : (
+        ) : loading || failed ? null : (
           <Empty />
         )}
+        {loading ? <PlaceSkeleton height={LIST_HEIGHT} /> : null}
+        {failed ? <ErrorText message="Could not load the transactions" /> : null}
       </ObjectSection>
       {bill.streamIds.length > 0 ? (
         <button type="button" className="btn ghost obj-delete" data-not-bill onClick={notABill}>
