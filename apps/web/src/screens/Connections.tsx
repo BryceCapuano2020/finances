@@ -18,11 +18,6 @@ export const Connections = () => {
   const { syncs, nowMs, snapshot, demo } = useData();
   const { error, detail, connect, busy } = usePlaidConnect();
   const unavailable = demo || busy;
-  const sources = SOURCES.map((s) => ({
-    ...s,
-    sync: syncs[s.name],
-    accounts: snapshot.accounts.filter((a) => a.source === s.name),
-  })).filter((s) => s.sync || s.accounts.length > 0);
   return (
     <>
       <PageHead stable title="Connections">
@@ -47,27 +42,28 @@ export const Connections = () => {
       </PageHead>
       <DuplicatesEntry />
       <PlaidItems connect={connect} error={error} detail={detail} busy={busy} />
-      {sources.length > 0 ? (
-        <Card title="Sources" flush>
-          {sources.map(({ name, label, sync, accounts }) => {
-            const date =
-              lastImportDate(snapshot, name) ??
-              (name === "monarch" ? (sync?.finishedAt.slice(0, 10) ?? null) : null);
-            return (
-              <SourceRow
-                key={name}
-                name={name}
-                label={label}
-                sync={sync}
-                accounts={accounts}
-                imported={date ? dateInputLabel(date) : null}
-                nowMs={nowMs}
-                demo={demo}
-              />
-            );
-          })}
-        </Card>
-      ) : null}
+      <Card title="Sources" flush>
+        {SOURCES.map((s) => {
+          const sync = syncs[s.name];
+          const accounts = snapshot.accounts.filter((a) => a.source === s.name);
+          if (!sync && accounts.length === 0) return null;
+          const date =
+            lastImportDate(snapshot, s.name) ??
+            (s.name === "monarch" ? (sync?.finishedAt.slice(0, 10) ?? null) : null);
+          return (
+            <SourceRow
+              key={s.name}
+              name={s.name}
+              label={s.label}
+              sync={sync}
+              accounts={accounts}
+              imported={date ? dateInputLabel(date) : null}
+              nowMs={nowMs}
+              demo={demo}
+            />
+          );
+        })}
+      </Card>
     </>
   );
 };

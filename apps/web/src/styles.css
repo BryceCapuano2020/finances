@@ -2921,6 +2921,9 @@ h1:focus {
   padding: var(--s7) 0;
   text-align: center;
 }
+.card[aria-label="Sources"]:has(> .card-body:empty) {
+  display: none;
+}
 .empty > svg {
   color: var(--accent-ink);
 }

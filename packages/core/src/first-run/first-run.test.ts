@@ -5,18 +5,7 @@ import { firstRunOf } from "./index.ts";
 const nothing: Snapshot = {
   asOf: "2026-03-10",
   accounts: [],
-  categories: [
-    {
-      id: "groceries",
-      name: "Groceries",
-      group: "Food",
-      kind: "expense",
-      variability: "flexible",
-      rollover: false,
-      emoji: "",
-      disabled: false,
-    },
-  ],
+  categories: [{ id: "groceries" } as never],
   transactions: [],
   budget: [],
   recurring: [],
@@ -75,25 +64,7 @@ describe("firstRunOf", () => {
   });
 
   it.each<[string, Partial<Snapshot>]>([
-    [
-      "a transaction",
-      {
-        transactions: [
-          {
-            id: "t1",
-            accountId: "gone",
-            date: "2026-03-01",
-            amountCents: -500,
-            merchant: "Corner Shop",
-            rawDescription: "CORNER SHOP",
-            categoryId: null,
-            notes: "",
-            pending: true,
-            reviewed: false,
-          },
-        ],
-      },
-    ],
+    ["a transaction", { transactions: [{} as never] }],
     ["only rows older than the loaded window", { older: { before: "2025-01-01" } as never }],
     ["a budget line", { budget: [{} as never] }],
     ["a rule", { rules: [{} as never] }],

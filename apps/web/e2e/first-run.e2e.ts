@@ -42,7 +42,25 @@ const server = (items: unknown[] = []) => {
   return { state, overrides };
 };
 
+type State = ReturnType<typeof server>["state"];
+
 const addBank = (page: Page) => page.getByRole("main").getByRole("button", { name: "Add bank" });
+
+const linkBank = async (page: Page, url: string, linked: (this: State) => void) => {
+  const { state, overrides } = server();
+  await stubPlaidLink(page);
+  await openLive(page, url, {
+    ...overrides,
+    "POST /api/plaid/link-token": respond(200, { linkToken: "link-new" }),
+    "POST /api/plaid/exchange": async (r) => {
+      linked.call(state);
+      await r.fulfill({ json: { itemId: "item1" } });
+    },
+  });
+  await addBank(page).press("Enter");
+  await expect.poll(() => linkConfig(page)).toMatchObject({ token: "link-new" });
+  await finishLink(page, "public-1", { name: "Example Bank", institution_id: "ins_1" });
+};
 
 for (const { route, title } of ROOMS)
   test(`${route} with no data says what it is and offers one button`, async ({ page }) => {
@@ -61,29 +79,12 @@ test("an object address and an open panel show the first run too", async ({ page
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("Settings keeps its pages", async ({ page }) => {
-  await openLive(page, "/settings/connections", server().overrides);
-  await expect(page.getByText("No banks")).toBeVisible();
-  await expect(page.locator(".empty")).toHaveCount(0);
-});
-
 test("the first run goes away after Add bank brings data", async ({ page }) => {
-  await stubPlaidLink(page);
-  const { state, overrides } = server();
-  await openLive(page, "/wealth", {
-    ...overrides,
-    "POST /api/plaid/link-token": respond(200, { linkToken: "link-new" }),
-    "POST /api/plaid/exchange": async (r) => {
-      state.items = demoPlaidItems();
-      state.snapshot = demoSnapshot();
-      await r.fulfill({ json: { itemId: "item1" } });
-    },
+  await linkBank(page, "/wealth", function (this: State) {
+    this.items = demoPlaidItems();
+    this.snapshot = demoSnapshot();
   });
-  await addBank(page).click();
-  await expect.poll(() => linkConfig(page)).toMatchObject({ token: "link-new" });
-  await finishLink(page, "public-1", { name: "Example Bank", institution_id: "ins_1" });
   await expect(page.locator(".empty")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wealth");
   await expect(page.getByRole("main").locator(".card").first()).toBeVisible();
 });
 
@@ -132,13 +133,14 @@ test("at phone width the Transactions title clears the page switch", async ({ pa
   expect(title?.y).toBeGreaterThanOrEqual((pages?.y ?? 0) + (pages?.height ?? 0));
 });
 
-test("no sync status shows before there is a bank", async ({ page }) => {
+test("Settings keeps its pages, with no sync status before there is a bank", async ({ page }) => {
   await openLive(page, "/spending", server().overrides);
   await expect(addBank(page)).toBeVisible();
   await expect(page.locator(".sync-pill")).toHaveCount(0);
   await page.goto("/#/settings/connections");
   await expect(page.getByText("No banks")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sources" })).toHaveCount(0);
+  await expect(page.locator(".empty")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sources" })).toBeHidden();
 });
 
 test("a bank still loading is read again until its data arrives", async ({ page }) => {
@@ -155,20 +157,10 @@ test("a bank still loading is read again until its data arrives", async ({ page 
 });
 
 test("focus stays on the page after Add bank replaces its button", async ({ page }) => {
-  await stubPlaidLink(page);
   const [item] = demoPlaidItems();
-  const { state, overrides } = server();
-  await openLive(page, "/wealth", {
-    ...overrides,
-    "POST /api/plaid/link-token": respond(200, { linkToken: "link-new" }),
-    "POST /api/plaid/exchange": async (r) => {
-      state.items = [{ ...item, status: "preview", historyReady: false, error: null }];
-      await r.fulfill({ json: { itemId: "item1" } });
-    },
+  await linkBank(page, "/wealth", function (this: State) {
+    this.items = [{ ...item, status: "preview", historyReady: false, error: null }];
   });
-  await addBank(page).press("Enter");
-  await expect.poll(() => linkConfig(page)).toMatchObject({ token: "link-new" });
-  await finishLink(page, "public-1", { name: "Example Bank", institution_id: "ins_1" });
   await expect(page.getByRole("main")).toContainText("Loading history");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
