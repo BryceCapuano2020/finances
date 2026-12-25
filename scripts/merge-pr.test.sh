@@ -196,7 +196,7 @@ expect "a file named in a hidden test title stays hidden" "$(grep -c 'a hidden c
   report_fail 1640 lsha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
 )
 expect "an unreadable issue list still raises the issue" "$([ -e "$tmp/unlisted.issue" ] && echo raised || echo none)" raised
-expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
+expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(sed -n '/^importers()/,/^}/p; /^failed_files()/,/^}/p' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
 verified() {
@@ -387,7 +387,7 @@ expect "broken script tests with no fix queued still stop the run" "$(fix_behind
 expect "--ready stops at once when the lane itself is broken" "$(grep -c '"\$code" -ne 70 \] || exit 70' "$here/merge-pr.sh")" 1
 for fn in shadow_push shadow_record; do eval "$(sed -n "/^$fn()/,/^}/p" "$here/merge-pr.sh")"; done
 shadow_run() (
-  eval "$(sed -n "/^stage()/,/^}/p" "$here/merge-pr.sh")"
+  eval "$(sed -n "/^checks_finished()/p; /^stage()/,/^}/p" "$here/merge-pr.sh")"
   shadowed_sha=""
   box="$(mktemp -d)" && work="$box/work" && verify_dir="$box/verify" && base=base1 && dry="${DRY:-false}" && logbase="$box/log" && merge_id=lane-abc-1-2
   prs=(11 12) && kept=(0 1)
