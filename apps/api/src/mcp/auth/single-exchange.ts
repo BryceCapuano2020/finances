@@ -11,10 +11,17 @@ const codeIn = async (request: Request) => {
   return typeof code === "string" && code ? code : null;
 };
 
-const inUse = () =>
+// The library adds CORS headers to its own token responses, so a browser client needs them here too.
+const inUse = (origin: string | null) =>
   Response.json(
     { error: "invalid_grant", error_description: "Authorization code is already being exchanged" },
-    { status: 400, headers: { "cache-control": "no-store" } },
+    {
+      status: 400,
+      headers: {
+        "cache-control": "no-store",
+        ...(origin && { "access-control-allow-origin": origin, vary: "Origin" }),
+      },
+    },
   );
 
 // The OAuth library reads a code from KV and marks it used later, so two requests sent at once
@@ -35,10 +42,15 @@ export const oneExchangeAtATime = async (
     )
     .bind(hash, new Date(now.getTime() + LIMITS.codeClaimTtlMs).toISOString())
     .run();
-  if (!claim.meta.changes) return inUse();
+  if (!claim.meta.changes) return inUse(request.headers.get("origin"));
   try {
     return await next();
   } finally {
-    await db.prepare("DELETE FROM mcp_code_claims WHERE code_hash = ?").bind(hash).run();
+    // Tokens are already issued here, so a failed release must not lose the response.
+    try {
+      await db.prepare("DELETE FROM mcp_code_claims WHERE code_hash = ?").bind(hash).run();
+    } catch (e) {
+      console.error("authorization code claim not released", e);
+    }
   }
 };
