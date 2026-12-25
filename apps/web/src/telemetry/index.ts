@@ -1,4 +1,9 @@
-import type { ClientErrorCode, ClientErrorPoint, ClientErrorSurface } from "@finances/core";
+import type {
+  ActionName,
+  ClientErrorCode,
+  ClientErrorPoint,
+  ClientErrorSurface,
+} from "@finances/core";
 import { buildActionPoint } from "./actionPoint.ts";
 import { isBackground } from "./background.ts";
 import { beaconSink, type ClientPoint } from "./beacon.ts";
@@ -52,6 +57,9 @@ interface ErrorDetail {
 
 let emitError: (point: ClientErrorPoint) => void = () => undefined;
 let reported = 0;
+let noteInput: (time: number, action: ActionName) => void = () => undefined;
+
+export const recordInput = silently((time: number, action: ActionName) => noteInput(time, action));
 
 export const reportError = (code: ClientErrorCode, detail: ErrorDetail): void => {
   try {
@@ -146,11 +154,12 @@ export const initTelemetry = silently(() => {
       }),
     );
   };
-  watchInputs(
-    window,
-    inputs,
-    silently((action, time) => trace.begin(action, time)),
-  );
+  const begin = silently((action: ActionName, time: number) => trace.begin(action, time));
+  noteInput = (time, action) => {
+    inputs.record(time, action);
+    begin(action, time);
+  };
+  watchInputs(window, inputs, begin);
   const flushObserved = observeInteractions((found) => {
     for (const i of found) begun.push(i);
     settle(found);

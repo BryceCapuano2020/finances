@@ -270,3 +270,16 @@ describe("requestWindowStart", () => {
     expect(requestWindowStart(keyup, 150)).toBe(140);
   });
 });
+
+describe("an input recorded by the app", () => {
+  it("names the interaction over the element under an earlier event", () => {
+    const onExclude = { closest: () => ({ getAttribute: () => "review.exclude" }) };
+    const base = { interactionId: 1, duration: 16, processingStart: 0, processingEnd: 0 };
+    const found = toInteraction([
+      { ...base, name: "pointerdown", startTime: 0, target: onExclude },
+      { ...base, name: "pointerup", startTime: 400, target: null, inputAction: "review.confirm" },
+    ]);
+    expect(found?.action).toBe("review.confirm");
+    expect(found?.startTime).toBe(400);
+  });
+});

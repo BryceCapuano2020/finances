@@ -45,10 +45,10 @@ const longest = (entries: EventSample[]): EventSample =>
   entries.reduce((a, b) => (b.duration > a.duration ? b : a));
 
 export const toInteraction = (entries: EventSample[]): Interaction | null => {
-  const action = entries
-    .map((e) => e.inputAction ?? actionOf(e.target))
-    .find((name) => name !== null);
-  if (action === undefined) return null;
+  const action =
+    entries.find((e) => e.inputAction)?.inputAction ??
+    entries.map((e) => actionOf(e.target)).find((name) => name !== null);
+  if (!action) return null;
   // An action starts at the click or key press that logged it. The pointer press before a click
   // starts earlier and would add the time the finger or mouse button was held to the action.
   const pressed = entries.filter((e) => e.inputAction);
