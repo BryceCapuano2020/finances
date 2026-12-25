@@ -22,7 +22,11 @@ const splits = [
   { categoryId: "c1", amountCents: -1000 },
   { categoryId: "c2", amountCents: -234 },
 ];
-const rows = [row("t1", { splits }), row("t2", { tagIds: ["g2"] }), row("t3", { merchant: "Cafe" })];
+const rows = [
+  row("t1", { splits }),
+  row("t2", { tagIds: ["g2"] }),
+  row("t3", { merchant: "Cafe" }),
+];
 
 beforeEach(() => {
   session.close();
