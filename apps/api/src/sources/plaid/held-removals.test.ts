@@ -91,3 +91,18 @@ describe.each([
     expect(await rowsOn(world, "plaid:old")).toEqual([]);
   });
 });
+
+it("drops a pending row the bank cancelled once it is the same account", async () => {
+  const world = await heldWorld([card("old")]);
+  await world.sync();
+  await world.db.exec("UPDATE transactions SET pending = 1 WHERE id = 'plaid:old-t2'");
+  world.gone.push({ transaction_id: "old-t2" });
+  world.listed.splice(1, Number.POSITIVE_INFINITY, {
+    ...card("new"),
+    charges: card("new").charges.slice(0, 2),
+  });
+  await world.sync();
+  await answer(world, SAME);
+  await world.sync();
+  expect(await rowsOn(world, "plaid:new")).toEqual(["plaid:new-t0", "plaid:new-t1"]);
+});
