@@ -63,6 +63,27 @@ export const connectionsStore = (db: D1Database) => ({
       )
       .run();
   },
+  async endShown(id: string, shown: string[], at: string, defaultCap: number) {
+    const ended = `revoked_at IS NULL AND id <> ?1 AND id IN (SELECT value FROM json_each(?2))
+      AND client_id = (SELECT client_id FROM mcp_connections WHERE id = ?1 AND revoked_at IS NULL)`;
+    const ids = JSON.stringify(shown);
+    const [found] = await db.batch<ConnectionRow>([
+      db.prepare(`SELECT * FROM mcp_connections WHERE ${ended}`).bind(id, ids),
+      db
+        .prepare(
+          `UPDATE mcp_connections SET daily_row_cap = COALESCE(
+             MIN(
+               (SELECT MIN(daily_row_cap) FROM mcp_connections WHERE ${ended}),
+               CASE WHEN daily_row_cap = ?3 THEN 9e999 ELSE daily_row_cap END
+             ),
+             daily_row_cap)
+           WHERE id = ?1`,
+        )
+        .bind(id, ids, defaultCap),
+      db.prepare(`UPDATE mcp_connections SET revoked_at = ?3 WHERE ${ended}`).bind(id, ids, at),
+    ]);
+    return (found?.results ?? []).map(toConnection);
+  },
   async byId(id: string) {
     const row = await db
       .prepare("SELECT * FROM mcp_connections WHERE id = ?")

@@ -1,10 +1,10 @@
-import { Bot, Check, ChevronDown, Eye, Pencil, Wallet } from "lucide-react";
+import { Bot, Check, ChevronDown, Eye, Pencil, Unplug, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../../api.ts";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
-import type { ConsentRequest } from "../../lib/connections.ts";
+import { type ConsentRequest, earlierSummary, endEarlierTitle } from "../../lib/connections.ts";
 import "./connect.css";
 
 const PRODUCT = "Ingot";
@@ -48,6 +48,8 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
 
 const Consent = ({ request }: { request: ConsentRequest }) => {
   const [write, setWrite] = useState(false);
+  const [endEarlier, setEndEarlier] = useState(true);
+  const { earlier } = request;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,7 +59,12 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
     try {
       const { redirectTo } = await postJson<{ redirectTo: string }>(
         `/api/connections/requests/${encodeURIComponent(request.id)}`,
-        { allow, write: allow && write, redirect_uri: request.redirect_uri },
+        {
+          allow,
+          write: allow && write,
+          redirect_uri: request.redirect_uri,
+          ...(allow && endEarlier && { end_earlier: earlier?.ids }),
+        },
       );
       window.location.assign(redirectTo);
     } catch (e) {
@@ -91,7 +98,7 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
           </div>
         </div>
       </div>
-      <label className="cx-perm write">
+      <label className="cx-perm pick">
         <span className="cx-ico">
           <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
@@ -114,6 +121,27 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
           <Check size={14} strokeWidth={2.5} aria-hidden="true" />
         </span>
       </label>
+      {earlier && (
+        <label className="cx-perm pick">
+          <span className="cx-ico">
+            <Unplug size={15} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <div className="cx-body">
+            <div className="cx-title">{endEarlierTitle(earlier)}</div>
+            <div className="cx-sub">{earlierSummary(earlier)}</div>
+          </div>
+          <input
+            className="cx-check"
+            type="checkbox"
+            aria-label={endEarlierTitle(earlier)}
+            checked={endEarlier}
+            onChange={(e) => setEndEarlier(e.target.checked)}
+          />
+          <span className="cx-tick">
+            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+          </span>
+        </label>
+      )}
       <details className="cx-det">
         <summary>
           Details <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
