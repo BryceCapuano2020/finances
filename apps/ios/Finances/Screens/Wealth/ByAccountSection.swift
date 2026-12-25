@@ -23,11 +23,12 @@ struct ByAccountSection: View {
             if let since = row.since {
                 Text(since).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
-            FigureStrip {
+            FlowLayout(spacing: 24) {
                 Figure("Value", text: row.value)
                 Figure(label: "Market change") { ArrowText(text: row.marketChange, arrow: row.marketArrow) }
                 Figure("Return", text: row.return)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }

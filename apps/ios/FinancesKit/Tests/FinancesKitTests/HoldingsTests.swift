@@ -17,6 +17,7 @@ struct HoldingsTests {
         #expect(first.figures.map(\.label) == ["Shares", "Cost", "Gain", "Portion"])
         let unknown = try #require(holdings.first { $0.symbol == "VXUS" })
         #expect(unknown.chip?.value == "-")
+        #expect(unknown.figures.map(\.label) == ["Shares", "Portion"])
     }
 
     @Test(.enabled(if: Golden.ready)) func returnsFollowTheChosenRange() async throws {

@@ -11,12 +11,25 @@ struct HoldingsSection: View {
         if !holdings.isEmpty || note != nil {
             Section {
                 ForEach(holdings, id: \.symbol) { holding in
-                    DisclosureGroup(isExpanded: isOpen(holding.symbol)) {
+                    let open = opened.contains(holding.symbol)
+                    Button {
+                        withAnimation { opened.formSymmetricDifference([holding.symbol]) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            line(holding)
+                            Image(systemName: open ? "chevron.down" : "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .frame(width: 14)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(.primary)
+                    .accessibilityHint(open ? "Hides figures" : "Shows figures")
+                    if open {
                         FigureStrip {
                             ForEach(holding.figures, id: \.label) { Figure($0.label, text: $0.value) }
                         }
-                    } label: {
-                        line(holding)
                     }
                 }
             } header: {
@@ -61,12 +74,5 @@ struct HoldingsSection: View {
             SignedChip(change: chip.value, arrow: chip.arrow)
                 .accessibilityLabel("\(chip.label) \(chip.arrow ?? "") \(chip.value)")
         }
-    }
-
-    private func isOpen(_ symbol: String) -> Binding<Bool> {
-        Binding(
-            get: { opened.contains(symbol) },
-            set: { if $0 { opened.insert(symbol) } else { opened.remove(symbol) } }
-        )
     }
 }

@@ -48,14 +48,14 @@ export const holdingDetail = (money: MoneyFormat, h: Holding) => {
   if (h.symbol === null) return { chip: null, figures: [portion] };
   const gain = h.gainCents === null ? null : changeOf(h.gainCents, money);
   const cost =
-    h.costBasisCents === null || h.costBasisCents <= 0
-      ? "-"
-      : money.formatDollars(h.costBasisCents);
+    gain && h.costBasisCents !== null
+      ? [figure("Cost", money.formatDollars(h.costBasisCents))]
+      : [];
   return {
     chip: gain ? figure("Gain", money.formatDollars(gain.size), gain.arrow) : figure("Gain", "-"),
     figures: [
       figure("Shares", h.quantity ?? "-"),
-      figure("Cost", cost),
+      ...cost,
       ...(h.gainRatio ? [figure("Gain", formatPercent(Math.abs(h.gainRatio)))] : []),
       portion,
     ],

@@ -35,9 +35,36 @@ describe("holdings on the account page", () => {
     });
   });
 
-  it("says a dash for a cost and gain that are not known", () => {
+  const odd = (symbol: string, over: object) => {
+    const held = demo.holdings.find((h) => h.symbol === "BND") as Snapshot["holdings"][number];
+    const holdings = [...demo.holdings, { ...held, symbol, ...over }];
+    return page("brokerage", {}, { ...demo, holdings }).holdings.find(
+      (h: Shown) => h.symbol === symbol,
+    );
+  };
+
+  it("hides a cost and says a dash for a gain that is not known", () => {
     expect(holding("VXUS").chip).toEqual({ label: "Gain", value: "-", arrow: null });
-    expect(labelled(holding("VXUS"))).toMatchObject({ Cost: "-", Shares: "260" });
+    expect(Object.keys(labelled(holding("VXUS")))).toEqual(["Shares", "Portion"]);
+  });
+
+  it("reads an unnamed holding with no value", () => {
+    const row = odd("Unnamed holding", { quantity: 10, valueCents: null, costBasisCents: 5_000 });
+    expect(row).toMatchObject({ value: "-", chip: { value: "-", arrow: null } });
+    expect(labelled(row)).toEqual({ Shares: "10", Portion: "-" });
+  });
+
+  it("reads a short position with no gain and no cost", () => {
+    const row = odd("SHRT", { quantity: -5, valueCents: -50_000, costBasisCents: 40_000 });
+    expect(row).toMatchObject({ value: "-$500", chip: { value: "-", arrow: null } });
+    expect(labelled(row)).toMatchObject({ Shares: "-5" });
+    expect(labelled(row)).not.toHaveProperty("Cost");
+  });
+
+  it("reads a foreign holding the bank gives no dollars for", () => {
+    const row = odd("ASML.AS", { quantity: 3, valueCents: null, costBasisCents: null });
+    expect(row).toMatchObject({ value: "-", chip: { value: "-", arrow: null } });
+    expect(labelled(row)).toEqual({ Shares: "3", Portion: "-" });
   });
 
   it("gives the cash row a portion and no gain", () => {
