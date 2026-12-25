@@ -288,6 +288,17 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.px-why {
+  margin-top: 8px;
+  line-height: 16px;
+}
+.px .px-why a {
+  display: inline;
+  min-height: 0;
+  padding: 14px 0;
+  color: inherit;
+  text-decoration: underline;
+}
 .px-opt {
   position: relative;
   border: 1px solid var(--line);
@@ -430,6 +441,12 @@
 }
 .px-worth > b {
   margin-right: auto;
+}
+.px-bar-error {
+  width: 100%;
+}
+.px-bar-error p {
+  margin: 0;
 }
 .px-bar .acts {
   display: flex;

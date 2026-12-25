@@ -81,3 +81,35 @@ for (const height of [844, 664]) {
     await page.screenshot({ path: `test-results/replaced-unticked-${height}.png` });
   });
 }
+
+test("says balances changed in the bar, above the buttons, until the next change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openLive(page, "/settings/connections/review?item=item9", {
+    "GET /api/plaid/items": respond(200, { items: [{ ...demoPlaidItems()[0], itemId: "item9" }] }),
+    "GET /api/plaid/items/item9/preview": respond(200, preview),
+    "GET /api/plaid/items/item9/link": respond(200, { status: "preview", done: 0, total: 0 }),
+    "POST /api/plaid/items/item9/confirm": respond(409, {
+      error: "Balances changed. Check the new figures, then Confirm",
+      stale: true,
+    }),
+  });
+  await page.getByRole("checkbox", { name: /Roth/ }).click();
+  await page.getByRole("button", { name: /^Confirm/ }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "Balances changed" });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const bar = page.locator(".px-bar");
+  await expect(bar.getByRole("alert")).toHaveText(/Balances changed/);
+  await expect
+    .poll(async () => {
+      const said = await alert.boundingBox();
+      const button = await page.getByRole("button", { name: "Discard" }).boundingBox();
+      const gap = said && button ? button.y - (said.y + said.height) : -1;
+      return gap >= 0 && gap <= 16;
+    })
+    .toBe(true);
+  await page.screenshot({ path: "test-results/replaced-stale-664.png" });
+  await page.getByRole("checkbox", { name: /Brokerage/ }).click();
+  await expect(page.getByText("Balances changed")).toHaveCount(0);
+});

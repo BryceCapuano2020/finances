@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { useData } from "../../data.tsx";
 import { dateInputLabel, shortDate } from "../../lib/dates.ts";
 import { formatBalance, formatDollars } from "../../lib/format.ts";
-import type { replacementView } from "../../lib/plaidReview.ts";
+import type { holdNote, replacementView } from "../../lib/plaidReview.ts";
 
 type Card = ReturnType<typeof replacementView>["cards"][number];
 
@@ -57,11 +57,13 @@ const Choice = ({
 
 export const ReplacedBy = ({
   whole,
+  note,
   onPart,
   onNone,
   onAll,
 }: {
   whole: Card;
+  note: ReturnType<typeof holdNote>;
   onPart: (account: string) => void;
   onNone: () => void;
   onAll: (all: boolean) => void;
@@ -131,6 +133,14 @@ export const ReplacedBy = ({
           />
         </div>
       ) : null}
+      {whole.ask && note ? (
+        <div className="px-label px-why">
+          <a href={`#/settings/connections/review?item=${encodeURIComponent(note.itemId)}`}>
+            {note.name}
+          </a>
+          {note.rest}
+        </div>
+      ) : null}
     </section>
   );
 };
@@ -161,7 +171,7 @@ export const NetWorth = ({
     {difference ? (
       <div className="px-fig">
         <div className="px-label">Change</div>
-        <div className="v caution">{signedChange(difference)}</div>
+        <div className={difference > 0 ? "v pos" : "v caution"}>{signedChange(difference)}</div>
       </div>
     ) : null}
   </section>

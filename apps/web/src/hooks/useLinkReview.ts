@@ -125,32 +125,41 @@ export const useLinkReview = (itemId: string) => {
   );
 
   const pick = (account: string, value: string | null) => {
+    setError("");
     setPicks((current) => ({ ...current, [account]: value }));
     setReplaced((current) => untickFor(current, account, value));
   };
 
-  const toggleLikely = (plaidId: string) =>
+  const toggleLikely = (plaidId: string) => {
+    setError("");
     setAccepted((current) => {
       const next = new Set(current);
       if (!next.delete(plaidId)) next.add(plaidId);
       return next;
     });
+  };
 
   const togglePart = (account: string, whole: string) => {
+    setError("");
     const next = tickPart(picks, replaced, account, whole);
     setPicks(next.picks);
     setReplaced(next.replaced);
   };
 
-  const toggleNone = (whole: string) => setReplaced((current) => tickNone(current, whole));
+  const toggleNone = (whole: string) => {
+    setError("");
+    setReplaced((current) => tickNone(current, whole));
+  };
 
-  const chooseAll = (whole: string, all: boolean) =>
+  const chooseAll = (whole: string, all: boolean) => {
+    setError("");
     setReplaced(({ parts, chosenAll }) => {
       const next = new Set(chosenAll);
       if (all) next.add(whole);
       else next.delete(whole);
       return { parts, chosenAll: next };
     });
+  };
 
   const view = preview ? replacementView(preview, picks, replaced, today) : null;
 

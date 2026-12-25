@@ -157,6 +157,40 @@ export const keptChoices = (
   };
 };
 
+export interface OtherBank {
+  itemId: string;
+  institutionName: string;
+  status: string;
+  awaiting?: string[] | undefined;
+  accounts?: ReviewAccount[] | undefined;
+}
+
+const whyOf = (status: string, a: ReviewAccount): string => {
+  if (a.cents === null) return "waiting for the bank";
+  return status === "linking" ? "still linking" : "not answered";
+};
+
+export const holdNote = (preview: LinkPreview, banks: OtherBank[]) => {
+  const blocking = new Set(preview.awaiting);
+  const inCard = new Set(preview.accounts.map((a) => a.name));
+  const found = banks.flatMap(({ itemId, institutionName, status, awaiting, accounts }) => {
+    const open = (accounts ?? [])
+      .filter((a) => a.type === "investment")
+      .map((a) => ({ name: a.name, why: whyOf(status, a) }));
+    const silent = (awaiting ?? [])
+      .filter((name) => !open.some((a) => a.name === name))
+      .map((name) => ({ name, why: "waiting for the bank" }));
+    return [...silent, ...open]
+      .filter(({ name }) => blocking.has(name))
+      .filter(({ name }) => itemId !== preview.itemId || !inCard.has(name))
+      .map(({ name, why }) => ({ itemId, name, rest: `, ${institutionName}, ${why}` }));
+  });
+  const [first, ...others] = found;
+  return first
+    ? { ...first, rest: others.length ? `${first.rest} and ${others.length} more` : first.rest }
+    : null;
+};
+
 export const optionsFor = (
   account: ReviewAccount,
   nameOf: (id: string) => string | undefined,

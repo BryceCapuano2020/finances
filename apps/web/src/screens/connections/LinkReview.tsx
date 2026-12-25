@@ -13,6 +13,7 @@ import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
+import { useHoldNote } from "../../hooks/useHoldNote.ts";
 import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
 import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
@@ -97,6 +98,7 @@ export const LinkReview = () => {
   const { preview, status, missing } = review;
   const [discarding, setDiscarding] = useState(false);
   const wholes = new Set(preview?.wholes?.map((w) => w.id));
+  const note = useHoldNote(preview, Boolean(review.view?.cards.some((c) => c.held)));
   const change = review.view?.netWorth?.difference;
   return (
     <>
@@ -143,6 +145,7 @@ export const LinkReview = () => {
               <ReplacedBy
                 key={whole.id}
                 whole={whole}
+                note={whole.held ? note : null}
                 onPart={(account) => review.togglePart(account, whole.id)}
                 onNone={() => review.toggleNone(whole.id)}
                 onAll={(all) => review.chooseAll(whole.id, all)}
@@ -163,7 +166,6 @@ export const LinkReview = () => {
                 onToggleLikely={review.toggleLikely}
               />
             ))}
-            <ErrorText message={review.error} />
             <div className="px-bar">
               {review.view?.netWorth ? <NetWorth {...review.view.netWorth} /> : null}
               {missing > 0 ? (
@@ -171,6 +173,11 @@ export const LinkReview = () => {
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
                   {footerText(missing)}
                 </Chip>
+              ) : null}
+              {review.error ? (
+                <div className="px-bar-error">
+                  <ErrorText message={review.error} />
+                </div>
               ) : null}
               {discarding ? (
                 <div className="acts">

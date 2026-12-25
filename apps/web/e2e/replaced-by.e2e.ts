@@ -108,7 +108,8 @@ for (const size of [
     await card.getByRole("checkbox", { name: "None of these" }).click();
     await expect(confirm).toBeEnabled();
     await expect(worth).toContainText("$90,000");
-    await expect(worth.locator(".caution")).toHaveText("+$30,000");
+    await expect(worth.locator(".pos")).toHaveText("+$30,000");
+    await expect(worth.locator(".pos")).toHaveCSS("color", "rgb(31, 122, 82)");
     await expect(confirm).toHaveAccessibleName("Confirm +$30,000");
     await card.getByRole("checkbox", { name: /Roth/ }).click();
     await card.getByRole("checkbox", { name: /Brokerage/ }).click();
@@ -376,3 +377,79 @@ for (const gone of [false, true]) {
     await expect(worth.locator(".caution")).toHaveText(gone ? "-$39,000" : "-$29,000");
   });
 }
+
+const otherBank = {
+  ...item,
+  itemId: "item10",
+  institutionName: "Harbor Savings",
+  status: "preview",
+};
+
+const theirs = (cents: number | null) => ({
+  ...preview,
+  itemId: "item10",
+  accounts: [account("p-ira", "Rollover IRA", cents)],
+});
+
+for (const [what, cents, why] of [
+  ["has not been answered", 500_000, "not answered"],
+  ["has no balance", null, "waiting for the bank"],
+] as const) {
+  for (const width of [390, 1440]) {
+    test(`says why that was all is greyed when another bank's account ${what}, at ${width}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
+      const loaded = {
+        ...preview,
+        accounts: preview.accounts.slice(0, 2),
+        awaiting: ["Rollover IRA", "HSA"],
+      };
+      const { card } = await open(page, loaded, []);
+      await page.route("**/api/plaid/items", (r) =>
+        r.fulfill({
+          json: {
+            items: [
+              item,
+              otherBank,
+              { ...item, itemId: "item11", institutionName: "Cedar", awaiting: ["HSA"] },
+            ],
+          },
+        }),
+      );
+      await page.route("**/api/plaid/items/item10/preview", (r) =>
+        r.fulfill({ json: theirs(cents) }),
+      );
+      await page.reload();
+      await card.getByRole("checkbox", { name: /Roth/ }).click();
+      await expect(card.getByRole("radio", { name: "That was all" })).toBeDisabled();
+      await expect(card).toContainText(`Rollover IRA, Harbor Savings, ${why} and 1 more`);
+      await expect(card.getByRole("link", { name: "Rollover IRA" })).toHaveAttribute(
+        "href",
+        "#/settings/connections/review?item=item10",
+      );
+      for (const name of [/^Confirm/, "Discard"])
+        await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+      const link = card.getByRole("link", { name: "Rollover IRA" });
+      await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expect
+        .poll(() =>
+          link.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(box.x + 2, box.y + box.height / 2));
+          }),
+        )
+        .toBe(true);
+      await page.screenshot({
+        path: `test-results/replaced-why-${cents === null ? "waiting" : "open"}-${width}.png`,
+      });
+    });
+  }
+}
+
+test("adds no line when the waiting account is in the card", async ({ page }) => {
+  const { card } = await open(page, { ...preview, awaiting: ["401(k)"] }, []);
+  await card.getByRole("checkbox", { name: /Roth/ }).click();
+  await expect(card.getByRole("radio", { name: "That was all" })).toBeDisabled();
+  await expect(card.getByRole("link")).toHaveCount(0);
+});
