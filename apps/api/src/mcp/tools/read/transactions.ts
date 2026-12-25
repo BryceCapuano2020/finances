@@ -26,6 +26,7 @@ import {
 import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";
+import { activityOfRule } from "./pages.ts";
 import { searched } from "./searched.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -97,6 +98,7 @@ const input = s.obj({
   ),
   merchant: s.describe(s.opt(s.str()), "One merchant, by its exact name."),
   person: s.opt(s.str()),
+  rule: s.describe(s.opt(s.str()), "Rows a rule id set, as its page lists them"),
   direction: s.opt(s.oneOf(["in", "out"])),
   from: s.opt(s.date()),
   to: s.opt(s.date()),
@@ -248,17 +250,22 @@ export const searchTransactions = readTool({
           ? undefined
           : new Set(personRows(snapshot, args.person).map((t) => t.id));
       const ofPerson = theirs ? ofName.filter((t) => theirs.has(t.id)) : ofName;
+      const set =
+        args.ids || args.rule === undefined
+          ? undefined
+          : new Set((await activityOfRule(ctx, args.rule)).rows.map((t) => t.id));
+      const ofRule = set ? ofPerson.filter((t) => set.has(t.id)) : ofPerson;
       const month = args.counted_month;
       const matched = month
         ? inCountedList(
             snapshot,
-            ofPerson,
+            ofRule,
             month,
             categoryIds,
             args.text,
             await ctx.ledger.accounts(),
           )
-        : ofPerson;
+        : ofRule;
       const inBank = bankHits(matched, args.text, snapshot.categories);
       const present = toRow(snapshot, format === "detailed", inBank);
       const page = matched.slice(offset, offset + limit + 1).map(present);

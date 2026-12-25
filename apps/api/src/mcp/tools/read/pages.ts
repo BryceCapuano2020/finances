@@ -18,11 +18,15 @@ import {
   personFigures,
   personRows,
   personSummary,
+  ruleActivity,
+  ruleAverageMonth,
   type Snapshot,
   arg as s,
   sourceMerchantOf,
 } from "@finances/core";
 import type { ToolContext } from "../../contract.ts";
+import { visibleRules } from "../../limited.ts";
+import { loadSnapshot } from "./load.ts";
 
 const top = s.arr(s.obj({ merchant: s.str(), name: s.str(), spent_cents: s.cents() }));
 
@@ -58,6 +62,31 @@ export const personPage = s.obj({
   average_out_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
   months: s.arr(s.obj({ month: s.str(), in_cents: s.cents(), out_cents: s.cents() })),
 });
+
+export const rulePage = s.obj({
+  matches: s.int(0),
+  since: s.describe(s.nullable(s.str()), "First month the matches are counted from"),
+  average_month: s.describe(s.nullable(s.int(0)), "Null means not known"),
+  months: s.arr(s.obj({ month: s.str(), count: s.int(0) })),
+});
+
+export const activityOfRule = async (ctx: ToolContext, id: string) => {
+  if (!visibleRules(ctx, await ctx.ledger.rules()).some((r) => r.id === id))
+    throw invalidInput("No rule with that id", "Use an id from get_reference.", {
+      rule: "rule-1",
+    });
+  return ruleActivity(await loadSnapshot(ctx), id, ctx.today);
+};
+
+export const rulePageOf = async (ctx: ToolContext, id: string) => {
+  const activity = await activityOfRule(ctx, id);
+  return {
+    matches: activity.rows.length,
+    since: activity.since,
+    average_month: ruleAverageMonth(activity, ctx.today),
+    months: activity.months,
+  };
+};
 
 const topOf = (rows: MerchantSpend[]) =>
   rows.map((m) => ({ merchant: m.id, name: m.name, spent_cents: m.cents }));

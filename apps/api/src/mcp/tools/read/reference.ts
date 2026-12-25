@@ -1,17 +1,18 @@
 import {
-  analyzeRules,
   camelKeys,
   categoryObject,
   countTransactions,
   describePreferences,
   type PreferenceInfo,
   ruleActionsArgs,
+  ruleStats,
   arg as s,
   snakeKeys,
   type TransactionQuery,
 } from "@finances/core";
 import { visibleFilters, visibleRules } from "../../limited.ts";
 import { loadReference, loadSnapshot } from "./load.ts";
+import { rulePage, rulePageOf } from "./pages.ts";
 import { previewOf } from "./preview.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -68,6 +69,7 @@ const output = s.obj({
   ),
   saved_filters: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), query: s.json() }))),
   preferences: s.opt(s.arr(preference)),
+  rule_page: s.opt(rulePage),
   preview: s.opt(s.obj({ matches: s.int(0), transaction_ids: s.arr(s.str()) })),
 });
 
@@ -106,11 +108,12 @@ export const getReference = readTool({
       s.opt(s.obj({ id: s.opt(s.str()), criteria: s.json(), actions: s.opt(s.json()) })),
       "What an unsaved save_rule would match, sections off unless asked. id: rule being edited",
     ),
+    rule: s.describe(s.opt(s.str()), "A rule's page by id, sections off unless asked"),
     response_format: FORMAT,
   }),
   output,
   async run(input, ctx) {
-    const wanted = new Set(input.sections ?? (input.preview_rule ? [] : SECTIONS));
+    const wanted = new Set(input.sections ?? (input.preview_rule || input.rule ? [] : SECTIONS));
     const detailed = input.response_format === "detailed";
     const snapshot = await loadReference(ctx);
     const [rules, filters, preferences] = await Promise.all([
@@ -123,7 +126,7 @@ export const getReference = readTool({
     const used =
       detailed && rules.length && ctx.connection.accountIds === "all"
         ? new Map(
-            analyzeRules(rules, (await loadSnapshot(ctx)).transactions).map((u) => [
+            ruleStats(await loadSnapshot(ctx), rules).map((u) => [
               u.id,
               {
                 matches: u.matchIds.length,
@@ -144,6 +147,7 @@ export const getReference = readTool({
     return {
       currency: CURRENCY,
       ...(preview ? { preview } : {}),
+      ...(input.rule === undefined ? {} : { rule_page: await rulePageOf(ctx, input.rule) }),
       ...(wanted.has("categories")
         ? {
             categories: snapshot.categories.map((c) => ({
