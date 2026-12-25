@@ -49,7 +49,7 @@ describe("scheduleRead", () => {
     const bill = entry({ amountCents: -9_000, anchor: "2027-06-05", cadence: monthly(5) });
     const old = row("2028-01-05", bill.amountCents, bill.name);
     const range = { from: "2029-01-01", to: "2029-03-31" };
-    const read = scheduleRead([bill], [old], range, "2030-02-01", []);
+    const read = scheduleRead([bill], [old], range, "2030-02-01", [], []);
     const screen = scheduleView([bill], [], range, "2030-02-01", []);
     expect([read.rows, read.edits]).toEqual([screen.rows, screen.edits]);
   });

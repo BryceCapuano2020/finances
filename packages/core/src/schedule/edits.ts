@@ -1,6 +1,7 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays, daysBetween } from "../dates.ts";
-import type { Category, IsoDate, Transaction } from "../domain.ts";
+import type { Account, Category, IsoDate, Transaction } from "../domain.ts";
+import { namesAnotherAccount } from "../flows/pairs.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, owedFrom, windowDays } from "./cadence.ts";
 import { atAnEarlierAmount } from "./candidates.ts";
@@ -18,21 +19,23 @@ const SAME_PRICE_PERCENT = 10;
 const TRANSFER_GAP_DAYS = 5;
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
 
-const movesMoney = (rows: Transaction[], categories: Category[]) => {
+const movesMoney = (rows: Transaction[], categories: Category[], accounts: Account[]) => {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const marked = (t: Transaction): boolean =>
     t.providerCategory === CARD_PAYMENT ||
     isTransfer(byId.get(t.categoryId ?? "")) ||
     (t.categoryId === null && (t.providerCategory?.startsWith("TRANSFER_") ?? false));
-  const legs = rows.filter(marked);
+  const namesOwn = namesAnotherAccount(accounts);
+  const byAmount = new Map<number, Transaction[]>();
+  for (const t of rows) byAmount.set(t.amountCents, [...(byAmount.get(t.amountCents) ?? []), t]);
   return (t: Transaction): boolean =>
     marked(t) ||
     (t.categoryId === null &&
-      legs.some(
+      (byAmount.get(-t.amountCents) ?? []).some(
         (leg) =>
-          leg.amountCents === -t.amountCents &&
           leg.accountId !== t.accountId &&
-          Math.abs(daysBetween(leg.date, t.date)) <= TRANSFER_GAP_DAYS,
+          Math.abs(daysBetween(leg.date, t.date)) <= TRANSFER_GAP_DAYS &&
+          (marked(leg) || namesOwn(leg) || namesOwn(t)),
       ));
 };
 
@@ -88,9 +91,10 @@ const renameFinder = (
   today: IsoDate,
   entries: ScheduleEntry[],
   categories: Category[],
+  accounts: Account[],
   guessFor: (entry: ScheduleEntry) => boolean,
 ) => {
-  const moved = movesMoney(rows, categories);
+  const moved = movesMoney(rows, categories, accounts);
   const rowsNamed = byName(rows, namesOf);
   const listedAs = byName(
     entries.filter((e) => e.state !== "suggested"),
@@ -156,10 +160,11 @@ export const offeredPayees = (
   transactions: Transaction[],
   today: IsoDate,
   categories: Category[],
+  accounts: Account[] = [],
 ): string[] => {
   const rows = booked(transactions, today);
   const filed = (e: ScheduleEntry) => e.categoryId !== null;
-  const renamed = renameFinder(rows, today, entries, categories, filed);
+  const renamed = renameFinder(rows, today, entries, categories, accounts, filed);
   return current(entries, today).flatMap((e) => renamed(e)?.merchant ?? []);
 };
 
@@ -170,6 +175,7 @@ export const editsFrom = (
   today: IsoDate,
   duesIn: (from: IsoDate, to: IsoDate) => Due[],
   categories: Category[],
+  accounts: Account[] = [],
 ): ProposedEdit[] => {
   const rows = booked(transactions, today);
   const dues = new Map<string, Due[]>();
@@ -179,7 +185,7 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = renameFinder(rows, today, entries, categories, () => false);
+  const renamed = renameFinder(rows, today, entries, categories, accounts, () => false);
   return current(entries, today).flatMap((entry): ProposedEdit[] => {
     const named = renamed(entry);
     if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
@@ -195,7 +201,8 @@ export const proposeEdits = (
   transactions: Transaction[],
   today: IsoDate,
   categories: Category[] = [],
+  accounts: Account[] = [],
 ): ProposedEdit[] => {
   const dues = settler(entries, transactions, today);
-  return editsFrom(entries, transactions, today, dues, categories);
+  return editsFrom(entries, transactions, today, dues, categories, accounts);
 };

@@ -75,6 +75,7 @@ export const demoSchedule = (snapshot: CoreSnapshot, commit: Commit): ScheduleCl
         { from: `${month}-01`, to: monthEnd(month) },
         DEMO_TODAY,
         latest.categories,
+        latest.accounts,
       );
     },
     add(fields) {

@@ -148,6 +148,7 @@ export const getSchedule = readTool({
       { from: `${month}-01`, to: monthEnd(month) },
       ctx.today,
       snapshot.categories,
+      snapshot.accounts,
     );
     const screen = view.rows;
     const onScreen = new Map(
