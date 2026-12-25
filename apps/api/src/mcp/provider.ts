@@ -1,5 +1,6 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import type { Env } from "../env.ts";
+import { envFor, userFor } from "../store/asker.ts";
 import { meteredHandler } from "../telemetry/metered-handler.ts";
 import { AUTHORIZE_PATH, devAutoApprove, isDevAutoApprove } from "./authorize.ts";
 import type { ToolDef } from "./contract.ts";
@@ -18,7 +19,9 @@ const build = (origin: string, app: AppFetch, tools: readonly ToolDef[], plaid?:
     apiHandler: { fetch: meteredHandler(MCP_PATH, mcpApiHandler(tools, plaid).fetch) },
     defaultHandler: {
       fetch: (request, env, ctx) =>
-        isDevAutoApprove(request, env) ? devAutoApprove(request, env) : app(request, env, ctx),
+        isDevAutoApprove(request, env)
+          ? devAutoApprove(request, envFor(env, userFor({ by: "assistant" })))
+          : app(request, env, ctx),
     },
     authorizeEndpoint: AUTHORIZE_PATH,
     tokenEndpoint: "/oauth/token",

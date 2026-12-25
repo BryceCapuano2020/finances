@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { decodeProtectedHeader, importJWK, type JWK, jwtVerify } from "jose";
 import type { Env } from "../../env.ts";
+import { envFor, userFor } from "../../store/asker.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
 import { type WebhookEvent, webhookEffect } from "./health.ts";
@@ -70,7 +71,8 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     if (!config || !token || !(await verifyWebhook(config.api, token, body, now)))
       return c.json({ error: "Unauthorized" }, 401);
 
-    if (!(await firstSeen(c.env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
+    const env = envFor(c.env, userFor({ by: "bank" }));
+    if (!(await firstSeen(env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
     emitFor(c.env, "webhook.received", { type: `${event.webhook_type}:${event.webhook_code}` });
@@ -78,16 +80,16 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     const itemId = event.item_id;
     if (!effect || !itemId) return c.json({ ok: true });
 
-    const items = plaidItems(c.env.DB, config.vault);
+    const items = plaidItems(env.DB, config.vault);
     const apply = async () => {
       const stamp = now.toISOString();
       const wasReady = (await items.list()).find((i) => i.itemId === itemId)?.historyReady;
       await items.patch(itemId, effect.patch, stamp);
       if (effect.patch.historyReady && wasReady === false)
-        await skipReview(c.env, deps, config, itemId).catch(() => undefined);
+        await skipReview(env, deps, config, itemId).catch(() => undefined);
       if (!effect.sync) return;
       await items.requestSync(itemId, stamp);
-      await runPlaidSync(c.env, deps);
+      await runPlaidSync(env, deps);
     };
     c.executionCtx.waitUntil(apply());
     return c.json({ ok: true });

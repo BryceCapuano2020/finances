@@ -1,6 +1,7 @@
 import { insufficientScope, type OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import type { Env } from "../env.ts";
+import { envFor, userFor } from "../store/asker.ts";
 import { emitFor } from "../telemetry/context.ts";
 import { liveConnection } from "./auth/grants.ts";
 import { toolContext } from "./context.ts";
@@ -49,7 +50,8 @@ export type PlaidFactory = (
 ) => PlaidPort;
 
 export const mcpApiHandler = (tools: readonly ToolDef[], plaid?: PlaidFactory) => ({
-  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+  async fetch(request: Request, bindings: Env, ctx: ExecutionContext) {
+    const env = envFor(bindings, userFor({ by: "assistant" }));
     const { auth, props } = ctx as unknown as Authed;
     if (!auth) return invalidToken(env);
     const now = new Date();

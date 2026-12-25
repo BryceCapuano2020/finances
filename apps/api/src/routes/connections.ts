@@ -1,12 +1,12 @@
 import { authorizationErrorRedirect, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { todayIso } from "@finances/core";
 import { Hono } from "hono";
-import { decodeJwt } from "jose";
 import { type Connection, connectionsStore } from "../mcp/auth/connections-store.ts";
 import { approve, revokeConnection } from "../mcp/auth/grants.ts";
 import { TOOLS } from "../mcp/registry.ts";
 import { WRITE } from "../mcp/scopes.ts";
 import { toolCounts } from "../mcp/server.ts";
+import { accessAsker } from "../store/asker.ts";
 
 interface ConnectionsEnv {
   DB: D1Database;
@@ -15,16 +15,6 @@ interface ConnectionsEnv {
 }
 
 const MAX_DAILY_ROW_CAP = 100_000;
-
-const accessEmail = (jwt: string | undefined) => {
-  if (!jwt) return null;
-  try {
-    const { email } = decodeJwt(jwt);
-    return typeof email === "string" && email ? email : null;
-  } catch {
-    return null;
-  }
-};
 
 const view = (c: Connection, rowsToday: number) => ({
   id: c.id,
@@ -83,8 +73,8 @@ export const connectionRoutes = () => {
   });
 
   app.post("/requests/:id", async (c) => {
-    const email = accessEmail(c.req.header("cf-access-jwt-assertion"));
-    if (!email) return c.json({ error: "Access identity required" }, 401);
+    const asker = accessAsker(c.req.header("cf-access-jwt-assertion"));
+    if (asker.by !== "email") return c.json({ error: "Access identity required" }, 401);
     const decision = parseDecision(await c.req.json().catch(() => null));
     if (!decision) return c.json({ error: "allow and redirect_uri are required" }, 400);
     const s = store(c.env);
@@ -98,7 +88,7 @@ export const connectionRoutes = () => {
     const { id, redirectTo } = await approve(c.env, {
       request: r.request,
       clientName: r.clientName,
-      userId: email,
+      userId: asker.email,
       write: decision.write,
       now: new Date(),
     });

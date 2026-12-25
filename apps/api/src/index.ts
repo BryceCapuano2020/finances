@@ -19,6 +19,7 @@ import { plaidRoutes, plaidService, plaidSource, plaidWebhook } from "./sources/
 import { unlessErasing } from "./sources/plaid/locks.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { staticMiss } from "./static-miss.ts";
+import { accessAsker, envFor, userFor } from "./store/asker.ts";
 import { runSync } from "./sync.ts";
 import { bindTelemetry } from "./telemetry/context.ts";
 import { createTelemetry } from "./telemetry/logger.ts";
@@ -39,7 +40,11 @@ export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = a
   const app = new Hono<{ Bindings: Env }>()
     .use(requestMetrics(meter, sink))
     .use(secureHeaders())
-    .use(accessGuard(access))
+    .use(
+      accessGuard(access, (c, jwt) => {
+        c.env = meter.env = envFor(meter.env, userFor(accessAsker(jwt)));
+      }),
+    )
     .use(sameOriginWrites((e: Env) => e.APP_ORIGIN))
     .get("/health", (c) => c.json({ ok: true }))
     .route("/oauth", authorizeRoutes())
@@ -77,7 +82,7 @@ export const runScheduled = async (
   jobs?: Record<string, () => Promise<void>>,
   at = new Date(),
 ) => {
-  const scoped = meterEnv(env).env;
+  const scoped = envFor(meterEnv(env).env, userFor({ by: "cron" }));
   const telemetry = bindTelemetry(
     createTelemetry({ traceId: crypto.randomUUID() }),
     scoped,

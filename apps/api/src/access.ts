@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 export interface AccessConfig {
@@ -33,12 +33,16 @@ export const accessConfig = (env: {
 };
 
 export const accessGuard =
-  <E extends object>(config: (env: E) => AccessConfig | null): MiddlewareHandler<{ Bindings: E }> =>
+  <E extends object>(
+    config: (env: E) => AccessConfig | null,
+    verified?: (c: Context<{ Bindings: E }>, jwt: string) => void,
+  ): MiddlewareHandler<{ Bindings: E }> =>
   async (c, next) => {
     if (PUBLIC_ROUTES.has(`${c.req.method} ${c.req.path}`)) return next();
     const cfg = config(c.env);
     if (!cfg) return c.json({ error: "access not configured" }, 503);
     const jwt = c.req.header("cf-access-jwt-assertion");
-    if (jwt && (await cfg.verify(jwt))) return next();
-    return c.json({ error: "unauthorized" }, 401);
+    if (!jwt || !(await cfg.verify(jwt))) return c.json({ error: "unauthorized" }, 401);
+    verified?.(c, jwt);
+    return next();
   };
