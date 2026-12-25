@@ -1,5 +1,5 @@
 import { accountMask } from "../accounts/name.ts";
-import type { Account, IsoDate, NetWorthPoint } from "../domain.ts";
+import type { Account, IsoDate } from "../domain.ts";
 import { sharedWords, words } from "../sync/words.ts";
 
 const sameNumberOrName = (a: Account, b: Account): boolean => {
@@ -60,18 +60,13 @@ export const laterSelves = (accounts: Account[]): ((account: Account) => Set<str
   };
 };
 
-export const adoptionDays = (accounts: Account[], points: NetWorthPoint[]): Set<IsoDate> => {
-  const seen = new Set(points.flatMap((p) => Object.keys(p.accountCents ?? {})));
+export const takeoverChains = (accounts: Account[]): Map<IsoDate, string[][]> => {
   const selves = laterSelves(accounts);
-  const handedOver = (old: Account) => {
-    const ids = [...selves(old)];
-    return points.some(
-      (p) => p.date < (old.closedOn ?? "") && ids.some((id) => p.accountCents?.[id] !== undefined),
-    );
-  };
-  return new Set(
-    accounts.flatMap((a) =>
-      a.source === "monarch" && a.closedOn && !seen.has(a.id) && handedOver(a) ? [a.closedOn] : [],
-    ),
-  );
+  const chains = new Map<IsoDate, string[][]>();
+  for (const old of accounts) {
+    const { source, closedOn } = old;
+    if (source === "monarch" && closedOn && old.replacedById)
+      chains.set(closedOn, [...(chains.get(closedOn) ?? []), [...selves(old)]]);
+  }
+  return chains;
 };

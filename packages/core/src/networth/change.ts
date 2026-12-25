@@ -1,5 +1,6 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
 import type { Cents, IsoDate, NetWorthPoint } from "../domain.ts";
+import { fillGaps, gapCents } from "./gap.ts";
 
 export interface NotChange {
   cents: Cents;
@@ -12,7 +13,7 @@ export interface ChangeAccounts {
   successors: ReadonlySet<string>;
   removed: ReadonlySet<string>;
   imported: ReadonlySet<string>;
-  adoptedOn: ReadonlySet<IsoDate>;
+  takeovers: ReadonlyMap<IsoDate, string[][]>;
 }
 
 type Split = Record<string, Cents>;
@@ -31,15 +32,21 @@ const newcomers = (
   before: Split,
   point: NetWorthPoint,
   after: Split,
-  { successors, imported, adoptedOn }: ChangeAccounts,
+  { successors, imported }: ChangeAccounts,
 ): string[] => {
   const joined = missing(after, before).filter((id) => !isImportedTotalId(id));
   const backfilled = new Set(point.backfilled);
-  const own = adoptedOn.has(point.date) || joined.some((id) => !backfilled.has(id));
+  const own = joined.some((id) => !backfilled.has(id));
   return own
     ? joined.filter((id) => backfilled.has(id) && !successors.has(id) && !imported.has(id))
     : [];
 };
+
+const gapOn = (chains: string[][], before: Split, after: Split): Cents =>
+  chains.reduce((total, ids) => {
+    const id = ids.find((i) => i in before && i in after);
+    return id ? total + gapCents(before[id] ?? 0, after[id] ?? 0) : total;
+  }, 0);
 
 export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): NotChange => {
   const { old, replaced, successors, removed } = accounts;
@@ -50,7 +57,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     const before = points[i - 1]?.accountCents;
     const after = point?.accountCents;
     if (!point || !before || !after) continue;
-    if (accounts.adoptedOn.has(point.date) || handsOver(before, after, accounts)) {
+    if (handsOver(before, after, accounts)) {
       const fresh = new Set(newcomers(before, point, after, accounts));
       for (const id of missing(after, before)) {
         if (fresh.has(id)) result.cents += after[id] ?? 0;
@@ -58,6 +65,10 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
       }
       continue;
     }
+    const fill = fillGaps(gapOn(accounts.takeovers.get(point.date) ?? [], before, after));
+    const backfilled = new Set(point.backfilled);
+    const oldMoney = (id: string, cents: Cents) =>
+      backfilled.has(id) || accounts.imported.has(id) ? 0 : fill(cents);
     const takenOver = missing(before, after).some((id) => plain.has(id) && replaced.has(id));
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const from = before[id];
@@ -65,7 +76,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
       if (old.has(id)) result.leftOut.add(id);
       if (from === undefined) {
         if (takenOver && successors.has(id)) plain.add(id);
-        else result.cents += to ?? 0;
+        else result.cents += (to ?? 0) - oldMoney(id, to ?? 0);
       } else if (to === undefined) {
         if (replaced.has(id) ? !plain.has(id) : removed.has(id)) result.cents -= from;
       } else if (old.has(id)) result.cents += to - from;

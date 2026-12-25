@@ -117,3 +117,64 @@ describe("a day an import closed", () => {
     }
   });
 });
+
+describe("accounts that join on the day of a match", () => {
+  const day = addDays(TODAY, -40);
+
+  it("leaves out a new account when the matched one kept its value", () => {
+    const view = series(
+      [
+        account("monarch:a", 1_000_000, { closedOn: day, replacedById: "plaid:a" }),
+        account("plaid:a", 1_001_000),
+        account("plaid:new", 2_000_000),
+      ],
+      [
+        ...daily("plaid:a", START, addDays(day, -1), 1_000_000),
+        ...daily("plaid:a", day, TODAY, 1_001_000),
+        ...daily("plaid:new", day, TODAY, 2_000_000),
+      ],
+    );
+    expect(view.changeCents).toBe(1_000);
+  });
+
+  it("changes nothing for an old copy of a bank linked days earlier", () => {
+    const view = series(
+      [
+        account("monarch:copy", 1_000_000, { closedOn: day, replacedById: "plaid:a" }),
+        account("plaid:a", 1_000_000),
+        account("plaid:new", 50_000),
+      ],
+      [
+        ...daily("plaid:a", addDays(day, -4), TODAY, 1_000_000),
+        ...daily("plaid:new", day, TODAY, 50_000),
+      ],
+    );
+    expect(view.changeCents).toBe(0);
+  });
+
+  const lump = (second: number, matched = 600_000) =>
+    series(
+      [
+        account("monarch:lump", 1_000_000, { closedOn: day, replacedById: "plaid:first" }),
+        account("plaid:first", matched),
+        account("plaid:second", second),
+      ],
+      [
+        ...daily("plaid:first", START, addDays(day, -1), 1_000_000),
+        ...daily("plaid:first", day, TODAY, matched),
+        ...daily("plaid:second", day, TODAY, second),
+      ],
+    );
+
+  it("shows a real drop on the day", () => {
+    expect(lump(300_000).changeCents).toBe(-100_000);
+  });
+
+  it("counts only the gap's worth of a newcomer as old money", () => {
+    expect(lump(900_000).changeCents).toBe(0);
+  });
+
+  it("allows for the market's move on the day", () => {
+    expect(lump(400_000, 610_000).changeCents).toBe(10_000);
+  });
+});

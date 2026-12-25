@@ -1,4 +1,5 @@
 import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+import { fillGaps, gapCents } from "../networth/gap.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import type { ValuePoint } from "./benchmark.ts";
@@ -31,6 +32,24 @@ const valueSeries = (
   return firstValued < 0 ? [] : joined.slice(firstValued);
 };
 
+const countedTwice = (
+  { balances, matched = {} }: InvestmentInput,
+  rows: InvestmentReturns["accounts"],
+): Cents => {
+  const sorted = [...balances].sort((a, b) => a.date.localeCompare(b.date));
+  const own = (id: string) => sorted.filter((b) => b.accountId === id);
+  const startOf = (id: string) => rows.find((r) => r.accountId === id)?.startDate;
+  return Object.entries(matched).reduce((total, [id, day]) => {
+    const before = own(id).findLast((b) => b.date < day);
+    const after = own(id).find((b) => b.date >= day);
+    const start = startOf(id);
+    if (!before || !after || !start || start >= day) return total;
+    const fill = fillGaps(gapCents(before.balanceCents, after.balanceCents));
+    const joined = rows.filter((r) => own(r.accountId)[0]?.date === day && r.accountId !== id);
+    return joined.reduce((sum, r) => sum + fill(r.startValueCents ?? 0), total);
+  }, 0);
+};
+
 export interface PortfolioReturns extends InvestmentReturns {
   series: ValuePoint[];
   /** What was paid in up to the shared day, a move between accounts counted at both ends. */
@@ -55,7 +74,8 @@ export const portfolioReturns = (
     oneSidedMoves(input.balances, input.flows, startDate, asOf).concerned.size === 0;
   const contributions = told ? contributionsSummary(paidIn, "", asOf) : null;
   // Money moved into a new account is in the start of both, so the total starts without it.
-  const twice = contributionsSummary(received, "", asOf).netCents;
+  const twice =
+    contributionsSummary(received, "", asOf).netCents + countedTwice(input, returns.accounts);
   const startValueCents =
     portfolio.startValueCents === null ? null : portfolio.startValueCents - twice;
   return {

@@ -20,6 +20,8 @@ export interface InvestmentInput {
   balances: DatedBalance[];
   flows: InvestmentFlow[];
   prices: PricePoint[];
+  /** Accounts that took an imported account's history, with the day it ended. */
+  matched?: Record<string, IsoDate>;
 }
 
 export interface InvestmentPerformance {
