@@ -1,8 +1,9 @@
+import { listedRows, matchesRule } from "@finances/core";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
-import type { Transaction } from "../../lib/merchant.ts";
-import { ruleExists, ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
+import { coreSnapshot, type Transaction } from "../../lib/merchant.ts";
+import { ruleExists, ruleFromTransaction } from "../../lib/rules.ts";
 import { useRuleActions } from "../rules/useRuleActions.ts";
 import { TxName } from "./TxTitle.tsx";
 
@@ -21,7 +22,7 @@ export const RuleOffer = ({
   const body = ruleFromTransaction(tx, categoryId);
   if (!body || ruleExists(snapshot.rules, tx, categoryId)) return null;
   const preview = { id: "preview", ...body };
-  const matches = snapshot.transactions.filter((t) => ruleMatches(preview, t)).length;
+  const matches = listedRows(coreSnapshot(snapshot)).filter((t) => matchesRule(preview, t)).length;
 
   return (
     <div className="rule-offer">

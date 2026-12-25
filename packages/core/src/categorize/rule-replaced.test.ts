@@ -62,6 +62,24 @@ describe("rule matches and replaced pending copies", () => {
     expect(ruleStats(s)[0]?.matchIds).toEqual(["bank:b"]);
   });
 
+  test("a rule that matched only the replaced copy stays used and blocked", () => {
+    const pair = [
+      tx("monarch:a", "2031-03-02", { pending: true, rawDescription: "PENDING AUTH" }),
+      tx("bank:b", "2031-03-03", { rawDescription: "STALL" }),
+    ];
+    const auth: Rule = {
+      id: "auth",
+      criteria: { statementContains: "PENDING AUTH" },
+      actions: { setCategoryId: "dining" },
+    };
+    const s = { ...snapshot(pair), rules: [auth] };
+    expect(ruleStats(s)).toMatchObject([{ matchIds: [], unused: false }]);
+    expect(ruleStats(s, [rules[0] as Rule, auth])[1]).toMatchObject({
+      unused: false,
+      blockedBy: "r1",
+    });
+  });
+
   test("a rule matches the rows the Transactions list shows for it", () => {
     holds(household, (s) => {
       for (const rule of s.rules) {

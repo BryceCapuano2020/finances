@@ -72,4 +72,10 @@ export const ruleStats = (
   snapshot: Snapshot,
   rules: Rule[] = snapshot.rules,
   rows: readonly Transaction[] = snapshot.transactions,
-): RuleStats[] => analyzeRules(rules, listedRows(snapshot, rows));
+): RuleStats[] => {
+  const shown = new Set(listedRows(snapshot, rows).map((t) => t.id));
+  return analyzeRules(rules, [...rows]).map((s) => ({
+    ...s,
+    matchIds: s.matchIds.filter((id) => shown.has(id)),
+  }));
+};
