@@ -2,8 +2,8 @@ import {
   accountFilterOptions,
   bankHits,
   type Category,
-  countedSpentCents,
   isIsoMonth,
+  listedSpentCents,
   MAX_ROWS_PER_CALL,
   paybackNet,
   type TransactionQuery,
@@ -272,13 +272,9 @@ export const Transactions = () => {
   const spent = useMemo(
     () =>
       countedMonth
-        ? countedSpentCents(
-            coreSnapshot(snapshot),
-            filtered.map((t) => t.id),
-            countedMonth,
-          )
+        ? listedSpentCents(coreSnapshot(snapshot), filtered, deferredQuery.categoryIds)
         : 0,
-    [filtered, snapshot, countedMonth],
+    [filtered, snapshot, countedMonth, deferredQuery.categoryIds],
   );
   const opened = transactions.find((t) => t.id === openId);
   const openedCharges = useMemo(

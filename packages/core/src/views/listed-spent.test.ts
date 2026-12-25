@@ -22,3 +22,7 @@ test("totals any set of rows as the category headings on Transactions do", () =>
     { numRuns: 30 },
   );
 });
+
+test("an empty category list is no category filter", () => {
+  expect(listedSpentCents(snapshot, month, [])).toBe(listedSpentCents(snapshot, month));
+});
