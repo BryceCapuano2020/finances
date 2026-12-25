@@ -19,7 +19,7 @@ import {
   type Transaction,
   windowed,
 } from "@finances/core";
-import { investmentFlows } from "../sources/plaid/flows.ts";
+import { investmentFlows, KNOWN_SINCE } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
 import { readTransferPairs } from "./changes/dismissed-pairs.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
@@ -181,7 +181,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         await all(
           (r: { id: string; since: IsoDate; checked: IsoDate }) =>
             [r.id, { depositsKnownSince: r.since, depositsCheckedOn: r.checked }] as const,
-          `SELECT account_id AS id, deposits_known_since AS since, deposits_checked_on AS checked
+          `SELECT account_id AS id, ${KNOWN_SINCE} AS since, deposits_checked_on AS checked
            FROM plaid_account_listings WHERE deposits_known_since IS NOT NULL`,
         ),
       ),

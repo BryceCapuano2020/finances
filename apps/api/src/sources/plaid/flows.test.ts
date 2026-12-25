@@ -1,6 +1,7 @@
 import { addDays } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
+import { d1Ledger } from "../../db/ledger.ts";
 import type { PlaidApi } from "./client.ts";
 import { investmentFlows, type PlaidInvestmentTransaction, syncFlows } from "./flows.ts";
 
@@ -36,13 +37,23 @@ const table: [string, string, number | null, number | null, number | null][] = [
   ["fee", "account fee", 10, 0, null],
   ["cancel", "buy", 400, 5, null],
   ["transfer", "split", 0, 2, null],
+  ["buy", "contribution", 500, 5, 50000],
+  ["buy", "contribution", -500, -5, -50000],
+  ["buy", "contribution", -500, 5, 50000],
+  ["buy", "contribution", 500, -5, -50000],
+  ["buy", "contribution", -500, 0, -50000],
+  ["sell", "distribution", 200, -2, -20000],
+  ["sell", "distribution", -200, -2, -20000],
+  ["transfer", "transfer", -300, 0, 30000],
+  ["transfer", "transfer", 300, null, -30000],
+  ["transfer", "send", 40, -1, -4000],
 ];
 
 // Syncs one page that holds these rows.
-const sync = async (db: D1Database, rows: PlaidInvestmentTransaction[]) => {
+const sync = async (db: D1Database, rows: PlaidInvestmentTransaction[], today = "2030-10-31") => {
   const api: PlaidApi = async () =>
     ({ investment_transactions: rows, total_investment_transactions: rows.length }) as never;
-  return syncFlows(api, db, "access", ["a1"], "2030-10-31");
+  return syncFlows(api, db, "access", ["a1"], today);
 };
 
 it.each(table)(
@@ -275,5 +286,86 @@ describe("how far back deposits are known", () => {
     const short = b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")], []);
     await expect(short).rejects.toThrow("stopped short");
     expect(await b.known()).toEqual({});
+  });
+});
+
+describe("a row that cannot be told", () => {
+  const known = async (db: D1Database) =>
+    (await d1Ledger(db).depositsRead()).get("plaid:a1")?.depositsKnownSince;
+  const account = async () => {
+    const db = testD1();
+    await db.exec(
+      "INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at) VALUES ('plaid:a1','plaid','a1','IRA','B','investment','roth',0,'2030-10-31')",
+    );
+    return db;
+  };
+  const on = (
+    date: string,
+    type: string,
+    subtype: string,
+    amount: number | null,
+    quantity = 0,
+  ) => ({
+    ...tx(type, subtype, amount, quantity),
+    investment_transaction_id: `${type}-${subtype}-${date}`,
+    date,
+  });
+  const early = on("2030-01-01", "cash", "dividend", -1);
+
+  it.each([
+    ["an unknown subtype", on("2030-10-05", "cash", "stock bonus", -5)],
+    ["shares moved with no value", on("2030-10-05", "transfer", "transfer", 0, 3)],
+    ["a deposit with no amount", on("2030-10-05", "cash", "contribution", null)],
+    ["shares paid in with no value", on("2030-10-05", "buy", "contribution", 0, 3)],
+  ])("starts the known deposits after %s", async (_, row) => {
+    const db = await account();
+    await sync(db, [early, row]);
+    expect(await known(db)).toBe("2030-10-07");
+    expect(await investmentFlows(db, "2030-01-01", "2030-12-31")).toEqual([]);
+    await sync(db, [on("2030-10-20", "cash", "dividend", -1)]);
+    expect(await known(db)).toBe("2030-10-07");
+  });
+
+  it.each([
+    ["inside the account", on("2030-10-05", "cash", "dividend", -5)],
+    ["moving nothing", on("2030-10-05", "cash", "stock bonus", 0)],
+  ])("keeps the known deposits for a row %s", async (_, row) => {
+    const db = await account();
+    await sync(db, [early, row]);
+    expect(await known(db)).toBe("2030-01-01");
+  });
+
+  const unclear = on("2030-10-05", "cash", "stock bonus", -5);
+
+  it("stays out after the days read again no longer reach the row", async () => {
+    const db = await account();
+    await sync(db, [early, unclear]);
+    const later = on("2030-10-06", "cash", "dividend", -1);
+    await sync(db, [later], "2030-11-05");
+    await sync(db, [on("2030-11-05", "cash", "dividend", -1)], "2030-12-05");
+    expect(await known(db)).toBe("2030-10-07");
+  });
+
+  it("holds a pending row out only while the bank lists it as pending", async () => {
+    const db = await account();
+    const pending = on("2030-10-05", "cash", "pending credit", -5);
+    await sync(db, [early, pending]);
+    expect(await known(db)).toBe("2030-10-07");
+    await sync(db, [on("2030-10-06", "cash", "deposit", -5)], "2030-11-01");
+    expect(await known(db)).toBe("2030-01-01");
+    expect(await investmentFlows(db, "2030-10-01", "2030-10-31")).toHaveLength(1);
+  });
+
+  it("asks again from the day of a row still pending", async () => {
+    const db = await account();
+    await sync(db, [on("2030-09-01", "cash", "pending debit", 5)]);
+    const asked: unknown[] = [];
+    const api: PlaidApi = async (_, body) => {
+      asked.push(body.start_date);
+      return { investment_transactions: [], total_investment_transactions: 0 } as never;
+    };
+    await syncFlows(api, db, "access", ["a1"], "2030-11-02");
+    await syncFlows(api, db, "access", ["a1"], "2030-11-03");
+    expect(asked).toEqual(["2030-09-01", "2030-10-03"]);
   });
 });
