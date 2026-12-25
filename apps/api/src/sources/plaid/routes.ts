@@ -71,14 +71,19 @@ const markHistoryReady = async (
   onReady: (itemId: string) => Promise<void>,
 ) => {
   for (const item of gathering) {
-    const found = await items.get(item.itemId);
-    if (!found) continue;
-    const { accessToken } = found;
-    const products = found.products ?? (await loadProducts(api, items, item.itemId, accessToken));
-    // A bank linked for investments only has no bank history, and is never asked for it.
-    if (!products.includes("transactions") || (await historyDone(api, accessToken))) {
-      await items.patch(item.itemId, { historyReady: true }, stamp);
-      await onReady(item.itemId);
+    // One bank's failed lookup leaves the others to be readied.
+    try {
+      const found = await items.get(item.itemId);
+      if (!found) continue;
+      const { accessToken } = found;
+      const products = found.products ?? (await loadProducts(api, items, item.itemId, accessToken));
+      // A bank linked for investments only has no bank history, and is never asked for it.
+      if (!products.includes("transactions") || (await historyDone(api, accessToken))) {
+        await items.patch(item.itemId, { historyReady: true }, stamp);
+        await onReady(item.itemId);
+      }
+    } catch (e) {
+      console.error("history check failed", e);
     }
   }
 };

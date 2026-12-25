@@ -50,3 +50,21 @@ it("makes the same Plaid calls on every sync of an investments-only bank", async
   expect(await calls()).toEqual(["/accounts/get", "/item/get", ...every.slice(1)]);
   expect(await calls()).toEqual(every);
 });
+
+it("readies a bank although another one's lookup fails", async () => {
+  const db = testD1();
+  const items = await seedItem(db, { status: "preview" });
+  await seedItem(db, { status: "preview", itemId: "item-2" });
+  let asked = 0;
+  const fake = fakePlaid({
+    "/item/get": () =>
+      asked++
+        ? { item: { item_id: "item-2", products: ["investments"] } }
+        : plaidError("INTERNAL_SERVER_ERROR", 500),
+  });
+  const exec = executionCtx();
+  const routes = plaidRoutes({ fetch: fake.fetchFn, now });
+  await routes.request("/items", {}, plaidEnv(db), exec.ctx);
+  await exec.done();
+  expect((await items.list()).filter((i) => i.historyReady)).toHaveLength(1);
+});
