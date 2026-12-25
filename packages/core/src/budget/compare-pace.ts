@@ -1,5 +1,6 @@
 import { monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { rowsSince } from "./older-range.ts";
 import { countedIn, expenseTransactions, UNCATEGORIZED } from "./spend.ts";
 
 export interface ReferenceLabel {
@@ -66,7 +67,7 @@ export const spendLookupByCategory = (
 };
 
 export const coversFrom = (snapshot: Snapshot, start: IsoDate, windowStart?: IsoDate): boolean => {
-  const first = snapshot.transactions.map((t) => t.date).sort()[0];
+  const first = rowsSince(snapshot);
   if (first === undefined) return false;
   const from = windowStart ? [windowStart, `${monthOf(first)}-01`].sort()[1] : first;
   return start >= (from ?? first);

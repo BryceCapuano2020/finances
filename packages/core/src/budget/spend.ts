@@ -1,7 +1,7 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
-import { olderTotalsIn } from "./older-range.ts";
+import { olderTotalsIn, rowsSince } from "./older-range.ts";
 
 export const UNCATEGORIZED = "Uncategorized";
 
@@ -25,8 +25,10 @@ export const spentCents = (transactions: Transaction[]): number =>
 export const inMonth = (transactions: Transaction[], month: IsoMonth): Transaction[] =>
   transactions.filter((t) => monthOf(t.date) === month);
 
-const firstMonth = (snapshot: Snapshot): IsoMonth | null =>
-  snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? null;
+const firstMonth = (snapshot: Snapshot): IsoMonth | null => {
+  const first = rowsSince(snapshot);
+  return first ? monthOf(first) : null;
+};
 
 export const completeMonthsBefore = (
   snapshot: Snapshot,
