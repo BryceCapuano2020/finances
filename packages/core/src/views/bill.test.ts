@@ -104,6 +104,25 @@ describe("billView", () => {
     );
   });
 
+  it("lists the oldest payment when it was paid after its due date", () => {
+    const monthly = entry({
+      amountCents: -12000,
+      anchor: "2026-02-28",
+      categoryId: "net",
+      cadence: { every: "month", interval: 1, day: 28 },
+    });
+    const charges = ["2026-01-02", "2026-02-01", "2026-03-01"].map((d, i) =>
+      row(d, -12000, "Northwind", { id: `p${i}`, categoryId: "net" }),
+    );
+    const view = billView(
+      { ...snapshot(), recurring: [], schedule: [monthly], transactions: charges },
+      "2026-03",
+      day(15),
+      "net",
+    );
+    expect(view?.payments.map((p) => p.id)).toEqual(["p2", "p1", "p0"]);
+  });
+
   it("is null for a category that is not a bill", () => {
     expect(billView(snapshot(), "2026-12", day(5), "food")).toBeNull();
     expect(billView(snapshot(), "2026-12", day(5), "missing")).toBeNull();
