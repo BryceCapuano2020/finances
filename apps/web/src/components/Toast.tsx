@@ -166,9 +166,19 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const card = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
+      // A toast that appears under a resting pointer gets mouseenter, so only a move holds it.
+      let held = false;
+      const hold = () => {
+        held = true;
+        pause();
+      };
+      const release = () => {
+        if (held) resume();
+        held = false;
+      };
       const events = [
-        ["mouseenter", pause],
-        ["mouseleave", resume],
+        ["mousemove", hold],
+        ["mouseleave", release],
         ["focusin", pause],
         ["focusout", resume],
       ] as const;
