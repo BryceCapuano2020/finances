@@ -70,3 +70,20 @@ it("readies a bank although another one's lookup fails", async () => {
   await exec.done();
   expect((await items.list()).filter((i) => i.historyReady)).toHaveLength(1);
 });
+
+it("asks again for an empty product list instead of keeping it", async () => {
+  const db = testD1();
+  const items = await seedItem(db, { status: "preview" });
+  const fake = fakePlaid({ "/item/get": { item: { item_id: "item-1", products: [] } } });
+  const routes = plaidRoutes({ fetch: fake.fetchFn, now });
+  const list = async () => {
+    const exec = executionCtx();
+    await routes.request("/items", {}, plaidEnv(db), exec.ctx);
+    await exec.done();
+  };
+  await list();
+  await list();
+  expect((await items.list())[0]).toMatchObject({ historyReady: false });
+  expect(await items.get("item-1")).toMatchObject({ products: null });
+  expect(fake.seen.filter((s) => s.path === "/item/get")).toHaveLength(2);
+});

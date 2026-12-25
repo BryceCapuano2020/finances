@@ -79,7 +79,10 @@ const markHistoryReady = async (
       const { accessToken } = found;
       const products = found.products ?? (await loadProducts(api, items, item.itemId, accessToken));
       // A bank linked for investments only has no bank history, and is never asked for it.
-      if (!products.includes("transactions") || (await historyDone(api, accessToken))) {
+      const done = products.includes("transactions")
+        ? await historyDone(api, accessToken)
+        : products.length > 0;
+      if (done) {
         await items.patch(item.itemId, { historyReady: true }, stamp);
         await onReady(item.itemId);
       }
