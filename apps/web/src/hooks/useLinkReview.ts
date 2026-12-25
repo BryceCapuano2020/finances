@@ -4,17 +4,16 @@ import { useData } from "../data.tsx";
 import {
   confirmBody,
   defaultAccepted,
-  initialPicks,
   type LinkPreview,
   missingPicks,
   NOTHING_REPLACED,
   type Picks,
   type Replaced,
   replacementView,
+  startOfReview,
   tickNone,
   tickPart,
   untickFor,
-  waitsForBank,
 } from "../lib/plaidReview.ts";
 
 export type ReviewStatus = "loading" | "ready" | "linking" | "failed" | "saved" | "discarded";
@@ -39,7 +38,7 @@ const isStale = (e: unknown) =>
   e instanceof ApiError && (e.body as { stale?: boolean } | undefined)?.stale === true;
 
 export const useLinkReview = (itemId: string) => {
-  const { demo, edit, refresh, allAccounts, nowMs, plaidItems } = useData();
+  const { demo, edit, refresh, allAccounts, nowMs, plaidItems, today } = useData();
   const items = useRef(plaidItems);
   items.current = plaidItems;
   const [status, setStatus] = useState<ReviewStatus>("loading");
@@ -84,15 +83,10 @@ export const useLinkReview = (itemId: string) => {
           return;
         }
         setPreview(loaded);
-        const held = loaded.accounts.filter((a) => waitsForBank(loaded, a));
-        setPicks(
-          initialPicks(
-            loaded.accounts,
-            held.map((a) => a.plaidAccount),
-          ),
-        );
+        const start = startOfReview(loaded, today);
+        setPicks(start.picks);
         setAccepted(defaultAccepted(loaded.accounts));
-        setReplaced(NOTHING_REPLACED);
+        setReplaced(start.replaced);
         setStatus("ready");
       },
       () => current && setStatus("failed"),
@@ -100,7 +94,7 @@ export const useLinkReview = (itemId: string) => {
     return () => {
       current = false;
     };
-  }, [demo, itemId, base]);
+  }, [demo, itemId, base, today]);
 
   useEffect(load, [load]);
 
@@ -151,7 +145,7 @@ export const useLinkReview = (itemId: string) => {
       return { parts, chosenAll: next };
     });
 
-  const view = preview ? replacementView(preview, picks, replaced) : null;
+  const view = preview ? replacementView(preview, picks, replaced, today) : null;
 
   const linked = (state: LinkProgress | undefined) => {
     if (state?.status !== "linking") return false;
@@ -249,7 +243,6 @@ export const useLinkReview = (itemId: string) => {
     pick,
     toggleLikely,
     view,
-    partOf: replaced.parts,
     togglePart,
     toggleNone,
     chooseAll,

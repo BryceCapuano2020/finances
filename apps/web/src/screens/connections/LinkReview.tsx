@@ -7,6 +7,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -94,6 +95,8 @@ export const LinkReview = () => {
   const name = plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link";
   const review = useLinkReview(itemId);
   const { preview, status, missing } = review;
+  const [discarding, setDiscarding] = useState(false);
+  const wholes = new Set(preview?.wholes?.map((w) => w.id));
   return (
     <>
       <PageHead title={name} />
@@ -149,7 +152,9 @@ export const LinkReview = () => {
                 key={a.plaidAccount}
                 account={a}
                 pick={review.picks[a.plaidAccount]}
-                part={Boolean(review.partOf[a.plaidAccount])}
+                role={review.view?.roles[a.plaidAccount]}
+                wholes={wholes}
+                carded={wholes.size > 0 && a.type === "investment"}
                 waits={waitsForBank(preview, a)}
                 accepted={review.accepted}
                 nameOf={review.nameOf}
@@ -157,34 +162,49 @@ export const LinkReview = () => {
                 onToggleLikely={review.toggleLikely}
               />
             ))}
-            {review.view?.cards.length ? <NetWorth {...review.view.netWorth} /> : null}
             <ErrorText message={review.error} />
             <div className="px-bar">
+              {review.view?.netWorth ? <NetWorth {...review.view.netWorth} /> : null}
               {missing > 0 ? (
                 <Chip tone="caution">
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
                   {footerText(missing)}
                 </Chip>
-              ) : review.view?.unanswered ? null : (
-                <Chip tone="pos">
-                  <Check size={12} aria-hidden="true" strokeWidth={2} />
-                  {footerText(0)}
-                </Chip>
+              ) : null}
+              {discarding ? (
+                <div className="acts">
+                  <Button disabled={review.busy} onClick={() => setDiscarding(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    className="danger"
+                    disabled={review.busy}
+                    onClick={(e) => e.detail > 1 || review.discard()}
+                  >
+                    <Trash2 aria-hidden="true" strokeWidth={2} />
+                    Confirm discard
+                  </Button>
+                </div>
+              ) : (
+                <div className="acts">
+                  <Button
+                    className="danger"
+                    disabled={review.busy}
+                    onClick={() => setDiscarding(true)}
+                  >
+                    <Trash2 aria-hidden="true" strokeWidth={2} />
+                    Discard
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={missing > 0 || review.view?.unanswered || review.busy}
+                    onClick={review.confirm}
+                  >
+                    <Check aria-hidden="true" strokeWidth={2} />
+                    Confirm
+                  </Button>
+                </div>
               )}
-              <div className="acts">
-                <Button className="danger" disabled={review.busy} onClick={review.discard}>
-                  <Trash2 aria-hidden="true" strokeWidth={2} />
-                  Discard
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={missing > 0 || review.view?.unanswered || review.busy}
-                  onClick={review.confirm}
-                >
-                  <Check aria-hidden="true" strokeWidth={2} />
-                  Confirm
-                </Button>
-              </div>
             </div>
           </>
         ) : null}

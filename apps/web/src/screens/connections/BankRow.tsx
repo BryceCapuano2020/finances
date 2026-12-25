@@ -88,6 +88,7 @@ export const BankRow = ({
                 New accounts
               </Chip>
             ) : null}
+            {item.awaiting?.length ? <Chip tone="caution">Waiting for the bank</Chip> : null}
           </div>
         </div>
       </div>

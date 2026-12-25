@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useData } from "../../data.tsx";
 import { dateInputLabel, shortDate } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
+import { formatBalance, formatDollars } from "../../lib/format.ts";
 import type { replacementView } from "../../lib/plaidReview.ts";
 
 type Card = ReturnType<typeof replacementView>["cards"][number];
@@ -39,15 +39,17 @@ const Choice = ({
   name,
   label,
   checked,
+  disabled,
   onChange,
 }: {
   name: string;
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: () => void;
 }) => (
   <label className="px-opt">
-    <input type="radio" name={name} checked={checked} onChange={onChange} />
+    <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} />
     {checked ? <Check aria-hidden="true" strokeWidth={2} /> : null}
     {label}
   </label>
@@ -106,7 +108,7 @@ export const ReplacedBy = ({
       <div className="px-line px-left">
         <span>
           Left
-          {whole.removed && whole.leftCents > 0 ? (
+          {whole.removed && !whole.match && whole.leftCents > 0 ? (
             <span className="px-label">Removed on {shortDate(today)}</span>
           ) : null}
         </span>
@@ -124,6 +126,7 @@ export const ReplacedBy = ({
             name={`left-${whole.id}`}
             label="That was all"
             checked={whole.all}
+            disabled={whole.held}
             onChange={() => onAll(true)}
           />
         </div>
@@ -132,18 +135,34 @@ export const ReplacedBy = ({
   );
 };
 
-export const NetWorth = ({ now, after }: { now: number; after: number }) => (
-  <section className="px-acct" aria-label="Net worth">
+const Figure = ({ label, cents }: { label: string; cents: number | null }) => (
+  <div className="px-fig">
+    <div className="px-label">{label}</div>
+    <div className="v">{cents === null ? "-" : formatBalance(cents)}</div>
+  </div>
+);
+
+export const NetWorth = ({
+  now,
+  after,
+  difference,
+}: {
+  now: number;
+  after: number | null;
+  difference: number | null;
+}) => (
+  <section className="px-worth" aria-label="Net worth">
     <b>Net worth</b>
-    <div className="px-figs">
+    <Figure label="Now" cents={now} />
+    <Figure label="After" cents={after} />
+    {difference ? (
       <div className="px-fig">
-        <div className="px-label">Now</div>
-        <div className="v">{formatDollars(now)}</div>
+        <div className="px-label">Change</div>
+        <div className="v caution">
+          {difference > 0 ? "+" : "-"}
+          {formatDollars(difference)}
+        </div>
       </div>
-      <div className="px-fig">
-        <div className="px-label">After</div>
-        <div className="v">{formatDollars(after)}</div>
-      </div>
-    </div>
+    ) : null}
   </section>
 );

@@ -14,6 +14,7 @@ export interface PlaidItem {
   historyReady: boolean;
   newAccounts: boolean;
   waiting?: boolean;
+  awaiting?: string[];
   matching?: boolean;
   historyPercent?: number;
 }

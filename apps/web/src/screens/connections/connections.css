@@ -317,6 +317,12 @@
   opacity: 0;
   cursor: pointer;
 }
+.px-opt:has(input:disabled) {
+  opacity: 0.5;
+}
+.px-opt input:disabled {
+  cursor: default;
+}
 .px-opt:has(input:focus-visible) {
   outline: 2px solid var(--accent-line);
   outline-offset: 2px;
@@ -411,6 +417,19 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.px-acct > .px-fig {
+  margin-top: 12px;
+}
+.px-worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 24px;
+  width: 100%;
+}
+.px-worth > b {
+  margin-right: auto;
 }
 .px-bar .acts {
   display: flex;

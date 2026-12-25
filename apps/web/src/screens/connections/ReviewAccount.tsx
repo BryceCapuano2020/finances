@@ -62,7 +62,9 @@ const Balance = ({ account }: { account: Account }) => {
 export const ReviewAccount = ({
   account,
   pick,
-  part,
+  role,
+  wholes,
+  carded,
   waits,
   accepted,
   nameOf,
@@ -71,7 +73,9 @@ export const ReviewAccount = ({
 }: {
   account: Account;
   pick: string | null | undefined;
-  part?: boolean;
+  role?: string | undefined;
+  wholes?: ReadonlySet<string> | undefined;
+  carded?: boolean;
   waits?: boolean;
   accepted: ReadonlySet<string>;
   nameOf: (id: string) => string | undefined;
@@ -80,7 +84,8 @@ export const ReviewAccount = ({
 }) => {
   const Icon = icon(account.type);
   const tag = accountTag(account, pick);
-  const options = optionsFor(account, nameOf);
+  const options = optionsFor(account, nameOf, wholes);
+  const settled = role || waits || (carded && options.length === 1);
   return (
     <section className="px-acct" aria-label={account.name}>
       <div className="px-ahead">
@@ -93,16 +98,22 @@ export const ReviewAccount = ({
             {account.mask ? <span className="px-ahead-mask">Ending {account.mask}</span> : null}
           </div>
         </div>
-        <Chip tone={waits ? "caution" : TAG_TONES[tag]}>
+        <Chip tone={waits ? "caution" : role ? "accent" : TAG_TONES[tag]}>
           {tag === "pick" ? (
             <TriangleAlert aria-hidden="true" strokeWidth={2} />
           ) : (
             <CircleCheck aria-hidden="true" strokeWidth={2} />
           )}
-          {waits ? "Waiting for the bank" : TAG_LABELS[tag]}
+          {waits ? "Waiting for the bank" : (role ?? TAG_LABELS[tag])}
         </Chip>
       </div>
-      <div className="px-match" hidden={part || waits}>
+      {carded && typeof account.cents === "number" ? (
+        <div className="px-fig">
+          <div className="px-label">Balance</div>
+          <div className="v">{formatDollars(account.cents)}</div>
+        </div>
+      ) : null}
+      <div className="px-match" hidden={Boolean(settled)}>
         <div className="px-label">Matches</div>
         <div className="px-opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
           {options.map((o) => {

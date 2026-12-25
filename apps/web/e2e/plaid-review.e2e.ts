@@ -47,7 +47,6 @@ test.describe("link review", () => {
     await expect(rewards.getByText("Pick one")).toBeVisible();
     await rewards.getByRole("radio", { name: "Harbor Travel Card" }).click();
     await expect(confirm(page)).toBeEnabled();
-    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
     await expect(page.getByText("New", { exact: true })).toBeVisible();
   });
 
