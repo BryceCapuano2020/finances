@@ -60,7 +60,7 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | --- | --- |
 | `room first-run` | To build. First run. |
 | `page person` | To build. Person page. |
-| `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. The Data page opens that page. |
+| `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. |
 | `preference accent` | To build. Accent color on Display. |
 | `preference categoryIcons` | To build. Category icons on Display. |
 | `preference compareTo` | To build. Compare with last year on Display. |
