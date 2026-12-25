@@ -164,3 +164,33 @@ test("focus stays on the page after Add bank replaces its button", async ({ page
   await expect(page.getByRole("main")).toContainText("Loading history");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
+
+const firstRunFiles = (page: Page) => {
+  const files: string[] = [];
+  page.on("request", (r) => {
+    if (/\/assets\/FirstRun-[^/]+\.js$/.test(r.url())) files.push(r.url());
+  });
+  return files;
+};
+
+// Set once every part fetched after the first paint has settled.
+const prefetched = (page: Page) => page.locator("html[data-prefetched]").waitFor();
+
+test("a person with data never fetches the first run file", async ({ page }) => {
+  const files = firstRunFiles(page);
+  await openLive(page, "/spending");
+  await prefetched(page);
+  for (const { route } of [...ROOMS, { route: "/settings/rules" }]) {
+    await page.goto(`/#${route}`);
+    await expect(page.locator(`main[data-route="${route}"] h1`)).toBeVisible();
+  }
+  expect(files).toEqual([]);
+});
+
+test("a person without data fetches the first run file and sees first run", async ({ page }) => {
+  const files = firstRunFiles(page);
+  await openLive(page, "/spending", server().overrides);
+  await expect(addBank(page)).toBeVisible();
+  await prefetched(page);
+  expect(files).toHaveLength(1);
+});
