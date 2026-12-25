@@ -110,25 +110,29 @@ export const RuleObject = ({ id, variant, onClose }: ObjectProps) => {
             ))}
             {then.none ? <span className="muted">No actions</span> : null}
           </PropertyRow>
-          <PropertyRow
-            label="Average month"
-            mark={<span className="obj-swatch avg" aria-hidden="true" />}
-          >
-            <span className="num">{activity.average}</span>
-          </PropertyRow>
+          {all.length === 0 ? null : (
+            <PropertyRow
+              label="Average month"
+              mark={<span className="obj-swatch avg" aria-hidden="true" />}
+            >
+              <span className="num">{activity.average}</span>
+            </PropertyRow>
+          )}
         </div>
-        <div className="obj-chart-wrap">
-          <div className="obj-chart-head">
-            <span className="label">Last 12 months</span>
+        {all.length === 0 ? null : (
+          <div className="obj-chart-wrap">
+            <div className="obj-chart-head">
+              <span className="label">Last 12 months</span>
+            </div>
+            <MonthBars
+              bars={bars}
+              avgCents={activity.average}
+              current={monthOf(today)}
+              onScrub={setScrubbed}
+              tip={false}
+            />
           </div>
-          <MonthBars
-            bars={bars}
-            avgCents={activity.average}
-            current={monthOf(today)}
-            onScrub={setScrubbed}
-            tip={false}
-          />
-        </div>
+        )}
         <ObjectSection title="Transactions">
           <div className="obj-tx" data-rule-transactions>
             {all.length === 0 ? <span className="muted small">None</span> : null}

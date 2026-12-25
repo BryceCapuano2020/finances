@@ -68,3 +68,10 @@ test("delete goes back to Rules, and Undo saves each rule once in its old place"
   await expect(page.locator('[data-rule="made"]')).toHaveCount(1);
   await expect.poll(() => sent.at(-1)).toEqual(ids.map((id) => (id === "rule2" ? "made" : id)));
 });
+
+test("a rule with no matches shows no empty chart", async ({ page }) => {
+  await openDemo(page, "/settings/rules/view/rule5");
+  await expect(page.locator(".obj-figure .value")).toHaveText("0");
+  await expect(page.locator("[data-rule-transactions]")).toHaveText("None");
+  await expect(page.locator(".year-bar, .obj-swatch.avg")).toHaveCount(0);
+});
