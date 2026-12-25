@@ -242,7 +242,8 @@ export const searchTransactions = readTool({
     const limit = pageLimit(asked);
     const answer = async (found: Transaction[], categoryIds?: string[]) => {
       const snapshot = await snapshotFor(ctx, found);
-      const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
+      const asCounted = args.ids || (args.rule !== undefined && !args.direction);
+      const listed = asCounted ? found : onScreen(snapshot, found, args.direction);
       const named = args.merchant;
       const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
       const theirs =

@@ -70,6 +70,16 @@ describe("a rule's page", () => {
     expect(ids(await search({ rule: "rz" }))).toEqual(shown.rows.map((t) => t.id));
   });
 
+  it("lists every row it counts, a replaced pending copy too", async () => {
+    const source = { accountId: "a2" };
+    const { page, search } = await setup([
+      hit("monarch:p", "2029-12-05", { ...source, pending: true }),
+      hit("plaid:q", "2029-12-06", source),
+    ]);
+    const counted = (await page({ rule: "rz" })).rule_page.matches;
+    expect(ids(await search({ rule: "rz" }))).toHaveLength(counted);
+  });
+
   it("gives no average before a month is complete", async () => {
     const { page } = await setup([hit("z5", "2030-02-01")]);
     const out = (await page({ rule: "rz" })).rule_page;
