@@ -96,7 +96,8 @@ const syncInvestments = async (
     .catch(async (e: unknown) => {
       counts.holdingsSkipped += 1;
       notes.push(`holdings skipped: ${reason(e)}`);
-      if (reason(e) === "PRODUCT_NOT_READY") await holdingsMissed(ctx.db, ids, "loading");
+      const why = reason(e) === "PRODUCT_NOT_READY" ? "loading" : "failed";
+      await holdingsMissed(ctx.db, ids, todayIso(ctx.now, ctx.timeZone), why);
     });
   if (held) {
     const byAccount = mapHoldings(held.holdings, held.securities);
@@ -167,6 +168,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     await holdingsMissed(
       ctx.db,
       investments.map((a) => a.id),
+      todayIso(ctx.now, ctx.timeZone),
       "failed",
     );
     committed(

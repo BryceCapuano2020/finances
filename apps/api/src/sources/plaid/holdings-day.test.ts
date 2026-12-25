@@ -89,3 +89,18 @@ it("works no cash out when the sync stops right after the new balance", async ()
   const after = await sync("2030-11-10", 10_800, good);
   expect(after.told).toMatchObject({ cash_cents: null });
 });
+
+it("says nothing of cash or a day when the very first holdings read fails", async () => {
+  const { sync } = await world();
+  const first = await sync("2030-11-01", 5_300, plaidError("INTERNAL_SERVER_ERROR", 500));
+  expect(first.told).toMatchObject({ holdings_as_of: null, cash_cents: null });
+});
+
+it("says the same when the first sync stops before it asks for holdings", async () => {
+  const { db, sync } = await world();
+  await db.exec(
+    "CREATE TRIGGER stop BEFORE UPDATE OF products ON plaid_items BEGIN SELECT RAISE(ABORT, 'stop'); END",
+  );
+  const first = await sync("2030-11-01", 5_300, good);
+  expect(first.told).toMatchObject({ holdings_as_of: null, cash_cents: null });
+});
