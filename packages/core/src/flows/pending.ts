@@ -1,5 +1,6 @@
 import { dayNumber } from "../dates.ts";
 import type { Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { BANK_ID_PREFIX } from "../sync/types.ts";
 
 // A charge posts on its own purchase date or the day after, never before it.
@@ -13,8 +14,14 @@ export const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b 
 
 const byId = (a: Transaction, b: Transaction): number => compareIds(a.id, b.id);
 
-const bucketKey = (t: Transaction): string =>
-  `${t.accountId}|${t.amountCents}|${(t.bankMerchant ?? t.sourceMerchant ?? t.merchant).toLowerCase()}`;
+const bucketKey = (t: Transaction): string => `${t.accountId}|${t.amountCents}`;
+
+const sourceName = (t: Transaction): string => sourceMerchantOf(t).toLowerCase();
+const bankName = (t: Transaction): string => (t.bankMerchant ?? sourceMerchantOf(t)).toLowerCase();
+
+// A rename rule may hit one row of the two, or give two bank names the same one.
+const sameMerchant = (a: Transaction, b: Transaction): boolean =>
+  bankName(a) === bankName(b) || sourceName(a) === sourceName(b);
 
 /**
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount
@@ -59,6 +66,7 @@ export const postedCopies = (
         (p) =>
           !p.taken &&
           p.day - day === gap &&
+          sameMerchant(p.row, t) &&
           (!sameName || p.row.merchant === t.merchant) &&
           !(p.fromFeed && fromFeed(t)),
       );

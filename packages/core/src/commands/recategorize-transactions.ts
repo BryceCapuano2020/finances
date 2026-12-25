@@ -1,5 +1,6 @@
 import { fieldRows } from "../changes/rows.ts";
 import type { ChangeRecord, ChangeRow } from "../changes/types.ts";
+import { bankNameAfter } from "../merchant/source.ts";
 import type { Command, Op } from "./types.ts";
 import { overrideRecord } from "./update-transaction.ts";
 import { missingTransactions } from "./update-transactions.ts";
@@ -32,8 +33,8 @@ const transactionPlan = (row: ChangeRecord, s: TransactionState) => {
   const after: ChangeRecord = { ...row, category_id: s.categoryId, merchant: s.merchant };
   // A renamed row keeps the bank's name, which pairs a pending charge with its posted row.
   if (s.merchant !== row.merchant) {
-    const bank = row.bank_merchant ?? row.merchant ?? null;
-    after.bank_merchant = bank === s.merchant ? null : bank;
+    const current = (row.merchant ?? null) as string | null;
+    after.bank_merchant = bankNameAfter(current, row.bank_merchant as string | null, s.merchant);
   }
   if (same(row, after)) return null;
   const { id: _, ...values } = after;

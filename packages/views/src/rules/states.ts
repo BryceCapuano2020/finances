@@ -1,4 +1,10 @@
-import { applyRule, type Rule, type Snapshot, type Transaction } from "@finances/core";
+import {
+  applyRule,
+  bankNameAfter,
+  type Rule,
+  type Snapshot,
+  type Transaction,
+} from "@finances/core";
 
 export interface TxState {
   id: string;
@@ -36,9 +42,11 @@ export const applyStates = (snapshot: Snapshot, states: TxState[]): Snapshot => 
     transactions: snapshot.transactions.map((t) => {
       const s = byId.get(t.id);
       if (!s) return t;
-      const { tagIds: _tags, countAsSpending: _count, ...rest } = t;
+      const { tagIds: _tags, countAsSpending: _count, bankMerchant, ...rest } = t;
+      const bank = bankNameAfter(t.sourceMerchant ?? t.merchant, bankMerchant, s.merchant);
       return {
         ...rest,
+        ...(bank === null ? {} : { bankMerchant: bank }),
         categoryId: s.categoryId,
         ...(t.sourceMerchant === undefined
           ? { merchant: s.merchant }

@@ -96,7 +96,11 @@ export const postedValues = (
   override: ChangeRecord | null,
 ): ChangeRecord =>
   Number(override?.reviewed ?? pending.reviewed) === 1
-    ? insertValues(row, pending)
+    ? {
+        ...insertValues(row, pending),
+        // The carried name may be a rename, so the posted row keeps the bank's own.
+        ...(pending.merchant === row.merchant ? {} : { bank_merchant: row.merchant }),
+      }
     : { ...insertValues(row, pending), merchant: row.merchant, category_id: null };
 
 export const bankChanged = (current: ChangeRecord, row: BankRow) => {

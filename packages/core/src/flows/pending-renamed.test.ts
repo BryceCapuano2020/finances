@@ -50,6 +50,14 @@ describe("a pending charge and its posted row under a rename rule", () => {
     expect(rename(twice, "Corner Market").bank_merchant).toBeNull();
   });
 
+  it("counts once when rules give two bank names the same one", () => {
+    const pending = row("p", "A", { pending: true, date: "2026-12-08", bankMerchant: "SQ CORNER" });
+    const posted = row("q", "B", { date: "2026-12-09", bankMerchant: "Corner Market" });
+    const rows = [pending, posted].map((t) => ({ ...t, merchant: "Corner" }));
+    const listed = listedRows(withSnapshot({ transactions: rows }), rows);
+    expect(listed.map((t) => t.id)).toEqual(["q"]);
+  });
+
   it.each([
     ["the pending row", "CORNER HOLD", "CORNER MARKET"],
     ["the posted row", "CORNER MARKET", "CORNER HOLD"],
