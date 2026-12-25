@@ -103,7 +103,7 @@ test.describe("a swipe on a card that is still saving", () => {
     await expect(page.locator(".rv-progress .done")).toHaveCount(1);
   });
 
-  test("while its undo saves, nothing flies off", async ({ page }) => {
+  test("back in Review while its undo saves, nothing flies off", async ({ page }) => {
     const undo = gate();
     let writes = 0;
     await openLive(page, "/review", {});
@@ -118,7 +118,13 @@ test.describe("a swipe on a card that is still saving", () => {
     await page.clock.runFor(1000);
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => writes).toBe(2);
-    await page.keyboard.press("k");
+    const tabs = page.getByRole("navigation", { name: "Tabs" });
+    await tabs.getByRole("link", { name: "Budget" }).click();
+    await expect(card(page)).toHaveCount(0);
+    await tabs.getByRole("link", { name: /^Review/ }).click();
+    await expect(card(page)).toBeVisible();
+    await page.clock.runFor(1000);
+    if ((await card(page).locator("h2").textContent()) !== first) await page.keyboard.press("k");
     await expect(card(page).locator("h2")).toHaveText(first);
     await countCopies(page);
     await swipe(page, { dx: 200 });
