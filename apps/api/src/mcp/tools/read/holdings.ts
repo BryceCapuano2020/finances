@@ -78,21 +78,24 @@ export const getHoldings = readTool({
         ? perf.twr
         : null;
 
-    const { holdings } = await loadReference(ctx);
+    const reference = await loadReference(ctx);
+    const { holdings } = reference;
+    // The snapshot accounts say how old their holdings are.
+    const dated = new Map(reference.accounts.map((a) => [a.id, a]));
     // Holdings from a bank keep the day they were read, which may be older than the balance.
     const heldOn = new Map(
-      accounts.map((a) => [
-        a.id,
-        a.holdingsReadOn ?? (a.holdingsMissed ? null : a.updatedAt.slice(0, 10)),
-      ]),
+      accounts.map((a) => {
+        const { holdingsReadOn, holdingsMissed } = dated.get(a.id) ?? {};
+        return [a.id, holdingsReadOn ?? (holdingsMissed ? null : a.updatedAt.slice(0, 10))];
+      }),
     );
     const rows = accounts.map((a) => ({
       id: a.id,
       rows: holdingRows(
         holdings.filter((h) => h.accountId === a.id),
-        a.holdingsMissed ? null : a.balanceMissing ? 0 : a.balanceCents,
+        dated.get(a.id)?.holdingsMissed ? null : a.balanceMissing ? 0 : a.balanceCents,
       ),
-      missed: a.holdingsMissed,
+      missed: dated.get(a.id)?.holdingsMissed,
     }));
     const noBalance = new Set(accounts.filter((a) => a.balanceMissing).map((a) => a.id));
     const listed = rows.flatMap(({ id, rows }) =>
