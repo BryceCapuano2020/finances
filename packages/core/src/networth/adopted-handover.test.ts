@@ -178,3 +178,32 @@ describe("accounts that join on the day of a match", () => {
     expect(lump(400_000, 610_000).changeCents).toBe(10_000);
   });
 });
+
+describe("a lump matched after the market moved", () => {
+  const day = addDays(TODAY, -40);
+  const changed = (first: number, second: number, imported = addDays(day, -1), sign = 1) => {
+    const accounts = [
+      account("monarch:lump", sign * 1_000_000, { closedOn: day, replacedById: "plaid:first" }),
+      account("plaid:first", sign * first),
+      account("plaid:second", sign * second),
+    ];
+    return series(accounts, [
+      ...daily("plaid:first", START, imported, sign * 1_000_000),
+      ...daily("plaid:first", day, TODAY, sign * first),
+      ...daily("plaid:second", day, TODAY, sign * second),
+    ]).changeCents;
+  };
+
+  it("keeps the gain on the whole lump", () => {
+    expect(changed(618_000, 412_000)).toBe(30_000);
+  });
+
+  it("allows twice the room for an import over a week old", () => {
+    expect(changed(648_000, 432_000, addDays(day, -14))).toBe(80_000);
+  });
+
+  it("reads a lump of debts the same way", () => {
+    expect(changed(600_000, 400_000, addDays(day, -1), -1)).toBe(0);
+    expect(changed(600_000, 300_000, addDays(day, -1), -1)).toBe(100_000);
+  });
+});

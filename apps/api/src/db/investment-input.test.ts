@@ -19,6 +19,6 @@ describe("investment input", () => {
       ),
     ]);
     const input = await investmentInput(ledger, "2030-10-01", "2030-11-01");
-    expect(input.matched).toEqual({ "plaid:a": "2030-11-01" });
+    expect([...(input.takeovers ?? [])]).toEqual([["2030-11-01", [["plaid:a"]]]]);
   });
 });

@@ -1,6 +1,6 @@
 import { isImportedTotalId } from "../accounts/imported.ts";
 import type { Cents, IsoDate, NetWorthPoint } from "../domain.ts";
-import { fillGaps, gapCents } from "./gap.ts";
+import { type Handed, oldMoney } from "./gap.ts";
 
 export interface NotChange {
   cents: Cents;
@@ -42,11 +42,11 @@ const newcomers = (
     : [];
 };
 
-const gapOn = (chains: string[][], before: Split, after: Split): Cents =>
-  chains.reduce((total, ids) => {
+const handedOn = (chains: string[][], before: Split, after: Split): Handed[] =>
+  chains.flatMap((ids) => {
     const id = ids.find((i) => i in before && i in after);
-    return id ? total + gapCents(before[id] ?? 0, after[id] ?? 0) : total;
-  }, 0);
+    return id ? [{ before: before[id] ?? 0, after: after[id] ?? 0 }] : [];
+  });
 
 export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): NotChange => {
   const { old, replaced, successors, removed } = accounts;
@@ -65,18 +65,24 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
       }
       continue;
     }
-    const fill = fillGaps(gapOn(accounts.takeovers.get(point.date) ?? [], before, after));
     const backfilled = new Set(point.backfilled);
-    const oldMoney = (id: string, cents: Cents) =>
-      backfilled.has(id) || accounts.imported.has(id) ? 0 : fill(cents);
     const takenOver = missing(before, after).some((id) => plain.has(id) && replaced.has(id));
+    const own = (id: string) => backfilled.has(id) || accounts.imported.has(id);
+    const fill = oldMoney(
+      handedOn(accounts.takeovers.get(point.date) ?? [], before, after),
+      missing(after, before)
+        .filter((id) => !own(id) && !(takenOver && successors.has(id)))
+        .map((id) => after[id] ?? 0),
+      point.importedOn,
+      point.date,
+    );
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const from = before[id];
       const to = after[id];
       if (old.has(id)) result.leftOut.add(id);
       if (from === undefined) {
         if (takenOver && successors.has(id)) plain.add(id);
-        else result.cents += (to ?? 0) - oldMoney(id, to ?? 0);
+        else result.cents += (to ?? 0) - (own(id) ? 0 : fill(to ?? 0));
       } else if (to === undefined) {
         if (replaced.has(id) ? !plain.has(id) : removed.has(id)) result.cents -= from;
       } else if (old.has(id)) result.cents += to - from;

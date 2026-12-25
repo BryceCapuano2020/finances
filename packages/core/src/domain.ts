@@ -212,6 +212,7 @@ export interface NetWorthPoint {
   liabilitiesCents: Cents;
   accountCents?: Record<string, Cents>;
   backfilled?: string[];
+  importedOn?: IsoDate;
   transfers?: ShownTransfer[];
   removed?: string[];
 }

@@ -1,5 +1,5 @@
 import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
-import { fillGaps, gapCents } from "../networth/gap.ts";
+import { oldMoney } from "../networth/gap.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import type { ValuePoint } from "./benchmark.ts";
@@ -33,20 +33,32 @@ const valueSeries = (
 };
 
 const countedTwice = (
-  { balances, matched = {} }: InvestmentInput,
+  { balances, takeovers = new Map() }: InvestmentInput,
   rows: InvestmentReturns["accounts"],
 ): Cents => {
   const sorted = [...balances].sort((a, b) => a.date.localeCompare(b.date));
   const own = (id: string) => sorted.filter((b) => b.accountId === id);
-  const startOf = (id: string) => rows.find((r) => r.accountId === id)?.startDate;
-  return Object.entries(matched).reduce((total, [id, day]) => {
-    const before = own(id).findLast((b) => b.date < day);
-    const after = own(id).find((b) => b.date >= day);
-    const start = startOf(id);
-    if (!before || !after || !start || start >= day) return total;
-    const fill = fillGaps(gapCents(before.balanceCents, after.balanceCents));
-    const joined = rows.filter((r) => own(r.accountId)[0]?.date === day && r.accountId !== id);
-    return joined.reduce((sum, r) => sum + fill(r.startValueCents ?? 0), total);
+  return [...takeovers].reduce((total, [day, chains]) => {
+    const moved = chains.flatMap((ids) => {
+      const row = rows.find((r) => ids.includes(r.accountId));
+      if (!row?.startDate || row.startDate >= day) return [];
+      const before = own(row.accountId).findLast((b) => b.date < day);
+      const after = own(row.accountId).find((b) => b.date >= day);
+      return before && after ? [{ before, after }] : [];
+    });
+    const joined = rows
+      .filter((r) => !chains.flat().includes(r.accountId) && own(r.accountId)[0]?.date === day)
+      .map((r) => r.startValueCents ?? 0);
+    const fill = oldMoney(
+      moved.map((m) => ({ before: m.before.balanceCents, after: m.after.balanceCents })),
+      joined,
+      moved
+        .map((m) => m.before.date)
+        .sort()
+        .at(-1),
+      day,
+    );
+    return joined.reduce((sum, cents) => sum + fill(cents), total);
   }, 0);
 };
 
