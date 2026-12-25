@@ -1,5 +1,5 @@
 import { accountMask } from "../accounts/name.ts";
-import type { Account } from "../domain.ts";
+import type { Account, IsoDate } from "../domain.ts";
 import { sharedWords, words } from "../sync/words.ts";
 
 const sameNumberOrName = (a: Account, b: Account): boolean => {
@@ -50,3 +50,23 @@ export const withTakenOver = (id: string, replaced: ReadonlyMap<string, string>)
   id,
   ...[...replaced].flatMap(([old, next]) => (next === id ? withTakenOver(old, replaced) : [])),
 ];
+
+export const laterSelves = (accounts: Account[]): ((account: Account) => Set<string>) => {
+  const next = new Map(accounts.map((a) => [a.id, a.replacedById]));
+  return ({ replacedById }) => {
+    const found = new Set<string>();
+    for (let id = replacedById; id && !found.has(id); id = next.get(id)) found.add(id);
+    return found;
+  };
+};
+
+export const takeoverChains = (accounts: Account[]): Map<IsoDate, string[][]> => {
+  const selves = laterSelves(accounts);
+  const chains = new Map<IsoDate, string[][]>();
+  for (const old of accounts) {
+    const { source, closedOn } = old;
+    if (source === "monarch" && closedOn && old.replacedById)
+      chains.set(closedOn, [...(chains.get(closedOn) ?? []), [...selves(old)]]);
+  }
+  return chains;
+};

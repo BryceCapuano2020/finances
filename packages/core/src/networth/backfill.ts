@@ -1,6 +1,8 @@
 import type { Account, Cents, DatedBalance, IsoDate, Transaction } from "../domain.ts";
 import { upperBound } from "./bisect.ts";
+import { gapCents } from "./gap.ts";
 import { type Rows, readEarly } from "./read-early.ts";
+import { laterSelves } from "./replaced.ts";
 
 export interface BackfillPlan {
   start: IsoDate;
@@ -14,13 +16,24 @@ const WALKS_TRANSACTIONS = new Set<Account["type"]>(["cash", "credit"]);
 export const isBackfillBlocked = (accounts: Account[]): boolean =>
   accounts.some((a) => a.source === "monarch" && !a.closedOn);
 
-export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDate =>
-  accounts
-    .filter(
-      (a) => a.source === "monarch" && a.closedOn && balances.some((b) => b.accountId === a.id),
-    )
+export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDate => {
+  const held = new Set(balances.map((b) => b.accountId));
+  const selves = laterSelves(accounts);
+  const dropped = (id: string, day: IsoDate) => {
+    const own = balances
+      .filter((b) => b.accountId === id)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const before = own.findLast((b) => b.date < day);
+    const after = own.find((b) => b.date >= day);
+    return Boolean(before && after && gapCents(before.balanceCents, after.balanceCents));
+  };
+  const handedOver = (old: Account) =>
+    [...selves(old)].some((id) => dropped(id, old.closedOn ?? ""));
+  return accounts
+    .filter((a) => a.source === "monarch" && a.closedOn && (held.has(a.id) || handedOver(a)))
     .map((a) => a.closedOn ?? "")
     .reduce((latest, date) => (date > latest ? date : latest), "");
+};
 
 const unheldTransfers = (
   rows: Rows,

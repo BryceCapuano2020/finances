@@ -5,7 +5,7 @@ import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { notChange } from "./change.ts";
 import { leftOutLine } from "./left-out.ts";
-import { replacedAccounts, successorAccounts } from "./replaced.ts";
+import { replacedAccounts, successorAccounts, takeoverChains } from "./replaced.ts";
 import { staleAccounts } from "./stale.ts";
 import { oneSidedCents } from "./transfers.ts";
 
@@ -99,6 +99,7 @@ export const netWorthView = (
     removed: new Set(removed),
     successors: successorAccounts(accounts),
     imported: new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.id)),
+    takeovers: takeoverChains(accounts),
   });
   const transferCents = oneSidedCents(spanned, leftOut);
   const first = moved ? held[0] : all.at(-1);
