@@ -24,8 +24,9 @@ const nothing: Snapshot = {
   holdings: [],
   tags: [],
   schedule: [],
-  preferences: {},
 };
+
+const noSettings = { savingsTargetCents: 0, offCategoryIds: [], sinkingFunds: [] };
 
 const account = (over: Partial<Account> = {}): Account => ({
   id: "a1",
@@ -33,7 +34,7 @@ const account = (over: Partial<Account> = {}): Account => ({
   externalId: "x1",
   name: "Checking",
   institution: "Test Bank",
-  type: "checking",
+  type: "cash",
   subtype: "checking",
   balanceCents: 0,
   updatedAt: "2026-03-10T00:00:00Z",
@@ -46,8 +47,12 @@ describe("firstRunOf", () => {
   });
 
   it("treats a snapshot without the optional lists as empty", () => {
-    const { tags, schedule, preferences, ...bare } = nothing;
+    const { tags, schedule, ...bare } = nothing;
     expect(firstRunOf(bare, 0)).toBe("empty");
+  });
+
+  it("is empty with the budget settings the server sends before any are saved", () => {
+    expect(firstRunOf({ ...nothing, budgetSettings: noSettings }, 0)).toBe("empty");
   });
 
   it("is waiting while a linked bank has brought nothing yet", () => {
@@ -96,6 +101,10 @@ describe("firstRunOf", () => {
     ["a bill entered by hand", { schedule: [{} as never] }],
     ["a recurring stream", { recurring: [{} as never] }],
     ["a tag", { tags: [{} as never] }],
+    ["a savings target", { budgetSettings: { ...noSettings, savingsTargetCents: 100 } }],
+    ["a sinking fund", { budgetSettings: { ...noSettings, sinkingFunds: [{} as never] } }],
+    ["a category left off the plan", { budgetSettings: { ...noSettings, offCategoryIds: ["x"] } }],
+    ["a buffer target", { bufferTargetCents: 0 }],
   ])("never shows over %s", (_, saved) => {
     expect(firstRunOf({ ...nothing, ...saved }, 0)).toBeNull();
   });

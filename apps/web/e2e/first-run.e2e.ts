@@ -140,3 +140,35 @@ test("no sync status shows before there is a bank", async ({ page }) => {
   await expect(page.getByText("No banks")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sources" })).toHaveCount(0);
 });
+
+test("a bank still loading is read again until its data arrives", async ({ page }) => {
+  const [item] = demoPlaidItems();
+  const { state, overrides } = server([
+    { ...item, status: "preview", historyReady: false, error: null },
+  ]);
+  await openLive(page, "/wealth", overrides);
+  await expect(page.getByRole("main")).toContainText("Loading history");
+  state.items = demoPlaidItems();
+  state.snapshot = demoSnapshot();
+  await page.clock.runFor(6_000);
+  await expect(page.locator(".empty")).toHaveCount(0);
+});
+
+test("focus stays on the page after Add bank replaces its button", async ({ page }) => {
+  await stubPlaidLink(page);
+  const [item] = demoPlaidItems();
+  const { state, overrides } = server();
+  await openLive(page, "/wealth", {
+    ...overrides,
+    "POST /api/plaid/link-token": respond(200, { linkToken: "link-new" }),
+    "POST /api/plaid/exchange": async (r) => {
+      state.items = [{ ...item, status: "preview", historyReady: false, error: null }];
+      await r.fulfill({ json: { itemId: "item1" } });
+    },
+  });
+  await addBank(page).press("Enter");
+  await expect.poll(() => linkConfig(page)).toMatchObject({ token: "link-new" });
+  await finishLink(page, "public-1", { name: "Example Bank", institution_id: "ins_1" });
+  await expect(page.getByRole("main")).toContainText("Loading history");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});

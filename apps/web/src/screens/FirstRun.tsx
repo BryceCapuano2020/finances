@@ -1,4 +1,5 @@
 import { ChevronDown, Plus } from "lucide-react";
+import { useEffect } from "react";
 import { Button } from "../components/Button.tsx";
 import { Chip } from "../components/Chip.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
@@ -8,7 +9,7 @@ import { useData } from "../data.tsx";
 import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
 import { ADD_BANK } from "../lib/copy.ts";
 import { type RoomId, roomOf } from "../lib/hashRoute.ts";
-import { itemView, needsAttention, type PlaidItem } from "../lib/plaid.ts";
+import { type ItemKind, itemView, needsAttention, type PlaidItem } from "../lib/plaid.ts";
 import { useRoute } from "../router.ts";
 
 const ABOUT: Record<Exclude<RoomId, "settings">, string> = {
@@ -17,6 +18,15 @@ const ABOUT: Record<Exclude<RoomId, "settings">, string> = {
   budget: "Monthly plan and bills",
   wealth: "Balances and net worth",
 };
+
+const CHECK_MS = 5_000;
+const MOVING = new Set<ItemKind>(["gathering", "linking", "ready", "synced"]);
+
+const focusLostToBody = () =>
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  });
 
 const Waiting = ({ item, nowMs }: { item: PlaidItem; nowMs: number }) => {
   const { label, tone } = itemView(item, nowMs);
@@ -34,11 +44,25 @@ const Waiting = ({ item, nowMs }: { item: PlaidItem; nowMs: number }) => {
 
 export const FirstRun = () => {
   const room = roomOf(useRoute());
-  const { plaidItems, nowMs } = useData();
+  const { plaidItems, nowMs, takeIn } = useData();
   const { error, detail, connect, busy } = usePlaidConnect();
+  const bank = plaidItems.find((item) => needsAttention(item, nowMs)) ?? plaidItems[0];
+  const moving = plaidItems.some((item) => MOVING.has(itemView(item, nowMs).kind));
+  useEffect(() => {
+    if (!moving) return;
+    const timer = setInterval(() => void takeIn().catch(() => undefined), CHECK_MS);
+    return () => clearInterval(timer);
+  }, [moving, takeIn]);
+  const waiting = !!bank;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup runs as the content is replaced
+  useEffect(
+    () => () => {
+      focusLostToBody();
+    },
+    [waiting],
+  );
   if (!room || room.id === "settings") return null;
   const Icon = roomIcon(room);
-  const bank = plaidItems.find((item) => needsAttention(item, nowMs)) ?? plaidItems[0];
   return (
     <>
       <PageHead title={room.label} />

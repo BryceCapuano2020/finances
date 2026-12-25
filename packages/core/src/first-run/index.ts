@@ -4,6 +4,8 @@ export type FirstRun = "empty" | "waiting";
 
 const hasData = (s: Snapshot): boolean =>
   s.older !== undefined ||
+  s.bufferTargetCents !== undefined ||
+  !!s.budgetSettings?.savingsTargetCents ||
   [
     s.accounts,
     s.transactions,
@@ -13,6 +15,8 @@ const hasData = (s: Snapshot): boolean =>
     s.holdings,
     s.schedule,
     s.tags,
+    s.budgetSettings?.sinkingFunds,
+    s.budgetSettings?.offCategoryIds,
   ].some((rows) => rows?.length);
 
 export const firstRunOf = (snapshot: Snapshot, banks: number | null): FirstRun | null => {

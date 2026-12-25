@@ -12,7 +12,8 @@ import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
-import { objectOfPath, pageTitle, panelObject, roomOf as pageRoomOf } from "./lib/hashRoute.ts";
+import { objectOfPath, roomOf as pageRoomOf, pageTitle, panelObject } from "./lib/hashRoute.ts";
+import { coreSnapshot } from "./lib/merchant.ts";
 import { objectName } from "./lib/objectName.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
 import { PrefetchAfterPaint, Room, roomOf } from "./rooms.tsx";
@@ -66,7 +67,7 @@ const Shell = () => {
   useFocusParam();
   const reviewWaiting = needsReviewCount(snapshot) > 0;
   const start = firstRunOf(
-    { ...snapshot, accounts: allAccounts },
+    coreSnapshot({ ...snapshot, accounts: allAccounts }),
     plaidItemsFailed ? null : plaidItems.length,
   );
   const firstRun = start !== null && pageRoomOf(route)?.id !== "settings";
@@ -76,7 +77,12 @@ const Shell = () => {
       refreshing={refreshing}
       sidebar={
         <>
-          <Sidebar route={route} reviewWaiting={reviewWaiting} demo={demo} sync={start === "empty" ? null : <SyncPill />} />
+          <Sidebar
+            route={route}
+            reviewWaiting={reviewWaiting}
+            demo={demo}
+            sync={start === "empty" ? null : <SyncPill />}
+          />
           <TabBar route={route} reviewWaiting={reviewWaiting} />
         </>
       }
