@@ -1,4 +1,4 @@
-import { applyBankChanges, type BankRow, todayIso } from "@finances/core";
+import { type Account, applyBankChanges, type BankRow, todayIso } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
 import { backfillItem } from "./backfill.ts";
@@ -24,6 +24,7 @@ export interface SyncItemDeps {
   now: () => string;
   timeZone?: string | undefined;
   newId?: () => string;
+  listed?: Account[];
 }
 
 interface Chunk {
@@ -99,6 +100,7 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
     item.itemId,
     changes.removed.map((id) => `${PLAID_PREFIX}${id}`),
     rows.map((r) => r.id),
+    async () => deps.listed ?? [],
   );
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
   await storeRawTransactions(deps.db, upserts, deps.now());
