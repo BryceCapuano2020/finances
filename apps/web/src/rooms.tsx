@@ -1,6 +1,7 @@
+import type { FirstRun } from "@finances/core";
 import { useEffect } from "react";
 import { Lazy, type LazyPart, lazyPart } from "./components/lazyPart.tsx";
-import { objectOfPath, panelObject } from "./lib/hashRoute.ts";
+import { objectOfPath, roomOf as pageRoomOf, panelObject } from "./lib/hashRoute.ts";
 
 const objectView = () => import("./screens/objects/ObjectView.tsx");
 
@@ -45,6 +46,10 @@ export const roomOf = (path: string): string => {
   if (objectOfPath(path)) return "object";
   return path in ROOMS ? path : FALLBACK_ROOM;
 };
+
+/** A person without data sees first run everywhere but Settings. */
+export const shownRoom = (path: string, start: FirstRun | null): string =>
+  start !== null && pageRoomOf(path)?.id !== "settings" ? "first-run" : roomOf(path);
 
 export const loadRoom = (room: string) => part(room).preload();
 
