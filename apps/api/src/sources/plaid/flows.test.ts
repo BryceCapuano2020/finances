@@ -49,6 +49,9 @@ const table: [string, string, number | null, number | null, number | null][] = [
   ["transfer", "send", 40, -1, -4000],
 ];
 
+const settled = (db: D1Database) =>
+  db.exec("UPDATE plaid_account_listings SET deposits_first_checked_on = NULL");
+
 // Syncs one page that holds these rows.
 const sync = async (db: D1Database, rows: PlaidInvestmentTransaction[], today = "2030-10-31") => {
   const api: PlaidApi = async () =>
@@ -197,6 +200,7 @@ describe("how far back deposits are known", () => {
       await syncFlows(api, b.db, "access", ["a1", "a2"], today);
     };
     await sync(TODAY);
+    await settled(b.db);
     await sync("2030-11-01");
     expect(calls).toBe(2);
     expect(b.asked).toEqual([WIDE, "2030-10-01"]);
@@ -205,6 +209,7 @@ describe("how far back deposits are known", () => {
   it("moves earlier when the bank returns an older row", async () => {
     const b = await bank();
     await b.run(TODAY, ["a1"], [paid("a1", "2030-10-05")]);
+    await settled(b.db);
     await b.run("2030-11-01", ["a1"], [paid("a1", "2030-09-20")]);
     expect(await b.known()).toEqual({ "plaid:a1": "2030-09-20" });
   });
@@ -250,6 +255,7 @@ describe("how far back deposits are known", () => {
         const from = i === 0 ? WIDE : addDays(today, -31);
         const answered = rows.filter((r) => r.date >= from && r.date <= today);
         await b.run(today, ["a1"], answered);
+        if (i === 0) await settled(b.db);
         seen.add((await b.known())["plaid:a1"]);
       }
       expect([...seen]).toEqual([WIDE]);
@@ -359,6 +365,7 @@ describe("a row that cannot be told", () => {
   it("asks again from the day of a row still pending", async () => {
     const db = await account();
     await sync(db, [on("2030-09-01", "cash", "pending debit", 5)]);
+    await settled(db);
     const asked: unknown[] = [];
     const api: PlaidApi = async (_, body) => {
       asked.push(body.start_date);
