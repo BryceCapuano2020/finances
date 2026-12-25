@@ -78,6 +78,18 @@ export const openEarlierAccounts = async (db: D1Database): Promise<MatchableAcco
       .all<MatchableAccount>()
   ).results;
 
+export const openWholes = async (db: D1Database): Promise<{ id: string; name: string }[]> =>
+  (
+    await db
+      .prepare(
+        `SELECT id, COALESCE(user_name, name) AS name FROM accounts
+         WHERE source = 'monarch' AND closed_on IS NULL AND type = 'investment'
+           AND id NOT IN (SELECT monarch_account_id FROM plaid_account_links WHERE monarch_account_id IS NOT NULL)
+         ORDER BY name, id`,
+      )
+      .all<{ id: string; name: string }>()
+  ).results;
+
 export const allEarlierAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
   (await db.prepare(EARLIER).all<MatchableAccount>()).results;
 
@@ -244,5 +256,6 @@ export const reviewLink = async (
     status: item.status,
     historyReady: fetched.historyReady,
     accounts: plans.map(summary(names)),
+    wholes: await openWholes(db),
   };
 };

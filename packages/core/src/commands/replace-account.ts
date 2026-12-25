@@ -8,6 +8,7 @@ export interface ReplaceAccount {
   parts: string[];
   closes: boolean;
   on: string;
+  cents?: number;
 }
 
 export const replaceAccountArgs: Args = {
@@ -15,6 +16,7 @@ export const replaceAccountArgs: Args = {
   parts: { kind: "list", of: { kind: "ref", relation: "account" }, maxItems: 20 },
   closes: { kind: "boolean" },
   on: { kind: "date" },
+  cents: { kind: "cents", optional: true },
 };
 
 const taken = (part: ChangeRecord, link: ChangeRecord | null, account: string): boolean =>
@@ -34,7 +36,7 @@ export const replaceAccount: Command<ReplaceAccount> = {
   ],
   accounts: (_, { account, parts }) => [account, ...parts],
 
-  plan([whole, ...rows], { account, parts, closes, on }) {
+  plan([whole, ...rows], { account, parts, closes, on, cents }) {
     if (!whole) return refused("not_found", "account not found");
     if (whole.source !== "monarch")
       return refused("invalid_input", "only an imported account can be replaced");
@@ -49,7 +51,7 @@ export const replaceAccount: Command<ReplaceAccount> = {
         kind: "update" as const,
         table: "accounts",
         key: { id },
-        values: { part_of: account, part_cents: part.balance_cents ?? 0, part_on: on },
+        values: { part_of: account, part_cents: cents ?? part.balance_cents ?? 0, part_on: on },
       });
     }
     const close = {

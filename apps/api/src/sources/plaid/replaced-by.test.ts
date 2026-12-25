@@ -96,6 +96,24 @@ describe("an imported account replaced by accounts linked on different days", ()
     expect(open).toContain("monarch:ira-one");
   });
 
+  it("shows no bump once a late answer dates the part from its first balance", async () => {
+    const w = await world();
+    await w.link("2030-11-01", [bank("roth", 600_000)]);
+    await w.link("2030-11-04", []);
+    expect((await w.view()).series.at(-1)?.cents).toBe(2_100_000);
+    const answered = await w.ledger.replaceAccount({
+      account: "monarch:lump",
+      parts: ["plaid:roth"],
+      closes: false,
+      on: "2030-11-01",
+      cents: 600_000,
+    });
+    expect(answered.ok).toBe(true);
+    const view = await w.view();
+    expect(totals(view)).toEqual(new Set([1_500_000]));
+    expect(view.changeCents).toBe(0);
+  });
+
   it("counts the rest as a change on the day the person says that was all", async () => {
     const w = await world();
     await w.link("2030-11-01", [bank("roth", 600_000)]);
