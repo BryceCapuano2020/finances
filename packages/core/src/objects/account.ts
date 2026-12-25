@@ -48,5 +48,6 @@ export const accountObject = {
     "accounts.available_cents",
     "accounts.credit_limit_cents",
     "accounts.persistent_account_id",
+    "accounts.balance_missing",
   ],
 } as const satisfies ObjectDefinition;

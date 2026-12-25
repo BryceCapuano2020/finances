@@ -1,5 +1,6 @@
 import { type LedgerWriter, opaqueRef, type Source, syncAccounts, todayIso } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
+import { dateStaleBalances } from "../../db/write/stale-balance.ts";
 import type { Env } from "../../env.ts";
 import { runSync, SKIPPED } from "../../sync.ts";
 import { emitFor } from "../../telemetry/context.ts";
@@ -164,6 +165,7 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
         { actor: SYNC_ACTOR },
       ),
     );
+    if (mapped.some((a) => a.balanceMissing)) await dateStaleBalances(ctx.db);
     await ctx.items.linkAccounts(
       item.itemId,
       mapped.map((a) => a.id),

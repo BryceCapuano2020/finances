@@ -20,3 +20,8 @@ it("takes each account's check from its own connection", () => {
 it("names the banks the owner has to sign in to, not ones that are down", () => {
   expect(banksToReconnect(items)).toEqual(["Old"]);
 });
+
+it("dates a balance the bank has stopped giving by its own day", () => {
+  const stale = { ...account("Good"), balanceMissing: "stale" as const };
+  expect(accountCheckAt(stale, items)).toBe("2030-01-01T00:00:00Z");
+});

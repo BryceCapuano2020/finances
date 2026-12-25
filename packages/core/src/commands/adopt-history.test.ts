@@ -159,4 +159,22 @@ describe("adopt_history", () => {
   it("refuses a missing account", () => {
     expect(() => memoryStore().plan(adoptHistory, input)).toThrow("account not found");
   });
+
+  it("keeps the history's last balance when the bank has given none", () => {
+    const store = ledger();
+    Object.assign(store.get("accounts", { id: MONARCH }) ?? {}, {
+      balance_cents: -41_250,
+      updated_at: "2030-03-02T12:00:00Z",
+    });
+    Object.assign(store.get("accounts", { id: PLAID }) ?? {}, {
+      balance_cents: 0,
+      balance_missing: "never",
+    });
+    store.run(adoptHistory, input);
+    expect(store.get("accounts", { id: PLAID })).toMatchObject({
+      balance_cents: -41_250,
+      balance_missing: "stale",
+      updated_at: "2030-03-02T12:00:00Z",
+    });
+  });
 });

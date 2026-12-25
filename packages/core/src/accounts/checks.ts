@@ -39,4 +39,7 @@ export const ownCheckAt = (account: Account): string =>
   account.bankLastReportedOn ?? account.updatedAt;
 
 export const accountCheckAt = (account: Account, items: readonly ConnectionCheck[]): string =>
-  account.bankLastReportedOn ?? itemFor(account, items)?.lastSyncedAt ?? account.updatedAt;
+  account.bankLastReportedOn ??
+  // A sync that gave no balance checked nothing about it.
+  (account.balanceMissing ? undefined : itemFor(account, items)?.lastSyncedAt) ??
+  account.updatedAt;
