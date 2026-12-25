@@ -93,6 +93,17 @@ describe("picks", () => {
     expect(view("transactionPicks", { query: { text: "nothing" } }).all).toBe(false);
   });
 
+  test("lists them in the order they are on screen", () => {
+    session.close();
+    const dates = ["2030-01-03", "2030-01-12", "2030-01-08"];
+    open(household({ transactions: dates.map((date, i) => row(`d${i}`, { date })) }));
+    const shown = view("transactions").groups.flatMap((g: { rows: { id: string }[] }) =>
+      g.rows.map((r) => r.id),
+    );
+    expect(shown).toEqual(["d1", "d2", "d0"]);
+    expect(view("transactionPicks").ids).toEqual(shown);
+  });
+
   test("offers no select all past the most at once", () => {
     session.close();
     open(household({ transactions: Array.from({ length: 501 }, (_, i) => row(`r${i}`)) }));

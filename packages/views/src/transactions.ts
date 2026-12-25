@@ -296,7 +296,8 @@ export const transactions: View = (context, params: Params = {}) => {
 export const transactionPicks: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { query, active } = filtersOf(view, queryOf(params));
-  const { rows } = listed(view, query, null, context.older ?? []);
+  const found = listed(view, query, null, context.older ?? []).rows;
+  const rows = groupByDay(found).flatMap((day) => day.items);
   const ids = rows.map((t) => t.id);
   return {
     ids,
