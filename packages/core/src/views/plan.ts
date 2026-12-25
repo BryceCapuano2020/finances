@@ -494,8 +494,11 @@ const planBuilder = (
   const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
   // Categories that gave money to Bills take their own figure, not the Breakdown's.
   const moved = new Set(
-    [...all].filter(([id, cents]) => inCategory.get(id) !== cents).map(([id]) => id),
+    [...all]
+      .filter(([id, cents]) => inCategory.get(id) !== cents)
+      .map(([id]) => (known.has(id) ? id : "")),
   );
+  const unmoved = (ids: string[]) => whole && !ids.some((id) => moved.has(id));
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
   return (showUnused) => {
@@ -538,8 +541,7 @@ const planBuilder = (
       const label = labels.get(c.id);
       if (label !== undefined && label !== c.name) row.view.label = label;
       if (outside) billedFromUnplanned += billed;
-      if (whole && !moved.has(c.id) && !(outside && billed))
-        row.sharedSpentCents = shared.get(c.id) ?? 0;
+      if (unmoved([c.id]) && !(outside && billed)) row.sharedSpentCents = shared.get(c.id) ?? 0;
       if (c.variability === "fixed")
         row.view.unbilledCents = shownCents(loose.get(c.id) ?? 0, whole);
       const used = row.capCents !== 0 || row.spentCents !== 0 || row.view.billed === true;
@@ -552,7 +554,7 @@ const planBuilder = (
     const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);
     if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0) {
       const row = exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage);
-      if (whole && !moved.has("")) row.sharedSpentCents = shared.get("") ?? 0;
+      if (unmoved([""])) row.sharedSpentCents = shared.get("") ?? 0;
       put(averages ? "flexible" : "unplanned", row);
     }
     const hiddenIds = snapshot.categories
@@ -570,7 +572,8 @@ const planBuilder = (
           }
         : undefined;
       const row = exactRow(HIDDEN_ROW, "Hidden", 0, 0, hiddenSpent, whole, hiddenAverage, true);
-      if (whole) row.sharedSpentCents = sum(hiddenIds.map((id) => shared.get(id) ?? 0));
+      if (unmoved(hiddenIds))
+        row.sharedSpentCents = sum(hiddenIds.map((id) => shared.get(id) ?? 0));
       const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
       if (averages ? !idle || showUnused : hiddenSpent !== 0)
         put(averages ? "flexible" : "unplanned", row);
@@ -581,7 +584,7 @@ const planBuilder = (
     const offSpent = sum(offIds.map((id) => spent.get(id) ?? 0));
     if (offSpent !== 0) {
       const row = exactRow(TURNED_OFF_ROW, "Turned off", 0, 0, offSpent, whole, undefined, true);
-      if (whole) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
+      if (unmoved(offIds)) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
       put("unplanned", row);
     }
 
