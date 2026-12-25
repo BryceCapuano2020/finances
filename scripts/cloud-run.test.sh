@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/cloud-run.sh
 . "$here/cloud-run.sh"
 from_merge() { local f; for f in "$@"; do eval "$(sed -n "/^$f()/,/^}/p" "$here/merge-pr.sh")"; done; }
-from_merge is_gate_file held_by_github hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land part failed_tests audit_evidence audits_without_evidence
+from_merge is_gate_file held_by_github hold_for_cloud stage cloud_stage cloud_mode cloud_off only_hidden_failed shadow_record ran_out out_of_time land load_now took part failed_tests audit_evidence audits_without_evidence
 eval "$(sed -n '/^has_holdouts()/p; /^checks_finished()/p; /^importers()/,/^}/p; /^failed_files()/,/^}/p; /^skip()/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -253,6 +253,7 @@ expect "the watchdog marks a stage it stops" "$(watched slow)" stopped
 expect "a stage that dies by itself has no mark" "$(watched dies)" "no mark"
 set -m; (logbase="$tmp/lint"; part check false) >/dev/null 2>&1 & wait $! 2>/dev/null; set +m
 expect "a check that dies in lint or types is a failure" "$(logbase="$tmp/lint"; cat "$logbase.failed"; ran_out && echo "out of time")" check
+expect "and it died by running, with no missing helper" "$(cat "$tmp/lint.check.log")" ""
 seen() { local n=0 line; for line in "$@"; do n=$((n + 1)); printf 'decided: audit\naudit: %s\n' "$line" >"$verify_dir/shadow/old-$n.txt"; done; }
 audit; go >/dev/null
 expect "a finished audit that agrees says so" "$(evidence 1)" agrees
