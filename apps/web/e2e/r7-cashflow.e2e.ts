@@ -124,14 +124,16 @@ test.describe("cash flow round 7", () => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
     await page.getByRole("button", { name: "Table" }).click();
-    const names = await page.locator(".flow-table tbody th").allInnerTexts();
-    expect(names.filter((name) => name === "Uncategorized")).toHaveLength(1);
+    await expect(page.getByRole("rowheader", { name: "Uncategorized", exact: true })).toHaveCount(
+      1,
+    );
   });
 
   test("table rows open the panel and each category sits under its group", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
     await page.getByRole("button", { name: "Table" }).click();
+    await expect(page.getByRole("rowheader", { name: "Saved", exact: true })).toBeVisible();
     const names = await page.locator(".flow-table tbody th").allInnerTexts();
     expect(names.indexOf("Groceries")).toBeGreaterThan(names.indexOf("Food"));
     expect(names.indexOf("Groceries")).toBeLessThan(names.indexOf("Saved"));
