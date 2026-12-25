@@ -32,11 +32,11 @@ describe("merchantTrends", () => {
   const trends = merchantTrends(snapshot, "food", "2030-12");
 
   it("nets each month of the category, oldest first", () => {
-    expect(trends.get("corner")?.slice(-3)).toEqual([500, 0, 1_200]);
+    expect(trends.get("Corner")?.slice(-3)).toEqual([500, 0, 1_200]);
   });
 
   it("leaves months before the first row empty and other categories out", () => {
-    expect(trends.get("corner")?.slice(0, 9)).toEqual(Array(9).fill(null));
-    expect([...trends.keys()]).toEqual(["corner"]);
+    expect(trends.get("Corner")?.slice(0, 9)).toEqual(Array(9).fill(null));
+    expect([...trends.keys()]).toEqual(["Corner"]);
   });
 });

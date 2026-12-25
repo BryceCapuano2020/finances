@@ -17,4 +17,6 @@ test("Merchant trend draws a line beside top merchants only while on", async ({ 
   await page.locator("label.switch", { hasText: "Merchant trend" }).click();
   await openCategory(page);
   await expect(lines(page).first()).toBeAttached();
+  const spark = page.locator("a.obj-row[data-merchant-link] svg[role=img]").first();
+  expect((await spark.boundingBox())?.width).toBeLessThanOrEqual(56);
 });

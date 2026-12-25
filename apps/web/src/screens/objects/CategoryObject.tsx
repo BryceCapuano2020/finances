@@ -100,12 +100,14 @@ const Merchants = ({
               <MerchantLogo name={r.name} url={logos.get(r.id)} />
               <span className="obj-row-main">{r.name}</span>
               {trends ? (
-                <Sparkline
-                  values={trends.get(r.id) ?? []}
-                  width={56}
-                  height={16}
-                  label={`${r.name} spending, 12 months`}
-                />
+                <span style={{ width: 56, flex: "none" }}>
+                  <Sparkline
+                    values={trends.get(r.id) ?? []}
+                    width={56}
+                    height={16}
+                    label={`${r.name} spending, 12 months`}
+                  />
+                </span>
               ) : null}
               <span className="num">{formatDollars(r.cents)}</span>
             </a>
