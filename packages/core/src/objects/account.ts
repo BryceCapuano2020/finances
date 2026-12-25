@@ -27,6 +27,7 @@ export const accountObject = {
     balanceCents: { column: "balance_cents", kind: "cents", editable: false },
     updatedAt: { column: "updated_at", kind: "timestamp", editable: false },
     closedOn: { column: "closed_on", kind: "date", nullable: true, editable: false },
+    openedOn: { column: "opened_on", kind: "date", nullable: true, editable: false },
     mask: { column: "mask", kind: "text", nullable: true, editable: false },
     officialName: { column: "official_name", kind: "text", nullable: true, editable: false },
     bankLastReportedOn: {

@@ -7,6 +7,12 @@ export {
 } from "./backfill-bank-rows.ts";
 export { closeAccount } from "./close-account.ts";
 export {
+  type CreateAccount,
+  createAccount,
+  createAccountArgs,
+} from "./create-account.ts";
+export { type DeleteAccount, deleteAccount } from "./delete-account.ts";
+export {
   deleteTransactions,
   deleteTransactionsArgs,
   type TransactionsDeletion,

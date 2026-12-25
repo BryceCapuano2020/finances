@@ -54,7 +54,7 @@ export const planBackfill = (
   start: IsoDate,
 ): BackfillPlan | null => {
   if (!first) return null;
-  if (account?.closedOn || start >= first.date) return null;
+  if (account?.closedOn || account?.openedOn || start >= first.date) return null;
   if (!account || !WALKS_TRANSACTIONS.has(account.type)) {
     return { start, valueAt: () => first.balanceCents, changeDates: [], flat: true };
   }
