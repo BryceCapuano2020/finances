@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { windowed } from "../budget/older.ts";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Rule, Snapshot, Transaction } from "../domain.ts";
 import { analyzeRules } from "./analyze.ts";
@@ -55,6 +56,13 @@ describe("ruleActivity", () => {
 
   test("a match before the 12 months averages over all of them", () => {
     expect(ruleActivity(snapshot(rows), "r1", TODAY).average).toBe(0);
+  });
+
+  test("counts since the first loaded day, whatever the rule matched", () => {
+    const full = snapshot([...rows, tx("start", "2025-03-09", { merchant: "Elsewhere" })]);
+    expect(ruleActivity(full, "r1", TODAY).since).toBe("2025-03");
+    expect(ruleActivity(windowed(full, "2025-12-01"), "r1", TODAY).since).toBe("2025-12");
+    expect(ruleActivity(snapshot([]), "r1", TODAY).since).toBeNull();
   });
 
   test("a rule that wins nothing, and a rule that is gone", () => {

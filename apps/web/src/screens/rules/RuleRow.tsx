@@ -2,6 +2,7 @@ import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
 import { CircleSlash, GripVertical } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { ruleHref } from "../../lib/hashRoute.ts";
 import { type DropPlace, thenView, whenView } from "../../lib/ruleView.ts";
 
 export interface RuleRowProps {
@@ -113,7 +114,12 @@ export const RuleRow = (p: RuleRowProps) => {
         ))}
         {then.none ? <span className="rule-note muted">No actions</span> : null}
       </div>
-      <div className="rule-matches num">
+      <a
+        className="rule-matches num"
+        href={ruleHref(rule.id)}
+        aria-label={`Rule ${p.number} matches, ${status ?? stats.matchIds.length}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {stats.unused ? (
           <span
             className="rule-flag"
@@ -129,7 +135,7 @@ export const RuleRow = (p: RuleRowProps) => {
         ) : (
           <span className={stats.matchIds.length ? "" : "muted"}>{stats.matchIds.length}</span>
         )}
-      </div>
+      </a>
     </div>
   );
 };

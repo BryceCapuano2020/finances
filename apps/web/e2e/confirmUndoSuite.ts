@@ -212,7 +212,7 @@ export const defineConfirmUndoTests = () => {
         const links = ui.row.getByRole("link");
         await expect(links).toHaveText([/Corner Deli/, /Rule Coffee/, /Bill Rent/]);
         await expect(links.nth(0)).toHaveAttribute("href", "#/spending/transactions?tx=t-old");
-        await expect(links.nth(1)).toHaveAttribute("href", "#/settings/rules?rule=rule1");
+        await expect(links.nth(1)).toHaveAttribute("href", "#/settings/rules/view/rule1");
         await expect(links.nth(2)).toHaveAttribute("href", "#/budget/bills/bill1");
       });
 

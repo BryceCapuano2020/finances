@@ -33,8 +33,8 @@ test("the transaction detail shows the rule that set the category and links to i
   await expect(source).toContainText("Coffee");
   await page.screenshot({ path: shot("source-1440") });
   await source.click();
-  await expect(page).toHaveURL(/settings\/rules\?rule=rule2/);
-  await expect(page.getByRole("complementary", { name: "Edit rule" })).toBeVisible();
+  await expect(page).toHaveURL(/settings\/rules\/view\/rule2/);
+  await expect(page.locator("main h1")).toContainText("Coffee");
 });
 
 test("rules flag and sources fit at 375", async ({ page }) => {

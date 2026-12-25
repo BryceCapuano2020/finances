@@ -82,6 +82,7 @@ export const useRuleActions = () => {
     restoredFirst.current = null;
     const order = latest.current.map((r) => r.id);
     const gone = new Set(removed.map((r) => r.id));
+    latest.current = latest.current.filter((r) => !gone.has(r.id));
     announce(
       () =>
         run(() =>
