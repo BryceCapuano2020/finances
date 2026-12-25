@@ -22,6 +22,7 @@ import {
   row,
   rowOf,
   running,
+  settled,
 } from "./refreshBank.ts";
 
 const SIZES = [
@@ -42,6 +43,7 @@ export const defineRefreshScrollTests = () => {
         await page.evaluate(() => window.scrollTo(0, 600));
         const anchor = page.locator(".tx-block").nth(14);
         const id = await anchor.getAttribute("data-tx-id");
+        await settled(anchor);
         const before = (await rowOf(page, id ?? "").boundingBox())?.y ?? 0;
         await running(page);
         await bank.release();
@@ -101,6 +103,7 @@ export const defineRefreshListTests = () => {
     });
     await openRow(page, other.id);
     await page.evaluate(() => window.scrollTo(0, 300));
+    await settled(rowOf(page, other.id));
     const y = await page.evaluate(() => window.scrollY);
     await button(page).dispatchEvent("click");
     await bank.release();
