@@ -70,17 +70,21 @@ const listedAgain = (db: D1Database, seen: string[]) =>
     )
     .bind(JSON.stringify(seen));
 
-// An answer with no row of an account says nothing about how far back it reaches, so a row it
-// leaves out is only marked, and removed when a later day's answer leaves it out too.
-const missing = async (db: D1Database, { seen, quiet, today }: Listed) => {
-  if (seen.length === 0 || quiet.accounts.length === 0) return { gone: [], marks: [] };
+// An answer with no row of an account says nothing about how far back it reaches for that account,
+// so a row it leaves out is only marked, and removed when a later day's answer leaves it out too.
+// The bank's earliest row of any account is as far back as such an answer can speak.
+const missing = async (db: D1Database, { seen, quiet, earliest, today }: Listed) => {
+  const [reach] = [...earliest.values()].sort();
+  const accounts = quiet.accounts.filter((id) => !earliest.has(id));
+  if (reach === undefined || accounts.length === 0) return { gone: [], marks: [] };
+  const since = reach > quiet.since ? reach : quiet.since;
   const { results } = await db
     .prepare(
       `SELECT plaid_id, missed_on FROM investment_flows
        WHERE account_id IN (SELECT value FROM json_each(?1)) AND date >= ?2 AND date <= ?3
          AND plaid_id NOT IN (SELECT value FROM json_each(?4))`,
     )
-    .bind(JSON.stringify(quiet.accounts), quiet.since, today, JSON.stringify(seen))
+    .bind(JSON.stringify(accounts), since, today, JSON.stringify(seen))
     .all<{ plaid_id: string; missed_on: string | null }>();
   const first = results.filter((r) => r.missed_on === null).map((r) => r.plaid_id);
   return {

@@ -84,3 +84,17 @@ it("keeps a row older than a month's re-read, which the bank may have forgotten"
   await sync("2030-10-31");
   expect(await sync("2030-11-01")).toHaveLength(1);
 });
+
+it("keeps an account's older row while its answer has newer ones, which may be all the bank remembers", async () => {
+  const older = row("older", "a1", "2030-10-10");
+  const newer = row("newer", "a1", "2030-10-28");
+  await sync("2030-10-29", { rows: [older, newer] });
+  await sync("2030-10-30", { rows: [newer] });
+  expect(await sync("2030-10-31", { rows: [newer] })).toHaveLength(2);
+});
+
+it("keeps a quiet account's row older than every row the bank answered with", async () => {
+  await sync("2030-10-30", { rows: [other, row("old", "a1", "2030-10-15")] });
+  await sync("2030-10-31");
+  expect(await sync("2030-11-01")).toHaveLength(1);
+});
