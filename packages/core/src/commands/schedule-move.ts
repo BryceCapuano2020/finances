@@ -1,5 +1,6 @@
 import type { IsoDate, RecurringStream, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
+import { pairedIds } from "../flows/net.ts";
 import {
   billsIn,
   type History,
@@ -384,6 +385,7 @@ const undecided = (
     sources.today,
     sources.snapshot.categories,
     sources.snapshot.transactions,
+    pairedIds(sources.snapshot),
   ).map(savable);
   for (const stream of sources.streams) {
     if (decided.has(stream.id) || stream.rejected) continue;

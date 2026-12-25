@@ -18,7 +18,8 @@ const SAME_PRICE_PERCENT = 10;
 const TRANSFER_GAP_DAYS = 5;
 const CARD_PAYMENT = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
 
-const movesMoney = (rows: Transaction[], categories: Category[]) => {
+/** `paired` is what the totals already leave out, so an offer never disagrees with them. */
+const movesMoney = (rows: Transaction[], categories: Category[], paired: ReadonlySet<string>) => {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const marked = (t: Transaction): boolean =>
     t.providerCategory === CARD_PAYMENT ||
@@ -26,6 +27,7 @@ const movesMoney = (rows: Transaction[], categories: Category[]) => {
     (t.categoryId === null && (t.providerCategory?.startsWith("TRANSFER_") ?? false));
   const legs = rows.filter(marked);
   return (t: Transaction): boolean =>
+    paired.has(t.id) ||
     marked(t) ||
     (t.categoryId === null &&
       legs.some(
@@ -88,9 +90,10 @@ const renameFinder = (
   today: IsoDate,
   entries: ScheduleEntry[],
   categories: Category[],
+  paired: ReadonlySet<string>,
   guessFor: (entry: ScheduleEntry) => boolean,
 ) => {
-  const moved = movesMoney(rows, categories);
+  const moved = movesMoney(rows, categories, paired);
   const rowsNamed = byName(rows, namesOf);
   const listedAs = byName(
     entries.filter((e) => e.state !== "suggested"),
@@ -156,10 +159,11 @@ export const offeredPayees = (
   transactions: Transaction[],
   today: IsoDate,
   categories: Category[],
+  paired: ReadonlySet<string> = new Set(),
 ): string[] => {
   const rows = booked(transactions, today);
   const filed = (e: ScheduleEntry) => e.categoryId !== null;
-  const renamed = renameFinder(rows, today, entries, categories, filed);
+  const renamed = renameFinder(rows, today, entries, categories, paired, filed);
   return current(entries, today).flatMap((e) => renamed(e)?.merchant ?? []);
 };
 
@@ -170,6 +174,7 @@ export const editsFrom = (
   today: IsoDate,
   duesIn: (from: IsoDate, to: IsoDate) => Due[],
   categories: Category[],
+  paired: ReadonlySet<string> = new Set(),
 ): ProposedEdit[] => {
   const rows = booked(transactions, today);
   const dues = new Map<string, Due[]>();
@@ -179,7 +184,7 @@ export const editsFrom = (
     else dues.set(due.entryId, [due]);
   }
   const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  const renamed = renameFinder(rows, today, entries, categories, () => false);
+  const renamed = renameFinder(rows, today, entries, categories, paired, () => false);
   return current(entries, today).flatMap((entry): ProposedEdit[] => {
     const named = renamed(entry);
     if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
@@ -195,7 +200,8 @@ export const proposeEdits = (
   transactions: Transaction[],
   today: IsoDate,
   categories: Category[] = [],
+  paired: ReadonlySet<string> = new Set(),
 ): ProposedEdit[] => {
   const dues = settler(entries, transactions, today);
-  return editsFrom(entries, transactions, today, dues, categories);
+  return editsFrom(entries, transactions, today, dues, categories, paired);
 };
