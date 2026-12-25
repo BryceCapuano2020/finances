@@ -22,8 +22,6 @@ export const useAccountRows = (id: string, wanted: number) => {
     [allAccounts, id],
   );
   const accountIds = accountRowIds(source(snapshot.transactions), id);
-  const since = snapshot.older?.starts
-    ?.flatMap((s) => (accountIds.includes(s.accountId) ? [s.date] : []))
-    .sort()[0];
-  return { accountIds, ...useListedRows(listed, since, wanted) };
+  const older = !!snapshot.older?.starts?.some((s) => accountIds.includes(s.accountId));
+  return { accountIds, ...useListedRows(listed, older, wanted) };
 };

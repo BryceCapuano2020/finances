@@ -37,7 +37,7 @@ export const PersonObject = ({ id, variant, onClose }: ObjectProps) => {
     (from: Snapshot) => brandTransactions(personRows(coreSnapshot(from), id)),
     [id],
   );
-  const since = snapshot.older?.starts?.map((start) => start.date).sort()[0];
+  const older = !!snapshot.older?.starts?.length;
   const started = useCallback(
     (from: Snapshot) => personStartKnown(coreSnapshot(from), id, today),
     [id, today],
@@ -49,7 +49,7 @@ export const PersonObject = ({ id, variant, onClose }: ObjectProps) => {
     more,
     loading,
     failed,
-  } = useListedRows(listed, since, wanted, started);
+  } = useListedRows(listed, older, wanted, started);
   const summary = useMemo(() => personSummary(coreSnapshot(full), id, today), [full, id, today]);
   const [picked, setPicked] = useState<Direction | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
