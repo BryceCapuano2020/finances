@@ -1,4 +1,5 @@
 import type { Account, Cents, DatedBalance, IsoDate } from "../domain.ts";
+import { oldMoney } from "../networth/gap.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import type { ValuePoint } from "./benchmark.ts";
@@ -31,6 +32,36 @@ const valueSeries = (
   return firstValued < 0 ? [] : joined.slice(firstValued);
 };
 
+const countedTwice = (
+  { balances, takeovers = new Map() }: InvestmentInput,
+  rows: InvestmentReturns["accounts"],
+): Cents => {
+  const sorted = [...balances].sort((a, b) => a.date.localeCompare(b.date));
+  const own = (id: string) => sorted.filter((b) => b.accountId === id);
+  return [...takeovers].reduce((total, [day, chains]) => {
+    const moved = chains.flatMap((ids) => {
+      const row = rows.find((r) => ids.includes(r.accountId));
+      if (!row?.startDate || row.startDate >= day) return [];
+      const before = own(row.accountId).findLast((b) => b.date < day);
+      const after = own(row.accountId).find((b) => b.date >= day);
+      return before && after ? [{ before, after }] : [];
+    });
+    const joined = rows
+      .filter((r) => !chains.flat().includes(r.accountId) && own(r.accountId)[0]?.date === day)
+      .map((r) => r.startValueCents ?? 0);
+    const fill = oldMoney(
+      moved.map((m) => ({ before: m.before.balanceCents, after: m.after.balanceCents })),
+      joined,
+      moved
+        .map((m) => m.before.date)
+        .sort()
+        .at(-1),
+      day,
+    );
+    return joined.reduce((sum, cents) => sum + fill(cents), total);
+  }, 0);
+};
+
 export interface PortfolioReturns extends InvestmentReturns {
   series: ValuePoint[];
   /** What was paid in up to the shared day, a move between accounts counted at both ends. */
@@ -55,7 +86,8 @@ export const portfolioReturns = (
     oneSidedMoves(input.balances, input.flows, startDate, asOf).concerned.size === 0;
   const contributions = told ? contributionsSummary(paidIn, "", asOf) : null;
   // Money moved into a new account is in the start of both, so the total starts without it.
-  const twice = contributionsSummary(received, "", asOf).netCents;
+  const twice =
+    contributionsSummary(received, "", asOf).netCents + countedTwice(input, returns.accounts);
   const startValueCents =
     portfolio.startValueCents === null ? null : portfolio.startValueCents - twice;
   return {

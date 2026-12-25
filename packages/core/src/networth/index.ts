@@ -12,6 +12,7 @@ export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 export { onePairPerRow } from "./own-moves.ts";
 export { rangeSeries } from "./range.ts";
+export { takeoverChains } from "./replaced.ts";
 export { staleAccounts } from "./stale.ts";
 export {
   alignBands,
@@ -44,6 +45,7 @@ import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "
 import { upperBound } from "./bisect.ts";
 import { ownMoves } from "./own-moves.ts";
 import { rowsByAccount } from "./read-early.ts";
+import { takeoverChains } from "./replaced.ts";
 import { smoothDips } from "./smooth.ts";
 import { type WealthBand, wealthBand } from "./timeline.ts";
 
@@ -124,6 +126,16 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   });
 };
 
+const importDates = ({ accounts, balances }: NetWorthInput): Map<IsoDate, IsoDate> =>
+  new Map(
+    [...takeoverChains(accounts)].flatMap(([day, chains]): [IsoDate, IsoDate][] => {
+      const ids = new Set(chains.flat());
+      const dates = balances.filter((b) => ids.has(b.accountId) && b.date < day).map((b) => b.date);
+      const last = dates.sort().at(-1);
+      return last ? [[day, last]] : [];
+    }),
+  );
+
 const bandPoint = (date: IsoDate, totals: Record<WealthBand, Cents>): NetWorthBandPoint => ({
   date,
   cashCents: totals.cash,
@@ -163,12 +175,16 @@ export const netWorthSeries = (
     .filter((d) => d >= from && d <= to && d >= earliest)
     .sort();
   const live = opts.liveEnd && reachesLatestBalance(input.balances, to);
-  const split = (accountCents: Record<string, Cents>) => (opts.perAccount ? { accountCents } : {});
+  const imported = importDates(input);
+  const split = (date: IsoDate, accountCents: Record<string, Cents>) => {
+    const importedOn = imported.get(date);
+    return opts.perAccount ? { accountCents, ...(importedOn ? { importedOn } : {}) } : {};
+  };
   const points = dates.map((date): NetWorthBandPoint => {
     if (live && date === to) {
       const open = input.accounts.filter((a) => !a.closedOn);
       const cents = Object.fromEntries(open.map((a) => [a.id, a.balanceCents]));
-      return { ...bandPoint(date, liveTotals(input.accounts)), ...split(cents) };
+      return { ...bandPoint(date, liveTotals(input.accounts)), ...split(date, cents) };
     }
     const totals = emptyTotals();
     const byAccount: Record<string, Cents> = {};
@@ -181,7 +197,7 @@ export const netWorthSeries = (
     const backfilled = timelines.filter((t) => t.backfilled && t.start === date);
     return {
       ...bandPoint(date, totals),
-      ...split(byAccount),
+      ...split(date, byAccount),
       ...(opts.perAccount && backfilled.length > 0
         ? { backfilled: backfilled.map((t) => t.accountId) }
         : {}),
