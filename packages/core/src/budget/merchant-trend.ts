@@ -17,17 +17,20 @@ export const merchantTrends = (
   ).filter((m) => m < monthOf(snapshot.asOf));
   const blank = months.map((m) => (first && m >= monthOf(first) ? 0 : null));
   const trends = new Map<string, (Cents | null)[]>();
-  const tooNew = new Set<string>();
-  months.forEach((m, i) => {
+  const seasoned = new Set<string>();
+  const start = first && monthOf(first) < (months[0] ?? month) ? monthOf(first) : months[0];
+  const lastSeasoned = months.at(-MIN_FULL_MONTHS) ?? "";
+  for (let m = start; m && m <= (months.at(-1) ?? ""); m = addMonths(m, 1)) {
+    const i = months.indexOf(m);
     for (const row of countedSpending(snapshot, m, true)) {
       if (row.categoryId !== categoryId) continue;
       const id = sourceMerchantOf(row);
-      if (!trends.has(id) && months.length - i < MIN_FULL_MONTHS) tooNew.add(id);
+      if (m <= lastSeasoned) seasoned.add(id);
+      if (i < 0) continue;
       const trend = trends.get(id) ?? [...blank];
       trend[i] = (trend[i] ?? 0) - row.amountCents;
       trends.set(id, trend);
     }
-  });
-  for (const id of tooNew) trends.delete(id);
-  return trends;
+  }
+  return new Map([...trends].filter(([id]) => seasoned.has(id)));
 };

@@ -47,6 +47,12 @@ describe("merchantTrends", () => {
     expect([...trends.keys()]).toEqual(["Corner"]);
   });
 
+  it("counts purchases older than the line when judging how new a merchant is", () => {
+    const rows = [row("2029-06-05", "Kiosk", -100), row("2030-11-05", "Kiosk", -200)];
+    const seasoned = merchantTrends({ ...snapshot, transactions: rows }, "food", "2030-12");
+    expect(seasoned.get("Kiosk")?.at(-1)).toBe(200);
+  });
+
   it("keeps a past month, which is full", () => {
     const past = merchantTrends(snapshot, "food", "2030-11").get("Corner");
     expect(past).toHaveLength(12);
