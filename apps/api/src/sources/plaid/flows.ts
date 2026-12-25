@@ -1,4 +1,5 @@
 import { addDays, type InvestmentFlow, type IsoDate } from "@finances/core";
+import { removeFlows } from "../../db/write/flow-removal.ts";
 import type { PlaidApi } from "./client.ts";
 import { type DatedFlow, listedTwice } from "./flow-twice.ts";
 import { boundaryOf, ORDINARY_ACCOUNTS } from "./flow-types.ts";
@@ -206,9 +207,7 @@ export const syncFlows = async (
     (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date < decided),
   );
   await db.batch([
-    db
-      .prepare("DELETE FROM investment_flows WHERE plaid_id IN (SELECT value FROM json_each(?))")
-      .bind(JSON.stringify([...twice])),
+    removeFlows(db, twice),
     ...flowWrites(db, flows),
     ...depositReadWrites(db, ids, earliest, today),
     ...unclearWrites(db, ids, unclear, pending),
