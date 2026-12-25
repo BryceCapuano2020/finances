@@ -158,6 +158,7 @@ describe("replacementView while an account waits for the bank", () => {
     itemId: "item-1",
     status: "preview",
     netWorthCents: 6_000_000,
+    earlierCents: { m1: 6_000_000 },
     wholes: [{ id: "m1", name: "Old", cents: 6_000_000, since: null, counted: [] }],
     accounts: [
       {

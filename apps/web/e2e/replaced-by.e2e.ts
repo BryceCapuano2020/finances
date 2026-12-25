@@ -193,7 +193,7 @@ test("connects an investment account to the imported one in the card alone", asy
   await expect(row).toContainText("Matched");
   const body = await confirmed(page, sent);
   expect(body.matches).toEqual({ "p-401k": whole.id });
-  expect(body).toMatchObject({ seen: { now: 6_000_000, after: 5_900_000, left: 100_000 } });
+  expect(body).toMatchObject({ seen: { now: 6_000_000, after: 5_900_000, left: 0 } });
   expect(body).not.toHaveProperty("parts");
   expect(body).not.toHaveProperty("finished");
 });

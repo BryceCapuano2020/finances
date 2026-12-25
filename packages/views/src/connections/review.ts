@@ -141,6 +141,24 @@ export interface Replaced {
 
 export const NOTHING_REPLACED: Replaced = { parts: {}, chosenAll: new Set() };
 
+const sentChoices = (
+  picks: Picks,
+  { parts, finished = [], matches = {} }: Pick<Replaced, "parts" | "finished" | "matches">,
+) => {
+  const taken = new Set(Object.values(picks));
+  const chosen = Object.entries(parts).filter(
+    ([account, whole]) => picks[account] === null && !taken.has(whole),
+  );
+  const closed = finished.filter((id) => chosen.some(([, whole]) => whole === id));
+  return {
+    matches: Object.fromEntries(
+      Object.entries(picks).map(([account, pick]) => [account, matches[account] ?? pick ?? null]),
+    ),
+    ...(chosen.length > 0 && { parts: Object.fromEntries(chosen) }),
+    ...(closed.length > 0 && { finished: closed }),
+  };
+};
+
 export const replacementView = (
   preview: LinkPreview,
   picks: Picks,
@@ -163,13 +181,14 @@ export const replacementView = (
       return waits && !close ? [whole.id] : [];
     }),
   );
+  const read = {
+    netWorthCents: preview.netWorthCents ?? 0,
+    earlierCents: preview.earlierCents ?? {},
+    wholes: preview.wholes ?? [],
+    accounts: preview.accounts,
+  };
   const figures = linkWorth(
-    {
-      netWorthCents: preview.netWorthCents ?? 0,
-      earlierCents: preview.earlierCents ?? {},
-      wholes: offered,
-      accounts: preview.accounts,
-    },
+    { ...read, wholes: offered },
     { matches: picks, parts, finished: [...chosenAll].filter((id) => !held.has(id)) },
   );
   const investments = preview.accounts.filter((a) => a.type === "investment");
@@ -206,23 +225,23 @@ export const replacementView = (
   const kept = Object.fromEntries(Object.entries(parts).filter(([id]) => !matches[id]));
   const shown = preview.netWorthCents !== undefined;
   const answered = !unanswered && missingPicks(picks) === 0;
+  const sent = { parts: kept, finished, matches };
+  const worth = linkWorth(read, sentChoices(picks, sent));
   return {
     cards,
     unanswered,
     roles,
     netWorth: shown
       ? {
-          now: figures.netWorth.now,
-          after: answered ? figures.netWorth.after : null,
-          difference: answered ? figures.netWorth.difference : null,
+          now: worth.netWorth.now,
+          after: answered ? worth.netWorth.after : null,
+          difference: answered ? worth.netWorth.difference : null,
         }
       : null,
     replaced: {
       ...replaced,
-      parts: kept,
-      finished,
-      matches,
-      ...(shown && answered && { seen: seenOf(figures) }),
+      ...sent,
+      ...(shown && answered && { seen: seenOf(worth) }),
     },
   };
 };
@@ -267,23 +286,12 @@ export const untickFor = (
 export const confirmBody = (
   picks: Picks,
   accepted: ReadonlySet<string>,
-  { parts, finished = [], matches = {}, seen }: Replaced = NOTHING_REPLACED,
-) => {
-  const taken = new Set(Object.values(picks));
-  const chosen = Object.entries(parts).filter(
-    ([account, whole]) => picks[account] === null && !taken.has(whole),
-  );
-  const closed = finished.filter((id) => chosen.some(([, whole]) => whole === id));
-  return {
-    matches: Object.fromEntries(
-      Object.entries(picks).map(([account, pick]) => [account, matches[account] ?? pick ?? null]),
-    ),
-    likelyAccepted: [...accepted],
-    ...(seen && { seen }),
-    ...(chosen.length > 0 && { parts: Object.fromEntries(chosen) }),
-    ...(closed.length > 0 && { finished: closed }),
-  };
-};
+  replaced: Replaced = NOTHING_REPLACED,
+) => ({
+  ...sentChoices(picks, replaced),
+  likelyAccepted: [...accepted],
+  ...(replaced.seen && { seen: replaced.seen }),
+});
 
 export type AccountTag = "sure" | "new" | "picked" | "pick";
 
