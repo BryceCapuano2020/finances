@@ -81,6 +81,10 @@ const isSignIn = (res: Response) =>
   Boolean(res.headers.get("content-type")?.includes("text/html"));
 
 const refuse = (method: string, path: string, res: Response, text: string) => {
+  if (res.status === 414) {
+    reportError(codeFromStatus(res.status), { surface: "fetch", status: res.status });
+    throw new ApiError(res.status, "Too many picks to load. Remove some.");
+  }
   if (isSignIn(res)) {
     reportError("access_expired", { surface: "fetch", status: res.status });
     throw expired();
