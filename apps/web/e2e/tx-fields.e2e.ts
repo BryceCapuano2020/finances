@@ -20,6 +20,10 @@ const writes = (page: Page) => {
 const openList = async (page: Page, overrides?: Parameters<typeof openLive>[2]) => {
   await openLive(page, "/spending/transactions", overrides);
   await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
+  // Headless WebKit can send the mouseup of a click to a day box that skips rendering, not to
+  // the row in it, right after scrolling there. The drawer then never opens. Nothing here tests
+  // skipped rendering, so every box is drawn.
+  await page.addStyleTag({ content: ".day-rows { content-visibility: visible !important; }" });
 };
 
 const openRow = async (page: Page, text?: string) => {
