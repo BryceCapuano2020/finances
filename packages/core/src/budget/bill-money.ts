@@ -2,7 +2,7 @@ import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { OlderSpend, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
-import { duesIn, LONGEST_LATE_MONTHS } from "./dues.ts";
+import { countedEntries, duesIn, LONGEST_LATE_MONTHS } from "./dues.ts";
 
 const isFixed = (snapshot: Snapshot): ((categoryId: string | null) => boolean) => {
   const ids = new Set(
@@ -12,6 +12,7 @@ const isFixed = (snapshot: Snapshot): ((categoryId: string | null) => boolean) =
 };
 
 const takenByBills = (snapshot: Snapshot): Map<string, number> => {
+  if (countedEntries(snapshot).length === 0) return new Map();
   const first = snapshot.transactions.reduce(
     (date, t) => (t.date < date ? t.date : date),
     snapshot.asOf,
