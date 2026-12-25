@@ -226,7 +226,14 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
     .map(({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 });
   return {
     ...pinned,
-    ...(pinned.older ? { older: olderWhere(pinned.older, (t) => kept(t) && !t.paired) } : {}),
+    ...(pinned.older
+      ? {
+          older: olderWhere(pinned.older, (t) => {
+            const counts = t.part === undefined ? t : { categoryId: t.part };
+            return kept(counts) && !t.paired;
+          }),
+        }
+      : {}),
     transactions: countedAs(rows, counted),
   };
 };

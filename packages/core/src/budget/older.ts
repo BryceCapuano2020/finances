@@ -56,11 +56,13 @@ const startsBefore = (
   paired: ReadonlySet<string>,
 ): NonNullable<OlderSpend["starts"]> => {
   const starts = new Map<string, NonNullable<OlderSpend["starts"]>[number]>();
-  for (const { id, accountId, categoryId, date } of rows) {
+  for (const { id, accountId, categoryId, date, splits = [] } of rows) {
     const own = paired.has(id) ? { paired: true } : {};
-    const key = JSON.stringify([accountId, categoryId, own]);
-    if (date < (starts.get(key)?.date ?? "9999"))
-      starts.set(key, { accountId, categoryId, date, ...own });
+    for (const part of [{}, ...splits.map((s) => ({ part: s.categoryId }))]) {
+      const key = JSON.stringify([accountId, categoryId, own, part]);
+      if (date < (starts.get(key)?.date ?? "9999"))
+        starts.set(key, { accountId, categoryId, date, ...own, ...part });
+    }
   }
   return [...starts.values()];
 };

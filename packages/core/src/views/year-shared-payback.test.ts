@@ -214,3 +214,36 @@ it("the usual month sees split parts of charges filed as fixed", () => {
   for (const snapshot of [s, loaded(s)])
     expect(flexibleAverage(snapshot, "2031-01", TODAY, historyStart(TODAY)).monthCents).toBe(1000);
 });
+
+it("an older split part starts the flexible history, loaded or full", () => {
+  const spend = (month: string, cents: number) => ({
+    ...shared.transactions[1],
+    id: `plaid:${month}`,
+    date: `${month}-05`,
+    amountCents: -cents,
+    categoryId: "food",
+  });
+  const split = {
+    ...spend("2030-03", 3000),
+    categoryId: "rent",
+    splits: [
+      { categoryId: "rent", amountCents: -2000 },
+      { categoryId: "food", amountCents: -1000 },
+    ],
+  };
+  const full = {
+    ...shared,
+    paybackLinks: [],
+    transactions: [
+      split,
+      spend("2030-05", 6000),
+      spend("2030-06", 7000),
+      spend("2030-07", 8000),
+      spend("2030-08", 9000),
+    ],
+  } as unknown as Snapshot;
+  const from = "2030-04-01";
+  const cut: Snapshot = JSON.parse(JSON.stringify(windowed(full, from)));
+  const avg = (s: Snapshot) => yearView(s, 2030, TODAY, from, "2030-09").avgCents;
+  expect([avg(full), avg(cut)]).toEqual([6500, 6500]);
+});
