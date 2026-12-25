@@ -1,5 +1,6 @@
 import {
   addTransaction,
+  correctBalance,
   type IsoDate,
   NEW_HAND_ACCOUNTS,
   type NewHandAccount,
@@ -68,6 +69,20 @@ export const ledgerAddRoutes = (
             },
           }
         : {}),
+    });
+    if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
+    return outcome.message === "account not found"
+      ? notFound("account")
+      : badRequest(outcome.message);
+  });
+
+  app.post("/accounts/:id/balance", async (c) => {
+    const body = ((await c.req.json().catch(() => null)) ?? {}) as { balance_cents?: unknown };
+    if (!Number.isSafeInteger(body.balance_cents)) return badRequest("body needs balance_cents");
+    const outcome = await store().run(correctBalance, {
+      account_id: c.req.param("id"),
+      balance_cents: body.balance_cents,
+      today: today(c),
     });
     if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
     return outcome.message === "account not found"

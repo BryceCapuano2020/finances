@@ -358,6 +358,11 @@ const CASES: Record<string, (w: World) => object[]> = {
     })),
   delete_account: () =>
     [H1, "Zzyx Vault", "Zzy", "nothing", "a1", "a3"].map((account) => ({ account })),
+  set_balance: () =>
+    [H1, "Zzyx Vault", "Zzy", "nothing", "a1", "a3"].map((account) => ({
+      account,
+      balance_cents: 100,
+    })),
   create_account: () => [{ name: "Wallet", type: "cash", balance_cents: 0 }],
   update_account: () => [
     { account: H1, name: "Mine" },

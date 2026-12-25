@@ -228,3 +228,67 @@ describe("a day typed wrong", () => {
     expect(await f.call("update_transactions", moved)).toMatchObject({ ok: false });
   });
 });
+
+describe("setting the balance of an account made by hand", () => {
+  const made = async () => {
+    const f = await writeFixture();
+    await f.call("create_account", { name: "Wallet", type: "cash", balance_cents: 5_000 });
+    const account = async () =>
+      (await f.ledger.accounts()).find((a) => a.name === "Wallet") as { balanceCents: number };
+    const set = (balance_cents: number) =>
+      f.call("set_balance", { account: "Wallet", balance_cents });
+    const rows = async () =>
+      (await f.ledger.transactions({ limit: 500 })).filter(
+        (t) => t.merchant === "Balance correction",
+      );
+    const flows = async () => (await f.call("get_cash_flow", {})) as unknown;
+    return { ...f, account, set, rows, flows };
+  };
+
+  it("writes a visible row that one Undo removes", async () => {
+    const f = await made();
+    const before = await f.dump();
+    expect(await f.set(3_200)).toMatchObject({ ok: true });
+    expect((await f.account()).balanceCents).toBe(3_200);
+    expect(await f.rows()).toMatchObject([
+      { amountCents: -1_800, categoryId: "balance-correction", reviewed: true },
+    ]);
+    const change = (await f.ledger.changes(null, 1)).batches[0];
+    expect((await f.ledger.undoChange(change?.id ?? "", false)).kind).toBe("done");
+    expect(await f.dump()).toEqual(before);
+  });
+
+  it("is neither spending nor income", async () => {
+    const f = await made();
+    await f.set(3_200);
+    const spent = await f.flows();
+    await f.set(9_900);
+    expect(await f.flows()).toEqual(spent);
+  });
+
+  it("stays no spending after the category was filed as spending", async () => {
+    const f = await made();
+    await f.set(3_200);
+    await f.call("save_category", { category: "Balance correction", kind: "expense" });
+    await f.set(3_100);
+    const kinds = (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories;
+    expect(kinds.find((c) => c.id === "balance-correction")?.kind).toBe("transfer");
+  });
+
+  it("writes one correction for two calls at once", async () => {
+    const f = await made();
+    const answers = await Promise.all([f.set(3_200), f.set(3_200)]);
+    expect(answers.map((r) => r.ok)).toEqual([true, true]);
+    expect((await f.account()).balanceCents).toBe(3_200);
+    expect(await f.rows()).toHaveLength(1);
+  });
+
+  it("writes nothing for the balance it has, and refuses an account a feed made", async () => {
+    const f = await made();
+    expect(await f.set(5_000)).toMatchObject({ ok: true, value: { change_id: null } });
+    expect(await f.rows()).toEqual([]);
+    expect(await f.call("set_balance", { account: "Card", balance_cents: 1 })).toMatchObject({
+      ok: false,
+    });
+  });
+});

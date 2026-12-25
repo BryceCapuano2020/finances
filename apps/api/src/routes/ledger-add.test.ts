@@ -89,3 +89,19 @@ describe("an entry sent again after its answer was lost", () => {
     expect(await store.transactions({ limit: 10 })).toHaveLength(1);
   });
 });
+
+describe("POST /accounts/:id/balance twice at once", () => {
+  it("writes one correction", async () => {
+    const store = d1Ledger(testD1());
+    const app = ledgerRoutes(() => store);
+    const send = (path: string, body: unknown) =>
+      app.request(path, { method: "POST", body: JSON.stringify(body) });
+    await send("/transactions", { new_account: "cash", balance_now_cents: 10_000, ...CHARGE });
+    const [account] = await store.accounts();
+    const set = () => send(`/accounts/${account?.id}/balance`, { balance_cents: 5_000 });
+    const answers = await Promise.all([set(), set()]);
+    expect(answers.map((a) => a.status)).toEqual([200, 200]);
+    expect((await store.accounts())[0]?.balanceCents).toBe(5_000);
+    expect(await store.transactions({ limit: 10 })).toHaveLength(2);
+  });
+});

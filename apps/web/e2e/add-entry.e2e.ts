@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openTransactionRows } from "./helpers.ts";
+import { goTo, openTransactionRows } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -81,3 +81,29 @@ test("the phone keeps Add beside the search box, also with a long review count",
   const searched = await box("Search");
   expect(beside.x).toBeGreaterThanOrEqual(searched.x + searched.width);
 });
+
+for (const [name, viewport] of [
+  ["phone", { width: 390, height: 844 }],
+  ["desktop", { width: 1440, height: 900 }],
+] as const)
+  test(`the balance of a cash account is set by hand on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openTransactionRows(page);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await form(page).getByLabel("Amount").fill("4.50");
+    await form(page).getByLabel("Merchant").fill("Corner Stall");
+    await form(page).getByRole("button", { name: "Add", exact: true }).click();
+    await page.locator(".tx-block", { hasText: "Corner Stall" }).first().waitFor();
+    await goTo(page, "/wealth");
+    await page.getByText("Cash", { exact: true }).last().click();
+    const shot = (step: string) =>
+      process.env.SHOTS
+        ? page.screenshot({ path: `${process.env.SHOTS}/${name}-${step}.png` })
+        : null;
+    await page.getByRole("button", { name: "Set balance" }).click();
+    await page.getByLabel("Balance now").fill("32");
+    await shot("5-set-balance");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".tx-block", { hasText: "Balance correction" })).toBeVisible();
+    await shot("6-corrected");
+  });

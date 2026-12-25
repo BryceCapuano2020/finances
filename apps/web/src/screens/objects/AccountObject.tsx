@@ -34,6 +34,7 @@ import { useAccountChecks, useSaveAccount } from "../accounts/useAccounts.ts";
 import { AccountReturns } from "./AccountReturns.tsx";
 import { HoldingList } from "./HoldingList.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
+import { SetBalance } from "./SetBalance.tsx";
 import { useTxList } from "./useTxList.tsx";
 
 const accountHref = (id: string) => `#${objectPath({ kind: "account", id })}`;
@@ -185,6 +186,7 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
             </>
           ) : null}
         </div>
+        {account.openedOn ? <SetBalance account={account} /> : null}
         <ObjectSection
           title="Transactions"
           aside={

@@ -1,6 +1,7 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { matchesRule } from "../categorize/match.ts";
 import { categoryRuleId } from "../categorize/source.ts";
+import { CORRECTION_CATEGORY } from "../commands/correct-balance.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
@@ -130,7 +131,8 @@ export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[
   ]);
   const alone = new Set(snapshot.older?.unmatched);
   const free = snapshot.transactions.filter(
-    (t) => !t.pending && !taken.has(t.id) && !alone.has(t.id),
+    (t) =>
+      !t.pending && !taken.has(t.id) && !alone.has(t.id) && t.categoryId !== CORRECTION_CATEGORY,
   );
   const auto: TransferPair[] = [];
   for (const { out, into } of candidates(snapshot, free).sort(byScoreThenIds)) {

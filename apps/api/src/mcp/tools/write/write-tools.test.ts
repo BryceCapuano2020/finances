@@ -107,6 +107,12 @@ const CASES: Record<string, Case> = {
     args: () => ({ new_account: "Cash", merchant: "Stall", amount_cents: -450 }),
   },
   create_account: { args: () => ({ name: "Wallet", type: "cash", balance_cents: 500 }) },
+  set_balance: {
+    args: async (f) => {
+      await f.call("create_account", { name: "Tin", type: "cash", balance_cents: 0 });
+      return { account: "Tin", balance_cents: 900 };
+    },
+  },
   delete_account: {
     args: async (f) => {
       await f.call("create_account", { name: "Old", type: "cash", balance_cents: 0 });
