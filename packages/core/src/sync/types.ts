@@ -94,6 +94,7 @@ export interface MatchableAccount {
   type: AccountType;
   mask: string | null;
   balance_cents: Cents;
+  unlisted?: boolean | number;
 }
 
 export type AccountMatch =
