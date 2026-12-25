@@ -33,24 +33,23 @@ const REVERSED = `SELECT b.id AS batch_id, r.tbl, r.key_json, r.before_json, r.a
 
 type Logged = Pick<StoredRow, "batch_id" | "tbl" | "key_json" | "before_json" | "after_json">;
 
-const typedIn = (batch: Logged[], groupOf: (key: string) => string, sources: Set<string>) => {
+const typedIn = (batch: Logged[], groupOf: (key: string) => string) => {
   const lines = batch.filter((r) => r.tbl === "budget_lines");
   if (!batch.some((r) => r.tbl === "category_merges")) return lines.map((r) => groupOf(r.key_json));
   const totals = new Map<string, number>();
-  const restored = new Set<string>();
-  for (const r of lines) {
-    const group = groupOf(r.key_json);
-    if (!sources.has(categoryOf(r.key_json))) restored.add(group);
+  for (const r of lines)
     for (const field of ["planned_cents", "rollover_cents"] as const) {
+      const key = `${groupOf(r.key_json)} ${field}`;
       const change =
         Number(parseRecord(r.after_json)?.[field] ?? 0) -
         Number(parseRecord(r.before_json)?.[field] ?? 0);
-      totals.set(`${group} ${field}`, (totals.get(`${group} ${field}`) ?? 0) + change);
+      totals.set(key, (totals.get(key) ?? 0) + change);
     }
-  }
-  return [...restored].filter((group) =>
-    ["planned_cents", "rollover_cents"].some((field) => totals.get(`${group} ${field}`)),
-  );
+  return lines
+    .map((r) => groupOf(r.key_json))
+    .filter((group) =>
+      ["planned_cents", "rollover_cents"].some((field) => totals.get(`${group} ${field}`)),
+    );
 };
 
 export const redoSplit = async (db: D1Database, rows: StoredRow[]) => {
@@ -72,7 +71,7 @@ export const redoSplit = async (db: D1Database, rows: StoredRow[]) => {
     (all, r) => all.set(r.batch_id, [...(all.get(r.batch_id) ?? []), r]),
     new Map<string, Logged[]>(),
   );
-  const groups = new Set([...batches.values()].flatMap((b) => typedIn(b, groupOf, sources)));
+  const groups = new Set([...batches.values()].flatMap((b) => typedIn(b, groupOf)));
   const typed = lines.filter((r) => groups.has(groupOf(r.key_json)));
   return { ids, typed, moved: new Set(lines.filter((r) => !typed.includes(r))) };
 };
@@ -84,6 +83,15 @@ const BETWEEN = `SELECT 1 FROM change_batches b JOIN change_rows r ON r.batch_id
     AND b.seq > (SELECT MIN(seq) FROM change_batches WHERE id IN (SELECT value FROM json_each(?1)))
     AND b.seq < (SELECT MAX(seq) FROM change_batches WHERE id IN (SELECT value FROM json_each(?1)))
     AND json_extract(r.key_json, '$[1]') IN (SELECT value FROM json_each(?2))`;
+
+export const rewrittenBetween = (batches: StoredRow[][]) => {
+  const left = new Map<string, string | null>();
+  for (const r of batches.flat().filter((r) => r.tbl === "budget_lines")) {
+    if (left.has(r.key_json) && left.get(r.key_json) !== r.before_json) return true;
+    left.set(r.key_json, r.after_json);
+  }
+  return false;
+};
 
 export const changedBetween = async (db: D1Database, ids: string[], splits: RedoSplit[]) => {
   const byValue = splits.filter((m) => m.typed.length);

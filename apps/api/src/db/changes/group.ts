@@ -3,7 +3,7 @@ import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
 import { guardedUndo, stopped, undoGuards } from "./guard.ts";
 import { linkGuards } from "./links.ts";
-import { changedBetween, redoSplit, withMergedLines } from "./merged-lines.ts";
+import { changedBetween, redoSplit, rewrittenBetween, withMergedLines } from "./merged-lines.ts";
 import {
   changeBatch,
   parseRecord,
@@ -96,6 +96,7 @@ export const undoGroup = async (
   const skipped = changed.filter(stale).flatMap(toChangeRows);
   const outside = new Set(netRows(batchRows).filter(stale).map(rowKey));
   if (
+    rewrittenBetween(restoring) ||
     splits.some((s) => s.typed.some((r) => outside.has(rowKey(r)))) ||
     (await changedBetween(db, ids, splits))
   )

@@ -231,6 +231,48 @@ describe("a redo of a merge moves what the plan holds now", () => {
   });
 });
 
+describe("five turns of undo and redo", () => {
+  const turns = async (t: World, ids: string[], start: string[]) => {
+    expect((await t.store.undoGroup(ids)).kind).toBe("done");
+    const undone = await t.lines();
+    for (let turn = 1; turn <= 5; turn += 1) {
+      for (const lines of [start, undone]) {
+        const outcome = await t.store.undoChange((await t.newest()).id, false);
+        const now = await t.lines();
+        expect({ turn, kind: outcome.kind, now }).toEqual({ turn, kind: "done", now: lines });
+      }
+    }
+  };
+
+  it.each([
+    ["cleared", null],
+    ["set", 300],
+  ])("keeps an amount %s before a merge", async (_, cents) => {
+    const t = await world();
+    await t.set("rent", 1_031, "2027-01");
+    const edit = await t.set("rent", cents, "2027-01");
+    await t.store.mergeCategory("rent", "food");
+    const merge = await t.latest();
+    await turns(t, [edit, merge], await t.lines());
+  });
+
+  it.each([
+    ["set", 1_700],
+    ["cleared", null],
+  ])("loses no amount %s on the target between two merges", async (_, cents) => {
+    const t = await world();
+    await t.store.mergeCategory("rent", "fun");
+    const first = await t.latest();
+    await t.set("fun", cents, "2027-01");
+    await t.store.mergeCategory("food", "fun");
+    const second = await t.latest();
+    const before = await t.lines();
+    const outcome = await t.store.undoGroup([first, second]);
+    expect(outcome.kind).toBe("stale");
+    expect(await t.lines()).toEqual(before);
+  });
+});
+
 describe("a group that leaves out changes made between its members", () => {
   const skipping = async (steps: (t: World) => Promise<string[]>) => {
     const t = await world();
