@@ -305,7 +305,8 @@ export const transactions: View = (context, params: Params = {}) => {
     ? listedSpentCents(snapshot, rows, wantedCategoryIds(filters.query, snapshot.categories))
     : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
-  const { categoryIds, text: asked } = filters.query;
+  const { text: asked } = filters.query;
+  const categoryIds = wantedCategoryIds(filters.query, snapshot.categories);
   const groups = groupsOf(view, rows, grouping, inReview, limit, categoryIds, asked);
   const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
   return {

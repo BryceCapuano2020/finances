@@ -152,7 +152,7 @@ const FilterSelect = ({
       options={[
         { value: ALL, label: "All" },
         ...(many ? [{ value: MANY, label: `${ids.length} selected` }] : []),
-        ...options.map((o) => ({ value: o.id, label: o.name })),
+        ...options.map((o) => ({ value: o.id, label: o.name, checks: mode === "except" })),
       ]}
       onChange={pick}
     />

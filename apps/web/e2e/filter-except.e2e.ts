@@ -15,13 +15,15 @@ test("except leaves out picks, counts them and survives a reload", async ({ page
   await category.locator(".menu-trigger").click();
   await expect(menu.getByRole("button", { name: "Only" })).toHaveAttribute("aria-pressed", "true");
   await menu.getByRole("button", { name: "Except" }).click();
-  await menu.getByRole("button", { name: "Groceries", exact: true }).click();
+  await menu.getByRole("checkbox", { name: "Groceries", exact: true }).click();
   await expect(category.locator(".menu-trigger")).toHaveText("Not Groceries");
   await expect(category.getByText("Category", { exact: true })).toBeInViewport();
   await expect(menu.getByRole("button", { name: "Only" })).toBeInViewport({ ratio: 1 });
-  await menu.getByRole("button", { name: "Uncategorized", exact: true }).click();
+  await menu.getByRole("checkbox", { name: "Uncategorized", exact: true }).click();
   await expect(category.locator(".menu-trigger")).toHaveText("Not 2");
-  await expect(menu.locator('.menu-option[aria-pressed="true"]')).toHaveCount(2);
+  await expect(menu.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  await expect(menu.getByRole("checkbox", { checked: true }).locator("svg")).toHaveCount(2);
+  await expect(menu.getByRole("checkbox", { checked: false }).locator("svg")).toHaveCount(0);
   await expect(page).toHaveURL(/xcat=/);
   await page.keyboard.press("Escape");
   await expect(titles(page).filter({ hasText: "Groceries" })).toHaveCount(0);

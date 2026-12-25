@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -14,6 +15,7 @@ export interface SelectOption {
   label: string;
   hint?: string;
   disabled?: boolean;
+  checks?: boolean;
 }
 
 const EDGE = 8;
@@ -54,6 +56,11 @@ export const Select = ({
   }, []);
   const typed = useRef({ text: "", at: 0 });
   const selected = options.find((o) => o.value === value);
+
+  const pressed = (o: SelectOption) => {
+    const on = picked ? picked.includes(o.value) : o.value === value;
+    return o.checks ? { role: "checkbox", "aria-checked": on } : { "aria-pressed": on };
+  };
 
   const close = (restoreFocus: boolean) => {
     setOpen(false);
@@ -101,8 +108,9 @@ export const Select = ({
     };
     document.addEventListener("pointerdown", away);
     const target =
-      root.current?.querySelector<HTMLElement>('.menu-option[aria-pressed="true"]') ??
-      root.current?.querySelector<HTMLElement>(".menu-option");
+      root.current?.querySelector<HTMLElement>(
+        '.menu-option:is([aria-pressed="true"], [aria-checked="true"])',
+      ) ?? root.current?.querySelector<HTMLElement>(".menu-option");
     target?.focus();
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
@@ -178,7 +186,7 @@ export const Select = ({
               key={o.value}
               type="button"
               className="menu-option"
-              aria-pressed={picked ? picked.includes(o.value) : o.value === value}
+              {...pressed(o)}
               disabled={o.disabled ?? false}
               onClick={() => {
                 onChange(o.value);
@@ -187,6 +195,9 @@ export const Select = ({
             >
               <span>{o.label}</span>
               {o.hint ? <span className="muted small">{o.hint}</span> : null}
+              {o.checks && picked?.includes(o.value) ? (
+                <Check size={14} strokeWidth={2} aria-hidden="true" />
+              ) : null}
             </button>
           ))}
         </div>

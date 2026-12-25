@@ -1,4 +1,9 @@
-import { type ListTotal, listTotal, type TransactionQuery } from "@finances/core";
+import {
+  type ListTotal,
+  listTotal,
+  type TransactionQuery,
+  wantedCategoryIds,
+} from "@finances/core";
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
@@ -34,7 +39,11 @@ export const ListTotalFigure = ({
         ? listTotal(
             coreSnapshot(snapshot),
             coreTransactions(rows),
-            { categoryIds: query.categoryIds, direction: query.direction, grouped },
+            {
+              categoryIds: wantedCategoryIds(query, snapshot.categories),
+              direction: query.direction,
+              grouped,
+            },
             { whole },
           )
         : null,
