@@ -7,7 +7,7 @@ import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index
 import { parentId } from "../splits/index.ts";
 import { withoutBillMoney } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
-import { olderKeeping } from "./older-range.ts";
+import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
@@ -215,7 +215,11 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
     idsOf(snapshot, "fixed", "non_monthly"),
   );
   const paired = pairedIds(snapshot);
-  return { ...kept, transactions: kept.transactions.filter((t) => !paired.has(t.id)) };
+  return {
+    ...kept,
+    ...(kept.older ? { older: olderWhere(kept.older, (t) => !t.paired) } : {}),
+    transactions: kept.transactions.filter((t) => !paired.has(t.id)),
+  };
 };
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
