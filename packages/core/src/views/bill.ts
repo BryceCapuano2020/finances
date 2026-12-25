@@ -34,8 +34,8 @@ export interface BillView {
   streamIds: string[];
 }
 
-const RECENT = 6;
-const HISTORY_DAYS = 400;
+export const BILL_PAYMENTS = 6;
+const DUE_SPAN_DAYS = 400;
 
 export const billView = (
   snapshot: Snapshot,
@@ -49,15 +49,19 @@ export const billView = (
   );
   if (!row) return null;
   const ids = new Set(row.entries.map((e) => e.id));
+  const oldest = snapshot.transactions.reduce(
+    (first, t) => (t.date < first ? t.date : first),
+    today,
+  );
   const settled = new Map(
-    duesIn(snapshot, addDays(today, -HISTORY_DAYS), addDays(today, HISTORY_DAYS), today)
+    duesIn(snapshot, addDays(oldest, -DUE_SPAN_DAYS), addDays(today, DUE_SPAN_DAYS), today)
       .filter((d) => ids.has(d.entryId))
       .flatMap((d) => d.payments.map((p) => [p.transactionId, d.entryId] as const)),
   );
   const payments = snapshot.transactions
     .filter((t) => settled.has(t.id))
     .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, RECENT)
+    .slice(0, BILL_PAYMENTS)
     .map((t) => ({
       id: t.id,
       entryId: settled.get(t.id) ?? "",

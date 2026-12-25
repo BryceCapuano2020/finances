@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { billMarks, withEntries } from "../budget/bill-marks.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
+import { entry, row } from "../testkit/schedule.ts";
 import { billView } from "./bill.ts";
 import { billsCardFigures } from "./bill-card.ts";
 import { billsView } from "./bills.ts";
@@ -76,6 +77,50 @@ describe("billView", () => {
       ["p0", 5550],
     ]);
     expect(view?.streamIds).toEqual(["fiber|net"]);
+  });
+
+  it("lists six payments of a yearly bill, however far back they are", () => {
+    const years = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+    const yearly = entry({
+      amountCents: -12000,
+      anchor: "2026-03-05",
+      categoryId: "net",
+      cadence: { every: "month", interval: 12, day: 5 },
+    });
+    const charges = years.map((y) =>
+      row(`${y}-03-05`, -12000, "Northwind", { id: `y${y}`, categoryId: "net" }),
+    );
+    const view = billView(
+      { ...snapshot(), recurring: [], schedule: [yearly], transactions: charges },
+      "2026-03",
+      day(15),
+      "net",
+    );
+    expect(view?.payments.map((p) => p.id)).toEqual(
+      years
+        .reverse()
+        .slice(0, 6)
+        .map((y) => `y${y}`),
+    );
+  });
+
+  it("lists the oldest payment when it was paid after its due date", () => {
+    const monthly = entry({
+      amountCents: -12000,
+      anchor: "2026-02-28",
+      categoryId: "net",
+      cadence: { every: "month", interval: 1, day: 28 },
+    });
+    const charges = ["2026-01-02", "2026-02-01", "2026-03-01"].map((d, i) =>
+      row(d, -12000, "Northwind", { id: `p${i}`, categoryId: "net" }),
+    );
+    const view = billView(
+      { ...snapshot(), recurring: [], schedule: [monthly], transactions: charges },
+      "2026-03",
+      day(15),
+      "net",
+    );
+    expect(view?.payments.map((p) => p.id)).toEqual(["p2", "p1", "p0"]);
   });
 
   it("is null for a category that is not a bill", () => {
