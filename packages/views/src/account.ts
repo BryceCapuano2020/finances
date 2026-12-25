@@ -10,6 +10,7 @@ import {
   MAX_ACCOUNT_NAME,
   reviewQueue,
   type Snapshot,
+  sharesLabel,
   type Transaction,
 } from "@finances/core";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
@@ -103,10 +104,7 @@ export const account: View = (context, params = {}) => {
               const gain = h.gainCents === null ? null : changeOf(h.gainCents, money);
               return {
                 symbol: h.symbol ?? "Cash and other",
-                shares:
-                  h.quantity === null
-                    ? null
-                    : `${h.quantity} ${h.quantity === "1" ? "share" : "shares"}`,
+                shares: h.quantity === null ? null : sharesLabel(h.quantity),
                 cost:
                   gain && h.costBasisCents !== null
                     ? `Cost ${money.formatDollars(h.costBasisCents)}`
@@ -114,7 +112,7 @@ export const account: View = (context, params = {}) => {
                 gainArrow: gain?.arrow ?? null,
                 gain: gain ? money.formatDollars(gain.size) : null,
                 gainRatio: h.gainRatio ? formatPercent(Math.abs(h.gainRatio)) : null,
-                value: h.shownCents === null ? "-" : money.formatDollars(h.shownCents),
+                value: h.shownCents === null ? "-" : money.formatBalance(h.shownCents),
                 portion: h.sharePercent === null ? "-" : `${h.sharePercent}%`,
               };
             })

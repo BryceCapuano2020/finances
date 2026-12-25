@@ -1,9 +1,9 @@
-import { accountHoldings, formatPercent, type HoldingRow } from "@finances/core";
+import { accountHoldings, formatPercent, type HoldingRow, sharesLabel } from "@finances/core";
 import { ChangeFigure } from "../../components/ChangeFigure.tsx";
 import { ObjectSection } from "../../components/object/ObjectLayout.tsx";
 import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import { formatDollars, viewOptions } from "../../lib/format.ts";
+import { formatBalance, formatDollars, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 
 const Gain = ({ row }: { row: HoldingRow }) =>
@@ -45,9 +45,7 @@ export const HoldingList = ({ accountId }: { accountId: string }) => {
             <span className="obj-row-main">
               <span>{h.symbol ?? "Cash and other"}</span>
               {h.quantity === null ? null : (
-                <span className="num sub muted">
-                  {h.quantity} {h.quantity === "1" ? "share" : "shares"}
-                </span>
+                <span className="num sub muted">{sharesLabel(h.quantity)}</span>
               )}
               {h.costBasisCents !== null && h.gainCents !== null ? (
                 <span className="num sub muted">Cost {formatDollars(h.costBasisCents)}</span>
@@ -56,7 +54,7 @@ export const HoldingList = ({ accountId }: { accountId: string }) => {
             <Gain row={h} />
             <span className="holding-value">
               <span className="num" data-cents={h.valueCents ?? undefined}>
-                {h.shownCents === null ? "-" : formatDollars(h.shownCents)}
+                {h.shownCents === null ? "-" : formatBalance(h.shownCents)}
               </span>
               <span className="num sub muted">
                 {h.sharePercent === null ? "-" : `${h.sharePercent}%`}

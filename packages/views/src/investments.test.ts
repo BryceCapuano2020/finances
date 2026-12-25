@@ -43,3 +43,46 @@ it("dates the rows' end when a stale account hides the totals", () => {
   const figures = sectionFigures(data, accounts, "2030-06-30", (a) => a.updatedAt);
   expect([figures.trusted, figures.end]).toEqual([false, "to Jun 24"]);
 });
+
+const oneAccount = (balanceCents: number, rows: [string, number, number, number | null][]) => ({
+  ...demoSnapshot(),
+  accounts: [
+    {
+      id: "a",
+      source: "plaid",
+      externalId: "a",
+      name: "Broker",
+      institution: "Test Broker",
+      type: "investment",
+      subtype: "brokerage",
+      balanceCents,
+      updatedAt: `${DEMO_TODAY}T12:00:00Z`,
+    } as Account,
+  ],
+  holdings: rows.map(([symbol, quantity, valueCents, costBasisCents]) => ({
+    accountId: "a",
+    symbol,
+    quantity,
+    valueCents,
+    costBasisCents,
+  })),
+  transactions: [],
+});
+
+it("prints a position below zero with its minus and no gain", () => {
+  const rows = shownHoldings(
+    oneAccount(980_000, [
+      ["VTI", 10, 1_000_000, null],
+      ["PUT", -1, -20_000, 30_000],
+    ]),
+    "a",
+  );
+  expect(rows[1]).toMatchObject({
+    symbol: "PUT",
+    shares: "-1 share",
+    value: "-$200",
+    portion: "-2%",
+    cost: null,
+    gain: null,
+  });
+});
