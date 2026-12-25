@@ -51,7 +51,7 @@ npx wrangler d1 time-travel restore finances --bookmark=<bookmark>
 
 ## Access
 
-Every route except `/health` and the static app requires a Cloudflare Access JWT. Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, the API answers 503.
+The app's own routes require a Cloudflare Access JWT. `/health`, the static app, the Plaid webhook and the agent paths below do not. Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, the API answers 503.
 
 ## Previews
 
@@ -59,7 +59,19 @@ Pull requests upload to a separate Worker, `finances-preview`, with its own empt
 
 ## Access and the webhook
 
-Cloudflare Access protects every path of the production Worker, limited to members of the Cloudflare account. A separate Access app bypasses exactly `/webhooks/plaid`, and the Worker verifies Plaid's signature there. Every route is listed in `run_worker_first` so the Worker, not the static assets, answers it (a test enforces this).
+Cloudflare Access protects the production Worker, limited to members of the Cloudflare account. Some paths bypass it because their callers cannot sign in to it. The Worker checks each one itself.
+
+| Open path | Why it is open | What the Worker checks |
+|---|---|---|
+| `/webhooks/plaid` | Plaid calls it from its servers. | Plaid's signature. |
+| `/mcp` | An assistant calls it from its own servers. | An OAuth access token. |
+| `/oauth/token` | The assistant trades a code for a token. | The code, its PKCE verifier or the refresh token. |
+| `/oauth/register` | The assistant registers itself before asking. | Nothing. A registration grants nothing. |
+| `/.well-known/oauth-*` | The assistant reads where to sign in. | Public addresses only. |
+
+`/oauth/authorize` and `/api/*` stay behind Access, so only a signed-in person can approve a connection. Anyone can register a client and send a link to the approval page, so allow only a connection you started. The bypasses are set in the Cloudflare dashboard. [The runbook](runbook.md#check-the-open-paths) checks them from outside.
+
+Every route is listed in `run_worker_first` so the Worker, not the static assets, answers it (a test enforces this).
 
 ## Plaid product plan
 
