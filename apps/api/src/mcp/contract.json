@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "baseline": [
     {
       "name": "get_overview",
@@ -50,10 +50,26 @@
             "description": "Spending this month in flexible categories. Excludes fixed bills; includes uncategorized spending."
           },
           "usual_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "drift_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "projected_month_end_cents": {
             "anyOf": [
@@ -608,6 +624,9 @@
             "type": "string",
             "description": "One merchant, by its exact name."
           },
+          "person": {
+            "type": "string"
+          },
           "direction": {
             "type": "string",
             "enum": ["in", "out"]
@@ -1046,6 +1065,10 @@
             "type": "string",
             "description": "Add this merchant's page, as of today"
           },
+          "person": {
+            "type": "string",
+            "description": "Add money in and out with this person, the last 12 months"
+          },
           "year": {
             "type": "integer",
             "minimum": 2000,
@@ -1105,7 +1128,15 @@
             "type": "integer"
           },
           "usual_total_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "breakdown": {
             "type": "object",
@@ -1211,7 +1242,15 @@
                 "type": "integer"
               },
               "avg_month_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "months": {
                 "type": "array",
@@ -1269,10 +1308,26 @@
                 "type": "integer"
               },
               "avg_month_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "avg_to_date_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "against": {
                 "anyOf": [
@@ -1286,7 +1341,15 @@
                 ]
               },
               "gap_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when there is nothing to compare"
               },
               "months": {
                 "type": "array",
@@ -1375,7 +1438,15 @@
                 "type": "integer"
               },
               "average_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "weekday_average_cents": {
                 "type": "integer"
@@ -1419,6 +1490,69 @@
                 "type": "array",
                 "items": {
                   "type": "integer"
+                }
+              }
+            }
+          },
+          "person_page": {
+            "type": "object",
+            "required": [
+              "in_cents",
+              "out_cents",
+              "net_cents",
+              "average_in_cents",
+              "average_out_cents",
+              "months"
+            ],
+            "properties": {
+              "in_cents": {
+                "type": "integer"
+              },
+              "out_cents": {
+                "type": "integer"
+              },
+              "net_cents": {
+                "type": "integer",
+                "description": "Out minus in"
+              },
+              "average_in_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
+              },
+              "average_out_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "in_cents", "out_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "in_cents": {
+                      "type": "integer"
+                    },
+                    "out_cents": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
@@ -3009,7 +3143,15 @@
                   "type": "integer"
                 },
                 "avg_to_date_cents": {
-                  "type": "integer"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null means not known"
                 }
               }
             }
@@ -7492,9 +7634,15 @@
                 "type": "string",
                 "enum": ["usual", "previous", "lastYear"]
               },
+              "categoryIcons": {
+                "type": "boolean"
+              },
               "planCompare": {
                 "type": "string",
                 "enum": ["avg", "plan"]
+              },
+              "merchantSpark": {
+                "type": "boolean"
               },
               "netWorthBackfill": {
                 "type": "boolean"
@@ -8678,10 +8826,26 @@
             "description": "Spending this month in flexible categories. Excludes fixed bills; includes uncategorized spending."
           },
           "usual_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "drift_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "projected_month_end_cents": {
             "anyOf": [
@@ -9236,6 +9400,9 @@
             "type": "string",
             "description": "One merchant, by its exact name."
           },
+          "person": {
+            "type": "string"
+          },
           "direction": {
             "type": "string",
             "enum": ["in", "out"]
@@ -9674,6 +9841,10 @@
             "type": "string",
             "description": "Add this merchant's page, as of today"
           },
+          "person": {
+            "type": "string",
+            "description": "Add money in and out with this person, the last 12 months"
+          },
           "year": {
             "type": "integer",
             "minimum": 2000,
@@ -9733,7 +9904,15 @@
             "type": "integer"
           },
           "usual_total_cents": {
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null means not known"
           },
           "breakdown": {
             "type": "object",
@@ -9839,7 +10018,15 @@
                 "type": "integer"
               },
               "avg_month_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "months": {
                 "type": "array",
@@ -9897,10 +10084,26 @@
                 "type": "integer"
               },
               "avg_month_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "avg_to_date_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "against": {
                 "anyOf": [
@@ -9914,7 +10117,15 @@
                 ]
               },
               "gap_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when there is nothing to compare"
               },
               "months": {
                 "type": "array",
@@ -10003,7 +10214,15 @@
                 "type": "integer"
               },
               "average_cents": {
-                "type": "integer"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
               },
               "weekday_average_cents": {
                 "type": "integer"
@@ -10047,6 +10266,69 @@
                 "type": "array",
                 "items": {
                   "type": "integer"
+                }
+              }
+            }
+          },
+          "person_page": {
+            "type": "object",
+            "required": [
+              "in_cents",
+              "out_cents",
+              "net_cents",
+              "average_in_cents",
+              "average_out_cents",
+              "months"
+            ],
+            "properties": {
+              "in_cents": {
+                "type": "integer"
+              },
+              "out_cents": {
+                "type": "integer"
+              },
+              "net_cents": {
+                "type": "integer",
+                "description": "Out minus in"
+              },
+              "average_in_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
+              },
+              "average_out_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "in_cents", "out_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "in_cents": {
+                      "type": "integer"
+                    },
+                    "out_cents": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
@@ -11637,7 +11919,15 @@
                   "type": "integer"
                 },
                 "avg_to_date_cents": {
-                  "type": "integer"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null means not known"
                 }
               }
             }

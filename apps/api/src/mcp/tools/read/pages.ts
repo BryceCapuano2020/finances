@@ -1,11 +1,12 @@
 import {
+  categoryBarsEnd,
   categoryMonthly,
   categoryPace,
   categoryTopMerchants,
   type IsoMonth,
   invalidInput,
   type MerchantSpend,
-  merchantAverageCents,
+  merchantKnownAverageCents,
   merchantMonthly,
   merchantRows,
   merchantSpentCents,
@@ -14,6 +15,9 @@ import {
   merchantWeekday,
   merchantWeekdayAverageCents,
   monthOf,
+  personFigures,
+  personRows,
+  personSummary,
   type Snapshot,
   arg as s,
   sourceMerchantOf,
@@ -25,10 +29,10 @@ const top = s.arr(s.obj({ merchant: s.str(), name: s.str(), spent_cents: s.cents
 export const categoryPage = s.obj({
   spent_cents: s.cents(),
   planned_cents: s.cents(),
-  avg_month_cents: s.cents(),
-  avg_to_date_cents: s.cents(),
+  avg_month_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
+  avg_to_date_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
   against: s.nullable(s.oneOf(["plan", "avg"])),
-  gap_cents: s.cents(),
+  gap_cents: s.describe(s.nullable(s.cents()), "Null when there is nothing to compare"),
   months: s.arr(s.obj({ month: s.str(), spent_cents: s.cents(), planned_cents: s.cents() })),
   top_merchants_month: top,
   top_merchants_year: top,
@@ -38,12 +42,21 @@ export const merchantPage = s.obj({
   merchant: s.str(),
   category_id: s.nullable(s.str()),
   spent_cents: s.cents(),
-  average_cents: s.cents(),
+  average_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
   weekday_average_cents: s.cents(),
   usual_to_date_cents: s.nullable(s.cents()),
   gap_cents: s.nullable(s.cents()),
   months: s.arr(s.obj({ month: s.str(), spent_cents: s.cents() })),
   weekdays_from_monday_cents: s.arr(s.cents()),
+});
+
+export const personPage = s.obj({
+  in_cents: s.cents(),
+  out_cents: s.cents(),
+  net_cents: s.describe(s.cents(), "Out minus in"),
+  average_in_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
+  average_out_cents: s.describe(s.nullable(s.cents()), "Null means not known"),
+  months: s.arr(s.obj({ month: s.str(), in_cents: s.cents(), out_cents: s.cents() })),
 });
 
 const topOf = (rows: MerchantSpend[]) =>
@@ -59,25 +72,22 @@ export const categoryPageOf = (
     throw invalidInput("No category with that id", "Use an id from get_reference.", {
       category: "groceries",
     });
-  const months = categoryMonthly(snapshot, id, monthOf(ctx.today), month);
-  if (!months.some((m) => m.month === month))
-    throw invalidInput(
-      "a category page covers this month and the last 12 months",
-      "Pass a month in them.",
-      {
-        month: monthOf(ctx.today),
-        category: id,
-      },
-    );
+  const current = monthOf(ctx.today);
+  if (month > current)
+    throw invalidInput("a category page is not for a month to come", "Pass this month or before.", {
+      month: current,
+      category: id,
+    });
+  const months = categoryMonthly(snapshot, id, categoryBarsEnd(current, month), month);
   const pace = categoryPace(snapshot, id, month, ctx.today);
   const merchants = categoryTopMerchants(snapshot, id, month);
   return {
     spent_cents: pace.spentCents,
     planned_cents: pace.plannedCents,
-    avg_month_cents: pace.avgMonthCents,
-    avg_to_date_cents: pace.avgToDateCents,
+    avg_month_cents: pace.avgKnown ? pace.avgMonthCents : null,
+    avg_to_date_cents: pace.avgKnown ? pace.avgToDateCents : null,
     against: pace.against,
-    gap_cents: pace.gapCents,
+    gap_cents: pace.against === null ? null : pace.gapCents,
     months: months.map((m) => ({
       month: m.month,
       spent_cents: m.cents,
@@ -102,7 +112,7 @@ export const merchantPageOf = (ctx: ToolContext, snapshot: Snapshot, asked: stri
     merchant: id,
     category_id: merchantTopCategoryId(rows, id),
     spent_cents: merchantSpentCents(snapshot, id, ctx.today),
-    average_cents: merchantAverageCents(snapshot, id, ctx.today),
+    average_cents: merchantKnownAverageCents(snapshot, id, ctx.today),
     weekday_average_cents: merchantWeekdayAverageCents(snapshot, id, ctx.today),
     usual_to_date_cents: usual.complete ? usual.usualToDateCents : null,
     gap_cents: usual.complete ? usual.gapCents : null,
@@ -111,5 +121,26 @@ export const merchantPageOf = (ctx: ToolContext, snapshot: Snapshot, asked: stri
       spent_cents: m.cents,
     })),
     weekdays_from_monday_cents: merchantWeekday(snapshot, id, ctx.today).map((d) => d.cents),
+  };
+};
+
+export const personPageOf = (ctx: ToolContext, snapshot: Snapshot, name: string) => {
+  if (personRows(snapshot, name).length === 0)
+    throw invalidInput("No person by that name", "Use the name a payment app row carries.", {
+      person: "Sam Lee",
+    });
+  const page = personSummary(snapshot, name, ctx.today);
+  const figures = personFigures(page, false);
+  return {
+    in_cents: figures.inCents,
+    out_cents: figures.outCents,
+    net_cents: figures.netCents,
+    average_in_cents: page.averageInCents,
+    average_out_cents: page.averageOutCents,
+    months: page.months.map((m) => ({
+      month: m.month,
+      in_cents: m.inCents,
+      out_cents: m.outCents,
+    })),
   };
 };

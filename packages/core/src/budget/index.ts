@@ -11,6 +11,7 @@ export * from "./flexible.ts";
 export * from "./for-month.ts";
 export * from "./gap-band.ts";
 export * from "./hero.ts";
+export { hasSpendHistory } from "./history.ts";
 export * from "./longer.ts";
 export * from "./merchant-trend.ts";
 export * from "./month-lines.ts";
