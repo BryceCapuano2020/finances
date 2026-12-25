@@ -33,6 +33,7 @@ const BACK = {
   category: { href: "#/spending", label: "Spending" },
   bill: { href: "#/budget", label: "Budget" },
   account: { href: "#/wealth", label: "Wealth" },
+  rule: { href: "#/settings/rules", label: "Rules" },
 };
 
 const COUNT_MS = 350;
