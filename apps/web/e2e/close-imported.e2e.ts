@@ -9,7 +9,7 @@ const SIZES = [
 const LUMP = "monarch:old";
 const PATH = encodeURIComponent(LUMP);
 
-const snapshotWith = (part: boolean) => {
+const snapshotWith = (part: boolean, rest: number) => {
   const base = demoSnapshot();
   return {
     ...base,
@@ -20,7 +20,7 @@ const snapshotWith = (part: boolean) => {
           id: LUMP,
           source: "monarch" as const,
           name: "Old investments",
-          balanceCents: 2_000_000,
+          balanceCents: rest,
         };
       if (a.id === "ira" && part)
         return { ...a, partOf: LUMP, partCents: 5_820_000, partOn: "2030-11-01" };
@@ -29,14 +29,14 @@ const snapshotWith = (part: boolean) => {
   };
 };
 
-const open = async (page: Page, part = true) => {
+const open = async (page: Page, part = true, rest = 2_000_000) => {
   const sent: string[] = [];
   const spy = (body: unknown) => (r: Route) => {
     sent.push(`${r.request().method()} ${r.request().postData() ?? ""}`.trim());
     return r.fulfill({ json: body });
   };
   await openLive(page, `/wealth/account/${PATH}`, {
-    "GET /api/snapshot": (r) => r.fulfill({ json: snapshotWith(part) }),
+    "GET /api/snapshot": (r) => r.fulfill({ json: snapshotWith(part, rest) }),
     [`PATCH /api/accounts/${PATH}`]: spy({ changeId: "c1" }),
     "POST /api/changes/c1/undo": spy({}),
     "GET /api/investments/performance": (r) =>
@@ -111,4 +111,13 @@ test("closes nothing until confirmed", async ({ page }) => {
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(closeButton(page)).toBeVisible();
   expect(sent).toEqual([]);
+});
+
+test("names no amount when the rest rounds to nothing", async ({ page }) => {
+  await open(page, true, 49);
+  await closeButton(page).click();
+  await expect(page.getByRole("button", { name: /^Confirm close/ })).toHaveAccessibleName(
+    "Confirm close",
+  );
+  await expect(page.getByRole("region", { name: "Net worth" })).not.toContainText("Change");
 });

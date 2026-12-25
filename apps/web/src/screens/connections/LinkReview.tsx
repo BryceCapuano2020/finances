@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
-import { NetWorth, signedChange } from "../../components/NetWorth.tsx";
+import { NetWorth, shownChange, signedChange } from "../../components/NetWorth.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useHoldNote } from "../../hooks/useHoldNote.ts";
@@ -100,7 +100,8 @@ export const LinkReview = () => {
   const [discarding, setDiscarding] = useState(false);
   const wholes = new Set(preview?.wholes?.map((w) => w.id));
   const note = useHoldNote(preview, Boolean(review.view?.cards.some((c) => c.held)));
-  const change = review.view?.netWorth?.difference;
+  const worth = review.view?.netWorth;
+  const change = worth ? shownChange(worth.now, worth.after) : null;
   return (
     <>
       <PageHead title={name} />
