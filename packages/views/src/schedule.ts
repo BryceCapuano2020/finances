@@ -78,6 +78,7 @@ export const scheduleRowsOf = (snapshot: Snapshot, today: IsoDate): ScheduleRows
     { from: `${month}-01`, to: monthEnd(month) },
     today,
     snapshot.categories,
+    snapshot.accounts,
   ).rows;
 };
 

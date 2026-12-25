@@ -384,6 +384,7 @@ const undecided = (
     sources.today,
     sources.snapshot.categories,
     sources.snapshot.transactions,
+    sources.snapshot.accounts,
   ).map(savable);
   for (const stream of sources.streams) {
     if (decided.has(stream.id) || stream.rejected) continue;

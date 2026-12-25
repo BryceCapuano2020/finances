@@ -1,5 +1,5 @@
 import { addDays, addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
-import type { Category, IsoDate, Transaction } from "../domain.ts";
+import type { Account, Category, IsoDate, Transaction } from "../domain.ts";
 import { cycleDays } from "./cadence.ts";
 import { isCarried } from "./carried.ts";
 import { isCashWithdrawal } from "./classify.ts";
@@ -53,6 +53,7 @@ export const suggestions = (
   today: IsoDate,
   categories: Category[] = [],
   seen = transactions,
+  accounts: Account[] = [],
 ): Found[] => {
   const booked = transactions.filter(
     (t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0 && t.date <= today,
@@ -79,7 +80,7 @@ export const suggestions = (
     context,
   );
   const listed = ownedMatcher(owned, rows, today);
-  const offered = knownPayees(offeredPayees(entries, seen, today, categories));
+  const offered = knownPayees(offeredPayees(entries, seen, today, categories, accounts));
   const unlisted = found.filter(
     ({ entry }) => !listed(entry) && [...knownPayees(entry.payees)].every((p) => !offered.has(p)),
   );
@@ -93,5 +94,6 @@ export const suggest = (
   today: IsoDate,
   categories: Category[] = [],
   seen = transactions,
+  accounts: Account[] = [],
 ): ScheduleEntry[] =>
-  suggestions(transactions, entries, today, categories, seen).map((found) => found.entry);
+  suggestions(transactions, entries, today, categories, seen, accounts).map((found) => found.entry);
