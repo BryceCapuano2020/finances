@@ -41,6 +41,7 @@ interface Held {
   categoryId: string | null;
   filedAs?: string | null;
   paired?: boolean;
+  part?: string | null;
 }
 
 export const olderWhere = (older: OlderSpend, keep: (t: Held) => boolean): OlderSpend => {
