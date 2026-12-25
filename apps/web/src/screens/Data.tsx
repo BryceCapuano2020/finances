@@ -1,5 +1,5 @@
 import type { DeletionFigure } from "@finances/core";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../api.ts";
 import { Button } from "../components/Button.tsx";
 import { useLayers } from "../components/Layers.tsx";
@@ -26,22 +26,16 @@ const DeleteCard = () => {
   const { demo } = useData();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
   const { erasing, setErasing } = useLayers();
   const open = erasing !== null;
+  const load = useCallback(() => {
+    setFailed(false);
+    getJson<Preview>("/api/data/erase").then(setPreview, () => setFailed(true));
+  }, []);
 
   useEffect(() => {
-    if (demo || open) return;
-    setFailed(false);
-    let gone = false;
-    getJson<Preview>("/api/data/erase").then(
-      (next) => !gone && setPreview(next),
-      () => !gone && setFailed(true),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [demo, open, tries]);
+    if (!demo && !open) load();
+  }, [demo, open, load]);
 
   return (
     <Card title="Delete">
@@ -52,7 +46,7 @@ const DeleteCard = () => {
           <span>All data</span>
         )}
         {failed ? (
-          <Button onClick={() => setTries(tries + 1)}>Try again</Button>
+          <Button onClick={load}>Try again</Button>
         ) : (
           <Button
             disabled={demo || !preview}
