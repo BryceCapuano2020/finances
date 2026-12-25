@@ -17,7 +17,7 @@ const dateExpr = "COALESCE(o.date, t.date)";
 
 export const transactionSelect = `
   SELECT t.id, t.account_id, ${dateExpr} AS date, t.amount_cents, ${merchantExpr} AS merchant,
-    t.raw_description,
+    t.raw_description, t.bank_merchant,
     ${categoryExpr} AS category_id,
     COALESCE(o.category_override, 0) AS category_from_user,
     t.provider_category, t.category_confidence, t.logo_url, t.counterparty,

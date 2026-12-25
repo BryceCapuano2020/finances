@@ -74,6 +74,7 @@ export const transactionObject = {
   },
   internal: [
     ...DETAIL_FIELDS.map((f) => `transactions.${f}`),
+    "transactions.bank_merchant",
     "transaction_overrides.transaction_id",
     "transaction_overrides.updated_at",
     "transaction_tags.transaction_id",

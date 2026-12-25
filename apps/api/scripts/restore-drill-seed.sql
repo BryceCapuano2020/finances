@@ -85,7 +85,8 @@ UPDATE transactions SET provider_category = 'DRILL', logo_url = 'https://example
   category_confidence = 'HIGH', authorized_date = '2026-01-01', authorized_datetime = '2026-01-01T00:00:00Z',
   datetime = '2026-01-02T00:00:00Z', location_json = '{}', payment_channel = 'online', merchant_entity_id = 'drill-me',
   website = 'example.test', counterparty_type = 'merchant', counterparty_logo_url = 'https://example.test/c.png',
-  counterparty_website = 'example.test', category_primary = 'DRILL', original_description = 'DRILL ORIGINAL'
+  counterparty_website = 'example.test', category_primary = 'DRILL', original_description = 'DRILL ORIGINAL',
+  bank_merchant = 'Drill Bank'
   WHERE id = 'drill-t1';
 UPDATE budget_lines SET source = 'drill';
 UPDATE budget_settings SET buffer_target_cents = 2000;

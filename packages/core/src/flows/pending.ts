@@ -14,7 +14,7 @@ export const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b 
 const byId = (a: Transaction, b: Transaction): number => compareIds(a.id, b.id);
 
 const bucketKey = (t: Transaction): string =>
-  `${t.accountId}|${t.amountCents}|${(t.sourceMerchant ?? t.merchant).toLowerCase()}`;
+  `${t.accountId}|${t.amountCents}|${(t.bankMerchant ?? t.sourceMerchant ?? t.merchant).toLowerCase()}`;
 
 /**
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount

@@ -30,6 +30,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 const transactionPlan = (row: ChangeRecord, s: TransactionState) => {
   const after: ChangeRecord = { ...row, category_id: s.categoryId, merchant: s.merchant };
+  // A renamed row keeps the bank's name, which pairs a pending charge with its posted row.
+  if (s.merchant !== row.merchant) {
+    const bank = row.bank_merchant ?? row.merchant ?? null;
+    after.bank_merchant = bank === s.merchant ? null : bank;
+  }
   if (same(row, after)) return null;
   const { id: _, ...values } = after;
   return {
