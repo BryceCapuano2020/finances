@@ -99,7 +99,7 @@ describe("a charge added by hand", () => {
   const made = async (extra: object = {}) => {
     const f = await writeFixture();
     const before = await f.dump();
-    const args = { new_account: "Cash", balance_cents: 2_000, ...CHARGE, ...extra };
+    const args = { new_account: "Cash", balance_now_cents: 2_000, ...CHARGE, ...extra };
     const outcome = await f.call("add_transaction", args);
     const account = (await f.ledger.accounts()).find((a) => a.name === "Cash");
     if (!account) throw new Error(JSON.stringify(outcome));
@@ -111,7 +111,7 @@ describe("a charge added by hand", () => {
 
   it("makes the account and the row in one change", async () => {
     const f = await made();
-    expect(await f.balance()).toBe(1_550);
+    expect(await f.balance()).toBe(2_000);
     expect(await f.rows()).toMatchObject([{ amountCents: -450, merchant: "Stall" }]);
     const change = (await f.ledger.changes(null, 1)).batches[0];
     expect((await f.ledger.undoChange(change?.id ?? "", false)).kind).toBe("done");
@@ -122,15 +122,15 @@ describe("a charge added by hand", () => {
     const f = await made();
     const add = { account: "Cash", merchant: "Refund", amount_cents: 1_000, date: "2030-01-02" };
     expect(await f.call("add_transaction", add)).toMatchObject({ ok: true });
-    expect(await f.balance()).toBe(2_550);
+    expect(await f.balance()).toBe(3_000);
     const history = (await f.ledger.accountBalances()).filter((b) => b.accountId === f.account.id);
-    expect(history.map((b) => b.balanceCents)).toEqual([3_000, 2_550]);
+    expect(history.map((b) => b.balanceCents)).toEqual([3_450, 3_000]);
     const id = (await f.rows()).find((r) => r.amountCents === -450)?.id ?? "";
     await f.call("delete_transactions", { ids: [id] });
-    expect(await f.balance()).toBe(3_000);
+    expect(await f.balance()).toBe(3_450);
     const change = (await f.ledger.changes(null, 1)).batches[0];
     await f.ledger.undoChange(change?.id ?? "", false);
-    expect(await f.balance()).toBe(2_550);
+    expect(await f.balance()).toBe(3_000);
   });
 
   it("keeps a chosen category and marks the row reviewed", async () => {
@@ -178,5 +178,23 @@ describe("a charge added by hand", () => {
           error: { message: "a row added by hand is never merged" },
         },
       );
+  });
+
+  it.each([
+    ["a charge with cash now", -450, 2_000, 2_000, 2_450],
+    ["a charge with nothing said", -450, undefined, 0, 450],
+    ["income with cash now", 1_000, 1_500, 1_500, 500],
+    ["income with nothing said", 1_000, undefined, 0, -1_000],
+  ])("starts a new account from %s", async (_, amount_cents, now, held, started) => {
+    const f = await writeFixture();
+    const given = now === undefined ? {} : { balance_now_cents: now };
+    const args = { new_account: "Cash", merchant: "Stall", amount_cents, ...given };
+    expect(await f.call("add_transaction", args)).toMatchObject({ ok: true });
+    const account = (await f.ledger.accounts()).find((a) => a.name === "Cash");
+    expect(account?.balanceCents).toBe(held);
+    const id = (await f.ledger.transactions({ accountIds: [account?.id ?? ""], limit: 5 }))[0]?.id;
+    await f.call("delete_transactions", { ids: [id] });
+    const after = (await f.ledger.accounts()).find((a) => a.name === "Cash");
+    expect(after?.balanceCents).toBe(started);
   });
 });

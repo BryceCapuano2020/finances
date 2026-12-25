@@ -14,7 +14,7 @@ const ENTRY: AddTransaction = {
   category_id: "food",
   notes: "lunch",
   tag_ids: ["trip"],
-  new_account: { name: "Jar", balance_cents: 10_000 },
+  new_account: { name: "Jar", balance_now_cents: 10_000 },
   today: TODAY,
 };
 
@@ -59,8 +59,8 @@ describe("an entry sent again with the id of one already written", () => {
     ["category", { category_id: "fun" }],
     ["note", { notes: "dinner" }],
     ["tags", { tag_ids: ["work"] }],
-    ["new account name", { new_account: { name: "Tin", balance_cents: 10_000 } }],
-    ["balance left", { new_account: { name: "Jar", balance_cents: 7_000 } }],
+    ["new account name", { new_account: { name: "Tin", balance_now_cents: 10_000 } }],
+    ["balance left", { new_account: { name: "Jar", balance_now_cents: 7_000 } }],
   ])("is refused when the %s changed", async (_, change) => {
     const { store, send } = await sentOnce();
     expect(await send({ ...ENTRY, ...change })).toMatchObject({ ok: false });
