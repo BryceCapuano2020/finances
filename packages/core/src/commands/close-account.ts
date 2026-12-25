@@ -11,7 +11,7 @@ const closeAccountArgs: Args = {
   on: { kind: "date" },
 };
 
-/** Closes an account the bank no longer lists, when the owner says so. */
+/** Closes an account made by hand, or one the bank no longer lists, when the owner says so. */
 export const closeAccount: Command<CloseAccount> = {
   name: "close_account",
   object: "account",
@@ -22,7 +22,7 @@ export const closeAccount: Command<CloseAccount> = {
   plan([current], { account, on }) {
     if (!current) return refused("not_found", "account not found");
     if (current.closed_on) return { ok: true, plan: { ops: [] } };
-    if (!current.bank_last_reported_on)
+    if (!current.bank_last_reported_on && !current.opened_on)
       return refused("invalid_input", "the bank still lists this account");
     return {
       ok: true,

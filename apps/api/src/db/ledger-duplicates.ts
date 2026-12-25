@@ -54,6 +54,7 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
              AND (x.out_id = t.id OR x.in_id = t.id)) AS has_transfer
          FROM transactions t LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
          WHERE t.account_id IN (SELECT value FROM json_each(?1))
+           AND t.account_id NOT IN (SELECT id FROM accounts WHERE opened_on IS NOT NULL)
            AND (?2 IS NULL OR t.date >= ?2) AND (?3 IS NULL OR t.date <= ?3)
          ORDER BY t.date, t.id`,
       )

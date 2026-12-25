@@ -33,6 +33,7 @@ const interpolate = (from: DatedBalance, to: DatedBalance, date: string): Cents 
   );
 
 export const smoothDips = (balances: DatedBalance[]): DatedBalance[] => {
+  if (balances[0]?.exact) return balances;
   const rows = balances.map((b) => ({ ...b }));
   let good = rows[0];
   let i = 1;

@@ -23,6 +23,7 @@ export interface Account {
   balanceMissing?: "stale" | "never";
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
+  openedOn?: IsoDate;
   replacedById?: string;
   /** The imported account this bank account is a part of, with what it took from it and when. */
   partOf?: string;
@@ -204,6 +205,7 @@ export interface AccountBalance {
 
 export interface DatedBalance extends AccountBalance {
   date: IsoDate;
+  exact?: true;
 }
 
 export interface InvestmentFlow {

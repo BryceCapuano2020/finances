@@ -112,3 +112,4 @@ UPDATE accounts SET balance_missing = 'stale' WHERE id = 'drill-a2';
 UPDATE plaid_held_accounts SET answer_json = '{}';
 INSERT INTO plaid_kept_removals VALUES ('drill-t1', 'drill-a1', 'drill-item');
 UPDATE plaid_held_accounts SET no_balance = 1, waiting_name = 'Drill';
+UPDATE accounts SET opened_on = '2026-01-03' WHERE id = 'drill-a3';

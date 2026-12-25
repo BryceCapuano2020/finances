@@ -154,6 +154,8 @@ export const updateTransactions: Command<TransactionsEdit> = {
     );
     const unknown = dests.filter((_, i) => !destRows[i]);
     if (unknown.length) return refused("not_found", `accounts not found: ${unknown.join(", ")}`);
+    if (destRows.some((r) => r?.opened_on) || moving.some((m) => m.e.id.startsWith("hand:")))
+      return refused("invalid_input", "rows do not move into or out of an account made by hand");
     const ops: Op[] = [];
     const planned = edits.map((e, i) =>
       Object.keys(e.set).length

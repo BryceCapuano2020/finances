@@ -11,6 +11,7 @@ import {
   writtenGroup,
 } from "@finances/core";
 import { byIds, byKey, type ChangeLog } from "./changes/index.ts";
+import { counted } from "./hand-accounts.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -152,7 +153,8 @@ export const ledgerEdits = (
         next.hidden,
         id,
       );
-      return toAccount(next);
+      const [shown] = await counted(db, Promise.resolve([toAccount(next)]));
+      return shown ?? null;
     },
 
     async createCategory(input) {

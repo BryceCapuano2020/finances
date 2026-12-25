@@ -38,6 +38,7 @@ export interface AccountRow {
   balance_cents: number;
   balance_missing?: "stale" | "never" | null;
   updated_at: string;
+  opened_on?: string | null;
   closed_on: string | null;
   replaced_by?: string | null;
   part_of: string | null;
@@ -155,6 +156,7 @@ export const toAccount = (r: AccountRow): Account => ({
   ...(r.balance_missing ? { balanceMissing: r.balance_missing } : {}),
   updatedAt: r.updated_at,
   ...(r.closed_on ? { closedOn: r.closed_on } : {}),
+  ...(r.opened_on ? { openedOn: r.opened_on } : {}),
   ...(r.replaced_by ? { replacedById: r.replaced_by } : {}),
   ...(r.part_of
     ? { partOf: r.part_of, partCents: r.part_cents ?? 0, partOn: r.part_on ?? "" }

@@ -73,6 +73,8 @@ export const mergeAccounts: Command<MergeAccounts> = {
 
   plan(rows, input, now) {
     if (!rows[0] || !rows[1]) return refused("not_found", "account not found");
+    if (rows[0].opened_on || rows[1].opened_on)
+      return refused("invalid_input", "an account made by hand is never merged");
     const ids = touched(input);
     const states = statesOf(rows.slice(2, 2 + STATE_WIDTH * ids.length), ids);
     const failed = checkPairs(input.pairs, states);
