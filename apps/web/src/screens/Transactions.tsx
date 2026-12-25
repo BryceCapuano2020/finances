@@ -27,6 +27,7 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
+import { usePhone } from "../hooks/usePhone.ts";
 import { categorySections } from "../lib/categorySections.ts";
 import { closeByBack } from "../lib/closeByBack.ts";
 import { TRANSACTION_NOT_FOUND } from "../lib/copy.ts";
@@ -93,6 +94,13 @@ export const Transactions = () => {
   const { categories } = snapshot;
   const toast = useToast();
   const [adding, setAdding] = useState(false);
+  const phone = usePhone();
+  const add = (
+    <Button className="add-entry" aria-label="Add" onClick={() => setAdding(true)}>
+      <Plus size={phone ? 16 : 14} strokeWidth={2} aria-hidden="true" />
+      {phone ? null : "Add"}
+    </Button>
+  );
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -585,10 +593,7 @@ export const Transactions = () => {
         >
           Select
         </button>
-        <Button className="add-entry in-head" onClick={() => setAdding(true)}>
-          <Plus size={14} strokeWidth={2} aria-hidden="true" />
-          Add
-        </Button>
+        {phone ? null : add}
       </PageHead>
       {adding ? (
         <Suspense fallback={null}>
@@ -610,11 +615,7 @@ export const Transactions = () => {
         </div>
       ) : null}
       <Filters
-        beside={
-          <Button className="add-entry by-search" aria-label="Add" onClick={() => setAdding(true)}>
-            <Plus size={16} strokeWidth={2} aria-hidden="true" />
-          </Button>
-        }
+        beside={phone ? add : null}
         query={query}
         accounts={accounts}
         categories={categories}
