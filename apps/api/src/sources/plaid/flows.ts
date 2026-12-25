@@ -77,7 +77,8 @@ const depositReadWrites = (
   );
 };
 
-// No return is told over a row that cannot be, so deposits are known only from the day after it.
+// No return is told over a row that cannot be. A balance of the row's own day may not show it yet,
+// and a return starts from the balance of the day before the known deposits.
 const unknownWrites = (db: D1Database, lastUnknown: ReadonlyMap<string, IsoDate>) =>
   [...lastUnknown].map(([id, date]) =>
     db
@@ -85,7 +86,7 @@ const unknownWrites = (db: D1Database, lastUnknown: ReadonlyMap<string, IsoDate>
         `UPDATE plaid_account_listings SET deposits_known_since = ?2
          WHERE account_id = ?1 AND deposits_known_since < ?2`,
       )
-      .bind(id, addDays(date, 1)),
+      .bind(id, addDays(date, 2)),
   );
 
 export const investmentFlows = async (

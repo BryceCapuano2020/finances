@@ -319,10 +319,10 @@ describe("a row that cannot be told", () => {
   ])("starts the known deposits after %s", async (_, row) => {
     const db = await account();
     await sync(db, [early, row]);
-    expect(await known(db)).toBe("2030-10-06");
+    expect(await known(db)).toBe("2030-10-07");
     expect(await investmentFlows(db, "2030-01-01", "2030-12-31")).toEqual([]);
     await sync(db, [on("2030-10-20", "cash", "dividend", -1)]);
-    expect(await known(db)).toBe("2030-10-06");
+    expect(await known(db)).toBe("2030-10-07");
   });
 
   it.each([
