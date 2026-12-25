@@ -4,6 +4,8 @@ import { waitingOnBank } from "./screen.ts";
 
 const account = (id: string, name: string, over: Partial<Account> = {}): Account => ({
   id,
+  externalId: id,
+  subtype: "brokerage",
   name,
   institution: "Example Bank",
   type: "investment",
@@ -13,6 +15,11 @@ const account = (id: string, name: string, over: Partial<Account> = {}): Account
   balanceMissing: "stale",
   ...over,
 });
+
+const read = (id: string, name: string): Account => {
+  const { balanceMissing: _, ...current } = account(id, name);
+  return current;
+};
 
 const to = (accountId: string, asOf: string) => ({ accountId, asOf }) as never;
 
@@ -40,17 +47,13 @@ describe("the account the returns wait for", () => {
   });
 
   it("leaves out an account with its balance, one that reaches yesterday and one not counted", () => {
-    const accounts = [
-      account("late", "Alder", { balanceMissing: undefined }),
-      account("fresh", "Birch"),
-      account("gone", "Cedar"),
-    ];
+    const accounts = [read("late", "Alder"), account("fresh", "Birch"), account("gone", "Cedar")];
     const ownAccounts = [to("late", "2026-05-03"), to("fresh", "2026-05-09")];
     expect(waitingOnBank({ asOf: "2026-05-03", ownAccounts }, accounts, today)).toBeNull();
   });
 
   it("says nothing when an account with its balance sets the date", () => {
-    const accounts = [account("a", "Alder"), account("b", "Birch", { balanceMissing: undefined })];
+    const accounts = [account("a", "Alder"), read("b", "Birch")];
     const ownAccounts = [to("a", "2026-05-05"), to("b", "2026-05-01")];
     expect(waitingOnBank({ asOf: "2026-05-01", ownAccounts }, accounts, today)).toBeNull();
   });
