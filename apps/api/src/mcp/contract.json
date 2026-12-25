@@ -9236,6 +9236,9 @@
             "type": "string",
             "description": "One merchant, by its exact name."
           },
+          "person": {
+            "type": "string"
+          },
           "direction": {
             "type": "string",
             "enum": ["in", "out"]
@@ -9674,6 +9677,10 @@
             "type": "string",
             "description": "Add this merchant's page, as of today"
           },
+          "person": {
+            "type": "string",
+            "description": "Add money in and out with this person, the last 12 months"
+          },
           "year": {
             "type": "integer",
             "minimum": 2000,
@@ -9883,6 +9890,7 @@
               "planned_cents",
               "avg_month_cents",
               "avg_to_date_cents",
+              "avg_known",
               "against",
               "gap_cents",
               "months",
@@ -9901,6 +9909,10 @@
               },
               "avg_to_date_cents": {
                 "type": "integer"
+              },
+              "avg_known": {
+                "type": "boolean",
+                "description": "False when there is no average to show"
               },
               "against": {
                 "anyOf": [
@@ -10047,6 +10059,67 @@
                 "type": "array",
                 "items": {
                   "type": "integer"
+                }
+              }
+            }
+          },
+          "person_page": {
+            "type": "object",
+            "required": [
+              "in_cents",
+              "out_cents",
+              "net_cents",
+              "average_in_cents",
+              "average_out_cents",
+              "months"
+            ],
+            "properties": {
+              "in_cents": {
+                "type": "integer"
+              },
+              "out_cents": {
+                "type": "integer"
+              },
+              "net_cents": {
+                "type": "integer",
+                "description": "Out minus in"
+              },
+              "average_in_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "average_out_cents": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "in_cents", "out_cents"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "in_cents": {
+                      "type": "integer"
+                    },
+                    "out_cents": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }

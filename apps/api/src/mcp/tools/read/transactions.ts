@@ -14,6 +14,7 @@ import {
   pageLimit,
   paginate,
   paybackNet,
+  personRows,
   readCursor,
   requireRef,
   rowTitle,
@@ -96,6 +97,7 @@ const input = s.obj({
     "Bounds on the size of the amount, in cents, ignoring sign.",
   ),
   merchant: s.describe(s.opt(s.str()), "One merchant, by its exact name."),
+  person: s.opt(s.str()),
   direction: s.opt(s.oneOf(["in", "out"])),
   from: s.opt(s.date()),
   to: s.opt(s.date()),
@@ -242,17 +244,22 @@ export const searchTransactions = readTool({
       const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
       const named = args.merchant;
       const ofName = args.ids || !named ? listed : ofOneMerchant(listed, named);
+      const theirs =
+        args.person === undefined
+          ? undefined
+          : new Set(personRows(snapshot, args.person).map((t) => t.id));
+      const ofPerson = theirs ? ofName.filter((t) => theirs.has(t.id)) : ofName;
       const month = args.counted_month;
       const matched = month
         ? inCountedList(
             snapshot,
-            ofName,
+            ofPerson,
             month,
             categoryIds,
             args.text,
             await ctx.ledger.accounts(),
           )
-        : ofName;
+        : ofPerson;
       const inBank = bankHits(matched, args.text, snapshot.categories);
       const present = toRow(snapshot, format === "detailed", inBank);
       const page = matched.slice(offset, offset + limit + 1).map(present);

@@ -47,7 +47,7 @@ export const getHoldings = readTool({
   name: "get_holdings",
   title: "Holdings and returns",
   description:
-    "accounts, portfolio: value, start_value, net_contributions, market_change (all _cents), twr_pct, as_of; accounts add account_id, balance_cents (today), twr_annualized_pct, cash_cents, holdings_as_of. Account contributions: after first balance. holdings: account_id, symbol, quantity, value_cents, cost_basis_cents, gain_cents, gain_pct, share_of_account_pct. null: unknown",
+    "accounts, portfolio: value, start_value, net_contributions, market_change (all _cents), twr_pct, as_of; accounts add account_id, balance_cents (today), twr_annualized_pct, cash_cents, holdings_as_of, holdings_state (ok, loading, failed). Account contributions: after first balance. holdings: account_id, symbol, quantity, value_cents, cost_basis_cents, gain_cents, gain_pct, share_of_account_pct. null: unknown",
   input: s.obj({
     ...YEAR_RANGE,
     account: s.opt(s.str()),
@@ -155,6 +155,7 @@ export const getHoldings = readTool({
           twr_annualized_pct:
             r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
           holdings_as_of: heldOn.get(r.accountId) ?? null,
+          holdings_state: dated.get(r.accountId)?.holdingsMissed ?? "ok",
           cash_cents: noBalance.has(r.accountId) ? null : cashOf(r.accountId),
         };
       }),

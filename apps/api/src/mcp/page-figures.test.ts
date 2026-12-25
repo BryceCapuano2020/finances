@@ -121,8 +121,7 @@ describe("a page over data the screen does not load", () => {
 
   it("has no category page for a month the screen cannot show", async () => {
     const { tool } = await setup();
-    for (const month of ["2029-01", "2030-03"])
-      expect(JSON.stringify(await tool({ month, category: "c2" }))).toContain("12 months");
+    expect(JSON.stringify(await tool({ month: "2030-03", category: "c2" }))).toContain("to come");
     for (const month of ["2029-02", "2029-03"])
       expect((await tool({ month, category: "c2" })).category_page).toBeDefined();
   });
@@ -155,6 +154,32 @@ describe("the category page", () => {
       top.year.map((m) => ({ merchant: m.id, name: m.name, spent_cents: m.cents })),
     );
     expect(page.top_merchants_month).toHaveLength(top.month.length);
+  });
+});
+
+describe("a category page for a month older than the loaded year", () => {
+  it("draws the bars and figures the panel draws", async () => {
+    const made = await setup();
+    await made.f.ledger.upsertTransactions([
+      charge("old1", "2027-03-05"),
+      charge("old2", "2027-04-05"),
+    ]);
+    const every = await made.f.ledger.snapshot("0000-01-01", TODAY);
+    const page = (await made.tool({ month: "2027-04", category: "c2" })).category_page;
+    expect(page.spent_cents).toBe(categoryPace(every, "c2", "2027-04", TODAY).spentCents);
+    expect(page.months).toEqual(
+      categoryMonthly(every, "c2", "2027-04", "2027-04").map((m) => ({
+        month: m.month,
+        spent_cents: m.cents,
+        planned_cents: m.plannedCents,
+      })),
+    );
+  });
+
+  it("says when there is no average to show", async () => {
+    const { tool } = await setup();
+    const page = (await tool({ month: "2029-01", category: "c2" })).category_page;
+    expect(page.avg_known).toBe(false);
   });
 });
 

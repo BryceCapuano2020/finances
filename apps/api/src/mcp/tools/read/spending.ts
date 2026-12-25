@@ -23,7 +23,14 @@ import {
 import type { ToolContext } from "../../contract.ts";
 import { historyFrom, loadHistory, loadSnapshot } from "./load.ts";
 import { COMPARE_TO, PACE_KINDS, pace, paceOf } from "./pace.ts";
-import { categoryPage, categoryPageOf, merchantPage, merchantPageOf } from "./pages.ts";
+import {
+  categoryPage,
+  categoryPageOf,
+  merchantPage,
+  merchantPageOf,
+  personPage,
+  personPageOf,
+} from "./pages.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
 
 const MAX_DAYS = 731;
@@ -151,6 +158,7 @@ export const getSpending = readTool({
     to: s.opt(s.date()),
     category: s.describe(s.opt(s.str()), "Add this category's page for the month"),
     merchant: s.describe(s.opt(s.str()), "Add this merchant's page, as of today"),
+    person: s.describe(s.opt(s.str()), "Add money in and out with this person, the last 12 months"),
     year: s.describe(s.opt(s.int(2000)), "Add that year's flexible spending"),
     pace: s.describe(s.opt(s.oneOf(PACE_KINDS)), "Add the Overview pace chart for one period"),
     date: s.describe(s.opt(s.date()), "A day in the pace period. Defaults to today"),
@@ -169,12 +177,13 @@ export const getSpending = readTool({
     year_view: s.opt(yearSection),
     category_page: s.opt(categoryPage),
     merchant_page: s.opt(merchantPage),
+    person_page: s.opt(personPage),
     pace: s.opt(pace),
     ...pageOf(row),
   }),
   async run(input, ctx) {
-    const { category, merchant, year } = input;
-    const paged = [category, merchant, year, input.pace].some((v) => v !== undefined);
+    const { category, merchant, person, year } = input;
+    const paged = [category, merchant, person, year, input.pace].some((v) => v !== undefined);
     const bare = input.month === undefined && input.from === undefined && input.to === undefined;
     const asked = paged && bare ? { month: monthOf(ctx.today) } : input;
     const { from, to } = askedRange(asked);
@@ -256,6 +265,7 @@ export const getSpending = readTool({
         ? { category_page: categoryPageOf(ctx, snapshot, category, month) }
         : {}),
       ...(merchant === undefined ? {} : { merchant_page: merchantPageOf(ctx, recent, merchant) }),
+      ...(person === undefined ? {} : { person_page: personPageOf(ctx, snapshot, person) }),
       ...paginate(rows, { limit, offset, query }),
     };
   },

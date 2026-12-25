@@ -31,6 +31,22 @@ const ask = async (args: object = range, ledger: AgentLedger = current()) => {
 };
 
 describe("get_holdings", () => {
+  it("says whether holdings are loading, failed or fine", async () => {
+    const [first, second] = invested;
+    const accounts = demo.accounts.map((a) => ({
+      ...a,
+      ...read,
+      updatedAt: NOW,
+      ...(a.id === first?.id ? { holdingsMissed: "loading" as const } : {}),
+      ...(a.id === second?.id ? { holdingsMissed: "failed" as const } : {}),
+    }));
+    const data = await ask(range, fakeLedger({ snapshot: { ...demo, accounts } }));
+    const states = new Map(data.accounts.map((a: any) => [a.account_id, a.holdings_state]));
+    expect(states.get(first?.id)).toBe("loading");
+    expect(states.get(second?.id)).toBe("failed");
+    expect([...states.values()].filter((v) => v === "ok")).toHaveLength(states.size - 2);
+  });
+
   it("returns the returns and holding rows core computes", async () => {
     const ledger = current();
     const data = await ask(range, ledger);
@@ -61,8 +77,8 @@ describe("get_holdings", () => {
     }
     expect(data.next_cursor).toBeNull();
     expect(Object.keys(data.accounts[0]).sort()).toEqual(
-      `account_id as_of balance_cents cash_cents holdings_as_of market_change_cents net_contributions_cents start_value_cents
-        twr_annualized_pct twr_pct value_cents`.split(/\s+/),
+      `account_id as_of balance_cents cash_cents holdings_as_of holdings_state market_change_cents net_contributions_cents
+        start_value_cents twr_annualized_pct twr_pct value_cents`.split(/\s+/),
     );
     expect(Object.keys(data.holdings[0]).sort()).toEqual(
       `account_id cost_basis_cents gain_cents gain_pct quantity share_of_account_pct symbol
