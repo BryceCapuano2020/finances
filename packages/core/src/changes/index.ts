@@ -2,6 +2,7 @@ export { type ActivityEntry, activityEntries, runKeys } from "./entries.ts";
 export { fieldLabel } from "./field-label.ts";
 export { type ChangeEntry, type ChangeGroup, groupChanges, groupUndoRows } from "./group.ts";
 export { inverseRows } from "./inverse.ts";
+export { type LaterChange, laterChange } from "./later.ts";
 export { isLinkRow, linkItem, linkStates } from "./link.ts";
 export { type AmountTone, movedCents, movedTone, rowAmountCents, rowTone } from "./moved.ts";
 export { netOutSession } from "./netout.ts";

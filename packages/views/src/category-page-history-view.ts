@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ObjectRef, objectRows } from "@finances/core";
-import { actorView, batchSummary, nameLookup } from "./activity/log.ts";
+import { actorView, historySummary, nameLookup } from "./activity/log.ts";
 import { type Params, prepare, text, type View } from "./context.ts";
 import { shortDate } from "./dates.ts";
 
@@ -21,7 +21,7 @@ export const objectHistory: View = (context, params: Params = {}) => {
   return {
     empty: batches.length === 0 ? "No changes yet" : null,
     rows: batches.map((b) => {
-      const { what, field, from, to } = batchSummary(b, nameOf, money);
+      const { what, field, from, to } = historySummary(b, nameOf, money);
       const actor = actorView(b.actor);
       return {
         id: b.id,

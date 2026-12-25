@@ -1,12 +1,12 @@
 import { Pause, Play, RefreshCw, Undo2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { timeLabel } from "../../lib/activity.ts";
-import type { RunRefusal, SyncRunView } from "../../lib/syncRuns.ts";
+import { type RunRefusal, runWords, type SyncRunView } from "../../lib/syncRuns.ts";
 import { RunBlockers, RunQuestion } from "./RunQuestion.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
-const rows = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`;
+const lost = (n: number): string => `${n === 1 ? "1 edit" : `${n} edits`} would be lost`;
 
 export const RunRow = ({
   run,
@@ -27,7 +27,10 @@ export const RunRow = ({
   const asking = why?.droppable ? why : null;
   const row = useRef<HTMLLIElement>(null);
   const asked = useRef(false);
-  const open = asking !== null;
+  const words = runWords(run);
+  const [confirming, setConfirming] = useState(false);
+  const linking = confirming && !run.undone && canUndo && !why ? words.ask : null;
+  const open = asking !== null || linking !== null;
   useEffect(() => {
     if (open) asked.current = true;
     else if (asked.current && !busy) {
@@ -45,10 +48,11 @@ export const RunRow = ({
             <span className="act-ico sync">
               <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <span className="act-name">{run.bank}</span>
+            <span className="act-name">{words.title}</span>
           </span>
           <span className="act-what">
-            {run.counts.added > 0 || (run.counts.updated === 0 && run.counts.removed === 0) ? (
+            {words.note ? <span className="act-pill">{words.note}</span> : null}
+            {run.counts.added > 0 ? (
               <span className="act-pill">{run.counts.added} added</span>
             ) : null}
             {run.counts.updated > 0 ? (
@@ -59,29 +63,40 @@ export const RunRow = ({
             ) : null}
           </span>
         </span>
-        <span className="act-total">{rows(run.total)}</span>
+        <span className="act-total">{words.total}</span>
         <span className="act-action">
           {run.undone ? (
             <UndoneAction time={run.undoneTime} label={run.bank} busy={busy} onRedo={undefined} />
-          ) : canUndo && !asking ? (
+          ) : canUndo && !asking && !linking ? (
             <Button
               data-undo
               disabled={busy}
-              aria-label={`Undo sync for ${run.bank}`}
-              onClick={() => onUndo(run)}
+              aria-label={words.spoken}
+              onClick={() => (words.ask ? setConfirming(true) : onUndo(run))}
             >
               <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-              Undo sync
+              {words.undo}
             </Button>
           ) : null}
         </span>
       </div>
       {asking ? (
         <RunQuestion
-          edits={asking.edits}
+          says={lost(asking.edits)}
           busy={busy}
-          onCancel={onDismiss}
+          onCancel={() => {
+            setConfirming(false);
+            onDismiss();
+          }}
           onConfirm={() => onUndo(run, asking.edits)}
+        />
+      ) : null}
+      {linking ? (
+        <RunQuestion
+          says={linking}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => onUndo(run)}
         />
       ) : null}
       {why && !why.droppable ? <RunBlockers refusal={why} /> : null}

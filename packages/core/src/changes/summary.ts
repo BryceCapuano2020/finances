@@ -1,4 +1,6 @@
+import { shortDay } from "../dates.ts";
 import { formatCents, type MoneyOptions } from "../money.ts";
+import { accountSummary } from "./account.ts";
 import { fieldLabel } from "./field-label.ts";
 import { linkSummary } from "./link.ts";
 import {
@@ -25,15 +27,21 @@ const PREFIX: Record<ChangeEntity, string> = {
   transfer_link: "Transfer",
 };
 
+export type SaidOptions = MoneyOptions & { day?: string };
+
+const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/;
+
 export const showValue = (
   field: string,
   value: JsonValue,
   nameOf: NameOf,
-  money: MoneyOptions = {},
+  money: SaidOptions = {},
 ): string => {
   const named = nameOf(field, value);
   if (named !== undefined) return named;
-  if (value === null) return "None";
+  if (value === null) return "";
+  if (typeof value === "string" && DATE.test(value))
+    return shortDay(value.slice(0, 10), money.day ?? value);
   if (typeof value === "number" && Number.isInteger(value) && field.endsWith("cents"))
     return formatCents(value, money);
   if (Array.isArray(value)) return value.map((v) => showValue(field, v, nameOf, money)).join(", ");
@@ -58,23 +66,31 @@ const fieldList = (rows: { field: string }[]): string | null => {
 
 const unique = (values: unknown[]) => new Set(values.map((v) => JSON.stringify(v))).size === 1;
 
+const feedSummary = ({ added, updated }: NonNullable<ChangeBatch["counts"]>): ChangeSummary => {
+  const parts = [added > 0 ? `${added} added` : "", updated > 0 ? `${updated} updated` : ""].filter(
+    Boolean,
+  );
+  return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
+};
+
 export const changeSummary = (
   batch: ChangeBatch,
   nameOf: NameOf = () => undefined,
-  money: MoneyOptions = {},
+  money: SaidOptions = {},
 ): ChangeSummary => {
-  if (batch.counts) {
-    const { added, updated } = batch.counts;
-    const parts = [
-      added > 0 ? `${added} added` : "",
-      updated > 0 ? `${updated} updated` : "",
-    ].filter(Boolean);
-    return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
-  }
-  const link = linkSummary(batch.rows);
-  if (link) return link;
+  const { counts } = batch;
+  if (counts && Object.values(counts).some((n) => n > 0)) return feedSummary(counts);
   const shown = visibleRows(batch.rows);
   const rows = shown.length > 0 ? shown : batch.rows;
+  const said = accountSummary(
+    rows,
+    (field, value) => showValue(field, value, nameOf, money),
+    money.day,
+  );
+  if (said) return said;
+  if (counts) return feedSummary(counts);
+  const link = linkSummary(batch.rows);
+  if (link) return link;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
   const label = first?.label ?? first?.entityId ?? "";
@@ -97,8 +113,8 @@ export const changeSummary = (
     return {
       what,
       field: field === SETTING_FIELD ? null : fieldLabel(field),
-      from: showValue(field, first.before, nameOf, money),
-      to: showValue(field, first.after, nameOf, money),
+      from: showValue(field, first.before, nameOf, money) || null,
+      to: showValue(field, first.after, nameOf, money) || "Removed",
     };
   return { what, field: fieldList(rows), from: null, to: "Edited" };
 };

@@ -3,7 +3,7 @@ import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useState } from "react";
 import type { ActivityStatus } from "../../hooks/useActivity.ts";
 import { useLongPress } from "../../hooks/useLongPress.ts";
-import { actorView, batchSummary } from "../../lib/activity.ts";
+import { actorView, historySummary } from "../../lib/activity.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { Button } from "../Button.tsx";
@@ -41,7 +41,7 @@ const HistoryItem = ({
 }) => {
   const [armed, setArmed] = useState(false);
   const press = useLongPress(() => setArmed(true));
-  const { what, field, from, to } = batchSummary(batch, nameOf);
+  const { what, field, from, to } = historySummary(batch, nameOf);
   return (
     <li
       className={batch.undoneBy ? "undone" : ""}

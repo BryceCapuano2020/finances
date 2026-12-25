@@ -9,6 +9,7 @@ export {
   dayLabel,
   demoUndo,
   entriesByDay,
+  feedTitle,
   groupCount,
   groupId,
   groupUndoBatch,
@@ -32,6 +33,9 @@ export const batchMoney = (batch: ChangeBatch) => log.batchMoney(batch, shownFor
 export const batchSummary = (batch: ChangeBatch, nameOf: NameOf) =>
   log.batchSummary(batch, nameOf, shownFormat());
 
+export const historySummary = (batch: ChangeBatch, nameOf: NameOf) =>
+  log.historySummary(batch, nameOf, shownFormat());
+
 export const detailViews = (rows: ChangeRow[], nameOf: NameOf) =>
   log.detailViews(rows, nameOf, shownFormat());
 
@@ -40,3 +44,6 @@ export const groupSummary = (group: ChangeGroup, nameOf: NameOf) =>
 
 export const createdValue = (group: ChangeGroup, nameOf: NameOf) =>
   log.createdValue(group, nameOf, shownFormat());
+
+export const laterBlocker = (undone: ChangeBatch[], batches: ChangeBatch[], nameOf: NameOf) =>
+  log.laterBlocker(undone, batches, nameOf, shownFormat());

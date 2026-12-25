@@ -13,6 +13,7 @@ import {
   batchSummary,
   createdValue,
   detailViews,
+  feedTitle,
   groupCount,
   groupId,
   groupSummary,
@@ -24,7 +25,7 @@ import {
   timeLabel,
   undoneAt,
 } from "./log.ts";
-import type { SyncRunView } from "./sync-runs.ts";
+import { runWords, type SyncRunView } from "./sync-runs.ts";
 
 export interface Naming {
   nameOf: NameOf;
@@ -98,7 +99,7 @@ export const batchRow = (batch: ChangeBatch, { nameOf, money, batches, skipped }
     ...(summary
       ? { title: summary.what, field: summary.field, from: summary.from, to: summary.to }
       : {
-          title: "Bank feed",
+          title: feedTitle(batch),
           pills: countPills(batch.counts ?? { added: 0, updated: 0, removed: 0 }),
         }),
     amount: batch.counts ? null : amount(batchMoney(batch, money)),
@@ -205,25 +206,24 @@ export const sessionRow = (sessionId: string, batches: ChangeBatch[], naming: Na
 };
 
 export const runRow = (run: SyncRunView, newest: boolean) => {
-  const { added, updated, removed } = run.counts;
-  const pills = countPills(run.counts);
+  const words = runWords(run);
   return {
     ...blank,
     id: `run:${run.key}`,
     kind: "run",
     time: timeLabel(run.at),
     actor: { kind: "sync", name: run.bank },
-    title: run.bank,
-    pills: added || updated || removed ? pills : ["0 added"],
-    total: `${run.total} ${run.total === 1 ? "row" : "rows"}`,
+    title: words.title,
+    pills: words.note ? [words.note] : countPills(run.counts),
+    total: words.total,
     undone: run.undone ? (run.undoneTime ? `Undone ${run.undoneTime}` : "Undone") : null,
     undo:
       !run.undone && newest
-        ? action("Undo sync", `Undo sync for ${run.bank}`, `api/plaid/runs/${run.id}/undo`, {
+        ? action(words.undo, words.spoken, `api/plaid/runs/${run.id}/undo`, {
             kind: "run",
             id: run.id,
             itemId: run.itemId,
-            done: `Undid sync for ${run.bank}`,
+            done: words.done,
           })
         : null,
     more: null,

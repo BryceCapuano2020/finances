@@ -1,4 +1,4 @@
-import { activityEntries, runKeys } from "@finances/core";
+import { activityEntries, type ChangeBatch, runKeys } from "@finances/core";
 import { useEffect, useRef } from "react";
 import { Button } from "../components/Button.tsx";
 import { Chip } from "../components/Chip.tsx";
@@ -7,7 +7,14 @@ import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
 import { useConnectionName } from "../hooks/useConnectionName.ts";
 import { useResume } from "../hooks/useResume.ts";
-import { dayLabel, entriesByDay, groupId, isRunBatch, shownBatches } from "../lib/activity.ts";
+import {
+  dayLabel,
+  entriesByDay,
+  groupId,
+  isRunBatch,
+  laterBlocker,
+  shownBatches,
+} from "../lib/activity.ts";
 import { newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
@@ -49,6 +56,7 @@ export const Activity = () => {
     undoSession,
     undoRun,
     refused,
+    stuck,
     runInFlight,
     dismissRefusal,
     redo,
@@ -73,6 +81,8 @@ export const Activity = () => {
     runs.set(key, runView(batch.sessionId ?? "", own, batches, bankOf));
   }
   const newest = newestRunIds([...runs.values()]);
+  const blockerFor = (key: string, own: ChangeBatch[]) =>
+    stuck === key ? laterBlocker(own, batches, nameOf) : null;
   const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
   const pausedTime = (itemId: string) =>
     [...runs.values()].find((r) => r.itemId === itemId && r.undoneTime)?.undoneTime ?? null;
@@ -128,6 +138,7 @@ export const Activity = () => {
                   group={entry.group}
                   nameOf={nameOf}
                   busy={busyId === groupId(entry.group)}
+                  blocker={blockerFor(groupId(entry.group), entry.group.batches)}
                   onUndo={undoGroup}
                   onRedo={redoGroup}
                 />
@@ -163,6 +174,7 @@ export const Activity = () => {
                   batches={batches}
                   nameOf={nameOf}
                   busy={busyId === entry.batch.id}
+                  blocker={blockerFor(entry.batch.id, [entry.batch])}
                   skipped={skipped[entry.batch.id] ?? 0}
                   fresh={
                     entry.batch.undoes !== undefined &&
