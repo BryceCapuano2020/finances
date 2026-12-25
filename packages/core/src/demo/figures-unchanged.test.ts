@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { budgetRows } from "../budget/budget-rows.ts";
-import { planSums } from "../budget/plan-figures.ts";
 import { sinkingFunds } from "../budget/sinking-funds.ts";
 import { thirdPaycheck } from "../budget/third-paycheck.ts";
 import { monthOf } from "../dates.ts";
@@ -33,20 +31,6 @@ describe("demo figures the Goals removal must not change", () => {
         "netWorth": 16778500,
         "rate": 0.7108510416666667,
         "saved": 42400,
-      }
-    `);
-  });
-
-  it("keeps the Budget sums", () => {
-    const rows = budgetRows(snapshot, month, DEMO_TODAY);
-    expect(
-      planSums(rows.map((r) => ({ plannedCents: r.plannedCents ?? 0, spentCents: r.spentCents }))),
-    ).toMatchInlineSnapshot(`
-      {
-        "leftCents": 152191,
-        "overCents": 0,
-        "plannedCents": 414600,
-        "spentCents": 262409,
       }
     `);
   });

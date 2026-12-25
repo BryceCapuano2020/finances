@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { budgetRows } from "../budget/budget-rows.ts";
 import { heroFigures } from "../budget/hero.ts";
 import { spentInRange } from "../budget/spend.ts";
 import { account, category, tx, withSnapshot } from "../insights/testkit.ts";
+import { planView } from "../views/plan.ts";
 import { cashFlow } from "./cash-flow.ts";
 
 const categories = [
@@ -80,7 +80,9 @@ describe("a confirmed payback", () => {
   it("moves the hero, the Plan row and the Breakdown by the same amount", () => {
     const figures = (confirmed: boolean) => {
       const s = base(confirmed);
-      const row = budgetRows(s, "2030-12", "2030-12-15").find((r) => r.categoryId === "food");
+      const row = planView(s, "2030-12", { today: "2030-12-15" })
+        .sections.flatMap((section) => section.rows)
+        .find((r) => r.id === "food");
       const food = cashFlow(s, "2030-12-01", "2030-12-31").nodes.find(
         (n) => n.categoryId === "food",
       );
