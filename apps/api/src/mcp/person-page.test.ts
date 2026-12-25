@@ -38,7 +38,7 @@ const setup = async () => {
   const search = async (args: object, grant: Grant = {}) =>
     (await call(searchTransactions, args, ctx(grant))).data as any;
   const whole = async () => f.ledger.snapshot("0000-01-01", TODAY);
-  return { figures, search, whole };
+  return { f, figures, search, whole };
 };
 
 const ids = (out: any) => out.rows.map((r: { id: string }) => r.id);
@@ -82,6 +82,28 @@ describe("a person's page", () => {
     expect(ids(await search({ person: NAME }, SOME))).not.toContain("v4");
     const out = (await figures({ person: NAME }, SOME)).person_page;
     expect(JSON.stringify(out)).not.toContain("9000");
+  });
+
+  it("averages only after three complete months, for every connection", async () => {
+    const { f, figures } = await setup();
+    await f.ledger.upsertTransactions(
+      ["2029-12-05", "2030-01-05"].map((d) =>
+        venmo(`n${d}`, d, { rawDescription: "Venmo Sam Lee" }),
+      ),
+    );
+    for (const grant of [{}, SOME]) {
+      const young = (await figures({ person: "Sam Lee" }, grant)).person_page;
+      expect(young).toMatchObject({ average_in_cents: null, average_out_cents: null });
+      const old = (await figures({ person: NAME }, grant)).person_page;
+      expect(old.average_out_cents).toBeGreaterThan(0);
+    }
+    await f.ledger.upsertTransactions([
+      venmo("n0", "2029-10-05", { rawDescription: "Venmo Sam Lee" }),
+    ]);
+    for (const grant of [{}, SOME]) {
+      const page = (await figures({ person: "Sam Lee" }, grant)).person_page;
+      expect(page.average_out_cents).toBe(Math.round((1234 * 3) / 4));
+    }
   });
 
   it("says when no rows name that person", async () => {

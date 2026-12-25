@@ -15,6 +15,7 @@ import {
   merchantWeekday,
   merchantWeekdayAverageCents,
   monthOf,
+  personFigures,
   personRows,
   personSummary,
   type Snapshot,
@@ -129,10 +130,11 @@ export const personPageOf = (ctx: ToolContext, snapshot: Snapshot, name: string)
       person: "Sam Lee",
     });
   const page = personSummary(snapshot, name, ctx.today);
+  const figures = personFigures(page, false);
   return {
-    in_cents: page.inCents,
-    out_cents: page.outCents,
-    net_cents: page.netCents,
+    in_cents: figures.inCents,
+    out_cents: figures.outCents,
+    net_cents: figures.netCents,
     average_in_cents: page.averageInCents,
     average_out_cents: page.averageOutCents,
     months: page.months.map((m) => ({
