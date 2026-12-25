@@ -69,12 +69,16 @@ export const lessBills = (snapshot: Snapshot, counted: Transaction[]): Transacti
   });
 };
 
-/** Kept totals of older months without the part that bills took. */
-export const olderLessBills = (older: OlderSpend): OlderSpend => {
+/**
+ * Kept totals of older months without the part that bills took. A category made fixed since they
+ * were loaded keeps its money, as its loaded rows do.
+ */
+export const olderLessBills = (snapshot: Snapshot, older: OlderSpend): OlderSpend => {
+  const fixed = isFixed(snapshot);
   const less = <T extends OlderSpend["totals"][number]>(totals: T[]): T[] =>
     totals.flatMap((total) => {
       const { billCents: taken, ...rest } = total;
-      if (!taken) return [total];
+      if (!taken || fixed(total.categoryId)) return [total];
       return rest.cents === taken ? [] : [{ ...(rest as T), cents: rest.cents - taken }];
     });
   return {
@@ -94,7 +98,7 @@ export const withoutBillMoney = (snapshot: Snapshot): Snapshot => {
   const counted = countedTransactions(pinned, true);
   const rest = {
     ...pinned,
-    ...(pinned.older ? { older: olderLessBills(pinned.older) } : {}),
+    ...(pinned.older ? { older: olderLessBills(pinned, pinned.older) } : {}),
     transactions: countedAs([...pinned.transactions], lessBills(pinned, counted)),
   };
   cache.set(snapshot, rest);

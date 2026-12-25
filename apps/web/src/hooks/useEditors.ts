@@ -22,6 +22,9 @@ const PAGE = 500;
 // Tag creations in flight by lower-cased name, so a repeat reuses the first.
 const pendingTags = new Map<string, Promise<Tag>>();
 
+// Kept totals of older months say what bills took, so a changed bill needs them read again.
+const rereadOlder = (s: { older?: unknown }): boolean => !!s.older;
+
 const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 
 export const useEditors = () => {
@@ -80,6 +83,7 @@ export const useEditors = () => {
         postJson("/api/schedule/decide", {
           decisions: [{ id: entryId, decision: on ? "confirm" : "dismiss" }],
         }),
+      rereadOlder,
     );
 
   const setBill = (target: { charge?: CoreTransaction; billId?: string }, isBill: boolean) =>
@@ -91,6 +95,7 @@ export const useEditors = () => {
           ...(target.billId ? { billId: target.billId } : {}),
           isBill,
         }),
+      rereadOlder,
     );
 
   const setBillAmount = (entryId: string, cents: number, month: IsoMonth) =>
@@ -111,6 +116,7 @@ export const useEditors = () => {
           planMonth: month,
         });
       },
+      rereadOlder,
     );
 
   const addBill = (tx: Transaction) => setBill({ charge: coreTransaction(tx) }, true);

@@ -150,3 +150,15 @@ describe("kept totals of older months leave out bill money", () => {
     }
   });
 });
+
+describe("a category made fixed after the rows were loaded", () => {
+  it("keeps its older bill money, as a full load does", () => {
+    const full = house("2031-07-28", [paid("2030-02"), paid("2031-07")]);
+    const fix = (s: Snapshot): Snapshot => ({
+      ...s,
+      categories: [category({ id: "dining", variability: "fixed" })],
+    });
+    const loaded = fix(windowed(full, historyStart("2031-07-28")));
+    expect(planView(loaded, "2030-02")).toEqual(planView(fix(full), "2030-02"));
+  });
+});

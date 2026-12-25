@@ -239,7 +239,7 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   });
   return {
     ...rows,
-    ...(rows.older ? { older: olderLessBills(rows.older) } : {}),
+    ...(rows.older ? { older: olderLessBills(pinned, rows.older) } : {}),
     transactions: countedAs(dated, counted),
   };
 };
