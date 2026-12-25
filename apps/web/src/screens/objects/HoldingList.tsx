@@ -28,7 +28,7 @@ export const HoldingList = ({ accountId }: { accountId: string }) => {
   const loading = holdingsMissed === "loading";
   if (rows.length === 0 && !loading) return null;
   const old = holdingsMissed && holdingsReadOn ? `As of ${shortDate(holdingsReadOn)}` : null;
-  const note = loading ? "Loading" : old;
+  const note = old ?? (loading ? "Loading" : null);
   return (
     <ObjectSection
       title="Holdings"

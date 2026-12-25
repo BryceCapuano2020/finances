@@ -162,6 +162,13 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     const details = accountDetailsById(fetched.accounts);
     await storeRawAccounts(ctx.db, withoutHeld(fetched.accounts, held), stamp);
     const unreported = await missingFrom(ctx, item.itemId, listed, fetched);
+    // These balances are newer than any holdings until those are read too, whatever stops that.
+    const investments = mapped.filter((a) => a.type === "investment");
+    await holdingsMissed(
+      ctx.db,
+      investments.map((a) => a.id),
+      "failed",
+    );
     committed(
       syncAccounts.name,
       await ctx.ledger.run(
@@ -180,13 +187,6 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
       todayIso(ctx.now, ctx.timeZone),
     );
     counts.accounts += mapped.length;
-    // These balances are newer than any holdings until those are read too, whatever stops that.
-    const investments = mapped.filter((a) => a.type === "investment");
-    await holdingsMissed(
-      ctx.db,
-      investments.map((a) => a.id),
-      "failed",
-    );
 
     const products = item.products ?? (await loadProducts(ctx, item));
     if (products.includes("transactions")) {

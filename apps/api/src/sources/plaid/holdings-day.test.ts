@@ -50,11 +50,11 @@ const world = async () => {
     };
     return { told: (data.accounts as object[])[0], ...shown.account };
   };
-  return sync;
+  return { db, sync };
 };
 
 it("dates old holdings and works no cash out from a newer balance", async () => {
-  const sync = await world();
+  const { sync } = await world();
   await sync("2030-11-01", 10_000, good);
   const after = await sync("2030-11-10", 10_800, plaidError("INTERNAL_SERVER_ERROR", 500));
   expect(after.told).toMatchObject({ holdings_as_of: "2030-11-01", cash_cents: null });
@@ -66,9 +66,26 @@ it("dates old holdings and works no cash out from a newer balance", async () => 
 });
 
 it("shows holdings the bank has not readied as loading, with no cash", async () => {
-  const sync = await world();
+  const { sync } = await world();
   const first = await sync("2030-11-01", 5_000, plaidError("PRODUCT_NOT_READY"));
   expect(first.told).toMatchObject({ holdings_as_of: null, cash_cents: null });
   expect(first.holdingsNote).toBe("Loading");
   expect((await sync("2030-11-02", 10_000, good)).holdingsNote).toBeNull();
+});
+
+it("keeps the day of old holdings when the bank later answers not ready", async () => {
+  const { sync } = await world();
+  await sync("2030-11-01", 10_000, good);
+  const after = await sync("2030-11-10", 10_800, plaidError("PRODUCT_NOT_READY"));
+  expect(after.holdingsNote).toBe("As of Nov 1");
+});
+
+it("works no cash out when the sync stops right after the new balance", async () => {
+  const { db, sync } = await world();
+  await sync("2030-11-01", 10_000, good);
+  await db.exec(
+    "CREATE TRIGGER stop BEFORE INSERT ON plaid_item_accounts BEGIN SELECT RAISE(ABORT, 'stop'); END",
+  );
+  const after = await sync("2030-11-10", 10_800, good);
+  expect(after.told).toMatchObject({ cash_cents: null });
 });

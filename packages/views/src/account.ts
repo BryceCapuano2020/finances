@@ -87,10 +87,10 @@ export const account: View = (context, params = {}) => {
       age: accountAge(found, today, feed),
       ...spark(money, found, today, feed),
       holdingsNote:
-        found.holdingsMissed === "loading"
-          ? "Loading"
-          : found.holdingsMissed && found.holdingsReadOn
-            ? `As of ${shortDate(found.holdingsReadOn)}`
+        found.holdingsMissed && found.holdingsReadOn
+          ? `As of ${shortDate(found.holdingsReadOn)}`
+          : found.holdingsMissed === "loading"
+            ? "Loading"
             : null,
       holdings:
         found.type === "investment"
