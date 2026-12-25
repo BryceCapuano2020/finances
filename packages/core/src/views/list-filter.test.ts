@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Category, Transaction } from "../domain.ts";
+import type { Category, Transaction, TransactionQuery } from "../domain.ts";
 import { bankHits, filterTransactions } from "./list-filter.ts";
 
 const categories = [{ id: "dine", name: "Restaurants" }] as Category[];
@@ -94,5 +94,47 @@ describe("search in the bank's text", () => {
   it("leaves the bank's text out when asked", () => {
     const found = filterTransactions(rows, { text: "riley" }, categories, { bankText: false });
     expect(found.map((t) => t.id)).toEqual(["named", "noted"]);
+  });
+});
+
+describe("split rows", () => {
+  const kinds = [
+    { id: "dine", name: "Restaurants", kind: "expense" },
+    { id: "home", name: "Household", kind: "expense" },
+    { id: "moved", name: "Transfers", kind: "transfer" },
+  ] as Category[];
+  const split = row("split", "Big Store", "BIG STORE", {
+    categoryId: "moved",
+    splits: [
+      { categoryId: "home", amountCents: -2_000 },
+      { categoryId: null, amountCents: -500 },
+    ],
+  });
+  const found = (query: TransactionQuery) => filterTransactions([split], query, kinds).length;
+
+  it("are found by any line's category, not the one they had before", () => {
+    expect(found({ categoryIds: ["home"] })).toBe(1);
+    expect(found({ categoryIds: [""] })).toBe(1);
+    expect(found({ categoryIds: ["moved"] })).toBe(0);
+    expect(found({ categoryIds: ["dine"] })).toBe(0);
+  });
+
+  it("are found by the name of any line's category", () => {
+    expect(found({ text: "household" })).toBe(1);
+    expect(found({ text: "transfers" })).toBe(0);
+    const both = {
+      ...split,
+      splits: [split.splits?.[0], { categoryId: "dine", amountCents: -500 }],
+    };
+    expect(
+      filterTransactions([both as Transaction], { text: "household restaurants" }, kinds),
+    ).toEqual([]);
+  });
+
+  it("have a direction unless every line is a transfer", () => {
+    expect(found({ direction: "out" })).toBe(1);
+    expect(found({ direction: "in" })).toBe(0);
+    const moved = { ...split, splits: [{ categoryId: "moved", amountCents: -2_500 }] };
+    expect(filterTransactions([moved], { direction: "out" }, kinds)).toEqual([]);
   });
 });

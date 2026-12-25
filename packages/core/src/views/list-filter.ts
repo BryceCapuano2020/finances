@@ -3,7 +3,15 @@ import { searchAmountRange } from "../money.ts";
 
 type Listed = Pick<
   Transaction,
-  "id" | "date" | "amountCents" | "reviewed" | "accountId" | "categoryId" | "tagIds" | "notes"
+  | "id"
+  | "date"
+  | "amountCents"
+  | "reviewed"
+  | "accountId"
+  | "categoryId"
+  | "tagIds"
+  | "notes"
+  | "splits"
 > & { merchant: unknown; sourceMerchant?: string; rawDescription?: string };
 
 export interface FilterExtras<T> {
@@ -26,6 +34,9 @@ const AT_WORD_START = `(?<=^|[${WORD_BREAKS.join("").replace(/[\\\][\-^]/g, "\\$
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
 
+const partCategoryIds = (t: Listed): string[] =>
+  t.splits?.length ? t.splits.map((line) => line.categoryId ?? "") : [t.categoryId ?? ""];
+
 const textSearch = <T extends Listed>(
   text: string,
   categories: Category[],
@@ -35,11 +46,10 @@ const textSearch = <T extends Listed>(
   const amount = searchAmountRange(text);
   const shown = (t: T) => {
     const size = Math.abs(t.amountCents);
+    const own = `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${titleOf?.(t) ?? ""} ${t.notes}`;
     return (
       (amount !== null && size >= amount.min && size <= amount.max) ||
-      `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
-        .toLowerCase()
-        .includes(text)
+      partCategoryIds(t).some((id) => `${own} ${names.get(id) ?? ""}`.toLowerCase().includes(text))
     );
   };
   const inBank = bankSnippet(text);
@@ -100,12 +110,12 @@ export const filterTransactions = <T extends Listed>(
       (q.reviewed === undefined || t.reviewed === q.reviewed) &&
       (q.reviewed !== false || !extras.reviewQueueIds || extras.reviewQueueIds.has(t.id)) &&
       has(q.accountIds, t.accountId) &&
-      has(q.categoryIds, t.categoryId ?? "") &&
+      partCategoryIds(t).some((id) => has(q.categoryIds, id)) &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
       (q.minCents === undefined || size >= q.minCents) &&
       (q.maxCents === undefined || size <= q.maxCents) &&
       (q.direction === undefined ||
-        (!transferCategories.has(t.categoryId ?? "") &&
+        (partCategoryIds(t).some((id) => !transferCategories.has(id)) &&
           (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0))) &&
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&

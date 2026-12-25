@@ -1,4 +1,5 @@
 import {
+  filterTransactions,
   historyStart,
   listedRows,
   type Snapshot,
@@ -19,12 +20,8 @@ export const onScreen = (
   rows: Transaction[],
   direction: TransactionQuery["direction"],
 ): Transaction[] => {
-  const transfers = new Set(
-    snapshot.categories.flatMap((c) => (c.kind === "transfer" ? [c.id] : [])),
-  );
-  return listedRows(snapshot, rows).filter(
-    (t) => !(direction && transfers.has(t.categoryId ?? "")),
-  );
+  const listed = listedRows(snapshot, rows);
+  return direction ? filterTransactions(listed, { direction }, snapshot.categories) : listed;
 };
 
 export const ofOneMerchant = (rows: Transaction[], name: string) => {

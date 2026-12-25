@@ -1,12 +1,12 @@
 import {
   accountFilterOptions,
-  countedSpentCents,
   dayTotals,
   filterTransactions,
   isExcluded,
   isIsoMonth,
   isRangeInOrder,
   listedRows,
+  listedSpentCents,
   neverPostedIds,
   paybackNet,
   reviewQueue,
@@ -250,13 +250,7 @@ export const transactions: View = (context, params: Params = {}) => {
   const month = counted && isIsoMonth(counted) ? counted : null;
   const grouping = text(params, "group") === "category" ? "category" : "day";
   const { rows, inReview } = listed(view, filters.query, month, context.older ?? []);
-  const spent = month
-    ? countedSpentCents(
-        snapshot,
-        rows.map((t) => t.id),
-        month,
-      )
-    : 0;
+  const spent = month ? listedSpentCents(snapshot, rows, filters.query.categoryIds) : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
   const groups = groupsOf(view, rows, grouping, inReview, limit);
   const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
