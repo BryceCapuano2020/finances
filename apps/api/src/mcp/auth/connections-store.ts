@@ -117,6 +117,7 @@ export const connectionsStore = (db: D1Database) => ({
       : null;
   },
   async dropRequest(id: string) {
-    await db.prepare("DELETE FROM mcp_auth_requests WHERE id = ?").bind(id).run();
+    const r = await db.prepare("DELETE FROM mcp_auth_requests WHERE id = ?").bind(id).run();
+    return r.meta.changes > 0;
   },
 });

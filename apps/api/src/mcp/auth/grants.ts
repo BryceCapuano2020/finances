@@ -19,12 +19,9 @@ interface Approval {
   newId?: () => string;
 }
 
-const grantedScopes = (requested: readonly string[], write: boolean): Scope[] =>
-  write && requested.includes(WRITE) ? [READ, WRITE] : [READ];
-
 export const approve = async (env: GrantEnv, a: Approval) => {
   const id = (a.newId ?? (() => crypto.randomUUID()))();
-  const scopes = grantedScopes(a.request.scope, a.write);
+  const scopes: Scope[] = a.write ? [READ, WRITE] : [READ];
   const userId = encodeURIComponent(a.userId);
   const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
     request: a.request,
