@@ -292,3 +292,18 @@ describe("setting the balance of an account made by hand", () => {
     });
   });
 });
+
+describe("an assistant that lost the answer", () => {
+  it("adds one row by sending the same idempotency_key", async () => {
+    const f = await writeFixture();
+    const args = { new_account: "Cash", merchant: "Stall", amount_cents: -450 };
+    const call = () => f.call("add_transaction", { ...args, idempotency_key: "once-1" });
+    const first = await call();
+    expect(await call()).toMatchObject({
+      ok: true,
+      value: { change_id: first.ok ? first.value.change_id : "" },
+    });
+    const rows = await f.ledger.transactions({ limit: 500 });
+    expect(rows.filter((t) => t.merchant === "Stall")).toHaveLength(1);
+  });
+});
