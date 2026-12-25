@@ -713,7 +713,20 @@ unit_holdout_part() {
   done
 }
 
-failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
+importers() {
+  local file name="${1##*/}"
+  for file in $(cd "$work/apps/web" && grep -lE "from [\"']\./${name%.ts}(\.ts)?[\"']" "${1%/*}"/*.ts 2>/dev/null); do
+    case "$file" in *.e2e.ts) printf '%s\n%s\n' "$1" "$file" ;; *) importers "$file" ;; esac
+  done
+}
+failed_files() {
+  local found file
+  found="$(awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^ :]+\.ts' | sort -u || true)"
+  grep -q '\.e2e\.ts$' <<<"$found" || return 0
+  for file in $found; do
+    case "$file" in *.e2e.ts) echo "$file" ;; *) importers "$file" ;; esac
+  done | sort -u
+}
 
 blame_passes() {
   local log="$1" file present=()
@@ -756,11 +769,14 @@ changed_ids() {
   done <<<"$1"
 }
 unanswered() { comm -23 <(e2e_ids "$logbase.e2e.log") <({ e2e_named "$1"; e2e_ids "$1"; } | sort -u) | grep . || true; }
-in_tree() {
-  local line file
+owed() {
+  local line file named
+  named="$(e2e_named "$2")"
   while IFS= read -r line; do
     file="$(grep -oE 'e2e/[^ :]+\.tsx?' <<<"$line" | head -n 1 || true)"
-    [ -z "$file" ] || [ ! -f "$work/apps/web/$file" ] || printf '%s\n' "$line"
+    [ -n "$file" ] && [ -f "$work/apps/web/$file" ] || continue
+    [ -n "$named" ] && ! git -C "$work" diff --quiet "$1" HEAD -- "apps/web/$file" && continue
+    printf '%s\n' "$line"
   done
 }
 visible_files() { grep -v 'e2e/holdout/' | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
@@ -1404,13 +1420,14 @@ land() {
     return 0
   fi
   echo "Batch failed only in ${files% }. Running those files against each PR alone."
-  local rest=() blamed=false quiet=()
+  local rest=() blamed=false quiet=() batch
+  batch="$(git -C "$work" rev-parse HEAD)"
   for i in "${list[@]}"; do
     stack "$i"
     install_or_stop
     # shellcheck disable=SC2086
     if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
-      if [ -n "$(unanswered "$logmain-blame-${prs[$i]}.log" | in_tree)" ]; then quiet+=("$i"); else rest+=("$i"); fi
+      if [ -n "$(unanswered "$logmain-blame-${prs[$i]}.log" | owed "$batch" "$logmain-blame-${prs[$i]}.log")" ]; then quiet+=("$i"); else rest+=("$i"); fi
     else
       blamed=true
       failed_prs="$failed_prs ${prs[$i]}"

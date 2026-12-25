@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^in_tree()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -932,6 +932,36 @@ swallowed 2>&1 | cat >/dev/null
 expect "a time limit watch that misses its stop does not hold the output" "$([ $((SECONDS - started)) -lt 40 ] && echo free || echo held)" free
 expect "every time limit watch is stopped with a signal it cannot miss" "$(grep -c 'kill "\$watchdog_pid"' "$here/merge-pr.sh")" 0
 expect "an empty rerun log is not judged" "$(judged_logs @failed '' ' ')" 2
+owed_after() (
+  set -euo pipefail
+  eval "$(sed -n '/^e2e_named()/,/^}/p; /^owed()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/owed-$1"
+  git init -q "$work" && mkdir -p "$work/apps/web/e2e"
+  echo batch >"$work/apps/web/e2e/x.e2e.ts"
+  git -C "$work" add -A && git -C "$work" -c user.name=t -c user.email=t@t commit -qm batch
+  batch="$(git -C "$work" rev-parse HEAD)"
+  [ "$1" = same ] || { echo alone >"$work/apps/web/e2e/x.e2e.ts" && git -C "$work" -c user.name=t -c user.email=t@t commit -qam alone; }
+  : >"$tmp/owed.log"
+  [ "$1" = silent ] || printf '  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba old (1ms)\n' >"$tmp/owed.log"
+  printf '[chromium] \xe2\x80\xba e2e/x.e2e.ts \xe2\x80\xba added\n' | owed "$batch" "$tmp/owed.log" | grep -c . || true
+)
+expect "a PR is not asked for a test that another PR added" "$(owed_after other)" 0
+expect "a PR with the batch's file answers for every test in it" "$(owed_after same)" 1
+expect "a run that names nothing answers for nothing" "$(owed_after silent)" 1
+rerun_list() (
+  set -euo pipefail
+  eval "$(sed -n '/^importers()/,/^}/p; /^failed_files()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/suites"
+  mkdir -p "$work/apps/web/e2e"
+  : >"$work/apps/web/e2e/aSuite.ts"
+  echo 'import { a } from "./aSuite.ts";' >"$work/apps/web/e2e/bSuite.ts"
+  echo 'import { a } from "./aSuite.ts";' >"$work/apps/web/e2e/phone.e2e.ts"
+  echo 'import { b } from "./bSuite";' >"$work/apps/web/e2e/wide.e2e.ts"
+  { printf '  %s failed\n' "$#"; printf '    [chromium] \xe2\x80\xba e2e/%s:1:1 \xe2\x80\xba t\n' "$@"; } >"$tmp/suites.log"
+  failed_files "$tmp/suites.log" | tr '\n' ' '
+)
+expect "a failed suite test reruns every file that runs its suite" "$(rerun_list aSuite.ts y.e2e.ts)" "e2e/aSuite.ts e2e/bSuite.ts e2e/phone.e2e.ts e2e/wide.e2e.ts e2e/y.e2e.ts "
+expect "only suite failures leave no files to rerun, as before" "$(rerun_list aSuite.ts)" ""
 placed() (
   eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
   work="$tmp/placed" kept=(0) features=("own") carried="other"
