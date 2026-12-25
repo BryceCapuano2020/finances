@@ -171,14 +171,17 @@ struct TransactionsScreen: View {
 
     private func line(_ row: TransactionRowData, showsDate: Bool) -> some View {
         let split = row.category.text == "Split"
-        return Button {
-            opened = Opened(id: row.id)
-        } label: {
-            TransactionRow(row: row, showsDate: showsDate)
-                .foregroundStyle(.primary)
-                .contentShape(Rectangle())
+        let content = TransactionRow(row: row, showsDate: showsDate)
+            .foregroundStyle(.primary)
+            .contentShape(Rectangle())
+        return Group {
+            if editMode.isEditing {
+                content
+            } else {
+                Button { opened = Opened(id: row.id) } label: { content }
+                    .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .tag(row.id)
         .swipeActions(edge: .leading) {
             Button(row.reviewed ? "Unreview" : "Reviewed", systemImage: row.reviewed ? "circle" : "checkmark") {

@@ -245,10 +245,12 @@ public struct CategoryChoicesView: Codable, Sendable, Equatable {
 public struct CategoryChoicesParams: Encodable, Sendable, Hashable {
     public let current: String?
     public let text: String
+    public let several: Bool
 
-    public init(current: String?, text: String = "") {
+    public init(current: String?, text: String = "", several: Bool = false) {
         self.current = current
         self.text = text
+        self.several = several
     }
 }
 

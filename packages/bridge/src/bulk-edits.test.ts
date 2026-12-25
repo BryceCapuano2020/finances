@@ -76,6 +76,15 @@ describe("a tag on picked rows", () => {
   });
 });
 
+describe("category choices for several rows", () => {
+  test("mark none of them", () => {
+    const marked = (params: object) =>
+      view("categoryChoices", params).rows.filter((r: { selected: boolean }) => r.selected);
+    expect(marked({})).toHaveLength(1);
+    expect(marked({ several: true })).toEqual([]);
+  });
+});
+
 describe("picks", () => {
   test("lists every matching row and offers all of them only when the list is narrowed", () => {
     expect(view("transactionPicks")).toMatchObject({

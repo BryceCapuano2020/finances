@@ -39,7 +39,7 @@ struct RowSelection: ViewModifier {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .category:
-                    CategoryPickerSheet { category in
+                    CategoryPickerSheet(several: chosen.count > 1) { category in
                         patch(RowPatch(categoryId: .some(category)))
                     }
                 case .tag:
@@ -105,6 +105,7 @@ struct RowSelection: ViewModifier {
         preset = nil
         selection = Set(picks.ids.prefix(asked.count))
         switch asked.act {
+        case "category": sheet = .category
         case "reviewed": patch(RowPatch(reviewed: true))
         case "tag": sheet = .tag
         default: break

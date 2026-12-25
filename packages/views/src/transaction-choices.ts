@@ -6,6 +6,7 @@ import { type Params, prepare, text, type View } from "./context.ts";
 export const categoryChoices: View = (context, params: Params = {}) => {
   const { snapshot } = prepare(context, params);
   const current = text(params, "current");
+  const marks = params.several !== true;
   const q = (text(params, "text") ?? "").trim().toLowerCase();
   const starts = (name: string) => (name.toLowerCase().startsWith(q) ? 0 : 1);
   const matches = sortCategories(snapshot.categories).filter(
@@ -18,9 +19,15 @@ export const categoryChoices: View = (context, params: Params = {}) => {
     name: c.name,
     group: c.group,
     icon: iconFor(snapshot.categories, c.name, c.group) as string | null,
-    selected: c.id === current,
+    selected: marks && c.id === current,
   }));
-  const none = { id: null, name: "Uncategorized", group: "", icon: null, selected: !current };
+  const none = {
+    id: null,
+    name: "Uncategorized",
+    group: "",
+    icon: null,
+    selected: marks && !current,
+  };
   return { rows: q ? rows : [none, ...rows] };
 };
 
