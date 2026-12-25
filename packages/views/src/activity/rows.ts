@@ -209,7 +209,7 @@ export const runRow = (run: SyncRunView, newest: boolean) => {
   const pills = countPills(run.counts);
   return {
     ...blank,
-    id: `run:${run.id}`,
+    id: `run:${run.key}`,
     kind: "run",
     time: timeLabel(run.at),
     actor: { kind: "sync", name: run.bank },

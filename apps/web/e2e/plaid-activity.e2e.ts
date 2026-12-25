@@ -138,3 +138,40 @@ for (const size of SIZES) {
     });
   });
 }
+
+test("a link made again after Undo has its own Undo sync", async ({ page }) => {
+  const link = (id: string, at: string, over = {}) => ({
+    id,
+    at,
+    actor: { kind: "sync", source: "plaid" },
+    connectionId: "item1",
+    sessionId: "link:item1",
+    rows: [],
+    counts: { added: 2, updated: 0, removed: 0 },
+    ...over,
+  });
+  await openLive(page, "/settings/activity", {
+    "GET /api/changes": (r) =>
+      r.fulfill({
+        json: {
+          batches: [
+            link("again", "2030-12-10T10:00:00Z"),
+            {
+              id: "u",
+              at: "2030-12-10T09:00:00Z",
+              actor: { kind: "user" },
+              undoes: "old",
+              rows: [],
+            },
+            link("old", "2030-12-10T08:00:00Z", { undoneBy: "u" }),
+          ],
+          next: null,
+        },
+      }),
+  });
+  const runs = page.locator("li.act-run[data-run='link:item1']");
+  await expect(runs).toHaveCount(2);
+  await expect(runs.first().getByRole("button", { name: /^Undo sync/ })).toBeVisible();
+  await expect(runs.nth(1)).toContainText("Undone");
+  await expect(runs.nth(1).getByRole("button", { name: /^Undo sync/ })).toHaveCount(0);
+});

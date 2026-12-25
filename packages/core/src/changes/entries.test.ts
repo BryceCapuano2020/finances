@@ -75,3 +75,32 @@ describe("activityEntries", () => {
     expect(shape([batch("3"), batch("2"), batch("1")])).toEqual(["3", "2", "1"]);
   });
 });
+
+describe("a link made again", () => {
+  const sync = (id: string, over: Partial<ChangeBatch> = {}) =>
+    batch(id, { actor: { kind: "sync", source: "plaid" }, sessionId: "link:bank", ...over });
+  const undo = (id: string, undoes: string) => batch(id, { undoes, rows: [] });
+
+  it("is a run of its own, apart from the one undone before it", () => {
+    const list = [
+      sync("5"),
+      sync("4"),
+      sync("2", { undoneBy: "3" }),
+      sync("1", { undoneBy: "3b" }),
+    ];
+    const all = [list[0], list[1], undo("3", "2"), undo("3b", "1"), list[2], list[3]];
+    const entries = activityEntries(list, all as ChangeBatch[]);
+    expect(entries.map((e) => (e.kind === "run" ? e.batches.map((b) => b.id) : e.kind))).toEqual([
+      ["5", "4"],
+      ["2", "1"],
+    ]);
+    const keys = entries.map((e) => (e.kind === "run" ? e.key : ""));
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("stays one run where an Undo left a batch with nothing to restore", () => {
+    const list = [sync("2", { undoneBy: "3" }), sync("1")];
+    const entries = activityEntries(list, [undo("3", "2"), ...list]);
+    expect(entries).toHaveLength(1);
+  });
+});

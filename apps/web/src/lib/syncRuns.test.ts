@@ -77,6 +77,7 @@ describe("runView", () => {
 describe("newestRunIds", () => {
   const run = (id: string, itemId: string, at: string, undone = false): SyncRunView => ({
     id,
+    key: id,
     itemId,
     bank: itemId,
     at,
@@ -99,5 +100,27 @@ describe("newestRunIds", () => {
       run("b", "i1", "2030-12-10T00:00:00Z"),
     ]);
     expect([...ids]).toEqual(["b"]);
+  });
+});
+
+describe("a link made again after Undo", () => {
+  const bankOf = () => "Example Bank";
+  const old = batch({ id: "old", sessionId: "link:item1", undoneBy: "u" });
+  const undo: ChangeBatch = {
+    id: "u",
+    at: "2030-12-10T09:00:00Z",
+    actor: { kind: "user" },
+    undoes: "old",
+    rows: [],
+  };
+  const again = batch({ id: "new", sessionId: "link:item1", at: "2030-12-10T10:00:00Z" });
+  const all = [again, undo, old];
+
+  it("offers Undo for the new link and reads the old one as undone", () => {
+    const before = runView("link:item1", [old], all, bankOf);
+    const after = runView("link:item1", [again], all, bankOf);
+    expect([before.undone, after.undone]).toEqual([true, false]);
+    expect(newestRunIds([after, before]).has(after.key)).toBe(true);
+    expect(newestRunIds([after, before]).has(before.key)).toBe(false);
   });
 });
