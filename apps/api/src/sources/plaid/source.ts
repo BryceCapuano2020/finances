@@ -9,6 +9,7 @@ import { accountDetailsById } from "./details.ts";
 import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
 import { holdNewTwins, withoutHeld } from "./held.ts";
+import { holdingsMissed, holdingsRead } from "./holdings-read.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
 import { unlessErasing } from "./locks.ts";
@@ -87,13 +88,15 @@ const syncInvestments = async (
   notes: string[],
 ) => {
   if (externalIds.size === 0) return;
+  const ids = [...externalIds.keys()];
   const held = await ctx
     .api<{ holdings: PlaidHolding[]; securities: PlaidSecurity[] }>("/investments/holdings/get", {
       access_token: item.accessToken,
     })
-    .catch((e: unknown) => {
+    .catch(async (e: unknown) => {
       counts.holdingsSkipped += 1;
       notes.push(`holdings skipped: ${reason(e)}`);
+      if (reason(e) === "PRODUCT_NOT_READY") await holdingsMissed(ctx.db, ids, "loading");
     });
   if (held) {
     const byAccount = mapHoldings(held.holdings, held.securities);
@@ -102,6 +105,7 @@ const syncInvestments = async (
       await ctx.writer.replaceHoldings(id, holdings);
       counts.holdings += holdings.length;
     }
+    await holdingsRead(ctx.db, ids, todayIso(ctx.now, ctx.timeZone));
   }
   const flows = await syncFlows(
     ctx.api,
@@ -176,6 +180,13 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
       todayIso(ctx.now, ctx.timeZone),
     );
     counts.accounts += mapped.length;
+    // These balances are newer than any holdings until those are read too, whatever stops that.
+    const investments = mapped.filter((a) => a.type === "investment");
+    await holdingsMissed(
+      ctx.db,
+      investments.map((a) => a.id),
+      "failed",
+    );
 
     const products = item.products ?? (await loadProducts(ctx, item));
     if (products.includes("transactions")) {
@@ -195,7 +206,6 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
       counts.removed += synced.counts.removed;
     }
     if (products.includes("investments")) {
-      const investments = mapped.filter((a) => a.type === "investment");
       await syncInvestments(
         ctx,
         item,

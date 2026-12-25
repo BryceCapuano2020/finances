@@ -57,6 +57,12 @@ import {
   transactionSelect,
 } from "./ledger-transactions.ts";
 
+const HOLDINGS_DAY = ["holdings_read_on", "holdings_missed"]
+  .map(
+    (c) => `(SELECT ${c} FROM plaid_account_listings p WHERE p.account_id = accounts.id) AS ${c}`,
+  )
+  .join(", ");
+
 export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     snapshot(from: IsoDate, to: IsoDate, schedule?: Promise<ScheduleEntry[]>): Promise<Snapshot>;
@@ -120,13 +126,17 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
   const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
 
   const accounts = () =>
-    all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
+    all(
+      toAccount,
+      `SELECT *, ${HOLDINGS_DAY} FROM accounts WHERE source <> 'snaptrade' ORDER BY id`,
+    );
 
   const accountsWithReplacements = () =>
     all(
       toAccount,
       `SELECT *, (SELECT MIN(plaid_account_id) FROM plaid_account_links l
          WHERE l.monarch_account_id = accounts.id) AS replaced_by,
+       ${HOLDINGS_DAY},
        source = 'plaid' AND closed_on IS NOT NULL AND bank_last_reported_on IS NULL AND NOT EXISTS
          (SELECT 1 FROM plaid_item_accounts i WHERE i.account_id = accounts.id) AS disconnected
        FROM accounts WHERE source <> 'snaptrade' ORDER BY id`,

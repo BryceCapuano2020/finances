@@ -86,6 +86,12 @@ export const account: View = (context, params = {}) => {
       type: ACCOUNT_TYPES.find((t) => t.type === found.type)?.label ?? "",
       age: accountAge(found, today, feed),
       ...spark(money, found, today, feed),
+      holdingsNote:
+        found.holdingsMissed === "loading"
+          ? "Loading"
+          : found.holdingsMissed && found.holdingsReadOn
+            ? `As of ${shortDate(found.holdingsReadOn)}`
+            : null,
       holdings:
         found.type === "investment"
           ? accountHoldings(
