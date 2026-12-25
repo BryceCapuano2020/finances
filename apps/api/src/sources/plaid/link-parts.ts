@@ -13,7 +13,11 @@ export const replacements = (
   on: IsoDate,
 ): ReplaceAccount[] | null => {
   const offered = new Set(wholes.map((w) => w.id));
-  const investment = new Set(accounts.filter((a) => a.type === "investment" && a.balanceMissing !== "never").map((a) => a.id));
+  const investment = new Set(
+    accounts
+      .filter((a) => a.type === "investment" && a.balanceMissing !== "never")
+      .map((a) => a.id),
+  );
   const matched = new Set(picks.values());
   const chosen = Object.entries(parts);
   const bad = ([id, whole]: [string, string]) =>
