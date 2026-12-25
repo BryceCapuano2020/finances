@@ -1,4 +1,10 @@
-import { type ChangeBatch, runCounts, runKeys, type SyncCounts, WHOLE_RECORD } from "@finances/core";
+import {
+  type ChangeBatch,
+  runCounts,
+  runKeys,
+  type SyncCounts,
+  WHOLE_RECORD,
+} from "@finances/core";
 import { timeLabel } from "./log.ts";
 
 export interface SyncRunView {
