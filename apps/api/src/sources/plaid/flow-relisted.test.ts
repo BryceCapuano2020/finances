@@ -74,3 +74,20 @@ it("keeps a buy near the first day asked that the bank still lists", async () =>
   await sync([old, bought]);
   expect(await sync([bought], "2030-11-18")).toEqual(["2030-01-05", "2030-10-20"]);
 });
+
+it("keeps a buy listed again near the first day asked, rather than lose it", async () => {
+  const bought = { ...recent, type: "buy", amount: 500, date: "2030-10-05" };
+  await sync([old, { ...bought, investment_transaction_id: "b1" }]);
+  const again = { ...bought, investment_transaction_id: "b2" };
+  expect(await sync([inside, again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-05"]);
+});
+
+it("drops nothing when the bank's list changed between pages", async () => {
+  await sync([old, recent, paid]);
+  const pages = [
+    { investment_transactions: [inside], total_investment_transactions: 3 },
+    { investment_transactions: [paid], total_investment_transactions: 2 },
+  ];
+  await syncFlows(async () => pages.shift() as never, db, "access", ["a1"], "2030-11-01");
+  expect(await investmentFlows(db, "2000-01-01", "2100-01-01")).toHaveLength(3);
+});
