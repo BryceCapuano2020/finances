@@ -3,6 +3,7 @@ import type { OverridableLedger } from "../../db/ledger.ts";
 import { PLAID_PREFIX, toBankRow } from "./bank-rows.ts";
 import { syncFlows } from "./flows.ts";
 import type { PlaidItem } from "./items.ts";
+import { dueRemovals } from "./kept-removals.ts";
 import type { ConfirmDeps } from "./link-confirm.ts";
 import { fetchChanges } from "./pages.ts";
 import { storeRawTransactions } from "./raw.ts";
@@ -55,6 +56,9 @@ export const finishHeld = async (
     .bind(stamp, session)
     .run();
   await deps.items.linkAccounts(item.itemId, accounts);
+  const due = await dueRemovals(deps.db, item.itemId);
+  const target = { db: deps.db, ledger };
+  if (due.length) await applyRows(target, item, [], due, itemRun(item, session));
   if (products.includes("transactions"))
     await fullHistory(deps, ledger, item, new Set(accounts), session, stamp);
   if (products.includes("investments")) await investmentFlows(deps, item, accounts);

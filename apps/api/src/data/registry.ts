@@ -105,6 +105,7 @@ export const REGISTRY: TableEntry[] = [
     "account_id item_id held_at matched_at dismissed_at answer_json",
     "session_id",
   ),
+  user("plaid_kept_removals", "transaction_id account_id item_id"),
   user("plaid_item_accounts", "account_id item_id"),
   user(
     "plaid_items",
