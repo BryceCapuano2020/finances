@@ -67,7 +67,7 @@ it("dates old holdings and works no cash out from a newer balance", async () => 
 
 it("shows holdings the bank has not readied as loading, with no cash", async () => {
   const { sync } = await world();
-  const first = await sync("2030-11-01", 5_000, plaidError("PRODUCT_NOT_READY"));
+  const first = await sync("2030-11-01", 6_400, plaidError("PRODUCT_NOT_READY"));
   expect(first.told).toMatchObject({ holdings_as_of: null, cash_cents: null });
   expect(first.holdingsNote).toBe("Loading");
   expect((await sync("2030-11-02", 10_000, good)).holdingsNote).toBeNull();
