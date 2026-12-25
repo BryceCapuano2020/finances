@@ -47,7 +47,7 @@ export const layoutSankey = (
   if (!nodes.some((n) => n.share > 0)) return { nodes: [], links: [], height: 0 };
   const hubNode = nodes.find((n) => n.kind === "hub");
   const cols = [0, 1, 2, 3].filter((c) => nodes.some((n) => n.col === c));
-  const step = (width - nodeWidth) / (cols.length - 1);
+  const step = (width - nodeWidth) / Math.max(1, cols.length - 1);
   const starts = spans ? runningStarts(spans, cols.length) : cols.map((_, i) => i * step);
   const placed = new Map<string, PlacedNode>(
     nodes.map((n) => [

@@ -13,7 +13,7 @@ import { useLongerSnapshot } from "../hooks/useLongerSnapshot.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { type FlowNode, flowShown, incomeActivity } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
-import { formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
+import { formatBalance, formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
 import { transactionsHref } from "../lib/hashRoute.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { periodLabel } from "../lib/periodView.ts";
@@ -51,7 +51,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const flow = { nodes: mode.nodes, links: mode.links };
   const figures = flowShown(mode);
   const { headline } = mode;
-  const landed = headline.ratePercent !== null;
+  const landed = headline.ratePercent !== null || headline.incomeCents < 0;
   const loss = headline.savedCents < 0;
   const savedTone = !landed ? "muted" : loss ? "" : "pos";
   const savedFigure = !landed
@@ -140,7 +140,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
           </>
         }
       >
-        <StripFigure label="Income" value={formatDollars(headline.incomeCents)} />
+        <StripFigure label="Income" value={formatBalance(headline.incomeCents)} />
         <StripFigure label="Spent" value={formatNet(headline.spentCents)} />
         <StripFigure
           label="Saving rate"
@@ -244,7 +244,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               name={picked.label}
               figure={picked.kind === "income" ? "Received" : "Net"}
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
-              amountCents={picked.panelCents}
+              amount={(picked.kind === "income" ? formatBalance : formatNet)(picked.panelCents)}
               avgLabel={avgLabel}
               avgCents={picked.avgCents}
               usualCents={picked.usualCents}

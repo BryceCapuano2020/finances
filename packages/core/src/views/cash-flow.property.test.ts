@@ -11,10 +11,12 @@ describe("cash flow", () => {
       fc.tuple(snapshotArb, fc.boolean()),
       ([{ snapshot, month, today }, whole]) => {
         const views = cashFlowViews(snapshot, `${month}-01`, monthEnd(month), today, { whole });
-        for (const { headline } of [views.soFar, views.projected]) {
+        for (const { headline, nodes } of [views.soFar, views.projected]) {
           const gap = headline.incomeCents - headline.spentCents - headline.savedCents;
           expect(Math.abs(gap)).toBeLessThanOrEqual(whole ? 100 : 0);
-          expect(headline.incomeCents).toBeGreaterThanOrEqual(0);
+          const rows = nodes.filter((n) => n.kind === "income");
+          if (rows.every((n) => n.valueCents > 0))
+            expect(headline.incomeCents).toBeGreaterThanOrEqual(0);
         }
       },
       200,
@@ -44,7 +46,12 @@ describe("cash flow", () => {
           const shown = mode === "projected" ? row.valueCents : row.landedCents;
           expect(shown).toBe(saved.amountCents);
           const ribbons = chart.links.filter((l) => l.source === "fromSavings");
-          expect(ribbons.reduce((sum, l) => sum + l.shownCents, 0)).toBe(saved.amountCents);
+          const belowZero = nodes
+            .filter((n) => n.kind === "income" && n.landedCents < 0)
+            .reduce((sum, n) => sum + n.landedCents, 0);
+          expect(ribbons.reduce((sum, l) => sum + l.shownCents, 0)).toBe(
+            Math.max(0, saved.amountCents + belowZero),
+          );
         }
       },
       200,
