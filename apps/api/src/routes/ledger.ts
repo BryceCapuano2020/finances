@@ -79,12 +79,15 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const before = transactionCursor(c.req.query("before"));
     if (before === null) return bad("before must be a date and an id joined by |");
     const ledger = store();
-    const accountIds = query.accountIds?.length
-      ? withMergedAccounts(await ledger.accounts(), query.accountIds)
-      : query.accountIds;
+    const named = [query.accountIds, query.exceptAccountIds];
+    const accounts = named.some((ids) => ids?.length) ? await ledger.accounts() : [];
+    const [accountIds, exceptAccountIds] = named.map(
+      (ids) => ids?.length && withMergedAccounts(accounts, ids),
+    );
     const rows = await ledger.transactions({
       ...query,
       ...(accountIds ? { accountIds } : {}),
+      ...(exceptAccountIds ? { exceptAccountIds } : {}),
       limit,
       offset,
       ...(before ? { before } : {}),

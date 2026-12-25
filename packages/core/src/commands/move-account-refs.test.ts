@@ -32,6 +32,15 @@ describe("move_account_refs", () => {
     });
   });
 
+  it("moves an account a saved filter leaves out", () => {
+    const except = (ids: string[]) => JSON.stringify({ exceptAccountIds: ids });
+    const store = memoryStore({
+      saved_filters: [{ id: "f1", name: "Rest", query_json: except(["monarch:chk"]) }],
+    });
+    store.run(moveAccountRefs, { ...input, rule_ids: [] });
+    expect(store.get("saved_filters", { id: "f1" })?.query_json).toBe(except(["plaid:chk"]));
+  });
+
   it("plans nothing the second time, or for a row that is gone", () => {
     const store = seed();
     store.run(moveAccountRefs, input);

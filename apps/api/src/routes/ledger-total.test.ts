@@ -1,3 +1,4 @@
+import { splitTransaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction as txn } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -21,7 +22,7 @@ const setup = async () => {
     const res = await app.request(`/transactions/total?${query}`);
     return { status: res.status, body: await res.json() };
   };
-  return { get };
+  return { get, store };
 };
 
 describe("GET /transactions/total", () => {
@@ -37,6 +38,20 @@ describe("GET /transactions/total", () => {
       label: "spent",
       cents: 10000,
     });
+  });
+
+  it("counts only what is outside the excepted categories and accounts", async () => {
+    const { get, store } = await setup();
+    await store.run(splitTransaction, {
+      id: "new",
+      account: "a1",
+      lines: [{ category_id: "c2", amount_cents: -100 }, { category_id: "c1" }],
+    });
+    for (const grouped of ["0", "1"]) {
+      const query = `text=kiosk&cents=1&grouped=${grouped}&exceptCategoryId=c2`;
+      expect((await get(query)).body).toEqual({ label: "spent", cents: 10250 });
+    }
+    expect((await get("text=kiosk&exceptAccountId=a1")).body).toBeNull();
   });
 
   it("answers null when nothing found counts and refuses bad filters", async () => {

@@ -34,6 +34,19 @@ const AT_WORD_START = `(?<=^|[${WORD_BREAKS.join("").replace(/[\\\][\-^]/g, "\\$
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
 
+const picked = (only: string[] | undefined, except: string[] | undefined, value: string): boolean =>
+  has(only, value) && !except?.includes(value);
+
+export const wantedCategoryIds = (
+  { categoryIds, exceptCategoryIds }: TransactionQuery,
+  categories: readonly Category[],
+): string[] | undefined =>
+  exceptCategoryIds?.length
+    ? (categoryIds?.length ? categoryIds : [...categories.map((c) => c.id), ""]).filter(
+        (id) => !exceptCategoryIds.includes(id),
+      )
+    : categoryIds;
+
 const partCategoryIds = (t: Listed): string[] =>
   t.splits?.length ? t.splits.map((line) => line.categoryId ?? "") : [t.categoryId ?? ""];
 
@@ -111,9 +124,11 @@ export const filterTransactions = <T extends Listed>(
     return (
       (q.reviewed === undefined || t.reviewed === q.reviewed) &&
       (q.reviewed !== false || !extras.reviewQueueIds || extras.reviewQueueIds.has(t.id)) &&
-      has(q.accountIds, t.accountId) &&
-      partCategoryIds(t).some((id) => has(q.categoryIds, id)) &&
+      picked(q.accountIds, q.exceptAccountIds, t.accountId) &&
+      partCategoryIds(t).some((id) => picked(q.categoryIds, q.exceptCategoryIds, id)) &&
+      picked(q.merchants, q.exceptMerchants, String(t.merchant)) &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
+      !q.exceptTagIds?.some((id) => t.tagIds?.includes(id)) &&
       sizes(t).some((size) => size >= minCents && size <= maxCents) &&
       (q.direction === undefined ||
         (partCategoryIds(t).some((id) => !transferCategories.has(id)) &&

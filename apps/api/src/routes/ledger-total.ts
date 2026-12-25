@@ -7,6 +7,7 @@ import {
   pinUnposted,
   reviewQueueIds,
   rowTitle,
+  wantedCategoryIds,
   withoutTransactions,
 } from "@finances/core";
 import { type Context, Hono } from "hono";
@@ -28,12 +29,11 @@ export const ledgerTotalRoutes = (
     if (!asked) return badRequest("invalid search filters");
     const ledger = store();
     const accounts = await ledger.accounts();
-    const query = {
-      ...asked,
-      ...(asked.accountIds?.length
-        ? { accountIds: withMergedAccounts(accounts, asked.accountIds) }
-        : {}),
+    const merged = (key: "accountIds" | "exceptAccountIds") => {
+      const ids = asked[key];
+      return ids?.length ? { [key]: withMergedAccounts(accounts, ids) } : {};
     };
+    const query = { ...asked, ...merged("accountIds"), ...merged("exceptAccountIds") };
     const gone = new Set(params.getAll("without"));
     const found = (await ledger.transactions(query)).filter((t) => !gone.has(t.id));
     const dates = [today(c), ...found.map((t) => t.date)].sort();
@@ -49,7 +49,7 @@ export const ledgerTotalRoutes = (
       reviewQueueIds: new Set(reviewQueueIds(snapshot).keys()),
     });
     const scope = {
-      categoryIds: query.categoryIds,
+      categoryIds: wantedCategoryIds(query, snapshot.categories),
       direction: query.direction,
       grouped: params.get("grouped") === "1",
     };

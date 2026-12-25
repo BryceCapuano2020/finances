@@ -9433,6 +9433,46 @@
             "maxItems": 50,
             "description": "Tag ids or names."
           },
+          "except_account": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "Leaves out these accounts."
+          },
+          "except_category": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "Leaves out these categories. A split row stays if a part is outside them. \"Uncategorized\" names rows with none."
+          },
+          "except_tag": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "Leaves out rows with any of these tags."
+          },
+          "merchants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "Only these merchants, by exact name."
+          },
+          "except_merchants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "Leaves out these merchants."
+          },
           "amount": {
             "type": "object",
             "additionalProperties": false,
@@ -15040,6 +15080,46 @@
                 "maxItems": 50
               },
               "tag": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "merchants": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "except_account": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "except_category": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "except_tag": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "except_merchants": {
                 "type": "array",
                 "items": {
                   "type": "string",

@@ -120,6 +120,11 @@ export interface TransactionQuery {
   accountIds?: string[];
   categoryIds?: string[];
   tagIds?: string[];
+  merchants?: string[];
+  exceptAccountIds?: string[];
+  exceptCategoryIds?: string[];
+  exceptTagIds?: string[];
+  exceptMerchants?: string[];
   minCents?: Cents;
   maxCents?: Cents;
   from?: IsoDate;
