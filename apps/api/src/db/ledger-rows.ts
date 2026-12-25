@@ -40,6 +40,9 @@ export interface AccountRow {
   updated_at: string;
   closed_on: string | null;
   replaced_by?: string | null;
+  part_of: string | null;
+  part_cents: number | null;
+  part_on: string | null;
   disconnected?: number;
   bank_last_reported_on: string | null;
   mask: string | null;
@@ -152,6 +155,9 @@ export const toAccount = (r: AccountRow): Account => ({
   updatedAt: r.updated_at,
   ...(r.closed_on ? { closedOn: r.closed_on } : {}),
   ...(r.replaced_by ? { replacedById: r.replaced_by } : {}),
+  ...(r.part_of
+    ? { partOf: r.part_of, partCents: r.part_cents ?? 0, partOn: r.part_on ?? "" }
+    : {}),
   ...(r.disconnected ? { disconnected: true } : {}),
   ...(r.bank_last_reported_on ? { bankLastReportedOn: r.bank_last_reported_on } : {}),
   ...(r.mask ? { mask: r.mask } : {}),

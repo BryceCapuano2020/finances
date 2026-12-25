@@ -1,5 +1,6 @@
 import {
   type Account,
+  balancesWithoutParts,
   type CategoryKind,
   type DatedBalance,
   type InvestmentFlow,
@@ -18,6 +19,7 @@ import {
   type Tag,
   type Transaction,
   windowed,
+  withoutParts,
 } from "@finances/core";
 import { investmentFlows, KNOWN_SINCE } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
@@ -76,7 +78,7 @@ export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netW
       opts?: { backfill?: boolean; perAccount?: boolean },
     ): Promise<NetWorthBandPoint[]>;
     accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
-    accountBalances(): Promise<DatedBalance[]>;
+    accountBalances(known?: Account[]): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     depositsRead(): Promise<
       ReadonlyMap<string, Pick<Account, "depositsKnownSince" | "depositsCheckedOn">>
@@ -124,10 +126,12 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
 
-  const accounts = () =>
-    all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
+  const accounts = async () =>
+    withoutParts(
+      await all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id"),
+    );
 
-  const accountsWithReplacements = () =>
+  const rowsWithReplacements = () =>
     all(
       toAccount,
       `SELECT ${ACCOUNT_COLUMNS}, (SELECT MIN(plaid_account_id) FROM plaid_account_links l
@@ -136,6 +140,18 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
          (SELECT 1 FROM plaid_item_accounts i WHERE i.account_id = accounts.id) AS disconnected
        FROM ${ACCOUNTS} WHERE source <> 'snaptrade' ORDER BY id`,
     );
+
+  const accountsWithReplacements = async () => withoutParts(await rowsWithReplacements());
+
+  const parted = () => all(toAccount, "SELECT * FROM accounts WHERE part_of IS NOT NULL");
+
+  const accountBalances = async (known?: Account[]) => {
+    const [parts, balances] = await Promise.all([
+      known ?? parted(),
+      all(toDatedBalance, balancesSql),
+    ]);
+    return balancesWithoutParts(parts, balances);
+  };
 
   const inWindow = (from: IsoDate, to: IsoDate) => {
     const { sql, params } = transactionPage({ from, to });
@@ -179,7 +195,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return all((r: { account_id: string }) => r.account_id, sql, ...params);
     },
 
-    accountBalances: () => all(toDatedBalance, balancesSql),
+    accountBalances,
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     depositsRead: async () =>
       new Map(
@@ -223,12 +239,13 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     linkedAccounts: accountsWithReplacements,
 
     async netWorth(from, to, { backfill = false, perAccount = false } = {}) {
-      const [accountRows, balances, transactions, transfers] = await Promise.all([
+      const [accountRows, raw, transactions, transfers] = await Promise.all([
         accountsWithReplacements(),
         all(toDatedBalance, balancesSql),
         all(toTransaction, netWorthTransactionsSql(transactionSelect), from),
         perAccount || backfill ? all((r: OwnTransferRow) => r, ownTransfersSql) : [],
       ]);
+      const balances = balancesWithoutParts(accountRows, raw);
       const shown = accountRows.filter((a) => !a.hidden);
       const ids = new Set(shown.map((a) => a.id));
       const visible = balances.filter((b) => ids.has(b.accountId));

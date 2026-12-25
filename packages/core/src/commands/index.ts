@@ -36,6 +36,7 @@ export {
   type TransactionState,
 } from "./recategorize-transactions.ts";
 export { reorderRules, reorderRulesArgs } from "./reorder-rules.ts";
+export { type ReplaceAccount, replaceAccount, replaceAccountArgs } from "./replace-account.ts";
 export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {
   saveCategory,
