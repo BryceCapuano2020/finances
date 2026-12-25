@@ -8,7 +8,7 @@ import {
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
@@ -109,7 +109,9 @@ export const Filters = ({
   onChange,
   onSave,
   onDelete,
+  children,
 }: {
+  children: ReactNode;
   query: TransactionQuery;
   grouping: TransactionGrouping;
   onGrouping: (grouping: TransactionGrouping) => void;
@@ -422,6 +424,7 @@ export const Filters = ({
           ))}
         </div>
       )}
+      {children}
     </div>
   );
 };

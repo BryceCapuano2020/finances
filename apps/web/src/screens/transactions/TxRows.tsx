@@ -1,4 +1,4 @@
-import type { BankHit, Category, NetCost } from "@finances/core";
+import type { BankHit, Category, CategoryPart, NetCost } from "@finances/core";
 import { usePreferences } from "../../hooks/usePreferences.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { TxRow } from "./TxRow.tsx";
@@ -13,6 +13,7 @@ export interface RowsProps {
   tagNames: ReadonlyMap<string, string>;
   nets: ReadonlyMap<string, NetCost | null>;
   hits?: ReadonlyMap<string, BankHit>;
+  parts?: ReadonlyMap<string, CategoryPart>;
   transfers: ReadonlySet<string>;
   neverPosted: ReadonlySet<string>;
   /** The rows in the Review list. Only these get a dot. */
@@ -37,6 +38,7 @@ export const TxRows = ({
   tagNames,
   nets,
   hits,
+  parts,
   transfers,
   neverPosted,
   reviewIds,
@@ -57,32 +59,37 @@ export const TxRows = ({
       className={pickerId ? "day-rows picking" : "day-rows"}
       style={{ containIntrinsicSize: `auto ${items.length * ROW_PX}px` }}
     >
-      {items.map((t) => (
-        <TxRow
-          key={t.id}
-          tx={t}
-          icon={icons}
-          category={t.categoryId ? names.get(t.categoryId) : undefined}
-          tagIds={t.tagIds}
-          tagNames={tagNames}
-          net={nets.get(t.id) ?? null}
-          isTransfer={transfers.has(t.id)}
-          neverPosted={neverPosted.has(t.id)}
-          inReview={reviewIds.has(t.id)}
-          shownCents={shown.get(t.id)}
-          shownAsNet={partial.has(t.id)}
-          hit={hits?.get(t.id)}
-          selected={t.id === selectedId}
-          leaving={leaving.has(t.id)}
-          pickerOpen={t.id === pickerId}
-          picked={picked ? picked.has(t.id) : undefined}
-          categories={categories}
-          onSelect={onSelect}
-          onToggleReviewed={onToggleReviewed}
-          onPick={onPick}
-          onClosePicker={onClosePicker}
-        />
-      ))}
+      {items.map((t) => {
+        const part = parts?.get(t.id);
+        const categoryId = part?.categoryId === undefined ? t.categoryId : part.categoryId;
+        return (
+          <TxRow
+            key={t.id}
+            tx={t}
+            part={part}
+            icon={icons}
+            category={categoryId ? names.get(categoryId) : undefined}
+            tagIds={t.tagIds}
+            tagNames={tagNames}
+            net={part ? null : (nets.get(t.id) ?? null)}
+            isTransfer={transfers.has(t.id)}
+            neverPosted={neverPosted.has(t.id)}
+            inReview={reviewIds.has(t.id)}
+            shownCents={shown.get(t.id)}
+            shownAsNet={!part && partial.has(t.id)}
+            hit={hits?.get(t.id)}
+            selected={t.id === selectedId}
+            leaving={leaving.has(t.id)}
+            pickerOpen={t.id === pickerId}
+            picked={picked ? picked.has(t.id) : undefined}
+            categories={categories}
+            onSelect={onSelect}
+            onToggleReviewed={onToggleReviewed}
+            onPick={onPick}
+            onClosePicker={onClosePicker}
+          />
+        );
+      })}
     </div>
   );
 };
