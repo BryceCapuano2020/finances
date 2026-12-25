@@ -28,6 +28,7 @@ export const TxRow = memo(
     selected,
     leaving,
     pickerOpen,
+    picked,
     categories,
     onSelect,
     onToggleReviewed,
@@ -49,6 +50,7 @@ export const TxRow = memo(
     selected: boolean;
     leaving: boolean;
     pickerOpen: boolean;
+    picked?: boolean | undefined;
     categories: Category[];
     onSelect: (id: string) => void;
     onToggleReviewed: (tx: Transaction) => void;
@@ -69,24 +71,35 @@ export const TxRow = memo(
     const { title } = useRowTitle(tx);
     return (
       <div
-        className={`tx-block ${selected ? "sel" : ""} ${inReview ? "unreviewed" : ""} ${tx.pending ? "pending" : ""} ${leaving ? "leaving" : ""}`}
+        className={`tx-block ${selected ? "sel" : ""} ${inReview ? "unreviewed" : ""} ${tx.pending ? "pending" : ""} ${leaving ? "leaving" : ""} ${picked ? "picked" : ""}`}
         data-tx-id={tx.id}
         data-merchant={merchantId(tx)}
         data-counted={counted}
       >
         <div className="tx-row">
-          <button
-            type="button"
-            className={`check-btn ${tx.reviewed ? "on" : ""}`}
-            aria-label={
-              tx.reviewed ? `Reviewed, mark ${title} unreviewed` : `Mark ${title} reviewed`
-            }
-            aria-pressed={tx.reviewed}
-            {...action("transactions.mark-reviewed")}
-            onClick={() => onToggleReviewed(tx)}
-          >
-            <CheckMark on={tx.reviewed} />
-          </button>
+          {picked === undefined ? (
+            <button
+              type="button"
+              className={`check-btn ${tx.reviewed ? "on" : ""}`}
+              aria-label={
+                tx.reviewed ? `Reviewed, mark ${title} unreviewed` : `Mark ${title} reviewed`
+              }
+              aria-pressed={tx.reviewed}
+              {...action("transactions.mark-reviewed")}
+              onClick={() => onToggleReviewed(tx)}
+            >
+              <CheckMark on={tx.reviewed} />
+            </button>
+          ) : (
+            <label className="check-btn pick">
+              <input
+                type="checkbox"
+                checked={picked}
+                aria-label={`Select ${title}`}
+                onChange={() => onSelect(tx.id)}
+              />
+            </label>
+          )}
           <button
             type="button"
             className="tx-main"
