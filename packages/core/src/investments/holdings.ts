@@ -23,13 +23,17 @@ const quantityOf = (quantity: number | null) => {
   return text === "0" ? null : text;
 };
 
-const gainOf = ({ valueCents, costBasisCents }: Holding) => {
-  if (valueCents === null || costBasisCents === null || costBasisCents <= 0)
+const gainOf = ({ quantity, valueCents, costBasisCents }: Holding) => {
+  const owed = (quantity ?? 0) < 0 || (valueCents ?? 0) < 0;
+  if (owed || valueCents === null || costBasisCents === null || costBasisCents <= 0)
     return { gainCents: null, gainRatio: null };
   const gainCents = valueCents - costBasisCents;
   const size = Math.round((Math.abs(gainCents) * RATIO_STEPS) / costBasisCents) / RATIO_STEPS;
   return { gainCents, gainRatio: gainCents < 0 ? -size : size };
 };
+
+export const sharesLabel = (quantity: string) =>
+  `${quantity} ${Math.abs(Number(quantity)) === 1 ? "share" : "shares"}`;
 
 export const holdingRows = (holdings: Holding[], balanceCents: Cents | null): HoldingRow[] => {
   if (holdings.length === 0) return [];
