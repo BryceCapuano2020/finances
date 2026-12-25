@@ -1,5 +1,6 @@
 import {
   accountFilterOptions,
+  bankHits,
   type Category,
   countedSpentCents,
   isIsoMonth,
@@ -208,6 +209,10 @@ export const Transactions = () => {
     leaving,
     heldOpen,
   ]);
+  const hits = useMemo(
+    () => bankHits(filtered, deferredQuery.text, categories, { titleOf }),
+    [filtered, deferredQuery.text, categories, titleOf],
+  );
   const nets = useMemo(
     () => new Map(filtered.map((t) => [t.id, paybackNet(t, links, byId)])),
     [filtered, links, byId],
@@ -398,6 +403,7 @@ export const Transactions = () => {
     names,
     tagNames,
     nets,
+    hits,
     transfers,
     neverPosted: unposted,
     reviewIds: reviewQueueIds,

@@ -1,3 +1,4 @@
+import type { BankHit } from "@finances/core";
 import { type ReactNode, useCallback } from "react";
 import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
@@ -22,16 +23,26 @@ export const TxTitle = ({
   tx,
   heading = false,
   className = "",
+  hit,
 }: {
   tx: Transaction;
   heading?: boolean;
   className?: string;
+  hit?: BankHit | undefined;
 }) => {
   const { title, memo } = useRowTitle(tx);
   return (
     <span className={`merchant-stack ${className}`}>
       <FitText as={heading ? "h2" : "span"} className="merchant-name" text={title} />
-      {memo ? <span className="merchant-memo muted small">{memo}</span> : null}
+      {hit ? (
+        <span className="merchant-memo bank-hit muted small">
+          {hit.before}
+          <mark>{hit.match}</mark>
+          {hit.after}
+        </span>
+      ) : memo ? (
+        <span className="merchant-memo muted small">{memo}</span>
+      ) : null}
     </span>
   );
 };

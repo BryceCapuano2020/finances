@@ -55,6 +55,7 @@ interface TransactionsQuery {
   merchant?: string;
   unmatched?: boolean;
   include_closed?: boolean;
+  include_bank_text?: boolean;
 }
 
 interface UpdateArgs {
@@ -90,7 +91,23 @@ const QUERY = {
   merchant: { kind: "text", maxLength: 200, optional: true },
   unmatched: { kind: "boolean", optional: true },
   include_closed: { kind: "boolean", optional: true },
+  include_bank_text: {
+    kind: "boolean",
+    optional: true,
+    description: "Also take rows that text finds only in the bank's description",
+  },
 } as const satisfies Args;
+
+interface Matches {
+  ids: string[];
+  left: number;
+}
+
+const BANK_TEXT_NOTE =
+  "Unlike search_transactions, query.text skips rows found only in the bank's description unless query.include_bank_text is true.";
+
+const leftNote = (left: number) =>
+  `${counted(left, "transaction")} found only in the bank's text left alone. Set query.include_bank_text to include ${left === 1 ? "it" : "them"}`;
 
 const SET = {
   kind: "object",
@@ -166,7 +183,7 @@ const matching = async (
   ctx: ToolContext,
   ref: Reference,
   q: TransactionsQuery,
-): Promise<Outcome<string[]>> => {
+): Promise<Outcome<Matches>> => {
   const accounts = resolveMany(accountNames(ref.accounts), q.account ?? [], "account");
   const categories = resolveMany(ref.categories, q.category ?? [], "category");
   const tags = resolveMany(ref.tags ?? [], q.tag ?? [], "tag");
@@ -176,9 +193,9 @@ const matching = async (
   const accountIds = withMergedAccounts(ref.accounts, accounts.value).filter((id) =>
     ctx.allows(id),
   );
-  if (accounts.value.length && !accountIds.length) return ok([]);
-  if (q.text && !q.text.trim()) return ok([]);
-  const found = await searched(ctx, {
+  if (accounts.value.length && !accountIds.length) return ok({ ids: [], left: 0 });
+  if (q.text && !q.text.trim()) return ok({ ids: [], left: 0 });
+  const query = {
     limit: EVERY_ROW,
     ...(q.text ? { text: q.text } : {}),
     ...(accountIds.length ? { accountIds } : {}),
@@ -192,26 +209,45 @@ const matching = async (
     ...(q.reviewed === undefined ? {} : { reviewed: q.reviewed }),
     ...(q.include_closed === false ? { openOnly: true } : {}),
     ...(q.unmatched === undefined ? {} : { unmatched: q.unmatched }),
-  });
+  };
+  const found = await searched(ctx, query);
   const queued = q.reviewed === false ? found.filter(inReviewQueue) : found;
   const onList = onScreen(await snapshotFor(ctx, queued), queued, q.direction);
   const listed = q.merchant ? ofOneMerchant(onList, q.merchant) : onList;
-  return ok(listed.map((t) => t.id));
+  const ids = listed.map((t) => t.id);
+  if (!q.text || q.include_bank_text) return ok({ ids, left: 0 });
+  const named = new Set((await searched(ctx, query, false)).map((t) => t.id));
+  const kept = ids.filter((id) => named.has(id));
+  return ok({ ids: kept, left: ids.length - kept.length });
 };
 
 const selected = async (
   ctx: ToolContext,
   ref: Reference,
   args: { ids?: string[]; query?: TransactionsQuery },
-): Promise<Outcome<string[]>> => {
-  const ids = args.ids ? ok(args.ids) : await matching(ctx, ref, args.query ?? {});
-  if (!ids.ok) return ids;
-  if (ids.value.length > MAX_ROWS_PER_CALL)
+): Promise<Outcome<Matches>> => {
+  const found = args.ids
+    ? ok({ ids: args.ids, left: 0 })
+    : await matching(ctx, ref, args.query ?? {});
+  if (!found.ok) return found;
+  const { ids, left } = found.value;
+  if (ids.length > MAX_ROWS_PER_CALL)
     return refuse("too_many_rows", `More than ${MAX_ROWS_PER_CALL} transactions in one call`, {
       details: { limit: MAX_ROWS_PER_CALL },
     });
-  if (!ids.value.length) return refuse("not_found", "No transactions match");
-  return ids;
+  if (!ids.length)
+    return refuse(
+      "not_found",
+      left ? `No transactions match. ${leftNote(left)}` : "No transactions match",
+    );
+  return found;
+};
+
+const leftCounts = new WeakMap<object, number>();
+
+const withLeft = (input: object, summary: string) => {
+  const left = leftCounts.get(input);
+  return left ? `${summary}. ${leftNote(left)}` : summary;
 };
 
 const skipNotes = new WeakMap<TransactionsEdit, string>();
@@ -229,8 +265,7 @@ const withoutSplitCategories = async (
 export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>({
   name: "update_transactions",
   title: "Update transactions",
-  description:
-    "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions, by ids, query, or updates with a set per id. Overrides and moves survive sync.",
+  description: `Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions, by ids, query, or updates with a set per id. Overrides and moves survive sync. ${BANK_TEXT_NOTE}`,
   input: UPDATE,
   command: updateTransactions,
   effects: editEffect,
@@ -263,16 +298,21 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
     const edit = toEdit(ref, args.set ?? {});
     if (!edit.ok) return edit;
     if (clear) edit.value.set = { ...edit.value.set, countAsSpending: null };
-    const ids = await selected(ctx, ref, args);
-    if (!ids.ok) return ids;
-    return withoutSplitCategories(ctx, {
-      ids: ids.value,
+    const found = await selected(ctx, ref, args);
+    if (!found.ok) return found;
+    const kept = await withoutSplitCategories(ctx, {
+      ids: found.value.ids,
       ...edit.value,
       today: ctx.today,
     } as TransactionsEdit);
+    if (kept.ok) leftCounts.set(kept.value, found.value.left);
+    return kept;
   },
   summary: (_, rows, input) =>
-    `Changed ${counted(rows, "transaction")}${skipNotes.has(input) ? `. ${skipNotes.get(input)}` : ""}`,
+    withLeft(
+      input,
+      `Changed ${counted(rows, "transaction")}${skipNotes.has(input) ? `. ${skipNotes.get(input)}` : ""}`,
+    ),
 });
 
 interface DeleteArgs {
@@ -284,22 +324,24 @@ interface DeleteArgs {
 export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeletion>({
   name: "delete_transactions",
   title: "Delete transactions",
-  description:
-    "Deletes up to 500 transactions by ids or query, with notes, tags and flags. Over 100 rows needs a dry run. Linked rows need unlink: true. Deleted rows stay gone after sync or a history import. Undo restores them.",
+  description: `Deletes up to 500 transactions by ids or query, with notes, tags and flags. Over 100 rows needs a dry run. Linked rows need unlink: true. Deleted rows stay gone after sync or a history import. Undo restores them. ${BANK_TEXT_NOTE}`,
   input: { ...SELECT, unlink: { kind: "boolean", optional: true } },
   command: deleteTransactions,
   async prepare(args, ctx) {
     if (!args.ids === !args.query) return refuse("invalid_input", "Give ids or query, not both");
-    const ids = await selected(ctx, await reference(ctx), args);
-    if (!ids.ok) return ids;
-    if (await tiedOutside(ctx, ids.value)) return fail(TIED_OUTSIDE);
-    return ok({
-      ids: ids.value,
+    const found = await selected(ctx, await reference(ctx), args);
+    if (!found.ok) return found;
+    const { ids, left } = found.value;
+    if (await tiedOutside(ctx, ids)) return fail(TIED_OUTSIDE);
+    const input = {
+      ids,
       ...(args.unlink ? { unlink: true } : {}),
-      ...(await ctx.ledger.transactionLinks(ids.value)),
-    });
+      ...(await ctx.ledger.transactionLinks(ids)),
+    };
+    leftCounts.set(input, left);
+    return ok(input);
   },
-  summary: (_, __, input) => `Deleted ${counted(input.ids.length, "transaction")}`,
+  summary: (_, __, input) => withLeft(input, `Deleted ${counted(input.ids.length, "transaction")}`),
 });
 
 interface LinkArgs {

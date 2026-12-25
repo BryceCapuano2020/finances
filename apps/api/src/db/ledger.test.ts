@@ -84,6 +84,36 @@ describe("search with a pasted text", () => {
   });
 });
 
+describe("search in the bank's text", () => {
+  const month = { from: "2026-01-01", to: "2026-12-31", limit: 100 };
+  const long = `Zelle payment to Zoë Ångström 100%_off Conf# ${"9ZQ4".repeat(30)}`.slice(0, 120);
+  const bank = async (rawDescription: string) => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "Zelle", rawDescription })]);
+    return async (text: string, extra = {}) =>
+      (await ledger.transactions({ ...month, ...extra, text })).length;
+  };
+
+  it("finds a row by the start of a word only the bank wrote", async () => {
+    const found = await bank("Zelle payment to Riley Example");
+    expect(await found("riley example")).toBe(1);
+    expect(await found("iley example")).toBe(0);
+    expect(await found("riley example", { bankText: false })).toBe(0);
+  });
+
+  it("finds a pasted bank line longer than a pattern may be", async () => {
+    const found = await bank(long);
+    expect(await found(long)).toBe(1);
+    expect(await found(long.slice(1))).toBe(0);
+    expect(await found(long.replace("%_", "xy"))).toBe(0);
+  });
+
+  it("leaves the bank's text out of an amount search", async () => {
+    const found = await bank("SHOP CONF 4250991");
+    expect(await found("42")).toBe(0);
+  });
+});
+
 describe("transactions", () => {
   it("keeps the provider category", async () => {
     const ledger = await setup();

@@ -118,6 +118,13 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               <span>
                 {r.label}
                 {r.tag ? <span className="tag quiet">{r.tag}</span> : null}
+                {r.why ? (
+                  <span className="bank-hit muted small">
+                    {r.why.before}
+                    <mark>{r.why.match}</mark>
+                    {r.why.after}
+                  </span>
+                ) : null}
               </span>
               <span className="muted small">
                 {r.hint}
