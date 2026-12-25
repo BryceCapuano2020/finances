@@ -359,7 +359,9 @@ describe("earlier connections of the same assistant", () => {
     return ((await res.json()) as { earlier: unknown }).earlier;
   };
 
-  const allow = async (clientId: string, choice: { end?: boolean } = {}) => {
+  type Choice = { end?: boolean; write?: boolean; end_earlier?: string[] };
+
+  const allow = async (clientId: string, choice: Choice = {}) => {
     const a = await ask(clientId);
     const { end, ...rest } = choice;
     const page = (await shown(a.id)) as { ids: string[] } | null;
@@ -378,7 +380,7 @@ describe("earlier connections of the same assistant", () => {
     return { clientId, connectionId: connection_id, exchange };
   };
 
-  const connect = async (clientId: string, choice: { end?: boolean } = {}) => ({
+  const connect = async (clientId: string, choice: Choice = {}) => ({
     clientId,
     ...(await (await allow(clientId, choice)).exchange()),
   });
@@ -426,7 +428,7 @@ describe("earlier connections of the same assistant", () => {
   it("tells the page which there are, since when, and whether one can write", async () => {
     const [one, two] = [await w.register("One"), await w.register("Two")];
     expect(await shown((await ask(one)).id)).toBeNull();
-    await connect(one, { write: false } as object);
+    await connect(one, { write: false });
     const [first] = await rows();
     await connect(two);
     const before = { ids: [first?.id], since: first?.created_at, write: false };
