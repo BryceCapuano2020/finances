@@ -13,6 +13,7 @@ interface Listed {
   today: string;
   at: string;
   removes: boolean;
+  quiet: { accounts: readonly string[]; since: string };
 }
 
 interface Flow {
@@ -61,10 +62,42 @@ const removal = (db: D1Database, gone: string[], at: string) => {
   ];
 };
 
-export const settleUnlisted = async (
-  db: D1Database,
-  { seen, flows, earliest, floors, today, at, removes }: Listed,
-) => {
+const listedAgain = (db: D1Database, seen: string[]) =>
+  db
+    .prepare(
+      `UPDATE investment_flows SET missed_on = NULL
+       WHERE missed_on IS NOT NULL AND plaid_id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(seen));
+
+// An answer with no row of an account says nothing about how far back it reaches, so a row it
+// leaves out is only marked, and removed when a later day's answer leaves it out too.
+const missing = async (db: D1Database, { seen, quiet, today }: Listed) => {
+  if (seen.length === 0 || quiet.accounts.length === 0) return { gone: [], marks: [] };
+  const { results } = await db
+    .prepare(
+      `SELECT plaid_id, missed_on FROM investment_flows
+       WHERE account_id IN (SELECT value FROM json_each(?1)) AND date >= ?2 AND date <= ?3
+         AND plaid_id NOT IN (SELECT value FROM json_each(?4))`,
+    )
+    .bind(JSON.stringify(quiet.accounts), quiet.since, today, JSON.stringify(seen))
+    .all<{ plaid_id: string; missed_on: string | null }>();
+  const first = results.filter((r) => r.missed_on === null).map((r) => r.plaid_id);
+  return {
+    gone: results.filter((r) => r.missed_on !== null && r.missed_on < today).map((r) => r.plaid_id),
+    marks: [
+      db
+        .prepare(
+          `UPDATE investment_flows SET missed_on = ?
+           WHERE plaid_id IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(today, JSON.stringify(first)),
+    ],
+  };
+};
+
+export const settleUnlisted = async (db: D1Database, listed: Listed) => {
+  const { seen, flows, earliest, floors, today, at, removes } = listed;
   const { results } = await db
     .prepare(
       `SELECT f.plaid_id, f.account_id, f.date, f.amount_cents, a.value AS after
@@ -77,19 +110,21 @@ export const settleUnlisted = async (
   const spare = await newcomers(db, flows);
   const replacement = (row: Unseen) =>
     spare.get(keyOf(row.account_id, row.date, row.amount_cents))?.shift();
+  const again = listedAgain(db, seen);
   if (!removes)
-    return { removals: [], skipped: new Set(results.flatMap((row) => replacement(row) ?? [])) };
+    return {
+      writes: [again],
+      skipped: new Set(results.flatMap((row) => replacement(row) ?? [])),
+    };
   const gone = results.filter(
     (row) =>
       (row.date > row.after && row.date >= (floors.get(row.account_id) ?? "")) ||
       replacement(row) !== undefined,
   );
+  const unlisted = await missing(db, listed);
+  const ids = new Set([...gone.map((row) => row.plaid_id), ...unlisted.gone]);
   return {
-    removals: removal(
-      db,
-      gone.map((row) => row.plaid_id),
-      at,
-    ),
+    writes: [again, ...unlisted.marks, ...removal(db, [...ids], at)],
     skipped: new Set<string>(),
   };
 };

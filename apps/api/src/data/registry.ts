@@ -81,7 +81,7 @@ export const REGISTRY: TableEntry[] = [
     "insights",
     "key kind severity title detail figures_json subject_ids_json first_seen_at dismissed_at",
   ),
-  user("investment_flows", "plaid_id account_id date amount_cents"),
+  user("investment_flows", "plaid_id account_id date amount_cents missed_on"),
   user(
     "mcp_connections",
     "client_name scopes account_ids_json daily_row_cap created_at last_used_at revoked_at",

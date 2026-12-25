@@ -116,6 +116,7 @@ const syncInvestments = async (
     [...externalIds.values()],
     todayIso(ctx.now),
     ctx.now.toISOString(),
+    held !== undefined,
   ).catch((e: unknown) => {
     counts.flowsSkipped += 1;
     notes.push(`flows skipped: ${reason(e)}`);

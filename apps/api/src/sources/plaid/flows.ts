@@ -50,7 +50,7 @@ const flowWrites = (db: D1Database, flows: DatedFlow[]) =>
     db
       .prepare(
         `INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES (?, ?, ?, ?)
-         ON CONFLICT(plaid_id) DO UPDATE SET account_id = excluded.account_id,
+         ON CONFLICT(plaid_id) DO UPDATE SET account_id = excluded.account_id, missed_on = NULL,
            date = excluded.date, amount_cents = excluded.amount_cents`,
       )
       .bind(f.plaidId, f.accountId, f.date, f.amountCents),
@@ -197,10 +197,11 @@ interface Request {
   accessToken: string;
   accountIds: string[];
   today: IsoDate;
+  holdingsRead: boolean;
 }
 
 const readDays = async (
-  { api, accessToken, accountIds, today }: Request,
+  { api, accessToken, accountIds, today, holdingsRead }: Request,
   start: IsoDate,
   ordinary: ReadonlySet<string>,
 ) => {
@@ -209,18 +210,21 @@ const readDays = async (
   const unclear = new Map<string, IsoDate>();
   const pending = new Map<string, IsoDate>();
   const seen = new Set<string>();
+  const listed = new Set<string>();
   let pages = 0;
   let offset = 0;
   for (let total = 1; offset < total; ) {
     const page = await api<{
       investment_transactions: PlaidInvestmentTransaction[];
       total_investment_transactions: number;
+      accounts?: { account_id: string }[];
     }>("/investments/transactions/get", {
       access_token: accessToken,
       start_date: start,
       end_date: today,
       options: { account_ids: accountIds, count: PAGE_SIZE, offset },
     });
+    if (holdingsRead) for (const a of page.accounts ?? []) listed.add(`plaid:${a.account_id}`);
     for (const t of page.investment_transactions) {
       seen.add(`plaid:${t.investment_transaction_id}`);
       const id = `plaid:${t.account_id}`;
@@ -237,7 +241,7 @@ const readDays = async (
     if (page.investment_transactions.length === 0 && offset < total)
       throw new Error("the bank's answer stopped short");
   }
-  return { start, found, earliest, unclear, pending, seen, pages };
+  return { start, found, earliest, unclear, pending, seen, listed, pages };
 };
 
 interface Stored {
@@ -249,7 +253,16 @@ interface Stored {
 
 const storeRead = async (
   db: D1Database,
-  { start, found, earliest, unclear, pending, seen, pages }: Awaited<ReturnType<typeof readDays>>,
+  {
+    start,
+    found,
+    earliest,
+    unclear,
+    pending,
+    seen,
+    listed,
+    pages,
+  }: Awaited<ReturnType<typeof readDays>>,
   { ids, readBefore, today, at }: Stored,
 ): Promise<number> => {
   const twice = listedTwice(found);
@@ -262,7 +275,7 @@ const storeRead = async (
     (f) =>
       !twice.has(f.plaidId) && !(f.side === "trade" && f.date < (floors.get(f.accountId) ?? "")),
   );
-  const { removals, skipped } = await settleUnlisted(db, {
+  const { writes, skipped } = await settleUnlisted(db, {
     seen: [...seen],
     flows,
     earliest,
@@ -271,11 +284,15 @@ const storeRead = async (
     at,
     // A list read in pages can skip a row at a border, which then only looks gone.
     removes: pages === 1,
+    quiet: {
+      accounts: ids.filter((id) => listed.has(id)),
+      since: addDays(today, EDGE_DAYS - OVERLAP_DAYS),
+    },
   });
   const added = flows.filter((f) => !skipped.has(f.plaidId));
   await db.batch([
     removeFlows(db, twice),
-    ...removals,
+    ...writes,
     ...flowWrites(db, added),
     ...depositReadWrites(db, ids, earliest, today, start === addDays(today, -WINDOW_DAYS)),
     ...unclearWrites(db, ids, unclear, pending),
@@ -290,11 +307,12 @@ export const syncFlows = async (
   accountIds: string[],
   today: IsoDate,
   at = new Date().toISOString(),
+  holdingsRead = false,
 ): Promise<number> => {
   const ids = accountIds.map((id) => `plaid:${id}`);
   const { start, readBefore, wholeDue } = await readPlan(db, ids, today);
   const ordinary = await ordinaryAccounts(db, ids);
-  const request = { api, accessToken, accountIds, today };
+  const request = { api, accessToken, accountIds, today, holdingsRead };
   const stored = { ids, readBefore, today, at };
   const count = await storeRead(db, await readDays(request, start, ordinary), stored);
   const window = addDays(today, -WINDOW_DAYS);
