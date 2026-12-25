@@ -20,6 +20,16 @@ describe("rule page", () => {
     expect(page.chart.bars).toHaveLength(12);
   });
 
+  test("the title says a one condition rule once, with a capital", () => {
+    const rule = {
+      id: "one",
+      criteria: { merchant: { op: "contains" as const, value: "Coffee" } },
+      actions: {},
+    };
+    const made = { ...context, snapshot: { ...snapshot, rules: [rule] } };
+    expect(rulePage(made, { id: "one" })).toMatchObject({ title: "Contains Coffee", when: null });
+  });
+
   test("a rule that is gone", () => {
     expect(rulePage(context, { id: "gone" })).toMatchObject({ missing: "Rule not found" });
   });

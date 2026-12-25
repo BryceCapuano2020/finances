@@ -2,7 +2,7 @@ import { monthBarFigures, monthOf, ruleActivity } from "@finances/core";
 import { type Params, prepare, text, type View } from "../context.ts";
 import { monthLabel } from "../dates.ts";
 import { objectRows } from "../merchant.ts";
-import { numberRules, thenView, whenView } from "./describe.ts";
+import { thenView, whenView } from "./describe.ts";
 
 export const rulePage: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
@@ -11,12 +11,14 @@ export const rulePage: View = (context, params: Params = {}) => {
   const rule = snapshot.rules.find((r) => r.id === id);
   if (!rule) return { id, missing: "Rule not found" };
   const { rows, months, average } = ruleActivity(snapshot, id, today);
+  const when = whenView(rule, snapshot.accounts);
+  const condition = [when.lead, when.main].filter(Boolean).join(" ");
   const sizes = monthBarFigures({ cents: months.map((m) => m.count), avgCents: average });
   return {
     id,
     missing: null,
-    number: String(numberRules(snapshot.rules).get(id)),
-    when: whenView(rule, snapshot.accounts),
+    title: condition.charAt(0).toUpperCase() + condition.slice(1),
+    when: when.extras.length ? when : null,
     // biome-ignore lint/suspicious/noThenProperty: "When" and "Then" are the two halves of a rule
     then: thenView(rule, snapshot.categories, snapshot.tags ?? []),
     figure: { label: "Matches", value: String(rows.length) },
