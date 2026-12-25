@@ -193,6 +193,7 @@ export interface Holding {
   quantity: number | null;
   valueCents: Cents | null;
   costBasisCents: Cents | null;
+  securityId?: string;
 }
 
 export interface AccountBalance {

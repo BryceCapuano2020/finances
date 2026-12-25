@@ -123,6 +123,7 @@ export const TRACKED: Tracked[] = [
       "cost_basis_cents",
       "quantity_unknown",
       "value_unknown",
+      "security_id",
     ],
     label: ([account]) =>
       `(SELECT COALESCE(a.user_name, a.name) FROM accounts a WHERE a.id = ${account})`,
