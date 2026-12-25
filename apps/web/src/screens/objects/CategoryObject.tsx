@@ -3,15 +3,16 @@ import {
   categoryMonthly,
   categoryPace,
   categoryTopMerchants,
-  merchantTrends,
   type IsoMonth,
   type MerchantSpend,
   merchantsLackRows,
+  merchantTrends,
   monthEnd,
   monthOf,
 } from "@finances/core";
 import { useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
+import { Sparkline } from "../../charts/Sparkline.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -25,9 +26,8 @@ import { useActivity } from "../../hooks/useActivity.ts";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
 import { useLongerSnapshot } from "../../hooks/useLongerSnapshot.ts";
-import { Sparkline } from "../../charts/Sparkline.tsx";
-import { usePreferences } from "../../hooks/usePreferences.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
+import { usePreferences } from "../../hooks/usePreferences.ts";
 import { PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
@@ -274,7 +274,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             title="Top merchants 12 months"
             rows={top.year}
             logos={logos}
-          trends={trends}
+            trends={trends}
             variant={variant}
           />
         )}
