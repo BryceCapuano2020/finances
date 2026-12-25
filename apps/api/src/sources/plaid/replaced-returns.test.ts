@@ -67,4 +67,19 @@ describe("investments after an imported account is replaced", () => {
       days: [1_500_000],
     });
   });
+
+  it.each([
+    ["before the last account came", true, "2030-11-05", "2030-10-06"],
+    ["before any account came", true, "2030-10-31", "2030-09-05"],
+    ["before the last account came, the rest still open", false, "2030-11-05", "2030-10-06"],
+    ["before any account came, the rest still open", false, "2030-10-31", "2030-09-05"],
+  ])("tells a range that ends %s, asked later", async (_, closes, to, from) => {
+    const w = await linked(ALL, closes);
+    await w.link("2030-12-10", []);
+    expect(await wealth(w, to, from)).toMatchObject({
+      start: 1_500_000,
+      now: 1_500_000,
+      days: [1_500_000],
+    });
+  });
 });

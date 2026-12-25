@@ -4,7 +4,7 @@ import { netWorthSeries } from "../networth/index.ts";
 import { oneSidedMoves, returnFlows } from "./arrivals.ts";
 import type { ValuePoint } from "./benchmark.ts";
 import { type ContributionsSummary, contributionsSummary } from "./contributions.ts";
-import { formerInRange, startCountedForParts } from "./former.ts";
+import { formerInRange, formerValueOn, startCountedForParts } from "./former.ts";
 import type { InvestmentInput } from "./performance.ts";
 import { portfolioValue, withPortfolioValue } from "./portfolio.ts";
 import { type InvestmentReturns, investmentReturns } from "./returns.ts";
@@ -100,6 +100,8 @@ export const portfolioReturns = (
     startCountedForParts(input, returns.accounts, from);
   const startValueCents =
     portfolio.startValueCents === null ? null : portfolio.startValueCents - twice;
+  const valueCents =
+    portfolio.valueCents === null ? null : portfolio.valueCents + formerValueOn(input, from, asOf);
   return {
     ...returns,
     depositsKnown,
@@ -108,11 +110,10 @@ export const portfolioReturns = (
     portfolio: {
       ...portfolio,
       startValueCents,
+      valueCents,
       marketChangeCents: former.length ? null : portfolio.marketChangeCents,
       valueChangeCents:
-        startValueCents === null || portfolio.valueCents === null
-          ? null
-          : portfolio.valueCents - startValueCents,
+        startValueCents === null || valueCents === null ? null : valueCents - startValueCents,
       netContributionsCents:
         input.balances.length === 0
           ? portfolio.netContributionsCents

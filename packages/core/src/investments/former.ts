@@ -6,6 +6,18 @@ import type { AccountReturn } from "./returns.ts";
 export const formerInRange = ({ former = [] }: InvestmentInput, from: IsoDate): Account[] =>
   former.filter((a) => (a.closedOn ?? "") > from);
 
+export const formerValueOn = (input: InvestmentInput, from: IsoDate, day: IsoDate): Cents => {
+  const open = new Set(
+    formerInRange(input, from)
+      .filter((a) => (a.closedOn ?? "") > day)
+      .map((a) => a.id),
+  );
+  return carriedTotal(
+    (input.formerBalances ?? []).filter((b) => open.has(b.accountId)),
+    day,
+  );
+};
+
 export const startCountedForParts = (
   input: InvestmentInput,
   rows: AccountReturn[],
@@ -27,7 +39,7 @@ export const startCountedForParts = (
       start &&
       (part.partOn ?? "") > start &&
       balances.some((b) => b.accountId === part.id && b.date === part.partOn) &&
-      rows.some((r) => r.accountId === part.id && r.startValueCents !== null)
+      rows.some((r) => r.accountId === part.id && r.startDate !== null)
     );
   });
   const counted = late.reduce((sum, a) => sum + (a.partCents ?? 0), 0);
