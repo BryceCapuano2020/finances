@@ -36,9 +36,11 @@ export const applyStates = (snapshot: Snapshot, states: TxState[]): Snapshot => 
     transactions: snapshot.transactions.map((t) => {
       const s = byId.get(t.id);
       if (!s) return t;
-      const { tagIds: _tags, countAsSpending: _count, ...rest } = t;
+      const { tagIds: _tags, countAsSpending: _count, bankMerchant: _bank, ...rest } = t;
+      const bank = t.bankMerchant ?? t.sourceMerchant ?? t.merchant;
       return {
         ...rest,
+        ...(s.merchant === bank ? {} : { bankMerchant: bank }),
         categoryId: s.categoryId,
         ...(t.sourceMerchant === undefined
           ? { merchant: s.merchant }

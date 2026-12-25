@@ -85,6 +85,7 @@ export const userValues = (record: ChangeRecord): ChangeRecord =>
 export const insertValues = (row: BankRow, from: ChangeRecord | null = null): ChangeRecord => ({
   ...bankValues(row),
   ...(from ? userValues(from) : defaults(row)),
+  bank_merchant: from?.bank_merchant ?? null,
 });
 
 // The bank often names a pending charge badly. The posted row's name stands, and rules and the
@@ -97,7 +98,12 @@ export const postedValues = (
 ): ChangeRecord =>
   Number(override?.reviewed ?? pending.reviewed) === 1
     ? insertValues(row, pending)
-    : { ...insertValues(row, pending), merchant: row.merchant, category_id: null };
+    : {
+        ...insertValues(row, pending),
+        merchant: row.merchant,
+        bank_merchant: null,
+        category_id: null,
+      };
 
 export const bankChanged = (current: ChangeRecord, row: BankRow) => {
   const next = bankValues(row);

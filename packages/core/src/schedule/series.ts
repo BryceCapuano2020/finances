@@ -1,5 +1,6 @@
 import type { IsoDate, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
+import { BANK_WORDS } from "../sync/words.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
@@ -12,11 +13,6 @@ const SAME_AMOUNT_PERCENT = 10;
 const RENAME_GAP_DAYS = 45;
 const RENAME_DAY_SPREAD = 4;
 
-const BANK_WORDS = new Set(
-  "ppd ach ccd web id des indn co debit credit card pos purchase payment pmt direct dep deposit payroll online recurring transfer autopay bill".split(
-    " ",
-  ),
-);
 const SHARED_TEXT = /^(zelle|venmo|paypal|check|withdrawal|cash app|mobile)\b/;
 
 /** One entry's worth of history: what was paid on each day. */

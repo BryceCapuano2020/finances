@@ -151,7 +151,7 @@ export const REGISTRY: TableEntry[] = [
   user("transaction_tags", "transaction_id tag_id"),
   user(
     "transactions",
-    "id account_id date amount_cents merchant raw_description category_id notes pending reviewed provider_category logo_url counterparty category_confidence authorized_date authorized_datetime datetime location_json payment_channel merchant_entity_id website counterparty_type counterparty_logo_url counterparty_website category_primary original_description",
+    "id account_id date amount_cents merchant raw_description category_id notes pending reviewed provider_category logo_url counterparty category_confidence authorized_date authorized_datetime datetime location_json payment_channel merchant_entity_id website counterparty_type counterparty_logo_url counterparty_website category_primary original_description bank_merchant",
   ),
   user("transfer_pairs", "id out_id in_id confirmed dismissed"),
   user("view_settings", "id spending_chart compare_to"),
