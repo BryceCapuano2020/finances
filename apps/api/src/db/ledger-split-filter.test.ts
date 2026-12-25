@@ -49,7 +49,9 @@ const byCategory = (all: Transaction[], ids: string[]) =>
 
 const byAmount = (all: Transaction[], min: number, max: number) =>
   all.filter((t) =>
-    parts(t).some((p) => Math.abs(p.amountCents) >= min && Math.abs(p.amountCents) <= max),
+    [t, ...(t.splits ?? [])].some(
+      (p) => Math.abs(p.amountCents) >= min && Math.abs(p.amountCents) <= max,
+    ),
   );
 
 const everything = { from: "2026-01-01", to: "2026-01-31", limit: 100 };
@@ -70,7 +72,7 @@ describe("transaction filters on split rows", () => {
     }
   });
 
-  it("match amounts against lines, and bounds on one line together", async () => {
+  it("match amounts against the whole row or a line, both bounds on the same one", async () => {
     for (const seed of [11, 12, 13, 14, 15, 16]) {
       const { ledger, pick } = await seeded(seed);
       const all = await ledger.transactions(everything);

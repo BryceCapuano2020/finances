@@ -37,6 +37,9 @@ const has = (list: string[] | undefined, value: string): boolean =>
 const partCategoryIds = (t: Listed): string[] =>
   t.splits?.length ? t.splits.map((line) => line.categoryId ?? "") : [t.categoryId ?? ""];
 
+const sizes = (t: Listed): number[] =>
+  [t.amountCents, ...(t.splits ?? []).map((line) => line.amountCents)].map(Math.abs);
+
 const textSearch = <T extends Listed>(
   text: string,
   categories: Category[],
@@ -45,10 +48,9 @@ const textSearch = <T extends Listed>(
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const amount = searchAmountRange(text);
   const shown = (t: T) => {
-    const size = Math.abs(t.amountCents);
     const own = `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${titleOf?.(t) ?? ""} ${t.notes}`;
     return (
-      (amount !== null && size >= amount.min && size <= amount.max) ||
+      (amount !== null && sizes(t).some((size) => size >= amount.min && size <= amount.max)) ||
       partCategoryIds(t).some((id) => `${own} ${names.get(id) ?? ""}`.toLowerCase().includes(text))
     );
   };
@@ -104,16 +106,15 @@ export const filterTransactions = <T extends Listed>(
   );
   const text = searchText(q.text);
   const { shown, inBank } = textSearch(text, categories, extras.titleOf);
+  const { minCents = 0, maxCents = Number.POSITIVE_INFINITY } = q;
   return transactions.filter((t) => {
-    const size = Math.abs(t.amountCents);
     return (
       (q.reviewed === undefined || t.reviewed === q.reviewed) &&
       (q.reviewed !== false || !extras.reviewQueueIds || extras.reviewQueueIds.has(t.id)) &&
       has(q.accountIds, t.accountId) &&
       partCategoryIds(t).some((id) => has(q.categoryIds, id)) &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
-      (q.minCents === undefined || size >= q.minCents) &&
-      (q.maxCents === undefined || size <= q.maxCents) &&
+      sizes(t).some((size) => size >= minCents && size <= maxCents) &&
       (q.direction === undefined ||
         (partCategoryIds(t).some((id) => !transferCategories.has(id)) &&
           (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0))) &&

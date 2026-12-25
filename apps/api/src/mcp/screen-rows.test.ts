@@ -312,6 +312,21 @@ describe("Transactions", () => {
     expect(out.spent_total_cents).toBe(listedSpentCents(snapshot, listed, [category]));
   });
 
+  it.each([100, 70, 30])("finds a split row of 100 by the amount %d", async (amount) => {
+    const w = await split([
+      ["c1", -7_000],
+      ["c2", -3_000],
+    ]);
+    const cents = amount * 100;
+    for (const query of [
+      { amount: { min_cents: cents, max_cents: cents } },
+      { text: `${amount}.00` },
+    ]) {
+      const out = await w.read(searchTransactions, query);
+      expect(out.rows.map((r: { id: string }) => r.id)).toContain("cut");
+    }
+  });
+
   it("searches a counted month by the fields the list searches", async () => {
     const w = await split([
       ["c1", -7_000],
