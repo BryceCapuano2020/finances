@@ -1,7 +1,9 @@
 import { investmentPerformance } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { call, readContext } from "../../../test/mcp-read.ts";
 import { bank, world } from "../../../test/plaid/replaced-world.ts";
 import { investmentInput } from "../../db/investment-input.ts";
+import { getHoldings } from "../../mcp/tools/read/holdings.ts";
 
 const wealth = async (w: Awaited<ReturnType<typeof world>>, to: string, from = "2030-10-01") => {
   const { startValueCents, portfolioValueCents, series, twr, marketChangeCents } =
@@ -80,6 +82,20 @@ describe("investments after an imported account is replaced", () => {
       start: 1_500_000,
       now: 1_500_000,
       days: [1_500_000],
+    });
+  });
+
+  it.each([
+    ["a part of it", "plaid:roth", 500_000],
+    ["an unrelated account", "monarch:ira-one", 300_000],
+  ])("starts get_holdings for %s from its own money", async (_, account, cents) => {
+    const w = await linked(ALL, true);
+    const ctx = readContext({}, { ledger: w.ledger, today: "2030-11-20" });
+    const range = { from: "2030-10-01", to: "2030-11-20" };
+    const { data } = await call(getHoldings, { ...range, account }, ctx);
+    expect(data).toMatchObject({
+      portfolio: { start_value_cents: cents, value_cents: cents },
+      accounts: [{ account_id: account, start_value_cents: cents, value_cents: cents }],
     });
   });
 });

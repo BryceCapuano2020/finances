@@ -69,6 +69,14 @@ export interface PortfolioReturns extends InvestmentReturns {
   contributions: ContributionsSummary | null;
 }
 
+/** One account on its own. A replaced account's money belongs only to the total of all. */
+export const onlyAccount = (input: InvestmentInput, id: string): InvestmentInput => ({
+  ...input,
+  accounts: input.accounts.filter((a) => a.id === id),
+  former: [],
+  formerBalances: [],
+});
+
 /** The returns with the total as the Wealth screen has it. */
 export const portfolioReturns = (
   input: InvestmentInput,
