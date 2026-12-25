@@ -55,6 +55,8 @@ const EDITS = `WITH here AS (
         AND (b.session_id IS NULL OR (b.session_id <> ?2 AND instr(b.session_id, ?2 || ':') <> 1))
         AND b.undone_by IS NULL AND b.undoes IS NULL
         AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
+        AND (r.tbl <> 'accounts'
+          OR json_extract(r.after_json, '$.part_of') IS json_extract(r.before_json, '$.part_of'))
   ), named AS (
     SELECT s.tbl, s.id FROM since s, json_each(?1) a
       WHERE instr(s.after_json, '"' || a.value)

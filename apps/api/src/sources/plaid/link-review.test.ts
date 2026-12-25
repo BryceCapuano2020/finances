@@ -111,6 +111,7 @@ it("previews a sure match with adopted rows, new history and a tie-out", async (
       name: "Everyday",
       type: "cash",
       mask: null,
+      cents: 123456,
       match: { kind: "sure", plaid: "plaid:acc_chk", monarch: "monarch:m1" },
       monarchAccount: "monarch:m1",
       adopted: { sure: 1, likely: [] },

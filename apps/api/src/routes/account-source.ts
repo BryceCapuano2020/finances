@@ -39,3 +39,22 @@ export const closeUnlisted = async (
       : Response.json({ error: outcome.message }, { status: 409 });
   return Response.json({ changeId: outcome.plan.changeId });
 };
+
+export const isPart = (body: unknown): body is { part: unknown; closes?: unknown } =>
+  typeof body === "object" && body !== null && "part" in body;
+
+export const replaceByPart = async (
+  store: OverridableLedger,
+  id: string,
+  { part, closes = false }: { part: unknown; closes?: unknown },
+  today: IsoDate,
+) => {
+  if (typeof part !== "string" || typeof closes !== "boolean")
+    return badRequest('body must be {"part":id,"closes":boolean}');
+  const outcome = await store.replaceAccount({ account: id, parts: [part], closes, on: today });
+  if (!outcome.ok)
+    return outcome.code === "not_found"
+      ? notFound("account")
+      : Response.json({ error: outcome.message }, { status: 409 });
+  return Response.json({ changeId: outcome.plan.changeId });
+};

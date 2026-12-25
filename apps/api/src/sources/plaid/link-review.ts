@@ -19,8 +19,17 @@ export const isConfirmation = (body: unknown): body is Confirmation => {
     typeof b?.matches === "object" &&
     b.matches !== null &&
     Object.values(b.matches).every((m) => m === null || typeof m === "string") &&
+    (b.seen === undefined ||
+      [b.seen?.now, b.seen?.after, b.seen?.left].every((n) => typeof n === "number")) &&
     (b.likelyAccepted === undefined ||
-      (Array.isArray(b.likelyAccepted) && b.likelyAccepted.every((id) => typeof id === "string")))
+      (Array.isArray(b.likelyAccepted) &&
+        b.likelyAccepted.every((id) => typeof id === "string"))) &&
+    (b.parts === undefined ||
+      (typeof b.parts === "object" &&
+        b.parts !== null &&
+        Object.values(b.parts).every((id) => typeof id === "string"))) &&
+    (b.finished === undefined ||
+      (Array.isArray(b.finished) && b.finished.every((id) => typeof id === "string")))
   );
 };
 

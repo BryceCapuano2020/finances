@@ -14,6 +14,7 @@ import {
 } from "../../contract.ts";
 import { counted } from "../../rows.ts";
 import { THIRD_PARTY_TEXT } from "../read/tool.ts";
+import { importedAccounts, replacing } from "./replaced.ts";
 
 const CONNECTION = {
   kind: "text",
@@ -364,9 +365,11 @@ const snakeDeep = (value: unknown): unknown => {
 const getBankMatches = defineTool<{ connection: string }, Record<string, unknown>>({
   name: "get_bank_matches",
   title: "Bank account matches",
-  description: `The review of a bank's accounts against imported history, for a first link or for held accounts. ${THIRD_PARTY_TEXT}`,
+  description: `The review of a bank's accounts against imported history, for a first link or for held accounts. imported_accounts are investment accounts that new ones can replace: left_cents is what is not yet replaced. ${THIRD_PARTY_TEXT}`,
   input: { connection: { ...CONNECTION } },
   output: s.obj({
+    net_worth_cents: s.int(),
+    imported_accounts: s.arr(s.json()),
     connection: s.str(),
     status: s.str(),
     history_ready: s.bool(),
@@ -380,6 +383,8 @@ const getBankMatches = defineTool<{ connection: string }, Record<string, unknown
     if (!read.ok) return read;
     const { itemId, status, historyReady, accounts } = read.value;
     return ok({
+      net_worth_cents: read.value.netWorthCents,
+      imported_accounts: snakeDeep(importedAccounts(read.value)) as never,
       connection: itemId,
       status,
       history_ready: historyReady,
@@ -393,6 +398,9 @@ interface DecideArgs {
   action: "confirm" | "discard";
   matches?: unknown;
   likely_accepted?: string[];
+  parts?: unknown;
+  finished?: string[];
+  seen?: unknown;
 }
 
 interface Decision {
@@ -437,17 +445,25 @@ const resumable = async (
   );
 };
 
+interface Confirmable {
+  accounts: Decided[];
+  replaced?: ReturnType<typeof replacing>;
+}
+
 const confirmable = async (
   plaid: PlaidPort,
   id: string,
   picks: MatchPicks,
   ctx: ToolContext,
-): Promise<Outcome<Decided[]>> => {
+): Promise<Outcome<Confirmable>> => {
   const running = await plaid.runningMatch(id);
   if (!running.ok) return running;
   const { undoing, picks: stored } = running.value;
-  if (undoing) return ok([{ id, name: id, after: UNDOING }]);
-  if (Object.keys(stored).length) return resumable(running.value, picks, ctx);
+  if (undoing) return ok({ accounts: [{ id, name: id, after: UNDOING }] });
+  if (Object.keys(stored).length) {
+    const resumed = await resumable(running.value, picks, ctx);
+    return resumed.ok ? ok({ accounts: resumed.value }) : resumed;
+  }
   const read = await plaid.bankMatches(id);
   if (!read.ok) return read;
   const known = new Set(read.value.accounts.map((a) => a.plaidAccount));
@@ -461,22 +477,25 @@ const confirmable = async (
   const checked = await plaid.checkMatches(id, picks);
   if (!checked.ok) return checked;
   const someOnly = ["live", "paused"].includes(read.value.status);
-  return ok(
-    read.value.accounts
-      .filter((a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount))
-      .map((a) => ({
-        id: a.plaidAccount,
-        name: a.name,
-        after: picks.matches[a.plaidAccount] ?? "new account",
-      })),
+  const answered = read.value.accounts.filter(
+    (a) => !someOnly || Object.hasOwn(picks.matches, a.plaidAccount),
   );
+  const accounts = answered.map((a) => ({
+    id: a.plaidAccount,
+    name: a.name,
+    after:
+      a.cents === null && read.value.wholes.length
+        ? "waiting for the bank"
+        : (picks.matches[a.plaidAccount] ?? "new account"),
+  }));
+  return ok({ accounts, replaced: replacing({ ...read.value, accounts: answered }, picks) });
 };
 
 const discardable = async (
   plaid: PlaidPort,
   id: string,
   ctx: ToolContext,
-): Promise<Outcome<Decided[]>> => {
+): Promise<Outcome<Confirmable>> => {
   const waiting = await plaid.discardableMatches(id);
   if (!waiting.ok) return waiting;
   const read = await plaid.bankMatches(id).catch(() => null);
@@ -484,13 +503,13 @@ const discardable = async (
     ...(await accountNamesById(ctx)),
     ...(read?.ok ? read.value.accounts.map((a) => [a.plaidAccount, a.name] as const) : []),
   ]);
-  return ok(
-    waiting.value.map((account) => ({
+  return ok({
+    accounts: waiting.value.map((account) => ({
       id: account,
       name: names.get(account) ?? account,
       after: "discarded",
     })),
-  );
+  });
 };
 
 const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
@@ -512,6 +531,26 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
       maxItems: 5000,
       of: { kind: "text", maxLength: 200 },
       description: "plaid_id of each adopted.likely pair to accept",
+    },
+    parts: {
+      kind: "any",
+      optional: true,
+      description:
+        "{ plaid_account: imported_accounts id } for each account that is part of it. Its match is null. Leave out when none is",
+    },
+    finished: {
+      kind: "list",
+      optional: true,
+      maxItems: 20,
+      of: { kind: "text", maxLength: 200 },
+      description:
+        "imported_accounts ids where that was all: what is left is removed. Leave out while more is to come",
+    },
+    seen: {
+      kind: "any",
+      optional: true,
+      description:
+        "{ now, after, left }: those cents from the dry run. Refused when balances have changed since",
     },
   },
   annotations: hints(false, false),
@@ -537,6 +576,9 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
     const picks = {
       matches: args.matches,
       ...(args.likely_accepted ? { likelyAccepted: args.likely_accepted } : {}),
+      ...(args.parts ? { parts: args.parts } : {}),
+      ...(args.finished ? { finished: args.finished } : {}),
+      ...(args.seen ? { seen: args.seen } : {}),
     } as MatchPicks;
     if (confirm) {
       const done = await plaid.value.matchedAlready(args.connection, picks);
@@ -553,25 +595,30 @@ const decideBankMatches = defineWriteTool<DecideArgs, Decision | null>({
       ? await confirmable(plaid.value, args.connection, picks, ctx)
       : await discardable(plaid.value, args.connection, ctx);
     if (!listed.ok) return listed;
-    const accounts = listed.value;
+    const { accounts, replaced } = listed.value;
     return ok({
       ops: {
         connection: args.connection,
         picks: confirm ? (accounts[0]?.after === UNDOING ? { matches: {} } : picks) : null,
       },
-      preview: accounts.map((a) => ({
-        entity: "account",
-        entityId: a.id,
-        field: "match",
-        before: null,
-        after: a.after,
-        label: a.name,
-      })),
+      preview: [
+        ...accounts.map(
+          (a): ChangeRow => ({
+            entity: "account",
+            entityId: a.id,
+            field: "match",
+            before: null,
+            after: a.after,
+            label: a.name,
+          }),
+        ),
+        ...(replaced?.rows ?? []),
+      ],
       rows: accounts.length,
       summary:
         accounts[0]?.after === UNDOING
           ? "Started undoing a failed match"
-          : `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}`,
+          : `${confirm ? "Started matching" : "Discarded"} ${counted(accounts.length, "account")}${replaced?.note ?? ""}`,
     });
   },
   async apply(decision, ctx) {
