@@ -1,6 +1,5 @@
 import {
   type AccountFilterOption,
-  accountFilterIds,
   type Category,
   isRangeInOrder,
   type SavedFilter,
@@ -18,9 +17,16 @@ import type { TransactionGrouping } from "../../lib/hashRoute.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import {
   containsQuery,
+  exceptLabel,
   isEmptyQuery,
   mergeQuery,
+  moveMode,
+  PICK_MODES,
+  type PickList,
+  type PickMode,
+  pickKey,
   type SavedUndo,
+  UNCATEGORIZED,
   undoMerge,
 } from "../../lib/transactionFilters.ts";
 import { action } from "../../telemetry/action.ts";
@@ -66,43 +72,102 @@ const AmountInput = ({
   );
 };
 
-const sameIds = (a: string[], b: string[] | undefined): boolean =>
-  b !== undefined && a.length === b.length && a.every((id) => b.includes(id));
-
+const ALL = "\u0000all";
 const MANY = "\u0000many";
+
+interface PickOption {
+  id: string;
+  name: string;
+  ids: string[];
+}
+
+const covers = (ids: string[], option: PickOption) => option.ids.every((id) => ids.includes(id));
 
 const FilterSelect = ({
   label,
-  ids,
+  list,
+  query,
   options,
   onChange,
 }: {
   label: string;
-  ids: string[] | undefined;
-  options: { id: string; name: string }[];
-  onChange: (id: string) => void;
+  list: PickList;
+  query: TransactionQuery;
+  options: PickOption[];
+  onChange: (next: TransactionQuery) => void;
 }) => {
-  const many = (ids?.length ?? 0) > 1;
+  const excepted = query[pickKey(list, "except")];
+  const [chosen, setChosen] = useState<PickMode>("only");
+  const mode: PickMode = excepted?.length
+    ? "except"
+    : query[pickKey(list, "only")]
+      ? "only"
+      : chosen;
+  const key = pickKey(list, mode);
+  const ids = query[key] ?? [];
+  const only = options.find((o) => o.ids.length === ids.length && covers(ids, o));
+  const many = mode === "only" && ids.length > 0 && !only;
+  const pick = (value: string) => {
+    if (value === MANY) return;
+    const option = options.find((o) => o.id === value && value !== ALL);
+    if (!option) return onChange(withoutKey(query, key));
+    if (mode === "only") return onChange({ ...query, [key]: option.ids });
+    const rest = ids.filter((id) => !option.ids.includes(id));
+    const next = covers(ids, option) ? rest : [...ids, ...option.ids];
+    onChange(next.length ? { ...query, [key]: next } : withoutKey(query, key));
+  };
+  const selected = only?.id ?? (many ? MANY : ALL);
   return (
     <Select
       label={label}
-      value={many ? MANY : (ids?.[0] ?? "")}
-      placeholder="All"
+      value={mode === "except" && ids.length ? MANY : selected}
+      picked={
+        mode === "only"
+          ? undefined
+          : ids.length
+            ? options.filter((o) => covers(ids, o)).map((o) => o.id)
+            : [ALL]
+      }
+      placeholder={mode === "except" && ids.length ? exceptLabel(ids, options) : "All"}
+      modes={
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset would add a border inside a floating menu
+        <div className="menu-modes" role="group" aria-label={`${label} mode`}>
+          {PICK_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              className="menu-mode"
+              aria-pressed={m.value === mode}
+              onClick={() => {
+                if (m.value === mode) return;
+                setChosen(m.value);
+                onChange(moveMode(query, list, m.value));
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      }
       options={[
-        { value: "", label: "All" },
-        ...(many ? [{ value: MANY, label: `${ids?.length} selected` }] : []),
+        { value: ALL, label: "All" },
+        ...(many ? [{ value: MANY, label: `${ids.length} selected` }] : []),
         ...options.map((o) => ({ value: o.id, label: o.name })),
       ]}
-      onChange={(id) => id !== MANY && onChange(id)}
+      onChange={pick}
     />
   );
 };
+
+const single = (items: { id: string; name: string }[]): PickOption[] =>
+  items.map((i) => ({ id: i.id, name: i.name, ids: [i.id] }));
 
 export const Filters = ({
   query,
   accounts,
   categories,
   tags,
+  merchants,
   savedFilters,
   grouping,
   onGrouping,
@@ -120,26 +185,29 @@ export const Filters = ({
   accounts: AccountFilterOption[];
   categories: Category[];
   tags: Tag[];
+  merchants: string[];
   savedFilters: SavedFilter[];
   onChange: (next: TransactionQuery) => void;
   onSave: (name: string) => Promise<boolean>;
   onDelete: (filter: SavedFilter) => void;
 }) => {
   const { today } = useData();
-  const shownAccount = accounts.find((a) => sameIds(a.accountIds, query.accountIds));
   const [naming, setNaming] = useState(false);
-  const rangeActive =
-    query.minCents !== undefined || query.maxCents !== undefined || Boolean(query.from || query.to);
-  const [open, setOpen] = useState(rangeActive);
+  const moreActive =
+    query.minCents !== undefined ||
+    query.maxCents !== undefined ||
+    Boolean(query.from || query.to) ||
+    Boolean(query.merchants?.length || query.exceptMerchants?.length);
+  const [open, setOpen] = useState(moreActive);
   const [dateReset, setDateReset] = useState(0);
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
   const saving = useRef(false);
   const applied = useRef(new Map<string, SavedUndo>());
-  const [wasActive, setWasActive] = useState(rangeActive);
-  if (wasActive !== rangeActive) {
-    setWasActive(rangeActive);
-    if (rangeActive) setOpen(true);
+  const [wasMore, setWasMore] = useState(moreActive);
+  if (wasMore !== moreActive) {
+    setWasMore(moreActive);
+    if (moreActive) setOpen(true);
   }
   const empty = isEmptyQuery(query);
   // The control that has focus can unmount (Clear, the name form, a deleted chip).
@@ -159,8 +227,6 @@ export const Filters = ({
       setDuplicate(false);
     }
   }, [empty]);
-  const setList = (key: "accountIds" | "categoryIds" | "tagIds", id: string) =>
-    onChange(id ? { ...query, [key]: [id] } : withoutKey(query, key));
   const setCents = (key: "minCents" | "maxCents", cents: number | null) =>
     onChange(cents === null ? withoutKey(query, key) : { ...query, [key]: cents });
   const setDate = (key: "from" | "to", value: string) =>
@@ -186,27 +252,24 @@ export const Filters = ({
         {beside}
         <FilterSelect
           label="Account"
-          ids={shownAccount ? [shownAccount.id] : query.accountIds}
-          options={accounts}
-          onChange={(id) =>
-            onChange(
-              id
-                ? { ...query, accountIds: accountFilterIds(accounts, id) }
-                : withoutKey(query, "accountIds"),
-            )
-          }
+          list="account"
+          query={query}
+          options={accounts.map((a) => ({ id: a.id, name: a.name, ids: a.accountIds }))}
+          onChange={onChange}
         />
         <FilterSelect
           label="Category"
-          ids={query.categoryIds}
-          options={categories}
-          onChange={(id) => setList("categoryIds", id)}
+          list="category"
+          query={query}
+          options={single([...categories, UNCATEGORIZED])}
+          onChange={onChange}
         />
         <FilterSelect
           label="Tag"
-          ids={query.tagIds}
-          options={tags}
-          onChange={(id) => setList("tagIds", id)}
+          list="tag"
+          query={query}
+          options={single(tags)}
+          onChange={onChange}
         />
         <Select
           label="Direction"
@@ -340,6 +403,13 @@ export const Filters = ({
       </div>
       <Reveal open={open}>
         <div className="filters more" {...action("transactions.filter")}>
+          <FilterSelect
+            label="Merchant"
+            list="merchant"
+            query={query}
+            options={single(merchants.map((name) => ({ id: name, name })))}
+            onChange={onChange}
+          />
           <AmountInput
             label="Min amount"
             cents={query.minCents}

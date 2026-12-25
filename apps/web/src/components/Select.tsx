@@ -29,6 +29,8 @@ export const Select = ({
   disabled = false,
   triggerContent,
   className = "",
+  picked,
+  modes,
 }: {
   label: string;
   value: string;
@@ -38,6 +40,8 @@ export const Select = ({
   disabled?: boolean;
   triggerContent?: ReactNode;
   className?: string;
+  picked?: string[] | undefined;
+  modes?: ReactNode;
 }) => {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -97,7 +101,7 @@ export const Select = ({
     };
     document.addEventListener("pointerdown", away);
     const target =
-      root.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      root.current?.querySelector<HTMLElement>('.menu-option[aria-pressed="true"]') ??
       root.current?.querySelector<HTMLElement>(".menu-option");
     target?.focus();
     return () => document.removeEventListener("pointerdown", away);
@@ -115,7 +119,8 @@ export const Select = ({
       return;
     }
     const buttons = [
-      ...(root.current?.querySelectorAll<HTMLElement>(".menu-option:not(:disabled)") ?? []),
+      ...(root.current?.querySelectorAll<HTMLElement>(".menu-mode, .menu-option:not(:disabled)") ??
+        []),
     ];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -167,16 +172,17 @@ export const Select = ({
           data-owns-keys
           onKeyDown={onKeyDown}
         >
+          {modes}
           {options.map((o) => (
             <button
               key={o.value}
               type="button"
               className="menu-option"
-              aria-pressed={o.value === value}
+              aria-pressed={picked ? picked.includes(o.value) : o.value === value}
               disabled={o.disabled ?? false}
               onClick={() => {
                 onChange(o.value);
-                close(true);
+                if (!picked) close(true);
               }}
             >
               <span>{o.label}</span>

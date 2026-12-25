@@ -6,8 +6,10 @@ import {
   isIsoMonth,
   listedSpentCents,
   MAX_ROWS_PER_CALL,
+  merchantNames,
   paybackNet,
   type TransactionQuery,
+  wantedCategoryIds,
 } from "@finances/core";
 import { Plus, X } from "lucide-react";
 import {
@@ -42,7 +44,13 @@ import {
   queryToParams,
   withGrouping,
 } from "../lib/hashRoute.ts";
-import { coreSnapshot, displayName, neverPosted, type Transaction } from "../lib/merchant.ts";
+import {
+  coreSnapshot,
+  coreTransactions,
+  displayName,
+  neverPosted,
+  type Transaction,
+} from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import type { Entry } from "../lib/renderedPrefix.ts";
@@ -54,6 +62,7 @@ import {
   listedRows,
   neighborId,
   sameQuery,
+  UNCATEGORIZED,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
 import { cancelScrollRestore, readLocation, setParams, useLocation } from "../router.ts";
@@ -104,6 +113,10 @@ export const Transactions = () => {
   );
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
+  const merchants = useMemo(
+    () => merchantNames(coreTransactions(snapshot.transactions)),
+    [snapshot.transactions],
+  );
   const links = snapshot.paybackLinks ?? [];
   const editors = useEditors();
   const { params } = useLocation();
@@ -116,7 +129,7 @@ export const Transactions = () => {
     () =>
       accountFilterOptions(
         { accounts: allAccounts, transactions: snapshot.transactions },
-        rawQuery.accountIds,
+        rawQuery.accountIds ?? rawQuery.exceptAccountIds,
       ),
     [allAccounts, snapshot.transactions, rawQuery],
   );
@@ -124,7 +137,7 @@ export const Transactions = () => {
     () =>
       knownIdsOnly(rawQuery, {
         accountIds: new Set(accounts.flatMap((a) => a.accountIds)),
-        categoryIds: new Set(categories.map((c) => c.id)),
+        categoryIds: new Set([UNCATEGORIZED.id, ...categories.map((c) => c.id)]),
         tagIds: new Set(tags.map((t) => t.id)),
       }),
     [rawQuery, accounts, categories, tags],
@@ -333,9 +346,13 @@ export const Transactions = () => {
   const spent = useMemo(
     () =>
       countedMonth
-        ? listedSpentCents(coreSnapshot(snapshot), filtered, deferredQuery.categoryIds)
+        ? listedSpentCents(
+            coreSnapshot(snapshot),
+            filtered,
+            wantedCategoryIds(deferredQuery, snapshot.categories),
+          )
         : 0,
-    [filtered, snapshot, countedMonth, deferredQuery.categoryIds],
+    [filtered, snapshot, countedMonth, deferredQuery],
   );
   const opened = transactions.find((t) => t.id === openId);
   const openedCharges = useMemo(
@@ -668,6 +685,7 @@ export const Transactions = () => {
         accounts={accounts}
         categories={categories}
         tags={tags}
+        merchants={merchants}
         savedFilters={savedFilters}
         grouping={grouping}
         onGrouping={(next) => changeView(withGrouping(params, next), "push")}
