@@ -157,7 +157,11 @@ describe("an imported account replaced by accounts linked on different days", ()
   it("takes the first known balance and its day when marked later", async () => {
     const w = await world();
     await w.link("2030-11-01", [bank("roth", 600_000)]);
-    await w.link("2030-11-04", [bank("roth", 630_000)]);
+    await w.link("2030-11-04", []);
+    await w.ledger.upsertAccounts([bank("roth", 630_000)]);
+    await w.ledger.recordBalances([
+      { accountId: "plaid:roth", date: "2030-11-04", balanceCents: 630_000 },
+    ]);
     await w.replace(["roth"], false);
     expect(await w.rest()).toBe(400_000);
     const view = await w.view();
