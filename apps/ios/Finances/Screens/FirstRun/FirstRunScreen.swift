@@ -29,6 +29,7 @@ struct FirstRunScreen: View {
         }
         .refreshable { await store.reload() }
         .navigationTitle(tab.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder
