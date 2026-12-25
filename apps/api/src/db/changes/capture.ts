@@ -63,6 +63,7 @@ interface WriteOptions {
   sessionId?: string;
   connectionId?: string;
   counts?: SyncCounts;
+  targets?: string[];
   first?: D1PreparedStatement[];
 }
 
@@ -123,18 +124,28 @@ export const changeLog = (
   const open = (
     id: string,
     who: ChangeActor,
-    extra: { undoes?: string; counts?: SyncCounts; sessionId?: string; connectionId?: string },
+    extra: {
+      undoes?: string;
+      targets?: string[];
+      counts?: SyncCounts;
+      sessionId?: string;
+      connectionId?: string;
+    },
   ) => {
     const at = now();
     return db
       .prepare(
         `INSERT OR IGNORE INTO change_batches
-           (id, at, actor_json, undoes, counts_json, connection_id, session_id, tool, summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?12, ?13, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE(?8,
+           (id, at, actor_json, undoes, counts_json, connection_id, session_id, tool, summary, run_owner)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?12, ?13, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE((SELECT ?8 WHERE ?8 NOT IN (SELECT id FROM agent_runs)
+            AND NOT EXISTS (SELECT 1 FROM change_batches WHERE session_id = ?8 AND connection_id IS NOT ?6)),
            (SELECT session_id FROM change_batches
             WHERE ?6 IS NOT NULL AND connection_id = ?6 AND session_id IS NOT NULL AND at >= ?9
               AND session_id NOT IN (SELECT id FROM agent_runs)
-            ORDER BY seq DESC LIMIT 1), ?10) END), ?7, ?11)`,
+            ORDER BY seq DESC LIMIT 1), ?10) END), ?7, ?11,
+           (SELECT CASE WHEN COUNT(DISTINCT owner) > 1 THEN '*' ELSE MAX(owner) END FROM (
+              SELECT run_owner AS owner FROM change_batches WHERE id IN (SELECT value FROM json_each(?14))
+              UNION ALL SELECT connection_id FROM agent_runs WHERE id = COALESCE(?12, ?13))))`,
       )
       .bind(
         id,
@@ -150,6 +161,7 @@ export const changeLog = (
         call?.summary ?? null,
         extra.sessionId ?? null,
         call?.runSessionId ?? null,
+        JSON.stringify(extra.targets ?? (extra.undoes ? [extra.undoes] : [])),
       );
   };
 

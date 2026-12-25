@@ -10,9 +10,14 @@ const skippedNote = (skipped: ChangeRow[]) =>
 
 type Preview = Outcome<{ rows: ChangeRow[]; skipped: ChangeRow[] }>;
 
-const batchInScope = async (ctx: ToolContext, batch: ChangeBatch) =>
-  (!batch.run || batch.connectionId === ctx.connection.id) &&
+const inOthersRun = (ctx: ToolContext, batch: ChangeBatch) =>
+  !!batch.runOwner && batch.runOwner !== ctx.connection.id;
+
+const seesAll = async (ctx: ToolContext, batch: ChangeBatch) =>
   (await accountScope(ctx).visible(batch.rows)).length === batch.rows.length;
+
+const batchInScope = async (ctx: ToolContext, batch: ChangeBatch) =>
+  !inOthersRun(ctx, batch) && seesAll(ctx, batch);
 
 const allInScope = async (ctx: ToolContext, batches: ChangeBatch[]) =>
   (await Promise.all(batches.map((b) => batchInScope(ctx, b)))).every(Boolean);
@@ -24,9 +29,8 @@ const changesInScope = async (ctx: ToolContext, ids: string[]) => {
 
 const othersRun = async (ctx: ToolContext, id: string) => {
   const [batch] = await ctx.ledger.changeBatches([id]);
-  if (!batch?.run || batch.connectionId === ctx.connection.id) return null;
-  const seen = await accountScope(ctx).visible(batch.rows);
-  return seen.length === batch.rows.length
+  if (!batch || !inOthersRun(ctx, batch)) return null;
+  return (await seesAll(ctx, batch))
     ? refuse("not_found", "That change belongs to another assistant's run", {
         fix: "Ask the owner to undo it on the Activity screen",
       })

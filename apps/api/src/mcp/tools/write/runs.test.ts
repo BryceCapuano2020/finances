@@ -107,6 +107,51 @@ describe("writes in a run", () => {
     expect((await runOk(f)).undone).toBe(false);
   });
 
+  it("ignores a session header that names another connection's run", async () => {
+    const f = await writeFixture();
+    value(await start(f));
+    value(await update(f, "t1", { run_id: RUN }));
+    const { session_id } = await runOk(f);
+    value(await update(f, "t2", {}, { connectionId: "conn-2", sessionId: session_id }));
+    expect((await runOk(f)).change_count).toBe(1);
+    value(await f.call("undo_change", { session_id }));
+    expect((await runOk(f)).undone).toBe(true);
+  });
+
+  it("keeps another connection off a run's change after it was undone and redone", async () => {
+    const f = await writeFixture();
+    value(await start(f));
+    const x = value(await update(f, "t1", { run_id: RUN }));
+    const undone = value(await f.call("undo_change", { change_id: x.change_id }));
+    const other = { connectionId: "conn-2" };
+    const redo = { change_id: undone.change_id };
+    expect(code(await f.call("undo_change", redo, other))).toBe("not_found");
+    const redone = value(await f.call("undo_change", redo));
+    const again = { change_id: redone.change_id };
+    expect(code(await f.call("undo_change", again, other))).toBe("not_found");
+    expect(code(await f.call("undo_change", { change_ids: [redone.change_id] }, other))).toBe(
+      "not_found",
+    );
+    value(await f.call("undo_change", again));
+  });
+
+  it("keeps another connection off a grouped undo that holds a run's change", async () => {
+    const f = await writeFixture();
+    value(await start(f));
+    const x = value(await update(f, "t1", { run_id: RUN }));
+    const newer = value(await update(f, "t2"));
+    const group = value(
+      await f.call("undo_change", { change_ids: [x.change_id, newer.change_id] }),
+    );
+    const other = { connectionId: "conn-2" };
+    const redo = { change_id: group.change_id };
+    expect(code(await f.call("undo_change", redo, other))).toBe("not_found");
+    const redone = value(await f.call("undo_change", redo));
+    expect(code(await f.call("undo_change", { change_id: redone.change_id }, other))).toBe(
+      "not_found",
+    );
+  });
+
   it("writes every batch of a run under the run's session and logs run_id and run_name", async () => {
     const f = await writeFixture();
     value(await start(f));

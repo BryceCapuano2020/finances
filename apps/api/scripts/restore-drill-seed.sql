@@ -89,7 +89,7 @@ UPDATE transactions SET provider_category = 'DRILL', logo_url = 'https://example
 UPDATE budget_lines SET source = 'drill';
 UPDATE budget_settings SET buffer_target_cents = 2000;
 UPDATE change_batches SET counts_json = '{}', undoes = 'drill-b0', undone_by = 'drill-b2', connection_id = 'drill-mc',
-  session_id = 'drill-s', tool = 'drill', summary = 'Drill';
+  session_id = 'drill-s', tool = 'drill', summary = 'Drill', run_owner = 'drill-mc';
 UPDATE change_rows SET before_json = '{"name":"z"}', label = 'Drill', label_date = '2026-01-02', amount_cents = -100;
 UPDATE holdings SET cost_basis_cents = 900;
 UPDATE insights SET dismissed_at = '2026-01-03T00:00:00Z';
