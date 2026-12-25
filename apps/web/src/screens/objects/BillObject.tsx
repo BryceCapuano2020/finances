@@ -58,8 +58,8 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
     },
     [viewOf],
   );
-  const since = snapshot.older?.starts?.map((start) => start.date).sort()[0];
-  const { read, loading, failed } = useListedRows(listed, since, BILL_PAYMENTS);
+  const older = !!snapshot.older?.starts?.length;
+  const { read, loading, failed } = useListedRows(listed, older, BILL_PAYMENTS);
   const payments = useMemo(() => viewOf(read)?.payments ?? [], [viewOf, read]);
   const loaded = new Set(snapshot.transactions.map((t) => t.id));
   if (!bill) return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;

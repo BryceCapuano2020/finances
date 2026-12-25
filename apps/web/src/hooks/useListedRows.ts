@@ -4,24 +4,21 @@ import { useData } from "../data.tsx";
 import { useListEdits } from "../lib/listEdits.ts";
 import { coreSnapshot, type Snapshot, type Transaction } from "../lib/merchant.ts";
 import { applyTxPatch } from "../lib/transactionPatch.ts";
-import { useLongerSnapshot } from "./useLongerSnapshot.ts";
+import { useHistorySnapshot } from "./useHistorySnapshot.ts";
 
 const always = () => true;
 
 export const useListedRows = (
   listed: (from: Snapshot) => Transaction[],
-  since: string | undefined,
+  older: boolean,
   wanted: number,
   complete: (from: Snapshot) => boolean = always,
 ) => {
   const { snapshot } = useData();
   const loaded = useMemo(() => listed(snapshot), [listed, snapshot]);
-  const enough = useCallback(
-    (read: Snapshot) => listed(read).length >= wanted && complete(read),
-    [listed, wanted, complete],
-  );
-  const short = !!since && (loaded.length < wanted || !complete(snapshot));
-  const { longer, loading, failed } = useLongerSnapshot(short, since, enough);
+  const short = older && (loaded.length < wanted || !complete(snapshot));
+  const { history, fresh, failed } = useHistorySnapshot(short);
+  const longer = fresh ? history?.snapshot : undefined;
   const last = useRef<Snapshot>(undefined);
   const seen = useRef<Snapshot>(undefined);
   if (longer && longer !== seen.current) {
@@ -49,5 +46,6 @@ export const useListedRows = (
     () => listed(full).length > all.length || !!olderStart(coreSnapshot(full)),
     [listed, full, all],
   );
-  return { read, full, all, more, loading: lacking && loading && !held, failed };
+  const loading = short && lacking && !longer && !failed && !held;
+  return { read, full, all, more, loading, failed };
 };

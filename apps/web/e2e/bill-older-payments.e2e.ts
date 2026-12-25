@@ -36,11 +36,9 @@ const openBill = async (page: Page, full: ReturnType<typeof yearlyRent>) => {
     },
     "GET /api/snapshot": (r) => {
       const asked = new URL(r.request().url()).searchParams;
-      const since = asked.get("from") ?? from;
-      if (since >= from) return r.fulfill({ json: windowed(full, from) });
-      const to = asked.get("to") ?? DEMO_TODAY;
-      const upTo = { ...full, transactions: full.transactions.filter((t) => t.date <= to) };
-      return r.fulfill({ json: { ...windowed(upTo, since), asOf: to } });
+      const to = asked.get("to");
+      if (!to || asked.has("from")) return r.fulfill({ json: windowed(full, from) });
+      return r.fulfill({ json: { ...full, asOf: to } });
     },
   });
   await expect(panel(page)).toBeVisible();
@@ -68,8 +66,8 @@ test("a bill with six payments loaded reads nothing older", async ({ page }) => 
   const older: string[] = [];
   page.on("request", (r) => {
     const url = new URL(r.url());
-    const since = url.searchParams.get("from");
-    if (url.pathname === "/api/snapshot" && since && since < from) older.push(since);
+    const to = url.searchParams.get("to");
+    if (url.pathname === "/api/snapshot" && to && !url.searchParams.has("from")) older.push(to);
   });
   await openLive(page, "/budget?bill=rent", {
     "GET /api/snapshot": (r) => r.fulfill({ json: windowed(demoSnapshot(), from) }),
