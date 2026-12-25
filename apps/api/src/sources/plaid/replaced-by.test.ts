@@ -169,6 +169,20 @@ describe("an imported account replaced by accounts linked on different days", ()
     expect(view.series.at(-1)?.cents).toBe(1_530_000);
   });
 
+  it("waits for a balance before an account can be part of another", async () => {
+    const w = await world();
+    await w.link("2030-11-01", []);
+    await w.ledger.upsertAccounts([bank("roth", 0)]);
+    const outcome = await w.replace(["roth"], false);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.message).toContain("no balance yet");
+    await w.ledger.recordBalances([
+      { accountId: "plaid:roth", date: "2030-11-01", balanceCents: 600_000 },
+    ]);
+    expect((await w.replace(["roth"], false)).ok).toBe(true);
+    expect(await w.rest()).toBe(400_000);
+  });
+
   it("is for investment accounts only", async () => {
     const w = await world();
     await w.ledger.upsertAccounts([

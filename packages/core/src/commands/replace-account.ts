@@ -65,14 +65,15 @@ export const replaceAccount: Command<ReplaceAccount> = {
         return refused("invalid_input", `${id} cannot be part of ${account}`);
       if (part.part_of === account) continue;
       const first = since.find((s) => s.account === id);
+      if (!first) return refused("invalid_input", `The bank has sent no balance yet for ${id}`);
       ops.push({
         kind: "update" as const,
         table: "accounts",
         key: { id },
         values: {
           part_of: account,
-          part_cents: first?.cents ?? part.balance_cents ?? 0,
-          part_on: first?.day ?? on,
+          part_cents: first.cents,
+          part_on: first.day,
         },
       });
     }
