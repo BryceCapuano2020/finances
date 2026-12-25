@@ -116,6 +116,9 @@ export const addTransaction: Command<AddTransaction> = {
         key: { transaction_id: id },
         values: { tag_ids: [...input.tag_ids].sort() },
       });
-    return { ok: true, plan: { ops } };
+    return {
+      ok: true,
+      plan: { ops, holds: [{ table: "transactions", key: { id }, values: null }] },
+    };
   },
 };
