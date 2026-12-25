@@ -3,7 +3,8 @@ public struct SavedFiltersView: Codable, Sendable, Equatable {
         public var id: String
         public var name: String
         public var on: Bool
-        public var query: TransactionsQuery
+        public var query: TransactionsQuery?
+        public var note: String?
     }
 
     public var canSave: Bool

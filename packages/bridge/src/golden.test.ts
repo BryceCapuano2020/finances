@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appQueryKeys } from "@finances/views/saved-filters";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { call } from "./call.ts";
 import { inputs, PINNED_NOW, viewInputs } from "./golden-cases.ts";
@@ -27,6 +28,11 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 
 describe("goldens", () => {
+  test("list the query keys the Swift type has to hold", () => {
+    expect(appQueryKeys).toContain("categoryIds");
+    if (update) save("query-keys", appQueryKeys);
+  });
+
   test("cover every method and nothing else", () => {
     expect(Object.keys(inputs).sort()).toEqual(Object.keys(methods).sort());
     expect(Object.keys(viewInputs()).sort()).toEqual(Object.keys(views).sort());

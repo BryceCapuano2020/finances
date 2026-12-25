@@ -101,6 +101,14 @@ struct GoldenTests {
         #expect(Golden.views == Self.types.keys.sorted())
     }
 
+    @Test(.enabled(if: Golden.ready, "packages/bridge golden files and bundle are not built yet"))
+    func theQueryTypeHasEveryKeyTheAppApplies() throws {
+        let file = Golden.folder.appending(path: "query-keys.json")
+        let applied = try JSONDecoder().decode([String].self, from: Data(contentsOf: file))
+        let held = Mirror(reflecting: TransactionsQuery()).children.compactMap(\.label)
+        #expect(held.sorted() == applied.sorted())
+    }
+
     @Test(.enabled(if: Golden.ready, "packages/bridge golden files and bundle are not built yet"), arguments: Golden.views)
     func decodesTheViewWithNothingLost(name: String) async throws {
         let file = Golden.folder.appending(path: "view/\(name).json")
