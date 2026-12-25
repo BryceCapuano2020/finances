@@ -357,6 +357,15 @@ export const useReview = () => {
     }
   };
 
+  const confirmsNow = () =>
+    Boolean(
+      item &&
+        tx &&
+        !holding.current &&
+        !saves.earlierSave(visit, tx.id) &&
+        patchFor({ type: "confirm" }, item, tx),
+    );
+
   const categories: Category[] = snapshot.categories;
   return {
     items,
@@ -371,6 +380,7 @@ export const useReview = () => {
     depth: session.undos.length + (saves.earlierLink(visit) ? 1 : 0),
     remaining: needsReviewCount(snapshot),
     dispatch,
+    confirmsNow,
     go,
     setCategory,
   };

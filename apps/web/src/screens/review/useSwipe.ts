@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef } from "react";
+import { type PointerEvent, useLayoutEffect, useRef } from "react";
 import { exitMs } from "../../lib/motion.ts";
 import { confirms, intent, startsSwipe } from "./swipe.ts";
 
@@ -8,14 +8,15 @@ interface Drag {
   y: number;
   id: string;
   card: HTMLElement;
+  stage: HTMLElement | null;
   slides: boolean;
   swiping: boolean;
 }
 
-const rest = ({ card }: Drag) => {
+const rest = ({ card, stage }: Drag) => {
   card.style.transform = "";
   card.style.transition = "";
-  delete card.parentElement?.dataset.swiping;
+  delete stage?.dataset.swiping;
 };
 
 export const useSwipe = (
@@ -23,6 +24,11 @@ export const useSwipe = (
   onSwipe: (id: string, card: HTMLElement) => void,
 ) => {
   const drag = useRef<Drag | null>(null);
+  useLayoutEffect(() => {
+    if (!drag.current || drag.current.id === id) return;
+    rest(drag.current);
+    drag.current = null;
+  }, [id]);
   const own = (e: PointerEvent) => (drag.current?.pointer === e.pointerId ? drag.current : null);
   return {
     onPointerDown: (e: PointerEvent) => {
@@ -35,6 +41,7 @@ export const useSwipe = (
         y: e.clientY,
         id,
         card,
+        stage: card.parentElement,
         slides: exitMs() > 0,
         swiping: false,
       };
@@ -52,7 +59,7 @@ export const useSwipe = (
       if (!d.slides) return;
       d.card.style.transition = "none";
       d.card.style.transform = `translateX(${Math.max(0, dx)}px)`;
-      if (d.card.parentElement) d.card.parentElement.dataset.swiping = "";
+      if (d.stage) d.stage.dataset.swiping = "";
     },
     onPointerUp: (e: PointerEvent) => {
       const d = own(e);

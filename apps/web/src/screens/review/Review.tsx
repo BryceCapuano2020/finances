@@ -57,8 +57,7 @@ export const Review = () => {
     r.dispatch(command, on);
   };
   const swipe = useSwipe(r.tx?.id, (id, card) => {
-    if (r.item && r.tx?.id === id && patchFor({ type: "confirm" }, r.item, r.tx))
-      leaveRef(card)?.();
+    if (r.tx?.id === id && r.confirmsNow()) leaveRef(card)?.();
     lastClick.current.at = Number.NEGATIVE_INFINITY;
     settle.acted(id);
     r.dispatch({ type: "confirm" }, id);

@@ -112,6 +112,13 @@ export const defineReviewSwipeTests = () => {
     await expect(reviewed(page)).toHaveCount(1);
   });
 
+  test("a card replaced mid drag leaves no check mark behind", async ({ page }) => {
+    await swipe(page, { dx: 100, hold: true });
+    await page.keyboard.press("e");
+    await expect(reviewed(page)).toHaveCount(1);
+    await expect(page.locator(".rv-swipe-mark")).toBeHidden();
+  });
+
   test("reduced motion confirms without a slide", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await swipe(page, { dx: 200, hold: true });
