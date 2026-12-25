@@ -68,6 +68,16 @@ describe("an account's history", () => {
     expect(said(row("closed_on", "2030-12-03", null))).toEqual(plain("Reopened"));
   });
 
+  it("says it for a step a bank link made, which carries empty counts", () => {
+    const step = {
+      ...batch([row("closed_on", null, "2030-12-01")]),
+      actor: { kind: "sync" as const, source: "plaid" },
+      sessionId: "link:item-1",
+      counts: { added: 0, updated: 0, removed: 0 },
+    };
+    expect(historySummary(step, nameOf, money).to).toBe("Closed Dec 1");
+  });
+
   it("leaves the day out only beside the same day", () => {
     const late = { ...batch([row("closed_on", null, "2030-12-03")]), at: "2030-12-04T02:00:00Z" };
     expect(historySummary(late, nameOf, money).to).toBe("Closed Dec 3");

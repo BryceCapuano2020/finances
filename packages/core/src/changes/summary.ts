@@ -71,6 +71,15 @@ export const changeSummary = (
   nameOf: NameOf = () => undefined,
   money: SaidOptions = {},
 ): ChangeSummary => {
+  const shown = visibleRows(batch.rows);
+  const rows = shown.length > 0 ? shown : batch.rows;
+  const said = accountSummary(
+    rows,
+    (field, value) => showValue(field, value, nameOf, money),
+    money.day,
+  );
+  const idle = !batch.counts || Object.values(batch.counts).every((n) => n === 0);
+  if (said && idle) return said;
   if (batch.counts) {
     const { added, updated } = batch.counts;
     const parts = [
@@ -81,14 +90,6 @@ export const changeSummary = (
   }
   const link = linkSummary(batch.rows);
   if (link) return link;
-  const shown = visibleRows(batch.rows);
-  const rows = shown.length > 0 ? shown : batch.rows;
-  const said = accountSummary(
-    rows,
-    (field, value) => showValue(field, value, nameOf, money),
-    money.day,
-  );
-  if (said) return said;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
   const label = first?.label ?? first?.entityId ?? "";
