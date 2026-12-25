@@ -13,7 +13,7 @@ import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
 
-const { pair_ids: _pairs, link_ids: _links, ...MERGE } = mergeTransactionsArgs;
+const { pair_ids: _pairs, link_ids: _links, waiting: _waiting, ...MERGE } = mergeTransactionsArgs;
 
 interface MergeArgs {
   pairs: MergePair[];
