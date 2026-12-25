@@ -78,4 +78,20 @@ struct PeriodStateTests {
         try await state.reset(today: "2030-01-16")
         #expect(state.period?.start == "2030-01-01")
     }
+
+    @Test func aScreenOnLoadedRowsClampsAndTheSharedChoiceIsKept() async throws {
+        let logic = try Shared.logic()
+        let cut = #","older":{"before":"2029-12-01","firstDate":"2028-01-01","totals":[],"starts":[]}"#
+        _ = try await logic.open(snapshotText(extra: cut), today: today)
+        let state = PeriodState(logic: CorePeriods(logic: logic))
+        try await state.reset(today: today)
+        try await state.open(.month, on: "2029-03-09")
+        #expect(state.period?.start == "2029-03-01")
+        #expect(state.loaded?.period.start == "2030-01-01")
+        #expect(state.loaded?.canStepBack == false)
+        try await state.reset(today: today)
+        #expect(state.period?.start == "2029-03-01")
+        try await state.step(1, loadedOnly: true)
+        #expect(state.period?.start == "2030-02-01")
+    }
 }

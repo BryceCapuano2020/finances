@@ -4,8 +4,8 @@ import SwiftUI
 enum Destination: Hashable {
     case transaction(String)
     case account(String)
-    case category(String)
-    case merchant(String)
+    case category(String, month: String? = nil)
+    case merchant(String, month: String? = nil)
     case rule(String)
     case connectionActivity(String)
     case bill(id: String, month: String)
@@ -20,8 +20,8 @@ struct DestinationView: View {
         switch destination {
         case .transaction(let id): TransactionDetailScreen(id: id)
         case .account(let id): AccountDetailScreen(id: id)
-        case .category(let id): CategoryScreen(id: id)
-        case .merchant(let id): MerchantScreen(id: id)
+        case .category(let id, let month): CategoryScreen(id: id, openedMonth: month)
+        case .merchant(let id, let month): MerchantScreen(id: id, month: month)
         case .rule(let id): RuleDetailScreen(id: id)
         case .categories: CategoriesScreen()
         case .rules: RulesScreen()

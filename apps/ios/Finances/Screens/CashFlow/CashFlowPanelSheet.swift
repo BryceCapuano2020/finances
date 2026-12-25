@@ -7,6 +7,7 @@ struct CashFlowPanelSheet: View {
     let node: String
     @State private var sort = "newest"
     @State private var view: CashFlowView?
+    @State private var history: HistoryState?
     @State private var opened: OpenedTransaction?
 
     private var asked: CashFlowParams {
@@ -23,6 +24,8 @@ struct CashFlowPanelSheet: View {
                     content(panel)
                 } else if view != nil {
                     EmptyLine(text: "Nothing in this period")
+                } else if history == .failed {
+                    HistoryFailedLines()
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -32,7 +35,7 @@ struct CashFlowPanelSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .loading($view, from: "cashFlow", with: asked)
+            .loading($view, history: $history, from: "cashFlow", with: asked)
             .readsLonger(view?.longer)
             .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         }
@@ -49,7 +52,7 @@ struct CashFlowPanelSheet: View {
                 }
             }
             if let category = panel.categoryId {
-                NavigationLink(panel.name, value: Destination.category(category))
+                NavigationLink(panel.name, value: Destination.category(category, month: view?.linkMonth))
             }
         }
         if panel.loading {

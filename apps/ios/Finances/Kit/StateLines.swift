@@ -1,3 +1,4 @@
+import FinancesKit
 import SwiftUI
 
 struct EmptyLine: View {
@@ -6,6 +7,16 @@ struct EmptyLine: View {
     var body: some View {
         Text(text)
             .foregroundStyle(.secondary)
+    }
+}
+
+struct HistoryFailedLines: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        ErrorLine(text: "Could not load this period")
+        Button("Retry") { Task { await store.loadHistory(retry: true) } }
+            .frame(minHeight: 44)
     }
 }
 

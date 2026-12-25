@@ -45,6 +45,7 @@ public final class AppStore {
     private var loadingOlder = false
     private var longerAt: Int?
     private var longerFrom = ""
+    private var historyReader: Int?
     private(set) var readAt: ContinuousClock.Instant?
 
     public init(
@@ -62,8 +63,15 @@ public final class AppStore {
     public func view<View: Decodable & Sendable>(
         _ name: String, _ params: some Encodable & Sendable = NoParams()
     ) async -> View? {
-        guard hasData else { return nil }
-        return try? await logic.view(name, params)
+        await read(name, params)?.value
+    }
+
+    public func read<View: Decodable & Sendable>(
+        _ name: String, _ params: some Encodable & Sendable = NoParams()
+    ) async -> Read<View>? {
+        guard hasData, let read: Read<View> = try? await logic.view(name, params) else { return nil }
+        if read.history == .loading || read.history == .stale { Task { await loadHistory() } }
+        return read
     }
 
     public func load(demo: Bool) async {
@@ -213,6 +221,24 @@ public final class AppStore {
         }
         revision += 1
         longerAt = revision
+    }
+
+    public func loadHistory(retry: Bool = false) async {
+        guard hasData, !demo, historyReader != session else { return }
+        let opened = session
+        historyReader = opened
+        defer { if historyReader == opened { historyReader = nil } }
+        await writes?.value
+        guard opened == session, let request = try? await logic.historyRequest(retry: retry).request else { return }
+        if retry { revision += 1 }
+        let data = try? await writer.send(ApiRequest(method: request.method, path: request.path, body: nil))
+        guard opened == session else { return }
+        do {
+            try await logic.putHistory(data.map { String(decoding: $0, as: UTF8.self) } ?? "")
+        } catch {
+            guard (try? await logic.putHistory("")) != nil else { return }
+        }
+        revision += 1
     }
 
     public func loadLists() async {

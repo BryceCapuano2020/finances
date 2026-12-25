@@ -6,13 +6,15 @@ struct PeriodBar: View {
     @Environment(AppStore.self) private var store
     var label: String?
     var kinds = PeriodKind.allCases
+    var loadedOnly = false
 
     var body: some View {
-        if let period = periods.period {
+        if let shown = periods.shown(loadedOnly: loadedOnly) {
+            let period = shown.period
             HStack {
                 Button("Previous", systemImage: "chevron.left") { move(-1) }
                     .frame(minWidth: 44, minHeight: 44)
-                    .disabled(!periods.canStepBack)
+                    .disabled(!shown.canStepBack)
                 Spacer()
                 Menu {
                     ForEach(kinds, id: \.self) { kind in
@@ -28,7 +30,7 @@ struct PeriodBar: View {
                                 .font(.caption2.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        if periods.isUpcoming {
+                        if period.start > periods.today {
                             Text("Upcoming").font(.caption).foregroundStyle(Color(.secondaryLabel))
                         }
                     }
@@ -36,7 +38,7 @@ struct PeriodBar: View {
                 Spacer()
                 Button("Next", systemImage: "chevron.right") { move(1) }
                     .frame(minWidth: 44, minHeight: 44)
-                    .disabled(!periods.canStepForward)
+                    .disabled(!shown.canStepForward)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
@@ -46,7 +48,7 @@ struct PeriodBar: View {
     }
 
     private func move(_ steps: Int) {
-        Task { try? await periods.step(steps) }
+        Task { try? await periods.step(steps, loadedOnly: loadedOnly) }
     }
 }
 

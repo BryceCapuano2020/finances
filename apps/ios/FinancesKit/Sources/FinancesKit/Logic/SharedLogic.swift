@@ -126,6 +126,14 @@ public actor SharedLogic: FinanceLogic {
         _ = try run("putLonger", [text])
     }
 
+    public func historyRequest(retry: Bool) throws -> OlderPage {
+        try decoded(run("historyRequest", [retry]))
+    }
+
+    public func putHistory(_ text: String) throws {
+        _ = try run("putHistory", [text])
+    }
+
     public func put(_ name: String, _ list: String) throws {
         _ = try run("put", [name, list])
     }

@@ -5,7 +5,9 @@ struct CategoryScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let id: String
+    var openedMonth: String?
     @State private var view: CategoryPageView?
+    @State private var history: HistoryState?
     @State private var month: String?
     @State private var editing = false
     @State private var deleting = false
@@ -23,6 +25,8 @@ struct CategoryScreen: View {
                     content(view)
                 } else if let missing = view?.missing {
                     EmptyLine(text: missing)
+                } else if history == .failed {
+                    HistoryFailedLines()
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -38,7 +42,9 @@ struct CategoryScreen: View {
                 }
             }
         }
-        .loading($view, from: "categoryPage", with: CategoryPageParams(id: id, month: month))
+        .loading(
+            $view, history: $history, from: "categoryPage",
+            with: CategoryPageParams(id: id, month: month ?? openedMonth))
         .readsLonger(view?.longer)
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .sheet(isPresented: $editing) {
@@ -83,8 +89,8 @@ struct CategoryScreen: View {
                 SectionTitle(chart.title)
             }
         }
-        merchants(view.topMonth)
-        merchants(view.topYear)
+        merchants(view.topMonth, month: view.month)
+        merchants(view.topYear, month: view.month)
         transactions(view)
         ObjectHistorySection(kind: "category", id: id)
         if view.edit?.targets.isEmpty == false {
@@ -94,7 +100,7 @@ struct CategoryScreen: View {
         }
     }
 
-    @ViewBuilder private func merchants(_ list: CategoryPageView.Merchants?) -> some View {
+    @ViewBuilder private func merchants(_ list: CategoryPageView.Merchants?, month: String?) -> some View {
         if let list, list.loading == true || list.failed != nil {
             Section {
                 if let failed = list.failed {
@@ -108,7 +114,7 @@ struct CategoryScreen: View {
         } else if let list, !list.rows.isEmpty {
             Section {
                 ForEach(list.rows) { merchant in
-                    NavigationLink(value: Destination.merchant(merchant.id)) {
+                    NavigationLink(value: Destination.merchant(merchant.id, month: month)) {
                         HStack {
                             Text(merchant.name).lineLimit(2)
                             Spacer(minLength: 8)

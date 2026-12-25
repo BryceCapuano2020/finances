@@ -14,7 +14,8 @@ struct BudgetScreen: View {
     @State private var launch = BudgetLaunch(defaults: .standard)
 
     private var params: BudgetParams? {
-        periods.period.flatMap { period in
+        periods.shown(loadedOnly: true).flatMap { shown in
+            let period = shown.period
             guard period.kind == .month else { return nil }
             let month = String(period.start.prefix(7))
             return BudgetParams(month: month, keep: keep, opened: opened.contains(month))
@@ -24,7 +25,7 @@ struct BudgetScreen: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScreenList {
-                PeriodBar(kinds: [.month])
+                PeriodBar(kinds: [.month], loadedOnly: true)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 if let view {
@@ -43,12 +44,12 @@ struct BudgetScreen: View {
         .navigationTitle("Budget")
         .navigationBarTitleDisplayMode(.inline)
         .loading($view, from: "budget", with: params)
-        .onChange(of: periods.period) { keep = [] }
+        .onChange(of: periods.loaded?.period) { keep = [] }
         .onChange(of: view?.fresh) {
             if view?.fresh == true, let month = view?.month { opened.insert(month) }
         }
-        .task(id: periods.period) {
-            if let period = periods.period, period.kind != .month { try? await periods.choose(.month) }
+        .task(id: periods.loaded?.period) {
+            if let period = periods.loaded?.period, period.kind != .month { try? await periods.choose(.month) }
         }
         .sheet(item: $editing) { cell in
             AmountSheet(title: cell.name, start: cell.input) { text in

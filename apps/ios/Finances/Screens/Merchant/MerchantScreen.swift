@@ -4,7 +4,9 @@ import SwiftUI
 struct MerchantScreen: View {
     @Environment(AppStore.self) private var store
     let id: String
+    var month: String?
     @State private var view: MerchantPageView?
+    @State private var history: HistoryState?
     @State private var rhythm = false
     @State private var bar: String?
     @State private var all = false
@@ -22,6 +24,8 @@ struct MerchantScreen: View {
                     content(view)
                 } else if let missing = view?.missing {
                     EmptyLine(text: missing)
+                } else if history == .failed {
+                    HistoryFailedLines()
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -37,7 +41,9 @@ struct MerchantScreen: View {
                 }
             }
         }
-        .loading($view, from: "merchantPage", with: MerchantParams(id: id, rhythm: rhythm))
+        .loading(
+            $view, history: $history, from: "merchantPage",
+            with: MerchantParams(id: id, rhythm: rhythm, month: month))
         .onChange(of: rhythm) { bar = nil }
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
         .alert("Rename merchant", isPresented: $renaming) {
@@ -57,7 +63,7 @@ struct MerchantScreen: View {
         }
         Section {
             if let category = view.category {
-                NavigationLink(value: Destination.category(category.id)) {
+                NavigationLink(value: Destination.category(category.id, month: month)) {
                     LabeledContent("Category", value: category.name)
                 }
             }

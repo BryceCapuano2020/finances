@@ -249,7 +249,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
         public var title: String
         public var figures: [LabeledValue]
         public var avgCents: Int
-        public var avgAt: Double
+        public var avgAt: Double?
         public var current: String?
         public var selected: String?
         public var bars: [Bar]
@@ -258,6 +258,7 @@ public struct OverviewView: Codable, Sendable, Equatable {
     }
 
     public var period: PeriodBarView
+    public var linkMonth: String?
     public var longer: Longer?
     public var upcoming: String?
     public var headline: Headline

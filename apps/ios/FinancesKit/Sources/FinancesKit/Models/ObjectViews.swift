@@ -35,8 +35,10 @@ public struct ObjectChart: Codable, Sendable, Equatable {
 public struct MerchantParams: Encodable, Sendable, Hashable {
     public var id: String
     public var rhythm: Bool
+    public var month: String?
 
-    public init(id: String, rhythm: Bool) {
+    public init(id: String, rhythm: Bool, month: String? = nil) {
+        self.month = month
         self.id = id
         self.rhythm = rhythm
     }
