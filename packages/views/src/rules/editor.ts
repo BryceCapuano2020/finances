@@ -1,9 +1,9 @@
 import {
   accountDisplayName,
-  analyzeRules,
   type IsoDate,
   type Rule,
   rowTitle,
+  ruleStats,
   type Snapshot,
   type Transaction,
 } from "@finances/core";
@@ -76,9 +76,7 @@ const matchesOf = (snapshot: Snapshot, rule: Rule | undefined, d: RuleDraft): Tr
   const rules = rule
     ? snapshot.rules.map((r) => (r.id === rule.id ? self : r))
     : [self, ...snapshot.rules];
-  const ids = new Set(
-    analyzeRules(rules, snapshot.transactions).find((s) => s.id === self.id)?.matchIds,
-  );
+  const ids = new Set(ruleStats(snapshot, rules).find((s) => s.id === self.id)?.matchIds);
   return snapshot.transactions.filter((t) => ids.has(t.id));
 };
 

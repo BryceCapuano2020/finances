@@ -3,7 +3,7 @@ import { asSource } from "../merchant/source.ts";
 import { matchesRule } from "./match.ts";
 import { defaultCategoryName, namesOfDefault } from "./plaid-categories.ts";
 
-export { analyzeRules, type RuleStats } from "./analyze.ts";
+export { analyzeRules, type RuleStats, ruleStats } from "./analyze.ts";
 export { isExpense, isTransfer } from "./category-kind.ts";
 export { cleanMerchant } from "./clean-merchant.ts";
 export { matchesRule } from "./match.ts";

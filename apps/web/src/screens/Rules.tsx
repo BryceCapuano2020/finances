@@ -1,4 +1,4 @@
-import { analyzeRules } from "@finances/core";
+import { ruleStats } from "@finances/core";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../components/Button.tsx";
@@ -6,7 +6,7 @@ import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
-import { coreTransactions } from "../lib/merchant.ts";
+import { coreSnapshot } from "../lib/merchant.ts";
 import { draftFromRule, emptyDraft, type RuleDraft } from "../lib/ruleDraft.ts";
 import { RuleEditor } from "./rules/RuleEditor.tsx";
 import { RulesTable } from "./rules/RulesTable.tsx";
@@ -23,11 +23,8 @@ export const Rules = () => {
   const [reveal, setReveal] = useState<string | null>(null);
   const [, rerender] = useState(0);
   const stats = useMemo(
-    () =>
-      new Map(
-        analyzeRules(snapshot.rules, coreTransactions(snapshot.transactions)).map((s) => [s.id, s]),
-      ),
-    [snapshot.rules, snapshot.transactions],
+    () => new Map(ruleStats(coreSnapshot(snapshot)).map((s) => [s.id, s])),
+    [snapshot],
   );
   const rule = snapshot.rules.find((r) => r.id === editing) ?? null;
   const open = editing === NEW || rule !== null;

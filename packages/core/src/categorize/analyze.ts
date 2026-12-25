@@ -1,4 +1,5 @@
-import type { Rule, Transaction } from "../domain.ts";
+import type { Rule, Snapshot, Transaction } from "../domain.ts";
+import { listedRows } from "../flows/listed.ts";
 import { ruleSignature } from "../insights/duplicate-rules.ts";
 import { matchesRule } from "./match.ts";
 
@@ -66,3 +67,9 @@ export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => 
     };
   });
 };
+
+export const ruleStats = (
+  snapshot: Snapshot,
+  rules: Rule[] = snapshot.rules,
+  rows: readonly Transaction[] = snapshot.transactions,
+): RuleStats[] => analyzeRules(rules, listedRows(snapshot, rows));

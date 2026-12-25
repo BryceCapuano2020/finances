@@ -1,4 +1,4 @@
-import { analyzeRules, type Rule } from "@finances/core";
+import { type Rule, ruleStats } from "@finances/core";
 import { restoreBody } from "@finances/views/rules/describe";
 import { type RuleDraft, ruleFromDraft } from "@finances/views/rules/draft";
 import { moveRuleTo, reinsertRules } from "@finances/views/rules/order";
@@ -165,7 +165,7 @@ export const ruleMakers: Makers = {
   ruleDelete: ({ world }, input) =>
     remove(world, [found(world, text(input, "id"))], "Rule deleted"),
   ruleCleanUp: ({ world }) => {
-    const stats = analyzeRules(world.snapshot.rules, world.snapshot.transactions);
+    const stats = ruleStats(world.snapshot);
     const unused = new Set(stats.filter((s) => s.unused).map((s) => s.id));
     const gone = world.snapshot.rules.filter((r) => unused.has(r.id));
     if (!gone.length) throw new Error("No unused rules");

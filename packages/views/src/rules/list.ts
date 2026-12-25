@@ -1,4 +1,4 @@
-import { analyzeRules, type Rule, type RuleStats } from "@finances/core";
+import { type Rule, type RuleStats, ruleStats } from "@finances/core";
 import { iconFor } from "../category-icon.ts";
 import { prepare, type View } from "../context.ts";
 import { groupRules, numberRules, thenView, whenView } from "./describe.ts";
@@ -11,7 +11,7 @@ const status = ({ duplicateOf, blockedBy }: RuleStats, numbers: Map<string, numb
 
 export const ruleList: View = (context) => {
   const { snapshot } = prepare(context);
-  const stats = new Map(analyzeRules(snapshot.rules, snapshot.transactions).map((s) => [s.id, s]));
+  const stats = new Map(ruleStats(snapshot).map((s) => [s.id, s]));
   const numbers = numberRules(snapshot.rules);
   const tags = snapshot.tags ?? [];
   const row = (rule: Rule) => {

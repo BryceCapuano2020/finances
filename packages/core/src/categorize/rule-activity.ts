@@ -1,6 +1,6 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { analyzeRules } from "./analyze.ts";
+import { ruleStats } from "./analyze.ts";
 
 const RULE_MONTHS = 12;
 
@@ -11,7 +11,7 @@ export interface RuleActivity {
 }
 
 export const ruleActivity = (snapshot: Snapshot, id: string, today: IsoDate): RuleActivity => {
-  const stats = analyzeRules(snapshot.rules, snapshot.transactions).find((s) => s.id === id);
+  const stats = ruleStats(snapshot).find((s) => s.id === id);
   const matched = new Set(stats?.matchIds);
   const rows = snapshot.transactions
     .filter((t) => matched.has(t.id))
