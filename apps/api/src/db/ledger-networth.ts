@@ -2,6 +2,7 @@ import { type IsoDate, type OwnTransfer, onePairPerRow } from "@finances/core";
 
 export const balancesSql = `
   SELECT account_id, date, balance_cents, 0 AS opening FROM account_balances
+  WHERE account_id NOT IN (SELECT id FROM accounts WHERE opened_on IS NOT NULL)
   UNION ALL
   SELECT id, opened_on, balance_cents, 1 FROM accounts WHERE opened_on IS NOT NULL`;
 

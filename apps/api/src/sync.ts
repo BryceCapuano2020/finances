@@ -58,7 +58,7 @@ export const runSync = async (
   const wholes = new Set(snapshot.accounts.map((a) => a.partOf));
   await store.recordBalances(
     snapshot.accounts
-      .filter((a) => !a.closedOn && !a.balanceMissing && !wholes.has(a.id))
+      .filter((a) => !a.closedOn && !a.openedOn && !a.balanceMissing && !wholes.has(a.id))
       .map((a) => ({ accountId: a.id, date: today, balanceCents: a.balanceCents })),
   );
   const recategorized = recategorize(snapshot);
