@@ -1,6 +1,7 @@
 import { accountRowName } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import { deleteAllRows } from "../../../db/write/erase.ts";
 import { allEarlierAccounts, openEarlierAccounts } from "../../../sources/plaid/link-preview.ts";
 
 const WALLET = { name: "Wallet", type: "cash", balance_cents: 5_000 };
@@ -229,6 +230,9 @@ describe("a day typed wrong", () => {
   });
 });
 
+const idOf = async (f: Awaited<ReturnType<typeof writeFixture>>, name: string) =>
+  (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories.find((c) => c.name === name)?.id;
+
 describe("setting the balance of an account made by hand", () => {
   const made = async () => {
     const f = await writeFixture();
@@ -247,6 +251,8 @@ describe("setting the balance of an account made by hand", () => {
 
   it("writes a visible row that one Undo removes", async () => {
     const f = await made();
+    const first = await f.set(1);
+    await f.ledger.undoChange(first.ok ? String(first.value.change_id) : "", false);
     const before = await f.dump();
     expect(await f.set(3_200)).toMatchObject({ ok: true });
     expect((await f.account()).balanceCents).toBe(3_200);
@@ -256,6 +262,56 @@ describe("setting the balance of an account made by hand", () => {
     const change = (await f.ledger.changes(null, 1)).batches[0];
     expect((await f.ledger.undoChange(change?.id ?? "", false)).kind).toBe("done");
     expect(await f.dump()).toEqual(before);
+  });
+
+  it.each([
+    ["the first", [0, 1]],
+    ["the second", [1, 0]],
+  ])("is undone in any order, %s first", async (_, order) => {
+    const f = await made();
+    await f.call("create_account", { name: "Tin", type: "cash", balance_cents: 1_000 });
+    const answers = [
+      await f.set(3_200),
+      await f.call("set_balance", { account: "Tin", balance_cents: 400 }),
+    ];
+    const ids = answers.map((a) => (a.ok ? String(a.value.change_id) : ""));
+    for (const n of order)
+      expect((await f.ledger.undoChange(ids[n] as string, false)).kind).toBe("done");
+    expect(await f.rows()).toEqual([]);
+  });
+
+  const category = async (f: Awaited<ReturnType<typeof made>>) =>
+    (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories.find(
+      (c) => c.id === "balance-correction",
+    );
+
+  it("keeps the name a person gave the category", async () => {
+    const f = await made();
+    await f.set(3_200);
+    const renamed = { id: "balance-correction", name: "Count again" };
+    expect(await f.call("save_category", renamed)).toMatchObject({ ok: true });
+    await f.set(3_100);
+    expect((await category(f))?.name).toBe("Count again");
+  });
+
+  it("makes the category again after it was merged away", async () => {
+    const f = await made();
+    await f.set(3_200);
+    await f.call("save_category", { name: "Moves", group: "Transfers", kind: "transfer" });
+    await f.ledger.mergeCategory("balance-correction", (await idOf(f, "Moves")) ?? "");
+    expect(await category(f)).toBeUndefined();
+    expect(await f.set(3_100)).toMatchObject({ ok: true });
+    expect((await category(f))?.name).toBe("Balance correction");
+    expect((await f.rows()).at(0)?.categoryId).toBe("balance-correction");
+  });
+
+  it("makes the category again after all data was deleted", async () => {
+    const f = await made();
+    await f.set(3_200);
+    await deleteAllRows(f.db);
+    await f.call("create_account", { name: "Wallet", type: "cash", balance_cents: 5_000 });
+    expect(await f.set(3_100)).toMatchObject({ ok: true });
+    expect((await category(f))?.name).toBe("Balance correction");
   });
 
   it("is neither spending nor income", async () => {
@@ -269,7 +325,8 @@ describe("setting the balance of an account made by hand", () => {
   it("stays no spending after the category was filed as spending", async () => {
     const f = await made();
     await f.set(3_200);
-    await f.call("save_category", { category: "Balance correction", kind: "expense" });
+    const filed = { id: "balance-correction", kind: "expense" };
+    expect(await f.call("save_category", filed)).toMatchObject({ ok: true });
     await f.set(3_100);
     const kinds = (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories;
     expect(kinds.find((c) => c.id === "balance-correction")?.kind).toBe("transfer");
