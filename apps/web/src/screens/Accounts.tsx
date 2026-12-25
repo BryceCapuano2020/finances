@@ -97,80 +97,81 @@ export const Accounts = () => {
       </PageHead>
       <ErrorText message={error} />
       <NetWorthChart />
-      <InvestmentSection full />
-      {ACCOUNT_TYPES.map(({ type, label }) => {
-        const ofType = real.filter((a) => a.type === type);
-        const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
-        const list = [...grouped.assets, ...grouped.debts];
-        const counted = list.filter((a) => !a.hidden);
-        const shown = new Map(counted.map((a) => [a.id, rowShown(a.balanceCents)]));
-        if (list.length === 0) return null;
-        return (
-          <Card key={type} title={label} flush>
-            <Scroll>
-              <table className="t accounts-grid">
-                <colgroup>
-                  <col />
-                  <col className="c-institution" />
-                  <col className="c-age" />
-                  <col className="c-spark" />
-                  <col className="c-balance" />
-                  <col className="c-actions" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">Account</th>
-                    <th scope="col">Institution</th>
-                    <th scope="col">Updated</th>
-                    <th scope="col">
-                      <span className="sr">Last 90 days</span>
-                    </th>
-                    <th scope="col" className="r">
-                      Balance
-                    </th>
-                    <th scope="col" className="r">
-                      <span className="sr">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((a) => (
-                    <AccountRow
-                      key={a.id}
-                      account={a}
-                      actions={actions}
-                      shownCents={shown.get(a.id)}
-                      series={balanceSeries(history, a, actions.linkedOn(a), {
-                        from: addDays(today, -SPARK_DAYS),
-                        to: today,
-                        checkedOn: actions.checkedAt(a).slice(0, 10),
-                      })}
-                    />
-                  ))}
-                </tbody>
-                {counted.length > 0 ? (
-                  <tfoot>
+      <InvestmentSection full>
+        {ACCOUNT_TYPES.map(({ type, label }) => {
+          const ofType = real.filter((a) => a.type === type);
+          const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
+          const list = [...grouped.assets, ...grouped.debts];
+          const counted = list.filter((a) => !a.hidden);
+          const shown = new Map(counted.map((a) => [a.id, rowShown(a.balanceCents)]));
+          if (list.length === 0) return null;
+          return (
+            <Card key={type} title={label} flush>
+              <Scroll>
+                <table className="t accounts-grid">
+                  <colgroup>
+                    <col />
+                    <col className="c-institution" />
+                    <col className="c-age" />
+                    <col className="c-spark" />
+                    <col className="c-balance" />
+                    <col className="c-actions" />
+                  </colgroup>
+                  <thead>
                     <tr>
-                      <th scope="row">Total</th>
-                      <td />
-                      <td />
-                      <td />
-                      <td className="num r balance">
-                        {counted.every((a) => a.balanceMissing === "never")
-                          ? "-"
-                          : (isDebt({ type }) ? formatCents : formatBalance)(
-                              totalShown(counted.map((a) => a.balanceCents)),
-                            )}
-                      </td>
-                      <td />
+                      <th scope="col">Account</th>
+                      <th scope="col">Institution</th>
+                      <th scope="col">Updated</th>
+                      <th scope="col">
+                        <span className="sr">Last 90 days</span>
+                      </th>
+                      <th scope="col" className="r">
+                        Balance
+                      </th>
+                      <th scope="col" className="r">
+                        <span className="sr">Actions</span>
+                      </th>
                     </tr>
-                  </tfoot>
-                ) : null}
-              </table>
-            </Scroll>
-          </Card>
-        );
-      })}
+                  </thead>
+                  <tbody>
+                    {list.map((a) => (
+                      <AccountRow
+                        key={a.id}
+                        account={a}
+                        actions={actions}
+                        shownCents={shown.get(a.id)}
+                        series={balanceSeries(history, a, actions.linkedOn(a), {
+                          from: addDays(today, -SPARK_DAYS),
+                          to: today,
+                          checkedOn: actions.checkedAt(a).slice(0, 10),
+                        })}
+                      />
+                    ))}
+                  </tbody>
+                  {counted.length > 0 ? (
+                    <tfoot>
+                      <tr>
+                        <th scope="row">Total</th>
+                        <td />
+                        <td />
+                        <td />
+                        <td className="num r balance">
+                          {counted.every((a) => a.balanceMissing === "never")
+                            ? "-"
+                            : (isDebt({ type }) ? formatCents : formatBalance)(
+                                totalShown(counted.map((a) => a.balanceCents)),
+                              )}
+                        </td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  ) : null}
+                </table>
+              </Scroll>
+            </Card>
+          );
+        })}
+      </InvestmentSection>
     </>
   );
 };

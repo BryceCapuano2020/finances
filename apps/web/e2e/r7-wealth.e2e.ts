@@ -151,6 +151,7 @@ test("Investments range changes do not move the tables below", async ({ page }) 
         (document.querySelector('section[aria-label="Cash"]')?.getBoundingClientRect().y ?? 0) -
         (document.querySelector("main h1")?.getBoundingClientRect().y ?? 0),
     );
+  await expect(page.locator(".investments:not(.held)")).toBeVisible();
   const before = await top();
   await section.getByRole("button", { name: "3Y", exact: true }).click();
   await section.getByText(/%/).first().waitFor();
