@@ -1,4 +1,4 @@
-import { searchAmountRange, type TransactionQuery, UNMATCHED } from "@finances/core";
+import { searchAmountRange, type TransactionQuery, UNMATCHED, WORD_BREAKS } from "@finances/core";
 
 export type ListQuery = TransactionQuery & {
   accountId?: string;
@@ -6,6 +6,7 @@ export type ListQuery = TransactionQuery & {
   offset?: number;
   before?: { date: string; id: string };
   openOnly?: boolean;
+  bankText?: boolean;
 };
 
 const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END";
@@ -111,6 +112,13 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
       parentOrLine(named(categoryExpr), named(lineCategory)),
     ];
     const values: unknown[] = Array(clauses.length + 1).fill(text.value);
+    const written = q.text.trim();
+    if (amount === null && q.bankText !== false && written) {
+      clauses.push(
+        `(${holding(written).in("t.raw_description")} AND EXISTS (SELECT 1 FROM json_each(?) b WHERE instr(lower(' ' || t.raw_description), b.value || lower(?)) > 0))`,
+      );
+      values.push(holding(written).value, JSON.stringify(WORD_BREAKS), written);
+    }
     if (amount !== null) {
       clauses.push(
         parentOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),

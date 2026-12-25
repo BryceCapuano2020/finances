@@ -82,3 +82,42 @@ it.each([" ", "   "])("selects no row for a change by blank text '%s'", async (t
   });
   expect(out).toMatchObject({ ok: false, error: { code: "not_found" } });
 });
+
+it("says which bank text found a row that no shown text finds", async () => {
+  const f = await household();
+  const rows = async (text: string) =>
+    value(await f.call("search_transactions", { text })).rows.map((r: any) => r.raw_description);
+  expect(await rows("riley example")).toEqual(["Zelle payment to Riley Example"]);
+  expect(await rows("jordan sample")).toEqual(["VENMO PAYMENT JORDAN SAMPLE"]);
+  expect((await rows("restaurants")).filter(Boolean)).toEqual([]);
+});
+
+for (const tool of ["delete_transactions", "update_transactions"] as const)
+  it(`${tool} leaves rows found only in the bank's text unless told`, async () => {
+    const f = await household();
+    const call = async (extra: object, dryRun = true) =>
+      f.call(tool, {
+        query: { text: "riley example", ...extra },
+        ...(tool === "update_transactions" ? { set: { notes: "x" } } : {}),
+        dry_run: dryRun,
+      });
+    const refused: any = await call({});
+    expect(refused.ok).toBe(false);
+    expect(refused.error.message).toContain("1 transaction found only in the bank's text");
+    expect(value(await call({ include_bank_text: true })).rows).toHaveLength(1);
+
+    await f.call("update_transactions", { ids: ["shop"], set: { notes: "ask riley" } });
+    const both = async (extra: object) =>
+      value(
+        await f.call(tool, {
+          query: { text: "riley", ...extra },
+          ...(tool === "update_transactions" ? { set: { notes: "x" } } : {}),
+          dry_run: true,
+        }),
+      );
+    const narrow = await both({});
+    const wide = await both({ include_bank_text: true });
+    expect(wide.rows).toHaveLength(narrow.rows.length + 1);
+    expect(narrow.summary).toContain("1 transaction found only in the bank's text left alone");
+    expect(wide.summary).not.toContain("left alone");
+  });

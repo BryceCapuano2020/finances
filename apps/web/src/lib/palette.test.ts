@@ -89,6 +89,30 @@ describe("paletteResults", () => {
     ]);
     expect(found[0]?.href).toContain("tx=");
   });
+  it("keeps a row the list finds by a hidden name when the bank wrote it too", () => {
+    const renamed = {
+      ...tx("r", "Work lunch"),
+      sourceMerchant: "SQ CORNER CAFE",
+      rawDescription: "SQ CORNER CAFE",
+    } as unknown as Transaction;
+    const out = paletteResults("corner cafe", { today: data.today, transactions: [renamed] });
+    expect(out.filter((r) => r.kind === "transaction").map((r) => r.label)).toEqual(["Work lunch"]);
+  });
+
+  it("finds bank text after names, and says why", () => {
+    const zelle = {
+      ...tx("z", "Zelle", "2030-12-20"),
+      rawDescription: "Zelle payment to Corner Person",
+    } as Transaction;
+    const found = paletteResults("corner", {
+      ...data,
+      transactions: [zelle, ...transactions],
+    }).filter((r) => r.kind === "transaction");
+    expect(found.map((r) => r.label)).toEqual(["Corner Market", "Corner Market", "Zelle"]);
+    expect(found[2]?.why?.match).toBe("Corner");
+    expect(found[0]?.why).toBeUndefined();
+  });
+
   it("titles a Venmo payment by the person and finds it by name", () => {
     const venmo = {
       ...tx("v", "Venmo", "2030-12-03", -4000),

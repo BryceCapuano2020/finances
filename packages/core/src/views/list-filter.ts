@@ -4,15 +4,84 @@ import { searchAmountRange } from "../money.ts";
 type Listed = Pick<
   Transaction,
   "id" | "date" | "amountCents" | "reviewed" | "accountId" | "categoryId" | "tagIds" | "notes"
-> & { merchant: unknown; sourceMerchant?: string };
+> & { merchant: unknown; sourceMerchant?: string; rawDescription?: string };
 
 export interface FilterExtras<T> {
+  bankText?: boolean;
   titleOf?: (t: T) => string;
   reviewQueueIds?: ReadonlySet<string>;
 }
 
+export interface BankHit {
+  before: string;
+  match: string;
+  after: string;
+}
+
+const LEAD = 12;
+
+export const WORD_BREAKS = [..." \t\n*#-/\\.:,;&_@+=|()[]<>'\"!?"];
+const AT_WORD_START = `(?<=^|[${WORD_BREAKS.join("").replace(/[\\\][\-^]/g, "\\$&")}])`;
+
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
+
+const textSearch = <T extends Listed>(
+  text: string,
+  categories: Category[],
+  titleOf: FilterExtras<T>["titleOf"],
+) => {
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const amount = searchAmountRange(text);
+  const shown = (t: T) => {
+    const size = Math.abs(t.amountCents);
+    return (
+      (amount !== null && size >= amount.min && size <= amount.max) ||
+      `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
+        .toLowerCase()
+        .includes(text)
+    );
+  };
+  const inBank = bankSnippet(text);
+  return { shown, inBank: (t: T) => inBank(t.rawDescription) };
+};
+
+const searchText = (text: string | undefined) => text?.trim().toLowerCase() ?? "";
+
+export const bankSnippet = (query: string | undefined) => {
+  const text = searchText(query);
+  const pattern =
+    text && searchAmountRange(text) === null
+      ? new RegExp(AT_WORD_START + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu")
+      : null;
+  return (raw = ""): BankHit | undefined => {
+    const found = pattern?.exec(raw);
+    if (!found) return;
+    const from = Math.max(0, found.index - LEAD);
+    return {
+      before: from ? `…${raw.slice(from, found.index).trimStart()}` : raw.slice(0, found.index),
+      match: found[0],
+      after: raw.slice(found.index + found[0].length),
+    };
+  };
+};
+
+export const bankHits = <T extends Listed>(
+  transactions: T[],
+  query: string | undefined,
+  categories: Category[],
+  extras: FilterExtras<T> = {},
+): Map<string, BankHit> => {
+  const text = searchText(query);
+  const hits = new Map<string, BankHit>();
+  if (!text) return hits;
+  const { shown, inBank } = textSearch(text, categories, extras.titleOf);
+  for (const t of transactions) {
+    const hit = inBank(t);
+    if (hit && !shown(t)) hits.set(t.id, hit);
+  }
+  return hits;
+};
 
 export const filterTransactions = <T extends Listed>(
   transactions: T[],
@@ -20,12 +89,11 @@ export const filterTransactions = <T extends Listed>(
   categories: Category[],
   extras: FilterExtras<T> = {},
 ): T[] => {
-  const names = new Map(categories.map((c) => [c.id, c.name]));
   const transferCategories = new Set(
     categories.filter((c) => c.kind === "transfer").map((c) => c.id),
   );
-  const text = q.text?.trim().toLowerCase() ?? "";
-  const amount = searchAmountRange(text);
+  const text = searchText(q.text);
+  const { shown, inBank } = textSearch(text, categories, extras.titleOf);
   return transactions.filter((t) => {
     const size = Math.abs(t.amountCents);
     return (
@@ -41,11 +109,7 @@ export const filterTransactions = <T extends Listed>(
           (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0))) &&
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&
-      (!text ||
-        (amount !== null && size >= amount.min && size <= amount.max) ||
-        `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
-          .toLowerCase()
-          .includes(text))
+      (!text || shown(t) || (extras.bankText !== false && inBank(t) !== undefined))
     );
   });
 };

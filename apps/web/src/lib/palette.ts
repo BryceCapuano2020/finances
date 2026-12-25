@@ -1,4 +1,10 @@
-import type { Account, Category, IsoDate } from "@finances/core";
+import {
+  type Account,
+  type BankHit,
+  bankSnippet,
+  type Category,
+  type IsoDate,
+} from "@finances/core";
 import { ADD_BANK } from "./copy.ts";
 import { longDay } from "./dates.ts";
 import { formatNet } from "./format.ts";
@@ -15,6 +21,7 @@ export interface PaletteItem {
   amount?: { text: string; tone: "pos" | "" };
   href: string;
   command?: PaletteCommand;
+  why?: BankHit;
 }
 
 export interface PaletteData {
@@ -213,22 +220,33 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
         href: `#/spending/transactions?q=${encodeURIComponent(m)}`,
       }),
     );
-  const found = titled
-    .filter(({ t, row }) =>
-      has(`${row.title} ${row.memo ?? ""} ${merchantKey(t.merchant)} ${row.venmo ? "venmo" : ""}`),
-    )
-    .sort((a, b) => b.t.date.localeCompare(a.t.date))
+  const newestFirst = [...titled].sort((a, b) => b.t.date.localeCompare(a.t.date));
+  const named = newestFirst.filter(({ t, row }) =>
+    has(`${row.title} ${row.memo ?? ""} ${merchantKey(t.merchant)} ${row.venmo ? "venmo" : ""}`),
+  );
+  const snippet = bankSnippet(query);
+  const inBank = new Map(
+    newestFirst
+      .filter((x) => !named.includes(x))
+      .flatMap(({ t }) => {
+        const why = snippet(t.rawDescription);
+        return why ? [[t.id, why] as const] : [];
+      }),
+  );
+  const found = [...named, ...newestFirst.filter(({ t }) => inBank.has(t.id))]
     .slice(0, MAX_TRANSACTIONS)
-    .map(
-      ({ t, row }): PaletteItem => ({
+    .map(({ t, row }): PaletteItem => {
+      const why = inBank.get(t.id);
+      return {
         kind: "transaction",
         label: row.title,
         hint: longDay(t.date, data.today),
         amount: { text: formatNet(-t.amountCents), tone: t.amountCents > 0 ? "pos" : "" },
         ...(data.neverPosted?.has(t.id) ? { tag: "Never posted" } : {}),
+        ...(why ? { why } : {}),
         href: transactionHref(t.id),
-      }),
-    );
+      };
+    });
   const commands = commandItems(query, data);
   return [
     ...commands,

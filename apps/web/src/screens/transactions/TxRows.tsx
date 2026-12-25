@@ -1,4 +1,4 @@
-import type { Category, NetCost } from "@finances/core";
+import type { BankHit, Category, NetCost } from "@finances/core";
 import { usePreferences } from "../../hooks/usePreferences.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { TxRow } from "./TxRow.tsx";
@@ -12,6 +12,7 @@ export interface RowsProps {
   names: ReadonlyMap<string, Category>;
   tagNames: ReadonlyMap<string, string>;
   nets: ReadonlyMap<string, NetCost | null>;
+  hits?: ReadonlyMap<string, BankHit>;
   transfers: ReadonlySet<string>;
   neverPosted: ReadonlySet<string>;
   /** The rows in the Review list. Only these get a dot. */
@@ -34,6 +35,7 @@ export const TxRows = ({
   names,
   tagNames,
   nets,
+  hits,
   transfers,
   neverPosted,
   reviewIds,
@@ -67,6 +69,7 @@ export const TxRows = ({
           inReview={reviewIds.has(t.id)}
           shownCents={shown.get(t.id)}
           shownAsNet={partial.has(t.id)}
+          hit={hits?.get(t.id)}
           selected={t.id === selectedId}
           leaving={leaving.has(t.id)}
           pickerOpen={t.id === pickerId}
