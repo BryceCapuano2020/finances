@@ -1,4 +1,3 @@
-import { firstRunOf } from "@finances/core";
 import { type ReactNode, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider, preloadLayers } from "./components/Layers.tsx";
@@ -12,11 +11,11 @@ import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
-import { objectOfPath, roomOf as pageRoomOf, pageTitle, panelObject } from "./lib/hashRoute.ts";
-import { coreSnapshot } from "./lib/merchant.ts";
+import { objectOfPath, pageTitle, panelObject } from "./lib/hashRoute.ts";
 import { objectName } from "./lib/objectName.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
-import { PrefetchAfterPaint, Room, roomOf } from "./rooms.tsx";
+import { startOf } from "./lib/start.ts";
+import { PrefetchAfterPaint, Room, shownRoom } from "./rooms.tsx";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 
 const Frame = ({
@@ -66,11 +65,13 @@ const Shell = () => {
   useRouteEffects(title);
   useFocusParam();
   const reviewWaiting = needsReviewCount(snapshot) > 0;
-  const start = firstRunOf(
-    coreSnapshot({ ...snapshot, accounts: allAccounts }),
-    plaidItemsFailed ? null : plaidItems.length,
-  );
-  const firstRun = start !== null && pageRoomOf(route)?.id !== "settings";
+  const start = startOf({
+    snapshot: { ...snapshot, accounts: allAccounts },
+    plaidItems,
+    plaidItemsFailed,
+  });
+  const room = shownRoom(route, start);
+  const firstRun = room === "first-run";
   return (
     <Frame
       route={route}
@@ -91,7 +92,7 @@ const Shell = () => {
       <RouteStage routeKey={route}>
         <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={title}>
           <Suspense fallback={<Skeleton />}>
-            <Room room={firstRun ? "first-run" : roomOf(route)} />
+            <Room room={room} />
             <PrefetchAfterPaint more={preloadLayers} />
           </Suspense>
           {panelObject(location.params) && !firstRun ? (
