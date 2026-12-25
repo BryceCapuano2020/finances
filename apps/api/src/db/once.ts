@@ -39,6 +39,7 @@ const firstAdd = async (db: D1Database, asked: AddTransaction) => {
     String([...tags].sort()) === String([...(asked.tag_ids ?? [])].sort()) &&
     (made
       ? account?.name === made.name &&
+        account.type === (made.type ?? "cash") &&
         account.balance_cents === (made.balance_now_cents ?? 0) - asked.amount_cents
       : row.account_id === asked.account_id);
   return same

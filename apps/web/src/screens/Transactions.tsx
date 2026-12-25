@@ -585,7 +585,7 @@ export const Transactions = () => {
         >
           Select
         </button>
-        <Button className="add-entry" onClick={() => setAdding(true)}>
+        <Button className="add-entry in-head" onClick={() => setAdding(true)}>
           <Plus size={14} strokeWidth={2} aria-hidden="true" />
           Add
         </Button>
@@ -610,6 +610,11 @@ export const Transactions = () => {
         </div>
       ) : null}
       <Filters
+        beside={
+          <Button className="add-entry by-search" aria-label="Add" onClick={() => setAdding(true)}>
+            <Plus size={16} strokeWidth={2} aria-hidden="true" />
+          </Button>
+        }
         query={query}
         accounts={accounts}
         categories={categories}

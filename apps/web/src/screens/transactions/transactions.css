@@ -456,3 +456,22 @@ body:has(.select-bar) .toast-region {
 .add-form .add-wide > * {
   width: 100%;
 }
+.add-entry.by-search {
+  display: none;
+}
+@media (max-width: 480px) {
+  .add-entry.in-head {
+    display: none;
+  }
+  .filters.primary .add-entry.by-search {
+    display: inline-flex;
+    justify-content: center;
+    order: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .filters.primary .search {
+    flex-basis: 200px;
+  }
+}

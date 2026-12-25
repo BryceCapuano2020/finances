@@ -6,6 +6,7 @@ import {
   handEntryMissing,
   isHandDate,
   type NewHandAccount,
+  newHandId,
   withHandEntry,
   withoutHandEntry,
 } from "@finances/core";
@@ -44,6 +45,7 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   const [account, setAccount] = useState(accounts[0]?.value ?? "");
   const [nowCash, setNowCash] = useState("");
   const [error, setError] = useState("");
+  const [id] = useState(() => newHandId(Date.now(), crypto.randomUUID()));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const alive = useAlive();
@@ -55,7 +57,7 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   const nowLabel = made ? handBalanceLabel(made, income) : "";
 
   const add = async (draft: HandEntry): Promise<void> => {
-    const ids = { row: `hand:${crypto.randomUUID()}`, account: `hand:${crypto.randomUUID()}` };
+    const ids = { row: draft.id, account: `hand:${crypto.randomUUID()}` };
     const name = draft.merchant.trim();
     try {
       let changeId: string | null = null;
@@ -98,6 +100,7 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
     const nowCents = made && nowCash.trim() ? dollarsToCents(nowCash) : 0;
     if (nowCents === null) return setError(`Enter ${nowLabel} as an amount`);
     const draft: HandEntry = {
+      id,
       accountId: made ? null : account,
       newAccount: made,
       nowCents,

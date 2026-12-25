@@ -12,7 +12,13 @@ import type { OverridableLedger } from "../db/ledger.ts";
 import { isoDate } from "../parse.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
 
+const CLIENT_ID = /^hand:[0-9a-f-]{36}$/;
+
+const clientId = (value: unknown): string | null | undefined =>
+  value === undefined ? undefined : CLIENT_ID.test(String(value)) ? String(value) : null;
+
 interface Body {
+  id?: unknown;
   account_id?: unknown;
   new_account?: unknown;
   date?: unknown;
@@ -38,6 +44,8 @@ export const ledgerAddRoutes = (
     if (!made && typeof account_id !== "string") return badRequest("body needs an account");
     if (category_id !== undefined && category_id !== null && typeof category_id !== "string")
       return badRequest("category_id must be an id");
+    const id = clientId(body.id);
+    if (id === null) return badRequest("id must be a hand id");
     const now = body.balance_now_cents;
     if (now !== undefined && !Number.isSafeInteger(now))
       return badRequest("balance_now_cents must be cents");
@@ -46,6 +54,7 @@ export const ledgerAddRoutes = (
       amount_cents: amount_cents as number,
       merchant,
       date,
+      id,
       ...(typeof category_id === "string" ? { category_id } : {}),
     });
     const outcome = await store().run(addTransaction, {

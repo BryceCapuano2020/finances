@@ -48,3 +48,31 @@ test("Add stays reachable above a phone keyboard", async ({ page }) => {
   await save.click();
   await expect(form(page)).toBeHidden();
 });
+
+test("the phone keeps Add beside the search box, also with a long review count", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTransactionRows(page);
+  const count = page.getByText(/^\d+ to review$/).first();
+  await count.evaluate((node) => {
+    node.textContent = "188 to review";
+  });
+  const box = async (name: string) => {
+    const found = page.getByRole(name === "Add" ? "button" : "searchbox", {
+      name,
+      exact: true,
+    });
+    const at = await found.boundingBox();
+    if (!at) throw new Error(`no box for ${name}`);
+    return at;
+  };
+  const add = await box("Add");
+  const search = await box("Search");
+  const title = await page.locator("main h1").boundingBox();
+  const counted = await count.boundingBox();
+  expect(Math.min(add.width, add.height)).toBeGreaterThanOrEqual(44);
+  expect(add.x).toBeGreaterThanOrEqual(search.x + search.width);
+  expect(Math.abs(add.y + add.height / 2 - (search.y + search.height / 2))).toBeLessThan(4);
+  expect(Math.abs((counted?.y ?? 0) - (title?.y ?? 99))).toBeLessThan(24);
+});

@@ -1,7 +1,7 @@
 import { type AddTransaction, categorize, type IsoDate, type Transaction } from "@finances/core";
 import type { OverridableLedger } from "./ledger.ts";
 
-type Named = Pick<
+type Named = { id?: string | undefined } & Pick<
   AddTransaction,
   "account_id" | "amount_cents" | "merchant" | "category_id" | "notes"
 > & { date?: IsoDate; tag_ids?: string[] };
@@ -28,9 +28,15 @@ const ruledBy = async (
 export const addedRow = async (
   ledger: OverridableLedger,
   today: IsoDate,
-  { date = today, category_id, notes, tag_ids = [], ...named }: Named,
+  {
+    id = `hand:${crypto.randomUUID()}`,
+    date = today,
+    category_id,
+    notes,
+    tag_ids = [],
+    ...named
+  }: Named,
 ): Promise<AddTransaction> => {
-  const id = `hand:${crypto.randomUUID()}`;
   const merchant = named.merchant.trim();
   const ruled = category_id
     ? {}

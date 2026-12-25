@@ -5,6 +5,7 @@ export type NewHandAccount = (typeof NEW_HAND_ACCOUNTS)[number];
 export const newHandName = (type: NewHandAccount) => (type === "cash" ? "Cash" : "Other");
 
 export interface HandEntry {
+  id: string;
   accountId: string | null;
   newAccount: NewHandAccount | null;
   nowCents: Cents;
@@ -44,6 +45,7 @@ export const handEntryMissing = (entry: { cents: Cents; merchant: string; chosen
 };
 
 export const handEntryBody = (entry: HandEntry) => ({
+  id: entry.id,
   ...(entry.newAccount
     ? { new_account: entry.newAccount, balance_now_cents: entry.nowCents }
     : { account_id: entry.accountId as string }),
@@ -56,8 +58,9 @@ export const handEntryBody = (entry: HandEntry) => ({
 export const withHandEntry = (
   snapshot: Snapshot,
   entry: HandEntry,
-  ids: { row: string; account: string },
+  ids: { account: string },
 ): Snapshot => {
+  if (snapshot.transactions.some((t) => t.id === entry.id)) return snapshot;
   const { amount_cents: amountCents, merchant } = handEntryBody(entry);
   const accountId = entry.newAccount ? ids.account : (entry.accountId as string);
   const made: Account[] = entry.newAccount
@@ -83,7 +86,7 @@ export const withHandEntry = (
     ),
     transactions: [
       {
-        id: ids.row,
+        id: entry.id,
         accountId,
         date: entry.date,
         amountCents,
