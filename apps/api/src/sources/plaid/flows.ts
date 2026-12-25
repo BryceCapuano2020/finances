@@ -166,6 +166,7 @@ export const syncFlows = async (
   accessToken: string,
   accountIds: string[],
   today: IsoDate,
+  at = new Date().toISOString(),
 ): Promise<number> => {
   const ids = accountIds.map((id) => `plaid:${id}`);
   const start = await startDate(db, ids, today);
@@ -176,7 +177,7 @@ export const syncFlows = async (
   const pending = new Map<string, IsoDate>();
   let offset = 0;
   const seen = new Set<string>();
-  const totals = new Set<number>();
+  let pages = 0;
   for (let total = 1; offset < total; ) {
     const page = await api<{
       investment_transactions: PlaidInvestmentTransaction[];
@@ -188,7 +189,7 @@ export const syncFlows = async (
       options: { account_ids: accountIds, count: PAGE_SIZE, offset },
     });
     for (const t of page.investment_transactions) {
-      seen.add(t.investment_transaction_id);
+      seen.add(`plaid:${t.investment_transaction_id}`);
       const id = `plaid:${t.account_id}`;
       const first = earliest.get(id);
       if (!first || t.date < first) earliest.set(id, t.date);
@@ -198,7 +199,7 @@ export const syncFlows = async (
       else if (cents !== null) found.push(mapFlow(t, cents));
     }
     total = page.total_investment_transactions;
-    totals.add(total);
+    pages += 1;
     offset += page.investment_transactions.length;
     if (page.investment_transactions.length === 0 && offset < total)
       throw new Error("the bank's answer stopped short");
@@ -210,19 +211,14 @@ export const syncFlows = async (
   const flows = found.filter(
     (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date < decided),
   );
-  const listed = found.flatMap((f) => (twice.has(f.plaidId) ? [] : f.plaidId));
+  // A list read in pages can skip a row at a border, which then only looks gone.
+  const gone =
+    pages === 1
+      ? await removeUnlisted(db, { seen: [...seen], earliest, floor: decided, today, at })
+      : [];
   await db.batch([
     removeFlows(db, twice),
-    // A list that changed between pages can skip a row, which then only looks gone.
-    ...(totals.size === 1 && seen.size === offset
-      ? removeUnlisted(db, {
-          accountIds: ids,
-          plaidIds: listed,
-          earliest,
-          floor: decided,
-          today,
-        })
-      : []),
+    ...gone,
     ...flowWrites(db, flows),
     ...depositReadWrites(db, ids, earliest, today),
     ...unclearWrites(db, ids, unclear, pending),

@@ -34,7 +34,10 @@ const investmentFlows = async (deps: ConfirmDeps, item: PlaidItem, accounts: str
     .bind(JSON.stringify(accounts))
     .all<{ external_id: string }>();
   const ids = results.map((r) => r.external_id);
-  if (ids.length) await syncFlows(deps.api, deps.db, item.accessToken, ids, todayIso(deps.now));
+  if (ids.length) {
+    const at = deps.now.toISOString();
+    await syncFlows(deps.api, deps.db, item.accessToken, ids, todayIso(deps.now), at);
+  }
 };
 
 export const finishHeld = async (

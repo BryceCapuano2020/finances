@@ -35,7 +35,7 @@ const sync = async (rows: PlaidInvestmentTransaction[], today = "2030-10-31") =>
 it("counts a deposit listed again under a new id once", async () => {
   await sync([old, recent]);
   const again = { ...recent, investment_transaction_id: "again" };
-  expect(await sync([again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20"]);
+  expect(await sync([inside, again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20"]);
 });
 
 const inside = row("div", "2030-10-02", "dividend");
@@ -52,10 +52,18 @@ it("keeps a row older than every row answered, which the bank may have forgotten
   expect(await sync([], "2030-11-02")).toHaveLength(3);
 });
 
-it("drops a row that is now read as inside the account", async () => {
-  await sync([old, recent]);
-  expect(await sync([{ ...recent, subtype: "dividend" }], "2030-11-01")).toEqual(["2030-01-05"]);
+it("keeps a row of the answer's oldest day, which may be cut in half", async () => {
+  await sync([old, recent, row("other", "2030-10-20")]);
+  expect(await sync([recent, paid], "2030-11-01")).toHaveLength(4);
 });
+
+it.each([{ amount: null }, { type: "unheard of" }])(
+  "keeps a row listed again in a way that cannot be read, %o",
+  async (change) => {
+    await sync([old, recent]);
+    expect(await sync([inside, { ...recent, ...change }], "2030-11-01")).toHaveLength(2);
+  },
+);
 
 it("keeps older rows when a whole read is answered short", async () => {
   await sync([old, recent]);
@@ -82,12 +90,32 @@ it("keeps a buy listed again near the first day asked, rather than lose it", asy
   expect(await sync([inside, again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-05"]);
 });
 
-it("drops nothing when the bank's list changed between pages", async () => {
-  await sync([old, recent, paid]);
+it("drops nothing on an answer of more than one page", async () => {
+  await sync([old, recent]);
   const pages = [
-    { investment_transactions: [inside], total_investment_transactions: 3 },
+    { investment_transactions: [inside], total_investment_transactions: 2 },
     { investment_transactions: [paid], total_investment_transactions: 2 },
   ];
   await syncFlows(async () => pages.shift() as never, db, "access", ["a1"], "2030-11-01");
   expect(await investmentFlows(db, "2000-01-01", "2100-01-01")).toHaveLength(3);
+});
+
+it("writes what the bank removed to the change log", async () => {
+  await sync([old, recent]);
+  await sync([inside], "2030-11-01");
+  const { results } = await db
+    .prepare(
+      `SELECT b.summary, b.counts_json, r.label, r.label_date, r.amount_cents
+       FROM change_rows r JOIN change_batches b ON b.id = r.batch_id`,
+    )
+    .all();
+  expect(results).toEqual([
+    {
+      summary: "Removed by the bank",
+      counts_json: '{"added":0,"updated":0,"removed":1}',
+      label: "IRA",
+      label_date: "2030-10-20",
+      amount_cents: 50000,
+    },
+  ]);
 });
