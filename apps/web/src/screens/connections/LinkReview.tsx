@@ -13,7 +13,7 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
-import { footerText } from "../../lib/plaidReview.ts";
+import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
 import { NetWorth, ReplacedBy } from "./ReplacedBy.tsx";
@@ -150,6 +150,7 @@ export const LinkReview = () => {
                 account={a}
                 pick={review.picks[a.plaidAccount]}
                 part={Boolean(review.partOf[a.plaidAccount])}
+                waits={waitsForBank(preview, a)}
                 accepted={review.accepted}
                 nameOf={review.nameOf}
                 onPick={(value) => review.pick(a.plaidAccount, value)}

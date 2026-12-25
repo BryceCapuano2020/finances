@@ -63,6 +63,7 @@ export const ReviewAccount = ({
   account,
   pick,
   part,
+  waits,
   accepted,
   nameOf,
   onPick,
@@ -71,6 +72,7 @@ export const ReviewAccount = ({
   account: Account;
   pick: string | null | undefined;
   part?: boolean;
+  waits?: boolean;
   accepted: ReadonlySet<string>;
   nameOf: (id: string) => string | undefined;
   onPick: (value: string | null) => void;
@@ -91,16 +93,16 @@ export const ReviewAccount = ({
             {account.mask ? <span className="px-ahead-mask">Ending {account.mask}</span> : null}
           </div>
         </div>
-        <Chip tone={TAG_TONES[tag]}>
+        <Chip tone={waits ? "caution" : TAG_TONES[tag]}>
           {tag === "pick" ? (
             <TriangleAlert aria-hidden="true" strokeWidth={2} />
           ) : (
             <CircleCheck aria-hidden="true" strokeWidth={2} />
           )}
-          {TAG_LABELS[tag]}
+          {waits ? "Waiting for the bank" : TAG_LABELS[tag]}
         </Chip>
       </div>
-      <div className="px-match" hidden={part}>
+      <div className="px-match" hidden={part || waits}>
         <div className="px-label">Matches</div>
         <div className="px-opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
           {options.map((o) => {

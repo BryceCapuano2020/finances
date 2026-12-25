@@ -90,6 +90,9 @@ for (const size of [
     const { card, worth } = await open(page, preview, sent);
     await expect(card.getByRole("checkbox", { name: /401/ })).toBeDisabled();
     await expect(worth).toContainText("$90,000");
+    const waiting = page.getByRole("region", { name: "401(k)", exact: true });
+    await expect(waiting).toContainText("Waiting for the bank");
+    await expect(waiting.getByRole("radio")).toHaveCount(0);
     const confirm = page.getByRole("button", { name: "Confirm" });
     await expect(confirm).toBeDisabled();
     await expect(page.getByText("Ready", { exact: true })).toHaveCount(0);

@@ -14,6 +14,7 @@ import {
   tickNone,
   tickPart,
   untickFor,
+  waitsForBank,
 } from "../lib/plaidReview.ts";
 
 export type ReviewStatus = "loading" | "ready" | "linking" | "failed" | "saved" | "discarded";
@@ -83,7 +84,13 @@ export const useLinkReview = (itemId: string) => {
           return;
         }
         setPreview(loaded);
-        setPicks(initialPicks(loaded.accounts));
+        const held = loaded.accounts.filter((a) => waitsForBank(loaded, a));
+        setPicks(
+          initialPicks(
+            loaded.accounts,
+            held.map((a) => a.plaidAccount),
+          ),
+        );
         setAccepted(defaultAccepted(loaded.accounts));
         setReplaced(NOTHING_REPLACED);
         setStatus("ready");

@@ -58,11 +58,18 @@ export interface Option {
 
 const NEW_ACCOUNT = "New account";
 
-export const initialPicks = (accounts: ReviewAccount[]): Picks =>
+export const waitsForBank = (preview: LinkPreview, a: ReviewAccount): boolean =>
+  Boolean(preview.wholes?.length) && a.type === "investment" && a.cents === null;
+
+export const initialPicks = (accounts: ReviewAccount[], held: string[] = []): Picks =>
   Object.fromEntries(
     accounts.map((a) => [
       a.plaidAccount,
-      a.match.kind === "sure" ? a.match.monarch : a.match.kind === "new" ? null : undefined,
+      held.includes(a.plaidAccount) || a.match.kind === "new"
+        ? null
+        : a.match.kind === "sure"
+          ? a.match.monarch
+          : undefined,
     ]),
   );
 
