@@ -69,7 +69,33 @@ const reopenWholes = (db: D1Database, parts: string) => {
   };
 };
 
+const ACCOUNT_LISTS = [
+  ["rules", "criteria_json", "accountIds"],
+  ["saved_filters", "query_json", "accountIds"],
+  ["saved_filters", "query_json", "exceptAccountIds"],
+] as const;
+
+/** A part that goes with its bank comes off whatever still names the account it was part of. */
+const forgetParts = (db: D1Database, ids: string) =>
+  ACCOUNT_LISTS.map(([table, column, key]) => {
+    const list = `json_each(${table}.${column}, '$.${key}')`;
+    const gone = `SELECT id FROM accounts WHERE id ${ANY_OF}
+      AND id IN (SELECT value FROM ${list}) AND part_of IN (SELECT value FROM ${list})`;
+    const where = `EXISTS (${gone})`;
+    return {
+      capture: capture(table, `SELECT id AS k0 FROM ${table} WHERE ${where}`, ids),
+      statement: db
+        .prepare(
+          `UPDATE ${table} SET ${column} = json_set(${column}, '$.${key}', json((
+             SELECT json_group_array(value) FROM ${list} WHERE value NOT IN (${gone}))))
+           WHERE ${where}`,
+        )
+        .bind(ids, ids),
+    };
+  });
+
 export const bankAccounts = (db: D1Database, ids: string) => [
+  ...forgetParts(db, ids),
   reopenWholes(db, ids),
   removal(db, LINKS_TABLE, "plaid_account_id AS k0", `plaid_account_id ${ANY_OF}`, ids),
   removal(db, "accounts", "id AS k0", `id ${ANY_OF}`, ids),

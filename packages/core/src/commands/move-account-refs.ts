@@ -19,13 +19,23 @@ export const moveAccountRefsArgs: Args = {
   schedule_ids: { kind: "list", of: { kind: "id" }, optional: true },
 };
 
-const rowsOf = ({ rule_ids, filter_ids, schedule_ids = [] }: MoveAccountRefs) => [
+export const namingRows = ({
+  rule_ids = [],
+  filter_ids = [],
+}: {
+  rule_ids?: string[];
+  filter_ids?: string[];
+}) => [
   ...rule_ids.map((id) => ({ table: "rules", key: { id }, column: "criteria_json" })),
   ...filter_ids.map((id) => ({ table: "saved_filters", key: { id }, column: "query_json" })),
+];
+
+const rowsOf = ({ schedule_ids = [], ...input }: MoveAccountRefs) => [
+  ...namingRows(input),
   ...schedule_ids.map((id) => ({ table: "schedule_entries", key: { id }, column: "account_id" })),
 ];
 
-export const renamedAccounts = (json: string, to: Map<string, string[]>) => {
+const renamedAccounts = (json: string, to: Map<string, string[]>) => {
   const parsed = JSON.parse(json) as Record<string, unknown> & {
     accountIds?: string[];
     exceptAccountIds?: string[];
@@ -38,6 +48,17 @@ export const renamedAccounts = (json: string, to: Map<string, string[]>) => {
   });
   return lists.length ? JSON.stringify({ ...parsed, ...Object.fromEntries(lists) }) : null;
 };
+
+export const renameOps = (
+  rows: (ChangeRecord | null)[],
+  refs: ReturnType<typeof namingRows>,
+  to: Map<string, string[]>,
+): Op[] =>
+  refs.flatMap(({ table, key, column }, i): Op[] => {
+    const json = rows[i]?.[column];
+    const next = typeof json === "string" ? renamedAccounts(json, to) : null;
+    return next ? [{ kind: "update", table, key, values: { [column]: next } }] : [];
+  });
 
 // Linking gives an account a new id. Rules and saved filters that name the old one move with it.
 export const moveAccountRefs: Command<MoveAccountRefs> = {
