@@ -316,3 +316,35 @@ it("adds up as the full history does after any edit, once the new read is in", (
     { numRuns: 20_000 },
   );
 }, 600_000);
+
+describe("an edit that changes what bills took from the older totals", () => {
+  const bill = { id: "box", categoryId: "food" } as NonNullable<Snapshot["schedule"]>[number];
+  const loaded = windowed(
+    household([row("old", -10, -4000), row("new", 3, -2000)], { schedule: [bill] }),
+    FROM,
+  );
+  const fixed = (id: string) =>
+    loaded.categories.map((c) => (c.id === id ? { ...c, variability: "fixed" as const } : c));
+
+  it("reads again when the schedule changes", () => {
+    expect(editCrossesOlder(loaded, { ...loaded, schedule: [] })).toBe(true);
+  });
+
+  it("reads again when a category becomes fixed or stops being fixed", () => {
+    const after = { ...loaded, categories: fixed("food") };
+    expect([editCrossesOlder(loaded, after), editCrossesOlder(after, loaded)]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("keeps the totals when a category is only renamed", () => {
+    const categories = loaded.categories.map((c) => ({ ...c, name: `${c.name}!` }));
+    expect(editCrossesOlder(loaded, { ...loaded, categories })).toBe(false);
+  });
+
+  it("keeps a snapshot that holds no older totals", () => {
+    const whole = household([row("new", 3, -2000)], { schedule: [bill] });
+    expect(editCrossesOlder(whole, { ...whole, schedule: [] })).toBe(false);
+  });
+});

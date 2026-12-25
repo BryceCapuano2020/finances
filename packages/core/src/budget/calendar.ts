@@ -6,7 +6,7 @@ import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
 import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
-import { lessBillMoney, withoutBillMoney } from "./bill-money.ts";
+import { lessBillMoney, lessOlderBills, withoutBillMoney } from "./bill-money.ts";
 import { duesIn, liveEntries, monthBills, owedBills } from "./dues.ts";
 import { olderKeeping, olderWhere } from "./older-range.ts";
 import { countedSpending, spentCents } from "./spend.ts";
@@ -220,16 +220,15 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const pinned = pinUnposted(snapshot);
   const counted = lessBillMoney(pinned, countedTransactions(pinned, true)).filter(kept);
   const parts = new Set(counted.map((t) => t.splitOf ?? t.id));
-  const rest = withoutBillMoney(snapshot);
-  const left = new Map(rest.transactions.map((t) => [t.id, t]));
+  const left = new Map(withoutBillMoney(snapshot).transactions.map((t) => [t.id, t]));
   const rows = pinned.transactions
     .filter((t) => (kept(t) && !paired.has(t.id)) || parts.has(t.id))
     .map(({ splits, ...t }) => left.get(t.id) ?? { ...t, amountCents: 0 });
   return {
     ...pinned,
-    ...(rest.older
+    ...(pinned.older
       ? {
-          older: olderWhere(rest.older, (t) => {
+          older: olderWhere(lessOlderBills(pinned.older), (t) => {
             const counts = t.part === undefined ? t : { categoryId: t.part };
             return kept(counts) && !t.paired;
           }),

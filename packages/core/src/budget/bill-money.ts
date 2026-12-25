@@ -42,13 +42,14 @@ const reduced = (t: Transaction, cents: number): Transaction => {
   return { ...t, amountCents: t.amountCents + cents, ...(splits ? { splits } : {}) };
 };
 
-const lessOlderBills = (
+export const lessOlderBills = (
   older: OlderSpend,
-  fixed: (categoryId: string | null) => boolean,
+  skips: (categoryId: string | null) => boolean = () => false,
 ): OlderSpend => {
   const less = <T extends OlderSpend["totals"][number]>(total: T): T => {
     const { bill, ...held } = total;
-    return bill && !fixed(total.categoryId) ? ({ ...held, cents: total.cents - bill } as T) : total;
+    const filed = total.filedAs === undefined ? total.categoryId : total.filedAs;
+    return bill && !skips(filed) ? ({ ...held, cents: total.cents - bill } as T) : total;
   };
   return {
     ...older,

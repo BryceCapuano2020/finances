@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { categoryAverages } from "../budget/averages.ts";
 import { withoutBillMoney } from "../budget/bill-money.ts";
 import { includedFlexible } from "../budget/flexible.ts";
 import { monthSpendByCategory } from "../budget/older.ts";
-import type { ScheduleEntry, Snapshot, Transaction } from "../domain.ts";
+import type { Snapshot, Transaction } from "../domain.ts";
 import { historyStart, windowed } from "../index.ts";
 import { category, tx, withSnapshot } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import type { ScheduleEntry } from "../schedule/index.ts";
 
 const TODAY = "2031-07-15";
 
@@ -167,6 +169,46 @@ describe("money a bill took before the loaded rows", () => {
   });
 });
 
+describe("a split bill payment filed in a fixed category", () => {
+  const split: Snapshot = {
+    ...full,
+    categories: [
+      ...full.categories,
+      category({ id: "fun", variability: "flexible" }),
+      category({ id: "rent", variability: "fixed" }),
+    ],
+    transactions: full.transactions.map((t) =>
+      t.merchant === "Lantern Box"
+        ? {
+            ...t,
+            categoryId: "rent",
+            splits: [
+              { categoryId: "food", amountCents: -2000 },
+              { categoryId: "fun", amountCents: -1000 },
+            ],
+          }
+        : t,
+    ),
+  };
+  const read: Snapshot = JSON.parse(JSON.stringify(windowed(split, historyStart(TODAY))));
+
+  it("keeps the plan averages of the full history", () => {
+    const averages = (s: Snapshot) => categoryAverages(withoutBillMoney(s), "2030-07", TODAY);
+    expect(averages(read)).toEqual(averages(split));
+  });
+
+  it("still comes off last year's flexible figure", () => {
+    const last = comparePeriod(
+      includedFlexible(read),
+      periodOf("year", TODAY),
+      TODAY,
+      "previous",
+      historyStart(TODAY),
+    );
+    expect(last.referenceTotalCents).toBe(60_000);
+  });
+});
+
 describe("many households with a bill, read loaded and in full", () => {
   const households = Array.from({ length: 120 }, (_, i) => household(i + 1));
   const load = (s: Snapshot): Snapshot =>
@@ -178,11 +220,12 @@ describe("many households with a bill, read loaded and in full", () => {
         (["year", "month", "week"] as const).flatMap((kind) =>
           (["usual", "previous", "lastYear"] as const).map((to) => {
             const period = periodOf(kind, TODAY);
-            const c = comparePeriod(includedFlexible(s), period, TODAY, to, windowStart);
-            return [kind, to, c.referenceTotalCents, c.complete];
+            const from = to === "usual" && s === full ? undefined : windowStart;
+            const c = comparePeriod(includedFlexible(s), period, TODAY, to, from);
+            return [kind, to, c.referenceTotalCents, c.referenceComplete];
           }),
         );
-      expect(read(load(full), historyStart(TODAY))).toEqual(read(full));
+      expect(read(load(full), historyStart(TODAY))).toEqual(read(full, "2000-01-01"));
     }
   });
 
