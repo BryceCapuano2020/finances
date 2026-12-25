@@ -46,7 +46,7 @@ export const personPage: View = (context, params: Params = {}) => {
     (all ||
       personRows(base.snapshot, id).length < SHOWN ||
       !personStartKnown(base.snapshot, id, today));
-  const ranked = longerRows(base, params, lacking, since);
+  const ranked = longerRows(base, params, lacking);
   const view = ranked.view;
   const { snapshot } = view;
   const rows = personRows(snapshot, id);
