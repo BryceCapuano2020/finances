@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDisplayName, accountRowName } from "./name.ts";
+import { accountDisplayName, accountMask, accountRowName } from "./name.ts";
 
 const base = {
   name: "Plaid Checking",
@@ -153,4 +153,12 @@ describe("accountRowName", () => {
     expect(accountRowName({ ...base, name: "Checking" })).toBe("Checking");
     expect(accountRowName({ ...base, name: "x", userName: "Joint", mask: "1001" })).toBe("Joint");
   });
+});
+
+it.each(["401k", "403b", "457b", "401a"])("keeps the plan kind %s in a name", (kind) => {
+  const account = { name: `Work ${kind}`, institution: "Test Bank", type: "investment" } as const;
+  expect(accountMask(account)).toBeUndefined();
+  const shown = accountDisplayName({ ...account, mask: "0007" });
+  expect(shown.toLowerCase()).toBe(`work ${kind} 0007`);
+  expect(accountDisplayName({ ...account, name: shown, mask: "0007" })).toBe(shown);
 });

@@ -5,7 +5,7 @@ type NameInput = Pick<Account, "name" | "institution" | "type"> &
 
 const MASK_SUFFIX = /[\s\-–]*[(]?(?:x{2,}|\*{2,}|…|\.{3}|#)?\s*\d{4}[)]?$/i;
 const PAREN_MASK = /\s*\(\s*(?:\.{3}|…|x+|\*+)\s*([a-z0-9]{4})\s*\)\s*$/i;
-const PLAIN_MASK = /\s((?=[a-z]*\d)[a-z0-9]{4})$/i;
+const PLAIN_MASK = /\s((?!(?:401[ak]|403b|457b)$)(?=[a-z]*\d)[a-z0-9]{4})$/i;
 const IMPORT_TAG = /\s*\(from [^)]*\)\s*$/i;
 const PRODUCT_WORDS = new Set([
   "roth",
