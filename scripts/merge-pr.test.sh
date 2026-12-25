@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^in_tree()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -505,8 +505,8 @@ while [ $# -gt 0 ]; do [ "$1" != --jq ] || filter="$2"; shift; done
 sha="${all#*head_sha=}" sha="${sha%%&*}"
 case "$all" in
   *workflows/ios.yml/runs*) echo "ios-$sha" ;;
-  *workflows/ci.yml/runs*) [ -n "${IOS:-}" ] || exit 1; echo "web-$sha" ;;
-  *actions/runs/web-*) sha="${all#*runs/web-}"; for job in check "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)"; do echo "$job|completed|success|${sha%%/*}"; done ;;
+  *workflows/ci.yml/runs*) [ -n "${IOS:-}${GITHUB_RUN:-}" ] || exit 1; [ "${GITHUB_RUN:-}" = missing ] || echo "web-$sha" ;;
+  *actions/runs/web-*) sha="${all#*runs/web-}"; for job in check "e2e (1)" "e2e (2)" "e2e (3)" "e2e (4)"; do echo "$job|completed|$([ "${GITHUB_RUN:-}" = red ] && echo failure || echo success)|${sha%%/*}"; done ;;
   *actions/runs/ios-*)
     sha="${all#*runs/ios-}"; sha="${sha%%/*}"
     echo "touched|completed|success|$sha"
@@ -539,11 +539,15 @@ case "$*" in
     case "${BROKEN:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) add e2e/x.e2e.ts:1:1 x ;; esac
     case "${ONCE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     case "${SHARED:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/suite.ts:2:28 shared ;; esac
+    case "${SILENT:-}:$*" in ?*:*--reporter=list*) exit 0 ;; esac
     case "$*" in *--reporter=list*)
       for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared'; do
-        printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
+        ran=false
+        case " $* " in *" e2e "* | *" ${id%%:*} "*) ran=true ;; *" e2e/holdout "*) case "$id" in e2e/holdout/*) ran=true ;; esac ;; esac
+        ! $ran || printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
       done ;;
     esac
+    case "${GUILTY:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     if [ -n "${HIDDEN:-}" ] && [ -e e2e/holdout/feat/q.e2e.ts ]; then
       case "$*" in *--shard=* | *e2e/holdout* | *" e2e")
         if eval "$HIDDEN"; then add "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1" 'purple walrus'; fi ;;
@@ -553,8 +557,8 @@ case "$*" in
     [ "$n" -eq 0 ] || { printf "  $n failed\n$out"; case "$*" in *--shard=*) printf '%b' "${CUT:-}" ;; esac; exit 1; }
     case "$*" in *--shard=*) echo "  1 passed (1s)" ;; esac
     case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
-    [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
-    [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
+    [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
+    [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e "$BOX/ci_fails" ] || [ -d ../../node_modules ] || exit 1 ;;
 esac
 NPX
@@ -798,6 +802,25 @@ run="$(CUT="$stop" BROKEN=1 PRS=1 lock_wait : 1)"
 expect "a single PR stopped early on ordinary tests merges nothing" "$(merges)" ""
 run="$(CUT="$stop" BROKEN=1 lock_wait : 1 2)"
 expect "an early stop on ordinary tests splits the batch rather than rerunning files" "$(said '^Splitting the batch in half\.$')" 1
+run="$(ONCE=1 SILENT=1 PRS=1 lock_wait : 1)"
+expect "an empty rerun that exits well merges nothing" "$(merges)" ""
+run="$(ONCE=1 SILENT=1 lock_wait : 1 2)"
+expect "empty reruns merge no batch" "$(merges)" ""
+run="$(ONCE=1 CUT='  12 did not run\n' PRS=1 lock_wait : 1)"
+expect "a first run with tests that did not run merges nothing and fails nothing" "$(judged) $(said '^text error .*A test got no result')" "rc=1 merged[] fails: 0 public=0 1"
+outer='  1 error was not a part of any test, see above for details\n'
+run="$(ONCE=1 CUT="$outer" PRS=1 lock_wait : 1)"
+expect "a first run with an error outside any test merges nothing" "$(judged)" "rc=1 merged[] fails: 0 public=0"
+run="$(ONCE=1 CUT="$outer" lock_wait : 1 2)"
+expect "a flaky batch with an error outside any test is not merged as it is" "$(said '^Splitting the batch in half\.$')" 1
+run="$(GUILTY=1 CUT="$outer" lock_wait : 1 2)"
+expect "an innocent PR beside a guilty one still merges after an error outside any test" "$(merges)" "merge 1 "
+run="$(GUILTY=1 lock_wait : 1 2)"
+expect "an innocent PR beside a guilty one still merges" "$(merges)" "merge 1 "
+run="$(ONCE=1 SHARED=1 PRS=1 lock_wait : 1)"
+expect "a failure in a helper file that was never run again merges nothing" "$(merges)" ""
+run="$(BROKEN=1 PRS=1 lock_wait : 1)"
+expect "a visible test that fails twice in an untouched file still merges after a full first run" "$(merges)" "merge 1 "
 run="$(HIDDEN='[ -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
 expect "a new check that cannot load on main still fails its PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 run="$(HIDDEN='[ -e ../../file2 ] || { [ -e ../../file1 ] || exit 1; false; }' lock_wait : 1 2)"
@@ -919,6 +942,23 @@ placed() (
   ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
 )
 expect "a carried feature brings its e2e checks and no unit checks" "$(placed)" "own core own api other own "
+
+run="$(GITHUB_RUN=green BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+expect "a check that fails twice in an untouched file merges on a green GitHub run" "$(merges)" "merge 1 "
+for state in red missing; do
+  run="$(GITHUB_RUN=$state BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+  expect "and is held on a $state GitHub run" "$(head -n 1 <<<"$run" | cut -d' ' -f1) $(merges)$(said '^PR 1 is held: its cloud run') $(said '^Testing ')" "rc=1 1 0"
+done
+
+short='perl -pi -e "s/^stage_limit=1800\$/stage_limit=20/" "$BOX/run/scripts/merge-pr.sh" && touch "$BOX/e2e_fails"'
+hang='/bin/sleep 90'
+unfinished() { echo "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run") $(said '^text error .*The check did not finish')"; }
+run="$(BEFORE="$short" DURING1="$hang" PRS=1 lock_wait : 1)"
+expect "a run whose check did not finish does not merge on a flaky failure" "$(unfinished)" "rc=1 merged[] fails: 0 1"
+run="$(BEFORE="$short" DURING1="$hang" RERUN1='rm "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
+expect "nor after a rerun that passes" "$(unfinished)" "rc=1 merged[] fails: 0 1"
+run="$(BEFORE="$short" DURING1="$hang" RERUN2='rm "$BOX/e2e_fails"' lock_wait : 1 2)"
+expect "nor does a batch that no PR fails alone" "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run")" "rc=1 merged[] fails: 0"
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
