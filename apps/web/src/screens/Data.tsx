@@ -1,20 +1,14 @@
-import { useRef, useState } from "react";
-import { ApiError, checkDownload, errorMessage } from "../api.ts";
+import type { DeletionFigure } from "@finances/core";
+import { useEffect, useState } from "react";
+import { getJson } from "../api.ts";
 import { Button } from "../components/Button.tsx";
-import { useToast } from "../components/Toast.tsx";
+import { useLayers } from "../components/Layers.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { createGate } from "../lib/exclusive.ts";
-
-const PRESS_AGAIN_AFTER_MS = 2000;
+import { ExportButton, JSON_EXPORT } from "./data/ExportButton.tsx";
 
 const FILES = [
-  {
-    label: "All data",
-    format: "JSON",
-    name: "Export all data as JSON",
-    href: "/api/data/export.json",
-  },
+  { label: "All data", format: "JSON", ...JSON_EXPORT },
   {
     label: "Transactions",
     format: "CSV",
@@ -23,46 +17,53 @@ const FILES = [
   },
 ];
 
-const save = (href: string) => {
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = "";
-  link.click();
-};
+interface Preview {
+  figures: DeletionFigure[];
+  unfinished: boolean;
+}
 
-const ExportRow = ({ label, format, name, href }: (typeof FILES)[number]) => {
+const DeleteCard = () => {
   const { demo } = useData();
-  const toast = useToast();
-  const gate = useRef(createGate()).current;
-  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const { erasing, setErasing } = useLayers();
+  const open = erasing !== null;
 
-  const start = () =>
-    gate(async () => {
-      setBusy(true);
-      try {
-        await checkDownload(href);
-        save(href);
-        await new Promise((done) => setTimeout(done, PRESS_AGAIN_AFTER_MS));
-      } catch (e) {
-        const server = e instanceof ApiError && e.status >= 500;
-        toast.refuse(server ? "Export failed" : errorMessage(e));
-      }
-      setBusy(false);
-    });
+  useEffect(() => {
+    if (demo || open) return;
+    setFailed(false);
+    let gone = false;
+    getJson<Preview>("/api/data/erase").then(
+      (next) => !gone && setPreview(next),
+      () => !gone && setFailed(true),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [demo, open, tries]);
 
   return (
-    <div className="row-between line">
-      <span>{label}</span>
-      <Button
-        aria-label={name}
-        aria-disabled={busy}
-        disabled={demo}
-        title={demo ? "Not in demo" : undefined}
-        onClick={start}
-      >
-        {format}
-      </Button>
-    </div>
+    <Card title="Delete">
+      <div className="row-between line">
+        {preview?.unfinished ? (
+          <span className="neg">Delete not finished</span>
+        ) : (
+          <span>All data</span>
+        )}
+        {failed ? (
+          <Button onClick={() => setTries(tries + 1)}>Try again</Button>
+        ) : (
+          <Button
+            disabled={demo || !preview}
+            title={demo ? "Not in demo" : undefined}
+            onClick={() => preview && setErasing(preview.figures)}
+          >
+            {preview?.unfinished ? "Finish delete" : "Delete all data"}
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 };
 
@@ -70,9 +71,15 @@ export const Data = () => (
   <>
     <PageHead stable title="Data" />
     <Card title="Export">
-      {FILES.map((file) => (
-        <ExportRow key={file.format} {...file} />
+      {FILES.map(({ label, format, name, href }) => (
+        <div className="row-between line" key={format}>
+          <span>{label}</span>
+          <ExportButton name={name} href={href}>
+            {format}
+          </ExportButton>
+        </div>
       ))}
     </Card>
+    <DeleteCard />
   </>
 );
