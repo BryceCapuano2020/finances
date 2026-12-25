@@ -40,6 +40,7 @@ interface Held {
   accountId: string;
   categoryId: string | null;
   filedAs?: string | null;
+  paired?: boolean;
 }
 
 export const olderWhere = (older: OlderSpend, keep: (t: Held) => boolean): OlderSpend => {
@@ -69,6 +70,11 @@ export const olderKeeping = (
 /** Older history, or none when the first date is not before the loaded rows. */
 export const olderStart = ({ older }: Snapshot): IsoDate | undefined =>
   older && older.firstDate < older.before ? older.firstDate : undefined;
+
+export const rowsSince = (snapshot: Snapshot): IsoDate | undefined =>
+  olderStart(snapshot)
+    ? snapshot.older?.before
+    : snapshot.transactions.map((t) => t.date).sort()[0];
 
 export const firstLoadedMonth = (snapshot: Snapshot): IsoMonth | undefined =>
   [olderStart(snapshot), ...snapshot.transactions.map((t) => t.date)]
