@@ -2,10 +2,10 @@ import {
   type Account,
   accountReturnRows,
   addDays,
-  daysBetween,
   formatPercent,
   type InvestmentPerformance,
   type IsoDate,
+  performanceVisible,
   returnsShown,
   shownRangeEnd,
   shownRangeStart,
@@ -18,6 +18,7 @@ import { sinceDate } from "./dates.ts";
 import { signedBy } from "./format.ts";
 
 export type { InvestmentPerformance, ValuePoint };
+export { performanceVisible };
 
 export interface SeriesPoint {
   date: IsoDate;
@@ -48,20 +49,6 @@ export const percentLabel = (ratio: number | null | undefined): string =>
 
 export const hasHistory = (points: ValuePoint[] | undefined): boolean =>
   new Set((points ?? []).filter((p) => p.valueCents !== 0).map((p) => p.date)).size >= 2;
-
-const MIN_RETURN_DAYS = 30;
-
-const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
-  const valued = (points ?? []).filter((p) => p.valueCents > 0);
-  const first = valued[0];
-  const last = points?.[points.length - 1];
-  return !!first && !!last && daysBetween(first.date, last.date) >= MIN_RETURN_DAYS;
-};
-
-export const performanceVisible = (
-  portfolioValueCents: number,
-  points: ValuePoint[] | undefined,
-): boolean => portfolioValueCents > 0 && returnMeasurable(points);
 
 export const rangeLabel = (start: IsoDate | null, end: IsoDate | null, today: IsoDate): string =>
   [start ? `from ${sinceDate(start, today)}` : "", end ? `to ${sinceDate(end, today)}` : ""]
