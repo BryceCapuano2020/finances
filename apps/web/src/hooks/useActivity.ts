@@ -204,13 +204,14 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   );
 
   const guarded = useCallback(
-    async (key: string, work: () => Promise<void>) => {
+    async (key: string, work: () => Promise<void>, undoes = false) => {
       setBusyId(key);
       setStuck(null);
       try {
         await work();
       } catch (e) {
-        if (e instanceof ApiError && e.status === 409) setStuck(key);
+        const refused = e instanceof ApiError && e.status === 409;
+        if (undoes && refused && !/already undone/i.test(e.message)) setStuck(key);
         failed(e);
       } finally {
         setBusyId(null);
@@ -221,13 +222,17 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
 
   const undo = useCallback(
     (batch: ChangeBatch) =>
-      guarded(batch.id, async () => {
-        const result = demo
-          ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
-          : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
-        finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
-        await refresh();
-      }),
+      guarded(
+        batch.id,
+        async () => {
+          const result = demo
+            ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
+            : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
+          finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
+          await refresh();
+        },
+        true,
+      ),
     [demo, demoUndone, finish, guarded, nameOf, refresh],
   );
 
@@ -264,18 +269,22 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
 
   const undoGroup = useCallback(
     (group: ChangeGroup) =>
-      guarded(groupId(group), async () => {
-        const ids = group.batches.map((b) => b.id);
-        undone.current += 1;
-        const { skipped = [], ...made }: ChangeBatch & { skipped?: ChangeRow[] } = demo
-          ? groupUndoBatch(group, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
-          : await postJson("/api/changes/group/undo", { ids });
-        setBatches((current) => applyGroupUndo(current, ids, made));
-        void syncWithServer();
-        const message = `Undid ${groupSummary(group, nameOf).what}`;
-        toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
-        await refresh();
-      }),
+      guarded(
+        groupId(group),
+        async () => {
+          const ids = group.batches.map((b) => b.id);
+          undone.current += 1;
+          const { skipped = [], ...made }: ChangeBatch & { skipped?: ChangeRow[] } = demo
+            ? groupUndoBatch(group, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
+            : await postJson("/api/changes/group/undo", { ids });
+          setBatches((current) => applyGroupUndo(current, ids, made));
+          void syncWithServer();
+          const message = `Undid ${groupSummary(group, nameOf).what}`;
+          toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
+          await refresh();
+        },
+        true,
+      ),
     [demo, today, guarded, nameOf, refresh, toast, syncWithServer],
   );
 

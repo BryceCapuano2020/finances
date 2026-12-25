@@ -61,7 +61,7 @@ describe("a bank sync with no transactions", () => {
     expect(actorView({ kind: "sync", source: "plaid", name: "Example Bank" }).name).toBe(
       "Example Bank",
     );
-    expect(batchRow(batch({ rows: [balance] }), naming).title).toBe("Balances updated");
+    expect(batchRow(batch({ rows: [balance] }), naming).title).toBe("Accounts updated");
     expect(batchRow(batch({}), naming).title).toBe("No new transactions");
   });
 });

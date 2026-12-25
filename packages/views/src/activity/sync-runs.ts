@@ -75,7 +75,7 @@ export const runWords = ({ bank, linked, total }: SyncRunView) => {
     undo: "Undo",
     spoken: `Undo linking ${bank}`,
     done: `Undid linking ${bank}`,
-    ask: linked ? `Removes ${accounts(linked)}` : `Unlinks ${bank}`,
+    ask: `Removes accounts from ${bank}`,
   };
 };
 

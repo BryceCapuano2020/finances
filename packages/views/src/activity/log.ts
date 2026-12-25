@@ -142,7 +142,7 @@ export const laterBlocker = (
 
 export const feedTitle = ({ counts, rows }: ChangeBatch): string => {
   if (counts && counts.added + counts.updated + counts.removed > 0) return "Bank feed";
-  return rows.some((r) => r.entity === "account") ? "Balances updated" : "No new transactions";
+  return rows.some((r) => r.entity === "account") ? "Accounts updated" : "No new transactions";
 };
 
 export const batchSummary = (
