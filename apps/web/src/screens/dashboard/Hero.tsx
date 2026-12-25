@@ -89,6 +89,7 @@ export const Hero = memo(() => {
           planCents={model.planCents}
           reserveCents={model.reserveCents}
           note={model.note}
+          shade={period.kind === "month"}
         />
       )}
       {period.kind === "year" ? (
