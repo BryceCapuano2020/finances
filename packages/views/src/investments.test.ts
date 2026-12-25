@@ -86,3 +86,8 @@ it("prints a position below zero with its minus and no gain", () => {
     gain: null,
   });
 });
+
+it("shows no share of a balance at or below zero", () => {
+  const short = oneAccount(-20_000, [["PUT", -1, -20_000, null]]);
+  expect(shownHoldings(short, "a")).toMatchObject([{ value: "-$200", portion: "-" }]);
+});
