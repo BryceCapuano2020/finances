@@ -3,7 +3,7 @@ import { shortMessage } from "../short-message.ts";
 interface Described {
   label: string;
   description: string;
-  onDisplayPage?: boolean;
+  onDisplayPage?: boolean | "web";
 }
 
 export type PreferenceSpec = Described &
@@ -35,6 +35,13 @@ export const PREFERENCES = {
     default: "usual",
     label: "Compare spending to",
     description: "What the Spending page compares this period against.",
+  },
+  categoryIcons: {
+    type: "boolean",
+    default: false,
+    label: "Category icons",
+    description: "Shows the category's icon in place of the merchant logo on Transactions rows.",
+    onDisplayPage: "web",
   },
   planCompare: {
     type: "enum",
@@ -108,3 +115,6 @@ export const describePreferences = (values: Preferences): PreferenceInfo[] =>
 
 export const displayPagePreferences = (): PreferenceKey[] =>
   KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === true);
+
+export const webDisplayPreferences = (): PreferenceKey[] =>
+  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === "web");

@@ -1,4 +1,5 @@
 import type { Category, NetCost } from "@finances/core";
+import { usePreferences } from "../../hooks/usePreferences.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { TxRow } from "./TxRow.tsx";
 
@@ -44,8 +45,10 @@ export const TxRows = ({
   onToggleReviewed,
   onPick,
   onClosePicker,
-}: RowsProps & { id?: string; items: Transaction[] }) => (
-  <div
+}: RowsProps & { id?: string; items: Transaction[] }) => {
+  const icons = usePreferences().values.categoryIcons;
+  return (
+    <div
     id={id}
     className={pickerId ? "day-rows picking" : "day-rows"}
     style={{ containIntrinsicSize: `auto ${items.length * ROW_PX}px` }}
@@ -54,6 +57,7 @@ export const TxRows = ({
       <TxRow
         key={t.id}
         tx={t}
+        icon={icons}
         category={t.categoryId ? names.get(t.categoryId) : undefined}
         tagIds={t.tagIds}
         tagNames={tagNames}
@@ -74,4 +78,5 @@ export const TxRows = ({
       />
     ))}
   </div>
-);
+  );
+};
