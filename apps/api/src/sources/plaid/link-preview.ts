@@ -61,11 +61,13 @@ export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Prom
   };
 };
 
-// Accounts whose history a new link can take over: imported ones, and ones left closed when
-// their connection was removed.
-const EARLIER = `SELECT id, name, institution, type, mask, balance_cents FROM accounts
-  WHERE (source = 'monarch' OR (source = 'plaid' AND closed_on IS NOT NULL
-    AND id NOT IN (SELECT account_id FROM plaid_item_accounts)))`;
+// Accounts whose history a new link can take over: imported ones, ones left closed when their
+// connection was removed, and open ones their bank has stopped listing.
+const UNLISTED = "source = 'plaid' AND closed_on IS NULL AND bank_last_reported_on IS NOT NULL";
+
+const EARLIER = `SELECT id, name, institution, type, mask, balance_cents, (${UNLISTED}) AS unlisted
+  FROM accounts WHERE (source = 'monarch' OR (${UNLISTED}) OR (source = 'plaid'
+    AND closed_on IS NOT NULL AND id NOT IN (SELECT account_id FROM plaid_item_accounts)))`;
 
 export const openEarlierAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
   (

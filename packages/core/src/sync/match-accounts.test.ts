@@ -201,3 +201,29 @@ describe("importedTwins", () => {
     expect(importedTwins([account("a", "1111")], earlier, [])).toEqual(["a"]);
   });
 });
+
+describe("an account its bank stopped listing", () => {
+  const bank = (id: string, over = {}) => ({
+    id,
+    name: "Card",
+    institution: "Test Bank",
+    type: "credit" as const,
+    mask: "1234",
+    balance_cents: 100,
+    ...over,
+  });
+
+  it("comes before an import that fits as well", () => {
+    const imported = bank("imported", { balance_cents: 500 });
+    const gone = bank("gone", { unlisted: true, balance_cents: 900 });
+    expect(matchAccounts([bank("new", { balance_cents: 500 })], [imported, gone])).toEqual([
+      { kind: "ambiguous", plaid: "new", candidates: ["gone", "imported"] },
+    ]);
+  });
+
+  it("is no choice at another bank", () => {
+    const gone = bank("gone", { unlisted: true, institution: "Other Union" });
+    expect(matchAccounts([bank("new")], [gone])).toEqual([{ kind: "new", plaid: "new" }]);
+    expect(importedTwins([bank("new")], [gone], [gone])).toEqual([]);
+  });
+});
