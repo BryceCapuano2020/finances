@@ -82,6 +82,8 @@ export interface Transaction {
   pending: boolean;
   countAsSpending?: boolean;
   sourceMerchant?: string;
+  /** The bank's own name, where a rule wrote another over it. Pairing reads this one. */
+  bankMerchant?: string;
   splits?: SplitLine[];
   splitOf?: string;
   reviewed: boolean;

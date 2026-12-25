@@ -1,5 +1,6 @@
 import { dayNumber } from "../dates.ts";
 import type { Transaction } from "../domain.ts";
+import { bankMerchantOf } from "../merchant/source.ts";
 import { BANK_ID_PREFIX } from "../sync/types.ts";
 
 // A charge posts on its own purchase date or the day after, never before it.
@@ -14,7 +15,7 @@ export const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b 
 const byId = (a: Transaction, b: Transaction): number => compareIds(a.id, b.id);
 
 const bucketKey = (t: Transaction): string =>
-  `${t.accountId}|${t.amountCents}|${(t.sourceMerchant ?? t.merchant).toLowerCase()}`;
+  `${t.accountId}|${t.amountCents}|${bankMerchantOf(t).toLowerCase()}`;
 
 /**
  * Each pending row whose own posted row is in the list, with that posted row: same account, amount

@@ -54,13 +54,15 @@ const categorizeOne = (snapshot: RuleInputs, rules: Rule[], t: Transaction): Tra
   const payback = t.amountCents > 0 ? firstAction(matched, "paybackCategoryId") : undefined;
   const tagIds = withTags(t.tagIds, matched);
   const hidden = matched.some((r) => r.actions.hide) && t.countAsSpending === undefined;
+  const merchant = firstAction(matched, "setMerchant") ?? t.merchant;
   return {
     ...t,
     categoryId:
       firstAction(matched, "setCategoryId") ??
       payback ??
       mapProviderCategory(snapshot.categories, t),
-    merchant: firstAction(matched, "setMerchant") ?? t.merchant,
+    merchant,
+    ...(merchant === t.merchant ? {} : { bankMerchant: t.bankMerchant ?? t.merchant }),
     ...(tagIds ? { tagIds } : {}),
     ...(hidden ? { countAsSpending: false } : {}),
   };

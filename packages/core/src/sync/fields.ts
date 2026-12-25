@@ -85,6 +85,7 @@ export const userValues = (record: ChangeRecord): ChangeRecord =>
 export const insertValues = (row: BankRow, from: ChangeRecord | null = null): ChangeRecord => ({
   ...bankValues(row),
   ...(from ? userValues(from) : defaults(row)),
+  bank_merchant: row.merchant,
 });
 
 // The bank often names a pending charge badly. The posted row's name stands, and rules and the
