@@ -8,6 +8,8 @@ describe("venmoPerson", () => {
     ["VENMO PAYMENT 1234567890 RILEY CHEN", "Riley Chen"],
     ["RILEY CHEN VENMO", "Riley Chen"],
     ["VENMO CASHOUT SAM O'BRIEN-LEE", "Sam O'Brien-Lee"],
+    ["VENMO PAYMENT ZOË SAMPLE", "Zoë Sample"],
+    ["VENMO PAYMENT ÉMILE O’SAMPLE", "Émile O’Sample"],
   ])("reads %s", (raw, name) => {
     expect(venmoPerson(raw)).toBe(name);
   });
