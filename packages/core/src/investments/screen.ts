@@ -60,6 +60,20 @@ export const returnParts = (
   };
 };
 
+export const performanceVisible = (
+  portfolioValueCents: Cents,
+  points: { date: IsoDate; valueCents: Cents }[] | undefined,
+): boolean => {
+  const first = points?.find((p) => p.valueCents > 0);
+  const last = points?.at(-1);
+  return (
+    portfolioValueCents > 0 &&
+    !!first &&
+    !!last &&
+    daysBetween(first.date, last.date) >= MIN_HISTORY_DAYS
+  );
+};
+
 export const returnSectionShown = (row: AccountReturn): boolean =>
   row.valueChangeCents !== null &&
   row.startDate !== null &&

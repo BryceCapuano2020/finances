@@ -15,7 +15,7 @@ import {
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
 import { bankChecks } from "./banks.ts";
-import { investmentRange, percent } from "./investments.ts";
+import { investmentRange, percent, screenShowsReturns } from "./investments.ts";
 import { loadReference } from "./load.ts";
 import { CURRENCY, PAGING, readTool, YEAR_RANGE } from "./tool.ts";
 
@@ -26,6 +26,12 @@ const figures = {
   market_change_cents: s.nullable(s.cents()),
   twr_pct: s.nullable(s.num()),
   as_of: s.str(),
+};
+
+const EARLY = {
+  startValueCents: null,
+  netContributionsCents: null,
+  marketChangeCents: null,
 };
 
 const shared = (r: ReturnFigures & { asOf: IsoDate }) => ({
@@ -77,6 +83,8 @@ export const getHoldings = readTool({
       : returns.depositsKnown && stale.size === 0
         ? perf.twr
         : null;
+
+    const visible = await screenShowsReturns(ctx.ledger, ctx.today);
 
     const reference = await loadReference(ctx);
     const { holdings } = reference;
@@ -133,16 +141,23 @@ export const getHoldings = readTool({
     const page = paginate(listed.slice(offset, offset + limit + 1), { limit, offset, query });
     return {
       currency: CURRENCY,
-      portfolio: { ...shared(returns.portfolio), twr_pct: total ? percent(total.total) : null },
-      accounts: returns.portfolio.accounts.map((r) => ({
-        account_id: r.accountId,
-        balance_cents: r.balanceCents,
-        ...shared(r),
-        twr_pct: r.twr ? percent(r.twr.total) : null,
-        twr_annualized_pct: r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
-        holdings_as_of: heldOn.get(r.accountId) ?? null,
-        cash_cents: noBalance.has(r.accountId) ? null : cashOf(r.accountId),
-      })),
+      portfolio: {
+        ...shared({ ...returns.portfolio, ...(visible ? {} : EARLY) }),
+        twr_pct: visible && total ? percent(total.total) : null,
+      },
+      accounts: returns.portfolio.accounts.map((row) => {
+        const r = visible ? row : { ...row, ...EARLY, twr: null };
+        return {
+          account_id: r.accountId,
+          balance_cents: r.balanceCents,
+          ...shared(r),
+          twr_pct: r.twr ? percent(r.twr.total) : null,
+          twr_annualized_pct:
+            r.twr?.annualized === null || !r.twr ? null : percent(r.twr.annualized),
+          holdings_as_of: heldOn.get(r.accountId) ?? null,
+          cash_cents: noBalance.has(r.accountId) ? null : cashOf(r.accountId),
+        };
+      }),
       holdings: page.rows,
       next_cursor: page.next_cursor,
     };
