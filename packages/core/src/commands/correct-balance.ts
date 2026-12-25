@@ -19,22 +19,6 @@ const fields: Args = {
   today: { kind: "date" },
 };
 
-const category: Op = {
-  kind: "upsert",
-  table: "categories",
-  key: { id: CORRECTION_CATEGORY },
-  values: {
-    name: CORRECTION_NAME,
-    grp: "Transfers",
-    kind: "transfer",
-    variability: null,
-    rollover: 0,
-    emoji: "",
-    disabled: 0,
-    kind_from_user: 0,
-  },
-};
-
 export const correctBalance: Command<CorrectBalance> = {
   name: "set_balance",
   object: "transaction",
@@ -43,11 +27,10 @@ export const correctBalance: Command<CorrectBalance> = {
   reads: ({ account_id, id }) => [
     { table: "accounts", key: { id: account_id } },
     { table: "transactions", key: { id } },
-    { table: "categories", key: { id: CORRECTION_CATEGORY } },
   ],
   accounts: (_, { account_id }) => [account_id],
 
-  plan([account, taken, held], { id, account_id, difference_cents, today }, now) {
+  plan([account, taken], { id, account_id, difference_cents, today }, now) {
     if (!account) return refused("not_found", "account not found");
     if (taken) return refused("stale", "that transaction exists");
     if (!account.opened_on || account.closed_on)
@@ -76,10 +59,9 @@ export const correctBalance: Command<CorrectBalance> = {
       key: { transaction_id: id },
       values: { category_id: CORRECTION_CATEGORY, category_override: 1, updated_at: now },
     };
-    const ops = [...(held?.kind === "transfer" ? [] : [category]), row, chosen];
     return {
       ok: true,
-      plan: { ops, holds: [{ table: "transactions", key: { id }, values: null }] },
+      plan: { ops: [row, chosen], holds: [{ table: "transactions", key: { id }, values: null }] },
     };
   },
 };

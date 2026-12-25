@@ -1,4 +1,10 @@
-import { balanceDifference, correctBalance, type IsoDate } from "@finances/core";
+import {
+  balanceDifference,
+  CORRECTION_CATEGORY,
+  CORRECTION_NAME,
+  correctBalance,
+  type IsoDate,
+} from "@finances/core";
 import { changeBatch } from "./changes/read.ts";
 import type { LedgerReads } from "./ledger-read.ts";
 import { answered } from "./once.ts";
@@ -15,6 +21,11 @@ type Reads = Pick<LedgerReads, "accounts" | "transactions">;
 
 const ALL_ROWS = 100_000;
 const TRIES = 3;
+
+const KEPT_CATEGORY = `INSERT INTO categories
+    (id, name, grp, kind, variability, rollover, emoji, disabled, kind_from_user)
+  VALUES (?, ?, 'Transfers', 'transfer', NULL, 0, '', 0, 0)
+  ON CONFLICT(id) DO UPDATE SET kind = 'transfer', kind_from_user = 0 WHERE kind <> 'transfer'`;
 
 const correction = async (reads: Reads, { account_id, balance_cents, today }: BalanceAsk) => {
   const prefix = `${account_id}-set-`;
@@ -45,6 +56,9 @@ export const balanceSetting = (
       const input = await correction(reads, ask);
       if (first && (first.undoneBy || !input.difference_cents)) return answered(first.id);
       const changeId = first ? undefined : ask.once;
+      const writes = input.difference_cents !== 0 && !options?.dryRun;
+      if (writes && (await commands.run(command, input, { ...options, dryRun: true })).ok)
+        await db.prepare(KEPT_CATEGORY).bind(CORRECTION_CATEGORY, CORRECTION_NAME).run();
       const outcome = await commands.run(command, input, {
         ...options,
         ...(changeId ? { changeId } : {}),
