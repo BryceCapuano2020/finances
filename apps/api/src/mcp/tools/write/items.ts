@@ -3,6 +3,7 @@ import {
   type BudgetLine,
   billMarks,
   closestNames,
+  closingWorth,
   createAccount,
   createAccountArgs,
   type DeleteAccount,
@@ -222,7 +223,7 @@ export const updateAccountTool = commandTool({
   name: "update_account",
   title: "Update account",
   description:
-    "Renames or hides an account. source manual: keep by statement after its feed ends. closed true, alone: close an unlisted one.",
+    "Renames or hides an account. source manual: keep by statement after its feed ends. closed true, alone: close an unlisted one, or an imported one partly replaced.",
   input: updateAccountArgs,
   command: updateAccount,
   async prepare(
@@ -240,6 +241,15 @@ export const updateAccountTool = commandTool({
     const feed = args.source ? { feed_ended: await ctx.ledger.feedEnded(account.value) } : {};
     const on = args.closed ? { on: ctx.today } : {};
     return ok({ ...args, ...feed, ...on, account: account.value });
+  },
+  async effects(input, ctx) {
+    const { closed, account } = input as { closed?: boolean; account: string };
+    if (!closed) return [];
+    const { accounts = [] } = await reference(ctx);
+    const closing = accounts.find((a) => a.id === account);
+    if (closing?.source !== "monarch" && !closing?.openedOn) return [];
+    const { now, after, difference } = closingWorth(accounts, account);
+    return [`Net worth in cents now ${now}, after ${after}, difference ${difference}`];
   },
   summary: (args) => {
     if (args.closed) return "Closed an account";

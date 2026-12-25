@@ -432,16 +432,6 @@
 .px-acct > .px-fig {
   margin-top: 12px;
 }
-.px-worth {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 24px;
-  width: 100%;
-}
-.px-worth > b {
-  margin-right: auto;
-}
 .px-bar-error {
   width: 100%;
 }
@@ -494,9 +484,6 @@
   }
 }
 @media (max-width: 760px) {
-  .px-worth > b {
-    flex-basis: 100%;
-  }
   .px-acct {
     padding: 16px;
   }
@@ -521,9 +508,6 @@
   .px-bar .acts .btn {
     flex: 1 1 auto;
     white-space: nowrap;
-  }
-  .px-worth {
-    gap: 12px;
   }
 }
 .px-linking .px-prog {

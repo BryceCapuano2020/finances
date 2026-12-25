@@ -163,3 +163,17 @@ describe("saying that was all while another account of the bank waits", () => {
     expect(preview).toMatchObject({ awaiting: ["roth"] });
   });
 });
+
+describe("closing the old account by hand while another still waits", () => {
+  it("closes it, and the late account is then asked about as any new one", async () => {
+    const w = await lumpWorld(null);
+    const part = { matches: NEW, parts: { "plaid:brokerage": LUMP } };
+    expect((await w.confirm(part)).status).toBe(202);
+    expect((await w.ledger.closeAccount(LUMP, "2030-11-10")).ok).toBe(true);
+    await sends(w, 0, 6000);
+    expect(await waiting(w)).toBe(true);
+    expect((await w.confirm({ matches: { "plaid:roth": null } })).status).toBe(202);
+    expect(await ids(w)).toContain("plaid:roth");
+    expect((await w.lump())?.closedOn).toBe("2030-11-10");
+  });
+});

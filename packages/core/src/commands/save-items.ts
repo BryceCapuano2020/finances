@@ -138,14 +138,17 @@ export const updateAccount: Command<AccountEdit> = {
   object: "account",
   destructive: false,
   parse: (raw) => validateArgs<AccountEdit>({ ...updateAccountArgs, ...filledIn }, raw),
-  reads: ({ account }) => [{ table: "accounts", key: { id: account } }],
+  reads: ({ account }) => closeAccount.reads({ account, on: "" }),
   accounts: (_, { account }) => [account],
-  plan([current = null], { account, name, hidden, source, closed, feed_ended, on = "" }) {
+  plan(
+    [current = null, part = null],
+    { account, name, hidden, source, closed, feed_ended, on = "" },
+  ) {
     if (!current) return refused("not_found", "account not found");
     const edits = [name, hidden, source].filter((v) => v !== undefined).length;
     if (closed !== undefined) {
       if (!closed || edits) return refused("invalid_input", "give closed true on its own");
-      return closeAccount.plan([current], { account, on }, "");
+      return closeAccount.plan([current, part], { account, on }, "");
     }
     if (!edits) return refused("invalid_input", "give name, hidden, source or closed");
     const kept = source

@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useData } from "../../data.tsx";
 import { dateInputLabel, shortDate } from "../../lib/dates.ts";
-import { formatBalance, formatDollars } from "../../lib/format.ts";
+import { formatDollars } from "../../lib/format.ts";
 import type { holdNote, replacementView } from "../../lib/plaidReview.ts";
 
 type Card = ReturnType<typeof replacementView>["cards"][number];
@@ -144,35 +144,3 @@ export const ReplacedBy = ({
     </section>
   );
 };
-
-const Figure = ({ label, cents }: { label: string; cents: number | null }) => (
-  <div className="px-fig">
-    <div className="px-label">{label}</div>
-    <div className="v">{cents === null ? "-" : formatBalance(cents)}</div>
-  </div>
-);
-
-export const signedChange = (cents: number): string =>
-  `${cents > 0 ? "+" : "-"}${formatDollars(cents)}`;
-
-export const NetWorth = ({
-  now,
-  after,
-  difference,
-}: {
-  now: number;
-  after: number | null;
-  difference: number | null;
-}) => (
-  <section className="px-worth" aria-label="Net worth">
-    <b>Net worth</b>
-    <Figure label="Now" cents={now} />
-    <Figure label="After" cents={after} />
-    {difference ? (
-      <div className="px-fig">
-        <div className="px-label">Change</div>
-        <div className={difference > 0 ? "v pos" : "v caution"}>{signedChange(difference)}</div>
-      </div>
-    ) : null}
-  </section>
-);
