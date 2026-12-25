@@ -1,11 +1,11 @@
 import type { ProposedEdit, ScheduleRow } from "@finances/core";
+import { PER_YEAR } from "@finances/views/schedule-text";
 import { Pencil } from "lucide-react";
 import { Button } from "../../components/Button.tsx";
 import { Chip, type ChipTone } from "../../components/Chip.tsx";
 import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
 import { usePhone } from "../../hooks/usePhone.ts";
-import { PER_YEAR } from "../../lib/copy.ts";
 import { formatDollars } from "../../lib/format.ts";
 import {
   amountText,

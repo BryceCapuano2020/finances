@@ -1,4 +1,5 @@
 import { type ProposedEdit, type ScheduleRows, subscriptionCosts } from "@finances/core";
+import { PER_YEAR } from "@finances/views/schedule-text";
 import { CheckCheck, Plus } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { errorMessage } from "../../api.ts";
@@ -8,7 +9,6 @@ import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useEditorParam } from "../../hooks/useEditorParam.ts";
 import { type ScheduleWrite, useSchedule } from "../../hooks/useSchedule.ts";
-import { PER_YEAR } from "../../lib/copy.ts";
 import { formatDollars, shownFormat } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import type { ScheduleEdit } from "../../lib/scheduleClient.ts";

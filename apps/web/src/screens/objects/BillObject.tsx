@@ -1,4 +1,5 @@
 import { BILL_PAYMENTS, billView, billYearly, monthOf, parentId } from "@finances/core";
+import { PER_YEAR } from "@finances/views/schedule-text";
 import { Check, Clock, EyeOff } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -13,7 +14,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { useListedRows } from "../../hooks/useListedRows.ts";
 import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
-import { NOT_SAVED_TRY_AGAIN, PER_YEAR, PLAN_NOT_SAVED } from "../../lib/copy.ts";
+import { NOT_SAVED_TRY_AGAIN, PLAN_NOT_SAVED } from "../../lib/copy.ts";
 import { shortDate, shortDay } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
 import { categoryHref, transactionsHref } from "../../lib/hashRoute.ts";
