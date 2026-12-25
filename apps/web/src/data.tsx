@@ -75,6 +75,7 @@ interface Loading {
 type Transactions = Snapshot["transactions"];
 
 export interface Data extends Loaded, Loading {
+  loaded?: Snapshot;
   backfill: boolean;
   allAccounts: Account[];
   patchTransaction(id: string, patch: TxPatch, deferred?: boolean): Promise<void>;

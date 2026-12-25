@@ -1,4 +1,4 @@
-import type { YearChange, YearMonth } from "@finances/core";
+import type { YearChange, YearMonth, YearView } from "@finances/core";
 import { monthLabel, monthName } from "../dates.ts";
 import type { MoneyFormat } from "../format.ts";
 
@@ -17,10 +17,13 @@ export interface ChangeRow {
   chip: string;
 }
 
-export const yearBars = (money: MoneyFormat, months: YearMonth[]): YearBar[] =>
+export const yearBars = (money: MoneyFormat, months: YearMonth[], dataFrom = ""): YearBar[] =>
   months.map((m) => ({
     key: m.month,
-    label: `${monthLabel(m.month)} ${money.formatNet(m.cents)}`,
+    label:
+      m.month < dataFrom
+        ? monthLabel(m.month)
+        : `${monthLabel(m.month)} ${money.formatNet(m.cents)}`,
     long: monthName(m.month).slice(0, 3),
     short: monthName(m.month).slice(0, 1),
     cents: m.cents,
@@ -36,9 +39,9 @@ export const changeRows = (money: MoneyFormat, changes: YearChange[]): ChangeRow
 
 export const yearFigures = (
   money: MoneyFormat,
-  view: { totalCents: number; avgCents: number },
+  view: Pick<YearView, "totalCents" | "avgCents" | "avgKnown">,
   wholeYear: boolean,
 ): { label: string; value: string }[] => [
   ...(wholeYear ? [] : [{ label: "Flexible spent", value: money.formatNet(view.totalCents) }]),
-  { label: "Avg month", value: money.formatNet(view.avgCents) },
+  ...(view.avgKnown ? [{ label: "Avg month", value: money.formatNet(view.avgCents) }] : []),
 ];

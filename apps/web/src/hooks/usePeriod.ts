@@ -1,5 +1,6 @@
 import {
   clampPeriod,
+  historyLimits,
   type Period,
   type PeriodLimits,
   parsePeriod,
@@ -11,15 +12,18 @@ import { useData } from "../data.tsx";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { readLocation, setParams, useParam } from "../router.ts";
 
-export const usePeriodLimits = (): PeriodLimits => {
+export const usePeriodLimits = (loaded = false): PeriodLimits => {
   const { snapshot, today } = useData();
-  return useMemo(() => periodLimits(coreSnapshot(snapshot), today), [snapshot, today]);
+  return useMemo(
+    () => (loaded ? periodLimits : historyLimits)(coreSnapshot(snapshot), today),
+    [loaded, snapshot, today],
+  );
 };
 
-export const usePeriod = (): [Period, (next: Period) => void] => {
+export const usePeriod = (loaded = false): [Period, (next: Period) => void] => {
   const { today } = useData();
   const param = useParam("p");
-  const limits = usePeriodLimits();
+  const limits = usePeriodLimits(loaded);
   // The same object until the period itself changes, so memoized screens can compare it.
   const period = useMemo(
     () => clampPeriod(parsePeriod(param, today), limits),

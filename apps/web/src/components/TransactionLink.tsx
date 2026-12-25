@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
-import { transactionHref } from "../lib/hashRoute.ts";
+import { useTransactionHref } from "../hooks/useTransactionHref.ts";
 
-export const TransactionLink = ({ id, children }: { id: string; children: ReactNode }) => (
-  <a className="tx-link" data-tx-open href={transactionHref(id)}>
-    {children}
-  </a>
-);
+export const TransactionLink = ({ id, children }: { id: string; children: ReactNode }) => {
+  const href = useTransactionHref();
+  return (
+    <a className="tx-link" data-tx-open href={href(id)}>
+      {children}
+    </a>
+  );
+};

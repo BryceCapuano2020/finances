@@ -1,9 +1,11 @@
 import {
+  addMonths,
   categoryActivity,
   categoryMonthly,
   categoryPace,
   categoryTopMerchants,
   type IsoMonth,
+  isIsoMonth,
   type MerchantSpend,
   merchantsLackRows,
   monthEnd,
@@ -45,6 +47,9 @@ import { CategoryEdit } from "./CategoryEdit.tsx";
 import { CategoryMissing } from "./CategoryMissing.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 import { useTxList } from "./useTxList.tsx";
+
+const barsEnd = (current: IsoMonth, asked: string | null): IsoMonth =>
+  asked && isIsoMonth(asked) && asked < addMonths(current, -12) ? asked : current;
 
 const NO_NETS: ReadonlyMap<string, null> = new Map();
 const MERCHANT_ROW = 44;
@@ -99,7 +104,7 @@ const Merchants = ({
 };
 
 export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, loaded } = useData();
   const toast = useToast();
   const editors = useBudgetEditors();
   const asked = useLocation().params.get("month");
@@ -107,8 +112,8 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const category = snapshot.categories.find((c) => c.id === id);
   const core = useMemo(() => coreSnapshot(snapshot), [snapshot]);
   const months = useMemo(
-    () => categoryMonthly(core, id, current, asked),
-    [core, id, current, asked],
+    () => categoryMonthly(core, id, loaded ? barsEnd(current, asked) : current, asked),
+    [core, id, current, asked, loaded],
   );
   const [picked, setPicked] = useState<string | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
@@ -119,7 +124,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
 
   const month = [picked, asked].find((m) => m && months.some((x) => x.month === m)) ?? current;
   const pace = useMemo(() => categoryPace(core, id, month, today), [core, id, month, today]);
-  const avgMonthCents = pace.avgMonthCents;
+  const avgMonthCents = pace.avgKnown ? pace.avgMonthCents : null;
   const { longer, loading, failed } = useLongerSnapshot(merchantsLackRows(core, month));
   const ranked = longer ?? snapshot;
   const top = useMemo(
@@ -217,7 +222,9 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             label="Average month"
             mark={<span className="obj-swatch avg" aria-hidden="true" />}
           >
-            <span className="num">{formatDollars(avgMonthCents)}</span>
+            <span className="num">
+              {avgMonthCents === null ? "-" : formatDollars(avgMonthCents)}
+            </span>
           </PropertyRow>
         </div>
         <div className="obj-chart-wrap">

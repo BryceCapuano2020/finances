@@ -27,7 +27,7 @@ export const MonthBars = ({
   tapReadout = false,
 }: {
   bars: BarDatum[];
-  avgCents: number;
+  avgCents: number | null;
   selected?: string | undefined;
   current?: string | undefined;
   projectedCents?: number | undefined;
@@ -70,13 +70,15 @@ export const MonthBars = ({
         style={{ "--cols": bars.length } as React.CSSProperties}
         onPointerLeave={hide}
       >
-        <div
-          className="year-avg"
-          style={{
-            bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.avg})`,
-          }}
-          aria-hidden="true"
-        />
+        {avgCents === null ? null : (
+          <div
+            className="year-avg"
+            style={{
+              bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.avg})`,
+            }}
+            aria-hidden="true"
+          />
+        )}
         {planCents ? (
           <div
             className="year-plan"

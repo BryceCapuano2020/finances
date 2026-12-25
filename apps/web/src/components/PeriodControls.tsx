@@ -8,10 +8,10 @@ import { action } from "../telemetry/action.ts";
 
 const KIND_LABELS = { day: "Day", week: "Week", month: "Month", year: "Year" };
 
-const usePeriodStep = (kinds: readonly PeriodKind[]) => {
+const usePeriodStep = (kinds: readonly PeriodKind[], loaded = false) => {
   const { today } = useData();
-  const [picked, setPeriod] = usePeriod();
-  const limits = usePeriodLimits();
+  const [picked, setPeriod] = usePeriod(loaded);
+  const limits = usePeriodLimits(loaded);
   const period = kinds.length === 1 && kinds[0] === "month" ? monthOnly(picked, today) : picked;
   const step = (steps: number) => {
     if (stepAllowed(period, steps, limits)) setPeriod(shiftPeriod(period, steps));
@@ -42,7 +42,7 @@ const Arrow = ({ dir, allowed, onStep }: { dir: 1 | -1; allowed: boolean; onStep
 );
 
 export const MonthHead = ({ title, children }: { title: string; children?: ReactNode }) => {
-  const { step, allowed } = usePeriodStep(["month"]);
+  const { step, allowed } = usePeriodStep(["month"], true);
   return (
     <header className="page-head">
       <div className="period-controls month-title" {...action("budget.change-month")}>

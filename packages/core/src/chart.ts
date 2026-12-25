@@ -68,18 +68,18 @@ export interface MonthBarFigures {
 
 export const monthBarFigures = (input: {
   cents: number[];
-  avgCents: number;
+  avgCents: number | null;
   projectedCents?: number | undefined;
   planCents?: number | undefined;
 }): MonthBarFigures => {
   const { cents, avgCents, projectedCents = 0, planCents = 0 } = input;
-  const peak = peakCents([avgCents, projectedCents, planCents, ...cents]);
+  const peak = peakCents([avgCents ?? 0, projectedCents, planCents, ...cents]);
   const inPlot = (value: number) => fraction(Math.max(0, value), peak);
   return {
-    avg: inPlot(avgCents),
+    avg: inPlot(avgCents ?? 0),
     plan: inPlot(planCents),
     bars: cents.map(inPlot),
     outlines: cents.map((c) => inPlot(Math.max(projectedCents, c))),
-    over: cents.map((c) => c > avgCents),
+    over: cents.map((c) => avgCents !== null && c > avgCents),
   };
 };

@@ -23,9 +23,10 @@ import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayou
 import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
+import { useTransactionHref } from "../../hooks/useTransactionHref.ts";
 import { monthLabel, shortDate } from "../../lib/dates.ts";
 import { formatNet } from "../../lib/format.ts";
-import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
+import { ruleHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
 import { coreSnapshot, displayName, type Transaction } from "../../lib/merchant.ts";
 
@@ -74,6 +75,7 @@ const TxRowLink = ({
   attr?: string;
 }) => {
   const { snapshot, allAccounts } = useData();
+  const transactionHref = useTransactionHref();
   const neverPosted = neverPostedIds(coreSnapshot(snapshot)).has(tx.id);
   const excluded = isExcluded(tx);
   const amount = txAmount(tx, category, false, tx.amountCents, excluded);

@@ -11,7 +11,7 @@ import { captureHeld } from "../lib/heldChanges.ts";
 import { brandSnapshot, type Snapshot } from "../lib/merchant.ts";
 import { presentAccounts } from "../lib/presentAccounts.ts";
 
-const readSaved = async (path: string): Promise<Snapshot> => {
+export const readSaved = async (path: string): Promise<Snapshot> => {
   for (;;) {
     await writesSettled();
     const sent = writesSent();
