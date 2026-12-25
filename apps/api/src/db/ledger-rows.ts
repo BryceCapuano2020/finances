@@ -46,6 +46,8 @@ export interface AccountRow {
   official_name: string | null;
   user_name: string | null;
   hidden: number;
+  holdings_read_on?: string | null;
+  holdings_missed?: "loading" | "failed" | null;
 }
 
 export interface CategoryRow {
@@ -156,6 +158,8 @@ export const toAccount = (r: AccountRow): Account => ({
   ...(r.official_name ? { officialName: r.official_name } : {}),
   ...(r.user_name ? { userName: r.user_name } : {}),
   ...(r.hidden ? { hidden: true } : {}),
+  ...(r.holdings_read_on ? { holdingsReadOn: r.holdings_read_on } : {}),
+  ...(r.holdings_missed ? { holdingsMissed: r.holdings_missed } : {}),
 });
 
 export const toCategory = (r: CategoryRow): Category => ({

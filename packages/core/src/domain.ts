@@ -31,6 +31,10 @@ export interface Account {
   depositsKnownSince?: IsoDate;
   /** The last day the bank answered with them. */
   depositsCheckedOn?: IsoDate;
+  /** The last day the bank answered with its holdings. */
+  holdingsReadOn?: IsoDate;
+  /** Set while the holdings are older than the balance, or not ready at all. */
+  holdingsMissed?: "loading" | "failed";
   mask?: string;
   officialName?: string;
   userName?: string;
