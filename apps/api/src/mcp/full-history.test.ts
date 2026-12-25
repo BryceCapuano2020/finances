@@ -180,6 +180,17 @@ describe("a question about the past is answered from the whole history", () => {
     expect(out.reference_cents).toEqual(screen);
   });
 
+  it("compares a loaded month with a last year the window leaves out, as the Overview does", async () => {
+    const { tool } = await setup();
+    const out = await tool(getSpending, {
+      pace: "month",
+      date: "2030-11-01",
+      compare: "lastYear",
+    });
+    expect(out.pace.compare).toBe("lastYear");
+    expect(out.pace.reference_cents.at(-1)).toBeGreaterThan(0);
+  });
+
   it("averages a category page at the edge of the year from the months before", async () => {
     const { full, tool } = await setup();
     const out = await tool(getSpending, { month: "2030-01", category: "c1" });

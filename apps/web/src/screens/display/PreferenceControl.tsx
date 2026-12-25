@@ -3,6 +3,7 @@ import { PREFERENCES, type PreferenceKey, type PreferenceSpec } from "@finances/
 export type PreferenceValue = boolean | string | number;
 
 import { Segmented } from "../../components/ui.tsx";
+import { LastYear } from "../budget/LastYear.tsx";
 import { Switch } from "../budget/Switch.tsx";
 
 export const PreferenceControl = ({
@@ -25,7 +26,9 @@ export const PreferenceControl = ({
       />
     );
   if (spec.type === "enum")
-    return (
+    return name === "compareTo" ? (
+      <LastYear />
+    ) : (
       <Segmented
         label={spec.label}
         options={spec.values}
