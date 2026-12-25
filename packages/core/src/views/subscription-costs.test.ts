@@ -3,7 +3,7 @@ import { demoSnapshot } from "../demo/index.ts";
 import type { Snapshot } from "../domain.ts";
 import type { ScheduleEntry } from "../schedule/index.ts";
 import { entry, monthly } from "../testkit/schedule.ts";
-import { subscriptionCosts } from "./subscription-costs.ts";
+import { billYearly, subscriptionCosts } from "./subscription-costs.ts";
 
 const TODAY = "2031-12-24";
 const yearly = { every: "month", interval: 12, day: 5 } as const;
@@ -61,5 +61,45 @@ describe("subscriptionCosts", () => {
     ];
     expect(costs(two, true).totalCents).toBe(1200 + 14_400);
     expect(costs(two).totalCents).toBe(1204 + 12 * 1204);
+  });
+});
+
+describe("billYearly", () => {
+  const tidepool = sub({ categoryId: "streaming" });
+  const of = (entries: ScheduleEntry[], marked = false) =>
+    billYearly(
+      { ...demoSnapshot(), schedule: entries },
+      { categoryId: "streaming", marked, streamIds: ["Tidepool"] },
+      TODAY,
+    );
+
+  it("needs no name when the bill is that one subscription", () => {
+    expect(of([tidepool])).toEqual([{ id: "Tidepool", name: null, cents: 14_400 }]);
+    expect(of([sub()], true)).toEqual([{ id: "Tidepool", name: null, cents: 14_400 }]);
+  });
+
+  it("names it when the category bill holds more than the subscription", () => {
+    const rent = entry({
+      name: "Harbor",
+      categoryId: "streaming",
+      amountCents: -90_000,
+      anchor: "2032-01-01",
+    });
+    expect(of([rent, tidepool])).toEqual([{ id: "Tidepool", name: "Tidepool", cents: 14_400 }]);
+  });
+
+  it("lists the same subscriptions whichever are due in the month", () => {
+    const quill = sub({
+      name: "Quill",
+      categoryId: "streaming",
+      cadence: { every: "month", interval: 3, day: 2 },
+    });
+    expect(of([tidepool, quill]).map((line) => line.name)).toEqual(["Tidepool", "Quill"]);
+  });
+
+  it("ignores ended and dismissed entries when deciding on a name", () => {
+    const old = sub({ name: "Old", categoryId: "streaming", endsOn: "2030-01-01" });
+    const no = sub({ name: "No", categoryId: "streaming", state: "dismissed" });
+    expect(of([tidepool, old, no])).toEqual([{ id: "Tidepool", name: null, cents: 14_400 }]);
   });
 });
