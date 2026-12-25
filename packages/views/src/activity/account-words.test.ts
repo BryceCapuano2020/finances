@@ -34,6 +34,30 @@ describe("an account's history", () => {
     expect(found).toEqual(plain("Now part of Imported investments, $25,000"));
   });
 
+  it("says one step that moved several accounts into one and closed it", () => {
+    const of = (entityId: string, rows: ChangeRow[]) => rows.map((r) => ({ ...r, entityId }));
+    const part = [row("part_of", null, "monarch:all"), row("part_cents", null, 100)];
+    const close = of("monarch:all", [row("closed_on", null, "2030-12-03")]).map((r) => ({
+      ...r,
+      label: "Old 401k",
+    }));
+    const found = said(
+      ...of("plaid:a", part),
+      ...of("plaid:b", part),
+      ...of("plaid:c", part),
+      ...close,
+    );
+    expect(found).toEqual({ what: "Replaced Old 401k", field: null, from: null, to: "3 accounts" });
+  });
+
+  it("says several accounts became part of one that stays open", () => {
+    const of = (entityId: string) => ({ ...row("part_of", null, "monarch:all"), entityId });
+    expect(said(of("plaid:a"), of("plaid:b"))).toMatchObject({
+      what: "2 accounts",
+      to: "Now part of Imported investments",
+    });
+  });
+
   it("says when it stops being part of one", () => {
     const found = said(row("part_of", "monarch:all", null), row("part_cents", 100, null));
     expect(found).toEqual(plain("No longer part of Imported investments"));
