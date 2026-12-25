@@ -1,7 +1,14 @@
 import { type RuleActions, ruleCriteriaIssue, setPlan, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { closeUnlisted, isClose, isPart, isSourceChange, keepByStatement, replaceByPart } from "./account-source.ts";
+import {
+  closeUnlisted,
+  isClose,
+  isPart,
+  isSourceChange,
+  keepByStatement,
+  replaceByPart,
+} from "./account-source.ts";
 import {
   parseAccountPatch,
   parseCategoryPatch,

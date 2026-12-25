@@ -4,9 +4,9 @@ import {
   type BankRow,
   linkAccount,
   moveAccountRefs,
-  replaceAccount,
   type RowMatches,
   type RowPair,
+  replaceAccount,
   syncAccounts,
   todayIso,
 } from "@finances/core";
@@ -26,8 +26,14 @@ import {
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { type AccountPlan, fetchItem, openEarlierAccounts, openWholes, planAccount } from "./link-preview.ts";
 import { type PartChoices, replacements } from "./link-parts.ts";
+import {
+  type AccountPlan,
+  fetchItem,
+  openEarlierAccounts,
+  openWholes,
+  planAccount,
+} from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";

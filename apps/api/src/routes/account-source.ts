@@ -53,8 +53,7 @@ export const replaceByPart = async (
   const [first] = (await store.accountBalances())
     .filter((b) => b.accountId === part)
     .sort((a, b) => a.date.localeCompare(b.date));
-  if (!first)
-    return Response.json({ error: "The bank has sent no balance yet" }, { status: 409 });
+  if (!first) return Response.json({ error: "The bank has sent no balance yet" }, { status: 409 });
   const outcome = await store.replaceAccount({
     account: id,
     parts: [part],

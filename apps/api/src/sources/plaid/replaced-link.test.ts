@@ -49,7 +49,11 @@ const setup = async (roth: number | null = 6000) => {
   const send = async (path: string, body?: unknown) => {
     const exec = executionCtx();
     const init = body
-      ? { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }
+      ? {
+          method: "POST",
+          body: JSON.stringify(body),
+          headers: { "content-type": "application/json" },
+        }
       : {};
     const res = await routes.request(path, init, env, exec.ctx);
     await exec.done();
@@ -67,7 +71,10 @@ const BOTH = { "plaid:roth": LUMP, "plaid:brokerage": LUMP };
 describe("replacing an imported account in the matching step", () => {
   it("offers it and waits for the person", async () => {
     const w = await setup();
-    const preview = (await (await w.send("/items/item-1/preview")).json()) as { status: string; wholes: object[] };
+    const preview = (await (await w.send("/items/item-1/preview")).json()) as {
+      status: string;
+      wholes: object[];
+    };
     expect(preview.status).toBe("preview");
     expect(preview.wholes).toEqual([{ id: LUMP, name: "Old lump" }]);
   });

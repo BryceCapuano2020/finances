@@ -200,7 +200,9 @@ const reopenedBy = (db: D1Database, fresh: StoredRow[]) => {
     ],
     statements: [
       db
-        .prepare("UPDATE accounts SET closed_on = NULL WHERE id IN (SELECT value FROM json_each(?))")
+        .prepare(
+          "UPDATE accounts SET closed_on = NULL WHERE id IN (SELECT value FROM json_each(?))",
+        )
         .bind(JSON.stringify(wholes)),
     ],
   };
