@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "../dates.ts";
-import type { Account, Category, IsoDate, Transaction } from "../domain.ts";
+import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { editsFrom } from "./edits.ts";
 import { scheduleRows } from "./rows.ts";
 import { settler } from "./settle.ts";
@@ -38,10 +38,10 @@ export const scheduleView = (
   { from, to }: DateRange,
   today: IsoDate,
   categories: Category[] = [],
-  accounts: Account[] = [],
+  paired: ReadonlySet<string> = new Set(),
 ) => {
   const dues = settler(entries, transactions, today);
-  const edits = editsFrom(entries, transactions, today, dues, categories, accounts);
+  const edits = editsFrom(entries, transactions, today, dues, categories, paired);
   return {
     entries,
     dues: dues(from, to),
@@ -59,12 +59,12 @@ export const scheduleRead = (
   range: DateRange,
   today: IsoDate,
   categories: Category[],
-  accounts: Account[],
+  paired: ReadonlySet<string>,
 ): ScheduleView => {
   const since = scheduleReadsFrom(today);
   const screen = transactions.filter((t) => t.date >= since);
   return {
-    ...scheduleView(entries, screen, range, today, categories, accounts),
+    ...scheduleView(entries, screen, range, today, categories, paired),
     dues: settler(entries, transactions, today)(range.from, range.to),
   };
 };

@@ -82,5 +82,3 @@ export const accountRowName = (a: NameInput): string => {
     clean(a.name, a.institution, a.mask) || clean(a.officialName ?? "", a.institution, a.mask);
   return `${product || a.institution} ${mask}`;
 };
-
-export const matchName = (a: Account): string => (a.sourceName ?? a.name).toLowerCase();
