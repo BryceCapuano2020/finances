@@ -123,3 +123,25 @@ describe("one charge is shown or hidden everywhere alike", () => {
     ).toEqual(["posted", "waiting-a"]);
   });
 });
+
+describe("a split row under a category filter", () => {
+  const split = tx("split", {
+    categoryId: "restaurants",
+    amountCents: -2500,
+    splits: [
+      { categoryId: "groceries", amountCents: -2000 },
+      { categoryId: "shopping", amountCents: -500 },
+    ],
+  });
+  const context = { snapshot: { ...snapshot, transactions: [split] }, today };
+  const query = { categoryIds: ["groceries"] };
+
+  test("is listed by the category of a part", () => {
+    expect(opened(transactions(context, { query }))).toEqual(["split"]);
+  });
+
+  test("adds only that part to a counted month's headline", () => {
+    const view = transactions(context, { query, counted: today.slice(0, 7) });
+    expect((view as { scope: { value: string } }).scope.value).toBe("$20");
+  });
+});

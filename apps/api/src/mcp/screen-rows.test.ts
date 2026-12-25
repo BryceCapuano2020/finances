@@ -14,6 +14,7 @@ import {
   includedFlexible,
   lacksCompared,
   landedCurve,
+  listedSpentCents,
   longerStart,
   movedCents,
   needsSignIn,
@@ -307,7 +308,8 @@ describe("Transactions", () => {
       limit: 100,
     });
     expect(out.rows.map((r: { id: string }) => r.id).sort()).toEqual(rows.sort());
-    expect(out.spent_total_cents).toBe(countedSpentCents(snapshot, rows, "2030-02"));
+    const listed = snapshot.transactions.filter((t) => rows.includes(t.id));
+    expect(out.spent_total_cents).toBe(listedSpentCents(snapshot, listed, [category]));
   });
 
   it("searches a counted month by the fields the list searches", async () => {

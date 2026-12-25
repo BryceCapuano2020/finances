@@ -102,7 +102,7 @@ export const listedSpentCents = (
     snapshot,
     rows.map((t) => monthOf(t.date)),
   );
-  const wanted = categoryIds && new Set(categoryIds);
+  const wanted = categoryIds?.length ? new Set(categoryIds) : undefined;
   const counted = rows.flatMap((t) => lines.get(t.id) ?? []);
   return (
     0 -

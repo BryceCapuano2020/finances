@@ -3,7 +3,6 @@ import {
   bankHits,
   categoryRuleId,
   countedByParent,
-  countedSpentCents,
   filterTransactions,
   type IsoMonth,
   inReviewQueue,
@@ -258,13 +257,7 @@ export const searchTransactions = readTool({
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
         currency: CURRENCY,
-        spent_total_cents: month
-          ? countedSpentCents(
-              snapshot,
-              matched.map((t) => t.id),
-              month,
-            )
-          : listedSpentCents(snapshot, matched, categoryIds),
+        spent_total_cents: listedSpentCents(snapshot, matched, categoryIds),
         ...paginate(page, { limit, offset, query }),
       };
     };
