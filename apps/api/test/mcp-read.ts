@@ -121,6 +121,7 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
     }),
     accounts: async () => all.snapshot.accounts,
     linkedAccounts: async () => all.snapshot.accounts,
+    partLinks: async () => [],
     accountIdsWithRows: async (from: IsoDate, to: IsoDate) => [
       ...new Set(
         all.snapshot.transactions
