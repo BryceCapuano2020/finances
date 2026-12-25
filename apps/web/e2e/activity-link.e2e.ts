@@ -27,7 +27,7 @@ const link = {
   rows: ["plaid:a", "plaid:b", "plaid:c"].map(account),
 };
 
-const closing = (id: string, time: string, label: string) => ({
+const closing = (id: string, time: string, closed = true) => ({
   id,
   at: time,
   actor: id === "first" ? { kind: "user" } : { kind: "agent", clientId: "c", name: "Claude" },
@@ -36,9 +36,9 @@ const closing = (id: string, time: string, label: string) => ({
       entity: "account",
       entityId: "plaid:a",
       field: "closed_on",
-      before: null,
-      after: "2030-11-10",
-      label,
+      before: closed ? null : "2030-11-10",
+      after: closed ? "2030-11-10" : null,
+      label: "Example 401k",
     },
   ],
 });
@@ -73,34 +73,32 @@ test("a link says what it was and asks before it is undone", async ({ page }) =>
   await expect.poll(() => posts).toEqual(["run"]);
 });
 
-test("a refused undo names the later change that has to go first", async ({ page }) => {
-  await open(page, [
-    closing("second", "2030-11-12T12:00:00.000Z", "Example Roth"),
-    closing("first", at, "Example 401k"),
-  ]);
-  const first = page.locator(".act-batch").filter({ hasText: "Example 401k" });
+const later = () => [closing("second", "2030-11-12T12:00:00.000Z", false), closing("first", at)];
+
+test("a refused undo says in one line which later change goes first", async ({ page }) => {
+  await open(page, later());
+  const first = page.locator('[data-batch="first"]');
   await first.getByRole("button", { name: /^Undo/ }).click();
-  await expect(first).toContainText("Undo first");
-  await expect(first).toContainText("Example Roth Nov 12");
+  await expect(first.getByRole("status")).toHaveText("Undo Example 401k, Nov 12 first");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await first.getByRole("button", { name: "Example 401k, Nov 12" }).click();
+  await expect(page.locator('[data-batch="second"]')).toBeFocused();
 });
 
 test("an already undone change names nothing to undo first", async ({ page }) => {
   await openLive(page, "/settings/activity", {
-    "GET /api/changes": (r) =>
-      r.fulfill({
-        json: {
-          batches: [
-            closing("second", "2030-11-12T12:00:00.000Z", "Example Roth"),
-            closing("first", at, "Example 401k"),
-          ],
-          next: null,
-        },
-      }),
+    "GET /api/changes": (r) => r.fulfill({ json: { batches: later(), next: null } }),
     "POST /api/changes/first/undo": (r) =>
       r.fulfill({ status: 409, json: { error: "change was already undone" } }),
   });
-  const first = page.locator(".act-batch").filter({ hasText: "Example 401k" });
+  const first = page.locator('[data-batch="first"]');
   await first.getByRole("button", { name: /^Undo/ }).click();
   await expect(page.locator(".toast")).toContainText("Already undone");
-  await expect(first).not.toContainText("Undo first");
+  await expect(first.getByRole("status")).toHaveCount(0);
+});
+
+test("a refused undo with nothing to point at still says so", async ({ page }) => {
+  await open(page, [closing("first", at)]);
+  await page.locator('[data-batch="first"]').getByRole("button", { name: /^Undo/ }).click();
+  await expect(page.locator(".toast")).toContainText("Nothing was undone");
 });

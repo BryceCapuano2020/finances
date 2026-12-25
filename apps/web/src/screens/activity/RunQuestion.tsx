@@ -29,6 +29,24 @@ export const RunBlockers = ({ refusal }: { refusal: RunRefusal }) => (
   </div>
 );
 
+const showBatch = (id: string) => {
+  const row = document.querySelector<HTMLElement>(`[data-batch~="${id}"]`);
+  row?.scrollIntoView({ block: "center" });
+  row?.focus();
+};
+
+export const UndoFirst = ({ blocker: { id = "", name, date = "" } }: { blocker: Blocker }) => (
+  <div className="act-ask">
+    <span role="status">
+      Undo{" "}
+      <button type="button" className="act-jump" onClick={() => showBatch(id)}>
+        {name}, {dayLabel(date)}
+      </button>{" "}
+      first
+    </span>
+  </div>
+);
+
 export const RunQuestion = ({
   says,
   busy,

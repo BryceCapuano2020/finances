@@ -135,8 +135,7 @@ export const laterBlocker = (
 ) => {
   const later = laterChange(undone, batches);
   if (!later) return null;
-  const { what } = batchSummary(later.batch, nameOf, money);
-  const name = /^\d+ rows$/.test(what) ? (later.row.label ?? what) : what;
+  const name = later.row.label ?? batchSummary(later.batch, nameOf, money).what;
   return { type: "account" as const, id: later.batch.id, name, date: dayOf(later.batch.at) };
 };
 

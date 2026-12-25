@@ -2,6 +2,7 @@ import {
   type ChangeBatch,
   type ChangeGroup,
   type ChangeRow,
+  laterChange,
   type ObjectRef,
   objectRows,
 } from "@finances/core";
@@ -107,6 +108,8 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [skipped, setSkipped] = useState<Record<string, number>>({});
   const [stuck, setStuck] = useState<string | null>(null);
   const loadingMore = useRef(false);
+  const listed = useRef(batches);
+  listed.current = batches;
   const requestId = useRef(0);
   const oldest = useRef<string | undefined>(undefined);
   const undone = useRef(0);
@@ -185,9 +188,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   );
 
   const failed = useCallback(
-    (e: unknown) => {
+    (e: unknown, shownInline = false) => {
       const conflict = e instanceof ApiError && e.status === 409;
-      toast.refuse(conflict ? undoRefusal(e.message) : errorMessage(e));
+      if (!shownInline) toast.refuse(conflict ? undoRefusal(e.message) : errorMessage(e));
       void syncWithServer();
     },
     [toast, syncWithServer],
@@ -204,35 +207,37 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   );
 
   const guarded = useCallback(
-    async (key: string, work: () => Promise<void>, undoes = false) => {
+    async (key: string, work: () => Promise<void>, undoing?: ChangeBatch[]) => {
       setBusyId(key);
       setStuck(null);
       try {
         await work();
       } catch (e) {
         const refused = e instanceof ApiError && e.status === 409;
-        if (undoes && refused && !/already undone/i.test(e.message)) setStuck(key);
-        failed(e);
+        const inline =
+          !object &&
+          undoing !== undefined &&
+          refused &&
+          !/already undone/i.test(e.message) &&
+          laterChange(undoing, listed.current) !== null;
+        if (inline) setStuck(key);
+        failed(e, inline);
       } finally {
         setBusyId(null);
       }
     },
-    [failed],
+    [failed, object],
   );
 
   const undo = useCallback(
     (batch: ChangeBatch) =>
-      guarded(
-        batch.id,
-        async () => {
-          const result = demo
-            ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
-            : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
-          finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
-          await refresh();
-        },
-        true,
-      ),
+      guarded(batch.id, async () => {
+        const result = demo
+          ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
+          : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
+        finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
+        await refresh();
+      }, [batch]),
     [demo, demoUndone, finish, guarded, nameOf, refresh],
   );
 
@@ -283,7 +288,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
           toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
           await refresh();
         },
-        true,
+        group.batches,
       ),
     [demo, today, guarded, nameOf, refresh, toast, syncWithServer],
   );

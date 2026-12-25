@@ -13,7 +13,7 @@ import {
 import type { Blocker } from "../../lib/syncRuns.ts";
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
-import { RunBlockers } from "./RunQuestion.tsx";
+import { UndoFirst } from "./RunQuestion.tsx";
 import { SkippedChip } from "./SkippedChip.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
@@ -87,6 +87,7 @@ export const BatchRow = memo(
       <li
         ref={row}
         tabIndex={-1}
+        data-batch={batch.id}
         className={`act-batch${reversed ? " undone" : ""}${fresh ? " fresh" : ""}`}
       >
         <div className="act-row">
@@ -141,9 +142,7 @@ export const BatchRow = memo(
             <SkippedChip count={skipped} />
           </div>
         ) : null}
-        {blocker ? (
-          <RunBlockers refusal={{ edits: 0, droppable: false, blockers: [blocker] }} />
-        ) : null}
+        {blocker ? <UndoFirst blocker={blocker} /> : null}
         {open ? <BatchDetail batch={batch} nameOf={nameOf} /> : null}
       </li>
     );

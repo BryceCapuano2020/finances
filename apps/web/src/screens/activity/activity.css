@@ -525,6 +525,15 @@
   padding: var(--s2);
   font-size: 13px;
 }
+.act-jump {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .act-ask-actions {
   display: flex;
   gap: var(--s2);
