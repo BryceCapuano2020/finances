@@ -1,8 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
-import { tx } from "../insights/testkit.ts";
-import { withoutPostedPending } from "./pending.ts";
+import { tx, withSnapshot } from "../insights/testkit.ts";
+import { listedRows } from "./listed.ts";
+
+const withoutPostedPending = (rows: Transaction[]) =>
+  listedRows(withSnapshot({ transactions: rows }), rows);
 
 const fare = (id: string, day: number, over: Partial<Transaction> = {}) =>
   tx({ id, amountCents: -275, merchant: "Metro Transit", date: `2026-12-0${day}`, ...over });

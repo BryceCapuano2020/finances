@@ -1,5 +1,5 @@
 import type { Snapshot, Transaction } from "../domain.ts";
-import { withoutPostedPending } from "../flows/pending.ts";
+import { listedRows } from "../flows/listed.ts";
 import { type Period, periodContains } from "./period.ts";
 
 export const OVERVIEW_RECENT = 8;
@@ -16,7 +16,7 @@ export const recentTransactions = (
   period: Period,
   limit = OVERVIEW_RECENT,
 ): Transaction[] =>
-  withoutPostedPending(snapshot.transactions)
+  listedRows(snapshot)
     .filter((t) => t.countAsSpending !== false)
     .filter((t) => periodContains(period, t.date))
     .sort(newestFirst)

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import * as dates from "../dates.ts";
-import { tx } from "../insights/testkit.ts";
-import { withoutPostedPending } from "./pending.ts";
+import type { Transaction } from "../domain.ts";
+import { tx, withSnapshot } from "../insights/testkit.ts";
+import { listedRows } from "./listed.ts";
+
+const withoutPostedPending = (rows: Transaction[]) =>
+  listedRows(withSnapshot({ transactions: rows }), rows);
 
 vi.mock("../dates.ts", async (original) => {
   const real = await original<typeof import("../dates.ts")>();

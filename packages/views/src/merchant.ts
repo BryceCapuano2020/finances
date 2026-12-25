@@ -1,6 +1,7 @@
 import {
   categoryRuleId,
   dayTotals,
+  listedRows,
   matchesRule,
   merchantAverageCents,
   merchantMonthly,
@@ -109,7 +110,7 @@ export const merchantPage: View = (context, params: Params = {}) => {
   const { snapshot, today, money } = view;
   const id = text(params, "id") ?? "";
   const held = heldRows(context, view);
-  const mine = held.filter((t) => (t.sourceMerchant ?? t.merchant) === id);
+  const mine = listedRows(snapshot, held).filter((t) => (t.sourceMerchant ?? t.merchant) === id);
   const [latest] = newestFirst(mine);
   if (!latest) return { id, missing: "Merchant not found" };
   const ids = new Set(mine.map((t) => t.id));

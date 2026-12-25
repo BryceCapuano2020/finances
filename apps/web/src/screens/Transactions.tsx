@@ -43,9 +43,9 @@ import { needsReviewCount, reviewIdsOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
   knownIdsOnly,
+  listedRows,
   neighborId,
   sameQuery,
-  withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
 import { cancelScrollRestore, readLocation, setParams, useLocation } from "../router.ts";
@@ -191,14 +191,23 @@ export const Transactions = () => {
       ? transactions.map((t) => (keep.has(t.id) ? { ...t, reviewed: false } : t))
       : transactions;
     const queue = held ? new Set([...reviewQueueIds, ...keep]) : reviewQueueIds;
-    const kept = filterTransactions(withoutPostedTwins(source), deferredQuery, categories, {
+    const kept = filterTransactions(listedRows(snapshot, source), deferredQuery, categories, {
       titleOf,
       reviewQueueIds: queue,
     });
     if (!held) return kept;
     const real = new Map(transactions.map((t) => [t.id, t]));
     return kept.map((t) => real.get(t.id) ?? t);
-  }, [transactions, deferredQuery, categories, titleOf, reviewQueueIds, leaving, heldOpen]);
+  }, [
+    snapshot,
+    transactions,
+    deferredQuery,
+    categories,
+    titleOf,
+    reviewQueueIds,
+    leaving,
+    heldOpen,
+  ]);
   const nets = useMemo(
     () => new Map(filtered.map((t) => [t.id, paybackNet(t, links, byId)])),
     [filtered, links, byId],

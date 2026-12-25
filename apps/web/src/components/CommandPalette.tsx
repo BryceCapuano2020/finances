@@ -4,6 +4,7 @@ import { DataContext } from "../data.tsx";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { ghostCompletion, type PaletteItem, paletteKey, paletteResults } from "../lib/palette.ts";
+import { listedRows } from "../lib/transactionFilters.ts";
 import { useLayer } from "./useLayer.ts";
 import { usePaletteRun } from "./usePaletteRun.ts";
 
@@ -15,7 +16,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
   const listId = useId();
   const dismiss = useLayer(onClose);
   const results = paletteResults(text, {
-    transactions: snapshot?.transactions ?? [],
+    transactions: snapshot ? listedRows(snapshot) : [],
     accounts: snapshot?.accounts ?? [],
     categories: snapshot?.categories ?? [],
     ...(snapshot ? { neverPosted: neverPostedIds(coreSnapshot(snapshot)) } : {}),

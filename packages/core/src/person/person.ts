@@ -1,5 +1,5 @@
 import type { Snapshot, Transaction } from "../domain.ts";
-import { replacedRows } from "../flows/replaced.ts";
+import { listedRows } from "../flows/listed.ts";
 import { titleCase, venmoRow, withoutTrailer } from "../review/venmo.ts";
 
 const PERSON_APP = /\b(venmo|zelle|cash ?app)\b/i;
@@ -38,10 +38,9 @@ export const personKey = (name: string): string => name.trim().replace(/\s+/g, "
 export const personRows = (snapshot: Snapshot, name: string): Transaction[] => {
   const key = personKey(name);
   const institutions = new Map(snapshot.accounts.map((a) => [a.id, a.institution]));
-  const replaced = replacedRows(snapshot);
-  return snapshot.transactions
+  return listedRows(snapshot)
     .filter((t) => {
-      const person = replaced.has(t) ? null : personOf(t, institutions.get(t.accountId));
+      const person = personOf(t, institutions.get(t.accountId));
       return person !== null && personKey(person) === key;
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));

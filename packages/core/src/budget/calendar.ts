@@ -1,8 +1,8 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { listedRows } from "../flows/listed.ts";
 import { pairedIds } from "../flows/net.ts";
 import { pinUnposted } from "../flows/never-posted.ts";
-import { withoutPostedPending } from "../flows/pending.ts";
 import { type ScheduleEntry, settlingRows, unpaidCents } from "../schedule/index.ts";
 import { parentId } from "../splits/index.ts";
 import { withoutBillMoney } from "./bill-money.ts";
@@ -221,7 +221,7 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
   const counted = new Set(countedSpending(snapshot, month, true).map((t) => parentId(t.id)));
   return byDay(
-    withoutPostedPending(snapshot.transactions)
+    listedRows(snapshot)
       .filter((t) => monthOf(t.date) === month && !counted.has(t.id))
       .sort((a, b) => a.date.localeCompare(b.date)),
   );

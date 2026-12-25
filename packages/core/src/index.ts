@@ -18,7 +18,7 @@ export { transactionsCsv } from "./export/transactions-csv.ts";
 export * from "./figures/index.ts";
 export * from "./first-run/index.ts";
 export * from "./flows/index.ts";
-export { withoutPostedPending } from "./flows/pending.ts";
+export { listedRows } from "./flows/listed.ts";
 export * from "./insights/index.ts";
 export * from "./investments/index.ts";
 export * from "./merchant/index.ts";
