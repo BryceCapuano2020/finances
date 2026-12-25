@@ -15,7 +15,7 @@ export interface EraseDeps {
   unlink: (itemId: string) => Promise<void>;
 }
 
-export interface Bank {
+interface Bank {
   itemId: string;
   name: string;
 }
