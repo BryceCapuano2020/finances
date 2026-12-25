@@ -26,6 +26,18 @@ export const sameRowIds = (snapshot: Snapshot, id: string): string[] => {
   return [current, ...copies.map(([from]) => from)];
 };
 
+export interface WaitingCopy {
+  from: string;
+  to: string;
+}
+
+export const waitingCopies = (snapshot: Snapshot, ids: readonly string[]): WaitingCopy[] => {
+  const asked = new Set(ids);
+  return [...movedIds(snapshot)]
+    .filter(([, to]) => asked.has(to))
+    .map(([from, to]) => ({ from, to }));
+};
+
 export const currentLinks = perSnapshot((snapshot: Snapshot): PaybackLink[] => {
   const movedTo = movedIds(snapshot);
   const confirmed = (snapshot.paybackLinks ?? []).filter((l) => l.confirmed);

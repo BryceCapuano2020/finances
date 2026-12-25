@@ -1,6 +1,7 @@
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
+import type { WaitingCopy } from "../flows/replaced.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
-import { ids } from "../sync/args.ts";
+import { ids, waitingArg } from "../sync/args.ts";
 import {
   emptySteps,
   linkReads,
@@ -26,6 +27,7 @@ export interface MergeTransactions {
   on_conflict?: OnConflict;
   pair_ids: string[];
   link_ids: string[];
+  waiting?: WaitingCopy[];
 }
 
 export const mergePairArgs: Args = {
@@ -42,6 +44,7 @@ export const mergeTransactionsArgs: Args = {
   on_conflict: { kind: "enum", values: ["keep", "removed"], optional: true },
   pair_ids: { ...ids, optional: true },
   link_ids: { ...ids, optional: true },
+  waiting: waitingArg,
 };
 
 export const idsOf = (pairs: MergePair[]) => [...pairs.flatMap((p) => [p.keep_id, p.remove_id])];
@@ -103,7 +106,8 @@ export const mergeTransactions: Command<MergeTransactions> = {
     if (failed) return refused(failed.code, failed.message);
     const links = linksOf(rows.slice(STATE_WIDTH * touched.length), input.pair_ids.length);
     const steps = emptySteps();
-    const results = mergePairs(input.pairs, states, links, input.on_conflict ?? "keep", now, steps);
+    const conflict = input.on_conflict ?? "keep";
+    const results = mergePairs(input.pairs, states, links, conflict, now, steps, input.waiting);
     return { ok: true, plan: { ops: orderedOps(steps), report: reportRows(results) } };
   },
 };
