@@ -1,5 +1,6 @@
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
 import type { Op } from "../commands/types.ts";
+import type { WaitingCopy } from "../flows/replaced.ts";
 import { shortMessage } from "../short-message.ts";
 import { dropState, type RowState, type Steps, without } from "./carry.ts";
 import { type MergeConflict, mergeFields, type OnConflict } from "./merge-fields.ts";
@@ -113,6 +114,7 @@ export const mergePairs = (
   onConflict: OnConflict,
   now: string,
   steps: Steps,
+  waiting: WaitingCopy[] = [],
 ): MergeResult[] => {
   const results = pairs.map((pair) =>
     carryRow(
@@ -124,12 +126,11 @@ export const mergePairs = (
       steps,
     ),
   );
-  relinkMerged(
-    new Map(pairs.map((p) => [p.remove_id, p.keep_id])),
-    links,
-    new Map(results.map((r) => [r.removed_id, r])),
-    steps,
-  );
+  const renamed = new Map(pairs.map((p) => [p.remove_id, p.keep_id]));
+  const touched = new Set(pairs.flatMap((p) => [p.keep_id, p.remove_id]));
+  for (const { from, to } of waiting)
+    if (touched.has(to) && !renamed.has(from)) renamed.set(from, renamed.get(to) ?? to);
+  relinkMerged(renamed, links, new Map(results.map((r) => [r.removed_id, r])), steps);
   for (const pair of pairs) {
     const gone = states.get(pair.remove_id) as RowState;
     steps.attach.push(removedByHand(gone.row as ChangeRecord));

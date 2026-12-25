@@ -55,7 +55,7 @@ export const duplicateRoutes = (store: () => OverridableLedger) => {
     const { rows, merged, ranges, neverPosted } = await load(ledger);
     if (staleDuplicate(pairs, rows, merged, ranges, neverPosted)) return stale();
     const removing = new Set(pairs.map((p) => p.removeId));
-    const links = await ledger.transactionLinks(pairs.flatMap((p) => [p.keepId, p.removeId]));
+    const links = await ledger.mergeLinks(pairs.flatMap((p) => [p.keepId, p.removeId]));
     const outcome = await ledger.run(
       mergeTransactions,
       { pairs: pairs.map((p) => ({ keep_id: p.keepId, remove_id: p.removeId })), ...links },

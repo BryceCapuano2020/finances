@@ -20,6 +20,8 @@ import {
   sameRowIds,
   type Tag,
   type Transaction,
+  type WaitingCopy,
+  waitingCopies,
   windowed,
   withoutParts,
 } from "@finances/core";
@@ -70,6 +72,7 @@ export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netW
   Pick<LedgerStore, "lastSync" | "insights"> & {
     snapshot(from: IsoDate, to: IsoDate, schedule?: Promise<ScheduleEntry[]>): Promise<Snapshot>;
     copiesOf(id: string): Promise<string[]>;
+    waitingCopiesOf(ids: string[]): Promise<WaitingCopy[]>;
     accounts(): Promise<Account[]>;
     linkedAccounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
@@ -263,6 +266,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
     async copiesOf(id) {
       return sameRowIds(await this.snapshot("0000-01-01", "9999-12-31"), id);
+    },
+
+    async waitingCopiesOf(ids) {
+      return waitingCopies(await this.snapshot("0000-01-01", "9999-12-31"), ids);
     },
 
     async snapshot(from, to, schedule) {

@@ -120,7 +120,12 @@ export const ledgerDailyEdits = (
       ),
 
     async createPaybackLink(chargeId, paybackId, copies = [paybackId]) {
-      const link = { id: manualId(), chargeId, paybackId, confirmed: true };
+      const held = await first<{ id: string }>(
+        "SELECT id FROM payback_links WHERE charge_id = ? AND payback_id = ?",
+        chargeId,
+        paybackId,
+      );
+      const link = { id: held?.id ?? manualId(), chargeId, paybackId, confirmed: true };
       const paybacks = JSON.stringify(copies);
       await log.write(
         [
