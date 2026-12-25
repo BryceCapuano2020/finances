@@ -10,7 +10,7 @@ export const AccentPicker = ({
 }) => (
   <div className="field">
     <span className="label">{PREFERENCES.accent.label}</span>
-    <fieldset className="segmented" style={{ flexWrap: "wrap" }}>
+    <fieldset className="segmented" style={{ flexWrap: "wrap", rowGap: "var(--s5)" }}>
       <legend className="sr">{PREFERENCES.accent.label}</legend>
       {PREFERENCES.accent.values.map((name) => (
         <button
