@@ -1,20 +1,9 @@
-import { type DatedBalance, type IsoDate, type OwnTransfer, onePairPerRow } from "@finances/core";
-
-interface BalanceRow {
-  account_id: string;
-  date: IsoDate;
-  balance_cents: number;
-}
-
-export const toDatedBalance = (r: BalanceRow): DatedBalance => ({
-  accountId: r.account_id,
-  date: r.date,
-  balanceCents: r.balance_cents,
-});
+import { type IsoDate, type OwnTransfer, onePairPerRow } from "@finances/core";
 
 export const balancesSql = `
-  SELECT account_id, date, balance_cents FROM account_balances
-  ORDER BY date, account_id`;
+  SELECT account_id, date, balance_cents, 0 AS opening FROM account_balances
+  UNION ALL
+  SELECT id, opened_on, balance_cents, 1 FROM accounts WHERE opened_on IS NOT NULL`;
 
 const OWN_TRANSFER_ACCOUNTS = `
   SELECT x.account_id FROM transfer_pairs p

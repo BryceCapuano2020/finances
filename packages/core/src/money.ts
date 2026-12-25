@@ -3,6 +3,7 @@ import { shortNumber } from "./short-number.ts";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export const MAX_MONEY_CENTS = 1_000_000_000;
+export const tooLarge = (cents: number) => Math.abs(cents) > MAX_MONEY_CENTS;
 
 export interface MoneyOptions {
   cents?: boolean;

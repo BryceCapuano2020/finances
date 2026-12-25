@@ -153,6 +153,8 @@ export const importStatement: Command<StatementImport> = {
     if (!account) return refused("not_found", "account not found");
     if (!FED_BY_HAND.includes(String(account.source)))
       return refused("import_has_feed", "this account syncs from a bank feed");
+    if (account.opened_on)
+      return refused("invalid_input", "this account is kept by hand, not by statement");
     if (prior) return refused("invalid_input", "this import already ran");
     if (input.start > input.end) return refused("invalid_input", "start is after end");
     const outside = input.rows.filter((r) => r.date < input.start || r.date > input.end);

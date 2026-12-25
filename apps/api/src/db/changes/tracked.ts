@@ -76,6 +76,7 @@ export const TRACKED: Tracked[] = [
       "part_of",
       "part_cents",
       "part_on",
+      "opened_on",
     ],
     fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },
     label: nameOf("accounts", "COALESCE(user_name, name)"),
