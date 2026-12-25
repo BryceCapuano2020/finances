@@ -1,9 +1,11 @@
 import { shortMessage } from "../short-message.ts";
 
+export type DisplayRoom = "spending" | "transactions" | "colour";
+
 interface Described {
   label: string;
   description: string;
-  onDisplayPage?: boolean | "web";
+  onDisplayPage?: boolean | DisplayRoom;
 }
 
 export type PreferenceSpec = Described &
@@ -48,7 +50,7 @@ export const PREFERENCES = {
     default: false,
     label: "Merchant trend",
     description: "Draws a 12 month trend line beside each of a category's top merchants.",
-    onDisplayPage: "web",
+    onDisplayPage: "spending",
   },
   netWorthBackfill: {
     type: "boolean",
@@ -116,5 +118,5 @@ export const describePreferences = (values: Preferences): PreferenceInfo[] =>
 export const displayPagePreferences = (): PreferenceKey[] =>
   KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === true);
 
-export const webDisplayPreferences = (): PreferenceKey[] =>
-  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === "web");
+export const roomPreferences = (room: DisplayRoom): PreferenceKey[] =>
+  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === room);
