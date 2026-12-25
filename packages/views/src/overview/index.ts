@@ -355,7 +355,7 @@ const yearSection = (
   const view = yearView(snapshot, year, today, historyFrom, selected, { whole: money.whole });
   const sizes = monthBarFigures({
     cents: view.months.map((m) => m.cents),
-    avgCents: view.avgCents,
+    avgCents: view.avgKnown ? view.avgCents : null,
     projectedCents: view.avgCents,
   });
   return {
@@ -365,7 +365,7 @@ const yearSection = (
     avgAt: sizes.avg,
     current: monthOf(today).startsWith(String(year)) ? monthOf(today) : null,
     selected: selected ?? null,
-    bars: yearBars(money, view.months).map((bar, i) => ({
+    bars: yearBars(money, view.months, view.dataFrom).map((bar, i) => ({
       ...bar,
       height: sizes.bars[i] ?? 0,
       outline: sizes.outlines[i] ?? 0,
