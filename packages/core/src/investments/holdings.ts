@@ -41,7 +41,7 @@ export const holdingRows = (holdings: Holding[], balanceCents: Cents | null): Ho
   // No balance of the holdings' own day leaves the shares out of what is held.
   const whole = Math.max(balanceCents ?? held, held);
   const share = (cents: Cents | null) =>
-    cents === null ? null : whole === 0 ? 0 : Math.round((100 * cents) / whole);
+    cents === null || whole < 0 ? null : whole === 0 ? 0 : Math.round((100 * cents) / whole);
   const rows: HoldingRow[] = [...holdings]
     .sort(
       (a, b) =>
