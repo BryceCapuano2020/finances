@@ -114,8 +114,8 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const oldest = useRef<string | undefined>(undefined);
   const undone = useRef(0);
   const nameOf = useMemo(
-    () => nameLookup(snapshot.categories, snapshot.tags),
-    [snapshot.categories, snapshot.tags],
+    () => nameLookup(snapshot.categories, snapshot.tags, snapshot.accounts),
+    [snapshot.categories, snapshot.tags, snapshot.accounts],
   );
 
   oldest.current = batches.at(-1)?.id;

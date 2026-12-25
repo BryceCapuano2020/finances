@@ -1,4 +1,5 @@
 import { formatCents, type MoneyOptions } from "../money.ts";
+import { accountSummary } from "./account.ts";
 import { fieldLabel } from "./field-label.ts";
 import { linkSummary } from "./link.ts";
 import {
@@ -75,6 +76,8 @@ export const changeSummary = (
   if (link) return link;
   const shown = visibleRows(batch.rows);
   const rows = shown.length > 0 ? shown : batch.rows;
+  const said = accountSummary(rows, (field, value) => showValue(field, value, nameOf, money));
+  if (said) return said;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
   const label = first?.label ?? first?.entityId ?? "";

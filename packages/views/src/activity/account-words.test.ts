@@ -1,0 +1,66 @@
+import type { Account, ChangeBatch, ChangeRow, JsonValue } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { moneyFormat } from "../format.ts";
+import { batchSummary, detailViews, nameLookup } from "./log.ts";
+
+const row = (field: string, before: JsonValue, after: JsonValue): ChangeRow => ({
+  entity: "account",
+  entityId: "plaid:a",
+  field,
+  before,
+  after,
+  label: "Work 401k",
+});
+
+const batch = (rows: ChangeRow[]): ChangeBatch => ({
+  id: "b1",
+  at: "2030-12-03T12:00:00.000Z",
+  actor: { kind: "user" },
+  rows,
+});
+
+const nameOf = nameLookup([], [], [{ id: "monarch:all", name: "Imported investments" } as Account]);
+const money = moneyFormat(false);
+const said = (...rows: ChangeRow[]) => batchSummary(batch(rows), nameOf, money);
+const plain = (to: string) => ({ what: "Account Work 401k", field: null, from: null, to });
+
+describe("an account's history", () => {
+  it("says which account it is now part of and with how much", () => {
+    const found = said(
+      row("part_of", null, "monarch:all"),
+      row("part_cents", null, 2_500_000),
+      row("part_on", null, "2030-12-03"),
+    );
+    expect(found).toEqual(plain("Now part of Imported investments, $25,000"));
+  });
+
+  it("says when it stops being part of one", () => {
+    const found = said(row("part_of", "monarch:all", null), row("part_cents", 100, null));
+    expect(found).toEqual(plain("No longer part of Imported investments"));
+  });
+
+  it("says closed with the day, and reopened", () => {
+    expect(said(row("closed_on", null, "2030-12-03"))).toEqual(plain("Closed Dec 3"));
+    expect(said(row("closed_on", "2030-12-03", null))).toEqual(plain("Reopened"));
+  });
+
+  it("never shows an internal id or a field name", () => {
+    const rows = [
+      row("persistent_account_id", null, "pa-1"),
+      row("external_id", "old", "new"),
+      row("balance_missing", 0, 1),
+      row("bank_last_reported_on", null, "2030-12-03"),
+      row("official_name", null, "Example 401(k)"),
+    ];
+    expect(said(...rows)).toMatchObject({ field: "Bank name", to: "Example 401(k)" });
+    expect(detailViews(rows, nameOf, money).map((d) => d.field)).toEqual(["Bank name"]);
+  });
+
+  it("names accounts and days in the details", () => {
+    const rows = [row("part_of", null, "monarch:all"), row("closed_on", null, "2030-12-03")];
+    expect(detailViews(rows, nameOf, money).map((d) => [d.field, d.after])).toEqual([
+      ["Part of", "Imported investments"],
+      ["Closed", "Dec 3"],
+    ]);
+  });
+});

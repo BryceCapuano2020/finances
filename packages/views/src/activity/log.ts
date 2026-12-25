@@ -1,4 +1,5 @@
 import {
+  type Account,
   type ActivityEntry,
   type AmountTone,
   type Category,
@@ -82,11 +83,15 @@ const FLAG_FIELDS = new Set([
   "category_override",
   "kind_from_user",
 ]);
+const DATE_FIELDS = new Set(["closed_on", "part_on"]);
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const nameLookup =
-  (categories: Category[], tags: Tag[] = []): NameOf =>
+  (categories: Category[], tags: Tag[] = [], accounts: Account[] = []): NameOf =>
   (field, value) => {
+    if (field === "part_of" && value !== null)
+      return accounts.find((a) => a.id === value)?.name ?? "Removed account";
+    if (DATE_FIELDS.has(field) && typeof value === "string") return shortDate(value);
     if (CATEGORY_FIELDS.has(field)) {
       if (value === null) return "Uncategorized";
       return categories.find((c) => c.id === value)?.name ?? "Deleted category";

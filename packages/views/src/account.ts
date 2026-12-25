@@ -41,7 +41,7 @@ const days = (view: Prepared, rows: Transaction[], all: Transaction[]) => {
 const history = (snapshot: Snapshot, { money }: Prepared, id: string, feed: Sources) => {
   const changes = feed.changes(id);
   if (!changes) return null;
-  const nameOf = nameLookup(snapshot.categories, snapshot.tags);
+  const nameOf = nameLookup(snapshot.categories, snapshot.tags, snapshot.accounts);
   return changes.map((batch) => {
     const summary = batchSummary(batch, nameOf, money);
     const actor = actorView(batch.actor);

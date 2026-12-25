@@ -69,7 +69,7 @@ export const activity: View = (context, params = {}) => {
     params.demo === true ? demoLog(params, connection, today) : served(params, connection);
   const { batches, banks } = log;
   const naming: Naming = {
-    nameOf: nameLookup(snapshot.categories, snapshot.tags),
+    nameOf: nameLookup(snapshot.categories, snapshot.tags, snapshot.accounts),
     money,
     batches,
     skipped: log.skipped,
