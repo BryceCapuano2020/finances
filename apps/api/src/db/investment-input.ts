@@ -24,7 +24,11 @@ export const investmentInput = async (
     .filter((a) => a.balanceMissing !== "never")
     .map((a) => ({ ...a, ...read.get(a.id) }));
   const open = new Set(accounts.map((a) => a.id));
-  const balances = (await ledger.accountBalances(every)).filter((b) => open.has(b.accountId));
+  const wholes = new Set(every.map((a) => a.partOf));
+  const former = every.filter((a) => a.closedOn && !a.hidden && wholes.has(a.id));
+  const gone = new Set(former.map((a) => a.id));
+  const known = await ledger.accountBalances(every);
+  const balances = known.filter((b) => open.has(b.accountId));
   // A range can start between two balances, so flows are read from the day of the older one.
   const [flowsFrom = from] = [...open]
     .flatMap((id) => {
@@ -43,5 +47,6 @@ export const investmentInput = async (
   const imported = every.some((a) => a.source === "monarch" && a.closedOn);
   const takeovers = imported ? takeoverChains(await ledger.linkedAccounts()) : new Map();
   const prices = await ledger.prices(BENCHMARK, addDays(from, -PRICE_LOOKBACK_DAYS), to);
-  return { accounts, balances, flows, prices, takeovers };
+  const formerBalances = known.filter((b) => gone.has(b.accountId));
+  return { accounts, balances, flows, prices, takeovers, former, formerBalances };
 };

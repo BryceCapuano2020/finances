@@ -4,6 +4,7 @@ import {
   type IsoDate,
   invalidInput,
   investmentPerformance,
+  onlyAccount,
   pageLimit,
   paginate,
   portfolioReturns,
@@ -62,9 +63,8 @@ export const getHoldings = readTool({
   async run(input, ctx) {
     const { from, to } = investmentRange(input, ctx.today);
     const found = await investmentInput(ctx.ledger, from, to);
-    const accounts = input.account
-      ? found.accounts.filter((a) => a.id === input.account)
-      : found.accounts;
+    const asked = input.account ? onlyAccount(found, input.account) : found;
+    const { accounts } = asked;
     if (input.account && !accounts.length)
       throw invalidInput(
         `${input.account} is not an open investment account`,
@@ -75,7 +75,7 @@ export const getHoldings = readTool({
     const checks = await bankChecks(ctx);
     const lastCheck = (a: (typeof accounts)[number]) => accountCheckAt(a, checks);
     const stale = new Set(staleAccounts(accounts, ctx.today, lastCheck).map((a) => a.id));
-    const returns = shownReturns(portfolioReturns({ ...found, accounts }, from, to), stale);
+    const returns = shownReturns(portfolioReturns(asked, from, to), stale);
 
     const perf = investmentPerformance(found, from, to);
     const total = input.account

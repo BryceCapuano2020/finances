@@ -22,6 +22,8 @@ export interface InvestmentInput {
   prices: PricePoint[];
   /** Accounts that took an imported account's history, with the day it ended. */
   takeovers?: ReadonlyMap<IsoDate, string[][]>;
+  former?: Account[];
+  formerBalances?: DatedBalance[];
 }
 
 export interface InvestmentPerformance {
