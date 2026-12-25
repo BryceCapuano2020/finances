@@ -89,6 +89,20 @@ export const countedByParent = (
   return amounts;
 };
 
+const countedInCategories = (
+  snapshot: Snapshot,
+  months: Iterable<IsoMonth>,
+  categoryIds: readonly string[],
+): Map<string, number> => {
+  const wanted = new Set(categoryIds);
+  const amounts = new Map<string, number>();
+  for (const [id, lines] of countedLinesByParent(snapshot, months)) {
+    const inside = lines.filter((l) => wanted.has(l.categoryId ?? ""));
+    if (inside.length) amounts.set(id, sumCents(inside.map((l) => l.amountCents)));
+  }
+  return amounts;
+};
+
 /**
  * Counted spending across listed rows, from the same lines as the category headings. With
  * categories, only the lines filed in them count, so a split adds its own part.
@@ -134,12 +148,12 @@ export interface DayTotals {
 export const dayTotals = (
   snapshot: Snapshot,
   rows: readonly ListedRow[],
-  { whole = true }: ViewOptions = {},
+  { whole = true, categoryIds }: ViewOptions & { categoryIds?: readonly string[] | undefined } = {},
 ): DayTotals => {
-  const amounts = countedByParent(
-    snapshot,
-    rows.map((t) => monthOf(t.date)),
-  );
+  const months = rows.map((t) => monthOf(t.date));
+  const amounts = categoryIds?.length
+    ? countedInCategories(snapshot, months, categoryIds)
+    : countedByParent(snapshot, months);
   const shown: DayTotals = { totals: new Map(), rows: new Map(), partial: new Set() };
   const days = new Map<IsoDate, ListedRow[]>();
   for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
