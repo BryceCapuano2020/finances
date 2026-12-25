@@ -3,6 +3,15 @@ import { carriedTotal } from "./carry.ts";
 import type { InvestmentInput } from "./performance.ts";
 import type { AccountReturn } from "./returns.ts";
 
+export const wholesSeen = (
+  links: { id: string; whole: string }[],
+  seen: readonly string[],
+): Set<string> => {
+  const has = new Set(seen);
+  const cut = new Set(links.filter((l) => !has.has(l.id)).map((l) => l.whole));
+  return new Set(links.map((l) => l.whole).filter((id) => !cut.has(id)));
+};
+
 export const formerInRange = ({ former = [] }: InvestmentInput, from: IsoDate): Account[] =>
   former.filter((a) => (a.closedOn ?? "") > from);
 

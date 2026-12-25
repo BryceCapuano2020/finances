@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, DatedBalance } from "../domain.ts";
+import { wholesSeen } from "./former.ts";
 import type { InvestmentInput } from "./performance.ts";
 import { onlyAccount, portfolioReturns } from "./portfolio-returns.ts";
 
@@ -42,5 +43,17 @@ describe("onlyAccount", () => {
       valueCents: 300_000,
       valueChangeCents: 0,
     });
+  });
+});
+
+describe("the replaced accounts whose history counts", () => {
+  const links = [
+    { id: "a", whole: "old" },
+    { id: "b", whole: "old" },
+  ];
+
+  it("counts one only when every account that took it over is seen", () => {
+    expect([...wholesSeen(links, ["a", "b", "other"])]).toEqual(["old"]);
+    expect([...wholesSeen(links, ["a", "old"])]).toEqual([]);
   });
 });

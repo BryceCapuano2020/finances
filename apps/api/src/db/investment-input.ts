@@ -1,4 +1,10 @@
-import { addDays, type InvestmentInput, type IsoDate, takeoverChains } from "@finances/core";
+import {
+  addDays,
+  type InvestmentInput,
+  type IsoDate,
+  takeoverChains,
+  wholesSeen,
+} from "@finances/core";
 import type { LedgerReads } from "./ledger-read.ts";
 
 const BENCHMARK = "SPY";
@@ -9,6 +15,7 @@ export const investmentInput = async (
     LedgerReads,
     | "accounts"
     | "linkedAccounts"
+    | "partLinks"
     | "accountBalances"
     | "depositsRead"
     | "investmentFlows"
@@ -24,7 +31,12 @@ export const investmentInput = async (
     .filter((a) => a.balanceMissing !== "never")
     .map((a) => ({ ...a, ...read.get(a.id) }));
   const open = new Set(accounts.map((a) => a.id));
-  const wholes = new Set(every.map((a) => a.partOf));
+  const imported = every.some((a) => a.source === "monarch" && a.closedOn);
+  const links = imported ? await ledger.partLinks() : [];
+  const wholes = wholesSeen(
+    links,
+    every.map((a) => a.id),
+  );
   const former = every.filter((a) => a.closedOn && !a.hidden && wholes.has(a.id));
   const gone = new Set(former.map((a) => a.id));
   const known = await ledger.accountBalances(every);
@@ -44,7 +56,6 @@ export const investmentInput = async (
     })
     .sort();
   const flows = (await ledger.investmentFlows(flowsFrom, to)).filter((f) => open.has(f.accountId));
-  const imported = every.some((a) => a.source === "monarch" && a.closedOn);
   const takeovers = imported ? takeoverChains(await ledger.linkedAccounts()) : new Map();
   const prices = await ledger.prices(BENCHMARK, addDays(from, -PRICE_LOOKBACK_DAYS), to);
   const formerBalances = known.filter((b) => gone.has(b.accountId));
