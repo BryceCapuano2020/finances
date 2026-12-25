@@ -24,6 +24,10 @@ export interface Account {
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
   replacedById?: string;
+  /** The imported account this bank account is a part of, with what it took from it and when. */
+  partOf?: string;
+  partCents?: Cents;
+  partOn?: IsoDate;
   disconnected?: boolean;
   /** Set while the bank's answers leave this account out: the last day it was in one. */
   bankLastReportedOn?: IsoDate;
