@@ -62,4 +62,19 @@ for (const width of [390, 1440]) {
     expect(await fits(page)).toBeLessThanOrEqual(0);
     await section.screenshot({ path: info.outputPath(`cash-${width}.png`) });
   });
+
+  test(`an unnamed holding with no dollar value shows a dash at ${width}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const section = await openHoldings(page, 500_000, [
+      { symbol: "Unnamed holding", quantity: 10, valueCents: null, costBasisCents: null },
+    ]);
+    const row = section.locator('[data-holding="Unnamed holding"]');
+    await expect(row).toContainText("10 shares");
+    await expect(row).toContainText("-");
+    await expect(row).not.toContainText("$");
+    expect(await fits(page)).toBeLessThanOrEqual(0);
+    await section.screenshot({ path: info.outputPath(`unknown-${width}.png`) });
+  });
 }

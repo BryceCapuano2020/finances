@@ -64,6 +64,8 @@ export interface PlaidHolding {
   quantity?: number | null;
   institution_value?: number | null;
   cost_basis?: number | null;
+  iso_currency_code?: string | null;
+  unofficial_currency_code?: string | null;
 }
 
 export interface PlaidSecurity {
@@ -140,28 +142,37 @@ export const mapTransaction = (t: PlaidTransaction): Transaction => {
 
 const add = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
 
+const foreign = (h: PlaidHolding) =>
+  !!h.unofficial_currency_code || (h.iso_currency_code ?? "USD") !== "USD";
+
 export const mapHoldings = (
   holdings: PlaidHolding[],
   securities: PlaidSecurity[],
 ): Map<string, Holding[]> => {
   const byId = new Map(securities.map((s) => [s.security_id, s]));
   const byAccount = new Map<string, Map<string, Holding>>();
-  for (const h of holdings) {
+  const unnamed = new Map<string, string>();
+  const placeholder = (id: string) => {
+    const label = unnamed.get(id) ?? `Unnamed holding${unnamed.size ? ` ${unnamed.size + 1}` : ""}`;
+    unnamed.set(id, label);
+    return label;
+  };
+  for (const h of [...holdings].sort((a, b) => a.security_id.localeCompare(b.security_id))) {
     const security = byId.get(h.security_id);
     const currency = security?.iso_currency_code ?? "USD";
-    const ticker = security?.ticker_symbol;
+    const ticker = security?.ticker_symbol || undefined;
     const symbol =
       security?.type === "cash" && (!ticker || ticker === currency)
         ? `CUR:${currency}`
-        : (ticker ?? security?.name ?? h.security_id);
+        : (ticker ?? security?.name ?? placeholder(h.security_id));
     const accountId = prefixed(h.account_id);
     const symbols = byAccount.get(accountId) ?? new Map<string, Holding>();
     const next = {
       accountId,
       symbol,
       quantity: h.quantity ?? null,
-      valueCents: h.institution_value == null ? null : toCents(h.institution_value),
-      costBasisCents: h.cost_basis == null ? null : toCents(h.cost_basis),
+      valueCents: h.institution_value == null || foreign(h) ? null : toCents(h.institution_value),
+      costBasisCents: h.cost_basis == null || foreign(h) ? null : toCents(h.cost_basis),
     };
     const known = symbols.get(symbol);
     symbols.set(

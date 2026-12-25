@@ -134,3 +134,79 @@ it("marks a cash security named by its currency as a cash position", () => {
   );
   expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual(["CUR:USD"]);
 });
+
+it("leaves a holding in another currency unknown instead of reading it as dollars", () => {
+  const rows = mapHoldings(
+    [
+      {
+        account_id: "a",
+        security_id: "s",
+        quantity: 10,
+        institution_value: 1000,
+        cost_basis: 800,
+        iso_currency_code: "CAD",
+      },
+    ],
+    [{ security_id: "s", ticker_symbol: "TST.TO" }],
+  );
+  expect(rows.get("plaid:a")).toMatchObject([
+    { symbol: "TST.TO", quantity: 10, valueCents: null, costBasisCents: null },
+  ]);
+});
+
+it("never names a holding by its security id", () => {
+  const rows = mapHoldings(
+    ["x1", "x2"].map((id) => ({
+      account_id: "a",
+      security_id: id,
+      quantity: 1,
+      institution_value: 5,
+    })),
+    [{ security_id: "x1", ticker_symbol: null, name: null }],
+  );
+  expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual([
+    "Unnamed holding",
+    "Unnamed holding 2",
+  ]);
+});
+
+it("keeps foreign cash as a cash position with no dollar value", () => {
+  const rows = mapHoldings(
+    [
+      {
+        account_id: "a",
+        security_id: "c",
+        quantity: -5,
+        institution_value: -5,
+        iso_currency_code: "CAD",
+      },
+    ],
+    [{ security_id: "c", ticker_symbol: "CUR:CAD", type: "cash", iso_currency_code: "CAD" }],
+  );
+  expect(rows.get("plaid:a")).toMatchObject([
+    { symbol: "CUR:CAD", quantity: -5, valueCents: null },
+  ]);
+});
+
+it("reads a blank ticker as no ticker", () => {
+  const rows = mapHoldings(
+    [{ account_id: "a", security_id: "f", quantity: 1, institution_value: 5 }],
+    [{ security_id: "f", ticker_symbol: "", name: "Fund" }],
+  );
+  expect(rows.get("plaid:a")?.map((h) => h.symbol)).toEqual(["Fund"]);
+});
+
+it("gives an unnamed holding the same placeholder whatever order the bank answers in", () => {
+  const held = ["x1", "x2"].map((id, i) => ({
+    account_id: "a",
+    security_id: id,
+    quantity: i + 1,
+    institution_value: 5,
+  }));
+  const named = (rows: typeof held) =>
+    mapHoldings(rows, [])
+      .get("plaid:a")
+      ?.map((h) => `${h.symbol}: ${h.quantity}`)
+      .sort();
+  expect(named([...held].reverse())).toEqual(named(held));
+});
