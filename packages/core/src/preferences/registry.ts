@@ -73,6 +73,14 @@ export const PREFERENCES = {
     label: "Include accounts before they connected",
     description: "Net worth backfill. Counts an account at its first balance before it connected.",
   },
+  accent: {
+    type: "enum",
+    values: ["gold", "blue", "indigo", "purple", "brown", "slate"],
+    default: "gold",
+    label: "Accent",
+    description: "The color of buttons, links and highlights on the web app.",
+    onDisplayPage: "color",
+  },
 } as const satisfies Record<string, PreferenceSpec>;
 
 type Registry = typeof PREFERENCES;
