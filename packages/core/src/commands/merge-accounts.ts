@@ -1,5 +1,5 @@
 import { type Args, validateArgs } from "../objects/args.ts";
-import { ids } from "../sync/args.ts";
+import { ids, waitingArg } from "../sync/args.ts";
 import {
   emptySteps,
   flagUnmatched,
@@ -40,6 +40,7 @@ export const mergeAccountsArgs: Args = {
   tied: { kind: "integer", min: 0 },
   pair_ids: ids,
   link_ids: ids,
+  waiting: waitingArg,
   schedule_ids: { ...ids, optional: true },
 };
 
@@ -94,7 +95,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
     const linked = rows.slice(2 + STATE_WIDTH * ids.length, scheduleAt);
     const links = linksOf(linked, input.pair_ids.length);
     const steps = emptySteps();
-    const results = mergePairs(input.pairs, states, links, "keep", now, steps);
+    const results = mergePairs(input.pairs, states, links, "keep", now, steps, input.waiting);
     const flagged = new Set(input.flagged);
     for (const id of input.moved) {
       steps.insert.push({

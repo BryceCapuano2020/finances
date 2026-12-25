@@ -48,7 +48,8 @@ export const tiedOutside = async (ctx: ToolContext, ids: readonly string[]) => {
   if (!limited(ctx)) return false;
   const read = (id: string) => ctx.ledger.transactionById(id);
   const mine = (await Promise.all(ids.map(read))).flatMap((t) => (t ? [t.id] : []));
-  const others = await ctx.ledger.linkedTo(mine);
+  const copies = await ctx.ledger.waitingCopiesOf(mine);
+  const others = await ctx.ledger.linkedTo([...mine, ...copies.map((c) => c.from)]);
   return (await Promise.all(others.map(read))).some((t) => !t);
 };
 

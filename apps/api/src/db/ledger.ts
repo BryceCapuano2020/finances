@@ -92,7 +92,7 @@ export const d1Ledger = (
     ...ledgerEdits(db, newId, log, openMonth, commands.run),
     ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
-    ...ledgerLinks(db),
+    ...ledgerLinks(db, (ids) => reads.waitingCopiesOf(ids)),
     ...ledgerCategoryMerge(db, log),
     ...ledgerRulesApply(reads, commands),
     ...ledgerChanges(

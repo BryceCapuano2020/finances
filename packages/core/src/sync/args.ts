@@ -49,3 +49,9 @@ export const bankRows = {
   maxItems: MAX_SYNC_ROWS,
 } as const;
 export const ids = { kind: "list", of: { kind: "id" } } as const;
+
+export const waitingArg = {
+  kind: "list",
+  of: { kind: "object", fields: { from: { kind: "id" }, to: { kind: "id" } } },
+  optional: true,
+} as const;
