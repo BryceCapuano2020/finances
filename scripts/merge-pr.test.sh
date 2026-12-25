@@ -840,13 +840,13 @@ listed() { awk '/^Flaky, fix these:/ { on = 1; next } !/^  [0-9]+\) \[/ { on = 0
 expect "and is listed for a flaky issue" "$(listed e2e/x.e2e.ts)" 1
 run="$(BROKEN=1 HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
 expect "a hidden check never gets into that list" "$(listed holdout)" 0
-alarmed() { said '^issue .*title=a visible test fails on main: e2e/x.e2e.ts at [0-9a-f]* '; }
+alarmed() { said '^issue .*title=a visible test fails on main: e2e/x.e2e.ts -f body=It fails on main at [0-9a-f]'; }
 run="$(BROKEN=1 PRS=1 lock_wait : 1)"
 expect "a visible test that is red on main too is raised by its file" "$(merges)$(alarmed)" "merge 1 1"
 run="$(MINE=1 PRS=1 lock_wait : 1)"
 expect "one that passes on main is not" "$(merges)$(alarmed)" "merge 1 0"
-run="$(BROKEN=1 PRS=1 BEFORE='echo "[{\"number\": 41, \"title\": \"a visible test fails on main: e2e/x.e2e.ts at $(git -C "$BOX/run" rev-parse main | cut -c1-7)\"}]" >"$BOX/issues.json"' lock_wait : 1)"
-expect "and only once for one main" "$(merges)$(alarmed)" "merge 1 0"
+run="$(BROKEN=1 PRS=1 BEFORE='echo "[{\"number\": 41, \"title\": \"a visible test fails on main: e2e/x.e2e.ts\"}]" >"$BOX/issues.json"' lock_wait : 1)"
+expect "and one open issue for the file stops another, whatever main it was raised on" "$(merges)$(said '^issue .*title=a visible test fails on main')" "merge 1 0"
 run="$(BROKEN=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
 expect "it is raised beside a hidden failure too, apart from the hidden alarm" "$(alarmed) $(said '^issue .*title=a check fails on main ') $(public)" "1 0 0"
 run="$(BROKEN=1 lock_wait : 1 2)"

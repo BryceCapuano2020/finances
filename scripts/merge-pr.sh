@@ -850,7 +850,7 @@ raise_once() {
 raise_visible() {
   local file
   for file in $(grep -v 'e2e/holdout/' <<<"$1" | grep -oE 'e2e/[^ :]+\.tsx?' | sort -u); do
-    raise_once "a visible test fails on main: $file at ${base:0:7}" "It fails on main at ${base:0:7}. The merge log names the test."
+    raise_once "a visible test fails on main: $file" "It fails on main at ${base:0:7}. The merge log names the test."
   done
 }
 
