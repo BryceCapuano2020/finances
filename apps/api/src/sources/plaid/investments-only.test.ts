@@ -15,7 +15,9 @@ const now = () => new Date("2030-11-10T12:00:00Z");
 const investmentsOnly = () =>
   fakePlaid({
     "/transactions/sync": plaidError("PRODUCTS_NOT_SUPPORTED"),
-    "/item/get": { item: { item_id: "item-1", products: ["investments"] } },
+    "/item/get": {
+      item: { item_id: "item-1", products: ["investments"], institution_id: "ins_test" },
+    },
   });
 
 it("shows an investments-only link as ready without ever asking for bank history", async () => {
@@ -54,7 +56,7 @@ it("makes the same Plaid calls on every sync of an investments-only bank", async
 it("readies a bank although another one's lookup fails", async () => {
   const db = testD1();
   const items = await seedItem(db, { status: "preview" });
-  await seedItem(db, { status: "preview", itemId: "item-2" });
+  await seedItem(db, { status: "preview", itemId: "item-2", institutionId: "ins_2" });
   let asked = 0;
   const fake = fakePlaid({
     "/item/get": () =>
