@@ -64,9 +64,16 @@ export const unlessErasing = async <T>(
   write: () => Promise<T>,
 ): Promise<T | null> => {
   const running = `run:${crypto.randomUUID()}`;
-  await tryLock(db, now, running, RUN_MINUTES);
+  const marked = await db
+    .prepare(
+      `INSERT INTO plaid_locks (name, expires_at) SELECT ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM plaid_locks WHERE name = ? AND expires_at > ?)`,
+    )
+    .bind(running, minutesFrom(now, RUN_MINUTES), ERASE_LOCK, now.toISOString())
+    .run();
+  if (marked.meta.changes !== 1) return null;
   try {
-    return (await isLocked(db, now, ERASE_LOCK)) ? null : await write();
+    return await write();
   } finally {
     await db
       .prepare("DELETE FROM plaid_locks WHERE name = ? OR (name LIKE 'run:%' AND expires_at <= ?)")

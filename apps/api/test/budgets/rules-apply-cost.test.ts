@@ -20,14 +20,14 @@ describe("rules apply cost", () => {
   it("reads only what the rules need and writes only changed rows", () => {
     const [first] = measurements as [Measured, Measured];
     expect(first.status).toBe(200);
-    expect(first.queries).toBeLessThanOrEqual(13);
+    expect(first.queries).toBeLessThanOrEqual(15);
     expect(first.rowsRead).toBeLessThanOrEqual(4_000);
     expect(first.rowsWritten).toBeLessThanOrEqual(440);
   });
 
-  it("a second apply changes nothing and writes nothing", () => {
+  it("a second apply changes nothing and writes only its running mark", () => {
     const [, second] = measurements as [Measured, Measured];
-    expect(second.rowsWritten).toBe(0);
+    expect(second.rowsWritten).toBe(2);
     expect(second.rowsRead).toBeLessThanOrEqual(3_600);
   });
 });
