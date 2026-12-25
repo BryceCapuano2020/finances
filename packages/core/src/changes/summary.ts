@@ -66,11 +66,20 @@ const fieldList = (rows: { field: string }[]): string | null => {
 
 const unique = (values: unknown[]) => new Set(values.map((v) => JSON.stringify(v))).size === 1;
 
+const feedSummary = ({ added, updated }: NonNullable<ChangeBatch["counts"]>): ChangeSummary => {
+  const parts = [added > 0 ? `${added} added` : "", updated > 0 ? `${updated} updated` : ""].filter(
+    Boolean,
+  );
+  return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
+};
+
 export const changeSummary = (
   batch: ChangeBatch,
   nameOf: NameOf = () => undefined,
   money: SaidOptions = {},
 ): ChangeSummary => {
+  const { counts } = batch;
+  if (counts && Object.values(counts).some((n) => n > 0)) return feedSummary(counts);
   const shown = visibleRows(batch.rows);
   const rows = shown.length > 0 ? shown : batch.rows;
   const said = accountSummary(
@@ -78,16 +87,8 @@ export const changeSummary = (
     (field, value) => showValue(field, value, nameOf, money),
     money.day,
   );
-  const idle = !batch.counts || Object.values(batch.counts).every((n) => n === 0);
-  if (said && idle) return said;
-  if (batch.counts) {
-    const { added, updated } = batch.counts;
-    const parts = [
-      added > 0 ? `${added} added` : "",
-      updated > 0 ? `${updated} updated` : "",
-    ].filter(Boolean);
-    return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
-  }
+  if (said) return said;
+  if (counts) return feedSummary(counts);
   const link = linkSummary(batch.rows);
   if (link) return link;
   const first = rows[0];
