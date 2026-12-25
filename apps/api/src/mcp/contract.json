@@ -9165,6 +9165,10 @@
             },
             "description": "What an unsaved save_rule would match, sections off unless asked. id: rule being edited"
           },
+          "rule": {
+            "type": "string",
+            "description": "A rule's page by id, sections off unless asked"
+          },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
@@ -9323,6 +9327,52 @@
               }
             }
           },
+          "rule_page": {
+            "type": "object",
+            "required": ["matches", "since", "average_month", "months"],
+            "properties": {
+              "matches": {
+                "type": "integer"
+              },
+              "since": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First month the matches are counted from"
+              },
+              "average_month": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null means not known"
+              },
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["month", "count"],
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "preview": {
             "type": "object",
             "required": ["matches", "transaction_ids"],
@@ -9402,6 +9452,10 @@
           },
           "person": {
             "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "Rows a rule id set, as its page lists them"
           },
           "direction": {
             "type": "string",

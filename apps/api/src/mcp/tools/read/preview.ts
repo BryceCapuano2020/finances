@@ -1,9 +1,9 @@
 import {
   type Args,
-  analyzeRules,
   invalidInput,
   type Rule,
   ruleCriteriaIssue,
+  ruleStats,
   type Snapshot,
   saveRuleArgs,
   snakeKeys,
@@ -41,7 +41,7 @@ export const previewOf = async (
   const candidate = rules.some((r) => r.id === draft.id)
     ? rules.map((r) => (r.id === draft.id ? draft : r))
     : [draft, ...rules];
-  const found = analyzeRules(candidate, snapshot.transactions).find((r) => r.id === draft.id);
+  const found = ruleStats(snapshot, candidate).find((r) => r.id === draft.id);
   return {
     matches: found?.matchIds.length ?? 0,
     transaction_ids: found?.matchIds.slice(0, SHOWN) ?? [],
