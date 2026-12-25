@@ -32,7 +32,7 @@ describe("dates already dealt with", () => {
     const paid = rows(["2030-01-05", "2030-03-05"], -1_500, "Netco");
     const range = { from: "2030-02-01", to: "2030-02-28" };
     const status = entryStatuses([netco], paid, "2030-03-20", range).get("Netco");
-    expect(status).toEqual({ nextDue: null, status: null });
+    expect(status).toEqual({ nextDue: null, status: "unpaid" });
   });
 });
 

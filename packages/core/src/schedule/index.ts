@@ -24,7 +24,9 @@ export { proposeEdits } from "./edits.ts";
 export { billTotals, nextPaycheck, overpaidCents, unpaid, unpaidCents } from "./figures.ts";
 export {
   beforeNextPaycheck,
+  duesAsRead,
   entryStatuses,
+  type ReadDue,
   yearlyEntryCents,
 } from "./overview.ts";
 export { normalizePayee } from "./payee.ts";

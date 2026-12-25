@@ -24,16 +24,36 @@ export const yearlyEntryCents = (
   return over ? 0 : entry.amountCents * perYear(entry.cadence);
 };
 
-export interface EntryStatus {
+export type DueStatus = Due["status"] | "unpaid";
+
+export interface EntryStatus<S extends DueStatus = Due["status"]> {
   nextDue: IsoDate | null;
-  status: Due["status"] | null;
+  status: S | null;
 }
 
+export type ReadDue = Omit<Due, "status"> & { status: DueStatus };
+
+const asRead = (dues: Due[]): ReadDue[] =>
+  dues
+    .filter((d) => d.kind !== "paycheck" || !d.cleared)
+    .map((d) => (d.cleared ? { ...d, status: "unpaid" as const } : d));
+
+/** Every date in the range, a missed one kept as unpaid once a later date is paid, as Budget keeps it. */
+export const duesAsRead = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+  { from, to }: DateRange,
+): ReadDue[] => asRead(settler(entries, transactions, today)(from, to, true));
+
 /** The oldest late date, else the latest due date while it is unpaid, else the next one to pay. */
-const pick = (dues: Due[], today: IsoDate, range?: DateRange): Due | undefined => {
+const pick = <D extends ReadDue>(dues: D[], today: IsoDate, range?: DateRange): D | undefined => {
   const late = dues.find((d) => d.status === "late");
   if (late) return late;
-  if (range) return dues.find((d) => d.status !== "paid" && !d.cleared) ?? dues[0];
+  if (range) {
+    const owed = dues.find((d) => d.status !== "paid" && !d.cleared);
+    return owed ?? dues.find((d) => d.status === "unpaid") ?? dues[0];
+  }
   const latest = dues.filter((d) => d.dueOn <= today).at(-1);
   if (latest && latest.status !== "paid" && !latest.cleared) return latest;
   return dues.find((d) => d.dueOn > today && d.status !== "paid");
@@ -45,24 +65,27 @@ export const entryStatuses = (
   transactions: Transaction[],
   today: IsoDate,
   range?: DateRange,
-): Map<string, EntryStatus> => {
-  return statusesFrom(entries, settler(entries, transactions, today), today, range);
+): Map<string, EntryStatus<DueStatus>> => {
+  const settled = settler(entries, transactions, today);
+  const read = (from: IsoDate, to: IsoDate): ReadDue[] =>
+    range ? asRead(settled(from, to, true)) : settled(from, to);
+  return statusesFrom(entries, read, today, range);
 };
 
-export const statusesFrom = (
+export const statusesFrom = <D extends ReadDue>(
   entries: ScheduleEntry[],
-  duesIn: ReturnType<typeof settler>,
+  duesIn: (from: IsoDate, to: IsoDate) => D[],
   today: IsoDate,
   range?: DateRange,
-): Map<string, EntryStatus> => {
+): Map<string, EntryStatus<D["status"]>> => {
   const from = range?.from ?? addDays(today, -YEAR_AND_A_BIT);
   const to = range?.to ?? addDays(today, YEAR_AND_A_BIT);
   const dues = duesIn(from, to);
   const [back, ahead] = [addDays(today, -YEAR_AND_A_BIT), addDays(today, YEAR_AND_A_BIT)];
   const [wideFrom, wideTo] = [from < back ? from : back, to > ahead ? to : ahead];
-  const wide = wideFrom === from && wideTo === to ? dues : duesIn(wideFrom, wideTo);
+  const wide = duesIn(wideFrom, wideTo);
   const paid = wide.filter((d) => d.status === "paid");
-  const statuses = new Map<string, EntryStatus>();
+  const statuses = new Map<string, EntryStatus<D["status"]>>();
   for (const entry of entries) {
     const own = dues.filter((d) => d.entryId === entry.id);
     const due = pick(own, today, range);
@@ -78,7 +101,7 @@ export const statusesFrom = (
     const unpaidDate = dates.find((date) => date > paidThrough);
     const listed = entry.state === "dismissed" ? undefined : unpaidDate;
     statuses.set(entry.id, {
-      nextDue: due?.dueOn ?? listed ?? null,
+      nextDue: due?.status === "unpaid" ? null : (due?.dueOn ?? listed ?? null),
       status: due?.status ?? null,
     });
   }
