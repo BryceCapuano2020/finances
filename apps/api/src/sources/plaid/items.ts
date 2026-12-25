@@ -195,7 +195,9 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         )
         .run();
     },
+    // An empty answer is not stored, so it is asked again.
     async setProducts(itemId: string, products: string[]) {
+      if (products.length === 0) return;
       await db
         .prepare("UPDATE plaid_items SET products = ? WHERE item_id = ?")
         .bind(JSON.stringify(products), itemId)
