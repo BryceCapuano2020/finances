@@ -13,9 +13,10 @@ export const dueRemovals = (db: D1Database, itemId: string) =>
   ids(
     db,
     `SELECT k.transaction_id AS id FROM plaid_kept_removals k
-     JOIN transactions t ON t.id = k.transaction_id AND t.account_id = k.account_id
+     JOIN transactions t ON t.id = k.transaction_id
      JOIN accounts a ON a.id = k.account_id
-     WHERE k.item_id = ?1 AND (a.closed_on IS NOT NULL OR NOT ${WAITING})`,
+     WHERE k.item_id = ?1 AND (a.closed_on IS NOT NULL OR NOT ${WAITING})
+       AND (t.account_id = k.account_id OR t.pending = 1)`,
     itemId,
   );
 
