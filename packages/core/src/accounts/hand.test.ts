@@ -5,7 +5,9 @@ import { updateTransactions } from "../commands/update-transactions.ts";
 import type { Account } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { netWorthView } from "../networth/view.ts";
-import { handBalances, withHandBalances } from "./hand.ts";
+import { accountFilterOptions } from "../views/accounts.ts";
+import { handBalances, newHandId, withHandBalances } from "./hand.ts";
+import { handAccountChoices } from "./hand-entry.ts";
 
 const account = (over: Partial<Account>): Account => ({
   id: "bank",
@@ -119,5 +121,43 @@ describe("an account made by hand is no import", () => {
     expect(
       importStatement.plan([row], { account_id: "hand:w" } as never, "2030-03-12T00:00:00Z"),
     ).toMatchObject(refusal);
+  });
+});
+
+describe("two accounts of one name", () => {
+  const first = account({ id: "hand:a", name: "Wallet", openedOn: "2030-03-01" });
+  const second = account({ id: "hand:b", name: "wallet", openedOn: "2030-03-02" });
+
+  it("numbers the later one made by hand and leaves a linked one alone", () => {
+    const linked = account({ id: "bank", name: "Wallet" });
+    const shown = withHandBalances([second, linked, first], []);
+    expect(shown.map((a) => a.mask)).toEqual(["3", undefined, "2"]);
+  });
+
+  it("never folds them into one filter choice", () => {
+    const options = accountFilterOptions({
+      accounts: [first, { ...second, name: "Wallet" }],
+      transactions: [{ accountId: "hand:a" }, { accountId: "hand:b" }],
+    });
+    expect(options.map((o) => o.accountIds)).toEqual([["hand:a"], ["hand:b"]]);
+  });
+});
+
+describe("the accounts the form offers to make", () => {
+  it("offers Cash again once the only Cash is closed", () => {
+    const closed = account({
+      id: "hand:a",
+      name: "Cash",
+      openedOn: "2030-03-01",
+      closedOn: "2030-04-01",
+    });
+    expect(handAccountChoices([closed]).fresh).toEqual(["cash", "other"]);
+  });
+
+  it("numbers by when each was made, on one day too", () => {
+    const made = (id: string) => account({ id, name: "Wallet", openedOn: "2030-03-01" });
+    const [first, second] = [newHandId(1_000, "zz"), newHandId(2_000, "aa")];
+    const shown = withHandBalances([made(second), made(first)], []);
+    expect(shown.map((a) => a.mask)).toEqual(["2", undefined]);
   });
 });

@@ -15,9 +15,8 @@ export interface AddTransaction {
   category_id?: string;
   notes?: string;
   tag_ids?: string[];
-  /** What the rules made of the row, when the person named no category. */
   ruled?: { category_id: string | null; merchant: string; count_as_spending?: boolean };
-  new_account?: { name: string; balance_cents: number; type?: NewHandAccount };
+  new_account?: { name: string; balance_now_cents: number; type?: NewHandAccount };
   today: string;
 }
 
@@ -29,7 +28,7 @@ const ruled: Args = {
 
 const newAccount: Args = {
   name: { kind: "text", maxLength: MAX_MERCHANT },
-  balance_cents: { kind: "cents" },
+  balance_now_cents: { kind: "cents" },
   type: { kind: "enum", values: [...NEW_HAND_ACCOUNTS], optional: true },
 };
 
@@ -74,7 +73,13 @@ export const addTransaction: Command<AddTransaction> = {
       new_account &&
       createAccount.plan(
         [account ?? null],
-        { type: "cash", ...new_account, id: account_id, today },
+        {
+          id: account_id,
+          name: new_account.name,
+          type: new_account.type ?? "cash",
+          balance_cents: new_account.balance_now_cents - amount_cents,
+          today,
+        },
         now,
       );
     if (made && !made.ok) return made;

@@ -6,8 +6,32 @@ export interface HandDay {
   cents: Cents;
 }
 
+export const newHandId = (now: number, uuid: string) => {
+  const time = now.toString(16).padStart(12, "0");
+  return `hand:${time.slice(0, 8)}-${time.slice(8)}-7${uuid.slice(15)}`;
+};
+
+const lower = (a: Account) => (a.userName ?? a.name).trim().toLowerCase();
+
+const numbered = (accounts: Account[]): Account[] => {
+  const taken = new Map<string, number>();
+  const marks = new Map<string, string>();
+  const order = [...accounts].sort(
+    (a, b) => (a.openedOn ?? "").localeCompare(b.openedOn ?? "") || a.id.localeCompare(b.id),
+  );
+  for (const a of order) {
+    const before = taken.get(lower(a)) ?? 0;
+    taken.set(lower(a), before + 1);
+    if (before && a.openedOn) marks.set(a.id, String(before + 1));
+  }
+  return accounts.map((a) => {
+    const mask = marks.get(a.id);
+    return mask ? { ...a, mask } : a;
+  });
+};
+
 export const withHandBalances = (accounts: Account[], days: HandDay[]): Account[] =>
-  accounts.map((a) =>
+  numbered(accounts).map((a) =>
     a.openedOn
       ? {
           ...a,

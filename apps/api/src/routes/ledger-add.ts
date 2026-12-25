@@ -3,6 +3,7 @@ import {
   type IsoDate,
   NEW_HAND_ACCOUNTS,
   type NewHandAccount,
+  newHandId,
   newHandName,
 } from "@finances/core";
 import { Hono } from "hono";
@@ -18,6 +19,7 @@ interface Body {
   amount_cents?: unknown;
   merchant?: unknown;
   category_id?: unknown;
+  balance_now_cents?: unknown;
 }
 
 export const ledgerAddRoutes = (
@@ -34,8 +36,12 @@ export const ledgerAddRoutes = (
     if (typeof merchant !== "string" || !Number.isSafeInteger(amount_cents) || !date)
       return badRequest("body needs date, amount_cents and merchant");
     if (!made && typeof account_id !== "string") return badRequest("body needs an account");
+    if (category_id !== undefined && category_id !== null && typeof category_id !== "string")
+      return badRequest("category_id must be an id");
+    const now = body.balance_now_cents ?? 0;
+    if (!Number.isSafeInteger(now)) return badRequest("balance_now_cents must be cents");
     const row = await addedRow(store(), today(c), {
-      account_id: made ? `hand:${crypto.randomUUID()}` : (account_id as string),
+      account_id: made ? newHandId(Date.now(), crypto.randomUUID()) : (account_id as string),
       amount_cents: amount_cents as number,
       merchant,
       date,
@@ -43,10 +49,14 @@ export const ledgerAddRoutes = (
     });
     const outcome = await store().run(addTransaction, {
       ...row,
-      ...(made ? { new_account: { name: newHandName(made), balance_cents: 0, type: made } } : {}),
+      ...(made
+        ? { new_account: { name: newHandName(made), balance_now_cents: now as number, type: made } }
+        : {}),
     });
     if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
-    return outcome.code === "not_found" ? notFound("account") : badRequest(outcome.message);
+    return outcome.message === "account not found"
+      ? notFound("account")
+      : badRequest(outcome.message);
   });
 
   return app;

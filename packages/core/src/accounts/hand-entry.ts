@@ -7,6 +7,7 @@ export const newHandName = (type: NewHandAccount) => (type === "cash" ? "Cash" :
 export interface HandEntry {
   accountId: string | null;
   newAccount: NewHandAccount | null;
+  nowCents: Cents;
   date: IsoDate;
   cents: Cents;
   income: boolean;
@@ -16,7 +17,7 @@ export interface HandEntry {
 
 export const handAccountChoices = (accounts: Account[]) => {
   const open = accounts.filter((a) => a.openedOn && !a.closedOn && !a.hidden);
-  const names = new Set(accounts.map((a) => (a.userName ?? a.name).toLowerCase()));
+  const names = new Set(open.map((a) => (a.userName ?? a.name).toLowerCase()));
   return {
     open,
     fresh: NEW_HAND_ACCOUNTS.filter((t) => !names.has(newHandName(t).toLowerCase())),
@@ -25,7 +26,7 @@ export const handAccountChoices = (accounts: Account[]) => {
 
 export const handEntryBody = (entry: HandEntry) => ({
   ...(entry.newAccount
-    ? { new_account: entry.newAccount }
+    ? { new_account: entry.newAccount, balance_now_cents: entry.nowCents }
     : { account_id: entry.accountId as string }),
   date: entry.date,
   amount_cents: entry.income ? entry.cents : -entry.cents,
@@ -50,7 +51,7 @@ export const withHandEntry = (
           institution: "Manual",
           type: entry.newAccount,
           subtype: entry.newAccount,
-          balanceCents: 0,
+          balanceCents: entry.nowCents - amountCents,
           updatedAt: `${snapshot.asOf}T00:00:00Z`,
           openedOn: snapshot.asOf,
         },
@@ -77,5 +78,22 @@ export const withHandEntry = (
       },
       ...snapshot.transactions,
     ],
+  };
+};
+
+export const withoutHandEntry = (
+  snapshot: Snapshot,
+  ids: { row: string; account: string },
+): Snapshot => {
+  const row = snapshot.transactions.find((t) => t.id === ids.row);
+  if (!row) return snapshot;
+  return {
+    ...snapshot,
+    accounts: snapshot.accounts
+      .filter((a) => a.id !== ids.account)
+      .map((a) =>
+        a.id === row.accountId ? { ...a, balanceCents: a.balanceCents - row.amountCents } : a,
+      ),
+    transactions: snapshot.transactions.filter((t) => t.id !== ids.row),
   };
 };

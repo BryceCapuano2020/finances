@@ -5,6 +5,7 @@ import {
   type NewHandAccount,
   newHandName,
   withHandEntry,
+  withoutHandEntry,
 } from "@finances/core";
 import { X } from "lucide-react";
 import { useId, useState } from "react";
@@ -37,20 +38,27 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   const [date, setDate] = useState(today);
   const [categoryId, setCategoryId] = useState("");
   const [account, setAccount] = useState(accounts[0]?.value ?? "");
+  const [nowCash, setNowCash] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const amountId = useId();
+  const nowId = useId();
+  const made = account.startsWith(NEW) ? (account.slice(NEW.length) as NewHandAccount) : null;
+
+  const nowLabel = made === "cash" ? "Cash now" : "Balance now";
 
   const save = async () => {
     const cents = dollarsToCents(amount);
     if (!cents) return setError("Enter an amount");
     if (!merchant.trim()) return setError("Enter a merchant");
     if (!account) return setError("Choose an account");
-    const made = account.startsWith(NEW) ? (account.slice(NEW.length) as NewHandAccount) : null;
+    const nowCents = made && nowCash.trim() ? dollarsToCents(nowCash) : 0;
+    if (nowCents === null) return setError(`Enter ${nowLabel} as an amount`);
     const entry: HandEntry = {
       accountId: made ? null : account,
       newAccount: made,
+      nowCents,
       date,
       cents,
       income: direction === "Income",
@@ -61,12 +69,28 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
     setError("");
     setBusy(true);
     try {
+      let changeId: string | null = null;
       await editSnapshot(
         (s) => brandSnapshot(withHandEntry(coreSnapshot(s), entry, ids)),
-        () => postJson("/api/transactions", handEntryBody(entry)),
+        async () => {
+          const sent = await postJson<{ changeId: string | null }>(
+            "/api/transactions",
+            handEntryBody(entry),
+          );
+          changeId = sent.changeId;
+        },
         () => true,
       );
-      toast.show(`Added ${merchant.trim()}`);
+      const undo = () =>
+        editSnapshot(
+          (s) => brandSnapshot(withoutHandEntry(coreSnapshot(s), ids)),
+          () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
+          () => true,
+        );
+      toast.show(`Added ${merchant.trim()}`, {
+        label: "Undo",
+        run: () => void undo().catch((e) => toast.refuse(errorMessage(e))),
+      });
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -77,7 +101,7 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
   return (
     <Drawer label="Add transaction" dialog onClose={onClose}>
       <div className="row-between">
-        <h2>Add</h2>
+        <h2>Add transaction</h2>
         <button type="button" className="btn ghost icon-only" aria-label="Close" onClick={onClose}>
           <X size={16} strokeWidth={2} aria-hidden="true" />
         </button>
@@ -120,6 +144,18 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
           <DateField label="Date" value={date} onChange={setDate} accepts={(d) => d <= today} />
         </div>
         <Select label="Account" value={account} options={accounts} onChange={setAccount} />
+        {made ? (
+          <div className="field add-wide">
+            <label htmlFor={nowId}>{nowLabel}</label>
+            <MoneyInput
+              id={nowId}
+              className="num"
+              value={nowCash}
+              onChange={setNowCash}
+              autoComplete="off"
+            />
+          </div>
+        ) : null}
         <div className="add-wide">
           <Select
             label="Category"
