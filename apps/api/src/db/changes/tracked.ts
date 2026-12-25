@@ -69,6 +69,7 @@ export const TRACKED: Tracked[] = [
       "subtype",
       "mask",
       "balance_cents",
+      "balance_missing",
       "available_cents",
       "credit_limit_cents",
       "persistent_account_id",
