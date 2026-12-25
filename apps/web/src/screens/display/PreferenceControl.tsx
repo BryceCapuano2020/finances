@@ -5,6 +5,7 @@ export type PreferenceValue = boolean | string | number;
 import { Segmented } from "../../components/ui.tsx";
 import { LastYear } from "../budget/LastYear.tsx";
 import { Switch } from "../budget/Switch.tsx";
+import { AccentPicker } from "./AccentPicker.tsx";
 
 export const PreferenceControl = ({
   name,
@@ -16,6 +17,7 @@ export const PreferenceControl = ({
   onChange: (next: PreferenceValue) => void;
 }) => {
   const spec = PREFERENCES[name] as PreferenceSpec;
+  if (name === "accent") return <AccentPicker value={String(value)} onChange={onChange} />;
   if (spec.type === "boolean")
     return (
       <Switch
