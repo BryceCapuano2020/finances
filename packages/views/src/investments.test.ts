@@ -11,7 +11,9 @@ it("keeps a hidden account's cash row and shares", () => {
   const demo = demoSnapshot();
   // An account whose holdings cover less than its balance, so it has a cash row.
   const held = (id: string) =>
-    demo.holdings.filter((h) => h.accountId === id).reduce((sum, h) => sum + h.valueCents, 0);
+    demo.holdings
+      .filter((h) => h.accountId === id)
+      .reduce((sum, h) => sum + (h.valueCents ?? 0), 0);
   const id = demo.accounts.find((a) => held(a.id) > 0 && held(a.id) < a.balanceCents)?.id ?? "";
   const hidden = {
     ...demo,

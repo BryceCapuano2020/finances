@@ -245,7 +245,7 @@ describe("accountHoldings", () => {
     const mine = accountHoldings(snapshot, "brokerage");
     expect(mine).toHaveLength(3);
     const balance = snapshot.accounts.find((a) => a.id === "brokerage")?.balanceCents;
-    expect(mine.reduce((sum, h) => sum + h.valueCents, 0)).toBe(balance);
+    expect(mine.reduce((sum, h) => sum + (h.valueCents ?? 0), 0)).toBe(balance);
     expect(accountTransactions(snapshot, "brokerage")).toEqual([]);
   });
 });

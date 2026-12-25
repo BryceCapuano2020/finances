@@ -180,8 +180,8 @@ export interface Rule {
 export interface Holding {
   accountId: string;
   symbol: string;
-  quantity: number;
-  valueCents: Cents;
+  quantity: number | null;
+  valueCents: Cents | null;
   costBasisCents: Cents | null;
 }
 

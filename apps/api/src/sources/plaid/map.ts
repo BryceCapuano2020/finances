@@ -61,8 +61,8 @@ export interface PlaidTransaction {
 export interface PlaidHolding {
   account_id: string;
   security_id: string;
-  quantity: number;
-  institution_value: number;
+  quantity?: number | null;
+  institution_value?: number | null;
   cost_basis?: number | null;
 }
 
@@ -133,7 +133,7 @@ export const mapTransaction = (t: PlaidTransaction): Transaction => {
   };
 };
 
-const addCost = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
+const add = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
 
 export const mapHoldings = (
   holdings: PlaidHolding[],
@@ -149,8 +149,8 @@ export const mapHoldings = (
     const next = {
       accountId,
       symbol,
-      quantity: h.quantity,
-      valueCents: toCents(h.institution_value),
+      quantity: h.quantity ?? null,
+      valueCents: h.institution_value == null ? null : toCents(h.institution_value),
       costBasisCents: h.cost_basis == null ? null : toCents(h.cost_basis),
     };
     const known = symbols.get(symbol);
@@ -159,9 +159,9 @@ export const mapHoldings = (
       known
         ? {
             ...known,
-            quantity: known.quantity + next.quantity,
-            valueCents: known.valueCents + next.valueCents,
-            costBasisCents: addCost(known.costBasisCents, next.costBasisCents),
+            quantity: add(known.quantity, next.quantity),
+            valueCents: add(known.valueCents, next.valueCents),
+            costBasisCents: add(known.costBasisCents, next.costBasisCents),
           }
         : next,
     );

@@ -102,3 +102,24 @@ describe("formatQuantity", () => {
     [0.00001, "0"],
   ])("%s", (quantity, text) => expect(formatQuantity(quantity)).toBe(text));
 });
+
+describe("a holding with a figure the bank did not give", () => {
+  const rows = holdingRows(
+    [
+      { ...held("AAA", 600), valueCents: null, costBasisCents: 500 },
+      { ...held("BBB", 300, 200), quantity: null },
+    ],
+    1000,
+  );
+
+  it("keeps the unknown value unknown, sorts it last and works out no cash", () => {
+    expect(shape(rows)).toEqual([
+      ["BBB", 300, 30, 100, 0.5],
+      ["AAA", null, null, null, null],
+    ]);
+  });
+
+  it("says the unknown quantity with a dash", () => {
+    expect(rows.map((r) => r.quantity)).toEqual([null, "1"]);
+  });
+});
