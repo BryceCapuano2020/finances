@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^flaky_list()/p; /^fail_alone()/,/^}/p; /^among()/p; /^fails_them_too()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -459,9 +459,10 @@ lock_wait() (
   cp "$here/merge-pr.sh" "$here/cloud-run.sh" "$box/run/scripts/"
   mkdir "$box/run/apps/web/e2e" && touch "$box/run/apps/web/e2e/x.e2e.ts" "$box/run/package-lock.json"
   echo 1 >"$box/run/.nvmrc"
+  [ -z "${PAIR:-}${TRIO:-}" ] || touch "$box/run/apps/web/e2e/y.e2e.ts"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
   for ((n = 1; n <= ${PRS:-2}; n++)); do
-    g run checkout -q --detach "$([ "$n" = 2 ] && [ -n "${STACK:-}" ] && cat "$box/head1" || echo origin/main)" && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && { [ "$n" != 1 ] || [ -z "${IOS:-}" ] || { mkdir -p "$box/run/apps/ios" && touch "$box/run/apps/ios/a.swift"; }; } && { [ "$n" != 1 ] || [ -z "${TOUCH:-}" ] || echo changed >>"$box/run/apps/web/e2e/x.e2e.ts"; } && g run add -A && g run commit -qm "pr $n"
+    g run checkout -q --detach "$([ "$n" = 2 ] && [ -n "${STACK:-}" ] && cat "$box/head1" || echo origin/main)" && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && { [ "$n" != 1 ] || [ -z "${IOS:-}" ] || { mkdir -p "$box/run/apps/ios" && touch "$box/run/apps/ios/a.swift"; }; } && { [ "$n" != 1 ] || [ -z "${TOUCH:-}" ] || echo changed >>"$box/run/apps/web/e2e/x.e2e.ts"; } && { [ "$n" != 1 ] || [ -z "${PAIR:-}${TRIO:-}" ] || echo changed >>"$box/run/apps/web/e2e/y.e2e.ts"; } && g run add -A && g run commit -qm "pr $n"
     head="$(g run rev-parse HEAD)"
     echo "$head" >"$box/head$n"
     g run push -q origin "HEAD:refs/pull/$n/head"
@@ -535,15 +536,21 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
-    out="" n=0
-    add() { out="$out    [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; n=$((n + 1)); }
+    out="" heads="" n=0
+    add() { out="$out    [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; heads="$heads  1) [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; n=$((n + 1)); }
     case "${FLAKE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     case "${BROKEN:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) add e2e/x.e2e.ts:1:1 x ;; esac
     case "${ONCE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     case "${SHARED:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/suite.ts:2:28 shared ;; esac
+    case "${PAIR:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
+    case "${PAIR:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/y.e2e.ts*) [ ! -e ../../file1 ] || add e2e/y.e2e.ts:1:1 y ;; esac
+    case "${TRIO:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) [ ! -e ../../file3 ] || add e2e/x.e2e.ts:1:1 x ;; esac
+    case "${TRIO:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/y.e2e.ts*) [ ! -e ../../file2 ] || add e2e/y.e2e.ts:1:1 y ;; esac
+    case "${OTHER:-}:$*" in ?*:*e2e/x.e2e.ts*) [ -e ../../file2 ] || add e2e/x.e2e.ts:9:1 z ;; esac
+    case "${DIES:-}:$*" in ?*:*--reporter=list*) [ -e ../../file2 ] || exit 1 ;; esac
     case "${SILENT:-}:$*" in ?*:*--reporter=list*) exit 0 ;; esac
     case "$*" in *--reporter=list*)
-      for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared'; do
+      for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared' 'e2e/y.e2e.ts:1:1 \xe2\x80\xba y'; do
         ran=false
         case " $* " in *" e2e "* | *" ${id%%:*} "*) ran=true ;; *" e2e/holdout "*) case "$id" in e2e/holdout/*) ran=true ;; esac ;; esac
         ! $ran || printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
@@ -556,7 +563,7 @@ case "$*" in
       esac
     fi
     case "${CRASH:-}:$*" in ?*:*--shard=2/2*) [ "$CRASH" = once ] && [ -e "$BOX/crashed" ] || { touch "$BOX/crashed"; exit 1; } ;; esac
-    [ "$n" -eq 0 ] || { printf "  $n failed\n$out"; case "$*" in *--shard=*) printf '%b' "${CUT:-}" ;; esac; exit 1; }
+    [ "$n" -eq 0 ] || { printf "$heads  $n failed\n$out"; case "$*" in *--shard=*) printf '  1 passed (1s)\n%b' "${CUT:-}" ;; *) printf '%b' "${CUT_ALONE:-}" ;; esac; exit 1; }
     case "$*" in *--shard=*) echo "  1 passed (1s)" ;; esac
     case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
     [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
@@ -825,6 +832,26 @@ run="$(ONCE=1 SHARED=1 PRS=1 lock_wait : 1)"
 expect "a failure in a helper file that was never run again merges nothing" "$(merges)" ""
 run="$(BROKEN=1 PRS=1 lock_wait : 1)"
 expect "a visible test that fails twice in an untouched file still merges after a full first run" "$(merges)" "merge 1 "
+listed() { awk '/^Flaky, fix these:/ { on = 1; next } !/^  [0-9]+\) \[/ { on = 0 } on' <<<"$run" | grep -c "$1" || true; }
+expect "and is listed for a flaky issue" "$(listed e2e/x.e2e.ts)" 1
+run="$(BROKEN=1 HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
+expect "a hidden check never gets into that list" "$(listed holdout)" 0
+run="$(BROKEN=1 lock_wait : 1 2)"
+expect "a batch merges when every PR of it fails such a test" "$(judged) $(listed e2e/x.e2e.ts)" "rc=0 merged[merge 1 merge 2 ] fails: 0 public=0 1"
+run="$(TOUCH=1 BROKEN=1 lock_wait : 1 2)"
+expect "only the PR that changes the failing file is judged for it" "$(judged) $(listed e2e/x.e2e.ts)" "rc=1 merged[merge 2 ] fails: 1 public=0 1"
+run="$(CUT_ALONE="$outer" BROKEN=1 lock_wait : 1 2)"
+expect "a test is not excused by runs that did not finish" "$(merges)$(listed e2e/x.e2e.ts)" "0"
+run="$(PAIR=1 lock_wait : 1 2)"
+expect "a PR that fails a test the other passed is blamed, whatever that one fails" "$(judged)" "rc=1 merged[] fails: 2 public=0"
+run="$(DIES=1 BROKEN=1 lock_wait : 1 2)"
+expect "a test is not excused when another PR's run died" "$(merges)" ""
+run="$(OTHER=1 GUILTY=1 lock_wait : 1 2)"
+expect "failing another test of the file excuses nobody" "$(merges)" ""
+run="$(CUT_ALONE='  1 interrupted\n' BROKEN=1 lock_wait : 1 2)"
+expect "an interrupted run excuses nothing" "$(merges)" ""
+run="$(TRIO=1 PRS=3 lock_wait : 1 2 3)"
+expect "the PRs left after a blame are tested together again when one skipped a file" "$(said '^Testing #1 #2 on main\.$')" 1
 run="$(HIDDEN='[ -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
 expect "a new check that cannot load on main still fails its PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 run="$(HIDDEN='[ -e ../../file2 ] || { [ -e ../../file1 ] || exit 1; false; }' lock_wait : 1 2)"
