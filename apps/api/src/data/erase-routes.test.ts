@@ -167,6 +167,13 @@ describe("POST /api/data/delete", () => {
     expect(await tags(db)).toBe(1);
   });
 
+  it("does not count a try that a bank refused", async () => {
+    const db = await household();
+    await db.exec(`INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)
+      VALUES ('item-1', 'Test Bank', 'x', '2026-01-01', '2026-01-01')`);
+    for (let i = 0; i < 7; i++) expect((await erase(db, { confirm: "DELETE" })).status).toBe(502);
+  });
+
   it("names a bank that cannot be unlinked and deletes nothing", async () => {
     const db = await household();
     await db.exec(`INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)

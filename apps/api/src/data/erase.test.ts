@@ -140,9 +140,9 @@ describe("deleting everything", () => {
 
   it("refuses a sixth try inside ten minutes", async () => {
     const db = testD1();
-    for (let i = 0; i < 5; i++) expect(await attemptAllowed(db, NOW)).toBe(true);
-    expect(await attemptAllowed(db, NOW)).toBe(false);
-    expect(await attemptAllowed(db, new Date("2026-03-04T12:11:00Z"))).toBe(true);
+    for (let i = 0; i < 5; i++) expect(await attemptAllowed(db, NOW)).toBeTruthy();
+    expect(await attemptAllowed(db, NOW)).toBeNull();
+    expect(await attemptAllowed(db, new Date("2026-03-04T12:11:00Z"))).toBeTruthy();
   });
 
   it.each(["sync", "link:drill-item", "run:other"])("waits while %s is running", async (lock) => {

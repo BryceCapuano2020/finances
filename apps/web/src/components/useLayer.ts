@@ -6,7 +6,7 @@ let lastOpener: Element | null = null;
 const openerOf = (active: Element | null): Element | null =>
   active?.closest("[data-layer]") ? lastOpener : active;
 
-export const useLayer = (onClose: () => void): (() => void) => {
+export const useLayer = (onClose: () => unknown): (() => void) => {
   const opener = useRef<Element | null>(null);
   if (opener.current === null) {
     opener.current = openerOf(document.activeElement);
@@ -15,7 +15,7 @@ export const useLayer = (onClose: () => void): (() => void) => {
   const latest = useRef(onClose);
   latest.current = onClose;
   const dismiss = useCallback(() => {
-    latest.current();
+    if (latest.current() === false) return;
     const target = opener.current;
     if (target instanceof HTMLElement && target.isConnected)
       setTimeout(() => target.focus({ preventScroll: true }), 0);
