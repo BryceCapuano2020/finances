@@ -8,7 +8,13 @@ import {
   type PlaidPort,
   type RunView,
 } from "../../mcp/contract.ts";
-import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import {
+  type PlaidConfig,
+  type PlaidDeps,
+  PlaidError,
+  plaidConfig,
+  UNREACHABLE,
+} from "./client.ts";
 import { accountsAdded, waitingAccounts } from "./held.ts";
 import { heldActions, linkDeps } from "./held-actions.ts";
 import { type PlaidItem, plaidItems } from "./items.ts";
@@ -93,6 +99,8 @@ export const plaidService = (
       return await run(config);
     } catch (e) {
       if (!(e instanceof PlaidError)) throw e;
+      if (e.code === UNREACHABLE)
+        return fail({ code: "conflict", message: e.message, fix: "Retry in a minute" });
       return fail({
         code: "conflict",
         message: `The bank answered with an error: ${e.code}`,

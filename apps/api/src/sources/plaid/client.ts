@@ -29,6 +29,9 @@ export class PlaidError extends Error {
   }
 }
 
+/** The call never got an answer: network down, DNS or a timeout. */
+export const UNREACHABLE = "PLAID_UNREACHABLE";
+
 const BASE_URL = {
   sandbox: "https://sandbox.plaid.com",
   production: "https://production.plaid.com",
@@ -45,6 +48,8 @@ const plaidApi =
         "plaid-secret": secret,
       },
       body: JSON.stringify(body),
+    }).catch(() => {
+      throw new PlaidError(UNREACHABLE, "Plaid could not be reached", 502);
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok)
