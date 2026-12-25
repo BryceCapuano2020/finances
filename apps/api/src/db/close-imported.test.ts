@@ -1,4 +1,4 @@
-import { addDays } from "@finances/core";
+import { addDays, createAccount } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -100,6 +100,24 @@ describe("closing an imported account that parts took from", () => {
       },
     });
     expect((await w.whole())?.closedOn).toBeUndefined();
+  });
+
+  it("tells an assistant the same before closing an account made by hand", async () => {
+    const w = await world();
+    const jar = { id: "hand:jar", name: "Jar", type: "cash" as const, balance_cents: 90_000 };
+    await w.ledger.run(createAccount, { ...jar, today: LINKED });
+    const tool = TOOLS.find((t) => t.name === "update_account");
+    if (!tool) throw new Error("no update_account");
+    const now = new Date(`${CLOSED}T12:00:00Z`);
+    const { ctx, context } = testContext({ db: w.db, now, tool: tool.name });
+    const limits = limitStore(w.db, ctx.connection.id, now, "UTC", () => "h1");
+    const args = { account: jar.id, closed: true, dry_run: true };
+    expect(await runTool(tool, args, context, limits)).toMatchObject({
+      ok: true,
+      value: {
+        report: ["Net worth in cents now 1095000, after 1005000, difference -90000"],
+      },
+    });
   });
 
   it("is open to an assistant", async () => {

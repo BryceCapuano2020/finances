@@ -246,7 +246,8 @@ export const updateAccountTool = commandTool({
     const { closed, account } = input as { closed?: boolean; account: string };
     if (!closed) return [];
     const { accounts = [] } = await reference(ctx);
-    if (accounts.find((a) => a.id === account)?.source !== "monarch") return [];
+    const closing = accounts.find((a) => a.id === account);
+    if (closing?.source !== "monarch" && !closing?.openedOn) return [];
     const { now, after, difference } = closingWorth(accounts, account);
     return [`Net worth in cents now ${now}, after ${after}, difference ${difference}`];
   },
