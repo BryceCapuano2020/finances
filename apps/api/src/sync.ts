@@ -57,7 +57,7 @@ export const runSync = async (
   const snapshot = await scheduledSnapshot(store, addDays(today, -INSIGHT_WINDOW_DAYS), today);
   await store.recordBalances(
     snapshot.accounts
-      .filter((a) => !a.closedOn)
+      .filter((a) => !a.closedOn && !a.balanceMissing)
       .map((a) => ({ accountId: a.id, date: today, balanceCents: a.balanceCents })),
   );
   const recategorized = recategorize(snapshot);

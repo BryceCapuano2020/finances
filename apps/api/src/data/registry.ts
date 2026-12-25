@@ -35,7 +35,7 @@ export const REGISTRY: TableEntry[] = [
   user("account_balances", "account_id date balance_cents"),
   user(
     "accounts",
-    "id source external_id name institution type subtype balance_cents updated_at closed_on available_cents credit_limit_cents persistent_account_id mask official_name user_name hidden bank_last_reported_on",
+    "id source external_id name institution type subtype balance_cents updated_at closed_on available_cents credit_limit_cents persistent_account_id mask official_name user_name hidden bank_last_reported_on balance_missing",
   ),
   user("agent_runs", "name started_at", "id connection_id run_id"),
   user("budget_lines", "month category_id planned_cents rollover_cents source"),

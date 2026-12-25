@@ -15,6 +15,7 @@ export const investmentInput = async (
   const read = await ledger.depositsRead();
   const accounts = (await ledger.accounts())
     .filter((a) => a.type === "investment" && !a.closedOn && !a.hidden)
+    .filter((a) => a.balanceMissing !== "never")
     .map((a) => ({ ...a, ...read.get(a.id) }));
   const open = new Set(accounts.map((a) => a.id));
   const balances = (await ledger.accountBalances()).filter((b) => open.has(b.accountId));
