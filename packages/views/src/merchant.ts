@@ -16,7 +16,14 @@ import {
   type Transaction,
 } from "@finances/core";
 import { iconFor } from "./category-icon.ts";
-import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
+import {
+  type Params,
+  type Prepared,
+  prepare,
+  text,
+  type View,
+  type ViewContext,
+} from "./context.ts";
 import { monthLabel } from "./dates.ts";
 import { heroChip } from "./hero.ts";
 import { ruleFromTransaction } from "./review/rule.ts";
@@ -92,15 +99,16 @@ const chartOf = (view: Prepared, name: string, rhythm: boolean, projectedCents: 
   };
 };
 
+export const heldRows = ({ snapshot, older }: ViewContext, view: Prepared): Transaction[] => {
+  const loaded = new Set(snapshot.transactions.map((t) => t.id));
+  return [...view.snapshot.transactions, ...(older ?? []).filter((t) => !loaded.has(t.id))];
+};
+
 export const merchantPage: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { snapshot, today, money } = view;
   const id = text(params, "id") ?? "";
-  const loaded = new Set(snapshot.transactions.map((t) => t.id));
-  const held = [
-    ...snapshot.transactions,
-    ...(context.older ?? []).filter((t) => !loaded.has(t.id)),
-  ];
+  const held = heldRows(context, view);
   const mine = held.filter((t) => (t.sourceMerchant ?? t.merchant) === id);
   const [latest] = newestFirst(mine);
   if (!latest) return { id, missing: "Merchant not found" };
