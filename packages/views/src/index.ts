@@ -13,6 +13,7 @@ import type { View } from "./context.ts";
 import { displayViews } from "./display/index.ts";
 import { merchantPage } from "./merchant.ts";
 import { overview } from "./overview/index.ts";
+import { personPage } from "./person.ts";
 import { review, reviewCount } from "./review/index.ts";
 import { ruleViews } from "./rules/index.ts";
 import { savedFilters } from "./saved-filters.ts";
@@ -53,6 +54,7 @@ export const views: Record<string, View> = {
   account,
   cashFlow,
   merchantPage,
+  personPage,
   categoryPage,
   categoryDraft,
   objectHistory,
