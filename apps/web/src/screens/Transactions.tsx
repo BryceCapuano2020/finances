@@ -9,7 +9,7 @@ import {
   paybackNet,
   type TransactionQuery,
 } from "@finances/core";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   Suspense,
   useCallback,
@@ -20,12 +20,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { Lazy, lazyPart } from "../components/lazyPart.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
+import { usePhone } from "../hooks/usePhone.ts";
 import { categorySections } from "../lib/categorySections.ts";
 import { closeByBack } from "../lib/closeByBack.ts";
 import { TRANSACTION_NOT_FOUND } from "../lib/copy.ts";
@@ -71,6 +73,7 @@ import { useSelection } from "./transactions/useSelection.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const NO_ENTRIES: Entry[] = [];
+const addEntry = lazyPart(() => import("./transactions/AddEntry.tsx").then((m) => m.AddEntry));
 
 const selectBar = lazyPart(() => import("./transactions/SelectBar.tsx").then((m) => m.SelectBar));
 
@@ -90,6 +93,14 @@ export const Transactions = () => {
   const { snapshot, today, savedFilters, allAccounts, hiddenIds } = useData();
   const { categories } = snapshot;
   const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const phone = usePhone();
+  const add = (
+    <Button className="add-entry" aria-label="Add" onClick={() => setAdding(true)}>
+      <Plus size={phone ? 16 : 14} strokeWidth={2} aria-hidden="true" />
+      {phone ? null : "Add"}
+    </Button>
+  );
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -582,7 +593,13 @@ export const Transactions = () => {
         >
           Select
         </button>
+        {phone ? null : add}
       </PageHead>
+      {adding ? (
+        <Suspense fallback={null}>
+          <Lazy part={addEntry} props={{ onClose: () => setAdding(false) }} />
+        </Suspense>
+      ) : null}
       {countedMonth ? (
         <div className="hero-fig">
           <div className="label">Spent in {monthLabel(countedMonth)}</div>
@@ -598,6 +615,7 @@ export const Transactions = () => {
         </div>
       ) : null}
       <Filters
+        beside={phone ? add : null}
         query={query}
         accounts={accounts}
         categories={categories}

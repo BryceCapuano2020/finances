@@ -13,6 +13,7 @@ import {
   deleteItem,
   deleteItemArgs,
   monthLines,
+  newHandId,
   type PlanLine,
   saveCategory,
   saveCategoryArgs,
@@ -214,7 +215,7 @@ export const createAccountTool = commandTool({
     const taken = nameTaken(accountsOf(await reference(ctx)), args.name, undefined);
     return taken
       ? refuse("invalid_input", `An account named ${taken.name} exists`)
-      : ok({ ...args, id: `hand:${crypto.randomUUID()}`, today: ctx.today });
+      : ok({ ...args, id: newHandId(Date.now(), crypto.randomUUID()), today: ctx.today });
   },
   summary: () => "Created an account",
 });

@@ -8,3 +8,9 @@
 - It is no import. Linking a bank never offers it, no sync reads it, statements are not imported into it, it is never merged, and the never posted and duplicate checks leave its rows alone.
 - It can be closed. It can be deleted once it holds no rows.
 - Charges added by hand go only to accounts made by hand. Monarch also lets them into synced accounts. We do not, because the bank's own row would count the charge twice and nothing may merge a row added by hand.
+
+Added after review, lead calls:
+
+- A charge or income that makes its own account asks what the account holds after it. Empty means $0. The starting balance is worked back from that.
+- A linked bank tells two accounts of one name apart by their digits. An account made by hand has none, so the later one is numbered, as "Cash 2", and the two never share a filter choice. No name is refused.
+- A new account asks "Cash left" or "Balance left" for a charge and "Cash now" or "Balance now" for income. Days before 2000-01-01 are refused.

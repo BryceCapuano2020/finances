@@ -1,5 +1,6 @@
-import { type AddTransaction, addTransaction, categorize, type Transaction } from "@finances/core";
-import { fail, ok, type ToolContext } from "../../contract.ts";
+import { type AddTransaction, addTransaction, newHandId } from "@finances/core";
+import { addedRow } from "../../../db/added-row.ts";
+import { fail, ok } from "../../contract.ts";
 import { HOUSEHOLD_WIDE, limited } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./refs.ts";
@@ -15,24 +16,6 @@ interface AddArgs {
   notes?: string;
   tags?: string[];
 }
-
-const ruledBy = async (
-  ctx: ToolContext,
-  row: Transaction,
-): Promise<Pick<AddTransaction, "ruled" | "tag_ids">> => {
-  const snapshot = await ctx.ledger.snapshot(ctx.today, ctx.today);
-  const [after] = categorize({ ...snapshot, transactions: [row] });
-  if (!after) return {};
-  const { categoryId, merchant, tagIds, countAsSpending } = after;
-  return {
-    ruled: {
-      category_id: categoryId,
-      merchant,
-      ...(countAsSpending === undefined ? {} : { count_as_spending: countAsSpending }),
-    },
-    ...(tagIds?.length ? { tag_ids: tagIds } : {}),
-  };
-};
 
 export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
   name: "add_transaction",
@@ -55,7 +38,7 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
     if (!args.account === !args.new_account)
       return refuse("invalid_input", "give account or new_account");
     const ref = await reference(ctx);
-    let account_id = `hand:${crypto.randomUUID()}`;
+    let account_id = newHandId(Date.now(), crypto.randomUUID());
     if (args.account) {
       const found = resolveOne(accountsOf(ref), args.account, "account");
       if (!found.ok) return found;
@@ -71,34 +54,17 @@ export const addTransactionTool = commandTool<AddArgs, AddTransaction>({
     if (!category.ok) return category;
     const tags = resolveMany(ref.tags ?? [], args.tags ?? [], "tag");
     if (!tags.ok) return tags;
-    const id = `hand:${crypto.randomUUID()}`;
-    const date = args.date ?? ctx.today;
-    const ruled = category.value[0]
-      ? {}
-      : await ruledBy(ctx, {
-          id,
-          accountId: account_id,
-          date,
-          amountCents: args.amount_cents,
-          merchant: args.merchant.trim(),
-          rawDescription: args.merchant.trim(),
-          categoryId: null,
-          notes: args.notes ?? "",
-          pending: false,
-          reviewed: false,
-        });
-    const tagIds = [...new Set([...tags.value, ...(ruled.tag_ids ?? [])])];
-    return ok({
-      id,
+    const row = await addedRow(ctx.ledger, ctx.today, {
       account_id,
-      date,
       amount_cents: args.amount_cents,
       merchant: args.merchant,
-      today: ctx.today,
+      ...(args.date ? { date: args.date } : {}),
       ...(category.value[0] ? { category_id: category.value[0] } : {}),
       ...(args.notes ? { notes: args.notes } : {}),
-      ...(ruled.ruled ? { ruled: ruled.ruled } : {}),
-      ...(tagIds.length ? { tag_ids: tagIds } : {}),
+      tag_ids: tags.value,
+    });
+    return ok({
+      ...row,
       ...(args.new_account
         ? {
             new_account: {
