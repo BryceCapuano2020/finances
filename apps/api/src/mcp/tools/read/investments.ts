@@ -6,6 +6,8 @@ import {
   investmentPerformance,
   pageLimit,
   paginate,
+  performanceVisible,
+  portfolioValue,
   type Return,
   readCursor,
   returnsShown,
@@ -122,9 +124,11 @@ export const getInvestments = readTool({
     const limit = pageLimit(input.limit);
     const page = paginate(held.slice(offset, offset + limit + 1), { limit, offset, query });
     const checks = await bankChecks(ctx);
-    const trusted = returnsShown(perf.availability.flows, snapshot.accounts, ctx.today, (a) =>
-      accountCheckAt(a, checks),
-    );
+    const trusted =
+      performanceVisible(portfolioValue(snapshot.accounts.filter((a) => !a.hidden)), perf.series) &&
+      returnsShown(perf.availability.flows, snapshot.accounts, ctx.today, (a) =>
+        accountCheckAt(a, checks),
+      );
     const total = trusted ? returns(perf.twr) : null;
     const bench = trusted ? returns(perf.benchmark?.twr) : null;
     return {
