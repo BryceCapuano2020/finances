@@ -1,7 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
-import { bankMerchantOf } from "../merchant/source.ts";
 import { pairRows } from "../sync/pair-rows.ts";
 import { BANK_ID_PREFIX, type MatchableRow } from "../sync/types.ts";
 import { perSnapshot } from "./memo.ts";
@@ -15,7 +14,7 @@ const matchable = (t: Transaction): MatchableRow => ({
   id: t.id,
   date: t.date,
   amount_cents: t.amountCents,
-  merchant: bankMerchantOf(t),
+  merchant: t.merchant,
   raw_description: t.rawDescription,
   pending: t.pending,
 });
