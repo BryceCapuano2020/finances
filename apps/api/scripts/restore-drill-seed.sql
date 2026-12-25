@@ -62,7 +62,7 @@ INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at
 VALUES ('drill-item', 'Drill Bank', 'not-a-token', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z');
 INSERT INTO plaid_item_accounts VALUES ('drill-a1', 'drill-item');
 INSERT INTO plaid_account_links VALUES ('drill-pa', 'drill-item', 'drill-a1', '2026-01-02T00:00:00Z');
-INSERT INTO plaid_account_listings VALUES ('drill-a1', '2026-01-02', NULL, NULL, '2026-01-01', '2026-01-01', '2026-01-02', 'failed');
+INSERT INTO plaid_account_listings VALUES ('drill-a1', '2026-01-02', NULL, NULL, '2026-01-01', '2026-01-01', '2026-01-02', 'failed', '2026-01-02', '2026-01-02');
 INSERT INTO plaid_held_accounts (account_id, item_id, held_at) VALUES ('drill-a2', 'drill-item', '2026-01-02T00:00:00Z');
 INSERT INTO plaid_link_steps (item_id, seq, command, input_json) VALUES ('drill-item', 1, 'finish', '{}');
 INSERT INTO plaid_raw_accounts VALUES ('drill-a1', '{}', '2026-01-02T00:00:00Z');

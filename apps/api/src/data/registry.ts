@@ -98,7 +98,7 @@ export const REGISTRY: TableEntry[] = [
   user("plaid_account_links", "plaid_account_id item_id monarch_account_id confirmed_at"),
   user(
     "plaid_account_listings",
-    "account_id listed_on deposits_known_since deposits_checked_on deposits_unclear_on deposits_pending_on holdings_read_on holdings_missed",
+    "account_id listed_on deposits_known_since deposits_checked_on deposits_unclear_on deposits_pending_on holdings_read_on holdings_missed deposits_first_checked_on deposits_whole_read_on",
   ),
   user(
     "plaid_held_accounts",

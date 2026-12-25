@@ -25,6 +25,8 @@ const buy = (date: string, dollars: number, account?: string) =>
   row("buy", "contribution", date, dollars, account);
 
 let db: D1Database;
+const settled = () => db.exec("UPDATE plaid_account_listings SET deposits_first_checked_on = NULL");
+
 beforeEach(async () => {
   db = testD1();
   await db.exec(
@@ -175,6 +177,7 @@ describe("money a bank lists as a cash row and again as the buy", () => {
       buy("2030-10-03", 100),
     ];
     await sync(rows, "2030-10-31");
+    await settled();
     const read = rows.filter((r) => r.date >= "2030-10-02");
     expect(await sync(read, "2030-11-01")).toEqual([100, 100]);
   });
@@ -183,6 +186,7 @@ describe("money a bank lists as a cash row and again as the buy", () => {
     const bought = buy("2030-10-01", 500);
     const paid = cash("2030-09-30", 500);
     await sync([paid, bought]);
+    await settled();
     expect(await sync([bought], "2030-11-01")).toEqual([500]);
   });
 });
