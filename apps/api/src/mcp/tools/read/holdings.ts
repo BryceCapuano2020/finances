@@ -123,8 +123,9 @@ export const getHoldings = readTool({
     const cashOf = (id: string) => {
       const found = rows.find((x) => x.id === id);
       const own = found?.rows ?? [];
-      if (found?.missed || own.some((x) => x.valueCents === null)) return null;
-      return own.find((x) => x.symbol === null)?.valueCents ?? 0;
+      const cash = own.find((x) => x.symbol === null);
+      if (cash) return cash.valueCents;
+      return found?.missed || own.some((x) => x.valueCents === null) ? null : 0;
     };
 
     const query = JSON.stringify({ from, to, account: input.account });
