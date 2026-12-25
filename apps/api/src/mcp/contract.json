@@ -7913,18 +7913,18 @@
           "from": {
             "type": "string",
             "format": "date",
-            "description": "Only entries with a due date from this day."
+            "description": "First due date."
           },
           "to": {
             "type": "string",
             "format": "date",
-            "description": "Only entries with a due date up to this day."
+            "description": "Last due date."
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "entries", "edits", "before_next_paycheck"],
+        "required": ["currency", "entries", "edits", "dues", "before_next_paycheck"],
         "properties": {
           "currency": {
             "type": "string"
@@ -8072,7 +8072,7 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["paid", "part-paid", "due", "late", "ended"]
+                      "enum": ["paid", "part-paid", "due", "late", "unpaid", "ended"]
                     },
                     {
                       "type": "null"
@@ -8158,6 +8158,10 @@
               }
             }
           },
+          "dues": {
+            "type": "array",
+            "items": {}
+          },
           "before_next_paycheck": {
             "type": "object",
             "required": ["paycheck", "unpaid", "total_cents"],
@@ -8194,7 +8198,7 @@
                       },
                       "status": {
                         "type": "string",
-                        "enum": ["paid", "part-paid", "due", "late"]
+                        "enum": ["paid", "part-paid", "due", "late", "unpaid"]
                       },
                       "suggested": {
                         "type": "boolean"
@@ -8238,7 +8242,7 @@
                     },
                     "status": {
                       "type": "string",
-                      "enum": ["paid", "part-paid", "due", "late"]
+                      "enum": ["paid", "part-paid", "due", "late", "unpaid"]
                     },
                     "suggested": {
                       "type": "boolean"

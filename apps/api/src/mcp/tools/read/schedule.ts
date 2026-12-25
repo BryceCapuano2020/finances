@@ -3,10 +3,12 @@ import {
   addDays,
   beforeNextPaycheck,
   type DateRange,
+  duesAsRead,
   entryStatuses,
   type IsoDate,
   monthEnd,
   monthOf,
+  type ReadDue,
   rangeProblem,
   type ScheduleEntry,
   type ScheduleRow,
@@ -22,8 +24,8 @@ const OPEN_RANGE_DAYS = 400;
 
 const kind = s.oneOf(["paycheck", "bill", "subscription"]);
 const state = s.oneOf(["suggested", "confirmed", "dismissed"]);
-const status = s.oneOf(["paid", "part-paid", "due", "late"]);
-const entryStatus = s.oneOf(["paid", "part-paid", "due", "late", "ended"]);
+const status = s.oneOf(["paid", "part-paid", "due", "late", "unpaid"]);
+const entryStatus = s.oneOf(["paid", "part-paid", "due", "late", "unpaid", "ended"]);
 
 const entryRow = s.obj({
   id: s.str(),
@@ -69,7 +71,7 @@ const editRow = s.obj({
   payee: s.opt(s.str()),
 });
 
-type EntryStatus = Exclude<ScheduleRow["status"], "ended">;
+type EntryStatus = Exclude<ScheduleRow["status"], "ended"> | "unpaid";
 
 const rowNotes = (row?: ScheduleRow) => ({
   problem: row?.problem ?? null,
@@ -103,17 +105,18 @@ const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
 export const getSchedule = readTool({
   name: "get_schedule",
   title: "Bills, paychecks and subscriptions",
-  description: `Stored bills, paychecks, subscriptions with next date, status, yearly cost, offered edits and what is due before the next paycheck. Negative amounts are money out. When suggested is true, say the figures are not confirmed. Accept an offered edit with save_schedule_entry (payee: add_payees), an end with decide_schedule_entry, or dismiss-edit it. ${THIRD_PARTY_TEXT}`,
+  description: `Bills, paychecks, subscriptions, edits offered and what is due before the next paycheck. Negative is money out. Say suggested ones are unconfirmed. Accept edits with save_schedule_entry (payee: add_payees), an end or dismiss-edit with decide_schedule_entry. With a range, dues lists dates as Budget does; unpaid is missed, not owed. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     kind: s.opt(kind),
     state: s.opt(state),
-    from: s.describe(s.opt(s.date()), "Only entries with a due date from this day."),
-    to: s.describe(s.opt(s.date()), "Only entries with a due date up to this day."),
+    from: s.describe(s.opt(s.date()), "First due date."),
+    to: s.describe(s.opt(s.date()), "Last due date."),
   }),
   output: s.obj({
     currency: s.str(),
     entries: s.arr(entryRow),
     edits: s.arr(editRow),
+    dues: s.arr(s.json()),
     before_next_paycheck: s.obj({
       paycheck: s.nullable(dueRow),
       unpaid: s.arr(dueRow),
@@ -151,7 +154,12 @@ export const getSchedule = readTool({
       [...screen.paychecks, ...screen.bills, ...screen.subscriptions].map((r) => [r.entry.id, r]),
     );
     const before = beforeNextPaycheck(entries, snapshot.transactions, ctx.today);
-    const due = (d: (typeof before.unpaid)[number]) => {
+    const dues = range
+      ? duesAsRead(entries, snapshot.transactions, ctx.today, range).filter((d) =>
+          shown.has(d.entryId),
+        )
+      : [];
+    const due = (d: ReadDue) => {
       const entry = byId.get(d.entryId) as ScheduleEntry;
       return {
         entry_id: d.entryId,
@@ -167,7 +175,9 @@ export const getSchedule = readTool({
       currency: CURRENCY,
       entries: listed.map(({ entry: e, nextDue, status }) => ({
         ...rowNotes(onScreen.get(e.id)),
-        ...asShown(onScreen.get(e.id), { next_due: nextDue, status }),
+        ...(range && status
+          ? { next_due: nextDue, status }
+          : asShown(onScreen.get(e.id), { next_due: nextDue, status })),
         id: e.id,
         kind: e.kind,
         name: e.name,
@@ -198,6 +208,7 @@ export const getSchedule = readTool({
           ...(edit.reason === "ended" ? { ends_on: edit.endsOn } : {}),
           ...(edit.reason === "payee" ? { payee: edit.payee } : {}),
         })),
+      dues: dues.map(due),
       before_next_paycheck: {
         paycheck: before.paycheck ? due(before.paycheck) : null,
         unpaid: before.unpaid.map(due),
