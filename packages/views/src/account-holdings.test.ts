@@ -111,7 +111,7 @@ describe("by account", () => {
 
 describe("answers read from the server", () => {
   const answer = JSON.stringify(demoInvestments("2025-12-10", DEMO_TODAY));
-  const live = (name: string, params: object, snapshot: Snapshot = demo) =>
+  const live = (name: string, params: Record<string, unknown>, snapshot: Snapshot = demo) =>
     views[name]?.({ snapshot, today: DEMO_TODAY }, params) as Shown;
   const returns = (returnsRange: string, data: object) =>
     live("account", { id: "brokerage", returnsRange, data }).account.returns;
