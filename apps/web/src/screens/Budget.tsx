@@ -59,7 +59,7 @@ export const Budget = () => {
   const { setBillAmount } = useEditors();
   const [error, run] = useAction();
   const toast = useToast();
-  const [picked] = usePeriod();
+  const [picked] = usePeriod(true);
   const period = monthOnly(picked, today);
   const [editing, setEditing] = useState(false);
   const [draftMonth, setDraftMonth] = useState<IsoMonth | null>(null);

@@ -14,11 +14,24 @@ let Dashboard: typeof import("../../screens/Dashboard.tsx").Dashboard;
 let DataContext: typeof import("../../data.tsx").DataContext;
 let setShowCents: typeof import("../../lib/format.ts").setShowCents;
 
+let loadedAsHistory: { from: string; snapshot: Household["snapshot"] };
+
 beforeAll(async () => {
   vi.resetModules();
   vi.doMock("../../router.ts", async (importOriginal) => ({
     ...(await importOriginal<typeof import("../../router.ts")>()),
     useParam: (key: string) => params.get(key) ?? null,
+  }));
+  vi.doMock("@finances/core", async (importOriginal) => {
+    const core = await importOriginal<typeof import("@finances/core")>();
+    return { ...core, historyLimits: core.periodLimits };
+  });
+  vi.doMock("../../hooks/useHistorySnapshot.ts", () => ({
+    useHistorySnapshot: (wanted: boolean) => ({
+      history: wanted ? loadedAsHistory : undefined,
+      failed: false,
+      retry: () => {},
+    }),
   }));
   vi.doMock("../../hooks/useLongerSnapshot.ts", () => ({
     useLongerSnapshot: (wanted: boolean) => ({
@@ -39,6 +52,8 @@ afterAll(() => {
   setShowCents(false);
   vi.doUnmock("../../router.ts");
   vi.doUnmock("../../hooks/useLongerSnapshot.ts");
+  vi.doUnmock("../../hooks/useHistorySnapshot.ts");
+  vi.doUnmock("@finances/core");
   vi.doUnmock("../../components/Reveal.tsx");
   vi.resetModules();
 });
@@ -47,6 +62,10 @@ type Overview = Record<string, any>;
 
 const web = (house: Household, chosen: Record<string, string>): string => {
   params = new Map(Object.entries(chosen));
+  loadedAsHistory = {
+    from: historyStart(house.today),
+    snapshot: presentAccounts(house.snapshot),
+  };
   setShowCents(house.snapshot.preferences?.showCents === true);
   const data = {
     snapshot: presentAccounts(house.snapshot),
