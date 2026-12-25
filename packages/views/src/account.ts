@@ -15,7 +15,7 @@ import {
 } from "@finances/core";
 import { accountReturns, holdingDetail } from "./account-returns.ts";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
-import { read, type Sources, sharedReads, sources } from "./account-sources.ts";
+import { netWorthRead, read, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
 import { actorView, historySummary, nameLookup } from "./activity/log.ts";
 import { oneOf, type Prepared, prepare, text, type View } from "./context.ts";
@@ -78,6 +78,10 @@ export const account: View = (context, params = {}) => {
   const rows = params.all ? all : all.slice(0, LATEST);
   const invested = found.type === "investment" && !found.hidden;
   const range = oneOf(params, "returnsRange", INVESTMENT_RANGES, "1Y");
+  const returnReads = () => [
+    ...(range === "ALL" ? [netWorthRead(snapshot, today)] : []),
+    ...(range !== "ALL" || feed.netWorth ? [returnsRead(today, range, feed)] : []),
+  ];
   const changes = `api/changes?limit=50&object=account&id=${encodeURIComponent(id)}`;
   return {
     reads:
@@ -86,7 +90,7 @@ export const account: View = (context, params = {}) => {
         : [
             ...sharedReads(today),
             read(`changes-${id}`, changes),
-            ...(invested ? [returnsRead(today, range, feed)] : []),
+            ...(invested ? returnReads() : []),
           ],
     movedTo: null,
     account: {

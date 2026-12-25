@@ -50,6 +50,14 @@ export interface Read {
 
 export const read = (key: string, path: string, file: string = key): Read => ({ key, path, file });
 
+const NET_WORTH_FROM = "2000-01-01";
+
+export const netWorthRead = (snapshot: Snapshot, today: string): Read =>
+  read(
+    "netWorth",
+    `api/net-worth?from=${NET_WORTH_FROM}&to=${today}&backfill=${backfillOf(snapshot) ? 1 : 0}&accounts=1`,
+  );
+
 export const sharedReads = (today: string): Read[] => [
   read("history", `api/account-history?from=${addDays(today, -SPARK_DAYS)}&to=${today}`),
   read("banks", "api/plaid/items"),

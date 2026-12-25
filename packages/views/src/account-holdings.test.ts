@@ -1,4 +1,10 @@
-import { DEMO_TODAY, demoInvestments, demoSnapshot, type Snapshot } from "@finances/core";
+import {
+  DEMO_TODAY,
+  demoInvestments,
+  demoNetWorthByAccount,
+  demoSnapshot,
+  type Snapshot,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { views } from "./index.ts";
 
@@ -127,6 +133,11 @@ describe("returns on the account page", () => {
 });
 
 describe("by account", () => {
+  it("shows the demo brokerage value and market change", () => {
+    const rows = view("wealth", {}).investments.byAccount;
+    expect(rows[0]).toMatchObject({ id: "brokerage", value: "$61,400", marketChange: "$7,404" });
+  });
+
   it("names a short mask once", () => {
     const short = withAccount("brokerage", { mask: "12" });
     const rows = view("wealth", {}, short).investments.byAccount;
@@ -149,6 +160,23 @@ describe("answers read from the server", () => {
     const unread = returns("3Y", data);
     expect(unread.ranges[1]).toEqual({ value: "3Y", selected: true });
     expect(unread.figures.map((f: Shown) => f.value)).toEqual(["-", "-", "-", "-"]);
+  });
+
+  it("starts ALL where web does, on the first day of net worth", () => {
+    const ask = (data: object) =>
+      live("account", { id: "brokerage", returnsRange: "ALL", data }).reads;
+    const netWorth = live("wealth", {}).reads.find((r: Shown) => r.key === "netWorth");
+    const before = ask({});
+    expect(before).toContainEqual(netWorth);
+    expect(before.map((r: Shown) => r.file)).not.toContain("investments-ALL");
+
+    const [first] = demoNetWorthByAccount(true);
+    const history = JSON.stringify([{ ...first, date: "2024-03-05" }]);
+    const known = ask({ netWorth: history });
+    const all = (reads: Shown) => reads.find((r: Shown) => r.file === "investments-ALL")?.path;
+    expect(all(known)).toBe(`api/investments/performance?from=2024-03-05&to=${DEMO_TODAY}`);
+    const shared = live("wealth", { investmentRange: "ALL", data: { netWorth: history } }).reads;
+    expect(all(known)).toBe(all(shared));
   });
 
   it("names a row for an account hidden since the answer", () => {

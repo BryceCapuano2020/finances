@@ -14,7 +14,7 @@ import {
   totalShownCents,
 } from "@finances/core";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
-import { backfillOf, read, type Sources, sharedReads, sources } from "./account-sources.ts";
+import { backfillOf, netWorthRead, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
 import { oneOf, type Prepared, prepare, type View } from "./context.ts";
 import { sinceDate } from "./dates.ts";
@@ -110,15 +110,9 @@ const groups = (
   });
 };
 
-const NET_WORTH_FROM = "2000-01-01";
-
 const reads = ({ snapshot, today }: Prepared, feed: Sources, range: InvestmentRange) => {
-  const backfill = backfillOf(snapshot) ? 1 : 0;
   return [
-    read(
-      "netWorth",
-      `api/net-worth?from=${NET_WORTH_FROM}&to=${today}&backfill=${backfill}&accounts=1`,
-    ),
+    netWorthRead(snapshot, today),
     ...sharedReads(today),
     investmentsRead(today, range, feed),
   ];
