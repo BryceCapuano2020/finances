@@ -156,7 +156,7 @@ export const mapHoldings = (
   securities: PlaidSecurity[],
 ): Map<string, Holding[]> => {
   const byId = new Map(
-    securities.map((s) => [s.security_id, { ...s, name: s.name?.trim() || undefined }]),
+    securities.map((s) => [s.security_id, { ...s, name: s.name?.trim() || null }]),
   );
   const named = [...byId.values()];
   const byAccount = new Map<string, Map<string, Holding>>();
