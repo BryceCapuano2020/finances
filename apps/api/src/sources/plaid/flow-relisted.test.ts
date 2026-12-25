@@ -38,10 +38,18 @@ it("counts a deposit listed again under a new id once", async () => {
   expect(await sync([again], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20"]);
 });
 
-it("drops a cancelled deposit, also the oldest one in the days read again", async () => {
+const inside = row("div", "2030-10-02", "dividend");
+
+it("drops a cancelled deposit once the answer reaches back past it", async () => {
   await sync([old, recent, paid]);
-  expect(await sync([paid], "2030-11-01")).toEqual(["2030-01-05", "2030-10-25"]);
-  expect(await sync([], "2030-11-02")).toEqual(["2030-01-05"]);
+  expect(await sync([inside, paid], "2030-11-01")).toEqual(["2030-01-05", "2030-10-25"]);
+  expect(await sync([inside], "2030-11-02")).toEqual(["2030-01-05"]);
+});
+
+it("keeps a row older than every row answered, which the bank may have forgotten", async () => {
+  await sync([old, recent, paid]);
+  expect(await sync([paid], "2030-11-01")).toEqual(["2030-01-05", "2030-10-20", "2030-10-25"]);
+  expect(await sync([], "2030-11-02")).toHaveLength(3);
 });
 
 it("drops a row that is now read as inside the account", async () => {

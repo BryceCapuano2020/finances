@@ -209,7 +209,7 @@ export const syncFlows = async (
   const listed = found.flatMap((f) => (twice.has(f.plaidId) ? [] : f.plaidId));
   await db.batch([
     removeFlows(db, twice),
-    ...removeUnlisted(db, { accountIds: ids, plaidIds: listed, earliest, start, today }),
+    ...removeUnlisted(db, { accountIds: ids, plaidIds: listed, earliest, today }),
     ...flowWrites(db, flows),
     ...depositReadWrites(db, ids, earliest, today),
     ...unclearWrites(db, ids, unclear, pending),
