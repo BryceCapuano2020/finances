@@ -110,6 +110,10 @@ const ROUTES: Record<string, Coverage> = {
       without: "Rows the screen has hidden while their delete can still be undone",
     },
   },
+  "POST /api/transactions": {
+    tool: "add_transaction",
+    as: { account_id: "account", category_id: "category" },
+  },
   "PATCH /api/transactions": {
     tool: "update_transactions",
     as: {

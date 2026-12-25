@@ -20,6 +20,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "DELETE /api/budget/:month/:categoryId": { tool: "set_plan" },
   "PUT /api/budget-settings": { tool: "set_plan" },
   "PATCH /api/accounts/:id": { tool: "update_account" },
+  "POST /api/transactions": { tool: "add_transaction" },
   "POST /api/categories": { tool: "save_category" },
   "PATCH /api/categories/:id": { tool: "save_category" },
   "POST /api/categories/:id/merge": { tool: "merge_categories" },

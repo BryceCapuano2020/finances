@@ -406,3 +406,15 @@ body:has(.select-bar) .toast-region {
     bottom: calc(var(--tabbar-h) + 124px);
   }
 }
+@media (max-width: 900px) {
+  .add-entry {
+    position: fixed;
+    right: var(--s3);
+    bottom: calc(var(--tabbar-h) + var(--s3));
+    z-index: 14;
+    min-height: 48px;
+    border-radius: 999px;
+    padding: 0 var(--s4);
+    box-shadow: var(--shadow-2);
+  }
+}

@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { makeCategory } from "../../test/builders.ts";
+import { testD1 } from "../../test/d1.ts";
+import { d1Ledger } from "../db/ledger.ts";
+import { ledgerRoutes } from "./ledger.ts";
+
+const setup = async () => {
+  const store = d1Ledger(testD1());
+  await store.upsertCategories([makeCategory()]);
+  const app = ledgerRoutes(() => store);
+  const post = async (body: unknown) => {
+    const res = await app.request("/transactions", { method: "POST", body: JSON.stringify(body) });
+    return res.status;
+  };
+  return { store, post };
+};
+
+const CHARGE = { date: "2026-03-04", amount_cents: -450, merchant: "Stall" };
+
+describe("POST /transactions", () => {
+  it("adds a charge with its new account", async () => {
+    const { store, post } = await setup();
+    expect(await post({ new_account: "other", ...CHARGE })).toBe(200);
+    const [account] = await store.accounts();
+    expect(account).toMatchObject({ name: "Other", type: "other", balanceCents: -450 });
+    expect(await post({ account_id: account?.id, ...CHARGE, category_id: "c1" })).toBe(200);
+    expect((await store.accounts())[0]?.balanceCents).toBe(-900);
+  });
+
+  it("refuses a bad body, a missing account and a second Cash", async () => {
+    const { post } = await setup();
+    expect(await post({ ...CHARGE })).toBe(400);
+    expect(await post({ new_account: "cash", ...CHARGE, date: "yesterday" })).toBe(400);
+    expect(await post({ account_id: "nothing", ...CHARGE })).toBe(404);
+  });
+});

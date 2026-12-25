@@ -9,7 +9,7 @@ import {
   paybackNet,
   type TransactionQuery,
 } from "@finances/core";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   Suspense,
   useCallback,
@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { Lazy, lazyPart } from "../components/lazyPart.tsx";
 import { useToast } from "../components/Toast.tsx";
@@ -71,6 +72,7 @@ import { useSelection } from "./transactions/useSelection.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const NO_ENTRIES: Entry[] = [];
+const addEntry = lazyPart(() => import("./transactions/AddEntry.tsx").then((m) => m.AddEntry));
 
 const selectBar = lazyPart(() => import("./transactions/SelectBar.tsx").then((m) => m.SelectBar));
 
@@ -90,6 +92,7 @@ export const Transactions = () => {
   const { snapshot, today, savedFilters, allAccounts, hiddenIds } = useData();
   const { categories } = snapshot;
   const toast = useToast();
+  const [adding, setAdding] = useState(false);
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -582,7 +585,16 @@ export const Transactions = () => {
         >
           Select
         </button>
+        <Button className="add-entry" onClick={() => setAdding(true)}>
+          <Plus size={14} strokeWidth={2} aria-hidden="true" />
+          Add
+        </Button>
       </PageHead>
+      {adding ? (
+        <Suspense fallback={null}>
+          <Lazy part={addEntry} props={{ onClose: () => setAdding(false) }} />
+        </Suspense>
+      ) : null}
       {countedMonth ? (
         <div className="hero-fig">
           <div className="label">Spent in {monthLabel(countedMonth)}</div>
