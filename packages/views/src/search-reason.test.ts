@@ -34,9 +34,9 @@ const snapshot = {
 
 const found = (text: string, group = "day") => {
   const view = transactions({ snapshot, today: "2030-03-20" }, { query: { text }, group }) as {
-    groups: { rows: { id: string; hit: unknown }[] }[];
+    groups: { rows: { id: string; hit?: unknown }[] }[];
   };
-  return Object.fromEntries(view.groups.flatMap((g) => g.rows).map((r) => [r.id, r.hit]));
+  return Object.fromEntries(view.groups.flatMap((g) => g.rows).map((r) => [r.id, r.hit ?? null]));
 };
 
 describe("why a search found a row", () => {

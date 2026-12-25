@@ -224,8 +224,11 @@ const groupsOf = (
   const hits = bankHits(rows, asked, snapshot.categories, { titleOf: (t) => title(t).title });
   const row = (t: Transaction, figures: Heading) => {
     const part = parts.get(t.id);
-    const drawn = part ? draw(asPart(t, part), { ...figures, partial: new Set() }) : draw(t, figures);
-    return { ...drawn, hit: hits.get(t.id) ?? null };
+    const drawn = part
+      ? draw(asPart(t, part), { ...figures, partial: new Set() })
+      : draw(t, figures);
+    const hit = hits.get(t.id);
+    return hit ? { ...drawn, hit } : drawn;
   };
   if (grouping === "category")
     return categorySections(snapshot, rows, options).map((s) => ({
