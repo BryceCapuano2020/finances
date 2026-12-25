@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -30,6 +30,7 @@ stage() {
   logbase="$tmp/try$stages"
   rm -f "$logbase.failed"
   : >"$logbase.e2e.log"
+  echo '  1 passed (1s)' | tee "$logbase.e2e1.log" >"$logbase.e2e2.log"
   should_fail || return 0
   ! $timed_out || return 1
   echo "$fail_part" >"$logbase.failed"
@@ -412,7 +413,7 @@ lock_wait() (
   echo 1 >"$box/run/.nvmrc"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
   for ((n = 1; n <= ${PRS:-2}; n++)); do
-    g run checkout -q --detach "$([ "$n" = 2 ] && [ -n "${STACK:-}" ] && cat "$box/head1" || echo origin/main)" && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && { [ "$n" != 1 ] || [ -z "${IOS:-}" ] || { mkdir -p "$box/run/apps/ios" && touch "$box/run/apps/ios/a.swift"; }; } && g run add -A && g run commit -qm "pr $n"
+    g run checkout -q --detach "$([ "$n" = 2 ] && [ -n "${STACK:-}" ] && cat "$box/head1" || echo origin/main)" && echo "$n" >"$box/run/file$n" && { [ "$n" != 3 ] || echo three >"$box/run/package-lock.json"; } && { [ "$n" != 1 ] || [ -z "${IOS:-}" ] || { mkdir -p "$box/run/apps/ios" && touch "$box/run/apps/ios/a.swift"; }; } && { [ "$n" != 1 ] || [ -z "${TOUCH:-}" ] || echo changed >>"$box/run/apps/web/e2e/x.e2e.ts"; } && g run add -A && g run commit -qm "pr $n"
     head="$(g run rev-parse HEAD)"
     echo "$head" >"$box/head$n"
     g run push -q origin "HEAD:refs/pull/$n/head"
@@ -471,8 +472,8 @@ case "$all" in
   *"-X PUT"*/merge*) n="${all#*pulls/}"; echo "merge ${n%%/*}" >>"$BOX/calls"; land_elsewhere "${n%%/*}" >/dev/null 2>&1; event="MERGING${n%%/*}"; eval "${!event:-}" >/dev/null 2>&1; true ;;
   *"-X POST"*statuses/*) sha="${all#*statuses/}"; state="${all#*state=}"; echo "status ${sha%% *} ${state%% *}" >>"$BOX/calls"; echo "text ${state%% *} ${all#*description=}" >>"$BOX/raised" ;;
   *"issues?state=open"*) [ ! -e "$BOX/issues.json" ] || jq -r "$filter" "$BOX/issues.json" ;;
-  "api repos/{owner}/{repo}/issues -f title="*) echo "issue $all" >>"$BOX/raised" ;;
-  "api repos/{owner}/{repo}/issues/"*"/comments -f body="*) n="${all#*issues/}"; echo "comment ${n%%/*} ${all#*body=}" >>"$BOX/raised" ;;
+  "api repos/{owner}/{repo}/issues -f title="*) echo "issue $(tr '\n' ' ' <<<"$all")" >>"$BOX/raised" ;;
+  "api repos/{owner}/{repo}/issues/"*"/comments -f body="*) n="${all#*issues/}"; echo "comment ${n%%/*} $(tr '\n' ' ' <<<"${all#*body=}")" >>"$BOX/raised" ;;
   "api repos/{owner}/{repo}/pulls/"*)
     n="${all#*pulls/}"; n="${n%% *}"
     [ ! -e "$BOX/unreadable/$n" ] || exit 1
@@ -486,6 +487,25 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
+    out="" n=0
+    add() { out="$out    [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; n=$((n + 1)); }
+    case "${FLAKE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
+    case "${BROKEN:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) add e2e/x.e2e.ts:1:1 x ;; esac
+    case "${ONCE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/x.e2e.ts:1:1 x ;; esac
+    case "${SHARED:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || add e2e/suite.ts:2:28 shared ;; esac
+    case "$*" in *--reporter=list*)
+      for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared'; do
+        printf "  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba $id (1ms)\n"
+      done ;;
+    esac
+    if [ -n "${HIDDEN:-}" ] && [ -e e2e/holdout/feat/q.e2e.ts ]; then
+      case "$*" in *--shard=* | *e2e/holdout* | *" e2e")
+        if eval "$HIDDEN"; then add "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1" 'purple walrus'; fi ;;
+      esac
+    fi
+    case "${CRASH:-}:$*" in ?*:*--shard=2/2*) [ "$CRASH" = once ] && [ -e "$BOX/crashed" ] || { touch "$BOX/crashed"; exit 1; } ;; esac
+    [ "$n" -eq 0 ] || { printf "  $n failed\n$out"; case "$*" in *--shard=*) printf '%b' "${CUT:-}" ;; esac; exit 1; }
+    case "$*" in *--shard=*) echo "  1 passed (1s)" ;; esac
     case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
     [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
     [ ! -e ../../file2 ] || [ ! -e ../../file3 ] || [ -e ../../file1 ] || { printf '  1 failed\n    e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
@@ -511,9 +531,11 @@ NPM
   chmod +x "$box/bin/"*
   touch "$box/calls"
   case " $* " in *" --dry-run "*) mkdir "$box/run/.git/merge-pr.lock" && echo "$$ $(ps -o lstart= -p $$ | sed 's/^ *//; s/ *$//')" >"$box/run/.git/merge-pr.lock/pid" ;; esac
+  [ -z "${HIDDEN:-}" ] || (. "$box/lib" && mkdir -p "$box/verify/holdout/feat" && touch "$box/verify/holdout/feat/q.e2e.ts" && git_in verify add -A && git_in verify commit -qm holdout && git_in verify push -q && set_pr 1 '.labels = [{name: "feature:feat"}]') >/dev/null 2>&1
   (. "$box/lib" && eval "${BEFORE:-}") >/dev/null 2>&1
   cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT="$([ -n "${IOS:-}" ] && echo 600 || echo 0)" CLOUD_POLL="$([ -n "${IOS:-}" ] && echo 7 || echo 0)" \
-    bash scripts/merge-pr.sh "${@:2}" 2>&1 | cat >"$box/out"
+    perl -e 'alarm shift; exec @ARGV' "${case_limit:-240}" bash scripts/merge-pr.sh "${@:2}" 2>&1 |
+    perl -e 'alarm shift; exec "cat"' "${case_limit:-240}" >"$box/out"
   code="${PIPESTATUS[0]}"
   g verify pull -q >/dev/null 2>&1
   calls="$(cat "$box/calls")"
@@ -683,6 +705,172 @@ run="$(AFTER_LOCK="$broken" RERUN1=take_lock lock_wait : 1 2)"
 expect "a lock lost during the rerun writes no FAIL" "$(outcome)" "$lost"
 run="$(AFTER_LOCK="$broken" RERUN2=take_lock lock_wait : 1 2)"
 expect "a lock lost while blaming a PR writes no FAIL" "$(outcome | grep -o 'rc=71 .*fails: 0' | grep -c 'status head1 error;')" 1
+merges() { head -n 1 <<<"$run" | grep -oE 'merge [0-9]+' | tr '\n' ' '; }
+public() { grep -E '^(text|comment|issue) ' <<<"$run" | grep -cE 'holdout|walrus|q\.e2e'; }
+judged() { echo "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run") public=$(public)"; }
+run="$(HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a hidden check that fails twice and passes on main fails the PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+expect "its status says a check failed" "$(said '^text failure Verdict PASS\. A check failed$')" 1
+run="$(HIDDEN='[ -e ../../file2 ]' lock_wait : 1 2)"
+expect "of two PRs the guilty one is blamed alone and the other merges" "$(judged) $(said '^status|^text failure')" "rc=1 merged[merge 1 ] fails: 1 public=0 1"
+run="$(HIDDEN='[ -e ../../file1 ] && [ -e ../../file2 ]' lock_wait : 1 2)"
+expect "of two PRs that only fail together the second fails" "$(judged)" "rc=1 merged[merge 1 ] fails: 1 public=0"
+run="$(HIDDEN=true lock_wait : 1 2)"
+expect "the same check fails beside an unrelated PR and does not block it" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
+run="$(HIDDEN=true PRS=1 lock_wait : 1)"
+expect "a new feature whose check fails on the PR and on main is a FAIL" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+expect "it is named in the private log" "$([ "$(said 'e2e/holdout/feat/q\.e2e\.ts .*purple walrus')" -gt 0 ] && echo named)" named
+expect "and raised once, with no names" "$(said '^issue .*title=a check fails on main .*needs-lead') $(public)" "1 0"
+run="$(HIDDEN=true BEFORE='echo "[{\"number\": 41, \"title\": \"a check fails on main\"}]" >"$BOX/issues.json"' PRS=1 lock_wait : 1)"
+expect "an open issue is not raised again" "$(said '^issue |^comment 41')" 0
+run="$(HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
+expect "a hidden check that passes on the rerun stays flaky" "$(judged) $(said '^issue ')" "rc=0 merged[merge 1 ] fails: 0 public=0 0"
+once='case "$*" in *--shard=*) true ;; *) false ;; esac'
+run="$(TOUCH=1 ONCE=1 HIDDEN="$once" PRS=1 lock_wait : 1)"
+expect "a changed test that fails once gets no rerun excuse beside a hidden one" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(CRASH=1 ONCE=1 PRS=1 lock_wait : 1)"
+expect "a crashed shard merges nothing when the other shard's failure passes again" "$(merges)" ""
+run="$(CRASH=1 BROKEN=1 PRS=1 lock_wait : 1)"
+expect "a crashed shard merges nothing when the other shard's failure repeats" "$(merges)" ""
+run="$(CRASH=1 ONCE=1 lock_wait : 1 2)"
+expect "a crashed shard merges no batch on a flake in the other" "$(merges)" ""
+run="$(CRASH=1 ONCE=1 RERUN1='touch "$BOX/e2e_fails"' RERUN2='rm "$BOX/e2e_fails"' lock_wait : 1 2)"
+expect "a crashed shard merges no batch when no PR fails the files alone" "$(merges)" ""
+run="$(CRASH=once ONCE=1 lock_wait : 1 2)"
+expect "a shard that crashes once costs another full run and then merges" "$(merges)" "merge 1 merge 2 "
+run="$(case_limit=5 DURING1='/bin/sleep 30' lock_wait : 1)"
+expect "a case that runs past its limit ends" "$(head -n 1 <<<"$run" | cut -d' ' -f1)" rc=142
+stop='  1 interrupted\n  40 did not run\n  Testing stopped early after 5 maximum allowed failures.\n'
+run="$(CUT="$stop" HIDDEN='[ -e ../../file2 ]' lock_wait : 1 2)"
+expect "an early stop with an interrupted test still fails the guilty PR and merges the other" "$(judged)" "rc=1 merged[merge 1 ] fails: 1 public=0"
+run="$(CUT="$stop" HIDDEN="$once" PRS=1 lock_wait : 1)"
+expect "a run stopped early merges nothing when its failures pass again" "$(merges)" ""
+run="$(CUT="$stop" BROKEN=1 PRS=1 lock_wait : 1)"
+expect "a single PR stopped early on ordinary tests merges nothing" "$(merges)" ""
+run="$(CUT="$stop" BROKEN=1 lock_wait : 1 2)"
+expect "an early stop on ordinary tests splits the batch rather than rerunning files" "$(said '^Splitting the batch in half\.$')" 1
+run="$(HIDDEN='[ -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
+expect "a new check that cannot load on main still fails its PR" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(HIDDEN='[ -e ../../file2 ] || { [ -e ../../file1 ] || exit 1; false; }' lock_wait : 1 2)"
+expect "when main cannot be tested a check the PR does not own fails nothing" "$(judged) $(said '^status head2 error|^text error .*Could not compare with main')" "rc=1 merged[merge 1 ] fails: 0 public=0 1"
+expect "a run that could not be judged is raised for a person" "$(said '^issue .*title=a merge run could not be judged .*needs-lead')" 1
+run="$(HIDDEN='if [ ! -e ../../file1 ]; then exit 1; elif [ -e ../../file2 ]; then true; else false; fi' lock_wait : 1 2)"
+expect "a neighbour is not held by a check that cannot load without its owner" "$(judged)" "rc=1 merged[merge 1 ] fails: 1 public=0"
+
+run="$(FLAKE=1 HIDDEN='[ -e ../../file1 ]' lock_wait : 1 2)"
+expect "a visible flake beside a hidden failure does not hide the guilty PR" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
+expect "the flake is not blamed on the other PR" "$(said '^text failure Verdict PASS\. A check failed$') $(said '^comment 2 ')" "1 0"
+
+run="$(BROKEN=1 HIDDEN='[ -e ../../file1 ]' lock_wait : 1 2)"
+expect "a visible check broken on main fails no PR beside a guilty one" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
+run="$(HIDDEN=true HIDDEN_FILE=suite.ts lock_wait : 1 2)"
+expect "a hidden check from a shared file that fails on main does not block an unrelated PR" "$(judged)" "rc=1 merged[merge 2 ] fails: 1 public=0"
+run="$(SHARED=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a visible check from a shared file does not hide a hidden failure" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(HIDDEN='[ -e ../../file1 ]' HIDDEN_FILE=suite.ts PRS=1 lock_wait : 1)"
+expect "a hidden check from a shared file that the PR breaks fails it" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+
+judged_logs() (
+  set -uo pipefail
+  eval "$(sed -n '/^batch_features()/p; /^named_checks()/p; /^changed_ids()/,/^}/p; /^e2e_ids()/,/^}/p; /^e2e_named()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^visible_files()/p; /^judge_hidden()/,/^}/p' "$here/merge-pr.sh")"
+  logbase="$tmp/judge" dry=true
+  rm -f "$logbase".*
+  one='  1 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
+  two='  2 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:2:1 \xe2\x80\xba b\n'
+  put() { case "$1" in @*) cat "$here/fixtures/merge-pr/${1#@}.log" ;; *) printf "$1" ;; esac; }
+  put "${1:-$one}" >"$logbase.e2e.log"
+  put "${1:-$one}" >"$logbase.e2e1.log"
+  put "${2:-  3 passed\n}" >"$logbase.e2e2.log"
+  [ -z "${4:-}" ] || : >"$logbase.timeout"
+  rerun="${3:-$one}"
+  run_e2e_limited() { put "$rerun" >"$1"; finished "$1"; }
+  main="${5:-  1 passed\n}"
+  run_on_main() { put "$main" >"$1"; finished "$1"; }
+  old_failure() { :; }
+  batch_touches() { return 1; }
+  judge_hidden e2e/holdout >/dev/null
+  echo $?
+)
+one='  1 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
+two='  2 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:2:1 \xe2\x80\xba b\n'
+expect "a failure that repeats and passes on main is new" "$(judged_logs)" 1
+expect "a run past its time limit is not judged" "$(judged_logs '' '' '' late)" 2
+expect "a run with a shard that never finished is not judged" "$(judged_logs '' 'Error: Timed out waiting from config.webServer.\n')" 2
+expect "a rerun that skipped a failed check is not judged" "$(judged_logs "$two" '' "$one  1 did not run\n")" 2
+expect "a serial failure that repeats is still judged" "$(judged_logs '' '' "$one  2 did not run\n")" 1
+expect "the word interrupted inside an error does not stop judging" "$(judged_logs "$one    page.goto: Navigation is interrupted by another\n")" 1
+cut='  Testing stopped early after 5 maximum allowed failures.\n'
+expect "an outdated failure that keeps others from running merges nothing" "$(judged_logs '' '' "$one  1 did not run\n" '' "$one  1 did not run\n")" 2
+expect "a run stopped early is judged and a new failure fails" "$(judged_logs "$one$cut")" 1
+expect "a run stopped early with only old failures is not judged" "$(judged_logs "$one$cut" '' '' '' "$one")" 2
+expect "an old failure whose line moved stays old" "$(judged_logs '' '' '' '' "${one/:1:1/:9:1}")" 0
+five='  5 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
+for n in 2 3 4 5; do five="$five    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:$n:1 \xe2\x80\xba t$n\n"; done
+pass='  9 passed\n'
+expect "a run stopped early whose failures all pass again merges nothing" "$(judged_logs "$five  40 did not run\n$cut" '' "$pass")" 2
+expect "the early stop alone is enough to merge nothing" "$(judged_logs "$one$cut" '' "$pass")" 2
+expect "tests that did not run keep a passing rerun from merging" "$(judged_logs "$one  40 did not run\n" '' "$pass")" 2
+expect "a colored count of tests that did not run counts too" "$(judged_logs "$one\033[33m  40 did not run\033[39m\n" '' "$pass")" 2
+expect "tests that did not run keep old failures from merging" "$(judged_logs "$one  40 did not run\n" '' '' '' "$one")" 2
+outside='  1 error was not a part of any test, see above for details\n'
+expect "an error outside any test keeps a passing rerun from merging" "$(judged_logs "$one$outside" '' "$pass")" 2
+named='  \xe2\x9c\x93  1 [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:9:1 \xe2\x80\xba a (retry #1) (1.2s)\n'
+expect "a check missing from a rerun with an error outside any test is not passed" "$(judged_logs "$two" '' "$one$outside" '' "$one")" 2
+expect "a new failure that repeats still fails beside a check the rerun does not name" "$(judged_logs "$two" '' "$one$outside")" 1
+expect "an error outside any test in the rerun keeps its passes from merging" "$(judged_logs '' '' "$named$pass$outside")" 2
+expect "a check the rerun does not name has not passed" "$(judged_logs '' '' "$pass")" 2
+expect "a check the rerun skipped has not passed" "$(judged_logs "$two" '' "$one  1 skipped\n" '' "$one")" 2
+expect "a check the rerun names as passed has passed" "$(judged_logs '' '' "$named$pass")" 0
+expect "a real early stop with an interrupted test still fails what repeats and passes on main" "$(judged_logs @stopped '' @rerun-five '' @rerun-passed)" 1
+expect "a real early stop with only old failures is not judged" "$(judged_logs @stopped '' @rerun-five '' @rerun-five)" 2
+expect "a real early stop whose failures are not rerun is not judged" "$(judged_logs @stopped '' @rerun-passed)" 2
+expect "a real failure that passes again by name is judged clean" "$(judged_logs @failed '' @rerun-passed)" 0
+expect "a real failure that repeats and passes on main fails" "$(judged_logs @failed '' @rerun-failed '' @rerun-passed)" 1
+expect "a real failure that repeats and fails on main is old" "$(judged_logs @failed '' @rerun-failed '' @rerun-failed)" 0
+expect "a real crashed shard is not judged" "$(judged_logs @failed @crashed)" 2
+expect "an empty shard log is not judged" "$(judged_logs @failed ' ')" 2
+expect "a real run past Playwright's own time limit is not judged by a passing rerun" "$(judged_logs @timed-out '' @rerun-passed)" 2
+expect "a real rerun that crashed is not judged" "$(judged_logs @failed '' @crashed)" 2
+expect "a real rerun past Playwright's own time limit beside an old failure is not judged" "$(judged_logs @failed '' @timed-out '' @timed-out)" 2
+expect "a failure that repeats is not failed blind when main crashed" "$(judged_logs '' '' '' '' @crashed)" 2
+expect "an interrupted test without an early stop is not judged" "$(judged_logs "$one  1 interrupted\n")" 2
+limited() (
+  set -uo pipefail
+  eval "$(sed -n '/^finished()/,/^}/p; /^stopped_early()/p; /^run_e2e_limited()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/limited" stage_limit=1 stage_pid="" watchdog_pid=""
+  mkdir -p "$work-e2e/apps/web"
+  lock_or_stop() { :; }
+  npx() { cat "$here/fixtures/merge-pr/rerun-passed.log"; command sleep 5; }
+  run_e2e_limited "$tmp/limited.log" 2>/dev/null
+  echo $?
+)
+expect "a rerun past the lane's time limit is no result" "$(limited)" 1
+swallowed() (
+  set -uo pipefail
+  eval "$(sed -n '/^finished()/,/^}/p; /^stopped_early()/p; /^run_e2e_limited()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/swallowed" stage_limit=1 stage_pid="" watchdog_pid=""
+  mkdir -p "$work-e2e/apps/web"
+  lock_or_stop() { :; }
+  npx() { command sleep 1; echo '  1 passed (1s)'; }
+  perl() { case "$2" in 'sleep shift;'*) trap '' TERM; exec /bin/sleep 60 ;; *) command perl "$@" ;; esac; }
+  run_e2e_limited "$tmp/swallowed.log" >/dev/null
+)
+started=$SECONDS
+swallowed 2>&1 | cat >/dev/null
+expect "a time limit watch that misses its stop does not hold the output" "$([ $((SECONDS - started)) -lt 40 ] && echo free || echo held)" free
+expect "every time limit watch is stopped with a signal it cannot miss" "$(grep -c 'kill "\$watchdog_pid"' "$here/merge-pr.sh")" 0
+expect "an empty rerun log is not judged" "$(judged_logs @failed '' ' ')" 2
+placed() (
+  eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
+  work="$tmp/placed" kept=(0) features=("own") carried="other"
+  holdout_dir() { echo "$tmp/placed-src"; }
+  mkdir -p "$tmp/placed-src" && : >"$tmp/placed-src/q.e2e.ts"
+  place_unit() { echo "$1 $2"; }
+  add_holdouts | grep -v Running | tr '\n' ' '
+  ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
+)
+expect "a carried feature brings its e2e checks and no unit checks" "$(placed)" "own core own api other own "
+
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
   gh() { local arg; for arg in "$@"; do case "$arg" in description=*) arg="${arg#description=}"; echo "${#arg}" >"$tmp/length" ;; esac; done; }

@@ -1,0 +1,47 @@
+
+Running 2 tests using 2 workers
+
+  ✓  1 [chromium] › e2e/holdout/f/q.e2e.ts:17:3 › b (1ms)
+  ✘  2 [chromium] › e2e/holdout/f/q.e2e.ts:16:3 › a (9ms)
+  ✘  3 [chromium] › e2e/holdout/f/q.e2e.ts:16:3 › a (retry #1) (15ms)
+
+
+  1) [chromium] › e2e/holdout/f/q.e2e.ts:16:3 › a ──────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "pass"
+    Received: "fail"
+
+      14 |   test("later", () => {});
+      15 | } else {
+    > 16 |   test("a", () => expect(mode).toBe("pass"));
+         |                                ^
+      17 |   test("b", () => {});
+      18 | }
+      19 |
+        at /repo/apps/web/e2e/holdout/f/q.e2e.ts:16:32
+
+    Error Context: test-results/holdout-f-q.e2e.ts-a-chromium/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "pass"
+    Received: "fail"
+
+      14 |   test("later", () => {});
+      15 | } else {
+    > 16 |   test("a", () => expect(mode).toBe("pass"));
+         |                                ^
+      17 |   test("b", () => {});
+      18 | }
+      19 |
+        at /repo/apps/web/e2e/holdout/f/q.e2e.ts:16:32
+
+    Error Context: test-results/holdout-f-q.e2e.ts-a-chromium-retry1/error-context.md
+
+  1 failed
+    [chromium] › e2e/holdout/f/q.e2e.ts:16:3 › a ───────────────────────────────────────────────────
+  1 passed (4.6s)
