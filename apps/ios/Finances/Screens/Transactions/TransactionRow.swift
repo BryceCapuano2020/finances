@@ -56,9 +56,6 @@ struct TransactionRow: View {
             .lineLimit(1)
             if let hit = row.hit {
                 reason(hit)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
             if !row.tags.isEmpty {
                 FlowLayout(spacing: 4) {
@@ -68,9 +65,18 @@ struct TransactionRow: View {
         }
     }
 
-    private func reason(_ hit: BankHit) -> Text {
+    private func reason(_ hit: BankHit) -> some View {
+        ViewThatFits(in: .horizontal) {
+            marked(hit, after: hit.before).lineLimit(1)
+            marked(hit, after: hit.before.isEmpty ? "" : "…").lineLimit(2)
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    private func marked(_ hit: BankHit, after lead: String) -> Text {
         let match = Text(hit.match).bold().foregroundStyle(Color.accentColor)
-        return Text("\(hit.before)\(match)\(hit.after)")
+        return Text("\(lead)\(match)\(hit.after)")
     }
 
     private func amounts(_ alignment: HorizontalAlignment) -> some View {
