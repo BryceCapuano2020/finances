@@ -116,6 +116,10 @@ public final class AppStore {
         try await edit("tags", TagsInput(id: id, tagIds: tagIds))
     }
 
+    public func patchRows(_ ids: [String], _ set: RowPatch) async throws {
+        try await edit("patchRows", PatchRowsInput(ids: ids, set: set))
+    }
+
     public func tagRows(_ ids: [String], _ tagId: String) async throws {
         try await edit("tagRows", TagRowsInput(ids: ids, tagId: tagId))
     }
@@ -432,7 +436,9 @@ public final class AppStore {
                         replies.append("")
                     }
                 }
-                await logic.confirm(pending.token, replies)
+                if let label = await logic.confirm(pending.token, replies), undoable?.token == pending.token {
+                    undoable = Undo(token: pending.token, label: label)
+                }
                 return replies
             } catch {
                 await logic.revert(pending.token)
@@ -565,6 +571,11 @@ private struct TagsInput: Encodable, Sendable {
 
 private struct TagInput: Encodable, Sendable {
     let name: String
+}
+
+private struct PatchRowsInput: Encodable, Sendable {
+    let ids: [String]
+    let set: RowPatch
 }
 
 private struct TagRowsInput: Encodable, Sendable {

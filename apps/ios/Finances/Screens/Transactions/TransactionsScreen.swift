@@ -62,7 +62,7 @@ struct TransactionsScreen: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Merchant, note or amount")
         .autocorrectionDisabled()
         .modifier(RowSelection(
-            query: query, olderDone: store.demo || older == .done,
+            query: query, group: group, collapsed: collapsed, olderDone: store.demo || older == .done,
             editMode: $editMode, selection: $selection, preset: $selecting
         ))
         .loading($view, from: "transactions", with: TransactionsParams(query: query, group: group, limit: limit))

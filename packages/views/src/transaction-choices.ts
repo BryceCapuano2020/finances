@@ -6,7 +6,7 @@ import { type Params, prepare, text, type View } from "./context.ts";
 export const categoryChoices: View = (context, params: Params = {}) => {
   const { snapshot } = prepare(context, params);
   const current = text(params, "current");
-  const marks = params.several !== true;
+  const marks = params.unmarked !== true;
   const q = (text(params, "text") ?? "").trim().toLowerCase();
   const starts = (name: string) => (name.toLowerCase().startsWith(q) ? 0 : 1);
   const matches = sortCategories(snapshot.categories).filter(

@@ -9,6 +9,7 @@ export interface Request {
 export interface Reply {
   id?: string;
   changeId?: string | null;
+  skipped?: { id: string }[];
 }
 
 export interface Change {
@@ -19,6 +20,7 @@ export interface Change {
   row?: string | undefined;
   reread?: boolean;
   settle?: (replies: Reply[]) => Apply;
+  settledLabel?: (replies: Reply[]) => string | null;
   undo?: (replies: Reply[], world: World) => Change;
 }
 

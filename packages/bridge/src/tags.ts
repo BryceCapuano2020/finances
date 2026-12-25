@@ -1,6 +1,7 @@
 import { normalizeTagName, tagNameProblem } from "@finances/core";
 import { type Change, request, serverId } from "./change.ts";
 import { needsReread } from "./patch.ts";
+import { undoRows } from "./rows.ts";
 import { findRow, mapRows, type World } from "./world.ts";
 
 export const addTag = (world: World, raw: string, localId: string): Change => {
@@ -59,10 +60,11 @@ export const tagRows = (world: World, ids: string[], tagId: string): Change => {
     requests: [request("PATCH", "api/transactions", { ids, set: {}, addTags: [tagId] })],
     reread,
     undo: ([reply]) => ({
-      label: null,
+      ...undoRows(
+        reply,
+        set((_, was) => was),
+      ),
       row: ids[0],
-      apply: set((_, was) => was),
-      requests: reply?.changeId ? [request("POST", `api/changes/${reply.changeId}/undo`)] : [],
       reread,
     }),
   };

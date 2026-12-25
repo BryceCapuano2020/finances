@@ -268,9 +268,9 @@ const parsedReply = (text: string): Reply => {
   }
 };
 
-export const confirm = (token: number, replies: string[] = []): void => {
+export const confirm = (token: number, replies: string[] = []): string => {
   const made = held?.edits.find((e) => e.token === token && e.confirmed === null);
-  if (!held || !made) return;
+  if (!held || !made) return encode({});
   made.replies = replies.map(parsedReply);
   if (made.change.settle) made.change.apply = made.change.settle(made.replies);
   made.confirmed = ++confirmations;
@@ -280,6 +280,8 @@ export const confirm = (token: number, replies: string[] = []): void => {
   if (history && history.value !== "failed")
     held.history = { ...history, value: patched(history.value, [made]) };
   show(held);
+  const label = made.change.settledLabel?.(made.replies);
+  return encode(label ? { label } : {});
 };
 
 export const revert = (token: number): void => {

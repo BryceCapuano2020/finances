@@ -66,9 +66,7 @@ describe("patch", () => {
     ];
     open(household({ categories, transactions: [row("t1", { splits }), row("t2")] }));
     const made = edit("patch", { ids: ["t1", "t2"], set: { categoryId: "c2" } });
-    expect(sent(made)).toEqual([
-      ["PATCH", "api/transactions", { ids: ["t2"], set: { categoryId: "c2" } }],
-    ]);
+    expect(sent(made)).toEqual([["PATCH", "api/transactions/t2", { categoryId: "c2" }]]);
     expect(edit("patch", { ids: ["t1"], set: { categoryId: "c2" } })).toEqual({
       error: "Split rows keep their categories",
     });

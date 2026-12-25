@@ -28,7 +28,8 @@ public protocol FinanceLogic: Sendable {
     func mark() async throws -> Int
     func view<View: Decodable & Sendable>(_ name: String, _ params: some Encodable & Sendable) async throws -> View
     func edit(_ name: String, _ input: some Encodable & Sendable) async throws -> PendingEdit
-    func confirm(_ token: Int, _ replies: [String]) async
+    @discardableResult
+    func confirm(_ token: Int, _ replies: [String]) async -> String?
     func revert(_ token: Int) async
     func olderRequest(_ params: some Encodable & Sendable) async throws -> OlderPage
     func addOlder(_ params: some Encodable & Sendable, _ page: String) async throws

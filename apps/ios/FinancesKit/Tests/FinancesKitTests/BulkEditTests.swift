@@ -57,4 +57,13 @@ struct BulkEditTests {
         #expect(store.notice == "Not undone for 3, changed since")
         #expect(snapshots.days.withLock { $0.count } == 2)
     }
+
+    @Test(.enabled(if: Golden.ready))
+    func rowsTheServerSkippedChangeTheUndoNotice() async throws {
+        let writer = ScriptedWriter { _, _ in ok(#"{"changeId":"c1","skipped":[{"id":"t2"}]}"#) }
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        try await store.patchRows(["t1", "t2"], RowPatch(categoryId: .some(nil)))
+        #expect(store.undoable?.label == "Moved 1, skipped 1 split transaction")
+    }
 }

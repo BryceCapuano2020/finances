@@ -33,21 +33,73 @@ beforeEach(() => {
   open(household({ categories, tags, transactions: rows }));
 });
 
-describe("a category on picked rows", () => {
+const moveAll = { ids: ["t1", "t2", "t3"], set: { categoryId: "c2" } };
+const categoryOf = (id: string) =>
+  json(session.text()).transactions.find((t: { id: string }) => t.id === id).categoryId;
+
+describe("a change to picked rows", () => {
+  test("sends every picked row that is not split, even one already there", () => {
+    open(household({ categories, transactions: [row("t1", { categoryId: "c2" }), row("t2")] }));
+    const made = edit("patchRows", { ids: ["t1", "t2"], set: { categoryId: "c2" } });
+    expect(sent(made)).toEqual([
+      ["PATCH", "api/transactions", { ids: ["t1", "t2"], set: { categoryId: "c2" } }],
+    ]);
+    expect(made.label).toBe("Moved 2 to Dining");
+  });
+
   test("counts the split rows it left alone", () => {
-    const made = edit("patch", { ids: ["t1", "t2", "t3"], set: { categoryId: "c2" } });
+    const made = edit("patchRows", moveAll);
+    expect(sent(made)[0]?.[2]).toEqual({ ids: ["t2", "t3"], set: { categoryId: "c2" } });
     expect(made.label).toBe("Moved 2, skipped 1 split transaction");
   });
 
-  test("is one change with one undo even when one row moves", () => {
-    const made = edit("patch", { ids: ["t1", "t2"], set: { categoryId: "c2" } });
+  test("sends one picked row the same way", () => {
+    const made = edit("patchRows", { ids: ["t2"], set: { reviewed: true } });
     expect(sent(made)).toEqual([
-      ["PATCH", "api/transactions", { ids: ["t2"], set: { categoryId: "c2" } }],
+      ["PATCH", "api/transactions", { ids: ["t2"], set: { reviewed: true } }],
     ]);
-    session.confirm(made.token, ['{"changeId":"ch1"}']);
-    expect(sent(edit("undo", { token: made.token }))).toEqual([
-      ["POST", "api/changes/ch1/undo", null],
-    ]);
+    expect(made.label).toBe("Marked 1 reviewed");
+  });
+
+  test("says so and sends nothing when every row is split", () => {
+    const made = edit("patchRows", { ids: ["t1"], set: { categoryId: "c2" } });
+    expect(made.requests).toEqual([]);
+    expect(made.label).toBe("Moved 0, skipped 1 split transaction");
+  });
+
+  test("takes it back by the change id", () => {
+    const made = edit("patchRows", moveAll);
+    session.confirm(made.token, ['{"changeId":"ch1","skipped":[]}']);
+    const back = edit("undo", { token: made.token });
+    expect(sent(back)).toEqual([["POST", "api/changes/ch1/undo", null]]);
+    session.confirm(back.token, []);
+    expect(categoryOf("t3")).toBe("c1");
+  });
+
+  test("puts back the rows the server skipped and says how many", () => {
+    const made = edit("patchRows", moveAll);
+    const settled = json(
+      session.confirm(made.token, ['{"changeId":"ch1","skipped":[{"id":"t2"}]}']),
+    );
+    expect(settled.label).toBe("Moved 1, skipped 2 split transactions");
+    expect(categoryOf("t2")).toBe("c1");
+    expect(categoryOf("t3")).toBe("c2");
+  });
+
+  test("undoes nothing when the server recorded no change", () => {
+    const made = edit("patchRows", moveAll);
+    session.confirm(made.token, ['{"changeId":null,"skipped":[]}']);
+    const back = edit("undo", { token: made.token });
+    expect(back.requests).toEqual([]);
+    session.confirm(back.token, []);
+    expect(categoryOf("t3")).toBe("c2");
+  });
+
+  test("is taken back on the phone alone in the demo", () => {
+    const made = edit("patchRows", moveAll);
+    session.confirm(made.token, []);
+    session.confirm(edit("undo", { token: made.token }).token, []);
+    expect(categoryOf("t3")).toBe("c1");
   });
 });
 
@@ -81,7 +133,7 @@ describe("category choices for several rows", () => {
     const marked = (params: object) =>
       view("categoryChoices", params).rows.filter((r: { selected: boolean }) => r.selected);
     expect(marked({})).toHaveLength(1);
-    expect(marked({ several: true })).toEqual([]);
+    expect(marked({ unmarked: true })).toEqual([]);
   });
 });
 
@@ -111,6 +163,19 @@ describe("picks", () => {
     );
     expect(shown).toEqual(["d1", "d2", "d0"]);
     expect(view("transactionPicks").ids).toEqual(shown);
+  });
+
+  test("leaves out the rows under a closed heading", () => {
+    session.close();
+    const transactions = [row("t1"), row("t2", { categoryId: "c2" })];
+    open(household({ categories, transactions }));
+    const [first] = view("transactions", { group: "category" }).groups;
+    const hidden = first.rows.map((r: { id: string }) => r.id);
+    const asked = { group: "category", collapsed: [first.key], query: { text: "market" } };
+    const picks = view("transactionPicks", asked);
+    expect(picks.ids).toEqual(["t1", "t2"].filter((id) => !hidden.includes(id)));
+    expect(picks.all).toBe(true);
+    expect(view("transactionPicks", { collapsed: [first.key] }).ids).toHaveLength(2);
   });
 
   test("offers no select all past the most at once", () => {

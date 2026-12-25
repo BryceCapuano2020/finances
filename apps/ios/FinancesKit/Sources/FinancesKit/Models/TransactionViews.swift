@@ -91,9 +91,13 @@ public struct TransactionPicksView: Codable, Sendable, Equatable {
 
 public struct TransactionPicksParams: Encodable, Sendable, Hashable {
     public var query: TransactionsQuery
+    public var group: String
+    public var collapsed: Set<String>
 
-    public init(query: TransactionsQuery) {
+    public init(query: TransactionsQuery, group: String, collapsed: Set<String>) {
         self.query = query
+        self.group = group
+        self.collapsed = collapsed
     }
 }
 
@@ -245,12 +249,12 @@ public struct CategoryChoicesView: Codable, Sendable, Equatable {
 public struct CategoryChoicesParams: Encodable, Sendable, Hashable {
     public let current: String?
     public let text: String
-    public let several: Bool
+    public let unmarked: Bool
 
-    public init(current: String?, text: String = "", several: Bool = false) {
+    public init(current: String?, text: String = "", unmarked: Bool = false) {
         self.current = current
         self.text = text
-        self.several = several
+        self.unmarked = unmarked
     }
 }
 

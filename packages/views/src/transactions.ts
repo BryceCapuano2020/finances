@@ -293,11 +293,20 @@ export const transactions: View = (context, params: Params = {}) => {
   };
 };
 
+const onScreen = ({ snapshot, money }: Prepared, rows: Transaction[], params: Params) => {
+  if (params.group !== "category") return groupByDay(rows).flatMap((day) => day.items);
+  const closed = new Set(isList(params.collapsed) ? params.collapsed : []);
+  const open = categorySections(snapshot, rows, { whole: money.whole })
+    .filter((s) => !closed.has(s.group.key))
+    .flatMap((s) => s.items);
+  return [...new Set(open)];
+};
+
 export const transactionPicks: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
   const { query, active } = filtersOf(view, queryOf(params));
   const found = listed(view, query, null, context.older ?? []).rows;
-  const rows = groupByDay(found).flatMap((day) => day.items);
+  const rows = onScreen(view, found, params);
   const ids = rows.map((t) => t.id);
   return {
     ids,

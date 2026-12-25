@@ -15,6 +15,7 @@ import { objectMakers } from "./object-edits.ts";
 import { patchChange, type TxPatch, type Verb } from "./patch.ts";
 import { preferencesChange } from "./preference-changes.ts";
 import { paybackChange, ruleChange, type Visit } from "./review-changes.ts";
+import { rowsChange } from "./rows.ts";
 import { ruleMakers } from "./rule-edits.ts";
 import { sampleChange } from "./sample.ts";
 import { scheduleMakers } from "./schedule-edits.ts";
@@ -56,6 +57,10 @@ export const makers: Makers = {
     patchChange(world, [text(input, "id")], { reviewed: flag(input, "reviewed") }),
   tags: ({ world }, input) => tagsChange(world, text(input, "id"), list(input, "tagIds")),
   addTag: ({ world, localId }, input) => addTag(world, text(input, "name"), localId),
+  patchRows: ({ world }, input) => {
+    if (!input.set) throw new Error("set must be an object");
+    return rowsChange(world, list<string>(input, "ids"), input.set as TxPatch);
+  },
   tagRows: ({ world }, input) => tagRows(world, list(input, "ids"), text(input, "tagId")),
   split: ({ world }, input) => splitChange(world, text(input, "id"), list(input, "lines")),
   saveFilter: ({ localId }, input) =>

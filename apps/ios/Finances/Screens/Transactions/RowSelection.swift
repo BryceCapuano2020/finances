@@ -5,6 +5,8 @@ struct RowSelection: ViewModifier {
     @Environment(AppStore.self) private var store
     @Environment(Navigator.self) private var navigator
     let query: TransactionsQuery
+    let group: String
+    let collapsed: Set<String>
     let olderDone: Bool
     @Binding var editMode: EditMode
     @Binding var selection: Set<String>
@@ -21,7 +23,7 @@ struct RowSelection: ViewModifier {
         content
             .toolbar { toolbar }
             .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
-            .loading($picks, from: "transactionPicks", with: editMode.isEditing ? TransactionPicksParams(query: query) : nil)
+            .loading($picks, from: "transactionPicks", with: editMode.isEditing ? params : nil)
             .onChange(of: picks) {
                 guard let picks else { return }
                 selection = picks.kept(selection)
@@ -39,7 +41,7 @@ struct RowSelection: ViewModifier {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .category:
-                    CategoryPickerSheet(several: chosen.count > 1) { category in
+                    CategoryPickerSheet(unmarked: true) { category in
                         patch(RowPatch(categoryId: .some(category)))
                     }
                 case .tag:
@@ -78,13 +80,17 @@ struct RowSelection: ViewModifier {
         }
     }
 
+    private var params: TransactionPicksParams {
+        TransactionPicksParams(query: query, group: group, collapsed: collapsed)
+    }
+
     private var chosen: [String] {
         picks?.chosen(selection) ?? []
     }
 
     private func patch(_ set: RowPatch) {
         let ids = chosen
-        Task { try? await store.patch(ids, set) }
+        Task { try? await store.patchRows(ids, set) }
     }
 
     private func tag(_ tagId: String) {
