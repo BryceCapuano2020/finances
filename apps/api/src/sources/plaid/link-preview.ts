@@ -72,7 +72,8 @@ export const openEarlierAccounts = async (db: D1Database): Promise<MatchableAcco
     await db
       .prepare(
         `${EARLIER} AND (source = 'plaid' OR closed_on IS NULL)
-           AND id NOT IN (SELECT monarch_account_id FROM plaid_account_links WHERE monarch_account_id IS NOT NULL)`,
+           AND id NOT IN (SELECT monarch_account_id FROM plaid_account_links WHERE monarch_account_id IS NOT NULL)
+           AND id NOT IN (SELECT part_of FROM accounts WHERE part_of IS NOT NULL)`,
       )
       .all<MatchableAccount>()
   ).results;

@@ -14,6 +14,7 @@ export interface ChangeAccounts {
   removed: ReadonlySet<string>;
   imported: ReadonlySet<string>;
   takeovers: ReadonlyMap<IsoDate, string[][]>;
+  partOf: ReadonlyMap<string, string>;
 }
 
 type Split = Record<string, Cents>;
@@ -48,6 +49,14 @@ const handedOn = (chains: string[][], before: Split, after: Split): Handed[] =>
     return id ? [{ before: before[id] ?? 0, after: after[id] ?? 0 }] : [];
   });
 
+const splitOff = (before: Split, after: Split, { partOf }: ChangeAccounts): Set<string> =>
+  new Set(
+    missing(after, before).flatMap((id) => {
+      const whole = partOf.get(id);
+      return whole && whole in before ? [id, whole] : [];
+    }),
+  );
+
 export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): NotChange => {
   const { old, replaced, successors, removed } = accounts;
   const result: NotChange = { cents: 0, leftOut: new Set() };
@@ -57,9 +66,11 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     const before = points[i - 1]?.accountCents;
     const after = point?.accountCents;
     if (!point || !before || !after) continue;
+    const split = splitOff(before, after, accounts);
     if (handsOver(before, after, accounts)) {
       const fresh = new Set(newcomers(before, point, after, accounts));
       for (const id of missing(after, before)) {
+        if (split.has(id)) continue;
         if (fresh.has(id)) result.cents += after[id] ?? 0;
         else plain.add(id);
       }
@@ -71,7 +82,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     const fill = oldMoney(
       handedOn(accounts.takeovers.get(point.date) ?? [], before, after),
       missing(after, before)
-        .filter((id) => !own(id) && !(takenOver && successors.has(id)))
+        .filter((id) => !split.has(id) && !own(id) && !(takenOver && successors.has(id)))
         .map((id) => after[id] ?? 0),
       point.importedOn,
       point.date,
@@ -79,6 +90,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
     for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const from = before[id];
       const to = after[id];
+      if (split.has(id)) continue;
       if (old.has(id)) result.leftOut.add(id);
       if (from === undefined) {
         if (takenOver && successors.has(id)) plain.add(id);

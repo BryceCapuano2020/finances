@@ -4,6 +4,8 @@ import {
   type ChangeActor,
   closeAccount,
   keepByStatement,
+  type ReplaceAccount,
+  replaceAccount,
   type TransactionPatch,
   updateTransaction,
   updateTransactions,
@@ -62,6 +64,7 @@ export interface OverridableLedger
   ): Promise<CommandOutcome>;
   keepByStatement(accountId: string): Promise<CommandOutcome>;
   closeAccount(accountId: string, on: string): Promise<CommandOutcome>;
+  replaceAccount(replaced: ReplaceAccount): Promise<CommandOutcome>;
   feedEnded(accountId: string): Promise<boolean>;
   callClaimed(): string | null;
 }
@@ -117,6 +120,7 @@ export const d1Ledger = (
     feedEnded: (accountId) => feedEnded(db, accountId),
     callClaimed: () => log.claimedBatch(),
     closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
+    replaceAccount: (replaced) => commands.run(replaceAccount, replaced),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,
