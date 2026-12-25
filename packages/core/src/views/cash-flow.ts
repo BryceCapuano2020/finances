@@ -97,10 +97,14 @@ export const incomeSharePercent = (cents: number, incomeCents: number): number |
 };
 
 const chartWhole = (nodes: FlowNodeView[]): number =>
-  nodes.find((n) => n.kind === "hub")?.valueCents ??
-  sumCents(nodes.filter((n) => n.col === 2).map((n) => n.valueCents));
+  Math.max(
+    ...[0, 1, 2].map((col) =>
+      sumCents(nodes.filter((n) => n.col === col).map((n) => Math.max(0, n.valueCents))),
+    ),
+  );
 
-const shareOf = (cents: number, whole: number): number => (whole > 0 ? cents / whole : 0);
+const shareOf = (cents: number, whole: number): number =>
+  whole > 0 ? Math.max(0, cents) / whole : 0;
 
 const spendsOf = (kind: FlowKind) => kind === "category" || kind === "netIn" || kind === "group";
 
@@ -229,6 +233,12 @@ const modeView = (
   const landedIncome = shownIncome(landedFlow, landedRows);
   const inHandRows = shownFigures(inHandFlow, whole);
   const savedInHand = shownIncome(inHandFlow, inHandRows) - shownSpent(inHandFlow, inHandRows);
+  const belowZero = sumCents(
+    landedFlow.nodes
+      .filter((n) => n.kind === "income" && n.valueCents < 0)
+      .map((n) => landedRows.get(n.id) ?? 0),
+  );
+  const fromSavings = landedRows.get("fromSavings");
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
@@ -257,7 +267,10 @@ const modeView = (
       panelCents: spendValueOf(n, figure),
       compareCents: shownCompare,
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
-      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), landedIncome),
+      sharePercent:
+        n.kind === "income" && figure < 0
+          ? null
+          : incomeSharePercent(Math.abs(figure), landedIncome),
       projectedFill: Math.max(0, Math.min(1, due / Math.max(1, value))),
       showValue: n.kind !== "hub",
     };
@@ -307,7 +320,7 @@ const modeView = (
           landedOf(l) === landedValue.get(l.target) ? landedRows.get(l.target) : undefined,
       })),
       whole,
-      landedRows.get("fromSavings"),
+      fromSavings === undefined ? undefined : Math.max(0, fromSavings + belowZero),
     );
     const savingsShown = new Map(drawnFromSavings.map((l, i) => [l, split[i]]));
     return {

@@ -50,6 +50,6 @@ export const withoutHub = ({ nodes, links }: View): View => {
  * Money in is a hub only when it joins two or more income nodes: paychecks or net-in rows. With exactly one the hub says nothing, so it goes.
  */
 export const withoutSingleHub = ({ nodes, links }: View): View =>
-  nodes.filter((n) => n.kind === "income" || n.kind === "netIn").length === 1
+  nodes.filter((n) => (n.kind === "income" || n.kind === "netIn") && n.valueCents > 0).length === 1
     ? withoutHub({ nodes, links })
     : { nodes, links };

@@ -58,14 +58,16 @@ const amountOf = (money: Money, n: FlowNodeView, cents: number): string =>
     ? money.formatNet(-cents)
     : n.kind === "saved"
       ? money.formatSigned(cents)
-      : money.formatDollars(cents);
+      : money.formatBalance(cents);
 
 const tableAmount = (money: Money, n: FlowNodeView, cents: number): string =>
   n.kind === "netIn"
     ? money.formatNet(-cents)
     : n.kind === "saved"
       ? money.formatSigned(cents)
-      : money.formatNet(cents);
+      : n.kind === "income"
+        ? money.formatBalance(cents)
+        : money.formatNet(cents);
 
 const opensAs = (n: FlowNodeView): "group" | "panel" | null =>
   n.kind === "group"
@@ -102,7 +104,7 @@ export const cashFlow: View = (context, params: Params = {}) => {
   const mode = projected ? views.projected : views.soFar;
   const figures = new Map(mode.nodes.map((n) => [n.id, n]));
   const { headline } = mode;
-  const landed = headline.ratePercent !== null;
+  const landed = headline.ratePercent !== null || headline.incomeCents < 0;
   const loss = headline.savedCents < 0;
   const avgLabel = avgLabelOf(period.kind);
   const groupIds = mode.nodes.filter((n) => n.kind === "group").map((n) => n.id);
@@ -233,7 +235,7 @@ export const cashFlow: View = (context, params: Params = {}) => {
       tone: (!landed ? "muted" : loss ? null : "in") as Tone,
     },
     figures: [
-      { label: "Income", value: money.formatDollars(headline.incomeCents) },
+      { label: "Income", value: money.formatBalance(headline.incomeCents) },
       { label: "Spent", value: money.formatNet(headline.spentCents) },
       {
         label: "Saving rate",
@@ -291,7 +293,10 @@ const panelOf = (
     figures: [
       {
         label: picked.kind === "income" ? "Received" : "Net",
-        value: money.formatNet(picked.panelCents),
+        value:
+          picked.kind === "income"
+            ? money.formatBalance(picked.panelCents)
+            : money.formatNet(picked.panelCents),
       },
       {
         label: avgLabel,

@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { FlowNode, FlowShown } from "../lib/cashflow.ts";
-import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
+import { formatBalance, formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
 import {
   columnSpans,
@@ -109,7 +109,7 @@ const amountOf = (n: FlowNode, cents: number) =>
     ? formatNet(-cents)
     : n.kind === "saved"
       ? formatSigned(cents)
-      : formatDollars(cents);
+      : formatBalance(cents);
 const drawnAmount = (n: FlowNode) => amountOf(n, n.valueCents);
 const gapTo = (from: number, low: number, high: number) =>
   from < low ? low - from : from > high ? from - high : 0;

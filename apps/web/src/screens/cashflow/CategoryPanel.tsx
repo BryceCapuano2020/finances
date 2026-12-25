@@ -7,7 +7,7 @@ import { useData } from "../../data.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate, shortDay } from "../../lib/dates.ts";
-import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/format.ts";
+import { formatCents, formatDollars, rowShown } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { panelScrollBy } from "../../lib/panelScroll.ts";
 import { SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
@@ -36,7 +36,7 @@ export interface PanelProps {
   name: string;
   figure: string;
   period: string;
-  amountCents: number;
+  amount: string;
   avgLabel: string;
   avgCents: number | null;
   usualCents: number | null;
@@ -55,7 +55,7 @@ export const CategoryPanel = ({
   name,
   figure,
   period,
-  amountCents,
+  amount,
   avgLabel,
   avgCents,
   usualCents,
@@ -98,7 +98,7 @@ export const CategoryPanel = ({
       <div className="flow-trio">
         <div>
           <div className="label">{figure}</div>
-          <div className="num value">{formatNet(amountCents)}</div>
+          <div className="num value">{amount}</div>
         </div>
         <div>
           <div className="label">{avgLabel}</div>
