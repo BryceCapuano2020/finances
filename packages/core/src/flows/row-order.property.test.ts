@@ -5,9 +5,12 @@ import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { account, withSnapshot } from "../insights/testkit.ts";
 import { CATEGORIES, holds } from "../testkit/snapshot.ts";
 import { countedTransactions } from "./counted.ts";
+import { listedRows } from "./listed.ts";
 import { neverPostedIds } from "./never-posted.ts";
 import { findTransferPairs } from "./pairs.ts";
-import { withoutPostedPending } from "./pending.ts";
+
+const withoutPostedPending = (rows: Transaction[]) =>
+  listedRows(withSnapshot({ transactions: rows }), rows);
 
 const rowArb = fc.record({
   source: fc.constantFrom("plaid:", "monarch:", ""),

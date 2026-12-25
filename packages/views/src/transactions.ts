@@ -6,6 +6,7 @@ import {
   isExcluded,
   isIsoMonth,
   isRangeInOrder,
+  listedRows,
   neverPostedIds,
   paybackNet,
   reviewQueue,
@@ -23,7 +24,7 @@ import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
 import { transferIds } from "./paybacks.ts";
 import { inTone, type Text, titles, toneName } from "./row.ts";
-import { isEmptyQuery, knownIdsOnly, withoutPostedTwins } from "./transaction-filters.ts";
+import { isEmptyQuery, knownIdsOnly } from "./transaction-filters.ts";
 import { txAmount } from "./tx-amount.ts";
 
 interface Heading {
@@ -196,7 +197,7 @@ const listed = (
     : older.length
       ? [...snapshot.transactions, ...older]
       : snapshot.transactions;
-  const rows = filterTransactions(withoutPostedTwins(source), query, snapshot.categories, {
+  const rows = filterTransactions(listedRows(snapshot, source), query, snapshot.categories, {
     titleOf: (t) => title(t).title,
     reviewQueueIds: inReview,
   });

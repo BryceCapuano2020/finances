@@ -49,16 +49,16 @@ describe("the transaction list, as the screen shows it", () => {
     expect(await ids({ ids: ["plaid:waiting"] })).toEqual(["plaid:waiting"]);
   });
 
-  it("lists a pending row when the search leaves its posted copy out", async () => {
+  it("keeps a pending row out when the search leaves its posted copy out", async () => {
     const { f, ids } = await setup();
     await f.call("update_transactions", { ids: ["plaid:waiting"], set: { notes: "roadtrip" } });
-    expect(await ids({ text: "roadtrip" })).toEqual(["plaid:waiting"]);
-    expect(await ids({ to: "2030-01-19", text: "Zed" })).toEqual(["plaid:waiting"]);
+    expect(await ids({ text: "roadtrip" })).toEqual([]);
+    expect(await ids({ to: "2030-01-19", text: "Zed" })).toEqual([]);
     const out = await f.call("update_transactions", {
       query: { text: "roadtrip" },
       set: { reviewed: true },
     });
-    expect(out.ok).toBe(true);
+    expect(out.ok).toBe(false);
   });
 
   it("edits by query only the rows it lists", async () => {

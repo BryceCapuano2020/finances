@@ -20,7 +20,7 @@ import { balanceSeries } from "../../lib/accountData.ts";
 import { NOT_SAVED_TRY_AGAIN } from "../../lib/copy.ts";
 import { accountBalance, rowShown } from "../../lib/format.ts";
 import { buildHash, objectPath, panelKey, queryToParams } from "../../lib/hashRoute.ts";
-import { brandTransactions, coreTransactions } from "../../lib/merchant.ts";
+import { brandTransactions, coreSnapshot, coreTransactions } from "../../lib/merchant.ts";
 import { transferIds } from "../../lib/paybacks.ts";
 import { readLocation, replace, setParams } from "../../router.ts";
 import { AccountLogo } from "../accounts/AccountLogo.tsx";
@@ -48,7 +48,11 @@ export const AccountObject = ({ id, variant, onClose }: ObjectProps) => {
     () => ({ accounts: allAccounts, transactions: coreTransactions(snapshot.transactions) }),
     [allAccounts, snapshot.transactions],
   );
-  const all = useMemo(() => brandTransactions(accountTransactions(source, id)), [source, id]);
+  const all = useMemo(
+    () =>
+      brandTransactions(accountTransactions(coreSnapshot(snapshot), id, { accounts: allAccounts })),
+    [snapshot, allAccounts, id],
+  );
   const rows = useMemo(() => all.slice(0, LATEST), [all]);
   const nets = useMemo(() => {
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));

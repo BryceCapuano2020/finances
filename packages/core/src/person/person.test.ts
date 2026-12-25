@@ -96,6 +96,11 @@ describe("personOf", () => {
 });
 
 describe("personRows", () => {
+  test("an excluded waiting copy is hidden here as in every other list", () => {
+    const rows = [tx("waiting", { pending: true, countAsSpending: false }), tx("posted", {})];
+    expect(personRows(snapshot(rows), "Jane Sample").map((t) => t.id)).toEqual(["posted"]);
+  });
+
   test("every row with the person, newest first, a pending copy counted once", () => {
     const rows = personRows(
       snapshot([
