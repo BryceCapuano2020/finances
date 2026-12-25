@@ -97,3 +97,8 @@ export const flexibleRowSums = async (page: Page): Promise<{ spent: number; avg:
     );
   return { spent: await sum(3), avg: await sum(4) };
 };
+
+export const outlastToast = async (page: Page) => {
+  await expect(page.locator(".toast")).toBeVisible();
+  await page.clock.runFor(10_500);
+};
