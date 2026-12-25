@@ -78,14 +78,24 @@ export const getHoldings = readTool({
         ? perf.twr
         : null;
 
-    const { holdings } = await loadReference(ctx);
-    const heldOn = new Map(accounts.map((a) => [a.id, a.updatedAt.slice(0, 10)]));
+    const reference = await loadReference(ctx);
+    const { holdings } = reference;
+    // The snapshot accounts say how old their holdings are.
+    const dated = new Map(reference.accounts.map((a) => [a.id, a]));
+    // Holdings from a bank keep the day they were read, which may be older than the balance.
+    const heldOn = new Map(
+      accounts.map((a) => {
+        const { holdingsReadOn, holdingsMissed } = dated.get(a.id) ?? {};
+        return [a.id, holdingsReadOn ?? (holdingsMissed ? null : a.updatedAt.slice(0, 10))];
+      }),
+    );
     const rows = accounts.map((a) => ({
       id: a.id,
       rows: holdingRows(
         holdings.filter((h) => h.accountId === a.id),
-        a.balanceMissing ? 0 : a.balanceCents,
+        dated.get(a.id)?.holdingsMissed ? null : a.balanceMissing ? 0 : a.balanceCents,
       ),
+      missed: dated.get(a.id)?.holdingsMissed,
     }));
     const noBalance = new Set(accounts.filter((a) => a.balanceMissing).map((a) => a.id));
     const listed = rows.flatMap(({ id, rows }) =>
@@ -111,8 +121,9 @@ export const getHoldings = readTool({
 
     // Cash is what the balance leaves over, so an unknown holding value leaves it unknown too.
     const cashOf = (id: string) => {
-      const own = rows.find((x) => x.id === id)?.rows ?? [];
-      if (own.some((x) => x.valueCents === null)) return null;
+      const found = rows.find((x) => x.id === id);
+      const own = found?.rows ?? [];
+      if (found?.missed || own.some((x) => x.valueCents === null)) return null;
       return own.find((x) => x.symbol === null)?.valueCents ?? 0;
     };
 

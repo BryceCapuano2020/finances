@@ -31,10 +31,11 @@ const gainOf = ({ valueCents, costBasisCents }: Holding) => {
   return { gainCents, gainRatio: gainCents < 0 ? -size : size };
 };
 
-export const holdingRows = (holdings: Holding[], balanceCents: Cents): HoldingRow[] => {
+export const holdingRows = (holdings: Holding[], balanceCents: Cents | null): HoldingRow[] => {
   if (holdings.length === 0) return [];
   const held = holdings.reduce((sum, h) => sum + (h.valueCents ?? 0), 0);
-  const whole = Math.max(balanceCents, held);
+  // No balance of the holdings' own day leaves the shares out of what is held.
+  const whole = Math.max(balanceCents ?? held, held);
   const share = (cents: Cents | null) =>
     cents === null ? null : whole === 0 ? 0 : Math.round((100 * cents) / whole);
   const rows: HoldingRow[] = [...holdings]
@@ -51,7 +52,7 @@ export const holdingRows = (holdings: Holding[], balanceCents: Cents): HoldingRo
       costBasisCents: h.costBasisCents,
       ...gainOf(h),
     }));
-  const cash = balanceCents - held;
+  const cash = (balanceCents ?? held) - held;
   // What is left over could be the holding whose value is unknown.
   if (cash <= 0 || holdings.some((h) => h.valueCents === null)) return rows;
   return [

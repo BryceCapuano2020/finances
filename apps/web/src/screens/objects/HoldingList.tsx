@@ -2,6 +2,7 @@ import { accountHoldings, formatPercent, type HoldingRow } from "@finances/core"
 import { ChangeFigure } from "../../components/ChangeFigure.tsx";
 import { ObjectSection } from "../../components/object/ObjectLayout.tsx";
 import { useData } from "../../data.tsx";
+import { shortDate } from "../../lib/dates.ts";
 import { formatDollars, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 
@@ -23,9 +24,16 @@ export const HoldingList = ({ accountId }: { accountId: string }) => {
     accountId,
     viewOptions(),
   );
-  if (rows.length === 0) return null;
+  const { holdingsMissed, holdingsReadOn } = allAccounts.find((a) => a.id === accountId) ?? {};
+  const loading = holdingsMissed === "loading";
+  if (rows.length === 0 && !loading) return null;
+  const old = holdingsMissed && holdingsReadOn ? `As of ${shortDate(holdingsReadOn)}` : null;
+  const note = old ?? (loading ? "Loading" : null);
   return (
-    <ObjectSection title="Holdings">
+    <ObjectSection
+      title="Holdings"
+      aside={note ? <span className="sub muted">{note}</span> : undefined}
+    >
       <ul className="obj-rows">
         {rows.map((h) => (
           <li
