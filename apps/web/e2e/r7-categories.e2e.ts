@@ -246,9 +246,13 @@ test.describe("category merge", () => {
       });
       await open(page, "Pets");
       await pick(editor(page), "Merge into", "Shopping");
-      await editor(page).getByRole("button", { name: "Merge", exact: true }).click();
+      // The toast lands over the Merge button, under a pointer that has not moved. It slides up
+      // 12px into place and its top is close to the button's centre, so click low on the button:
+      // a pointer the toast only reaches once it settles may never count as hovering it.
+      await editor(page)
+        .getByRole("button", { name: "Merge", exact: true })
+        .click({ position: { x: 32, y: 40 } });
       await expect(editor(page)).toHaveCount(0);
-      // The toast lands where the Merge button was, under a pointer that has not moved.
       await expect(page.locator(".toast:hover")).toBeVisible();
       return posts;
     };
