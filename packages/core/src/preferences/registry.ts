@@ -1,9 +1,11 @@
 import { shortMessage } from "../short-message.ts";
 
+export type DisplayRoom = "spending" | "transactions" | "color";
+
 interface Described {
   label: string;
   description: string;
-  onDisplayPage?: boolean;
+  onDisplayPage?: boolean | DisplayRoom;
 }
 
 export type PreferenceSpec = Described &
@@ -36,12 +38,26 @@ export const PREFERENCES = {
     label: "Compare spending to",
     description: "What the Spending page compares this period against.",
   },
+  categoryIcons: {
+    type: "boolean",
+    default: false,
+    label: "Category icons",
+    description: "Shows the category's icon in place of the merchant logo on Transactions rows.",
+    onDisplayPage: "transactions",
+  },
   planCompare: {
     type: "enum",
     values: ["avg", "plan"],
     default: "avg",
     label: "Plan compares against",
     description: "Whether the Plan page compares spending to the average month or to the plan.",
+  },
+  merchantSpark: {
+    type: "boolean",
+    default: false,
+    label: "Merchant trend",
+    description: "Draws a 12 month trend line beside each of a category's top merchants.",
+    onDisplayPage: "spending",
   },
   netWorthBackfill: {
     type: "boolean",
@@ -108,3 +124,6 @@ export const describePreferences = (values: Preferences): PreferenceInfo[] =>
 
 export const displayPagePreferences = (): PreferenceKey[] =>
   KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === true);
+
+export const roomPreferences = (room: DisplayRoom): PreferenceKey[] =>
+  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === room);

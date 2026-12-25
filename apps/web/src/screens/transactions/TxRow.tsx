@@ -14,6 +14,7 @@ import { TxIcon, TxTitle, useRowTitle } from "./TxTitle.tsx";
 export const TxRow = memo(
   ({
     tx,
+    icon,
     category,
     tagIds,
     tagNames,
@@ -33,6 +34,7 @@ export const TxRow = memo(
     onClosePicker,
   }: {
     tx: Transaction;
+    icon?: boolean;
     category: Category | undefined;
     tagIds: string[] | undefined;
     tagNames: ReadonlyMap<string, string>;
@@ -94,7 +96,13 @@ export const TxRow = memo(
               <TxIcon
                 tx={tx}
                 size={20}
-                fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
+                fallback={
+                  <MerchantLogo
+                    name={title}
+                    url={icon && category ? undefined : tx.logoUrl}
+                    category={category}
+                  />
+                }
               />
               <TxTitle tx={tx} />
               {neverPosted ? (
