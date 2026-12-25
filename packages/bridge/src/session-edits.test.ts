@@ -411,6 +411,24 @@ describe("saved filters", () => {
     expect(view("savedFilters", { query: {}, name: "coffee" }).problem).toBe("Name taken");
   });
 
+  test("saving and deleting around a filter from a newer build keeps every key", () => {
+    const query = { direction: "out", exceptSomething: ["c2"] };
+    session.put("savedFilters", JSON.stringify([coffee, { id: "f2", name: "Not Dining", query }]));
+    expect(listed()[1]).toEqual({
+      id: "f2",
+      name: "Not Dining",
+      on: false,
+      note: "Update the app",
+    });
+    edit("saveFilter", { name: "Out", query: { direction: "out" } });
+    const gone = edit("deleteFilter", { id: "f2" });
+    session.confirm(gone.token, []);
+    expect(sent(edit("undo", { token: gone.token }))).toEqual([
+      ["POST", "api/saved-filters", { name: "Not Dining", query }],
+    ]);
+    expect(listed()[1].note).toBe("Update the app");
+  });
+
   test("save and delete send what web sends, and a delete can be undone", () => {
     const query = { direction: "out" };
     const made = edit("saveFilter", { name: "Out", query });

@@ -97,24 +97,15 @@ struct TransactionFilterSheet: View {
         if saved?.filters.isEmpty == false || saved?.canSave == true {
             Section("Saved") {
                 ForEach(saved?.filters ?? []) { filter in
-                    Button {
-                        query = filter.query
-                    } label: {
-                        HStack {
-                            Text(filter.name)
-                            Spacer()
-                            if filter.on { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    savedRow(filter)
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { Task { try? await store.deleteFilter(filter.id) } }
                         }
-                    }
-                    .tint(.primary)
-                    .swipeActions {
-                        Button("Delete", role: .destructive) { Task { try? await store.deleteFilter(filter.id) } }
-                    }
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            Task { try? await store.deleteFilter(filter.id) }
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                Task { try? await store.deleteFilter(filter.id) }
+                            }
                         }
-                    }
                 }
                 if saved?.canSave == true {
                     Button("Save filter") {
@@ -123,6 +114,30 @@ struct TransactionFilterSheet: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func savedRow(_ filter: SavedFiltersView.Filter) -> some View {
+        if let applied = filter.query {
+            Button {
+                query = applied
+            } label: {
+                HStack {
+                    Text(filter.name)
+                    Spacer()
+                    if filter.on { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                }
+            }
+            .tint(.primary)
+        } else {
+            VStack(alignment: .leading) {
+                Text(filter.name)
+                if let note = filter.note { Text(note).font(.caption) }
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
     }
 

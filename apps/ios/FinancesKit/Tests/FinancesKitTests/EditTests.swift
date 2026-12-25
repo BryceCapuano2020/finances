@@ -266,6 +266,29 @@ struct ListTests {
     }
 }
 
+private struct NewerFilterWriter: ApiWriter {
+    func send(_ request: ApiRequest) async throws -> Data {
+        let list = request.path == "api/insights"
+            ? "[]"
+            : #"[{"id":"f1","name":"Not Dining","query":{"direction":"out","exceptSomething":["c1"]}}]"#
+        return Data(list.utf8)
+    }
+}
+
+@MainActor
+struct NewerFilterTests {
+    @Test func aFilterWithAnUnknownKeyHasNoQueryToApply() async throws {
+        let store = try makeStore(writer: NewerFilterWriter())
+        await store.load(demo: false)
+        await store.loadLists()
+        let saved: SavedFiltersView? = await store.view("savedFilters", SavedFiltersParams(query: TransactionsQuery()))
+        let filter = try #require(saved?.filters.first)
+        #expect(filter.name == "Not Dining")
+        #expect(filter.query == nil)
+        #expect(filter.note == "Update the app")
+    }
+}
+
 @MainActor
 struct HeldTests {
     private func store(_ writer: any ApiWriter, snapshot: String = snapshotText()) async throws -> AppStore {
