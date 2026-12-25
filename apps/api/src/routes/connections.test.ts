@@ -159,6 +159,188 @@ describe("consent", () => {
   });
 });
 
+describe("write follows the person's tick and nothing else", () => {
+  const READ = "ledger:read";
+  const BOTH = "ledger:read ledger:write";
+
+  const approved = async (asked: string, body: object) => {
+    const { clientId, verifier, id } = await startConsent(asked);
+    const res = await decide(id, { allow: true, redirect_uri: REDIRECT, ...body });
+    expect(res.status).toBe(200);
+    const { redirectTo } = (await res.json()) as { redirectTo: string };
+    return { clientId, verifier, redirectTo };
+  };
+
+  const token = (fields: Record<string, string>) =>
+    w.call("/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields).toString(),
+    });
+
+  const recorded = async () => {
+    const list = await w.call("/api/connections", owner());
+    return ((await list.json()) as { scopes: string[] }[]).map((c) => c.scopes.join(" "));
+  };
+
+  const write = (accessToken: string) =>
+    w.rpc(accessToken, "tools/call", { name: "test_write", arguments: { rows: 1, note: "x" } });
+
+  it.each([
+    [READ, true, BOTH],
+    [BOTH, true, BOTH],
+    [READ, false, READ],
+    [BOTH, false, READ],
+  ])("asked %s with the tick %s grants %s", async (asked, tick, granted) => {
+    const a = await approved(asked, { write: tick });
+    const got = await w.exchange(a.clientId, a.redirectTo, a.verifier);
+    expect(got.scope).toBe(granted);
+    expect(await recorded()).toEqual([granted]);
+    expect((await write(got.access_token)).status).toBe(tick ? 200 : 403);
+  });
+
+  it("is not given by a parameter in either address", async () => {
+    const clientId = await w.register();
+    const verifier = randomBytes(32).toString("base64url");
+    const query = `${w.authorizeQuery(clientId, BOTH, verifier)}&write=true&allow=true`;
+    const res = await w.call(`/oauth/authorize?${query}`, owner());
+    const id = (res.headers.get("location") ?? "").replace(/^.*\/connect\//, "");
+    const body = { allow: true, redirect_uri: REDIRECT };
+    const posted = await w.call(
+      `/api/connections/requests/${id}?write=true&scope=ledger:write`,
+      json("POST", body),
+    );
+    const { redirectTo } = (await posted.json()) as { redirectTo: string };
+    expect((await w.exchange(clientId, redirectTo, verifier)).scope).toBe(READ);
+  });
+
+  it.each(["true", 1, "on", null])("refuses %j in place of a tick", async (value) => {
+    const { id } = await startConsent(READ);
+    const res = await decide(id, { allow: true, write: value, redirect_uri: REDIRECT });
+    expect(res.status).toBe(400);
+    expect(await recorded()).toEqual([]);
+  });
+
+  it("is not added when the code is exchanged or the token refreshed", async () => {
+    const a = await approved(BOTH, { write: false });
+    const code = new URL(a.redirectTo).searchParams.get("code") ?? "";
+    const first = (await (
+      await token({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT,
+        client_id: a.clientId,
+        code_verifier: a.verifier,
+        scope: BOTH,
+      })
+    ).json()) as { scope: string; refresh_token: string };
+    expect(first.scope).toBe(READ);
+    for (const scope of [BOTH, "ledger:write", undefined]) {
+      const res = await token({
+        grant_type: "refresh_token",
+        refresh_token: first.refresh_token,
+        client_id: a.clientId,
+        ...(scope && { scope }),
+      });
+      const next = (await res.json()) as { scope?: string; access_token?: string };
+      expect(next.scope ?? READ).toBe(READ);
+      if (next.access_token) expect((await write(next.access_token)).status).toBe(403);
+    }
+    expect(await recorded()).toEqual([READ]);
+  });
+
+  it("is not given by a second use of a code", async () => {
+    const a = await approved(READ, { write: false });
+    const got = await w.exchange(a.clientId, a.redirectTo, a.verifier);
+    await expect(w.exchange(a.clientId, a.redirectTo, a.verifier)).rejects.toThrow("token 400");
+    expect((await write(got.access_token)).status).toBe(401);
+  });
+
+  const holdUntilBothHaveRead = () => {
+    const db = w.env.DB;
+    const prepare = db.prepare.bind(db);
+    const held: (() => void)[] = [];
+    const together = () =>
+      new Promise<void>((go) => {
+        held.push(go);
+        if (held.length === 2) for (const each of held) each();
+      });
+    db.prepare = (sql: string) => {
+      const statement = prepare(sql);
+      if (!sql.startsWith("SELECT * FROM mcp_auth_requests")) return statement;
+      return {
+        bind: (...values: unknown[]) => ({
+          first: async () => {
+            const row = await statement.bind(...values).first();
+            await together();
+            return row;
+          },
+        }),
+      } as unknown as D1PreparedStatement;
+    };
+    return () => {
+      db.prepare = prepare;
+    };
+  };
+
+  it("is given once for each request, also when two answers arrive together", async () => {
+    const { id } = await startConsent(READ);
+    const release = holdUntilBothHaveRead();
+    const answers = await Promise.all(
+      [false, true].map((tick) => decide(id, { allow: true, write: tick, redirect_uri: REDIRECT })),
+    );
+    release();
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 404]);
+    expect(await recorded()).toHaveLength(1);
+    const again = await decide(id, { allow: true, write: true, redirect_uri: REDIRECT });
+    expect(again.status).toBe(404);
+  });
+
+  it("is refused to a post that did not come from the signed-in page", async () => {
+    const { id } = await startConsent(READ);
+    const body = JSON.stringify({ allow: true, write: true, redirect_uri: REDIRECT });
+    const post = (headers: Record<string, string>) =>
+      decide(id, {}, { method: "POST", headers, body });
+    const signedIn = { "cf-access-jwt-assertion": jwt };
+    for (const from of [
+      { "sec-fetch-site": "cross-site" },
+      { "sec-fetch-site": "same-site" },
+      { origin: "https://evil.example.test" },
+      {},
+    ])
+      for (const type of ["application/json", "text/plain"])
+        expect((await post({ ...signedIn, ...from, "content-type": type })).status).toBe(403);
+    const guessed = await decide(crypto.randomUUID(), {
+      allow: true,
+      write: true,
+      redirect_uri: REDIRECT,
+    });
+    expect(guessed.status).toBe(404);
+    expect(await recorded()).toEqual([]);
+  });
+
+  it("is not given to an assistant that posts its own token", async () => {
+    const a = await approved(BOTH, { write: false });
+    const got = await w.exchange(a.clientId, a.redirectTo, a.verifier);
+    const { id } = await startConsent(BOTH);
+    const res = await decide(
+      id,
+      {},
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${got.access_token}`,
+          "content-type": "application/json",
+          "sec-fetch-site": "same-origin",
+        },
+        body: JSON.stringify({ allow: true, write: true, redirect_uri: REDIRECT }),
+      },
+    );
+    expect(res.status).toBe(401);
+    expect(await recorded()).toEqual([READ]);
+  });
+});
+
 describe("connections", () => {
   const connected = async () => {
     const { clientId, verifier, id } = await startConsent("ledger:read");

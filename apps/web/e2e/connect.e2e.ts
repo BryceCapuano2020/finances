@@ -73,6 +73,15 @@ test.describe("consent page", () => {
     expect(posted).toEqual([{ allow: true, write: false, redirect_uri: RETURN }]);
   });
 
+  test("no address parameter ticks the box", async ({ page }) => {
+    const posted = await open(page, true);
+    await page.goto("/connect/req1?write=true&scope=ledger%3Awrite&allow=true#write=true");
+    await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+    expect(posted).toEqual([{ allow: true, write: false, redirect_uri: RETURN }]);
+  });
+
   test("Deny never grants write, even when ticked", async ({ page }) => {
     const posted = await open(page, true);
     await page.getByText("Edit transactions, rules and budgets.").click();
