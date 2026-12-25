@@ -1,5 +1,5 @@
 import { addDays, type InvestmentFlow, type IsoDate } from "@finances/core";
-import { removeFlows } from "../../db/write/flow-removal.ts";
+import { removeFlows, removeUnlisted } from "../../db/write/flow-removal.ts";
 import type { PlaidApi } from "./client.ts";
 import { type DatedFlow, listedTwice } from "./flow-twice.ts";
 import { boundaryOf, ORDINARY_ACCOUNTS } from "./flow-types.ts";
@@ -206,8 +206,10 @@ export const syncFlows = async (
   const flows = found.filter(
     (f) => !twice.has(f.plaidId) && !(f.side === "trade" && f.date < decided),
   );
+  const listed = found.flatMap((f) => (twice.has(f.plaidId) ? [] : f.plaidId));
   await db.batch([
     removeFlows(db, twice),
+    ...removeUnlisted(db, { accountIds: ids, plaidIds: listed, earliest, start, today }),
     ...flowWrites(db, flows),
     ...depositReadWrites(db, ids, earliest, today),
     ...unclearWrites(db, ids, unclear, pending),
