@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { fakeGet } from "./liveApi.ts";
 
 const APP_SCRIPT = /\/assets\/(index|shared)-[^/]+\.js$/;
@@ -37,6 +38,7 @@ const open = async (
   chunk: RegExp,
   apiMs: number,
   answer: (route: Route) => Promise<void>,
+  get = fakeGet,
 ) => {
   const documents: string[] = [];
   page.on("request", (r) => {
@@ -44,7 +46,7 @@ const open = async (
   });
   await page.route("**/api/**", async (route) => {
     await later(apiMs);
-    await route.fulfill({ json: fakeGet(new URL(route.request().url()).pathname) });
+    await route.fulfill({ json: get(new URL(route.request().url()).pathname) });
   });
   await page.route(APP_SCRIPT, async (route) => {
     await later(APP_SCRIPT_MS);
@@ -53,6 +55,26 @@ const open = async (
   await page.route(chunk, answer);
   await page.goto(`/${hash}`, { waitUntil: "commit" });
   return documents;
+};
+
+const withoutData = (path: string) => {
+  if (path === "/api/snapshot")
+    return {
+      ...demoSnapshot(),
+      accounts: [],
+      transactions: [],
+      budget: [],
+      recurring: [],
+      rules: [],
+      holdings: [],
+      tags: [],
+      schedule: [],
+      budgetSettings: {},
+      older: undefined,
+      bufferTargetCents: undefined,
+    };
+  if (path === "/api/plaid/items") return { items: [] };
+  return fakeGet(path);
 };
 
 const settlesOnTheError = async (page: Page, documents: string[]) => {
@@ -106,6 +128,13 @@ export const chunkFailureTests = () => {
       await expect.poll(() => documents.length).toBe(4);
       await expect(page.locator(room.figure).first()).toContainText(/\S/);
     });
+
+  test("first run that cannot load reloads once", async ({ page }) => {
+    const chunk = /\/assets\/FirstRun-[^/]+\.js$/;
+    const answer = (route: Route) => route.abort();
+    const documents = await open(page, "#/spending", chunk, 80, answer, withoutData);
+    await settlesOnTheError(page, documents);
+  });
 
   const RULES = /\/assets\/Rules-[^/]+\.js$/;
   const openRules = (page: Page) =>

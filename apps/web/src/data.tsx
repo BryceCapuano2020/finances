@@ -46,10 +46,11 @@ import type { PlaidItem } from "./lib/plaid.ts";
 import { savePreferences } from "./lib/preferenceWrites.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
 import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
+import { startOf } from "./lib/start.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker, readBetweenSaves } from "./lib/writeTracker.ts";
-import { loadOpened } from "./rooms.tsx";
+import { loadOpened, loadRoom, shownRoom } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
 
@@ -310,7 +311,9 @@ export const DataProvider = ({
     opened.catch(() => undefined);
     takeLoad().then(
       (data) => {
-        opened.then(
+        // First run takes the place of the opened screen, so it has to load too.
+        const room = shownRoom(readLocation().path, startOf(data));
+        Promise.all([opened, room === "first-run" && loadRoom(room)]).then(
           () => {
             if (loads.isLatest(load)) sessionStorage.removeItem(RELOAD_KEY);
           },
