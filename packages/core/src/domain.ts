@@ -274,6 +274,7 @@ export interface OlderSpend {
     /** Never posted. Spending views count it, rollover does not. */
     pending?: true;
     cents: Cents;
+    bill?: Cents;
   }>;
   days?: Array<OlderSpend["totals"][number] & { date: IsoDate }>;
   starts?: Array<{

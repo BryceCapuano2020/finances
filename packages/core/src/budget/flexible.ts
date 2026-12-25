@@ -10,6 +10,7 @@ export const includedFlexible = (snapshot: Snapshot): Snapshot => {
   if (known) return known;
   const view = flexibleOnly(snapshot);
   flexibleCache.set(snapshot, view);
+  flexibleCache.set(view, view);
   return view;
 };
 

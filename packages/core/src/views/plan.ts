@@ -18,11 +18,10 @@ import {
   lineRoomCents,
   linesLessBills,
 } from "../budget/plan-lines.ts";
-import { countedSpending, spentCents, UNCATEGORIZED } from "../budget/spend.ts";
+import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
-import { monthEnd, monthOf } from "../dates.ts";
+import { monthEnd } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction, Variability } from "../domain.ts";
-import { pinUnposted } from "../flows/never-posted.ts";
 import type { PlanEdit } from "./cell-edit.ts";
 import { cellLabels } from "./cell-labels.ts";
 import { planEdits } from "./plan-edits.ts";
@@ -459,15 +458,13 @@ const planBuilder = (
 ): ((showUnused: boolean) => PlanView) => {
   const rest = withoutBillMoney(snapshot);
   const counted = countedSpending(rest, month, true);
-  const billedSpent = spentCents(countedSpending(snapshot, month, true)) - spentCents(counted);
+  const inCategory = monthSpendByCategory(rest, month, true);
+  const all = monthSpendByCategory(snapshot, month, true);
+  const billedSpent = sum([...all.values()]) - sum([...inCategory.values()]);
   const known = new Set(snapshot.categories.map((c) => c.id));
   const spent = new Map<string, number>();
-  const charged: [string | null, number][] =
-    `${month}-01` < (snapshot.older?.before ?? "")
-      ? [...monthSpendByCategory(snapshot, month, true)]
-      : counted.map((t) => [t.categoryId, -t.amountCents]);
-  for (const [categoryId, cents] of charged) {
-    const id = known.has(categoryId ?? "") ? (categoryId ?? "") : UNCATEGORIZED_ROW;
+  for (const [categoryId, cents] of inCategory) {
+    const id = known.has(categoryId) ? categoryId : UNCATEGORIZED_ROW;
     spent.set(id, (spent.get(id) ?? 0) + cents);
   }
   const shared = new Map<string, number>();
@@ -495,11 +492,9 @@ const planBuilder = (
   const editOf = planEdits(snapshot, month, billClaims(marked));
   const labels = cellLabels(snapshot.categories);
   const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
-  const kept = new Set(rest.transactions);
+  // Categories that gave money to Bills take their own figure, not the Breakdown's.
   const moved = new Set(
-    pinUnposted(snapshot)
-      .transactions.filter((t) => !kept.has(t) && monthOf(t.date) === month)
-      .map((t) => t.categoryId ?? ""),
+    [...all].filter(([id, cents]) => inCategory.get(id) !== cents).map(([id]) => id),
   );
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
