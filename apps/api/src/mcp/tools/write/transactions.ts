@@ -26,6 +26,7 @@ import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
 import { accountNames } from "../read/load.ts";
+import { searched } from "../read/searched.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 import { editEffect, linkEffect } from "./spent-effect.ts";
 
@@ -176,7 +177,8 @@ const matching = async (
     ctx.allows(id),
   );
   if (accounts.value.length && !accountIds.length) return ok([]);
-  const found = await ctx.ledger.transactions({
+  if (q.text && !q.text.trim()) return ok([]);
+  const found = await searched(ctx, {
     limit: EVERY_ROW,
     ...(q.text ? { text: q.text } : {}),
     ...(accountIds.length ? { accountIds } : {}),
