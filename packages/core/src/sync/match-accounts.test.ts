@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importedTwins, maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
+import { importedTwins, maskOf, matchAccounts } from "./match-accounts.ts";
 import type { MatchableAccount } from "./types.ts";
 
 const account = (over: Partial<MatchableAccount>): MatchableAccount => ({
@@ -58,16 +58,33 @@ describe("matchAccounts", () => {
     expect(matchAccounts(plaid, monarch)).toEqual([{ kind: "sure", plaid: "p1", monarch: "m2" }]);
   });
 
-  it("drops a candidate whose mask differs", () => {
-    const plaid = [account({ id: "p1", mask: "1234" })];
-    const monarch = [account({ id: "m1", name: "Checking (...9999)" })];
-    expect(matchAccounts(plaid, monarch)).toEqual([{ kind: "new", plaid: "p1" }]);
+  it("puts the import whose bank fits first among the choices", () => {
+    const plaid = [account({ id: "p1", balance_cents: 500 })];
+    const monarch = [
+      account({ id: "m1", institution: "Elsewhere", balance_cents: 500 }),
+      account({ id: "m2", balance_cents: 900_000 }),
+      account({ id: "m3", balance_cents: 100 }),
+    ];
+    expect(matchAccounts(plaid, monarch)).toEqual([
+      { kind: "ambiguous", plaid: "p1", candidates: ["m3", "m2", "m1"] },
+    ]);
   });
 
-  it("calls an account with no candidate new", () => {
+  it("asks about an account whose mask differs, and picks nothing", () => {
+    const plaid = [account({ id: "p1", mask: "1234" })];
+    const monarch = [account({ id: "m1", name: "Checking (...9999)" })];
+    expect(matchAccounts(plaid, monarch)).toEqual([
+      { kind: "ambiguous", plaid: "p1", candidates: ["m1"] },
+    ]);
+  });
+
+  it("asks about the same type under another name, and calls another type new", () => {
     const plaid = [account({ id: "p1", institution: "Other Credit Union" })];
     const monarch = [account({ id: "m1" }), account({ id: "m2", type: "credit" })];
-    expect(matchAccounts(plaid, [...monarch, account({ id: "m3", type: "investment" })])).toEqual([
+    expect(matchAccounts(plaid, monarch)).toEqual([
+      { kind: "ambiguous", plaid: "p1", candidates: ["m1"] },
+    ]);
+    expect(matchAccounts(plaid, [account({ id: "m3", type: "investment" })])).toEqual([
       { kind: "new", plaid: "p1" },
     ]);
   });
@@ -123,7 +140,7 @@ describe("the same account from two sources", () => {
     const plaid = [mine({ institution: "Citibank Online" })];
     const monarch = [imported({ institution: "Citi" })];
     expect(matchAccounts(plaid, monarch)).toEqual(ask);
-    expect(nothingToMatch(plaid, monarch)).toBe(false);
+    expect(importedTwins(plaid, monarch, [])).toEqual(["p1"]);
   });
 
   it("keeps a same-bank match ahead of one at another bank", () => {
@@ -141,39 +158,26 @@ describe("the same account from two sources", () => {
   });
 });
 
-describe("nothingToMatch", () => {
+describe("which arriving accounts need an answer", () => {
   const card = account({ id: "p1", name: "Rewards Card", type: "credit", mask: "4821" });
+  const other = account({ id: "m1", type: "credit", mask: "9999", institution: "Elsewhere" });
 
-  it("is true with no Monarch account at all", () => {
-    expect(nothingToMatch([card], [])).toBe(true);
+  it("asks about an open imported account of the same type, whatever its name", () => {
+    expect(importedTwins([card], [other], [other])).toEqual(["p1"]);
   });
 
-  it("is true when every Monarch account is at another bank or type", () => {
-    const other = [
-      account({ id: "m1", institution: "Other Credit Union", type: "credit" }),
-      account({ id: "m2", type: "cash" }),
-    ];
-    expect(nothingToMatch([card], other)).toBe(true);
+  it("asks nothing about one already replaced that does not fit", () => {
+    expect(importedTwins([card], [other], [])).toEqual([]);
   });
 
-  it("is false when any Monarch account fits, open, closed or already linked alike", () => {
-    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: "4821" })])).toBe(
-      false,
-    );
-    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: "9999" })])).toBe(
-      true,
-    );
-    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: null })])).toBe(false);
+  it.each(["4821", null])("asks about a replaced one that fits, mask %s", (mask) => {
+    const linked = account({ id: "m1", type: "credit", mask });
+    expect(importedTwins([card], [linked], [])).toEqual(["p1"]);
   });
 
-  it("is false when one of several accounts fits", () => {
-    const plaid = [card, account({ id: "p2", name: "Checking", type: "cash", mask: "7310" })];
-    const monarch = [account({ id: "m1", type: "cash", mask: "7310" })];
-    expect(nothingToMatch(plaid, monarch)).toBe(false);
-  });
-
-  it("is true for an empty item", () => {
-    expect(nothingToMatch([], [account({ id: "m1" })])).toBe(true);
+  it("asks nothing about another type", () => {
+    const cash = account({ id: "m2", type: "cash" });
+    expect(importedTwins([card], [cash], [cash])).toEqual([]);
   });
 });
 
@@ -189,11 +193,11 @@ describe("importedTwins", () => {
 
   it("judges each arriving account on its own", () => {
     const arriving = [account("a", "1111"), account("b", "2222"), account("c", "1111")];
-    expect(importedTwins(arriving, [account("old", "1111")])).toEqual(["a", "c"]);
+    expect(importedTwins(arriving, [account("old", "1111")], [])).toEqual(["a", "c"]);
   });
 
   it("counts an account that could be any of several", () => {
     const earlier = [account("x", null), account("y", null)];
-    expect(importedTwins([account("a", "1111")], earlier)).toEqual(["a"]);
+    expect(importedTwins([account("a", "1111")], earlier, [])).toEqual(["a"]);
   });
 });
