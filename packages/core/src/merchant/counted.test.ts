@@ -8,7 +8,9 @@ import { sourceMerchantOf } from "./source.ts";
 import {
   merchantAverageCents,
   merchantMonthly,
+  merchantRows,
   merchantSpentCents,
+  merchantTopCategoryId,
   merchantVersusUsual,
   merchantWeekday,
 } from "./stats.ts";
@@ -193,5 +195,83 @@ describe("the merchant page counts the rows Spending counts", () => {
         expect((shown?.cents ?? 0) + 0).toBe(countedSpentCents(snapshot, listed, month) + 0);
       }
     });
+  });
+});
+
+describe("the merchant page labels the category of the rows it counts", () => {
+  const label = (transactions: Transaction[], over: Partial<Snapshot> = {}) =>
+    merchantTopCategoryId(
+      merchantRows(
+        household(transactions, {
+          categories: [
+            category("food"),
+            category("home"),
+            category("pay", "income"),
+            category("move", "transfer"),
+          ],
+          ...over,
+        }),
+      ),
+      SHOP,
+    );
+  const excluded = (id: string) =>
+    tx(id, "2030-06-02", -100, { categoryId: "home", countAsSpending: false });
+
+  it("ignores excluded rows however many there are", () => {
+    expect(label([excluded("a"), excluded("b"), tx("c", "2030-06-03", -100)])).toBe("food");
+  });
+
+  it("shows none for a merchant with no counted rows", () => {
+    expect(label([excluded("a")])).toBeNull();
+    expect(label([tx("a", "2030-06-02", 500, { categoryId: "pay" })])).toBeNull();
+    expect(label([tx("a", "2030-06-02", -500, { categoryId: "move" })])).toBeNull();
+  });
+
+  it("labels a merchant with only refunds by the refunds", () => {
+    expect(label([tx("a", "2030-06-02", 500)])).toBe("food");
+  });
+
+  it("counts the spending lines of a split and not its other lines", () => {
+    const split = tx("s", "2030-06-05", -10_000, {
+      categoryId: "move",
+      splits: [
+        { categoryId: "move", amountCents: -2_000 },
+        { categoryId: "home", amountCents: -3_000 },
+        { categoryId: "home", amountCents: -5_000 },
+      ],
+    });
+    const home = tx("h", "2030-06-06", -100, { categoryId: "home" });
+    expect(label([tx("c", "2030-06-03", -100), split, home])).toBe("home");
+  });
+
+  it("counts a purchase once however many of its lines share a category", () => {
+    const line = { categoryId: "home", amountCents: -100 };
+    const split = tx("s", "2030-06-05", -300, { splits: [line, line, line] });
+    expect(label([split, tx("c", "2030-06-03", -100), tx("d", "2030-06-04", -100)])).toBe("food");
+  });
+
+  it("leaves out a linked payback from the same merchant", () => {
+    const paybackLinks = [{ id: "l", paybackId: "b", chargeId: "c", confirmed: true }];
+    const rows = [
+      tx("b", "2030-06-07", 100, { categoryId: "home" }),
+      tx("c", "2030-06-05", -100),
+      tx("d", "2030-06-06", -100),
+    ];
+    expect(label(rows, { paybackLinks })).toBe("food");
+  });
+
+  it("counts a pending charge and its posted row once", () => {
+    const rows = [
+      tx("w", "2030-06-05", -2_500, { categoryId: "home", pending: true }),
+      tx("d", "2030-06-06", -2_500, { categoryId: "home" }),
+      tx("x", "2030-06-10", -700),
+      tx("y", "2030-06-11", -800),
+    ];
+    expect(label(rows)).toBe("food");
+  });
+
+  it("still finds a merchant that has no counted rows", () => {
+    const rows = merchantRows(household([excluded("a")]));
+    expect(rows.map((t) => [t.merchant, t.categoryId])).toEqual([[SHOP, null]]);
   });
 });
