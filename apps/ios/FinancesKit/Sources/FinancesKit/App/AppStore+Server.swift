@@ -25,4 +25,10 @@ extension AppStore {
     public var serverURL: URL? {
         storedCredentials()?.baseURL
     }
+
+    public func webPage(_ route: String) -> URL? {
+        guard !demo, let base = serverURL?.absoluteString else { return nil }
+        let slash = base.hasSuffix("/") ? "" : "/"
+        return URL(string: "\(base)\(slash)#/\(route)")
+    }
 }
