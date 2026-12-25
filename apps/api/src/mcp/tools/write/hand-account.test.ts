@@ -65,6 +65,23 @@ describe("an account made by hand", () => {
     });
   });
 
+  it("keeps an account a bill names", async () => {
+    const f = await made();
+    const entry = {
+      kind: "bill",
+      name: "Water Works",
+      amount_cents: -4_000,
+      cadence: { every: "month", interval: 1, day: 3 },
+      anchor: "2030-01-03",
+      account_id: f.account.id,
+    };
+    expect(await f.call("save_schedule_entry", { entries: [entry] })).toMatchObject({ ok: true });
+    expect(await f.call("delete_account", { account: "Wallet" })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
   it("is never offered when a bank is linked", async () => {
     const f = await made();
     const offered = [...(await allEarlierAccounts(f.db)), ...(await openEarlierAccounts(f.db))];
