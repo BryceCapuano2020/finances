@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryPace } from "../budget/category-view.ts";
+import { monthSpendByCategory } from "../budget/older.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { historyStart, windowed } from "../index.ts";
 import { category, tx, withSnapshot } from "../insights/testkit.ts";
@@ -41,7 +41,9 @@ const bill = (categoryId: string) =>
     dismissedEdits: [],
   }) as unknown as ScheduleEntry;
 
-const household = (seed: number, paidNow: boolean): Snapshot => {
+type Bills = "none" | "loaded" | "all";
+
+const household = (seed: number, bills: Bills): Snapshot => {
   const r = rng(seed + 5);
   const billed = IDS[r(IDS.length)] ?? "food";
   const rows: Transaction[] = months.flatMap((month) => {
@@ -52,11 +54,11 @@ const household = (seed: number, paidNow: boolean): Snapshot => {
         date: `${month}-${10 + k}`,
         amountCents: (r(6) === 0 ? 100 : -100) * (1 + r(20)),
         merchant: `Shop ${k}`,
-        categoryId: IDS[r(IDS.length)] ?? "food",
+        categoryId: [...IDS, null][r(IDS.length + 1)] ?? null,
       }),
     );
     const paid =
-      r(5) !== 0 && (!loaded || paidNow)
+      r(5) !== 0 && (bills === "all" || (bills === "loaded" && loaded))
         ? [
             tx({
               id: `b${month}`,
@@ -85,19 +87,41 @@ const household = (seed: number, paidNow: boolean): Snapshot => {
 };
 
 describe("an older month's spending in the plan", () => {
-  it.each([true, false])(
-    "equals full history and the category pages (bill paid in a loaded month: %s)",
-    (paidNow) => {
-      for (let seed = 1; seed <= 150; seed++) {
-        const full = household(seed, paidNow);
+  const cases = (["none", "loaded", "all"] as const).flatMap((bills) =>
+    [true, false].map((whole) => ({ bills, whole })),
+  );
+
+  it.each(cases)(
+    "equals full history, bills: $bills, whole dollars: $whole",
+    ({ bills, whole }) => {
+      for (let seed = 1; seed <= 60; seed++) {
+        const full = household(seed, bills);
         const loaded: Snapshot = JSON.parse(JSON.stringify(windowed(full, historyStart(TODAY))));
         for (const month of months.filter((m) => `${m}-01` < historyStart(TODAY))) {
-          const top = (s: Snapshot) => planView(s, month, { today: TODAY }).top.spentCents;
-          const pages = IDS.reduce(
-            (sum, id) => sum + categoryPace(full, id, month, TODAY).spentCents,
+          const read = (s: Snapshot) => {
+            const plan = planView(s, month, { today: TODAY, whole });
+            const rows = plan.sections.flatMap((x) =>
+              x.rows.map((row) => [row.id, row.spentCents]),
+            );
+            return { rows: rows.sort(), top: plan.top.spentCents };
+          };
+          const pages = [...monthSpendByCategory(full, month, true).values()].reduce(
+            (sum, cents) => sum + cents,
             0,
           );
-          expect([seed, month, top(loaded), top(full)]).toEqual([seed, month, pages, pages]);
+          const shown = read(loaded);
+          if (bills !== "all") expect([seed, month, shown]).toEqual([seed, month, read(full)]);
+          else
+            for (const [id, cents] of shown.rows)
+              expect([seed, month, id, cents]).toEqual([
+                seed,
+                month,
+                id,
+                monthSpendByCategory(full, month, true).get(
+                  id === "uncategorized" ? "" : String(id),
+                ) ?? 0,
+              ]);
+          expect(Math.abs(shown.top - pages)).toBeLessThanOrEqual(whole ? 200 : 0);
         }
       }
     },
