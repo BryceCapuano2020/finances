@@ -41,7 +41,7 @@ const anyLine = (condition: string) =>
 const parentOrLine = (parent: string, line: string) =>
   `((NOT ${isSplit} AND ${parent}) OR ${anyLine(line)})`;
 
-const placeholders = (values: unknown[]) => values.map(() => "?").join(", ");
+const ANY_OF = "IN (SELECT value FROM json_each(?))";
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
@@ -55,21 +55,17 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
 
   if (q.from) add(`${day} >= ?`, q.from);
   if (q.to) add(`${day} <= ?`, q.to);
-  if (accountIds.length) add(`t.account_id IN (${placeholders(accountIds)})`, ...accountIds);
+  if (accountIds.length) add(`t.account_id ${ANY_OF}`, JSON.stringify(accountIds));
   if (q.openOnly && !accountIds.length)
     add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
   if (q.categoryIds?.length) {
-    const marks = placeholders(q.categoryIds);
-    add(
-      parentOrLine(`${categoryExpr} IN (${marks})`, `${lineCategory} IN (${marks})`),
-      ...q.categoryIds,
-      ...q.categoryIds,
-    );
+    const picked = JSON.stringify(q.categoryIds);
+    add(parentOrLine(`${categoryExpr} ${ANY_OF}`, `${lineCategory} ${ANY_OF}`), picked, picked);
   }
   if (q.tagIds?.length) {
     add(
-      `EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id IN (${placeholders(q.tagIds)}))`,
-      ...q.tagIds,
+      `EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id ${ANY_OF})`,
+      JSON.stringify(q.tagIds),
     );
   }
   const bounds = [

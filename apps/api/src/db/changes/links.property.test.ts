@@ -142,8 +142,12 @@ const play = async (seed: number) => {
 
   const gone = async () =>
     (
-      await db.prepare(`SELECT link FROM (${GONE}) WHERE link IS NOT NULL`).all<{ link: string }>()
-    ).results.map((r) => r.link);
+      await db.batch<Record<string, string | null>>(
+        GONE.split("UNION ALL").map((sql) => db.prepare(sql)),
+      )
+    ).flatMap((r) =>
+      r.results.flatMap((row) => Object.values(row).filter((link) => link !== null)),
+    );
 
   for (let step = 0; step < 7; step++)
     await (actions[pick(actions.length)] as () => Promise<unknown>)();
