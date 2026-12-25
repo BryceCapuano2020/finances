@@ -51,6 +51,19 @@ const linkItem = async (
 const gatheringHistory = (listed: PublicItem[]) =>
   listed.filter((item) => item.status === "preview" && !item.historyReady);
 
+const loadProducts = async (
+  api: PlaidConfig["api"],
+  items: PlaidItems,
+  itemId: string,
+  accessToken: string,
+) => {
+  const { item } = await api<{ item: { products: string[] } }>("/item/get", {
+    access_token: accessToken,
+  });
+  await items.setProducts(itemId, item.products);
+  return item.products;
+};
+
 const markHistoryReady = async (
   items: PlaidItems,
   api: PlaidConfig["api"],
@@ -59,10 +72,19 @@ const markHistoryReady = async (
   onReady: (itemId: string) => Promise<void>,
 ) => {
   for (const item of gathering) {
-    const token = await items.accessToken(item.itemId);
-    if (token && (await historyDone(api, token))) {
-      await items.patch(item.itemId, { historyReady: true }, stamp);
-      await onReady(item.itemId);
+    // One bank's failed lookup leaves the others to be readied.
+    try {
+      const found = await items.get(item.itemId);
+      if (!found) continue;
+      const { accessToken } = found;
+      const products = found.products ?? (await loadProducts(api, items, item.itemId, accessToken));
+      // A bank linked for investments only has no bank history, and is never asked for it.
+      if (!products.includes("transactions") || (await historyDone(api, accessToken))) {
+        await items.patch(item.itemId, { historyReady: true }, stamp);
+        await onReady(item.itemId);
+      }
+    } catch (e) {
+      console.error("history check failed", e);
     }
   }
 };
