@@ -16120,6 +16120,9 @@
                 "type": "string",
                 "enum": ["usual", "previous", "lastYear"]
               },
+              "categoryIcons": {
+                "type": "boolean"
+              },
               "planCompare": {
                 "type": "string",
                 "enum": ["avg", "plan"]

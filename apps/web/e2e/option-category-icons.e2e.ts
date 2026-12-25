@@ -1,10 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { goTo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
-import { demoSnapshot } from "../src/fixtures.ts";
 
-const PIXEL =
-  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const snapshot = demoSnapshot();
 const withLogos = {
   ...snapshot,

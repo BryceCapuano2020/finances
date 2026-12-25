@@ -49,34 +49,34 @@ export const TxRows = ({
   const icons = usePreferences().values.categoryIcons;
   return (
     <div
-    id={id}
-    className={pickerId ? "day-rows picking" : "day-rows"}
-    style={{ containIntrinsicSize: `auto ${items.length * ROW_PX}px` }}
-  >
-    {items.map((t) => (
-      <TxRow
-        key={t.id}
-        tx={t}
-        icon={icons}
-        category={t.categoryId ? names.get(t.categoryId) : undefined}
-        tagIds={t.tagIds}
-        tagNames={tagNames}
-        net={nets.get(t.id) ?? null}
-        isTransfer={transfers.has(t.id)}
-        neverPosted={neverPosted.has(t.id)}
-        inReview={reviewIds.has(t.id)}
-        shownCents={shown.get(t.id)}
-        shownAsNet={partial.has(t.id)}
-        selected={t.id === selectedId}
-        leaving={leaving.has(t.id)}
-        pickerOpen={t.id === pickerId}
-        categories={categories}
-        onSelect={onSelect}
-        onToggleReviewed={onToggleReviewed}
-        onPick={onPick}
-        onClosePicker={onClosePicker}
-      />
-    ))}
-  </div>
+      id={id}
+      className={pickerId ? "day-rows picking" : "day-rows"}
+      style={{ containIntrinsicSize: `auto ${items.length * ROW_PX}px` }}
+    >
+      {items.map((t) => (
+        <TxRow
+          key={t.id}
+          tx={t}
+          icon={icons}
+          category={t.categoryId ? names.get(t.categoryId) : undefined}
+          tagIds={t.tagIds}
+          tagNames={tagNames}
+          net={nets.get(t.id) ?? null}
+          isTransfer={transfers.has(t.id)}
+          neverPosted={neverPosted.has(t.id)}
+          inReview={reviewIds.has(t.id)}
+          shownCents={shown.get(t.id)}
+          shownAsNet={partial.has(t.id)}
+          selected={t.id === selectedId}
+          leaving={leaving.has(t.id)}
+          pickerOpen={t.id === pickerId}
+          categories={categories}
+          onSelect={onSelect}
+          onToggleReviewed={onToggleReviewed}
+          onPick={onPick}
+          onClosePicker={onClosePicker}
+        />
+      ))}
+    </div>
   );
 };
