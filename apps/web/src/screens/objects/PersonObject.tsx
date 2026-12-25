@@ -42,8 +42,15 @@ export const PersonObject = ({ id, variant, onClose }: ObjectProps) => {
     (from: Snapshot) => personStartKnown(coreSnapshot(from), id, today),
     [id, today],
   );
-  const { read, all: rows, loading, failed } = useListedRows(listed, since, wanted, started);
-  const summary = useMemo(() => personSummary(coreSnapshot(read), id, today), [read, id, today]);
+  const {
+    read,
+    full,
+    all: rows,
+    more,
+    loading,
+    failed,
+  } = useListedRows(listed, since, wanted, started);
+  const summary = useMemo(() => personSummary(coreSnapshot(full), id, today), [full, id, today]);
   const [picked, setPicked] = useState<Direction | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const direction = picked ?? summary.leading;
@@ -153,7 +160,7 @@ export const PersonObject = ({ id, variant, onClose }: ObjectProps) => {
             {loading ? <PlaceSkeleton height={LIST_HEIGHT} /> : null}
           </div>
           {failed ? <ErrorText message="Could not load the transactions" /> : null}
-          {since && !loading && !failed && rows.length >= wanted ? (
+          {more && !loading && !failed && rows.length >= wanted ? (
             <button
               type="button"
               className="btn ghost"

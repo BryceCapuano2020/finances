@@ -1,7 +1,8 @@
+import { olderStart } from "@finances/core";
 import { useCallback, useMemo, useRef } from "react";
 import { useData } from "../data.tsx";
 import { useListEdits } from "../lib/listEdits.ts";
-import type { Snapshot, Transaction } from "../lib/merchant.ts";
+import { coreSnapshot, type Snapshot, type Transaction } from "../lib/merchant.ts";
 import { applyTxPatch } from "../lib/transactionPatch.ts";
 import { useLongerSnapshot } from "./useLongerSnapshot.ts";
 
@@ -34,12 +35,19 @@ export const useListedRows = (
     }, []),
   );
   const held = short ? last.current : undefined;
-  const read = useMemo(() => {
+  const full = useMemo(() => {
     const before = snapshot.older?.before;
     if (longer || !held || !before) return longer ?? snapshot;
     const older = held.transactions.filter((t) => t.date < before);
     return { ...held, transactions: [...snapshot.transactions, ...older] };
   }, [longer, held, snapshot]);
+  // A read for `complete` alone leaves the list on the loaded rows until more are wanted.
+  const lacking = loaded.length < wanted;
+  const read = lacking ? full : snapshot;
   const all = useMemo(() => listed(read), [listed, read]);
-  return { read, all, loading: loading && !held, failed };
+  const more = useMemo(
+    () => listed(full).length > all.length || !!olderStart(coreSnapshot(full)),
+    [listed, full, all],
+  );
+  return { read, full, all, more, loading: lacking && loading && !held, failed };
 };

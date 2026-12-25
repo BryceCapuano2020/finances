@@ -1,6 +1,8 @@
 import {
+  addMonths,
   DEMO_TODAY,
   historyStart,
+  monthOf,
   type Snapshot,
   type Transaction,
   windowed,
@@ -141,8 +143,47 @@ test("an average starts at the first payment, not at the first loaded one", asyn
     ...demo,
     transactions: [...others, ...recent, { ...dana, id: "first", date: "2024-03-04" }],
   });
-  await expect(page.locator("[data-person-transactions] [data-tx-id]")).toHaveCount(13);
   await expect(page.locator(".year-avg")).toHaveCount(1);
+  await expect(page.locator("[data-person-transactions] [data-tx-id]")).toHaveCount(12);
+});
+
+const openPaid = async (page: Page, older: Partial<Transaction>) => {
+  const demo = demoSnapshot();
+  const dana = demo.transactions.find((t) => t.id === "t-dana") as Transaction;
+  const paid = { ...dana, amountCents: -1000 };
+  const recent = Array.from({ length: 12 }, (_, i) => {
+    const date = `${addMonths(monthOf(DEMO_TODAY), -(i % 4))}-05`;
+    return { ...paid, id: `recent-${i}`, date };
+  });
+  const others = demo.transactions.filter((t) => !t.id.startsWith("t-dana"));
+  const long = { ...paid, id: "long", date: "2024-03-04", ...older };
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).searchParams.has("to")) reads.push(r.url());
+  });
+  await openWithHistory(page, { ...demo, transactions: [...others, ...recent, long] });
+  return reads;
+};
+const listedRows = (page: Page) => page.locator("[data-person-transactions] [data-tx-id]");
+const loadOlder = (page: Page) => page.getByRole("button", { name: "Load older" });
+
+test("the average counts older months and the list waits for Load older", async ({ page }) => {
+  const reads = await openPaid(page, {});
+  const average = page.locator(".obj-prop", { hasText: "Average month" });
+  await expect(average).toContainText("$8");
+  await expect(listedRows(page)).toHaveCount(12);
+  const before = reads.length;
+  await loadOlder(page).click();
+  await expect(listedRows(page)).toHaveCount(13);
+  await expect(loadOlder(page)).toHaveCount(0);
+  expect(reads).toHaveLength(before);
+});
+
+test("Load older goes away when the read found nothing older", async ({ page }) => {
+  await openPaid(page, { rawDescription: "SHOP", merchant: "Shop", notes: "" });
+  await expect(page.locator(".obj-prop", { hasText: "Average month" })).toContainText("$30");
+  await expect(listedRows(page)).toHaveCount(12);
+  await expect(loadOlder(page)).toHaveCount(0);
 });
 
 test("a wide page ends where its last row ends", async ({ page }) => {

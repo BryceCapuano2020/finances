@@ -3,13 +3,14 @@ import {
   type Snapshot as CoreSnapshot,
   editWithEvidence,
   longerStart,
+  olderStart,
   withoutTransactions,
 } from "@finances/core";
 import { useEffect, useState } from "react";
 import { getJson, writesSent, writesSettled } from "../api.ts";
 import { useData } from "../data.tsx";
 import { captureHeld } from "../lib/heldChanges.ts";
-import { brandSnapshot, type Snapshot } from "../lib/merchant.ts";
+import { brandSnapshot, coreSnapshot, type Snapshot } from "../lib/merchant.ts";
 import { presentAccounts } from "../lib/presentAccounts.ts";
 
 export const readSaved = async (path: string): Promise<Snapshot> => {
@@ -50,12 +51,15 @@ const never: (read: Snapshot) => boolean = () => false;
 
 export const useLongerSnapshot = (wanted: boolean, since?: string, enough = never) => {
   const { snapshot, today, hiddenIds } = useData();
-  const [read, setRead] = useState<{ of: Snapshot; longer: Snapshot | null }>();
+  const [read, setRead] = useState<{ of: Snapshot; hidden: unknown; longer: Snapshot | null }>();
+  // A read of this snapshot that already answers is not read again when the question grows.
+  const kept = read?.of === snapshot && read.hidden === hiddenIds ? read.longer : null;
+  const answered = !!kept && enough !== never && (enough(kept) || !olderStart(coreSnapshot(kept)));
   useEffect(() => {
-    if (!wanted) return;
+    if (!wanted || answered) return;
     let current = true;
     const keep = (longer: Snapshot | null) => {
-      if (current) setRead({ of: snapshot, longer });
+      if (current) setRead({ of: snapshot, hidden: hiddenIds, longer });
     };
     readBack(today, since ?? longerStart(today), (s) => !current || enough(s)).then(
       (s) => keep(presentAccounts(withoutTransactions(s, hiddenIds))),
@@ -64,7 +68,7 @@ export const useLongerSnapshot = (wanted: boolean, since?: string, enough = neve
     return () => {
       current = false;
     };
-  }, [wanted, since, enough, snapshot, today, hiddenIds]);
+  }, [wanted, answered, since, enough, snapshot, today, hiddenIds]);
   const mine = wanted && read?.of === snapshot ? read : undefined;
   return {
     longer: mine?.longer ?? undefined,
