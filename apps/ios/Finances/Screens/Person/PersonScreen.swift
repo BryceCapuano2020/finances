@@ -4,6 +4,7 @@ import SwiftUI
 struct PersonScreen: View {
     let id: String
     @State private var view: PersonPageView?
+    @State private var history: HistoryState?
     @State private var direction: String?
     @State private var bar: String?
     @State private var all = false
@@ -24,8 +25,9 @@ struct PersonScreen: View {
         }
         .navigationTitle(view?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .loading($view, from: "personPage", with: PersonParams(id: id, direction: direction, all: all))
-        .readsLonger(view?.longer)
+        .loading(
+            $view, history: $history, from: "personPage",
+            with: PersonParams(id: id, direction: direction, all: all))
         .onChange(of: direction) { bar = nil }
     }
 
@@ -64,9 +66,9 @@ struct PersonScreen: View {
             ForEach(view.visits ?? []) { row in
                 ObjectRowButton(row: row, showsDate: true, pageName: view.name, open: open)
             }
-            if let failed = view.failed {
-                ErrorLine(text: failed)
-            } else if view.loading == true {
+            if history == .failed {
+                HistoryFailedLines(text: "Could not load older transactions")
+            } else if history == .loading {
                 ProgressView().frame(maxWidth: .infinity)
             } else if view.more == true {
                 Button("Show all") { all = true }.id("more")

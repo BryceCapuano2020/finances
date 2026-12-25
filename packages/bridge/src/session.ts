@@ -19,6 +19,7 @@ import {
   historyState,
   readsHistory,
   sameRows,
+  showsWhileReading,
   widened,
 } from "./history.ts";
 import { type Input, parseInput } from "./input.ts";
@@ -200,7 +201,10 @@ const drawn = (state: Held, name: string, make: View, params: Input): object => 
     return make({ snapshot, older, today }, input);
   const status = historyState(history, state.saved.snapshot);
   const data = seen(state);
-  if (!data || status === "loading") return { historyRead: status };
+  if (!data || status === "loading")
+    return showsWhileReading(name)
+      ? { ...make({ snapshot, older, today }, input), historyRead: status, historyPartial: true }
+      : { historyRead: status };
   const long = historyInput(name, input, snapshot, data, today, state.cache);
   return {
     ...make({ snapshot: long.snapshot, older, today }, long.params),

@@ -8,6 +8,7 @@ import {
   periodParam,
   type Snapshot,
 } from "@finances/core";
+import { personLacksRows } from "@finances/views/person";
 import type { Input } from "./input.ts";
 import type { Apply, World } from "./world.ts";
 
@@ -52,6 +53,14 @@ const PERIODS: Record<string, (params: Input, today: string) => Period | null> =
   bill: monthPeriod,
 };
 
+const PARTIAL: Record<string, (params: Input, world: World, today: string) => boolean> = {
+  personPage: (params, { snapshot }, today) =>
+    typeof params.id === "string" &&
+    personLacksRows(snapshot, params.id, params.all === true, today),
+};
+
+export const showsWhileReading = (name: string): boolean => Object.hasOwn(PARTIAL, name);
+
 export const FINDS_OLDER_ROWS = new Set(["splitDraft", "tagChoices"]);
 
 const has = (rows: readonly { id: string }[], id: string) => rows.some((t) => t.id === id);
@@ -70,6 +79,7 @@ export const readsHistory = (
   history?: History,
 ): boolean => {
   if (name === "transaction") return onlyInHistory(params, world, history);
+  if (showsWhileReading(name)) return !!PARTIAL[name]?.(params, world, today);
   const period = PERIODS[name]?.(params, today);
   return !!period && needsHistory(world.snapshot, period, today);
 };

@@ -107,9 +107,6 @@ public struct PersonPageView: Codable, Sendable, Equatable {
     public var chart: ObjectChart?
     public var visits: [TransactionRowData]?
     public var more: Bool?
-    public var loading: Bool?
-    public var failed: String?
-    public var longer: OverviewView.Longer?
 }
 
 public struct CategoryDraft: Codable, Sendable, Equatable, Hashable {

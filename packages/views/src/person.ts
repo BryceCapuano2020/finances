@@ -1,5 +1,6 @@
 import {
   type Direction,
+  type IsoDate,
   listedRows,
   monthBarFigures,
   monthOf,
@@ -10,12 +11,12 @@ import {
   personRows,
   personStartKnown,
   personSummary,
+  type Snapshot,
   type Transaction,
 } from "@finances/core";
 import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { monthLabel } from "./dates.ts";
 import { initials } from "./initials.ts";
-import { longerRows } from "./longer-rows.ts";
 import { objectRows } from "./merchant.ts";
 import { titles } from "./row.ts";
 
@@ -35,40 +36,36 @@ const noteRows = (view: Prepared, name: string, rows: Transaction[]) => {
   };
 };
 
+export const personLacksRows = (
+  snapshot: Snapshot,
+  name: string,
+  all: boolean,
+  today: IsoDate,
+): boolean =>
+  olderStart(snapshot) !== undefined &&
+  (all || personRows(snapshot, name).length < SHOWN || !personStartKnown(snapshot, name, today));
+
 export const personPage: View = (context, params: Params = {}) => {
-  const base = prepare(context, params);
-  const { today, money } = base;
+  const view = prepare(context, params);
+  const { snapshot, today, money } = view;
   const id = text(params, "id") ?? "";
   const all = params.all === true;
-  const since = olderStart(base.snapshot);
-  const lacking =
-    since !== undefined &&
-    (all ||
-      personRows(base.snapshot, id).length < SHOWN ||
-      !personStartKnown(base.snapshot, id, today));
-  const ranked = longerRows(base, params, lacking);
-  const view = ranked.view;
-  const { snapshot } = view;
   const rows = personRows(snapshot, id);
   const [latest] = rows;
   const name = (latest && personOf(latest, institutionOf(view, latest))) ?? id;
-  const unread = since !== undefined && (!lacking || ranked.loading || ranked.failed);
   const page = {
     id,
     missing: null,
     name,
     initials: initials(name),
-    longer: ranked.wanted,
-    loading: ranked.loading,
-    failed: ranked.failed ? "Could not load the transactions" : null,
-    more: !all && (rows.length > SHOWN || unread),
+    more: !all && (rows.length > SHOWN || olderStart(snapshot) !== undefined),
     visits: (all ? rows : rows.slice(0, SHOWN)).map(noteRows(view, name, rows)),
   };
   if (rows.length === 0)
     return {
       ...page,
       more: false,
-      empty: ranked.loading || ranked.failed ? null : "None",
+      empty: personLacksRows(snapshot, id, all, today) ? null : "None",
       figure: null,
       totals: [],
       direction: null,

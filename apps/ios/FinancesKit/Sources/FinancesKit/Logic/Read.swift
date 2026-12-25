@@ -8,11 +8,14 @@ public struct Read<Value: Decodable & Sendable>: Decodable, Sendable {
 
     private enum Key: String, CodingKey {
         case historyRead
+        case historyPartial
     }
 
     public init(from decoder: Decoder) throws {
         let answer = try decoder.container(keyedBy: Key.self)
         history = try answer.decodeIfPresent(HistoryState.self, forKey: .historyRead)
-        value = history == .loading || history == .failed ? nil : try Value(from: decoder)
+        let partial = try answer.decodeIfPresent(Bool.self, forKey: .historyPartial) == true
+        let waits = history == .loading || history == .failed
+        value = waits && !partial ? nil : try Value(from: decoder)
     }
 }
