@@ -34,6 +34,7 @@ const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
 
 const MAX_SNAPSHOT_DAYS = 731;
+const FIRST_DATE = "0001-01-01";
 
 const syncSources: SourceName[] = ["plaid"];
 
@@ -189,7 +190,9 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   });
 
   app.get("/snapshot", async (c) => {
-    const range = parseRange(c.req.query("from"), c.req.query("to"), MAX_SNAPSHOT_DAYS);
+    const from = c.req.query("from");
+    const cap = from === undefined ? undefined : MAX_SNAPSHOT_DAYS;
+    const range = parseRange(from ?? FIRST_DATE, c.req.query("to"), cap);
     if (!range) return bad("from and to must be YYYY-MM-DD, at most 731 days apart");
     return c.json({
       ...(await scheduledSnapshot(store(), range.from, range.to)),

@@ -639,6 +639,14 @@ describe("paging, caps and errors", () => {
     expect(await res.json()).toEqual({ error: expect.any(String) });
   });
 
+  it("reads all of history when no from is given", async () => {
+    const { get } = await setup();
+    expect((await get("/snapshot?to=2026-01-02")).status).toBe(200);
+    expect((await get("/snapshot?from=2001-01-01&to=2026-01-02")).status).toBe(400);
+    expect((await get("/snapshot?from=&to=2026-01-02")).status).toBe(400);
+    expect((await get("/snapshot?from=2024-01-01")).status).toBe(400);
+  });
+
   it("answers store failures with a json error", async () => {
     const { store } = await setup();
     const broken = ledgerRoutes(() => ({

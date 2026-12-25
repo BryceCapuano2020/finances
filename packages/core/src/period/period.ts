@@ -1,3 +1,4 @@
+import { firstLoadedMonth, olderStart } from "../budget/older-range.ts";
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
 
@@ -60,6 +61,25 @@ export const periodLimits = (snapshot: Snapshot, today: IsoDate): PeriodLimits =
     first: `${monthOf(earliest)}-01`,
     last: monthEnd(addMonths(monthOf(today), 1)),
   };
+};
+
+export const historyLimits = (snapshot: Snapshot, today: IsoDate): PeriodLimits => ({
+  ...periodLimits(snapshot, today),
+  first: `${firstLoadedMonth(snapshot) ?? monthOf(today)}-01`,
+});
+
+const AVERAGE_REACH_MONTHS = 7;
+
+export const needsHistory = (snapshot: Snapshot, period: Period, today: IsoDate): boolean => {
+  if (!olderStart(snapshot) || period.end >= today) return false;
+  const before = snapshot.older?.before ?? "";
+  const yearCardFrom = `${period.start.slice(0, 4)}-01-01`;
+  if (yearCardFrom < before) return true;
+  const reach =
+    period.kind === "year"
+      ? shiftPeriod(period, -1).start
+      : shiftPeriod(periodOf("month", period.start), -AVERAGE_REACH_MONTHS).start;
+  return reach < before;
 };
 
 export const withinLimits = (period: Period, limits: PeriodLimits): boolean =>
