@@ -69,7 +69,7 @@ export const accountDisplayName = (a: NameInput): string => {
     clean(a.name, a.institution, a.mask) || clean(a.officialName ?? "", a.institution, a.mask);
   const banking = a.type === "cash" || a.type === "credit";
   const base = banking && mask ? a.institution : product || a.institution;
-  return mask ? `${base} ${mask}` : base;
+  return mask && !base.endsWith(` ${mask}`) ? `${base} ${mask}` : base;
 };
 
 export const accountRowName = (a: NameInput): string => {

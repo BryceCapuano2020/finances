@@ -14,6 +14,7 @@ import {
   type ValuePoint,
   type ViewOptions,
 } from "@finances/core";
+import { read, type Sources } from "./account-sources.ts";
 import { sinceDate } from "./dates.ts";
 import { signedBy } from "./format.ts";
 
@@ -40,6 +41,17 @@ export const investmentFrom = (
   if (range !== "ALL" || !historyStart) return addDays(today, -RANGE_DAYS[range]);
   return historyStart > limit ? historyStart : limit;
 };
+
+export const investmentsRead = (
+  today: IsoDate,
+  range: InvestmentRange,
+  { netWorth }: Pick<Sources, "netWorth">,
+) =>
+  read(
+    "investments",
+    `api/investments/performance?from=${investmentFrom(range, today, netWorth?.[0]?.date)}&to=${today}`,
+    `investments-${range}`,
+  );
 
 export const toSeries = (points: ValuePoint[] | undefined): SeriesPoint[] =>
   (points ?? []).map((p) => ({ date: p.date, cents: p.valueCents }));

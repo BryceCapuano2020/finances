@@ -38,3 +38,6 @@ export const text = (params: Params, key: string): string | null => {
   const value = params[key];
   return typeof value === "string" ? value : null;
 };
+
+export const oneOf = <T extends string>(params: Params, key: string, known: T[], fallback: T): T =>
+  known.find((k) => k === text(params, key)) ?? fallback;

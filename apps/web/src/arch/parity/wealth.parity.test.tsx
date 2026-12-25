@@ -404,6 +404,15 @@ describe("wealth parity with web", { timeout: 120_000 }, () => {
           from = found + 1;
         }
         expect(tokens(html), at).toContain(page.balance);
+        const returns = html.includes("returns-tiles")
+          ? tokens(element(html, /<div class="tiles returns-tiles"/))
+          : [];
+        expect(
+          (page.returns?.figures ?? []).flatMap((f: Shown) =>
+            present(f.label, f.arrow === "up" ? "Up" : f.arrow ? "Down" : null, f.value),
+          ),
+          at,
+        ).toEqual(returns);
         expect(historyTokens(page.history), at).toEqual(
           tokens(element(html, /<ul class="obj-history"/)),
         );

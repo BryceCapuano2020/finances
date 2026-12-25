@@ -2,14 +2,9 @@ import FinancesKit
 import SwiftUI
 
 struct InvestmentsSection: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let investments: WealthView.Investments
     @Binding var range: String
     @Binding var point: Int?
-
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: typeSize >= .xxLarge ? 1 : 2)
-    }
 
     var body: some View {
         Section {
@@ -17,7 +12,7 @@ struct InvestmentsSection: View {
                 if let error = investments.error {
                     ErrorLine(text: error)
                 }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                FigureGrid(columns: 2) {
                     ForEach(investments.tiles, id: \.label) { tile in
                         VStack(alignment: .leading, spacing: 0) {
                             Figure(tile.label, text: tile.value)
