@@ -139,7 +139,10 @@ export const laterBlocker = (
   const later = laterChange(undone, batches);
   if (!later) return null;
   const name = later.row.label ?? batchSummary(later.batch, nameOf, money).what;
-  return { type: "account" as const, id: later.batch.id, name, date: dayOf(later.batch.at) };
+  const { actor, id, sessionId, at } = later.batch;
+  const bankStep = sessionId?.startsWith("link:") ? ("link" as const) : ("sync" as const);
+  const by = actor.kind === "sync" ? bankStep : null;
+  return { type: "account" as const, id, name, date: dayOf(at), by };
 };
 
 export const feedTitle = ({ counts, rows }: ChangeBatch): string => {

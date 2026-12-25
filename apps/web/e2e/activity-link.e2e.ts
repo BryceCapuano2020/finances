@@ -102,3 +102,55 @@ test("a refused undo with nothing to point at still says so", async ({ page }) =
   await page.locator('[data-batch="first"]').getByRole("button", { name: /^Undo/ }).click();
   await expect(page.locator(".toast")).toContainText("Nothing was undone");
 });
+
+const fromBank = (id: string, sessionId: string, time = "2030-11-12T12:00:00.000Z") => ({
+  id,
+  at: time,
+  actor: { kind: "sync", source: "plaid" },
+  sessionId,
+  connectionId: bank?.itemId,
+  counts: { added: 0, updated: 0, removed: 1 },
+  rows: [{ ...account("plaid:a"), before: { id: "plaid:a" }, after: null }],
+});
+
+const refusedUndo = async (page: Page) => {
+  const first = page.locator('[data-batch="first"]');
+  await first.getByRole("button", { name: /^Undo/ }).click();
+  return first.getByRole("status");
+};
+
+test("a change the bank sync made later is said, with nothing to press", async ({ page }) => {
+  await open(page, [fromBank("sync", "run-1"), closing("first", at)]);
+  const line = await refusedUndo(page);
+  await expect(line).toHaveText("Changed by the bank sync, Nov 12. Cannot undo.");
+  await expect(line.getByRole("button")).toHaveCount(0);
+});
+
+test("a later link that can be undone is named and jumped to", async ({ page }) => {
+  await open(page, [fromBank("relink", `link:${bank?.itemId}`), closing("first", at)]);
+  const line = await refusedUndo(page);
+  await expect(line).toHaveText(`Undo linking ${bank?.institutionName}, Nov 12 first`);
+  await line.getByRole("button").click();
+  await expect(page.locator(`[data-run="link:${bank?.itemId}"]`)).toBeFocused();
+});
+
+test("a later link with no Undo of its own is said, with nothing to press", async ({ page }) => {
+  await open(page, [
+    fromBank("newer", "run-2", "2030-11-13T12:00:00.000Z"),
+    { ...fromBank("relink", `link:${bank?.itemId}`), rows: [account("plaid:a")] },
+    closing("first", at),
+  ]);
+  await expect(page.locator(`[data-run="link:${bank?.itemId}"]`)).toBeVisible();
+  const line = await refusedUndo(page);
+  await expect(line.getByRole("button")).toHaveCount(0);
+});
+
+test("a later step in an agent session is jumped to", async ({ page }) => {
+  await open(page, [
+    { ...closing("second", "2030-11-12T12:00:00.000Z", false), sessionId: "s1" },
+    closing("first", at),
+  ]);
+  const line = await refusedUndo(page);
+  await line.getByRole("button").click();
+  await expect(page.locator('[data-batch="second"]')).toBeFocused();
+});
