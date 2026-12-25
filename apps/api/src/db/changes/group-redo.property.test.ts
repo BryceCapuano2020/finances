@@ -162,6 +162,75 @@ describe("undoing a merge after a new amount was typed for the target", () => {
   });
 });
 
+describe("a redo of a merge moves what the plan holds now", () => {
+  const cleared = async () => {
+    const t = await world();
+    await t.set("food", 2_031, "2027-01");
+    await t.store.mergeCategory("food", "fun");
+    const merge = await t.latest();
+    await t.set("fun", null, "2027-01");
+    await t.store.undoChange(merge, false);
+    expect(await t.lines()).toContain("2027-01 food 2031 0");
+    return { ...t, undone: await t.latest() };
+  };
+
+  it.each([
+    ["was cleared", null, 2_031],
+    ["holds an amount set since", 900, 2_931],
+  ])("when the target's line %s", async (_, set, cents) => {
+    const t = await cleared();
+    if (set !== null) await t.set("fun", set, "2027-01");
+    const before = await totals(t);
+    expect((await t.store.undoChange(t.undone, false)).kind).toBe("done");
+    expect(await t.lines()).toContain(`2027-01 fun ${cents} 0`);
+    expect(await t.categories()).not.toContain("food");
+    expect(await totals(t)).toEqual(before);
+  });
+
+  it.each([
+    ["set", [700], [], 2_731],
+    ["set, then set again after the undo", [700], [900], 2_931],
+    ["set, then cleared", [700, null], [], 2_031],
+  ])("when the target's line was %s", async (_, before, later, cents) => {
+    const t = await world();
+    await t.set("food", 2_031, "2027-01");
+    await t.store.mergeCategory("food", "fun");
+    const merge = await t.latest();
+    for (const amount of before) await t.set("fun", amount, "2027-01");
+    await t.store.undoChange(merge, false);
+    const undone = await t.latest();
+    for (const amount of later) await t.set("fun", amount, "2027-01");
+    const sums = await totals(t);
+    expect((await t.store.undoChange(undone, false)).kind).toBe("done");
+    expect(await t.lines()).toContain(`2027-01 fun ${cents} 0`);
+    expect(await totals(t)).toEqual(sums);
+  });
+
+  const merged = async (category: "fun" | "rent") => {
+    const t = await world();
+    await t.store.mergeCategory("food", "fun");
+    const merge = await t.latest();
+    const set = await t.set(category, 300, "2027-01");
+    expect((await t.store.undoGroup([merge, set])).kind).toBe("done");
+    return { ...t, undone: (await t.newest()).id };
+  };
+
+  it("brings back an amount typed on another category", async () => {
+    const t = await merged("rent");
+    expect((await t.store.undoChange(t.undone, false)).kind).toBe("done");
+    expect(await t.lines()).toContain("2027-01 rent 300 0");
+    expect(await t.lines()).toContain("2027-01 fun 2000 0");
+  });
+
+  it("is refused where a typed amount and the merge disagree", async () => {
+    const t = await merged("fun");
+    await t.set("fun", 900, "2027-01");
+    const before = await t.lines();
+    expect((await t.store.undoChange(t.undone, false)).kind).toBe("stale");
+    expect(await t.lines()).toEqual(before);
+  });
+});
+
 describe("a group that leaves out changes made between its members", () => {
   const skipping = async (steps: (t: World) => Promise<string[]>) => {
     const t = await world();
@@ -238,22 +307,22 @@ describe("a group redo of a merge and a set amount", () => {
     expect(await t.lines()).toEqual(t.start);
   });
 
-  it.each(["a group undo", "a partial undo"])(
-    "undoes %s together with a later edit to a merged line",
-    async (how) => {
-      const t = await world();
-      await t.store.mergeCategory("rent", "fun");
-      const merge = await t.latest();
-      const edit = await t.set("fun", 4_200, "2026-11");
-      if (how === "a group undo") await t.store.undoGroup([merge, edit]);
-      else await t.store.undoChange(merge, false);
-      const undo = await t.latest();
-      const later = await t.set("rent", 5_100, "2026-11");
-      expect((await t.store.undoGroup([undo, later])).kind).toBe("done");
-      expect(await t.categories()).not.toContain("rent");
-      expect(await t.lines()).toContain("2026-11 fun 4200 0");
-    },
-  );
+  it.each([
+    ["a group undo", 4_200],
+    ["a partial undo", 5_200],
+  ])("undoes %s together with a later edit to a merged line", async (how, cents) => {
+    const t = await world();
+    await t.store.mergeCategory("rent", "fun");
+    const merge = await t.latest();
+    const edit = await t.set("fun", 4_200, "2026-11");
+    if (how === "a group undo") await t.store.undoGroup([merge, edit]);
+    else await t.store.undoChange(merge, false);
+    const undo = await t.latest();
+    const later = await t.set("rent", 5_100, "2026-11");
+    expect((await t.store.undoGroup([undo, later])).kind).toBe("done");
+    expect(await t.categories()).not.toContain("rent");
+    expect(await t.lines()).toContain(`2026-11 fun ${cents} 0`);
+  });
 
   it("is refused when the merged lines were edited since the undo", async () => {
     const t = await made("fun");
