@@ -1,4 +1,4 @@
-import { type Account, importedTwins } from "@finances/core";
+import { type Account, importedTwins, type MatchableAccount } from "@finances/core";
 import { PLAID_PREFIX } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItems } from "./items.ts";
@@ -71,6 +71,19 @@ const forgetUnlisted = (db: D1Database, itemId: string, listed: Account[]) =>
 const knownAccounts = (db: D1Database) =>
   idsOf(db, "SELECT id FROM accounts UNION SELECT account_id FROM plaid_item_accounts");
 
+const leftOut = async (db: D1Database, itemId: string, listed: Account[]) =>
+  (
+    await db
+      .prepare(
+        `SELECT a.id, a.name, a.institution, a.type, a.mask, a.balance_cents, 1 AS unlisted
+         FROM accounts a JOIN plaid_item_accounts i ON i.account_id = a.id
+         WHERE i.item_id = ? AND a.source = 'plaid' AND a.closed_on IS NULL
+           AND a.id NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(itemId, JSON.stringify(listed.map((a) => a.id)))
+      .all<MatchableAccount>()
+  ).results;
+
 export const holdNewTwins = async (
   db: D1Database,
   itemId: string,
@@ -84,7 +97,7 @@ export const holdNewTwins = async (
   if (!arriving.length) return held;
   const twins = importedTwins(
     arriving.map(matchable),
-    await allEarlierAccounts(db),
+    [...(await allEarlierAccounts(db)), ...(await leftOut(db, itemId, listed))],
     await openEarlierAccounts(db),
   );
   if (twins.length)

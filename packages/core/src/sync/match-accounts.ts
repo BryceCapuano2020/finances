@@ -37,18 +37,20 @@ const ranked = (plaid: MatchableAccount, candidates: MatchableAccount[]) => {
   const name = words(plaid.name);
   const score = (m: MatchableAccount) =>
     [
+      m.unlisted && sameMask(plaid, m) ? 0 : 1,
       mask && maskOf(m) === mask ? 0 : 1,
       -sharedWords(name, words(m.name)),
       Math.abs(m.balance_cents - plaid.balance_cents),
     ] as const;
   return [...candidates].sort((x, y) => {
     const [a, b] = [score(x), score(y)];
-    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || x.id.localeCompare(y.id);
+    return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || x.id.localeCompare(y.id);
   });
 };
 
 const settled = (plaid: MatchableAccount, candidates: MatchableAccount[]) => {
-  if (candidates.length === 1) return candidates[0];
+  const [only] = candidates;
+  if (candidates.length === 1) return only?.unlisted && !sameMask(plaid, only) ? undefined : only;
   const mask = maskOf(plaid);
   const masked = mask ? candidates.filter((m) => maskOf(m) === mask) : [];
   return masked.length === 1 ? masked[0] : undefined;
@@ -61,7 +63,7 @@ export const matchAccounts = (
   const options = plaid.map((p) => {
     const fitting = monarch.filter((m) => fits(p, m));
     // The two sources can name one bank differently. These are asked about, never picked.
-    const possible = monarch.filter((m) => sameKind(p, m) && !fits(p, m));
+    const possible = monarch.filter((m) => !m.unlisted && sameKind(p, m) && !fits(p, m));
     return { fitting: ranked(p, fitting), possible: ranked(p, possible) };
   });
   const picks = plaid.map((p, i) => settled(p, options[i]?.fitting ?? [])?.id);
@@ -78,7 +80,8 @@ export const matchAccounts = (
 };
 
 const resembles = (plaid: MatchableAccount, monarch: MatchableAccount) =>
-  fits(plaid, monarch) || (sameKind(plaid, monarch) && sameMask(plaid, monarch));
+  fits(plaid, monarch) ||
+  (!monarch.unlisted && sameKind(plaid, monarch) && sameMask(plaid, monarch));
 
 export const importedTwins = (
   arriving: MatchableAccount[],
@@ -86,5 +89,8 @@ export const importedTwins = (
   open: MatchableAccount[],
 ): string[] =>
   arriving
-    .filter((a) => earlier.some((m) => resembles(a, m)) || open.some((m) => sameKind(a, m)))
+    .filter(
+      (a) =>
+        earlier.some((m) => resembles(a, m)) || open.some((m) => !m.unlisted && sameKind(a, m)),
+    )
     .map((a) => a.id);
