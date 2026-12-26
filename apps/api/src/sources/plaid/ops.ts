@@ -137,6 +137,7 @@ export const previewRunUndo = async (
   id: string,
   now: Date,
 ) => {
+  if (id.startsWith(LINK_PREFIX)) return linkUndoRefusal(db, id, now);
   const found = await standing(db, id);
   if (found.kind !== "standing") return found;
   if (await isLocked(db, now)) return { kind: "sync_running" } as const;

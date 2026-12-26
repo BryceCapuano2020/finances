@@ -47,6 +47,7 @@ const open = async (page: Page, batches: unknown[]) => {
   const posts: string[] = [];
   await openLive(page, "/settings/activity", {
     "GET /api/changes": (r) => r.fulfill({ json: { batches, next: null } }),
+    [`GET /api/plaid/runs/link:${bank?.itemId}/undo`]: (r) => r.fulfill({ json: { ok: true } }),
     [`POST /api/plaid/runs/link:${bank?.itemId}/undo`]: (r) => {
       posts.push("run");
       return r.fulfill({ json: { skipped: [] } });

@@ -317,3 +317,22 @@ describe("a count that is not a number", () => {
     expect(res.status).toBe(409);
   });
 });
+
+describe("looking at a link's Undo beforehand", () => {
+  it("says what would be lost and writes nothing", async () => {
+    const world = await linked();
+    const look = async () => {
+      const res = await world.send("/runs/link:item-1/undo", undefined, "GET");
+      return { status: res.status, ...((await res.json()) as object) };
+    };
+    const clean = await dump(world.db);
+    expect(await look()).toEqual({ status: 200, ok: true });
+    expect(await dump(world.db)).toEqual(clean);
+    await note(world, "plaid:l1");
+    const noted = await dump(world.db);
+    expect(await look()).toMatchObject({ status: 409, edits: 1, droppable: true });
+    expect(await dump(world.db)).toEqual(noted);
+    await world.undo(1);
+    expect(await look()).toMatchObject({ status: 409, error: "Run was already undone" });
+  });
+});

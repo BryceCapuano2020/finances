@@ -196,11 +196,10 @@ export const defineConfirmUndoTests = () => {
             run,
           );
           await ui.undo.click();
-          if (run.id !== "run-a3") {
-            await expect(ui.row).toContainText("Removes accounts from");
-            await ui.confirm.click();
-          }
-          await expect(ui.row).toContainText("3 edits would be lost");
+          const does = run.id === "run-a3" ? "Pauses Example Bank until you resume it" : null;
+          await expect(ui.row.getByRole("status")).toHaveText(
+            `${does ?? "Removes accounts from Example Bank"}. 3 edits would be lost`,
+          );
           await expect(ui.undo).toHaveCount(0);
           await expect(ui.row.getByRole("button")).toHaveText(["Cancel", "Confirm undo"]);
           await expect(ui.cancel).toBeFocused();
@@ -211,7 +210,7 @@ export const defineConfirmUndoTests = () => {
             page.getByRole("status").filter({ hasText: "dropped 3 edits" }),
           ).toBeVisible();
           await expect(ui.row).not.toContainText("would be lost");
-          expect(ui.sent).toEqual([run.id === "run-a3" ? null : {}, { dropEdits: 3 }]);
+          expect(ui.sent).toEqual([null, { dropEdits: 3 }]);
         });
 
       test("shows the new number when it changed and asks again", async ({ page }) => {
