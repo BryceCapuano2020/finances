@@ -186,6 +186,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   return {
     transactions: countedMonth ? counted : demo ? snapshot.transactions : shownLive,
     done: local || done,
+    pagedTo: cursor.current?.date,
     loading,
     error,
     loadMore,

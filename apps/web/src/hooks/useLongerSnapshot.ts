@@ -21,7 +21,7 @@ export const readSaved = async (path: string): Promise<Snapshot> => {
   }
 };
 
-export const useLongerSnapshot = (wanted: boolean) => {
+export const useLongerSnapshot = (wanted: boolean, since?: string) => {
   const { snapshot, today, hiddenIds } = useData();
   const [read, setRead] = useState<{ of: Snapshot; longer: Snapshot | null }>();
   useEffect(() => {
@@ -30,14 +30,14 @@ export const useLongerSnapshot = (wanted: boolean) => {
     const keep = (longer: Snapshot | null) => {
       if (current) setRead({ of: snapshot, longer });
     };
-    readSaved(`/api/snapshot?from=${longerStart(today)}&to=${today}`).then(
+    readSaved(`/api/snapshot?from=${since ?? longerStart(today)}&to=${today}`).then(
       (s) => keep(presentAccounts(withoutTransactions(s, hiddenIds))),
       () => keep(null),
     );
     return () => {
       current = false;
     };
-  }, [wanted, snapshot, today, hiddenIds]);
+  }, [wanted, since, snapshot, today, hiddenIds]);
   const mine = wanted && read?.of === snapshot ? read : undefined;
   return {
     longer: mine?.longer ?? undefined,

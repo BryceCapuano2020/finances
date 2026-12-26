@@ -66,6 +66,7 @@ import { TipCard } from "./transactions/MerchantTip.tsx";
 import { Panel, PENDING_GONE } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { useHold } from "./transactions/useHold.ts";
+import { useListTotals } from "./transactions/useListTotals.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
@@ -189,8 +190,18 @@ export const Transactions = () => {
       !openId || pushed ? { ...state, txOpen: true } : null,
     );
   };
-  const { transactions, done, loading, error, loadMore, patch, renameAll, editLines, setTags } =
-    useTransactions(query, countedMonth);
+  const {
+    transactions,
+    done,
+    pagedTo,
+    loading,
+    error,
+    loadMore,
+    patch,
+    renameAll,
+    editLines,
+    setTags,
+  } = useTransactions(query, countedMonth);
   const [cursorId, setCursorId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -246,10 +257,47 @@ export const Transactions = () => {
   );
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const days = useMemo(() => (byCategory ? [] : groupByDay(filtered)), [filtered, byCategory]);
-  const sections = useMemo(
-    () => (byCategory ? categorySections(snapshot, filtered, deferredQuery.categoryIds) : []),
-    [filtered, snapshot, byCategory, deferredQuery.categoryIds],
-  );
+  const { counting, complete, whole, current } = useListTotals({
+    rows: filtered,
+    unread: done ? undefined : pagedTo,
+    pagedTo,
+    from: deferredQuery.from,
+    byCategory,
+  });
+  const sections = useMemo(() => {
+    if (!byCategory) return [];
+    if (done || !whole)
+      return categorySections(counting, filtered, deferredQuery.categoryIds).map((s) =>
+        done && complete(s.items) ? s : { ...s, group: { ...s.group, cents: 0 } },
+      );
+    const loaded = new Set(transactions.map((t) => t.id));
+    const unloaded = filterTransactions(
+      listedRows(counting, counting.transactions),
+      deferredQuery,
+      categories,
+      { titleOf, reviewQueueIds },
+    ).filter((t) => !loaded.has(t.id));
+    return categorySections(counting, [...filtered, ...unloaded], deferredQuery.categoryIds).map(
+      (s) => ({
+        ...s,
+        group: current ? s.group : { ...s.group, cents: 0 },
+        items: s.items.filter((t) => loaded.has(t.id)),
+      }),
+    );
+  }, [
+    byCategory,
+    done,
+    whole,
+    current,
+    complete,
+    counting,
+    filtered,
+    transactions,
+    deferredQuery,
+    categories,
+    titleOf,
+    reviewQueueIds,
+  ]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const toggleSection = useCallback(
     (key: string) =>
@@ -327,15 +375,15 @@ export const Transactions = () => {
   const daySpend = useMemo(
     () =>
       dayShown(
-        snapshot,
+        counting,
         shownDays.flatMap((g) => g.items),
         deferredQuery.categoryIds,
       ),
-    [snapshot, shownDays, deferredQuery.categoryIds],
+    [counting, shownDays, deferredQuery.categoryIds],
   );
   const parts = useMemo(
-    () => categoryParts(coreSnapshot(snapshot), filtered, deferredQuery.categoryIds),
-    [snapshot, filtered, deferredQuery.categoryIds],
+    () => categoryParts(coreSnapshot(counting), filtered, deferredQuery.categoryIds),
+    [counting, filtered, deferredQuery.categoryIds],
   );
 
   useEffect(() => {
@@ -663,7 +711,7 @@ export const Transactions = () => {
               today={today}
               key={g.date}
               group={g}
-              spendCents={daySpend.totals.get(g.date) ?? 0}
+              spendCents={complete(g.items) ? (daySpend.totals.get(g.date) ?? 0) : 0}
               shown={daySpend.rows}
               partial={daySpend.partial}
               {...rowProps(g.items)}
