@@ -22,7 +22,7 @@ struct UndoToast: View {
                     .task(id: notice) {
                         try? await Task.sleep(for: Self.shownFor)
                         guard !Task.isCancelled else { return }
-                        store.dismissNotice()
+                        store.dismissNotice(notice)
                     }
             } else if let undo = store.undoable {
                 HStack(spacing: 12) {
@@ -45,7 +45,7 @@ struct UndoToast: View {
                 .task(id: undo.token) {
                     try? await Task.sleep(for: Self.shownFor)
                     guard !Task.isCancelled else { return }
-                    store.dismissUndo()
+                    store.dismissUndo(token: undo.token)
                 }
             }
         }
