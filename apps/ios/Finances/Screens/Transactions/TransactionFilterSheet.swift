@@ -146,9 +146,9 @@ struct TransactionFilterSheet: View {
     ) -> some View {
         HStack {
             Text(label)
-            TextField("Any", text: text)
+            TextField("Any", text: text.asTyped)
                 .keyboardType(.decimalPad)
-                .ungrouping(text)
+                .ungrouping(text.asTyped)
                 .multilineTextAlignment(.trailing)
         }
         .onChange(of: text.wrappedValue) { _, typed in

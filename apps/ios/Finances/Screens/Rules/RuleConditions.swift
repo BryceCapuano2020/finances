@@ -37,14 +37,14 @@ struct RuleConditions: View {
                     .pickerStyle(.menu)
                     .labelsHidden()
                     .tint(.primary)
-                    TextField(draft.amountOp == "between" ? "From" : "Value", text: $draft.from)
+                    TextField(draft.amountOp == "between" ? "From" : "Value", text: $draft.from.asTyped)
                         .keyboardType(.decimalPad)
-                        .ungrouping($draft.from)
+                        .ungrouping($draft.from.asTyped)
                         .frame(minHeight: 44)
                     if draft.amountOp == "between" {
-                        TextField("To", text: $draft.to)
+                        TextField("To", text: $draft.to.asTyped)
                             .keyboardType(.decimalPad)
-                            .ungrouping($draft.to)
+                            .ungrouping($draft.to.asTyped)
                             .frame(minHeight: 44)
                     }
                 }
