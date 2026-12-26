@@ -83,11 +83,12 @@ export const Activity = () => {
   const newest = newestRunIds([...runs.values()]);
   const blockerFor = (key: string, own: ChangeBatch[]) => {
     const later = stuck === key ? laterBlocker(own, batches, nameOf) : null;
-    const batch = later?.by === "link" ? batches.find((b) => b.id === later.id) : undefined;
+    const batch = later?.by ? batches.find((b) => b.id === later.id) : undefined;
     const run = batch ? runs.get(runKey(batch)) : undefined;
-    return later && run && !run.undone && newest.has(run.key)
-      ? { ...later, name: `linking ${run.bank}`, by: null }
-      : later;
+    if (!later || !run || run.undone || !newest.has(run.key)) return later;
+    const sync = later.by === "sync";
+    const name = sync ? "the bank sync" : `linking ${run.bank}`;
+    return { ...later, name, by: null, end: sync ? "." : "" };
   };
   const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
   const pausedTime = (itemId: string) =>

@@ -119,8 +119,19 @@ const refusedUndo = async (page: Page) => {
   return first.getByRole("status");
 };
 
-test("a change the bank sync made later is said, with nothing to press", async ({ page }) => {
+test("a later bank sync that can be undone is named and jumped to", async ({ page }) => {
   await open(page, [fromBank("sync", "run-1"), closing("first", at)]);
+  const line = await refusedUndo(page);
+  await expect(line).toHaveText("Undo the bank sync, Nov 12 first.");
+  await line.getByRole("button", { name: "the bank sync, Nov 12" }).click();
+  const row = page.locator('[data-run="run-1"]');
+  await expect(row).toBeFocused();
+  await expect(row.getByRole("button", { name: /^Undo sync/ })).toBeVisible();
+});
+
+test("an older bank sync with no Undo is said, with nothing to press", async ({ page }) => {
+  const newer = { ...fromBank("newer", "run-2", "2030-11-13T12:00:00.000Z"), rows: [] };
+  await open(page, [newer, fromBank("sync", "run-1"), closing("first", at)]);
   const line = await refusedUndo(page);
   await expect(line).toHaveText("Changed by the bank sync, Nov 12. Cannot undo.");
   await expect(line.getByRole("button")).toHaveCount(0);
@@ -136,12 +147,13 @@ test("a later link that can be undone is named and jumped to", async ({ page }) 
 
 test("a later link with no Undo of its own is said, with nothing to press", async ({ page }) => {
   await open(page, [
-    fromBank("newer", "run-2", "2030-11-13T12:00:00.000Z"),
+    { ...fromBank("newer", "run-2", "2030-11-13T12:00:00.000Z"), rows: [] },
     { ...fromBank("relink", `link:${bank?.itemId}`), rows: [account("plaid:a")] },
     closing("first", at),
   ]);
   await expect(page.locator(`[data-run="link:${bank?.itemId}"]`)).toBeVisible();
   const line = await refusedUndo(page);
+  await expect(line).toHaveText("Changed by the bank link, Nov 12. Cannot undo.");
   await expect(line.getByRole("button")).toHaveCount(0);
 });
 
