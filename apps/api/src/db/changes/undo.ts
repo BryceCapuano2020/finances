@@ -28,6 +28,7 @@ export type UndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
+  | { kind: "relink" }
   | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
@@ -120,7 +121,7 @@ export interface UndoPlan {
 }
 
 export type Planned =
-  | { kind: "missing" | "sync" | "undone" }
+  | { kind: "missing" | "relink" | "sync" | "undone" }
   | { kind: "stale"; rows: ChangeRow[] }
   | { kind: "plan"; plan: UndoPlan };
 
@@ -136,6 +137,7 @@ export const planUndo = async (
 ): Promise<Planned> => {
   const batch = await changeBatch(db, id);
   if (!batch) return { kind: "missing" };
+  if (batch.relink && !batch.undoneBy && !options.allowSync) return { kind: "relink" };
   if (refusesSync(batch, options)) return { kind: "sync" };
   if (batch.undoneBy) return { kind: "undone" };
   const { fresh, skipped } = await splitStale(db, id, overlay);

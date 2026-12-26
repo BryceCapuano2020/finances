@@ -32,7 +32,7 @@ export const objectHistory: View = (context, params: Params = {}) => {
         what,
         actor: actor.kind === "rule" ? "Rule" : actor.name,
         state: b.undoneBy ? "Undone" : null,
-        undo: !b.undoneBy && !b.counts,
+        undo: !b.undoneBy && !b.counts && !b.relink,
       };
     }),
   };

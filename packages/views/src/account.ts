@@ -54,7 +54,7 @@ const history = (snapshot: Snapshot, { money }: Prepared, id: string, feed: Sour
       to: summary.to,
       actor: actor.kind === "rule" ? "Rule" : actor.name,
       undone: batch.undoneBy !== undefined,
-      canUndo: batch.undoneBy === undefined && !batch.counts,
+      canUndo: batch.undoneBy === undefined && !batch.counts && !batch.relink,
     };
   });
 };

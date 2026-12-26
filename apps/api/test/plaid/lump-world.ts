@@ -18,9 +18,9 @@ export const account = (id: string, current: number | null) => ({
   balances: { current, available: null, limit: null, iso_currency_code: "USD" },
 });
 
-export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
+export const lumpWorld = async (roth: number | null = 6000, whole = true, clock = () => NOW) => {
   const db = testD1();
-  const ledger = d1Ledger(db, () => NOW.toISOString());
+  const ledger = d1Ledger(db, () => clock().toISOString());
   const listed = [account("roth", roth), account("brokerage", 3000)];
   if (whole)
     await ledger.upsertAccounts([
@@ -46,7 +46,7 @@ export const lumpWorld = async (roth: number | null = 6000, whole = true) => {
       total_investment_transactions: 0,
     },
   });
-  const deps = { fetch: fake.fetchFn, now: () => NOW };
+  const deps = { fetch: fake.fetchFn, now: clock };
   const routes = plaidRoutes(deps);
   const env = plaidEnv(db);
   const send = async (path: string, body?: unknown) => {
