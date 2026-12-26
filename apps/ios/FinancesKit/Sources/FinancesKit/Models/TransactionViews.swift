@@ -8,10 +8,17 @@ public struct LabeledValue: Codable, Sendable, Equatable {
     public var value: String
 }
 
+public struct BankHit: Codable, Sendable, Equatable {
+    public var before: String
+    public var match: String
+    public var after: String
+}
+
 public struct TransactionRowData: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var title: String
     public var memo: String?
+    public var hit: BankHit?
     public var venmo: Bool
     public var date: String
     public var icon: String?
