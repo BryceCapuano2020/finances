@@ -18,6 +18,7 @@ export type SessionUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
+  | { kind: "relink" }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
@@ -88,7 +89,7 @@ export const undoSession = async (
   const skipped: ChangeRow[] = [];
   for (const id of ids) {
     const planned = await planUndo(db, id, options, overlay);
-    if (planned.kind === "sync") return { kind: "sync" };
+    if (planned.kind === "sync" || planned.kind === "relink") return { kind: planned.kind };
     if (planned.kind === "stale") skipped.push(...planned.rows);
     if (planned.kind === "plan") {
       plans.push(planned.plan);

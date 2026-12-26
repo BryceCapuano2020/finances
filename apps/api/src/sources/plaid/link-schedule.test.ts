@@ -73,7 +73,7 @@ describe("linking over an imported account", () => {
     expect(await entries(world.db)).toEqual(AFTER);
   });
 
-  it("moves them again when the undo is undone", async () => {
+  it("refuses to undo the undo, leaving them where they were", async () => {
     const world = await seeded();
     await confirm(world);
     await undo(world);
@@ -81,8 +81,9 @@ describe("linking over an imported account", () => {
     const undone = await world.db
       .prepare("SELECT id FROM change_batches WHERE undoes IS NOT NULL ORDER BY seq DESC")
       .all<{ id: string }>();
-    for (const { id } of undone.results) await ledger.undoChange(id, false);
-    expect(await entries(world.db)).toEqual(AFTER);
+    for (const { id } of undone.results)
+      expect(await ledger.undoChange(id, false)).toEqual({ kind: "relink" });
+    expect(await entries(world.db)).toEqual(BEFORE);
   });
 
   it("undoes the link after the owner edited a moved entry, keeping the edit", async () => {

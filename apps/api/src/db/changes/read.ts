@@ -33,7 +33,16 @@ interface BatchRow {
   session_id: string | null;
   tool: string | null;
   summary: string | null;
+  relink: number;
 }
+
+export const RELINK_SQL = `((b.session_id LIKE 'link:%' AND b.undone_by IS NOT NULL)
+  OR (json_extract(COALESCE(
+      (SELECT actor_json FROM change_batches WHERE id = b.undoes), b.actor_json), '$.kind') = 'sync'
+    AND EXISTS (SELECT 1 FROM change_batches u JOIN change_batches t ON t.id = u.undoes
+      WHERE u.at = b.at AND t.session_id LIKE 'link:%')))`;
+
+const BATCHES = `SELECT b.*, COALESCE(${RELINK_SQL}, 0) AS relink FROM change_batches b`;
 
 export const parseRecord = (json: string | null) =>
   json === null ? null : (JSON.parse(json) as ChangeRecord);
@@ -84,6 +93,7 @@ const toBatch = (b: BatchRow, rows: StoredRow[], runs: RunNames = new Map()): Ch
   ...(b.undone_by ? { undoneBy: b.undone_by } : {}),
   ...(b.run_owner ? { runOwner: b.run_owner } : {}),
   ...(b.undoes ? { undoes: b.undoes } : {}),
+  ...(b.relink ? { relink: true as const } : {}),
   ...(b.counts_json ? { counts: JSON.parse(b.counts_json) } : {}),
   ...(b.connection_id ? { connectionId: b.connection_id } : {}),
   ...(b.session_id ? { sessionId: b.session_id } : {}),
@@ -106,16 +116,13 @@ export const storedRows = async (db: D1Database, batchId: string) =>
   ).results;
 
 export const changeBatch = async (db: D1Database, id: string) => {
-  const b = await db
-    .prepare("SELECT * FROM change_batches WHERE id = ?")
-    .bind(id)
-    .first<BatchRow>();
+  const b = await db.prepare(`${BATCHES} WHERE b.id = ?`).bind(id).first<BatchRow>();
   return b && toBatch(b, await storedRows(db, id), await runNames(db, [b.session_id]));
 };
 
 const APP_CONNECTION = "app";
 
-const FILTERED = `SELECT * FROM change_batches WHERE seq < ?1
+const FILTERED = `${BATCHES} WHERE seq < ?1
   AND (?2 IS NULL OR (?2 = '${APP_CONNECTION}' AND connection_id IS NULL) OR connection_id = ?2)
   AND (?3 IS NULL OR tool = ?3)
   AND (?4 IS NULL OR session_id = ?4)
