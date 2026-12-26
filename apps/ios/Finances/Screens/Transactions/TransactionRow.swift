@@ -47,19 +47,36 @@ struct TransactionRow: View {
                     Text(row.category.text)
                         .foregroundStyle(row.category.tone == .caution ? Color.orange : .secondary)
                 }
-                if let memo = row.memo {
+                if row.hit == nil, let memo = row.memo {
                     Text(memo).truncationMode(.tail)
                 }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            if let hit = row.hit {
+                reason(hit)
+            }
             if !row.tags.isEmpty {
                 FlowLayout(spacing: 4) {
                     ForEach(row.tags, id: \.self) { Mark(text: $0) }
                 }
             }
         }
+    }
+
+    private func reason(_ hit: BankHit) -> some View {
+        ViewThatFits(in: .horizontal) {
+            marked(hit, after: hit.before).lineLimit(1)
+            marked(hit, after: hit.before.isEmpty ? "" : "…").lineLimit(2)
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    private func marked(_ hit: BankHit, after lead: String) -> Text {
+        let match = Text(hit.match).bold().foregroundStyle(Color.accentColor)
+        return Text("\(lead)\(match)\(hit.after)")
     }
 
     private func amounts(_ alignment: HorizontalAlignment) -> some View {
