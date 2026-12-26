@@ -81,6 +81,7 @@ export interface ChangeBatch {
   rows: ChangeRow[];
   undoneBy?: string;
   undoes?: string;
+  relink?: true;
   counts?: SyncCounts;
   connectionId?: string;
   runOwner?: string;

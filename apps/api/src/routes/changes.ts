@@ -1,4 +1,4 @@
-import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
+import { type ChangeFilter, OBJECT_KINDS, RELINK } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { DEPENDS, ROW_CHANGED } from "../db/write/preview.ts";
@@ -55,6 +55,8 @@ export const changeRoutes = (store: () => OverridableLedger) => {
     switch (outcome.kind) {
       case "missing":
         return notFound("session");
+      case "relink":
+        return conflict(RELINK);
       case "sync":
         return badRequest("undo sync runs from Connections");
       case "undone":
@@ -85,6 +87,8 @@ export const changeRoutes = (store: () => OverridableLedger) => {
     switch (outcome.kind) {
       case "missing":
         return notFound("change");
+      case "relink":
+        return conflict(RELINK);
       case "sync":
         return badRequest("undo the sync run");
       case "undone":
@@ -111,6 +115,8 @@ export const changeRoutes = (store: () => OverridableLedger) => {
     switch (outcome.kind) {
       case "missing":
         return notFound("change");
+      case "relink":
+        return conflict(RELINK);
       case "sync":
         return badRequest("undo the sync run");
       case "undone":

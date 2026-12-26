@@ -19,6 +19,7 @@ import {
   movedCents,
   movedTone,
   type NameOf,
+  RELINK,
   rowAmountCents,
   rowTone,
   sessionPending,
@@ -298,6 +299,7 @@ export const undoneAt = (batch: ChangeBatch, batches: ChangeBatch[]): string | n
 };
 
 const REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/link the bank again/i, RELINK],
   [/already undone/i, "Already undone"],
   [/cannot be undone on its own/i, "This cannot be undone on its own. Nothing was undone."],
 ];

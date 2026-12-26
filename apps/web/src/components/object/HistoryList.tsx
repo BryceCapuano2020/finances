@@ -65,7 +65,7 @@ const HistoryItem = ({
       </span>
       {batch.undoneBy ? (
         <span className="muted small">Undone</span>
-      ) : batch.counts ? null : (
+      ) : batch.counts || batch.relink ? null : (
         <Button
           className="obj-reveal"
           disabled={busy}

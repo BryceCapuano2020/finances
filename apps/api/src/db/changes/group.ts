@@ -7,6 +7,7 @@ import { changedBetween, redoSplit, rewrittenBetween, withMergedLines } from "./
 import {
   changeBatch,
   parseRecord,
+  RELINK_SQL,
   readInFull,
   type StoredRow,
   storedRows,
@@ -21,6 +22,7 @@ export type GroupUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
+  | { kind: "relink" }
   | { kind: "stale"; rows: ChangeRow[]; raced?: true; depends?: true }
   | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
@@ -29,10 +31,11 @@ const ordered = async (db: D1Database, ids: string[]) =>
   (
     await db
       .prepare(
-        "SELECT id, undone_by, actor_json FROM change_batches WHERE id IN (SELECT value FROM json_each(?)) ORDER BY seq",
+        `SELECT b.id, b.undone_by, b.actor_json, COALESCE(${RELINK_SQL}, 0) AS relink FROM change_batches b
+         WHERE b.id IN (SELECT value FROM json_each(?)) ORDER BY b.seq`,
       )
       .bind(JSON.stringify(ids))
-      .all<{ id: string; undone_by: string | null; actor_json: string }>()
+      .all<{ id: string; undone_by: string | null; actor_json: string; relink: number }>()
   ).results;
 
 const rowKey = (r: StoredRow) => `${r.tbl}${r.key_json}`;
@@ -70,6 +73,7 @@ export const undoGroup = async (
   if (found.length !== ids.length) return { kind: "missing" };
   const newest = found.at(-1);
   if (!newest) return { kind: "missing" };
+  if (found.some((b) => b.relink && !b.undone_by)) return { kind: "relink" };
   if (found.some((b) => JSON.parse(b.actor_json).kind === "sync")) return { kind: "sync" };
   if (found.some((b) => b.undone_by)) return { kind: "undone" };
   const batchRows = await Promise.all(found.map((b) => storedRows(db, b.id)));

@@ -1,4 +1,4 @@
-import type { ChangeBatch, ChangeRow } from "@finances/core";
+import { type ChangeBatch, type ChangeRow, RELINK } from "@finances/core";
 import { DEPENDS } from "../../../db/write/preview.ts";
 import { accountScope } from "../../account-scope.ts";
 import { defineWriteTool, type Outcome, ok, type ToolContext } from "../../contract.ts";
@@ -42,6 +42,7 @@ const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => 
     return (await othersRun(ctx, changeId)) ?? refuse("not_found", "No change with that id");
   const outcome = await ctx.ledger.undoChange(changeId, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with that id");
+  if (outcome.kind === "relink") return refuse("sync_not_undoable", RELINK);
   if (outcome.kind === "sync")
     return refuse("sync_not_undoable", "Bank sync changes cannot be undone");
   if (outcome.kind === "undone") return refuse("already_undone", "This change was already undone");
@@ -58,6 +59,7 @@ const previewGroup = async (ctx: ToolContext, ids: string[]): Promise<Preview> =
     return refuse("not_found", "No change with one of those ids");
   const outcome = await ctx.ledger.undoGroup(ids, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with one of those ids");
+  if (outcome.kind === "relink") return refuse("sync_not_undoable", RELINK);
   if (outcome.kind === "sync")
     return refuse("sync_not_undoable", "Bank sync changes cannot be undone");
   if (outcome.kind === "undone")
@@ -76,6 +78,7 @@ const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Prev
     return refuse("not_found", "No session with that id");
   const outcome = await ctx.ledger.undoSession(sessionId, { dryRun: true });
   if (outcome.kind === "missing") return refuse("not_found", "No session with that id");
+  if (outcome.kind === "relink") return refuse("sync_not_undoable", RELINK);
   if (outcome.kind === "sync")
     return refuse("sync_not_undoable", "Bank sync sessions cannot be undone here");
   if (outcome.kind === "undone") return refuse("already_undone", "This session was already undone");
