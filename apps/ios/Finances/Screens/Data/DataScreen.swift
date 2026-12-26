@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DataScreen: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.openURL) private var openURL
     @State private var busy: ExportFile?
     @State private var shared: SharedFile?
     @State private var error: String?
@@ -31,6 +32,7 @@ struct DataScreen: View {
                 if store.demo { EmptyLine(text: "Not in demo") }
                 if let error { ErrorLine(text: error) }
             }
+            deletion
         }
         .navigationTitle("Data")
         .navigationBarTitleDisplayMode(.inline)
@@ -43,6 +45,24 @@ struct DataScreen: View {
             running?.cancel()
             busy = nil
             folder.clear()
+        }
+    }
+
+    private var deletion: some View {
+        let page = store.webPage("settings/data")
+        return Section("Delete") {
+            Button {
+                if let page { openURL(page) }
+            } label: {
+                HStack {
+                    Text("Delete all data").foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "arrow.up.forward")
+                }
+                .frame(minHeight: 36)
+            }
+            .disabled(page == nil)
+            .accessibilityHint("Opens the web page")
         }
     }
 
