@@ -60,7 +60,8 @@ struct AddEntrySheet: View {
         @Bindable var model = model
         Section {
             LabeledContent("Amount") {
-                TextField("Amount", text: $model.form.amount)
+                TextField("0", text: $model.form.amount)
+                    .accessibilityLabel("Amount")
                     .keyboardType(.decimalPad)
                     .ungrouping($model.form.amount)
                     .multilineTextAlignment(.trailing)
@@ -75,7 +76,8 @@ struct AddEntrySheet: View {
         }
         Section {
             LabeledContent("Merchant") {
-                TextField("Merchant", text: $model.form.merchant)
+                TextField("", text: $model.form.merchant)
+                    .accessibilityLabel("Merchant")
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
@@ -100,7 +102,8 @@ struct AddEntrySheet: View {
             .tint(.primary)
             if let label = view.nowLabel {
                 LabeledContent(label) {
-                    TextField(label, text: $model.form.now)
+                    TextField("0", text: $model.form.now)
+                        .accessibilityLabel(label)
                         .keyboardType(.decimalPad)
                         .ungrouping($model.form.now)
                         .multilineTextAlignment(.trailing)
