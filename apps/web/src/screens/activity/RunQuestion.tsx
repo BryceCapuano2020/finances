@@ -35,14 +35,26 @@ const showBatch = (id: string) => {
   row?.focus();
 };
 
-export const UndoFirst = ({ blocker: { id = "", name, date = "" } }: { blocker: Blocker }) => (
+export type LaterStep = Blocker & { by?: "sync" | "link" | null };
+
+export const UndoFirst = ({
+  blocker: { id = "", name, date = "", by },
+}: {
+  blocker: LaterStep;
+}) => (
   <div className="act-ask">
     <span role="status">
-      Undo{" "}
-      <button type="button" className="act-jump" onClick={() => showBatch(id)}>
-        {name}, {dayLabel(date)}
-      </button>{" "}
-      first
+      {by ? (
+        `Changed by the bank ${by}, ${dayLabel(date)}. Cannot undo.`
+      ) : (
+        <>
+          Undo{" "}
+          <button type="button" className="act-jump" onClick={() => showBatch(id)}>
+            {name}, {dayLabel(date)}
+          </button>{" "}
+          first
+        </>
+      )}
     </span>
   </div>
 );
