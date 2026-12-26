@@ -99,14 +99,10 @@ final class ActivityModel {
     var asked: RunAsk.Asked? { ask.asked }
 
     func act(_ action: ActivityAction, _ store: AppStore) async {
-        guard busy == nil else { return }
+        guard busy == nil, !ask.asks(action) else { return }
         busy = action.op
         defer { busy = nil }
-        if store.demo {
-            ops.append(action.op)
-            show(await store.activityDemo(ops)?.toast)
-            return
-        }
+        guard !store.demo else { return await rehearse(action.op, store) }
         do {
             if action.op.kind == "run" {
                 let result = try await ask.undo(action, in: store)
@@ -124,6 +120,10 @@ final class ActivityModel {
         guard busy == nil else { return }
         busy = op
         defer { busy = nil }
+        guard !store.demo else {
+            ask.cancel()
+            return await rehearse(op, store)
+        }
         do {
             let result = try await ask.confirmRunUndo(in: store)
             await settle(op, result.map { ($0.ok, $0.skipped, $0.toast) }, store)
@@ -134,6 +134,11 @@ final class ActivityModel {
 
     func cancel() {
         ask.cancel()
+    }
+
+    private func rehearse(_ op: ActivityOp, _ store: AppStore) async {
+        ops.append(op)
+        show(await store.activityDemo(ops)?.toast)
     }
 
     private func settle(_ op: ActivityOp, _ result: (ok: Bool, skipped: Int, toast: String?)?, _ store: AppStore) async {

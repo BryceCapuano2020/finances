@@ -4,7 +4,7 @@ import Observation
 public struct RunUndoView: Codable, Sendable, Equatable {
     public struct Confirm: Codable, Sendable, Equatable {
         public var path: String
-        public var body: String
+        public var body: String?
     }
 
     public struct Blocker: Codable, Sendable, Equatable {
@@ -43,6 +43,16 @@ public final class RunAsk {
     private var sending = false
 
     public init() {}
+
+    public func asks(_ action: ActivityAction) -> Bool {
+        guard !sending, let question = action.ask else { return false }
+        let view = RunUndoView(
+            ok: false, skipped: 0, asking: question,
+            confirm: RunUndoView.Confirm(path: action.path, body: action.body), blockers: []
+        )
+        asked = Asked(run: action.op.id, view: view, action: action)
+        return true
+    }
 
     public func undo(_ action: ActivityAction, in store: AppStore) async throws -> RunUndoView? {
         guard !sending else { return nil }
