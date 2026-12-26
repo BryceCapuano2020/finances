@@ -9,13 +9,14 @@ import { useConnectionName } from "../hooks/useConnectionName.ts";
 import { useResume } from "../hooks/useResume.ts";
 import {
   dayLabel,
+  dayOf,
   entriesByDay,
   groupId,
   isRunBatch,
   laterBlocker,
   shownBatches,
 } from "../lib/activity.ts";
-import { newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
+import { newestRunIds, runBatchOnRow, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
 import { GroupRow } from "./activity/GroupRow.tsx";
@@ -86,10 +87,12 @@ export const Activity = () => {
     const later = stuck === key ? laterBlocker(own, batches, nameOf) : null;
     const batch = later?.by ? batches.find((b) => b.id === later.id) : undefined;
     const run = batch ? runs.get(runKey(batch)) : undefined;
-    if (!later || !run || run.undone || !newest.has(run.key)) return later;
-    const sync = later.by === "sync";
-    const name = sync ? "the bank sync" : `linking ${run.bank}`;
-    return { ...later, name, by: null, end: sync ? "." : "" };
+    const first = run && !run.undone ? runBatchOnRow(run, own, batches, runs, newest) : undefined;
+    const target = first ? runs.get(runKey(first)) : undefined;
+    if (!later || !first || !target) return later;
+    const sync = target.linked === null;
+    const name = sync ? "the bank sync" : `linking ${target.bank}`;
+    return { ...later, id: first.id, date: dayOf(first.at), name, by: null, end: sync ? "." : "" };
   };
   const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
   const pausedTime = (itemId: string) =>
@@ -176,6 +179,7 @@ export const Activity = () => {
                   onUndo={undo}
                   onRedo={redo}
                   onUndoSession={undoSession}
+                  blockerFor={blockerFor}
                 />
               ) : (
                 <BatchRow

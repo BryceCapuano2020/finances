@@ -62,6 +62,7 @@ export const syncRuns = (db: D1Database) => ({
     const row = await db
       .prepare(
         `SELECT * FROM plaid_sync_runs WHERE item_id = ? AND undone_at IS NULL
+           AND EXISTS (SELECT 1 FROM change_batches WHERE session_id = plaid_sync_runs.id)
          ORDER BY started_at DESC, rowid DESC LIMIT 1`,
       )
       .bind(itemId)

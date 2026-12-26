@@ -1,6 +1,6 @@
 import type { SyncRunView } from "@finances/views/activity/sync-runs";
 
-export { newestRunIds, runView, runWords } from "@finances/views/activity/sync-runs";
+export { newestRunIds, runBatchOnRow, runView, runWords } from "@finances/views/activity/sync-runs";
 export type { SyncRunView };
 
 export interface Blocker {

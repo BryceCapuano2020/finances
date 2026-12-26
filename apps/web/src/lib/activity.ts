@@ -7,6 +7,7 @@ export {
   applyGroupUndo,
   applyUndo,
   dayLabel,
+  dayOf,
   demoUndo,
   entriesByDay,
   feedTitle,

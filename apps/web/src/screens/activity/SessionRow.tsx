@@ -1,5 +1,6 @@
 import { type ChangeBatch, type NameOf, runSummary } from "@finances/core";
 import { Bot } from "lucide-react";
+import type { ComponentProps } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { useGradual } from "../../hooks/useGradual.ts";
@@ -17,6 +18,7 @@ export const SessionRow = ({
   onUndo,
   onRedo,
   onUndoSession,
+  blockerFor,
 }: {
   sessionId: string;
   batches: ChangeBatch[];
@@ -27,6 +29,10 @@ export const SessionRow = ({
   onUndo: (batch: ChangeBatch) => void;
   onRedo: (batch: ChangeBatch) => void;
   onUndoSession: (sessionId: string) => void;
+  blockerFor: (
+    key: string,
+    own: ChangeBatch[],
+  ) => Exclude<ComponentProps<typeof BatchRow>["blocker"], undefined>;
 }) => {
   const first = batches[0];
   const name = first ? actorView(first.actor).name : "Agent";
@@ -70,6 +76,7 @@ export const SessionRow = ({
             nameOf={nameOf}
             busy={busyId === batch.id}
             skipped={skipped[batch.id] ?? 0}
+            blocker={blockerFor(batch.id, [batch])}
             onUndo={onUndo}
             onRedo={onRedo}
           />
