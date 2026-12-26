@@ -124,7 +124,7 @@ export const timeLabel = (at: string): string => {
   return `${hour}:${pad(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`;
 };
 
-const dayOf = (at: string): string => {
+export const dayOf = (at: string): string => {
   const d = clock(at);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
