@@ -61,6 +61,30 @@ describe("transaction list", () => {
     ]);
   });
 
+  it("heads no group with an excepted part of a split", () => {
+    const row = snapshot.transactions.find((t) => t.amountCents < -200 && !t.splits);
+    const [left, kept] = snapshot.categories.filter((c) => c.kind === "expense");
+    if (!row || !left || !kept) throw new Error("demo data");
+    const split = {
+      ...snapshot,
+      transactions: [
+        {
+          ...row,
+          categoryId: left.id,
+          splits: [
+            { id: `${row.id}-a`, categoryId: left.id, amountCents: -100 },
+            { id: `${row.id}-b`, categoryId: kept.id, amountCents: row.amountCents + 100 },
+          ],
+        },
+      ],
+    };
+    const view = views.transactions?.(
+      { snapshot: split, today: DEMO_TODAY },
+      { query: { exceptCategoryIds: [left.id] }, group: "category" },
+    ) as { groups: { title: string }[]; total: unknown };
+    expect(view.groups.map((g) => g.title)).toEqual([kept.name]);
+  });
+
   it("counts the review queue the way the Review card does", () => {
     expect(ask("reviewCount").count).toBe(ask("review").count.value);
   });

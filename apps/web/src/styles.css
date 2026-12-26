@@ -1597,12 +1597,40 @@ button.chip[aria-pressed="true"] {
 .menu-option:hover,
 .menu-option:focus-visible,
 .menu-popover .menu-option[aria-selected="true"],
-.menu-popover .menu-option[aria-pressed="true"] {
+.menu-popover .menu-option[aria-pressed="true"],
+.menu-popover .menu-option[aria-checked="true"] {
   background: var(--surface-2);
   outline: 0;
 }
 .menu-popover .menu-option[aria-selected="true"],
-.menu-popover .menu-option[aria-pressed="true"] {
+.menu-popover .menu-option[aria-pressed="true"],
+.menu-popover .menu-option[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.menu-modes {
+  position: sticky;
+  top: calc(-1 * var(--s1));
+  z-index: 1;
+  margin-top: calc(-1 * var(--s1));
+  padding-block: var(--s1);
+  background: var(--surface);
+  display: flex;
+  gap: var(--s1);
+  border-bottom: 1px solid var(--line);
+}
+.menu-mode {
+  flex: 1;
+  min-height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+.menu-mode[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -2561,7 +2589,8 @@ div.stale {
   .switch {
     min-height: 44px;
   }
-  .menu-option {
+  .menu-option,
+  .menu-mode {
     min-height: 44px;
   }
   .t.fund-grid,

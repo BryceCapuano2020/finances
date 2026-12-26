@@ -6,8 +6,10 @@ import {
   isIsoMonth,
   listedSpentCents,
   MAX_ROWS_PER_CALL,
+  merchantNames,
   paybackNet,
   type TransactionQuery,
+  wantedCategoryIds,
 } from "@finances/core";
 import { Plus, X } from "lucide-react";
 import {
@@ -42,7 +44,13 @@ import {
   queryToParams,
   withGrouping,
 } from "../lib/hashRoute.ts";
-import { coreSnapshot, displayName, neverPosted, type Transaction } from "../lib/merchant.ts";
+import {
+  coreSnapshot,
+  coreTransactions,
+  displayName,
+  neverPosted,
+  type Transaction,
+} from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import type { Entry } from "../lib/renderedPrefix.ts";
@@ -54,6 +62,7 @@ import {
   listedRows,
   neighborId,
   sameQuery,
+  UNCATEGORIZED,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
 import { cancelScrollRestore, readLocation, setParams, useLocation } from "../router.ts";
@@ -104,6 +113,10 @@ export const Transactions = () => {
   );
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
+  const merchants = useMemo(
+    () => merchantNames(coreTransactions(snapshot.transactions)),
+    [snapshot.transactions],
+  );
   const links = snapshot.paybackLinks ?? [];
   const editors = useEditors();
   const { params } = useLocation();
@@ -116,7 +129,7 @@ export const Transactions = () => {
     () =>
       accountFilterOptions(
         { accounts: allAccounts, transactions: snapshot.transactions },
-        rawQuery.accountIds,
+        rawQuery.accountIds ?? rawQuery.exceptAccountIds,
       ),
     [allAccounts, snapshot.transactions, rawQuery],
   );
@@ -124,7 +137,7 @@ export const Transactions = () => {
     () =>
       knownIdsOnly(rawQuery, {
         accountIds: new Set(accounts.flatMap((a) => a.accountIds)),
-        categoryIds: new Set(categories.map((c) => c.id)),
+        categoryIds: new Set([UNCATEGORIZED.id, ...categories.map((c) => c.id)]),
         tagIds: new Set(tags.map((t) => t.id)),
       }),
     [rawQuery, accounts, categories, tags],
@@ -257,6 +270,10 @@ export const Transactions = () => {
   );
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const days = useMemo(() => (byCategory ? [] : groupByDay(filtered)), [filtered, byCategory]);
+  const wanted = useMemo(
+    () => wantedCategoryIds(deferredQuery, snapshot.categories),
+    [deferredQuery, snapshot.categories],
+  );
   const { counting, complete, whole, current } = useListTotals({
     rows: filtered,
     unread: done ? undefined : pagedTo,
@@ -267,7 +284,7 @@ export const Transactions = () => {
   const sections = useMemo(() => {
     if (!byCategory) return [];
     if (done || !whole)
-      return categorySections(counting, filtered, deferredQuery.categoryIds).map((s) =>
+      return categorySections(counting, filtered, wanted).map((s) =>
         done && complete(s.items) ? s : { ...s, group: { ...s.group, cents: 0 } },
       );
     const loaded = new Set(transactions.map((t) => t.id));
@@ -277,13 +294,11 @@ export const Transactions = () => {
       categories,
       { titleOf, reviewQueueIds },
     ).filter((t) => !loaded.has(t.id));
-    return categorySections(counting, [...filtered, ...unloaded], deferredQuery.categoryIds).map(
-      (s) => ({
-        ...s,
-        group: current ? s.group : { ...s.group, cents: 0 },
-        items: s.items.filter((t) => loaded.has(t.id)),
-      }),
-    );
+    return categorySections(counting, [...filtered, ...unloaded], wanted).map((s) => ({
+      ...s,
+      group: current ? s.group : { ...s.group, cents: 0 },
+      items: s.items.filter((t) => loaded.has(t.id)),
+    }));
   }, [
     byCategory,
     done,
@@ -294,6 +309,7 @@ export const Transactions = () => {
     filtered,
     transactions,
     deferredQuery,
+    wanted,
     categories,
     titleOf,
     reviewQueueIds,
@@ -331,11 +347,8 @@ export const Transactions = () => {
     else if (window.scrollY > 0) window.scrollTo(0, 0);
   }, [queryText]);
   const spent = useMemo(
-    () =>
-      countedMonth
-        ? listedSpentCents(coreSnapshot(snapshot), filtered, deferredQuery.categoryIds)
-        : 0,
-    [filtered, snapshot, countedMonth, deferredQuery.categoryIds],
+    () => (countedMonth ? listedSpentCents(coreSnapshot(snapshot), filtered, wanted) : 0),
+    [filtered, snapshot, countedMonth, wanted],
   );
   const opened = transactions.find((t) => t.id === openId);
   const openedCharges = useMemo(
@@ -377,13 +390,13 @@ export const Transactions = () => {
       dayShown(
         counting,
         shownDays.flatMap((g) => g.items),
-        deferredQuery.categoryIds,
+        wanted,
       ),
-    [counting, shownDays, deferredQuery.categoryIds],
+    [counting, shownDays, wanted],
   );
   const parts = useMemo(
-    () => categoryParts(coreSnapshot(counting), filtered, deferredQuery.categoryIds),
-    [counting, filtered, deferredQuery.categoryIds],
+    () => categoryParts(coreSnapshot(counting), filtered, wanted),
+    [counting, filtered, wanted],
   );
 
   useEffect(() => {
@@ -668,6 +681,7 @@ export const Transactions = () => {
         accounts={accounts}
         categories={categories}
         tags={tags}
+        merchants={merchants}
         savedFilters={savedFilters}
         grouping={grouping}
         onGrouping={(next) => changeView(withGrouping(params, next), "push")}

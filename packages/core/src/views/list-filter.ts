@@ -47,6 +47,11 @@ export const wantedCategoryIds = (
       )
     : categoryIds;
 
+export const merchantNames = (rows: readonly Transaction[]): string[] =>
+  [...new Set(rows.map((t) => String(t.merchant)).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+
 const partCategoryIds = (t: Listed): string[] =>
   t.splits?.length ? t.splits.map((line) => line.categoryId ?? "") : [t.categoryId ?? ""];
 

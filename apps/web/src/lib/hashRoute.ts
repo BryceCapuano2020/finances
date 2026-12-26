@@ -189,12 +189,21 @@ const number = (value: string | null): number | undefined => {
   return Number.isInteger(n) ? n : undefined;
 };
 
+const LIST_PARAMS = [
+  ["merchant", "merchants"],
+  ["xacct", "exceptAccountIds"],
+  ["xcat", "exceptCategoryIds"],
+  ["xtag", "exceptTagIds"],
+  ["xmerchant", "exceptMerchants"],
+] as const;
+
 export const queryToParams = (q: TransactionQuery): URLSearchParams => {
   const p = new URLSearchParams();
   if (q.text?.trim()) p.set("q", q.text);
   for (const id of q.accountIds ?? []) p.append("acct", id);
   for (const id of q.categoryIds ?? []) p.append("cat", id);
   for (const id of q.tagIds ?? []) p.append("tag", id);
+  for (const [name, key] of LIST_PARAMS) for (const id of q[key] ?? []) p.append(name, id);
   if (q.minCents !== undefined) p.set("min", String(q.minCents));
   if (q.maxCents !== undefined) p.set("max", String(q.maxCents));
   if (q.from) p.set("from", q.from);
@@ -211,6 +220,7 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   if (p.has("acct")) query.accountIds = p.getAll("acct");
   if (p.has("cat")) query.categoryIds = p.getAll("cat");
   if (p.has("tag")) query.tagIds = p.getAll("tag");
+  for (const [name, key] of LIST_PARAMS) if (p.has(name)) query[key] = p.getAll(name);
   const min = number(p.get("min"));
   const max = number(p.get("max"));
   if (min !== undefined) query.minCents = min;
