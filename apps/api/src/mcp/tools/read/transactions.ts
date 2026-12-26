@@ -21,9 +21,12 @@ import {
   arg as s,
   sourceMerchantOf,
   type Transaction,
+  type TransactionQuery,
   transactionObject,
+  wantedCategoryIds,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
+import { filedUnder } from "../write/refs.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";
 import { activityOfRule } from "./pages.ts";
@@ -92,6 +95,14 @@ const input = s.obj({
   account: s.describe(s.opt(s.arr(s.str(), 50)), "Account ids or names."),
   category: s.describe(s.opt(s.arr(s.str(), 50)), "Category ids or names."),
   tag: s.describe(s.opt(s.arr(s.str(), 50)), "Tag ids or names."),
+  except_account: s.describe(s.opt(s.arr(s.str(), 50)), "Leaves out these accounts."),
+  except_category: s.describe(
+    s.opt(s.arr(s.str(), 50)),
+    'Leaves out these categories. A split row stays if a part is outside them. "Uncategorized" names rows with none.',
+  ),
+  except_tag: s.describe(s.opt(s.arr(s.str(), 50)), "Leaves out rows with any of these tags."),
+  merchants: s.describe(s.opt(s.arr(s.str(), 50)), "Only these merchants, by exact name."),
+  except_merchants: s.describe(s.opt(s.arr(s.str(), 50)), "Leaves out these merchants."),
   amount: s.describe(
     s.opt(s.obj({ min_cents: s.opt(s.cents()), max_cents: s.opt(s.cents()) })),
     "Bounds on the size of the amount, in cents, ignoring sign.",
@@ -157,15 +168,14 @@ const inCountedList = (
   snapshot: Snapshot,
   rows: Transaction[],
   month: IsoMonth,
-  categoryIds: string[] | undefined,
-  text: string | undefined,
+  query: Pick<TransactionQuery, "categoryIds" | "exceptCategoryIds" | "text">,
   accounts: readonly Account[],
 ) => {
   const institutions = new Map(accounts.map((a) => [a.id, a.institution]));
   const counted = countedByParent(snapshot, [month]);
   return filterTransactions(
     rows.filter((t) => counted.has(t.id)),
-    { ...(categoryIds ? { categoryIds } : {}), ...(text ? { text } : {}) },
+    query,
     snapshot.categories,
     { titleOf: (t) => rowTitle(t, institutions.get(t.accountId)).title },
   );
@@ -240,7 +250,10 @@ export const searchTransactions = readTool({
     const query = JSON.stringify(filters);
     const offset = readCursor(cursor, query);
     const limit = pageLimit(asked);
-    const answer = async (found: Transaction[], categoryIds?: string[]) => {
+    const answer = async (
+      found: Transaction[],
+      categories: Pick<TransactionQuery, "categoryIds" | "exceptCategoryIds"> = {},
+    ) => {
       const snapshot = await snapshotFor(ctx, found);
       const listed = args.ids ? found : onScreen(snapshot, found, args.direction);
       const named = args.merchant;
@@ -261,8 +274,7 @@ export const searchTransactions = readTool({
             snapshot,
             ofRule,
             month,
-            categoryIds,
-            args.text,
+            { ...categories, ...(args.text ? { text: args.text } : {}) },
             await ctx.ledger.accounts(),
           )
         : ofRule;
@@ -271,7 +283,11 @@ export const searchTransactions = readTool({
       const page = matched.slice(offset, offset + limit + 1).map(present);
       return {
         currency: CURRENCY,
-        spent_total_cents: listedSpentCents(snapshot, matched, categoryIds),
+        spent_total_cents: listedSpentCents(
+          snapshot,
+          matched,
+          wantedCategoryIds(categories, snapshot.categories),
+        ),
         ...paginate(page, { limit, offset, query }),
       };
     };
@@ -288,14 +304,27 @@ export const searchTransactions = readTool({
     const accounts = await ctx.ledger.accounts();
     const named = resolveAll(args.account, accountNames(accounts), "account");
     const accountIds = named && withMergedAccounts(accounts, named);
-    const categoryIds = resolveAll(args.category, reference.categories, "category");
+    const exceptNamed = resolveAll(args.except_account, accountNames(accounts), "account");
+    const exceptAccountIds = exceptNamed && withMergedAccounts(accounts, exceptNamed);
+    const filed = filedUnder(reference.categories);
+    const categoryIds = resolveAll(args.category, filed, "category");
+    const exceptCategoryIds = resolveAll(args.except_category, filed, "category");
+    const categories = {
+      ...(categoryIds ? { categoryIds } : {}),
+      ...(exceptCategoryIds ? { exceptCategoryIds } : {}),
+    };
     const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
+    const exceptTagIds = resolveAll(args.except_tag, reference.tags ?? [], "tag");
     const matched = await searched(ctx, {
       limit: EVERY_ROW,
       ...(args.text && !args.counted_month ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),
-      ...(categoryIds && !args.counted_month ? { categoryIds } : {}),
+      ...(args.counted_month ? {} : categories),
       ...(tagIds ? { tagIds } : {}),
+      ...(exceptAccountIds ? { exceptAccountIds } : {}),
+      ...(exceptTagIds ? { exceptTagIds } : {}),
+      ...(args.merchants ? { merchants: args.merchants } : {}),
+      ...(args.except_merchants ? { exceptMerchants: args.except_merchants } : {}),
       ...(args.amount?.min_cents === undefined ? {} : { minCents: args.amount.min_cents }),
       ...(args.amount?.max_cents === undefined ? {} : { maxCents: args.amount.max_cents }),
       ...(args.direction ? { direction: args.direction } : {}),
@@ -305,6 +334,6 @@ export const searchTransactions = readTool({
       ...(args.include_closed === false ? { openOnly: true } : {}),
       ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
-    return answer(args.reviewed === false ? matched.filter(inReviewQueue) : matched, categoryIds);
+    return answer(args.reviewed === false ? matched.filter(inReviewQueue) : matched, categories);
   },
 });

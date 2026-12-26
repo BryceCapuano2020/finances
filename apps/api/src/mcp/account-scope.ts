@@ -34,8 +34,8 @@ const rawAccounts = (row: ChangeRow): string[] =>
 
 const namedAccounts = (json: JsonValue | undefined): string[] => {
   if (typeof json !== "string") return [];
-  const parsed = JSON.parse(json) as { accountIds?: string[] };
-  return parsed.accountIds ?? [];
+  const parsed = JSON.parse(json) as { accountIds?: string[]; exceptAccountIds?: string[] };
+  return [...(parsed.accountIds ?? []), ...(parsed.exceptAccountIds ?? [])];
 };
 
 // The accounts in a stored value: the whole row, or the one changed field.

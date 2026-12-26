@@ -382,7 +382,11 @@ export const deleteItemTool = commandTool({
       if (!visibleFilters(ctx, filters).some((f) => f.id === args.id))
         return refuse("not_found", "saved filter not found");
       const filter = filters.find((f) => f.id === args.id);
-      return reachesOutside(ctx, filter?.query.accountIds) ? fail(HOUSEHOLD_RULE) : ok(args);
+      const reaches = [
+        ...(filter?.query.accountIds ?? []),
+        ...(filter?.query.exceptAccountIds ?? []),
+      ];
+      return reachesOutside(ctx, reaches) ? fail(HOUSEHOLD_RULE) : ok(args);
     }
     if (limited(ctx)) return fail(HOUSEHOLD_WIDE);
     const tagged = await ctx.ledger.transactions({ tagIds: [args.id], limit: 10_000 });

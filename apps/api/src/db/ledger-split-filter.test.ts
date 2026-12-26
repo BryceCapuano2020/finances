@@ -1,4 +1,9 @@
-import { splitTransaction, type Transaction } from "@finances/core";
+import {
+  filterTransactions,
+  splitTransaction,
+  type Transaction,
+  type TransactionQuery,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -99,5 +104,41 @@ describe("transaction filters on split rows", () => {
     const cents = Math.abs(line?.amountCents ?? 0);
     const byText = await ledger.transactions({ ...everything, text: String(cents / 100) });
     expect(byText.map((t) => t.id)).toContain(split?.id);
+  });
+
+  it("leaves out what is excepted, exactly as the list in the app does", async () => {
+    for (const seed of [31, 32, 33, 34, 35, 36]) {
+      const { ledger, pick } = await seeded(seed);
+      const tag = await ledger.createTag("Trip");
+      for (let i = 0; i < 14; i += 3) await ledger.setTransactionTags(`t${i}`, [tag.id]);
+      const all = await ledger.transactions(everything);
+      const some = (from: string[]) => from.filter(() => pick(3) === 0);
+      const categories = CATEGORIES.map((id) => makeCategory({ id, name: `Name ${id}` }));
+      for (let round = 0; round < 10; round++) {
+        const query: TransactionQuery = {
+          exceptCategoryIds: some([...CATEGORIES, ""]),
+          categoryIds: pick(3) === 0 ? some(CATEGORIES) : [],
+          exceptAccountIds: pick(6) === 0 ? ["checking"] : [],
+          exceptTagIds: pick(3) === 0 ? [tag.id] : [],
+          merchants: pick(4) === 0 ? some(all.map((t) => String(t.merchant))) : [],
+          exceptMerchants: some(all.map((t) => String(t.merchant))),
+        };
+        const found = await ledger.transactions({ ...everything, ...query });
+        expect(idsOf(found)).toEqual(idsOf(filterTransactions(all, query, categories)));
+      }
+    }
+  });
+
+  it("takes a long list in one query", async () => {
+    const { ledger } = await seeded(41);
+    const many = Array.from({ length: 300 }, (_, i) => `gone-${i}`);
+    const found = await ledger.transactions({
+      ...everything,
+      exceptCategoryIds: many,
+      exceptAccountIds: many,
+      exceptTagIds: many,
+      exceptMerchants: many,
+    });
+    expect(found).toHaveLength(14);
   });
 });

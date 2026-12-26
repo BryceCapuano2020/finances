@@ -92,9 +92,13 @@ export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCateg
       }),
       ...filters.map((f) => {
         const query = JSON.parse(f.query_json) as TransactionQuery;
-        const next = query.categoryIds
-          ? { ...query, categoryIds: swap(query.categoryIds, from, into) }
-          : query;
+        const next = {
+          ...query,
+          ...(query.categoryIds ? { categoryIds: swap(query.categoryIds, from, into) } : {}),
+          ...(query.exceptCategoryIds
+            ? { exceptCategoryIds: swap(query.exceptCategoryIds, from, into) }
+            : {}),
+        };
         return update(
           "UPDATE saved_filters SET query_json = ? WHERE id = ?",
           JSON.stringify(next),

@@ -28,10 +28,15 @@ export const visibleRules = (ctx: ToolContext, rules: readonly Rule[]): Rule[] =
 
 export const visibleFilters = (ctx: ToolContext, filters: readonly SavedFilter[]): SavedFilter[] =>
   filters.flatMap((filter) => {
-    const held = filter.query.accountIds;
-    if (!held?.length) return [filter];
-    const accountIds = held.filter(ctx.allows);
-    return accountIds.length ? [{ ...filter, query: { ...filter.query, accountIds } }] : [];
+    const { accountIds: held, exceptAccountIds: excepted } = filter.query;
+    const accountIds = held?.filter(ctx.allows);
+    if (held?.length && !accountIds?.length) return [];
+    const query = {
+      ...filter.query,
+      ...(accountIds ? { accountIds } : {}),
+      ...(excepted ? { exceptAccountIds: excepted.filter(ctx.allows) } : {}),
+    };
+    return [{ ...filter, query }];
   });
 
 export const HOUSEHOLD_RULE = refusal(

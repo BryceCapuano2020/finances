@@ -50,7 +50,7 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
       ctx.allows(t.accountId),
     );
     const filters = (await ctx.ledger.savedFilters()).filter((f) =>
-      f.query.categoryIds?.includes(from.value),
+      [...(f.query.categoryIds ?? []), ...(f.query.exceptCategoryIds ?? [])].includes(from.value),
     );
     const scheduled = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.categoryId === from.value,

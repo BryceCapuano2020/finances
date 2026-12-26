@@ -33,6 +33,8 @@ const MADE: Record<string, (l: OverridableLedger, account: string) => Promise<un
     }),
   filter: (l, account) =>
     l.createSavedFilter({ name: "Mine", query: { accountIds: [account] } } as never),
+  "filter leaving it out": (l, account) =>
+    l.createSavedFilter({ name: "Rest", query: { exceptAccountIds: [account] } } as never),
   bill: async (l, account) => {
     const done = await l.run(saveScheduleEntry, { entries: [bill(account)] } as never);
     expect(done).toMatchObject({ ok: true });

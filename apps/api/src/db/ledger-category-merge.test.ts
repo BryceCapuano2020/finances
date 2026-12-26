@@ -55,6 +55,16 @@ describe("mergeCategory", () => {
     expect(s.budgetSettings?.sinkingFunds[0]?.categoryId).toBe("into");
   });
 
+  it("moves the category a saved filter leaves out", async () => {
+    const { ledger } = await setup();
+    await ledger.createSavedFilter({
+      name: "Rest",
+      query: { exceptCategoryIds: ["from", "into"] },
+    });
+    await ledger.mergeCategory("from", "into");
+    expect((await ledger.savedFilters())[0]?.query).toEqual({ exceptCategoryIds: ["into"] });
+  });
+
   it("reports unknown and identical categories", async () => {
     const { ledger } = await setup();
     expect(await ledger.mergeCategory("nope", "into")).toBe("missing");

@@ -92,7 +92,9 @@ const EDITS = `WITH here AS (
       SELECT 1 FROM json_each(criteria_json, '$.accountIds') WHERE value ${IN_IDS})
   UNION SELECT 'filter', 'fix', id, 'Filter ' || name, '' FROM saved_filters
     WHERE id IN (SELECT id FROM named WHERE tbl = 'saved_filters') AND EXISTS (
-      SELECT 1 FROM json_each(query_json, '$.accountIds') WHERE value ${IN_IDS})
+      SELECT 1 FROM (SELECT value FROM json_each(query_json, '$.accountIds')
+        UNION ALL SELECT value FROM json_each(query_json, '$.exceptAccountIds'))
+      WHERE value ${IN_IDS})
   UNION SELECT 'bill', 'fix', id, 'Bill ' || name, '' FROM schedule_entries
     WHERE id IN (SELECT id FROM named WHERE tbl = 'schedule_entries') AND account_id ${IN_IDS}
       AND NOT EXISTS (SELECT 1 FROM moved_bills m
