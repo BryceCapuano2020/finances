@@ -461,6 +461,15 @@ lock_wait() (
   cp "$here/merge-pr.sh" "$here/cloud-run.sh" "$box/run/scripts/"
   mkdir "$box/run/apps/web/e2e" && touch "$box/run/apps/web/e2e/x.e2e.ts" "$box/run/package-lock.json"
   echo 1 >"$box/run/.nvmrc"
+  cat >"$box/verify/demo-year.sh" <<'YEAR'
+use_demo_year() {
+  [ -z "${NOYEAR:-}" ] || return 1
+  local dir file
+  shift
+  for dir; do for file in "$dir"/*.ts; do grep -q shifted "$file" || echo shifted >>"$file"; done; done
+}
+YEAR
+  [ -z "${YEARFILE:-}" ] || eval "$YEARFILE"
   [ -z "${PAIR:-}${TRIO:-}" ] || touch "$box/run/apps/web/e2e/y.e2e.ts"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
   for ((n = 1; n <= ${PRS:-2}; n++)); do
@@ -797,7 +806,6 @@ run="$(HIDDEN=true PRS=1 lock_wait : 1)"
 expect "a new feature whose check fails on the PR and on main is a FAIL" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 expect "it is named in the private log" "$([ "$(said 'e2e/holdout/feat/q\.e2e\.ts .*purple walrus')" -gt 0 ] && echo named)" named
 expect "and raised once, with no names" "$(said '^issue .*title=a check fails on main .*needs-lead') $(public)" "1 0"
-expect "the copy of main is removed" "$(said '^left: 0$')" 1
 run="$(HIDDEN=true BEFORE='echo "[{\"number\": 41, \"title\": \"a check fails on main\"}]" >"$BOX/issues.json"' PRS=1 lock_wait : 1)"
 expect "an open issue is not raised again" "$(said '^issue |^comment 41')" 0
 run="$(HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
@@ -1024,10 +1032,12 @@ placed() (
   mkdir -p "$tmp/placed-src" && : >"$tmp/placed-src/q.e2e.ts"
   place_unit() { echo "$1 $2"; }
   leave_out_unloadable() { :; }
+  shift_years() { echo "${1#"$work-e2e"/}" >>"$tmp/shifted"; }
   add_holdouts | grep -v Running | tr '\n' ' '
   ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
 )
 expect "a carried feature brings its e2e checks and no unit checks" "$(placed)" "own core own api other own "
+expect "the years of every copied check are shifted" "$(sort -u "$tmp/shifted" | tr '\n' ' ')" "apps/web/e2e/holdout/other apps/web/e2e/holdout/own "
 
 run="$(GITHUB_RUN=green BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
 expect "a check that fails twice in an untouched file merges on a green GitHub run" "$(merges)" "merge 1 "
@@ -1072,10 +1082,20 @@ run="$(REVIEWED=1 HIDDEN=false NOLOAD=true lock_wait : 1 2)"
 expect "a file main cannot load is left out, its reviewer's PR waits and the other merges" "$(judged)" "rc=1 merged[merge 2 ] fails: 0 public=0"
 expect "it is named in the log" "$([ "$(said '^Left out, cannot load on main: e2e/holdout/feat/q\.e2e\.ts$')" -gt 0 ] && echo named)" named
 expect "and raised once, with no names" "$(said '^issue .*title=a hidden check cannot load on main ') $(public)" "1 0"
+expect "the copy of main is removed" "$(said '^left: 0$')" 1
 run="$(REVIEWED=1 HIDDEN=false NOLOAD='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
 expect "a file only the PR cannot load is that PR's failure" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[] fails: 1 public=0 0"
 run="$(REVIEWED='1 2' HIDDEN=false NOLOAD='[ -e ../../file1 ]' lock_wait : 1 2)"
 expect "in a batch only the PR that broke the load fails" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[merge 2 ] fails: 1 public=0 0"
+
+run="$(HIDDEN='! grep -q shifted e2e/holdout/feat/q.e2e.ts' PRS=1 lock_wait : 1)"
+expect "a hidden check runs with its years shifted" "$(judged)" "rc=0 merged[merge 1 ] fails: 0 public=0"
+run="$(NOYEAR=1 HIDDEN=false PRS=1 lock_wait : 1)"
+expect "the lane stops when the year cannot be read" "$(judged) $(said '^Could not set the demo year in the hidden checks, so this round stops')" "rc=70 merged[] fails: 0 public=0 1"
+for broken in 'rm "$box/verify/demo-year.sh"' 'echo "(" >>"$box/verify/demo-year.sh"'; do
+  run="$(YEARFILE="$broken" HIDDEN=false PRS=1 lock_wait : 1)"
+  expect "so it does when the year script is missing or broken" "$(judged) $(said '^Could not set the demo year in the hidden checks, so this round stops')" "rc=70 merged[] fails: 0 public=0 1"
+done
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"

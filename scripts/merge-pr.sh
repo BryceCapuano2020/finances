@@ -1091,12 +1091,18 @@ run_stage() {
   wait
 }
 
+shift_years() {
+  local years="$verify_dir/demo-year.sh"
+  [ -r "$years" ] && bash -n "$years" && . "$years" && use_demo_year "$work" "$@" || stop_round 70 "Could not set the demo year in the hidden checks"
+}
+
 place_unit() {
   local from
   from="$(holdout_dir "$1")/$2"
   [ -d "$from" ] || return 0
   mkdir -p "$work-e2e/$3/src/holdout"
   cp "$from/"* "$work-e2e/$3/src/holdout/"
+  shift_years "$work-e2e/$3/src/holdout"
 }
 
 batch_features() { local i; for i in "$@"; do echo "${features[$i]-}"; done; }
@@ -1162,6 +1168,7 @@ add_holdouts() {
   for name in $(hidden_features); do
     mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
     cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
+    shift_years "$work-e2e/apps/web/e2e/holdout/$name"
     case "$own" in *" $name "*)
       place_unit "$name" core packages/core
       place_unit "$name" api apps/api ;;
