@@ -316,6 +316,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const askRun = useCallback(
     async (run: SyncRunView): Promise<number | null> => {
       if (demo) return 0;
+      setRefused((old) => (old?.runId === run.id ? null : old));
       setRunInFlight(true);
       try {
         await getJson(`/api/plaid/runs/${run.id}/undo`);

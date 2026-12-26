@@ -141,6 +141,43 @@ const openTwo = async (page: Page) => {
 };
 
 export const defineConfirmUndoTests = () => {
+  for (const run of RUNS) {
+    test(`a new press after a refusal asks again for ${run.kind}`, async ({ page }) => {
+      const ui = await open(
+        page,
+        [
+          [409, BLOCKED],
+          [200, { ok: true }],
+          [200, { ok: true }],
+        ],
+        run,
+      );
+      await ui.undo.click();
+      await expect(ui.row).toContainText("Undo first");
+      await ui.undo.click();
+      await expect(ui.row).not.toContainText("Undo first");
+      await ui.confirm.click();
+      await expect(ui.row).toContainText("Undone");
+      expect(ui.sent).toEqual([null, null, {}]);
+    });
+
+    test(`a failed read drops the old refusal for ${run.kind}`, async ({ page }) => {
+      const ui = await open(
+        page,
+        [
+          [409, BLOCKED],
+          [409, { error: "A sync is running" }],
+        ],
+        run,
+      );
+      await ui.undo.click();
+      await expect(ui.row).toContainText("Undo first");
+      await ui.undo.click();
+      await expect(page.getByText("A sync is running")).toBeVisible();
+      await expect(ui.row).not.toContainText("Undo first");
+    });
+  }
+
   for (const size of SIZES) {
     test.describe(`a bank sync at ${size.width}`, () => {
       test.use({ viewport: size });

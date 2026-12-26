@@ -73,7 +73,7 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | `write POST api/plaid/exchange` | Not planned. Finishes a bank link, which happens on the web page. |
 | `write POST api/plaid/items/:/repaired` | Not planned. Finishes a bank repair, which happens on the web page. |
 | Close by hand an imported account that bank accounts partly replaced | To build. The button and its net worth step on the account page. |
-| A question before the Undo of a bank sync or link | To build. A sync pauses the bank. The iPhone undoes on one tap and asks only when edits would be lost. |
+| One question for a bank Undo that would also lose edits | To build. The iPhone asks before the Undo, then asks again about the edits. |
 
 ## Steps
 
