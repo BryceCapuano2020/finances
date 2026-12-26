@@ -34,6 +34,7 @@ export const adoptHistoryArgs: Args = {
   unmatched_plaid: ids,
   pair_ids: ids,
   link_ids: ids,
+  closed_on: { kind: "date", optional: true },
 };
 
 const rowIds = (input: AdoptHistory) => [
@@ -149,7 +150,7 @@ export const adoptHistory: Command<AdoptHistory> = {
       input.pair_ids.length,
     );
     const steps = emptySteps();
-    accountSteps(plaid, monarch, input, now.slice(0, 10), steps);
+    accountSteps(plaid, monarch, input, input.closed_on ?? now.slice(0, 10), steps);
     balanceSteps(rows.slice(2, 2 + nBalances), input, steps);
     const sources = new Map(input.pairs.map((p) => [p.plaid_id, states.get(p.monarch_id)]));
     const renamed = new Map<string, string>();
