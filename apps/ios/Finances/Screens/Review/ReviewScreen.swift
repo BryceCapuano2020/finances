@@ -28,6 +28,7 @@ struct ReviewScreen: View {
                     progress(view)
                     Section {
                         ReviewCard(card: card) { act($0, on: card) }
+                            .swipeActions(edge: .leading) { swipe(card) }
                     }
                     steps(view)
                 } else if let done = view.done {
@@ -76,6 +77,14 @@ struct ReviewScreen: View {
                     try await store.patch([card.id], RowPatch(categoryId: .some(category), reviewed: true), applied: $0)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func swipe(_ card: ReviewView.Card) -> some View {
+        if let confirm = card.actions.first(where: { $0.type == "confirm" }) {
+            Button(confirm.label, systemImage: "checkmark") { act(.action(confirm), on: card) }
+                .tint(.accentColor)
         }
     }
 
