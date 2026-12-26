@@ -122,6 +122,27 @@ export const runUndoRefusal = async (
   return blocked ? refusal({ blocked }) : null;
 };
 
+const standing = async (db: D1Database, id: string) => {
+  const runs = syncRuns(db);
+  const run = await runs.get(id);
+  if (!run) return { kind: "unknown_run" } as const;
+  if (run.undoneAt) return { kind: "undone" } as const;
+  if ((await runs.newest(run.itemId))?.id !== run.id) return { kind: "not_newest" } as const;
+  return { kind: "standing", run } as const;
+};
+
+export const previewRunUndo = async (
+  db: D1Database,
+  ledger: OverridableLedger,
+  id: string,
+  now: Date,
+) => {
+  const found = await standing(db, id);
+  if (found.kind !== "standing") return found;
+  if (await isLocked(db, now)) return { kind: "sync_running" } as const;
+  return runUndoRefusal(db, ledger, id);
+};
+
 export const undoRun = async (
   db: D1Database,
   items: PlaidItems,
@@ -131,11 +152,10 @@ export const undoRun = async (
   drop = 0,
 ): Promise<UndoResult> => {
   if (id.startsWith(LINK_PREFIX)) return undoLinkSession(db, id, now, drop);
+  const found = await standing(db, id);
+  if (found.kind !== "standing") return found;
+  const { run } = found;
   const runs = syncRuns(db);
-  const run = await runs.get(id);
-  if (!run) return { kind: "unknown_run" };
-  if (run.undoneAt) return { kind: "undone" };
-  if ((await runs.newest(run.itemId))?.id !== run.id) return { kind: "not_newest" };
   if (!(await tryLock(db, now))) return { kind: "sync_running" };
   try {
     const stamp = now.toISOString();

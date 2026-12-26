@@ -59,6 +59,7 @@ const open = async (page: Page, answers: Answer[], run = RUNS[0] as (typeof RUNS
     "GET /api/plaid/items": (r: Route) => r.fulfill({ json: { items: demoPlaidItems() } }),
     [`POST /api/plaid/runs/${encodeURIComponent(run.id)}/undo`]: (r: Route) => answer(r),
     [`POST /api/plaid/runs/${run.id}/undo`]: (r: Route) => answer(r),
+    [`GET /api/plaid/runs/${run.id}/undo`]: (r: Route) => answer(r),
   });
   const answer = (r: Route) => {
     sent.push(r.request().postDataJSON());
@@ -110,9 +111,9 @@ const openTwo = async (page: Page) => {
     "GET /api/plaid/items": (r: Route) => r.fulfill({ json: { items: demoPlaidItems() } }),
     "POST /api/changes/edit/undo": (r: Route) =>
       r.fulfill({ json: { ...edit, id: "u2", undoes: "edit", rows: [], skipped: [] } }),
+    "GET /api/plaid/runs/run-a3/undo": (r: Route) => r.fulfill({ status: 409, json: asks(3) }),
     "POST /api/plaid/runs/run-a3/undo": async (r: Route) => {
       sent.push(r.request().postDataJSON());
-      if (sent.length === 1) return r.fulfill({ status: 409, json: asks(3) });
       await held;
       undone = true;
       return r.fulfill({ json: { ok: true, dropped: 3 } });
@@ -134,6 +135,46 @@ const openTwo = async (page: Page) => {
 };
 
 export const defineConfirmUndoTests = () => {
+  for (const size of SIZES) {
+    test.describe(`a bank sync at ${size.width}`, () => {
+      test.use({ viewport: size });
+
+      test("says it pauses the bank and sends nothing until confirmed", async ({ page }) => {
+        const ui = await open(page, [
+          [200, { ok: true }],
+          [200, { ok: true }],
+          [200, { ok: true }],
+        ]);
+        await ui.undo.click();
+        const says = ui.row.getByRole("status");
+        await expect(says).toHaveText("Pauses Example Bank until you resume it");
+        await expect(ui.row.getByRole("button")).toHaveText(["Cancel", "Confirm undo"]);
+        await expect(ui.cancel).toBeFocused();
+        await ui.cancel.click();
+        await expect(says).toHaveCount(0);
+        expect(ui.sent).toEqual([null]);
+        await ui.undo.click();
+        await ui.confirm.click();
+        await expect(ui.row).toContainText("Undone");
+        expect(ui.sent).toEqual([null, null, {}]);
+      });
+
+      test("says the pause and the lost edits in one question", async ({ page }) => {
+        const ui = await open(page, [
+          [409, asks(2)],
+          [200, { ok: true, dropped: 2 }],
+        ]);
+        await ui.undo.click();
+        await expect(ui.row.getByRole("status")).toHaveText(
+          "Pauses Example Bank until you resume it. 2 edits would be lost",
+        );
+        await ui.confirm.click();
+        await expect(ui.row).toContainText("Undone");
+        expect(ui.sent).toEqual([null, { dropEdits: 2 }]);
+      });
+    });
+  }
+
   for (const size of SIZES) {
     test.describe(`confirm undo at ${size.width}`, () => {
       test.use({ viewport: size });
@@ -164,7 +205,7 @@ export const defineConfirmUndoTests = () => {
             page.getByRole("status").filter({ hasText: "dropped 3 edits" }),
           ).toBeVisible();
           await expect(ui.row).not.toContainText("would be lost");
-          expect(ui.sent).toEqual([{}, { dropEdits: 3 }]);
+          expect(ui.sent).toEqual([run.id === "run-a3" ? null : {}, { dropEdits: 3 }]);
         });
 
       test("shows the new number when it changed and asks again", async ({ page }) => {
@@ -179,7 +220,7 @@ export const defineConfirmUndoTests = () => {
         await expect(ui.row).toContainText("2 edits would be lost");
         await ui.confirm.click();
         await expect(ui.row).toContainText("Undone");
-        expect(ui.sent).toEqual([{}, { dropEdits: 1 }, { dropEdits: 2 }]);
+        expect(ui.sent).toEqual([null, { dropEdits: 1 }, { dropEdits: 2 }]);
       });
 
       test("works from the keyboard", async ({ page }) => {
@@ -292,7 +333,7 @@ export const defineConfirmUndoTests = () => {
     await ui.undo.click();
     await ui.confirm.focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => ui.sent.length).toBe(2);
+    await expect.poll(() => ui.sent.length).toBe(1);
     await page.keyboard.press("Escape");
     await expect(ui.row).toContainText("3 edits would be lost");
     await expect(ui.other).toBeDisabled();
@@ -326,7 +367,7 @@ export const defineConfirmUndoTests = () => {
     await ui.confirm.dblclick({ delay: 100 });
     await expect(ui.row).toContainText("7 edits would be lost");
     await expect(ui.cancel).toBeFocused();
-    expect(ui.sent).toEqual([{}, { dropEdits: 1 }]);
+    expect(ui.sent).toEqual([null, { dropEdits: 1 }]);
   });
 
   test("a new number puts the keyboard back on Cancel", async ({ page }) => {
