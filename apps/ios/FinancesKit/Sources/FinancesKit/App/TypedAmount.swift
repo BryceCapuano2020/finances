@@ -22,7 +22,13 @@ public enum TypedAmount {
 
     public static func ungrouped(_ new: String, after old: String, _ locale: Locale) -> String {
         let group = locale.groupingSeparator ?? ","
-        guard new != old, old.contains(group) else { return new }
+        guard new != old, isGrouped(old, by: group, locale.decimalSeparator ?? ".") else { return new }
         return new.replacingOccurrences(of: group, with: "")
+    }
+
+    private static func isGrouped(_ text: String, by group: String, _ decimal: String) -> Bool {
+        let whole = text.components(separatedBy: decimal)[0]
+        let digits = whole.components(separatedBy: group).map { $0.filter(\.isNumber).count }
+        return digits.count > 1 && (1...3).contains(digits[0]) && digits.dropFirst().allSatisfy { $0 == 3 }
     }
 }

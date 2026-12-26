@@ -30,6 +30,21 @@ struct TypedAmountTests {
     }
 
     @Test(arguments: [
+        (us, "12.50", "12.50"), (us, "1,234.56", "1234.56"), (us, "1,2345", "12345"), (us, "12,50", "12,50"),
+        (germany, "12,50", "12.50"), (germany, "1.234,56", "1234.56"), (germany, "1.2345", "12345"),
+        (germany, "12.50", "12,50"), (france, "12,50", "12.50"), (france, "12.50", "12,50"),
+    ])
+    func anAmountTypedKeyByKeyIsNeverRead100TimesTooLarge(_ locale: Locale, _ keys: String, _ read: String) {
+        var core = ""
+        for key in keys {
+            let old = TypedAmount.shown(core, locale)
+            let typed = TypedAmount.ungrouped(old + String(key), after: old, locale)
+            core = TypedAmount.read(typed, locale)
+        }
+        #expect(core == read)
+    }
+
+    @Test(arguments: [
         (us, "12.50", "12.50"),
         (us, "1,234.56", "1,234.56"),
         (us, "12.", "12."),
@@ -61,9 +76,10 @@ struct TypedAmountTests {
 
     @Test(.enabled(if: Golden.ready), arguments: [
         (us, "1,234.56", 123456), (germany, "1.234,56", 123456), (germany, "12,50", 1250), (us, "12.50", 1250),
+        (us, "12,50", nil), (germany, "12.50", nil), (france, "12.50", nil),
     ])
     @MainActor
-    func coreReadsTheAmountThatWasTyped(_ locale: Locale, _ typed: String, _ cents: Int) async throws {
+    func coreReadsTheAmountThatWasTyped(_ locale: Locale, _ typed: String, _ cents: Int?) async throws {
         let store = try makeStore()
         await store.load(demo: true)
         let read: AmountView? = await store.view("amount", AmountParams(TypedAmount.read(typed, locale)))
