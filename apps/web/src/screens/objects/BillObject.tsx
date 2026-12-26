@@ -1,4 +1,5 @@
-import { BILL_PAYMENTS, billView, monthOf, parentId } from "@finances/core";
+import { BILL_PAYMENTS, billView, billYearly, monthOf, parentId } from "@finances/core";
+import { PER_YEAR } from "@finances/views/schedule-text";
 import { Check, Clock, EyeOff } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -66,6 +67,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
   const category = snapshot.categories.find((c) => c.id === bill.categoryId);
   const status = STATUS[bill.cleared ? "cleared" : bill.status];
   const StatusIcon = status.icon;
+  const yearly = billYearly(coreSnapshot(snapshot), bill, today, viewOptions());
 
   const notABill = () => {
     onClose();
@@ -116,6 +118,14 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
             />
           </PropertyRow>
         )}
+        {yearly.map((line) => (
+          <PropertyRow key={line.id} label={line.name ?? PER_YEAR}>
+            {line.name ? <span className="muted small">{PER_YEAR}</span> : null}
+            <span className="num" data-yearly>
+              {formatDollars(line.cents)}
+            </span>
+          </PropertyRow>
+        ))}
         {category ? (
           <PropertyRow label="Category">
             {variant === "page" ? (

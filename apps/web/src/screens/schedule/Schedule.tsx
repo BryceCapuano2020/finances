@@ -1,6 +1,7 @@
-import type { ProposedEdit, ScheduleRows } from "@finances/core";
+import { type ProposedEdit, type ScheduleRows, subscriptionCosts } from "@finances/core";
+import { PER_YEAR } from "@finances/views/schedule-text";
 import { CheckCheck, Plus } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { errorMessage } from "../../api.ts";
 import { Button } from "../../components/Button.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -8,6 +9,8 @@ import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useEditorParam } from "../../hooks/useEditorParam.ts";
 import { type ScheduleWrite, useSchedule } from "../../hooks/useSchedule.ts";
+import { formatDollars, shownFormat } from "../../lib/format.ts";
+import { coreSnapshot } from "../../lib/merchant.ts";
 import type { ScheduleEdit } from "../../lib/scheduleClient.ts";
 import { endedText } from "../../lib/scheduleText.ts";
 import { EntryPanel } from "./EntryPanel.tsx";
@@ -38,7 +41,11 @@ const rowsOf = (rows: ScheduleRows) => GROUPS.flatMap(([key]) => rows[key]);
 export const Schedule = () => {
   const { view, status, busy, write, refocus, retry } = useSchedule();
   const toast = useToast();
-  const { today } = useData();
+  const { snapshot, today } = useData();
+  const costs = useMemo(
+    () => subscriptionCosts(coreSnapshot(snapshot), today, { whole: shownFormat().whole }),
+    [snapshot, today],
+  );
   const { editing, edit, leave } = useEditorParam("entry");
   const rows = view?.rows;
   const all = rows ? rowsOf(rows) : [];
@@ -150,10 +157,22 @@ export const Schedule = () => {
         ? GROUPS.map(([key, label]) =>
             rows[key].length ? (
               <section key={key} className="sched-group" aria-label={label}>
-                <h2>{label}</h2>
+                <div className="sched-group-head">
+                  <h2>{label}</h2>
+                  {key === "subscriptions" && costs.totalCents !== null ? (
+                    <span className="sched-yearly" data-yearly-total>
+                      {PER_YEAR} <span className="num">{formatDollars(costs.totalCents)}</span>
+                    </span>
+                  ) : null}
+                </div>
                 <ul>
                   {rows[key].map((row) => (
-                    <EntryRow key={row.entry.id} row={row} actions={actions} />
+                    <EntryRow
+                      key={row.entry.id}
+                      row={row}
+                      cost={costs.rows.get(row.entry.id)}
+                      actions={actions}
+                    />
                   ))}
                 </ul>
               </section>

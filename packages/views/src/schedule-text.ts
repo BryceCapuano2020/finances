@@ -9,6 +9,8 @@ import {
 import { dateInputLabel, shortDate, sinceDate } from "./dates.ts";
 import type { MoneyFormat } from "./format.ts";
 
+export const PER_YEAR = "Per year";
+
 const YEAR_SHOWS_AFTER = 330;
 
 const dueDate = (date: IsoDate, today: IsoDate): string =>
