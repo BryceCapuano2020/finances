@@ -4,7 +4,7 @@ import {
   type TransactionQuery,
   wantedCategoryIds,
 } from "@finances/core";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { formatNet, viewOptions } from "../../lib/format.ts";
@@ -51,17 +51,31 @@ export const ListTotalFigure = ({
   );
   const [answer, setAnswer] = useState<{ path: string; total: ListTotal | null }>();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: an edit or a new page asks again
+  const failed = useRef(false);
+  const [retries, setRetries] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new rows retry a total that failed
+  useEffect(() => {
+    if (failed.current) setRetries((n) => n + 1);
+  }, [rows]);
+
+  // Not on `rows`: they change again when the list answers, and the total is asked beside the list.
+  // Every edit, Undo, save and sync gives a new snapshot, so that asks again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new snapshot or retry asks again
   useEffect(() => {
     if (demo || !shown) return;
     const replaced = new AbortController();
+    failed.current = false;
     saves
       .settled()
       .then(() => getJson<ListTotal | null>(path, replaced.signal))
       .then((total) => setAnswer({ path, total }))
-      .catch(() => !replaced.signal.aborted && setAnswer(undefined));
+      .catch(() => {
+        if (replaced.signal.aborted) return;
+        failed.current = true;
+        setAnswer(undefined);
+      });
     return () => replaced.abort();
-  }, [demo, shown, path, saves, snapshot, rows]);
+  }, [demo, shown, path, saves, snapshot, retries]);
 
   const total = demo ? local : shown && answer?.path === path ? answer.total : null;
   return total?.label ? (
