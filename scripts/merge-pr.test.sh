@@ -17,6 +17,7 @@ report_fail() { :; }
 merge_kept() { merged="$merged $*"; }
 failed_files() { echo e2e/x.e2e.ts; }
 rerun_e2e() { $e2e_rerun_passes; }
+reviewed_only() { return 1; }
 check_main() { :; }
 batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err"; $touches; }
 base=main-sha
@@ -537,6 +538,9 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
+    broken() { [ -n "${NOLOAD:-}" ] && [ -e e2e/holdout/feat/q.e2e.ts ] && eval "$NOLOAD"; }
+    case "$*" in *--list*) pwd >>"$BOX/listed-in"; ! broken || exit 1; exit 0 ;; esac
+    ! broken || exit 1
     case "${EMPTY:-}:$*" in ?*:*--shard=2/2*) exit 0 ;; esac
     case "${SKIPS:-}:$*" in ?*:*--shard=2/2*) printf 'Running 1 test using 1 worker\n  1 skipped\n'; exit 0 ;; esac
     case "${ALLFAIL:-}:$*" in ?*:*--shard=*) printf 'Running 1 test using 1 worker\n[1/1] [chromium] \xe2\x80\xba e2e/holdout/feat/q.e2e.ts:1:1 \xe2\x80\xba purple walrus\n' ;; esac
@@ -613,6 +617,7 @@ NPM
   echo "fails: $(cat "$box/verify/verdicts/"*.md | grep -c '^Verdict: FAIL')"
   cat "$box/out"
   cat "$box/raised" 2>/dev/null
+  echo "left: $(grep -e '-main/apps/web$' "$box/listed-in" 2>/dev/null | sort -u | while read -r dir; do [ ! -d "${dir%/apps/web}" ] || echo "${dir%/apps/web}"; done | grep -c .)"
   rm -rf "$box"
 )
 said() { grep -cE "$1" <<<"$run"; }
@@ -792,6 +797,7 @@ run="$(HIDDEN=true PRS=1 lock_wait : 1)"
 expect "a new feature whose check fails on the PR and on main is a FAIL" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 expect "it is named in the private log" "$([ "$(said 'e2e/holdout/feat/q\.e2e\.ts .*purple walrus')" -gt 0 ] && echo named)" named
 expect "and raised once, with no names" "$(said '^issue .*title=a check fails on main .*needs-lead') $(public)" "1 0"
+expect "the copy of main is removed" "$(said '^left: 0$')" 1
 run="$(HIDDEN=true BEFORE='echo "[{\"number\": 41, \"title\": \"a check fails on main\"}]" >"$BOX/issues.json"' PRS=1 lock_wait : 1)"
 expect "an open issue is not raised again" "$(said '^issue |^comment 41')" 0
 run="$(HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
@@ -1017,6 +1023,7 @@ placed() (
   holdout_dir() { echo "$tmp/placed-src"; }
   mkdir -p "$tmp/placed-src" && : >"$tmp/placed-src/q.e2e.ts"
   place_unit() { echo "$1 $2"; }
+  leave_out_unloadable() { :; }
   add_holdouts | grep -v Running | tr '\n' ' '
   ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
 )
@@ -1060,6 +1067,15 @@ run="$(EMPTY=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
 expect "a part with no test counts as finished" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 run="$(SKIPS=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
 expect "so does a part that only skips" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+
+run="$(REVIEWED=1 HIDDEN=false NOLOAD=true lock_wait : 1 2)"
+expect "a file main cannot load is left out, its reviewer's PR waits and the other merges" "$(judged)" "rc=1 merged[merge 2 ] fails: 0 public=0"
+expect "it is named in the log" "$([ "$(said '^Left out, cannot load on main: e2e/holdout/feat/q\.e2e\.ts$')" -gt 0 ] && echo named)" named
+expect "and raised once, with no names" "$(said '^issue .*title=a hidden check cannot load on main ') $(public)" "1 0"
+run="$(REVIEWED=1 HIDDEN=false NOLOAD='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a file only the PR cannot load is that PR's failure" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[] fails: 1 public=0 0"
+run="$(REVIEWED='1 2' HIDDEN=false NOLOAD='[ -e ../../file1 ]' lock_wait : 1 2)"
+expect "in a batch only the PR that broke the load fails" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[merge 2 ] fails: 1 public=0 0"
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"

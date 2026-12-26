@@ -126,7 +126,7 @@ cleanup() {
   if [ -n "$work" ]; then
     stop_strays "$work"
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
-    rm -rf "$work-e2e" "$work-e2e2"
+    rm -rf "$work-e2e" "$work-e2e2" "$work-main"
   fi
   [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null || true; rm -rf "$verify_dir.beat-$$"; }
   ! $holding_remote || release_remote_lock
@@ -698,7 +698,7 @@ took() {
 }
 e2e_part() {
   local s pids=() codes=() rc=0 only=()
-  ! $cloud_only_holdouts || only=(e2e/holdout)
+  ! $cloud_only_holdouts || only=(e2e/holdout --pass-with-no-tests)
   for s in 1 2; do
     (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) took "Playwright shard $s of 2" npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace on-first-retry --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
     pids+=($!)
@@ -1111,6 +1111,51 @@ reviewed_only() {
 }
 hidden_features() { { run_features ${kept[@]+"${kept[@]}"}; echo "${carried-}"; } | tr ' ' '\n' | grep . | sort -u || true; }
 
+lists() { (cd "$1/apps/web" && npx playwright test "$2" --list --pass-with-no-tests) >/dev/null 2>&1 </dev/null; }
+
+fails_on_main() {
+  local batch broken=1 dir="$work-main/apps/web/e2e/holdout/${1%/*}"
+  batch="$(git -C "$work" rev-parse HEAD)"
+  git -C "$work" checkout -q --force --detach "$base" || return 1
+  rm -rf "$work-main"
+  if { install || { installed_lock=""; false; }; } && copy_tree "$work" "$work-main" && mkdir -p "$dir" && cp "$work-e2e/apps/web/e2e/holdout/${1%/*}/"*.ts "$dir/"; then
+    lists "$work-main" "e2e/holdout/$1" || broken=0
+  fi
+  git -C "$work" checkout -q --force --detach "$batch" || stop_round 70 "The batch could not be checked out again"
+  install_or_stop
+  return "$broken"
+}
+
+leave_out_unloadable() {
+  local file name own
+  [ -d "$work-e2e/apps/web/e2e/holdout" ] && ! lists "$work-e2e" e2e/holdout || return 0
+  own=" $(batch_features ${kept[@]+"${kept[@]}"} | tr '\n' ' ') "
+  for file in $(cd "$work-e2e/apps/web/e2e/holdout" && ls */*.e2e.ts); do
+    name="${file%/*}"
+    case "$own" in *" $name "*) continue ;; esac
+    ! lists "$work-e2e" "e2e/holdout/$file" && fails_on_main "$file" || continue
+    rm "$work-e2e/apps/web/e2e/holdout/$file"
+    unloadable="${unloadable-} $name"
+    echo "Left out, cannot load on main: e2e/holdout/$file"
+    raise_once "a hidden check cannot load on main" "A hidden check cannot load on main at ${base:0:7}. The merge log names it."
+  done
+}
+
+waits_for_load() {
+  local name
+  for name in ${reviewed[$1]-}; do
+    case " ${unloadable-} " in *" $name "*) return 0 ;; esac
+  done
+  return 1
+}
+
+check_loads() {
+  unloadable=""
+  reviewed_only "$@" || return 0
+  hidden_tree >"$logmain-loads.log" || return 0
+  grep '^Left out' "$logmain-loads.log" || true
+}
+
 add_holdouts() {
   local name own
   own=" $(batch_features ${kept[@]+"${kept[@]}"} | tr '\n' ' ') "
@@ -1123,6 +1168,7 @@ add_holdouts() {
     esac
     echo "Running holdout tests for $name."
   done
+  leave_out_unloadable
 }
 
 load_now() { uptime | sed -E 's/.*load averages?: *([0-9]+).*/\1/'; }
@@ -1387,6 +1433,14 @@ land() {
   [ ${#kept[@]} -gt 0 ] || return 0
   local list=("${kept[@]}") names i
   names="$(for i in "${list[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
+  check_loads "${list[@]}"
+  local held=() free=()
+  for i in "${list[@]}"; do if waits_for_load "$i"; then held+=("$i"); else free+=("$i"); fi; done
+  if [ ${#held[@]} -gt 0 ]; then
+    unjudged="A hidden check cannot load on main" cannot_judge "${held[@]}"
+    [ ${#free[@]} -eq 0 ] || land "${free[@]}"
+    return 0
+  fi
   echo "Testing ${names% } on main."
   e2e_only=false
   if [ ${#list[@]} -eq 1 ] && verified_on_main "${list[0]}"; then
