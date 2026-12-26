@@ -10,6 +10,7 @@ import {
   type RowMatches,
   type RowPair,
   replaceAccount,
+  restoreBalances,
   type SeenWorth,
   seenOf,
   syncAccounts,
@@ -42,6 +43,7 @@ import {
   planAccount,
   replacingFigures,
 } from "./link-preview.ts";
+import { lostBalances } from "./link-restore.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
@@ -68,6 +70,7 @@ type Command =
   | "link_account"
   | "adopt_history"
   | "replace_account"
+  | "restore_balances"
   | "move_account_refs"
   | "rollback"
   | "finish";
@@ -198,6 +201,7 @@ const COMMANDS = {
   adopt_history: adoptHistory,
   move_account_refs: moveAccountRefs,
   replace_account: replaceAccount,
+  restore_balances: restoreBalances,
 } as const;
 
 export const linkSession = (itemId: string) => `link:${itemId}`;
@@ -309,6 +313,15 @@ const planSteps = async (
       input: { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts, fetched.details) },
     },
   ];
+  // Before adopt_history, so the bank's own figure wins over a copied one.
+  const lost = await lostBalances(
+    deps.db,
+    item.itemId,
+    fetched.accounts.map((a) => a.id),
+    day,
+  );
+  for (const balances of chunked(lost, CHUNK))
+    steps.push({ command: "restore_balances", input: { balances } });
   for (const plan of plans) {
     steps.push({
       command: "link_account",

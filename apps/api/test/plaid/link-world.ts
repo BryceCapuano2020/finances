@@ -90,7 +90,8 @@ export const linkWorld = async (rows: number) => {
   });
   const env = plaidEnv(db);
   const exec = executionCtx();
-  const routes = plaidRoutes({ fetch: fake.fetchFn, now: () => NOW });
+  const clock = { now: NOW };
+  const routes = plaidRoutes({ fetch: fake.fetchFn, now: () => clock.now });
   const send = async (
     path: string,
     body?: unknown,
@@ -122,11 +123,12 @@ export const linkWorld = async (rows: number) => {
   const ledgerFor = d1Ledger(db, () => NOW.toISOString());
   const sync = async (events: Partial<typeof empty> = {}) => {
     Object.assign(empty, { added: [], modified: [], removed: [] }, events);
-    await items.requestSync("item-1", NOW.toISOString());
-    const result = await runPlaidSync(env, { fetch: fake.fetchFn, now: () => NOW });
+    await items.requestSync("item-1", clock.now.toISOString());
+    const result = await runPlaidSync(env, { fetch: fake.fetchFn, now: () => clock.now });
     if (!result?.ok) throw new Error(result?.error ?? "sync failed");
   };
   return {
+    clock,
     db,
     send,
     deps,
