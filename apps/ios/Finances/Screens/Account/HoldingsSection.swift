@@ -74,7 +74,8 @@ struct HoldingsSection: View {
     @ViewBuilder private func chip(_ holding: AccountPageView.Holding) -> some View {
         if let chip = holding.chip {
             SignedChip(change: chip.value, arrow: chip.arrow)
-                .accessibilityLabel("\(chip.label) \(chip.arrow ?? "") \(chip.value)")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([chip.label, chip.arrow, chip.value].compactMap(\.self).joined(separator: " "))
         }
     }
 }
