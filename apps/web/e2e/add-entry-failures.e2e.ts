@@ -25,6 +25,28 @@ const openAfter = async (page: Page, statuses: number[]) => {
   return posts;
 };
 
+test("an added row shows in the live list, and Undo takes it out", async ({ page }) => {
+  const rows = demoSnapshot().transactions;
+  let list = rows;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/transactions": (r) => respond(200, list)(r),
+    "POST /api/transactions": async (r) => {
+      list = [{ ...rows[0], id: r.request().postDataJSON().id, merchant: "Corner Stall" }, ...rows];
+      await respond(200, { changeId: "c1" })(r);
+    },
+    "POST /api/changes/c1/undo": async (r) => {
+      list = rows;
+      await respond(200)(r);
+    },
+  });
+  const added = page.getByRole("main").getByText("Corner Stall", { exact: true });
+  await submit(page, "Corner Stall");
+  await expect(added).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(added).toHaveCount(0);
+});
+
 test("a save that fails after the sheet closed says so and offers it again", async ({ page }) => {
   const posts = await openAfter(page, [500, 200]);
   await submit(page, "Corner Stall");
