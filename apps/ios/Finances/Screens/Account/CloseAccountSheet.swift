@@ -40,9 +40,12 @@ struct CloseAccountSheet: View {
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(sending)
         .loading($view, from: "accountClose", with: IdParams(id))
-        .onChange(of: view) {
-            if let view, view.closing == nil, !sending, store.sync == .idle { dismiss() }
-        }
+        .onChange(of: view) { leaveIfOver() }
+        .onChange(of: sending) { leaveIfOver() }
+    }
+
+    private func leaveIfOver() {
+        if view?.isOver(whileSending: sending) == true { dismiss() }
     }
 
     private func close() {

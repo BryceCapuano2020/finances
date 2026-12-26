@@ -9,6 +9,11 @@ private let replaced = snapshotText()
         with: #""updatedAt":"2030-01-15T00:00:00Z"},{"id":"a2","source":"plaid","externalId":"x2","name":"New","institution":"Sample Bank","type":"cash","subtype":"checking","balanceCents":1000,"updatedAt":"2030-01-15T00:00:00Z","partOf":"a1","partCents":1000,"partOn":"2030-01-01"}]"#
     )
 
+private let closedElsewhere = replaced.replacingOccurrences(
+    of: #""updatedAt":"2030-01-15T00:00:00Z"},{"id":"a2""#,
+    with: #""updatedAt":"2030-01-15T00:00:00Z","closedOn":"2030-01-02"},{"id":"a2""#
+)
+
 private func ok(_ body: String) -> ApiReply { ApiReply(status: 200, body: body) }
 
 @MainActor
@@ -48,7 +53,7 @@ struct CloseImportedTests {
     }
 
     @Test func offersUndoOnlyOnceALateServerHasAccepted() async throws {
-        let writer = HeldWriter(failing: [])
+        let writer = HeldWriter(failing: [], reply: #"{"changeId":"c9"}"#)
         let store = try await opened(writer)
         let close = Task { try await store.closeImported("a1") }
         await writer.gate.reached()
@@ -64,6 +69,41 @@ struct CloseImportedTests {
         try await store.sample()
         try await store.closeImported("brokerage")
         #expect(store.undoable?.label.hasSuffix("closed") == true)
+    }
+
+    private func openedThenClosedElsewhere(_ writer: ApiWriter) async throws -> AppStore {
+        let snapshots = FakeSnapshots(fresh: .success(replaced))
+        let store = try makeStore(snapshots: snapshots, writer: writer)
+        await store.load(demo: false)
+        snapshots.fresh.withLock { $0 = .success(closedElsewhere) }
+        return store
+    }
+
+    @Test(arguments: [#"{}"#, #"{"changeId":null}"#])
+    func aCloseDoneElsewhereOffersNoUndoAndRereads(_ reply: String) async throws {
+        let store = try await openedThenClosedElsewhere(ScriptedWriter { _, _ in ok(reply) })
+        try await store.closeImported("a1")
+        #expect(store.undoable == nil)
+        #expect(await page(store)?.closed == "Jan 2")
+        #expect(await closing(store) == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func aLostReplyOrRefusalForAClosedAccountLeavesNothingToConfirm(_ lost: Bool) async throws {
+        let writer: ApiWriter = lost
+            ? FakeWriter(failing: ApiError.offline)
+            : ScriptedWriter { _, _ in ApiReply(status: 409, body: #"{"error":"Not now"}"#) }
+        let store = try await openedThenClosedElsewhere(writer)
+        await #expect(throws: (any Error).self) { try await store.closeImported("a1") }
+        let left: AccountCloseView = try #require(await store.view("accountClose", IdParams("a1")))
+        #expect(left.isOver(whileSending: false))
+        #expect(await page(store)?.closed == "Jan 2")
+        #expect(store.sync == (lost ? .offline : .failed("Not now")))
+    }
+
+    @Test func theSheetStaysWhileItSends() {
+        #expect(!AccountCloseView(closing: nil).isOver(whileSending: true))
+        #expect(AccountCloseView(closing: nil).isOver(whileSending: false))
     }
 
     @Test(arguments: [409, 500]) func aRefusalChangesNothingAndSaysSo(_ status: Int) async throws {

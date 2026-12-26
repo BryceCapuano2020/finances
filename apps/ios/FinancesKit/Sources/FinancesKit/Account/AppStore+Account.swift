@@ -12,7 +12,11 @@ extension AppStore {
     }
 
     public func closeImported(_ id: String) async throws {
-        try await edit("closeImported", IdParams(id), offersUndoOnceSaved: true)
+        guard let made = try await edit("closeImported", IdParams(id), offersUndoOnceSaved: true),
+              made.replies.first.map(Self.changedNothing) == true
+        else { return }
+        dismissUndo(token: made.token)
+        await load(demo: false)
     }
 
     public func keepByStatement(_ id: String) async throws {

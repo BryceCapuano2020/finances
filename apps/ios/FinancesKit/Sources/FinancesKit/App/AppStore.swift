@@ -516,6 +516,10 @@ public final class AppStore {
         (error as? ApiRefusal)?.status == 404 || error as? ApiError == .status(404)
     }
 
+    static func changedNothing(_ reply: String) -> Bool {
+        (try? JSONDecoder().decode(Reply.self, from: Data(reply.utf8)))?.changeId == nil
+    }
+
     static func sync(for error: Error) -> Sync {
         switch error {
         case let refusal as ApiRefusal: .failed(refusal.words)
@@ -536,6 +540,7 @@ struct Made {
 
 private struct Reply: Decodable {
     let id: String?
+    let changeId: String?
 }
 
 private struct ReviewInput: Encodable, Sendable {

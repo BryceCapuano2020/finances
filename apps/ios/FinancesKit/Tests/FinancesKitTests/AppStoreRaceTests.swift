@@ -24,14 +24,18 @@ final class HeldWriter: ApiWriter {
     let gate = Gate()
     let sent = Mutex<[ApiRequest]>([])
     let failing: Set<Int>
+    let reply: String
 
-    init(failing: Set<Int> = [1]) { self.failing = failing }
+    init(failing: Set<Int> = [1], reply: String = "") {
+        self.failing = failing
+        self.reply = reply
+    }
 
     func send(_ request: ApiRequest) async throws -> Data {
         let number = sent.withLock { $0.append(request); return $0.count }
         if number == 1 { await gate.wait() }
         if failing.contains(number) { throw ApiError.status(500) }
-        return Data()
+        return Data(reply.utf8)
     }
 }
 

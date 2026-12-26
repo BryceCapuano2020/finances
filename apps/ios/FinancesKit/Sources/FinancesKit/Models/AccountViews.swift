@@ -208,6 +208,10 @@ public struct AccountCloseView: Codable, Sendable, Equatable {
     }
 
     public var closing: Closing?
+
+    public func isOver(whileSending: Bool) -> Bool {
+        closing == nil && !whileSending
+    }
 }
 
 public struct AccountPageView: Codable, Sendable, Equatable {
