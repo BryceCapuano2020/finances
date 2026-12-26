@@ -11,6 +11,5 @@ and net worth counted the money twice.
 This narrows one line in `docs/decisions.md`: "A Redo button on the undone entry reverses the undo."
 Every other undone change keeps its Redo.
 
-Known gap: when a link is undone on a later day, the bank accounts' daily balances from the days in
-between do not come back by linking again. The change log still holds them. Undone the same day,
-nothing is lost.
+Linking again puts back the daily balances the bank accounts had gathered before the Undo (#1485).
+The old account then closes on the day it first closed, so no day counts twice.

@@ -7,6 +7,7 @@ import {
 import { namingAccounts } from "../../db/account-refs.ts";
 import { firstBalances } from "../../db/first-balances.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import type { KeptBalance } from "./kept-balances.ts";
 
 export interface PartChoices {
   parts?: Record<string, string>;
@@ -43,6 +44,7 @@ export const withFirstBalances = async (
   db: D1Database,
   replaced: ReplaceAccount[],
   accounts: Account[],
+  kept: KeptBalance[],
 ): Promise<ReplaceAccount[]> => {
   const recorded = await firstBalances(
     db,
@@ -55,7 +57,7 @@ export const withFirstBalances = async (
       ...input,
       ...named[i],
       since: input.parts.flatMap((id) => {
-        const known = recorded.find((b) => b.account === id);
+        const known = recorded.find((b) => b.account === id) ?? kept.find((b) => b.account === id);
         const fetched = accounts.find((a) => a.id === id);
         return (
           known ?? (fetched ? { account: id, day: input.on, cents: fetched.balanceCents } : [])

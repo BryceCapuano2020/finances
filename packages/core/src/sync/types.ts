@@ -72,6 +72,7 @@ export interface AdoptHistory {
   unmatched_plaid: string[];
   pair_ids: string[];
   link_ids: string[];
+  closed_on?: IsoDate;
 }
 
 export interface LinkAccount {
