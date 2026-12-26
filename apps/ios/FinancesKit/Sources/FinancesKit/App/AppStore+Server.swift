@@ -7,6 +7,14 @@ extension AppStore {
         return String(decoding: data, as: UTF8.self)
     }
 
+    public func listTotal(_ path: String) async -> ListAnswer? {
+        await writes?.value
+        guard let text = try? await fetch(path),
+              let total = try? JSONDecoder().decode(ListAnswer.Total?.self, from: Data(text.utf8))
+        else { return nil }
+        return ListAnswer(path: path, total: total)
+    }
+
     public func perform(_ request: ApiRequest) async throws -> ApiReply? {
         guard !demo else { return nil }
         flush()

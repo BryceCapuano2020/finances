@@ -5,12 +5,15 @@ import Testing
 
 final class PathWriter: ApiWriter {
     private let seen = Mutex<[String]>([])
+    private let answer: String?
+
+    init(answering answer: String? = nil) { self.answer = answer }
 
     var paths: [String] { seen.withLock { $0 } }
 
     func send(_ request: ApiRequest) async throws -> Data {
         seen.withLock { $0.append(request.path) }
-        return Data(snapshotText().utf8)
+        return Data((answer ?? snapshotText()).utf8)
     }
 }
 

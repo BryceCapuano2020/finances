@@ -3,6 +3,21 @@ public struct Amount: Codable, Sendable, Equatable {
     public var tone: ChipTone?
 }
 
+public struct ListFigure: Codable, Sendable, Equatable {
+    public var label: String
+    public var amount: Amount
+}
+
+public struct ListAnswer: Codable, Sendable, Hashable {
+    public struct Total: Codable, Sendable, Hashable {
+        public var label: String
+        public var cents: Int
+    }
+
+    public var path: String
+    public var total: Total?
+}
+
 public struct LabeledValue: Codable, Sendable, Equatable {
     public var label: String
     public var value: String
@@ -73,11 +88,18 @@ public struct TransactionsParams: Encodable, Sendable, Hashable {
     public var query: TransactionsQuery
     public var group: String
     public var limit: Int
+    public var demo: Bool
+    public var answered: ListAnswer?
 
-    public init(query: TransactionsQuery = TransactionsQuery(), group: String = "day", limit: Int = 100) {
+    public init(
+        query: TransactionsQuery = TransactionsQuery(), group: String = "day", limit: Int = 100,
+        demo: Bool = false, answered: ListAnswer? = nil
+    ) {
         self.query = query
         self.group = group
         self.limit = limit
+        self.demo = demo
+        self.answered = answered
     }
 }
 
@@ -125,6 +147,8 @@ public struct TransactionsView: Codable, Sendable, Equatable {
     public var groups: [Group]
     public var more: Bool
     public var empty: String?
+    public var listTotalPath: String?
+    public var listTotal: ListFigure?
 }
 
 public struct TransactionPageView: Codable, Sendable, Equatable {

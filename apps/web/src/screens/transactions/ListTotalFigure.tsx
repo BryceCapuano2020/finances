@@ -1,15 +1,12 @@
 import { type ListTotal, listTotal, type TransactionQuery } from "@finances/core";
+import { listTotalPath } from "@finances/views/list-total";
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { formatNet, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot, coreTransactions, type Transaction } from "../../lib/merchant.ts";
-import { queryParams } from "../../lib/transactionFilters.ts";
 
 const LABEL = { spent: "Spent", received: "Received" };
-
-const narrows = ({ reviewed: _, ...query }: TransactionQuery) =>
-  queryParams(query).toString() !== "";
 
 export const ListTotalFigure = ({
   query,
@@ -21,13 +18,9 @@ export const ListTotalFigure = ({
   grouped: boolean;
 }) => {
   const { snapshot, demo, saves, hiddenIds } = useData();
-  const shown = narrows(query);
   const { whole } = viewOptions();
-  const params = queryParams(query);
-  if (grouped) params.set("grouped", "1");
-  if (!whole) params.set("cents", "1");
-  for (const id of hiddenIds) params.append("without", id);
-  const path = `/api/transactions/total?${params}`;
+  const path = listTotalPath(query, { grouped, whole, without: [...hiddenIds] });
+  const shown = path !== null;
   const local = useMemo(
     () =>
       demo && shown
@@ -44,11 +37,11 @@ export const ListTotalFigure = ({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: an edit or a new page asks again
   useEffect(() => {
-    if (demo || !shown) return;
+    if (demo || !path) return;
     const replaced = new AbortController();
     saves
       .settled()
-      .then(() => getJson<ListTotal | null>(path, replaced.signal))
+      .then(() => getJson<ListTotal | null>(`/${path}`, replaced.signal))
       .then((total) => setAnswer({ path, total }))
       .catch(() => !replaced.signal.aborted && setAnswer(undefined));
     return () => replaced.abort();

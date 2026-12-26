@@ -8,6 +8,22 @@ export interface PageCursor {
   id: string;
 }
 
+export type Pair = [string, string | number | boolean | undefined];
+
+export const filterPairs = (query: TransactionQuery): Pair[] => [
+  ["text", query.text?.trim() || undefined],
+  ...(query.accountIds ?? []).map((id): Pair => ["accountId", id]),
+  ...(query.categoryIds ?? []).map((id): Pair => ["categoryId", id]),
+  ...(query.tagIds ?? []).map((id): Pair => ["tagId", id]),
+  ["reviewed", query.reviewed],
+  ["direction", query.direction],
+];
+
+export const searchOf = (pairs: Pair[]): string =>
+  pairs
+    .flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`]))
+    .join("&");
+
 export const olderPath = (
   query: TransactionQuery,
   loadedFrom: IsoDate,
@@ -17,20 +33,12 @@ export const olderPath = (
   const lastUnloaded = addDays(loadedFrom, -1);
   const to = query.to && query.to < lastUnloaded ? query.to : lastUnloaded;
   if (from > to) return null;
-  const pairs: [string, string | number | boolean | undefined][] = [
-    ["text", query.text?.trim() || undefined],
-    ...(query.accountIds ?? []).map((id): [string, string] => ["accountId", id]),
-    ...(query.categoryIds ?? []).map((id): [string, string] => ["categoryId", id]),
-    ...(query.tagIds ?? []).map((id): [string, string] => ["tagId", id]),
-    ["reviewed", query.reviewed],
-    ["direction", query.direction],
+  const search = searchOf([
+    ...filterPairs(query),
     ["from", from],
     ["to", to],
     ["limit", OLDER_PAGE],
     ["before", after ? `${after.date}|${after.id}` : undefined],
-  ];
-  const search = pairs
-    .flatMap(([key, value]) => (value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`]))
-    .join("&");
+  ]);
   return `api/transactions?${search}`;
 };

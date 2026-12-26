@@ -4,6 +4,7 @@ import Foundation
 struct TransactionsLaunch {
     let search: String?
     let group: String?
+    let category: String?
     let opens: String?
     let filters: Bool
     let atBottom: Bool
@@ -17,6 +18,7 @@ struct TransactionsLaunch {
     init?(defaults: UserDefaults) {
         search = defaults.string(forKey: "txSearch")
         group = defaults.string(forKey: "txGroup")
+        category = defaults.string(forKey: "txCategory")
         opens = defaults.string(forKey: "txOpen")
         filters = defaults.bool(forKey: "txFilters")
         atBottom = defaults.bool(forKey: "txBottom")

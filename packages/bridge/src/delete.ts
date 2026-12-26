@@ -7,6 +7,7 @@ export const deleteChange = (world: World, id: string): Change => {
   const tx = findRow(world, id);
   return {
     row: id,
+    removes: [id],
     label: `Deleted ${titleOf(world, tx)}`,
     apply: (s) => withoutTransactions(s, new Set([id])),
     requests: [request("DELETE", "api/transactions", { ids: [id], unlink: true })],
