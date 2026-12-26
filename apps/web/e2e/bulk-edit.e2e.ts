@@ -320,14 +320,25 @@ test("Done after a new search keeps the place on the page", async ({ page }) => 
   await page.setViewportSize({ width: 800, height: 300 });
   await open(page);
   await startSelecting(page);
-  await search(page).fill("a");
-  await expect(page).toHaveURL(/=a(&|$)/);
-  await page.evaluate(() => window.scrollTo(0, 200));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+  // The URL changes before the list redraws, and the redraw jumps to the top. A search that
+  // drops rows shows when the redraw is done, so it cannot undo the scroll below.
+  await search(page).fill("Example");
+  await expect(page.locator(".tx-block")).toHaveCount(2);
+  // The router learns the position from the scroll event, so wait for that too.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.addEventListener("scroll", resolve, { once: true });
+        window.scrollTo(0, 200);
+      }),
+  );
+  expect(await page.evaluate(() => window.scrollY)).toBe(200);
   await bar(page).getByRole("button", { name: "Done" }).click();
   await expect(bar(page)).toHaveCount(0);
+  // The bar leaves before history.back() lands.
+  await expect.poll(() => page.evaluate(() => window.history.state?.selecting)).toBeFalsy();
   await page.clock.runFor(500);
-  await expect(search(page)).toHaveValue("a");
+  await expect(search(page)).toHaveValue("Example");
   expect(await page.evaluate(() => window.scrollY)).toBe(200);
 });
 
