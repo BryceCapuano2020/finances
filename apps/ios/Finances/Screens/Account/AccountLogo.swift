@@ -1,3 +1,4 @@
+import FinancesKit
 import SwiftUI
 import UIKit
 
@@ -5,6 +6,7 @@ struct AccountLogo: View {
     let logo: String?
     let initials: String
     let venmo: Bool
+    var icon: String?
     var size: CGFloat = 32
 
     var body: some View {
@@ -24,8 +26,16 @@ struct AccountLogo: View {
         .accessibilityHidden(true)
     }
 
-    private var fallback: some View {
-        mark(initials, fill: Color.brand.opacity(0.12), text: Color.brand)
+    @ViewBuilder private var fallback: some View {
+        if let icon {
+            Circle().fill(Color.brand.opacity(0.12)).overlay {
+                Image(systemName: CategorySymbol.name(forKey: icon))
+                    .font(.system(size: size * 0.45))
+                    .foregroundStyle(Color.brand)
+            }
+        } else {
+            mark(initials, fill: Color.brand.opacity(0.12), text: Color.brand)
+        }
     }
 
     private func mark(_ letters: String, fill: Color, text: Color) -> some View {

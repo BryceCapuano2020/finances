@@ -8,6 +8,7 @@ struct TransactionRow: View {
     var pageCategory: String?
     var showsLogo = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -36,8 +37,8 @@ struct TransactionRow: View {
     }
 
     @ViewBuilder private var mark: some View {
-        if showsLogo, let logo = row.logoUrl {
-            AccountLogo(logo: logo, initials: row.initials, venmo: false, size: 36)
+        if showsLogo, !row.venmo, let logo = row.logoUrl {
+            AccountLogo(logo: logo, initials: row.initials, venmo: false, icon: row.icon, size: 36 * min(scale, 1.3))
         } else {
             CategoryIcon(key: row.icon)
         }
@@ -84,7 +85,7 @@ struct TransactionRow: View {
     }
 
     private func marked(_ hit: BankHit, after lead: String) -> Text {
-        let match = Text(hit.match).bold().foregroundStyle(Color.accentColor)
+        let match = Text(hit.match).bold().foregroundStyle(Color.brand)
         return Text("\(lead)\(match)\(hit.after)")
     }
 
