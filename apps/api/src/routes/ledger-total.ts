@@ -33,7 +33,12 @@ export const ledgerTotalRoutes = (
       const ids = asked[key];
       return ids?.length ? { [key]: withMergedAccounts(accounts, ids) } : {};
     };
-    const query = { ...asked, ...merged("accountIds"), ...merged("exceptAccountIds") };
+    const query = {
+      ...asked,
+      to: asked.to ?? today(c),
+      ...merged("accountIds"),
+      ...merged("exceptAccountIds"),
+    };
     const gone = new Set(params.getAll("without"));
     const found = (await ledger.transactions(query)).filter((t) => !gone.has(t.id));
     const dates = [today(c), ...found.map((t) => t.date)].sort();

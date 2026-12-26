@@ -10,6 +10,8 @@ const budget = (maxQueries: number, maxRowsRead: number, maxRowsWritten = 0): Db
   maxRowsWritten,
 });
 
+export const TEXT_SEARCH_BUDGET = budget(3, 1_600);
+
 export const ROUTE_BUDGETS: Record<string, DbBudget> = {
   "GET /api/snapshot": budget(16, 4_700),
   "GET /api/net-worth": budget(4, 2_900),
