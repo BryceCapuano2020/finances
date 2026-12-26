@@ -2,6 +2,7 @@ import { accountDisplayName } from "../accounts/name.ts";
 import { addDays, daysBetween } from "../dates.ts";
 import type { Account, Cents, IsoDate } from "../domain.ts";
 import { apportionShown, type ViewOptions } from "../views/rounding.ts";
+import type { InvestmentPerformance } from "./performance.ts";
 import type { AccountReturn } from "./returns.ts";
 
 const MIN_HISTORY_DAYS = 30;
@@ -82,3 +83,27 @@ export const returnSectionShown = (row: AccountReturn): boolean =>
 // Figures that end today or yesterday need no date beside them.
 export const shownRangeEnd = (asOf: IsoDate, today: IsoDate): IsoDate | null =>
   asOf < addDays(today, -1) ? asOf : null;
+
+const firstByName = (accounts: Account[]) => {
+  const [first, ...rest] = accounts
+    .map((a) => ({ id: a.id, name: accountDisplayName(a) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return first ? { ...first, others: rest.length } : null;
+};
+
+export const missingAmong = (accounts: Account[], stale: ReadonlySet<string>) =>
+  firstByName(accounts.filter((a) => a.balanceMissing === "stale" && stale.has(a.id)));
+
+export const waitingOnBank = (
+  { asOf, ownAccounts }: Pick<InvestmentPerformance, "asOf" | "ownAccounts">,
+  accounts: Account[],
+  today: IsoDate,
+) => {
+  const behind = accounts.flatMap((account) => {
+    if (account.balanceMissing !== "stale" || account.closedOn) return [];
+    const own = ownAccounts.find((r) => r.accountId === account.id);
+    return own && shownRangeEnd(own.asOf, today) ? [{ account, end: own.asOf }] : [];
+  });
+  if (!behind.some((b) => b.end === asOf)) return null;
+  return firstByName(behind.map((b) => b.account));
+};
