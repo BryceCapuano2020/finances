@@ -94,7 +94,7 @@ export const investmentsSection = (
   const held = portfolioValue(accounts);
   const error = feed.investmentsError;
   if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
-  const { history, trusted, stale, compared, market, end } = sectionFigures(
+  const { history, trusted, stale, compared, market, end, waiting } = sectionFigures(
     data,
     accounts,
     today,
@@ -112,6 +112,7 @@ export const investmentsSection = (
         ? INVESTMENT_RANGES.map((value) => ({ value, selected: value === range }))
         : [],
     error,
+    waiting,
     byAccount: (data ? byAccountRows(data, accounts, stale, today, money) : []).map((r) => {
       const market = r.shownMarketChangeCents;
       const change = market === null ? null : changeOf(market, money);
