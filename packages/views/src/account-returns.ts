@@ -56,7 +56,9 @@ export const holdingDetail = (money: MoneyFormat, h: Holding) => {
     figures: [
       figure("Shares", h.quantity ?? "-"),
       ...cost,
-      ...(h.gainRatio ? [figure("Gain", formatPercent(Math.abs(h.gainRatio)))] : []),
+      ...(gain && h.gainRatio
+        ? [figure("Gain", formatPercent(Math.abs(h.gainRatio)), gain.arrow)]
+        : []),
       portion,
     ],
   };

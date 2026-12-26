@@ -28,7 +28,9 @@ struct HoldingsSection: View {
                     .accessibilityHint(open ? "Hides figures" : "Shows figures")
                     if open {
                         FigureStrip {
-                            ForEach(holding.figures, id: \.label) { Figure($0.label, text: $0.value) }
+                            ForEach(holding.figures, id: \.label) { figure in
+                                Figure(label: figure.label) { ArrowText(text: figure.value, arrow: figure.arrow) }
+                            }
                         }
                     }
                 }

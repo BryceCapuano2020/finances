@@ -49,6 +49,13 @@ describe("holdings on the account page", () => {
     );
   };
 
+  it("points the gain percent behind the row the way the loss goes", () => {
+    const percent = (symbol: string) =>
+      holding(symbol).figures.find((f: Shown) => f.label === "Gain");
+    expect(percent("BND")).toEqual({ label: "Gain", value: "7.1%", arrow: "down" });
+    expect(percent("VTI")).toEqual({ label: "Gain", value: "25.0%", arrow: "up" });
+  });
+
   it("hides a cost and says a dash for a gain that is not known", () => {
     expect(holding("VXUS").chip).toEqual({ label: "Gain", value: "-", arrow: null });
     expect(Object.keys(labelled(holding("VXUS")))).toEqual(["Shares", "Portion"]);

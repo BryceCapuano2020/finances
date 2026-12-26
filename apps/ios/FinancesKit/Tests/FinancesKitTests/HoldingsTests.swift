@@ -17,6 +17,8 @@ struct HoldingsTests {
         #expect(first.figures.map(\.label) == ["Shares", "Cost", "Gain", "Portion"])
         let unknown = try #require(holdings.first { $0.symbol == "VXUS" })
         #expect(unknown.chip?.value == "-")
+        let loss = try #require(holdings.first { $0.symbol == "BND" })
+        #expect(loss.figures.first { $0.label == "Gain" }?.arrow == "down")
         #expect(unknown.figures.map(\.label) == ["Shares", "Portion"])
     }
 
