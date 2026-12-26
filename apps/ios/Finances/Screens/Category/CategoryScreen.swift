@@ -57,9 +57,9 @@ struct CategoryScreen: View {
                 CategoryDeleteSheet(name: name, targets: edit.targets) { into in merge(into, verb: "Deleted") }
             }
         }
-        .ungrouping($plan)
+        .ungrouping($plan.asTyped)
         .alert("Plan", isPresented: $planning) {
-            TextField("Amount", text: $plan).keyboardType(.decimalPad)
+            TextField("Amount", text: $plan.asTyped).keyboardType(.decimalPad)
             Button("Cancel", role: .cancel) {}
             Button("Save", action: savePlan)
         }

@@ -67,9 +67,9 @@ struct SplitEditorSheet: View {
                     .monospacedDigit()
                     .foregroundStyle(view?.caution == true ? Color.orange : .primary)
             } else {
-                TextField("0", text: amount(index))
+                TextField("0", text: amount(index).asTyped)
                     .keyboardType(.decimalPad)
-                    .ungrouping(amount(index))
+                    .ungrouping(amount(index).asTyped)
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
                     .frame(width: 110)
