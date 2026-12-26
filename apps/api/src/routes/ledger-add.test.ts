@@ -89,3 +89,48 @@ describe("an entry sent again after its answer was lost", () => {
     expect(await store.transactions({ limit: 10 })).toHaveLength(1);
   });
 });
+
+describe("POST /accounts/:id/balance twice at once", () => {
+  it("writes one correction", async () => {
+    const store = d1Ledger(testD1());
+    const app = ledgerRoutes(() => store);
+    const send = (path: string, body: unknown) =>
+      app.request(path, { method: "POST", body: JSON.stringify(body) });
+    await send("/transactions", { new_account: "cash", balance_now_cents: 10_000, ...CHARGE });
+    const [account] = await store.accounts();
+    const set = () => send(`/accounts/${account?.id}/balance`, { balance_cents: 5_000 });
+    const answers = await Promise.all([set(), set()]);
+    expect(answers.map((a) => a.status)).toEqual([200, 200]);
+    expect((await store.accounts())[0]?.balanceCents).toBe(5_000);
+    expect(await store.transactions({ limit: 10 })).toHaveLength(2);
+  });
+});
+
+describe("a balance sent again after its answer was lost", () => {
+  const ID = "hand:00000000-0000-7000-8000-000000000001";
+  const send = (app: ReturnType<typeof ledgerRoutes>) => async (path: string, body: unknown) => {
+    const res = await app.request(path, { method: "POST", body: JSON.stringify(body) });
+    return { status: res.status, ...((await res.json()) as { changeId?: string | null }) };
+  };
+  const made = async () => {
+    const store = d1Ledger(testD1());
+    return { store, post: send(ledgerRoutes(() => store)) };
+  };
+  const ENTRY = { id: ID, new_account: "cash", ...CHARGE };
+
+  it("sets a balance once, and answers with the change an Undo can take back", async () => {
+    const { store, post } = await made();
+    await post("/transactions", { ...ENTRY, balance_now_cents: 10_000 });
+    const [account] = await store.accounts();
+    const path = `/accounts/${account?.id}/balance`;
+    const ask = { id: "hand:00000000-0000-7000-8000-000000000002", balance_cents: 5_000 };
+    const first = await post(path, ask);
+    expect(first.changeId).toBeTruthy();
+    expect(await post(path, ask)).toEqual(first);
+    const changed = await post(path, { ...ask, balance_cents: 7_000 });
+    expect(changed.changeId).not.toBe(first.changeId);
+    expect((await store.accounts())[0]?.balanceCents).toBe(7_000);
+    await store.undoChange(changed.changeId ?? "", false);
+    expect((await store.accounts())[0]?.balanceCents).toBe(5_000);
+  });
+});

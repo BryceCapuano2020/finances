@@ -152,3 +152,10 @@ describe("findTransferPairs", () => {
     expect(pairs.map((p) => p.id)).toEqual(["pair:o:i"]);
   });
 });
+
+it("never pairs a balance correction", () => {
+  const categories = [category({ id: "balance-correction", kind: "transfer" })];
+  const correction = inn("i", "2026-12-02", { categoryId: "balance-correction" });
+  const charge = out("o", "2026-12-02", { providerCategory: undefined });
+  expect(findTransferPairs(snap([charge, correction], { categories }))).toEqual([]);
+});

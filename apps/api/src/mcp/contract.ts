@@ -38,6 +38,7 @@ export const TOOL_ORDER = [
   "add_transaction",
   "create_account",
   "delete_account",
+  "set_balance",
   "update_account",
   "decide",
   "set_bill",
