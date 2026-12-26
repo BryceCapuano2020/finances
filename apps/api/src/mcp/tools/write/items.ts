@@ -2,8 +2,10 @@ import {
   addMonths,
   type BudgetLine,
   billMarks,
+  type Command,
   closestNames,
   closingWorth,
+  correctBalance,
   createAccount,
   createAccountArgs,
   type DeleteAccount,
@@ -29,6 +31,7 @@ import {
   updateAccountArgs,
   writtenGroup,
 } from "@finances/core";
+import type { BalanceAsk } from "../../../db/correction.ts";
 import { fail, ok } from "../../contract.ts";
 import {
   HOUSEHOLD_RULE,
@@ -201,6 +204,21 @@ export const deleteAccountTool = commandTool<{ account: string }, DeleteAccount>
     return ok({ id, empty: rows.length === 0 });
   },
   summary: () => "Deleted an account",
+});
+
+export const setBalanceTool = commandTool<{ account: string; balance_cents: number }, BalanceAsk>({
+  name: "set_balance",
+  title: "Set balance",
+  description:
+    "Sets what an account made by hand holds now. Writes a visible correction row, neither spending nor income. For credit and loan give the amount owed.",
+  input: { account: { kind: "ref", relation: "account" }, balance_cents: { kind: "cents" } },
+  command: correctBalance as unknown as Command<BalanceAsk>,
+  async prepare(args, ctx) {
+    const found = resolveOne(accountsOf(await reference(ctx)), args.account, "account");
+    if (!found.ok) return found;
+    return ok({ account_id: found.value, balance_cents: args.balance_cents, today: ctx.today });
+  },
+  summary: () => "Set a balance",
 });
 
 export const createAccountTool = commandTool({

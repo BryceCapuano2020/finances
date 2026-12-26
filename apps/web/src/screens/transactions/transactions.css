@@ -468,3 +468,16 @@ body:has(.select-bar) .toast-region {
     flex-basis: 200px;
   }
 }
+.set-balance {
+  align-self: flex-start;
+}
+.set-balance-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: end;
+}
+.set-balance-form input,
+.set-balance-form .btn {
+  min-height: 44px;
+}

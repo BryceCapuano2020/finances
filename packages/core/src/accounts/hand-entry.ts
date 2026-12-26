@@ -1,4 +1,5 @@
-import type { Account, Cents, IsoDate, Snapshot } from "../domain.ts";
+import { CORRECTION_CATEGORY, CORRECTION_NAME } from "../commands/correct-balance.ts";
+import type { Account, Category, Cents, IsoDate, Snapshot } from "../domain.ts";
 
 export const NEW_HAND_ACCOUNTS = ["cash", "other"] as const;
 export type NewHandAccount = (typeof NEW_HAND_ACCOUNTS)[number];
@@ -117,5 +118,55 @@ export const withoutHandEntry = (
         a.id === row.accountId ? { ...a, balanceCents: a.balanceCents - row.amountCents } : a,
       ),
     transactions: snapshot.transactions.filter((t) => t.id !== ids.row),
+  };
+};
+
+const owed = new Set<Account["type"]>(["credit", "loan"]);
+
+export const balanceDifference = (account: Account, target: Cents): Cents =>
+  (owed.has(account.type) ? -Math.abs(target) : target) - account.balanceCents;
+
+export const withCorrection = (
+  snapshot: Snapshot,
+  accountId: string,
+  target: Cents,
+  id: string,
+): Snapshot => {
+  const account = snapshot.accounts.find((a) => a.id === accountId);
+  const difference = account ? balanceDifference(account, target) : 0;
+  if (!difference) return snapshot;
+  const held = snapshot.categories.some((c) => c.id === CORRECTION_CATEGORY);
+  const category: Category = {
+    id: CORRECTION_CATEGORY,
+    name: CORRECTION_NAME,
+    group: "Transfers",
+    kind: "transfer",
+    variability: null,
+    rollover: false,
+    emoji: "",
+    disabled: false,
+  };
+  return {
+    ...snapshot,
+    categories: held ? snapshot.categories : [...snapshot.categories, category],
+    accounts: snapshot.accounts.map((a) =>
+      a.id === accountId ? { ...a, balanceCents: a.balanceCents + difference } : a,
+    ),
+    transactions: [
+      {
+        id,
+        accountId,
+        date: snapshot.asOf,
+        amountCents: difference,
+        merchant: CORRECTION_NAME,
+        rawDescription: CORRECTION_NAME,
+        categoryId: CORRECTION_CATEGORY,
+        categoryFromUser: true,
+        notes: "",
+        pending: false,
+        reviewed: true,
+      },
+      ...snapshot.transactions,
+    ],
   };
 };

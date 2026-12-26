@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,4 +44,41 @@ test("a first save that returns late leaves the reopened sheet alone", async ({ 
   await sheet(page).getByLabel("Merchant").fill("Night Market");
   await expect(page.getByText("Added Corner Stall")).toBeVisible();
   await expect(sheet(page).getByLabel("Merchant")).toHaveValue("Night Market");
+});
+
+test("a balance that fails after the panel closed says so and offers it again", async ({
+  page,
+}) => {
+  let posts = 0;
+  const snapshot = demoSnapshot();
+  snapshot.accounts.push({
+    id: "hand:wallet",
+    source: "manual",
+    externalId: "hand:wallet",
+    name: "Wallet",
+    institution: "Manual",
+    type: "cash",
+    subtype: "cash",
+    balanceCents: 1_000,
+    updatedAt: `${snapshot.asOf}T00:00:00Z`,
+    openedOn: snapshot.asOf,
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openLive(page, "/wealth", {
+    "GET /api/snapshot": respond(200, snapshot),
+    "POST /api/accounts/hand:wallet/balance": async (r) => {
+      posts += 1;
+      await later(800);
+      return respond(posts === 1 ? 500 : 200, { changeId: "c1" })(r);
+    },
+  });
+  await page.getByText("Wallet", { exact: true }).last().click();
+  await page.getByRole("button", { name: "Set balance" }).click();
+  await page.getByLabel("Balance now").fill("32");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Balance not set")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Set the balance")).toBeVisible();
+  expect(posts).toBe(2);
 });

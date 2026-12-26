@@ -1,6 +1,7 @@
 import { accountRowName } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import { deleteAllRows } from "../../../db/write/erase.ts";
 import { allEarlierAccounts, openEarlierAccounts } from "../../../sources/plaid/link-preview.ts";
 
 const WALLET = { name: "Wallet", type: "cash", balance_cents: 5_000 };
@@ -226,5 +227,140 @@ describe("a day typed wrong", () => {
     );
     const moved = { ids: [row?.id], set: { date: "1999-12-31" } };
     expect(await f.call("update_transactions", moved)).toMatchObject({ ok: false });
+  });
+});
+
+const idOf = async (f: Awaited<ReturnType<typeof writeFixture>>, name: string) =>
+  (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories.find((c) => c.name === name)?.id;
+
+describe("setting the balance of an account made by hand", () => {
+  const made = async () => {
+    const f = await writeFixture();
+    await f.call("create_account", { name: "Wallet", type: "cash", balance_cents: 5_000 });
+    const account = async () =>
+      (await f.ledger.accounts()).find((a) => a.name === "Wallet") as { balanceCents: number };
+    const set = (balance_cents: number) =>
+      f.call("set_balance", { account: "Wallet", balance_cents });
+    const rows = async () =>
+      (await f.ledger.transactions({ limit: 500 })).filter(
+        (t) => t.merchant === "Balance correction",
+      );
+    const flows = async () => (await f.call("get_cash_flow", {})) as unknown;
+    return { ...f, account, set, rows, flows };
+  };
+
+  it("writes a visible row that one Undo removes", async () => {
+    const f = await made();
+    const first = await f.set(1);
+    await f.ledger.undoChange(first.ok ? String(first.value.change_id) : "", false);
+    const before = await f.dump();
+    expect(await f.set(3_200)).toMatchObject({ ok: true });
+    expect((await f.account()).balanceCents).toBe(3_200);
+    expect(await f.rows()).toMatchObject([
+      { amountCents: -1_800, categoryId: "balance-correction", reviewed: true },
+    ]);
+    const change = (await f.ledger.changes(null, 1)).batches[0];
+    expect((await f.ledger.undoChange(change?.id ?? "", false)).kind).toBe("done");
+    expect(await f.dump()).toEqual(before);
+  });
+
+  it.each([
+    ["the first", [0, 1]],
+    ["the second", [1, 0]],
+  ])("is undone in any order, %s first", async (_, order) => {
+    const f = await made();
+    await f.call("create_account", { name: "Tin", type: "cash", balance_cents: 1_000 });
+    const answers = [
+      await f.set(3_200),
+      await f.call("set_balance", { account: "Tin", balance_cents: 400 }),
+    ];
+    const ids = answers.map((a) => (a.ok ? String(a.value.change_id) : ""));
+    for (const n of order)
+      expect((await f.ledger.undoChange(ids[n] as string, false)).kind).toBe("done");
+    expect(await f.rows()).toEqual([]);
+  });
+
+  const category = async (f: Awaited<ReturnType<typeof made>>) =>
+    (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories.find(
+      (c) => c.id === "balance-correction",
+    );
+
+  it("keeps the name a person gave the category", async () => {
+    const f = await made();
+    await f.set(3_200);
+    const renamed = { id: "balance-correction", name: "Count again" };
+    expect(await f.call("save_category", renamed)).toMatchObject({ ok: true });
+    await f.set(3_100);
+    expect((await category(f))?.name).toBe("Count again");
+  });
+
+  it("makes the category again after it was merged away", async () => {
+    const f = await made();
+    await f.set(3_200);
+    await f.call("save_category", { name: "Moves", group: "Transfers", kind: "transfer" });
+    await f.ledger.mergeCategory("balance-correction", (await idOf(f, "Moves")) ?? "");
+    expect(await category(f)).toBeUndefined();
+    expect(await f.set(3_100)).toMatchObject({ ok: true });
+    expect((await category(f))?.name).toBe("Balance correction");
+    expect((await f.rows()).at(0)?.categoryId).toBe("balance-correction");
+  });
+
+  it("makes the category again after all data was deleted", async () => {
+    const f = await made();
+    await f.set(3_200);
+    await deleteAllRows(f.db);
+    await f.call("create_account", { name: "Wallet", type: "cash", balance_cents: 5_000 });
+    expect(await f.set(3_100)).toMatchObject({ ok: true });
+    expect((await category(f))?.name).toBe("Balance correction");
+  });
+
+  it("is neither spending nor income", async () => {
+    const f = await made();
+    await f.set(3_200);
+    const spent = await f.flows();
+    await f.set(9_900);
+    expect(await f.flows()).toEqual(spent);
+  });
+
+  it("stays no spending after the category was filed as spending", async () => {
+    const f = await made();
+    await f.set(3_200);
+    const filed = { id: "balance-correction", kind: "expense" };
+    expect(await f.call("save_category", filed)).toMatchObject({ ok: true });
+    await f.set(3_100);
+    const kinds = (await f.ledger.snapshot("0000-01-01", "9999-12-31")).categories;
+    expect(kinds.find((c) => c.id === "balance-correction")?.kind).toBe("transfer");
+  });
+
+  it("writes one correction for two calls at once", async () => {
+    const f = await made();
+    const answers = await Promise.all([f.set(3_200), f.set(3_200)]);
+    expect(answers.map((r) => r.ok)).toEqual([true, true]);
+    expect((await f.account()).balanceCents).toBe(3_200);
+    expect(await f.rows()).toHaveLength(1);
+  });
+
+  it("writes nothing for the balance it has, and refuses an account a feed made", async () => {
+    const f = await made();
+    expect(await f.set(5_000)).toMatchObject({ ok: true, value: { change_id: null } });
+    expect(await f.rows()).toEqual([]);
+    expect(await f.call("set_balance", { account: "Card", balance_cents: 1 })).toMatchObject({
+      ok: false,
+    });
+  });
+});
+
+describe("an assistant that lost the answer", () => {
+  it("adds one row by sending the same idempotency_key", async () => {
+    const f = await writeFixture();
+    const args = { new_account: "Cash", merchant: "Stall", amount_cents: -450 };
+    const call = () => f.call("add_transaction", { ...args, idempotency_key: "once-1" });
+    const first = await call();
+    expect(await call()).toMatchObject({
+      ok: true,
+      value: { change_id: first.ok ? first.value.change_id : "" },
+    });
+    const rows = await f.ledger.transactions({ limit: 500 });
+    expect(rows.filter((t) => t.merchant === "Stall")).toHaveLength(1);
   });
 });

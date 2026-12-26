@@ -8,6 +8,12 @@ export {
 } from "./backfill-bank-rows.ts";
 export { closeAccount } from "./close-account.ts";
 export {
+  CORRECTION_CATEGORY,
+  CORRECTION_NAME,
+  type CorrectBalance,
+  correctBalance,
+} from "./correct-balance.ts";
+export {
   type CreateAccount,
   createAccount,
   createAccountArgs,

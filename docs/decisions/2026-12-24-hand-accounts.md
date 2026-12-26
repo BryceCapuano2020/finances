@@ -12,5 +12,6 @@
 Added after review, lead calls:
 
 - A charge or income that makes its own account asks what the account holds after it. Empty means $0. The starting balance is worked back from that.
+- Setting the balance later writes a "Balance correction" row in a transfer category, so it is neither spending nor income. One Undo removes it.
 - A linked bank tells two accounts of one name apart by their digits. An account made by hand has none, so the later one is numbered, as "Cash 2", and the two never share a filter choice. No name is refused.
 - A new account asks "Cash left" or "Balance left" for a charge and "Cash now" or "Balance now" for income. Days before 2000-01-01 are refused.

@@ -14,6 +14,7 @@ import {
 import { feedEnded } from "./account-feed.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
+import { balanceSetting } from "./correction.ts";
 import { firstBalances } from "./first-balances.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerDuplicates, ledgerDuplicates } from "./ledger-duplicates.ts";
@@ -107,7 +108,11 @@ export const d1Ledger = (
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
     ...commands,
-    ...scheduleAdds(addingOnce(commands, db), reads, schedule.scheduleEntries),
+    ...scheduleAdds(
+      addingOnce(balanceSetting(commands, reads, db), db),
+      reads,
+      schedule.scheduleEntries,
+    ),
     ...schedule,
     scheduleEntries: async () => {
       const entries = await carriedSchedule(db, now, reads, schedule.scheduleEntries);
