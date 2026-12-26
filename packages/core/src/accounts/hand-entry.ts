@@ -24,10 +24,14 @@ export interface HandChoice {
 }
 
 export const handAccountChoices = (accounts: Account[]): HandChoice[] => {
-  const open = accounts
-    .filter((a) => a.openedOn && !a.closedOn && !a.hidden)
-    .map((a) => ({ accountId: a.id, newAccount: null, name: a.userName ?? a.name }));
-  const names = new Set(open.map((c) => c.name.toLowerCase()));
+  const hand = accounts.filter((a) => a.openedOn && !a.closedOn && !a.hidden);
+  // The name as typed, so two names never clean down to one. Only a repeat carries a number.
+  const open = hand.map((a) => ({
+    accountId: a.id,
+    newAccount: null,
+    name: a.userName ?? (a.mask ? `${a.name} ${a.mask}` : a.name),
+  }));
+  const names = new Set(hand.map((a) => (a.userName ?? a.name).toLowerCase()));
   const fresh = NEW_HAND_ACCOUNTS.map((t) => ({
     accountId: null,
     newAccount: t,

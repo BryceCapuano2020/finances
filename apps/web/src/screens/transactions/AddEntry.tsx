@@ -23,6 +23,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { Segmented } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useAlive } from "../../hooks/useAlive.ts";
+import { announceBankRows } from "../../lib/listEdits.ts";
 import { brandSnapshot, coreSnapshot, filterCategories } from "../../lib/merchant.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
 
@@ -61,6 +62,8 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
     const name = draft.merchant.trim();
     try {
       let changeId: string | null = null;
+      // A live list holds its own rows, so it reads them again. Also after a failure, since the
+      // write can land while its answer is lost.
       await editSnapshot(
         (s) => brandSnapshot(withHandEntry(coreSnapshot(s), draft, ids)),
         async () => {
@@ -71,13 +74,13 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
           changeId = sent.changeId;
         },
         () => true,
-      );
+      ).finally(announceBankRows);
       const undo = () =>
         editSnapshot(
           (s) => brandSnapshot(withoutHandEntry(coreSnapshot(s), ids)),
           () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
           () => true,
-        );
+        ).finally(announceBankRows);
       toast.show(`Added ${name}`, {
         label: "Undo",
         run: () => void undo().catch((e) => toast.refuse(errorMessage(e))),
