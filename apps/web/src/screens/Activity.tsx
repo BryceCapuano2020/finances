@@ -54,6 +54,7 @@ export const Activity = () => {
     undo,
     undoGroup,
     undoSession,
+    askRun,
     undoRun,
     refused,
     stuck,
@@ -157,6 +158,7 @@ export const Activity = () => {
                     batches={entry.batches}
                     canUndo={newest.has(entry.key)}
                     busy={runInFlight || busyId === `session:${entry.sessionId}`}
+                    onAsk={askRun}
                     onUndo={undoRun}
                     refused={refused?.runId === entry.sessionId ? refused : null}
                     onDismiss={dismissRefusal}

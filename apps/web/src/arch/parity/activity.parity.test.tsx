@@ -111,7 +111,8 @@ const webRows = (house: Household, batches: ChangeBatch[]) => {
                 run={run}
                 canUndo={newest.has(run.id)}
                 busy={false}
-                onUndo={noop}
+                onAsk={() => Promise.resolve(null)}
+                onUndo={() => Promise.resolve()}
                 refused={null}
                 onDismiss={noop}
               />,
