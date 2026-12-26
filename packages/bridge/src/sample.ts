@@ -7,8 +7,7 @@ const LONG_NAME = "Northwest Community Cooperative Market 2";
 const replacedAccount = <S extends World["snapshot"]>(snapshot: S): S => ({
   ...snapshot,
   accounts: snapshot.accounts.map((a) => {
-    if (a.id === "brokerage")
-      return { ...a, source: "monarch", name: "Old investments", balanceCents: 2_000_000 };
+    if (a.id === "brokerage") return { ...a, source: "monarch", name: "Old investments" };
     if (a.id !== "ira") return a;
     return { ...a, partOf: "brokerage", partCents: 5_820_000, partOn: "2026-11-01" };
   }),
