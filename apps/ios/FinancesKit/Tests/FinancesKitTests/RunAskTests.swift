@@ -7,6 +7,14 @@ private let undo = ActivityAction(
     op: ActivityOp(kind: "run", id: "r1", ids: nil, itemId: nil, done: "Undid sync for Example Bank", key: nil)
 )
 
+private let link = ActivityAction(
+    label: "Undo", spoken: "Undo linking Example Bank", path: "api/plaid/runs/link:item1/undo", body: nil,
+    op: ActivityOp(
+        kind: "run", id: "link:item1", ids: nil, itemId: "item1", done: "Undid linking Example Bank", key: nil
+    ),
+    ask: "Removes accounts from Example Bank"
+)
+
 private let edited = #"{"error":"Edited after the sync: 2 edits","edits":2,"droppable":true}"#
 private let blocked = #"{"error":"Edited after the sync: 1 edit","edits":1,"droppable":false,"blockers":[{"type":"rule","id":"x","name":"Rule Cafe","date":""}],"more":0}"#
 
@@ -80,6 +88,34 @@ struct RunAskTests {
         async let two = ask.confirmRunUndo(in: store)
         let results = try await [one, two]
         #expect(results.compactMap { $0 }.count == 1)
+        #expect(sent(writer) == ["-", #"{"dropEdits":2}"#])
+    }
+
+    @Test(.enabled(if: Golden.ready))
+    func aLinkAsksBeforeItSendsAnything() async throws {
+        let writer = ScriptedWriter { _, _ in ApiReply(status: 200, body: #"{"ok":true}"#) }
+        let (store, ask) = try await opened(writer)
+        #expect(!ask.asks(undo))
+        #expect(ask.asks(link))
+        #expect(ask.asked?.run == "link:item1")
+        #expect(ask.asked?.view.asking == "Removes accounts from Example Bank")
+        ask.cancel()
+        #expect(try await ask.confirmRunUndo(in: store) == nil)
+        #expect(sent(writer) == [])
+        #expect(ask.asks(link))
+        #expect(try await ask.confirmRunUndo(in: store)?.toast == "Undid linking Example Bank")
+        #expect(ask.asked == nil)
+        #expect(sent(writer) == ["-"])
+    }
+
+    @Test(.enabled(if: Golden.ready))
+    func aConfirmedLinkStillAsksAboutLostEdits() async throws {
+        let writer = refusing(edited)
+        let (store, ask) = try await opened(writer)
+        #expect(ask.asks(link))
+        _ = try await ask.confirmRunUndo(in: store)
+        #expect(ask.asked?.view.asking == "2 edits would be lost")
+        #expect(try await ask.confirmRunUndo(in: store)?.toast == "Undid linking Example Bank, dropped 2 edits")
         #expect(sent(writer) == ["-", #"{"dropEdits":2}"#])
     }
 }

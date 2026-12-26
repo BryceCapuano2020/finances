@@ -13,6 +13,7 @@ struct RunQuestionRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(asking)
                     .font(.subheadline.weight(.semibold))
+                    .onAppear { AccessibilityNotification.Announcement(asking).post() }
                 HStack(spacing: 24) {
                     Spacer(minLength: 0)
                     Button("Cancel", action: cancel)

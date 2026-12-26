@@ -219,12 +219,15 @@ export const runRow = (run: SyncRunView, newest: boolean) => {
     undone: run.undone ? (run.undoneTime ? `Undone ${run.undoneTime}` : "Undone") : null,
     undo:
       !run.undone && newest
-        ? action(words.undo, words.spoken, `api/plaid/runs/${run.id}/undo`, {
-            kind: "run",
-            id: run.id,
-            itemId: run.itemId,
-            done: words.done,
-          })
+        ? {
+            ...action(words.undo, words.spoken, `api/plaid/runs/${run.id}/undo`, {
+              kind: "run",
+              id: run.id,
+              itemId: run.itemId,
+              done: words.done,
+            }),
+            ask: words.ask,
+          }
         : null,
     more: null,
     preview: 0,
