@@ -35,10 +35,10 @@ const showBatch = (id: string) => {
   row?.focus();
 };
 
-export type LaterStep = Blocker & { by?: "sync" | "link" | null };
+export type LaterStep = Blocker & { by?: "sync" | "link" | null; end?: string };
 
 export const UndoFirst = ({
-  blocker: { id = "", name, date = "", by },
+  blocker: { id = "", name, date = "", by, end },
 }: {
   blocker: LaterStep;
 }) => (
@@ -52,7 +52,7 @@ export const UndoFirst = ({
           <button type="button" className="act-jump" onClick={() => showBatch(id)}>
             {name}, {dayLabel(date)}
           </button>{" "}
-          first
+          first{end}
         </>
       )}
     </span>

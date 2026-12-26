@@ -6,6 +6,9 @@ import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
 
+const confirm = (page: Page, id: string) =>
+  page.locator(`[data-run="${id}"]`).getByRole("button", { name: "Confirm undo" });
+
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1024, height: 768 },
@@ -40,6 +43,8 @@ test.describe("sync runs", () => {
   test("Undo sync marks the run undone and pauses the bank with Resume", async ({ page }) => {
     await openDemo(page, "/settings/activity");
     await undoSync(page, "run-a3").click();
+    await expect(run(page, "run-a3")).toContainText("Pauses Example Bank until you resume it");
+    await confirm(page, "run-a3").click();
     await expect(run(page, "run-a3")).toContainText(/Undone \d+:\d+ [AP]M/);
     await expect(undoSync(page, "run-a3")).toHaveCount(0);
     await expect(undoSync(page, "run-a2")).toBeVisible();
@@ -84,6 +89,7 @@ test.describe("live", () => {
             ),
           },
         }),
+      "GET /api/plaid/runs/run-a3/undo": (r) => r.fulfill({ json: { ok: true } }),
       "POST /api/plaid/runs/run-a3/undo": (r) => {
         calls.push("run-undo");
         undone = true;
@@ -94,6 +100,7 @@ test.describe("live", () => {
       if (r.method() === "POST" && /\/api\/changes\//.test(r.url())) calls.push("batch-undo");
     });
     await undoSync(page, "run-a3").click();
+    await confirm(page, "run-a3").click();
     await expect(page.locator("[data-paused='item1']")).toBeVisible();
     expect(calls).toEqual(["run-undo"]);
   });
@@ -114,7 +121,7 @@ test.describe("live", () => {
   test("a refused undo says so and keeps the run", async ({ page }) => {
     await openLive(page, "/settings/activity", {
       "GET /api/changes": (r) => r.fulfill({ json: { batches: demoChanges(), next: null } }),
-      "POST /api/plaid/runs/run-a3/undo": (r) =>
+      "GET /api/plaid/runs/run-a3/undo": (r) =>
         r.fulfill({ status: 409, json: { error: "A sync is running" } }),
     });
     await undoSync(page, "run-a3").click();

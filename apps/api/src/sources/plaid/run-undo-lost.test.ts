@@ -26,7 +26,7 @@ const start = async () => {
   const call = assistant(world.db, world.env, world.plaidDeps, NOW);
   const preview = (drop_edits?: number) =>
     call("undo_sync_run", { run_id: run?.id, dry_run: true, ...(drop_edits && { drop_edits }) });
-  return { ...world, undo, tag, preview };
+  return { ...world, undo, tag, preview, runId: run?.id };
 };
 
 type World = Awaited<ReturnType<typeof start>>;
@@ -47,6 +47,23 @@ const LOST: [string, number, (w: World) => Promise<unknown>][] = [
 ];
 
 describe("undoing a sync run", () => {
+  it("says beforehand what would be lost and writes nothing", async () => {
+    const world = await start();
+    const look = async () => {
+      const res = await world.send(`/runs/${world.runId}/undo`, undefined, "GET");
+      return { status: res.status, ...((await res.json()) as object) };
+    };
+    const clean = await dump(world.db);
+    expect(await look()).toEqual({ status: 200, ok: true });
+    expect(await dump(world.db)).toEqual(clean);
+    await world.tag("plaid:l1");
+    const tagged = await dump(world.db);
+    expect(await look()).toMatchObject({ status: 409, edits: 1, droppable: true });
+    expect(await dump(world.db)).toEqual(tagged);
+    await world.undo(1);
+    expect(await look()).toMatchObject({ status: 409, error: "Run was already undone" });
+  });
+
   it.each(LOST)("asks before it loses %s", async (_, edits, edit) => {
     const world = await start();
     expect(await edit(world)).not.toMatchObject({ ok: false });

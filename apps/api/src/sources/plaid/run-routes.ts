@@ -6,7 +6,7 @@ import type { PlaidDeps } from "./client.ts";
 import { handle } from "./handle.ts";
 import { accountsAdded } from "./held.ts";
 import { plaidItems } from "./items.ts";
-import { repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
+import { previewRunUndo, repairItem, resumeItem, type UndoResult, undoRun } from "./ops.ts";
 import { runPlaidSync } from "./source.ts";
 import { syncNow } from "./sync-now.ts";
 
@@ -27,6 +27,21 @@ const REFUSALS: Record<
 
 export const runRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
+    .get(
+      "/runs/:id/undo",
+      handle(deps, async (c) => {
+        const now = clock(deps);
+        const ledger = d1Ledger(c.env.DB, () => now.toISOString());
+        const found = await previewRunUndo(c.env.DB, ledger, c.req.param("id") ?? "", now);
+        if (!found) return c.json({ ok: true });
+        if (found.kind === "edited") {
+          const { kind, message, ...why } = found;
+          return c.json({ error: message, ...why }, 409);
+        }
+        const [error, status] = REFUSALS[found.kind];
+        return c.json({ error }, status);
+      }),
+    )
     .post(
       "/runs/:id/undo",
       handle(deps, async (c, { vault }) => {

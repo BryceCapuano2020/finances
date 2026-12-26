@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { moneyFormat } from "../format.ts";
 import { actorView } from "./log.ts";
 import { batchRow, runRow } from "./rows.ts";
-import { runView } from "./sync-runs.ts";
+import { runView, runWords } from "./sync-runs.ts";
 
 const account = (id: string) => ({
   entity: "account" as const,
@@ -54,6 +54,16 @@ describe("a link in Activity", () => {
     expect(sync.pills).toEqual(["No new transactions"]);
     expect(sync.undo?.label).toBe("Undo sync");
   });
+});
+
+it("a bank sync says it pauses the bank before its Undo", () => {
+  const view = runView(
+    "run1",
+    [batch({ sessionId: "run1", connectionId: "item1" })],
+    [],
+    () => "Example Bank",
+  );
+  expect(runWords(view).ask).toBe("Pauses Example Bank until you resume it");
 });
 
 describe("a bank sync with no transactions", () => {
