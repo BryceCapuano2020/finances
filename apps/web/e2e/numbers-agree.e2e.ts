@@ -32,11 +32,13 @@ const tx = (id: string, date: string, cents: number, extra: Partial<Transaction>
 
 const live = (page: Page, route: string, edit: (s: Snapshot) => Snapshot) => {
   const snapshot = edit(demoSnapshot() as Snapshot);
+  // Newest first, as the API answers.
+  const rows = snapshot.transactions.toSorted((a, b) => b.date.localeCompare(a.date));
   return openLive(page, route, {
     "GET /api/snapshot": (r) =>
       r.fulfill({ contentType: "application/json", body: JSON.stringify(snapshot) }),
     "GET /api/transactions": (r) =>
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(snapshot.transactions) }),
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(rows) }),
   });
 };
 

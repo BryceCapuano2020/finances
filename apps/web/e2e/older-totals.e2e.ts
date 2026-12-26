@@ -1,4 +1,4 @@
-import { windowed } from "@finances/core";
+import { DEMO_TODAY, historyStart, windowed } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
@@ -45,6 +45,11 @@ test("an edit saved during a read that fails is still read", async ({ page }) =>
   });
   await openLive(page, "/spending/transactions", {
     "GET /api/snapshot": async (r) => {
+      const yearRead = r
+        .request()
+        .url()
+        .includes(`from=${historyStart(DEMO_TODAY)}&`);
+      if (!yearRead) return r.fulfill({ json: snapshot });
       reads += 1;
       if (reads !== 2) return r.fulfill({ json: snapshot });
       await held;
