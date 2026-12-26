@@ -6,7 +6,7 @@ import {
   type Tag,
   tagNameProblem,
 } from "@finances/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { errorMessage, patchJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
@@ -71,14 +71,8 @@ export const SelectBar = ({
   const [open, setOpen] = useState<"category" | "tag" | null>(null);
   const [saving, setSaving] = useState(false);
   const keyboard = useKeyboardHeight();
-  const latest = useRef<Transaction[] | null>(rows);
-  latest.current = rows;
-  useEffect(
-    () => () => {
-      latest.current = null;
-    },
-    [],
-  );
+  // A tag waits here until the list has caught up, so it writes only the rows still shown.
+  const [waiting, setWaiting] = useState<{ tagId: string; tag: string } | null>(null);
 
   const typing = keyboard > 0 && open !== null;
   useEffect(() => {
@@ -152,12 +146,18 @@ export const SelectBar = ({
     setOpen(null);
     setSaving(true);
     const tagId = create ? (await createTag(tag).catch(() => null))?.id : id;
-    const now = latest.current;
-    if (!now) return;
+    if (tagId) return setWaiting({ tagId, tag });
     setSaving(false);
-    if (!tagId) return toast.refuse("That did not save. Try again.");
-    if (now.length) run(now, { tagId }, (n) => `Tagged ${n} #${tag}`);
+    toast.refuse("That did not save. Try again.");
   };
+
+  useEffect(() => {
+    if (!waiting || busy) return;
+    const { tagId, tag } = waiting;
+    setWaiting(null);
+    if (rows.length) run(rows, { tagId }, (n) => `Tagged ${n} #${tag}`);
+    else setSaving(false);
+  });
 
   const none = rows.length === 0;
   const off = none || busy || saving;

@@ -212,6 +212,78 @@ test("Escape and Cmd+Z work with a checkbox focused", async ({ page }) => {
   await expect(bar(page)).toHaveCount(0);
 });
 
+// React draws the deferred list from a posted message. Holding those keeps the list on its old rows.
+const holdRedraw = (page: Page) =>
+  page.evaluate(() => {
+    const send = MessagePort.prototype.postMessage;
+    const waiting: MessagePort[] = [];
+    MessagePort.prototype.postMessage = function (this: MessagePort) {
+      waiting.push(this);
+    };
+    Object.assign(window, {
+      redraw: () => {
+        MessagePort.prototype.postMessage = send;
+        for (const port of waiting) port.postMessage(null);
+      },
+    });
+  });
+
+test("a tag made before the list redraws for a search waits for the new rows", async ({ page }) => {
+  const { sent } = await open(page);
+  let made: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    made = resolve;
+  });
+  await page.route("**/api/tags", async (r) => {
+    await held;
+    await r.fulfill({ status: 201, json: { id: "fresh", name: "Fresh" } });
+  });
+  await startSelecting(page);
+  await box(page, "Example Cafe").check();
+  await box(page, "Corner Market").check();
+  await bar(page).getByRole("button", { name: "Tag" }).click();
+  await page.getByRole("textbox", { name: "Tag" }).fill("Fresh");
+  await page.keyboard.press("Enter");
+  await expect(bar(page).getByRole("button", { name: "Reviewed" })).toBeDisabled();
+  await holdRedraw(page);
+  await search(page).fill("Example");
+  const answered = page.waitForResponse("**/api/tags");
+  made();
+  await (await answered).finished();
+  await expect(page.locator(".tx-block")).toHaveCount(4);
+  expect(sent).toEqual([]);
+  await page.evaluate(() => (window as unknown as { redraw: () => void }).redraw());
+  await expect
+    .poll(() => sent.map((s) => s.body))
+    .toEqual([{ ids: ["cafe"], set: {}, addTags: ["fresh"] }]);
+});
+
+test("a tag made while a search leaves no row writes nothing and frees the bar", async ({
+  page,
+}) => {
+  const { sent } = await open(page);
+  let made: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    made = resolve;
+  });
+  await page.route("**/api/tags", async (r) => {
+    await held;
+    await r.fulfill({ status: 201, json: { id: "fresh", name: "Fresh" } });
+  });
+  await startSelecting(page);
+  await box(page, "Example Cafe").check();
+  await bar(page).getByRole("button", { name: "Tag" }).click();
+  await page.getByRole("textbox", { name: "Tag" }).fill("Fresh");
+  await page.keyboard.press("Enter");
+  await search(page).fill("no such merchant");
+  await expect(page.locator(".tx-block")).toHaveCount(0);
+  made();
+  await search(page).fill("");
+  await box(page, "Example Cafe").check();
+  await expect(bar(page).getByRole("button", { name: "Reviewed" })).toBeEnabled();
+  expect(sent).toEqual([]);
+});
+
 for (const after of ["a search", "Done"])
   test(`a tag made while ${after} happens writes no row that was left out`, async ({ page }) => {
     const { sent } = await open(page);
