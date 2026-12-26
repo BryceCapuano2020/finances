@@ -140,6 +140,19 @@ describe("a search and its total", () => {
   });
 });
 
+describe("the Greek sigma", () => {
+  it("matches inside a word however it is written", async () => {
+    const { get, listed } = await setup([
+      txn({ id: "a", merchant: "ΟΔΟΣΤΡΩΜΑ", rawDescription: "z", amountCents: -500 }),
+      txn({ id: "b", merchant: "x", counterparty: "οδοστρωμα", rawDescription: "z" }),
+      txn({ id: "c", merchant: "Οδός Οδος", rawDescription: "z", amountCents: -700 }),
+    ]);
+    expect(await listed({ text: "ΟΔΟΣ" })).toHaveLength(3);
+    expect(await listed({ text: "οδος" })).toHaveLength(3);
+    expect(await get("/transactions/total", { text: "ΟΔΟΣ" })).not.toBeNull();
+  });
+});
+
 describe("a filter with one open date", () => {
   const rows = [-40, -20, 0, 1].map((days) =>
     txn({ id: `d${days + 40}`, date: addDays(TODAY, days), amountCents: -100 * (50 + days) }),

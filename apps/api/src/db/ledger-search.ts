@@ -2,6 +2,7 @@ import {
   type Account,
   type Category,
   filterTransactions,
+  foldCase,
   rowTitle,
   type Transaction,
 } from "@finances/core";
@@ -19,6 +20,6 @@ export const matchingText = (
       titleOf: (t) => rowTitle(t, institutions.get(t.accountId)).title,
     }),
   );
-  const needle = text.trim().toLowerCase();
-  return rows.filter((t) => onList.has(t) || t.counterparty?.toLowerCase().includes(needle));
+  const needle = foldCase(text.trim());
+  return rows.filter((t) => onList.has(t) || foldCase(t.counterparty ?? "").includes(needle));
 };
