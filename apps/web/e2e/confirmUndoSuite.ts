@@ -59,6 +59,7 @@ const open = async (page: Page, answers: Answer[], run = RUNS[0] as (typeof RUNS
     "GET /api/plaid/items": (r: Route) => r.fulfill({ json: { items: demoPlaidItems() } }),
     [`POST /api/plaid/runs/${encodeURIComponent(run.id)}/undo`]: (r: Route) => answer(r),
     [`POST /api/plaid/runs/${run.id}/undo`]: (r: Route) => answer(r),
+    [`GET /api/plaid/runs/${run.id}/undo`]: (r: Route) => answer(r),
   });
   const answer = (r: Route) => {
     sent.push(r.request().postDataJSON());
@@ -110,9 +111,14 @@ const openTwo = async (page: Page) => {
     "GET /api/plaid/items": (r: Route) => r.fulfill({ json: { items: demoPlaidItems() } }),
     "POST /api/changes/edit/undo": (r: Route) =>
       r.fulfill({ json: { ...edit, id: "u2", undoes: "edit", rows: [], skipped: [] } }),
+    "GET /api/plaid/runs/run-a3/undo": (r: Route) => r.fulfill({ status: 409, json: asks(3) }),
+    "GET /api/plaid/runs/run-a4/undo": (r: Route) => r.fulfill({ json: { ok: true } }),
+    "POST /api/plaid/runs/run-a4/undo": (r: Route) => {
+      extra = [];
+      return r.fulfill({ json: { ok: true } });
+    },
     "POST /api/plaid/runs/run-a3/undo": async (r: Route) => {
       sent.push(r.request().postDataJSON());
-      if (sent.length === 1) return r.fulfill({ status: 409, json: asks(3) });
       await held;
       undone = true;
       return r.fulfill({ json: { ok: true, dropped: 3 } });
@@ -126,6 +132,7 @@ const openTwo = async (page: Page) => {
     newer: () => {
       extra = [{ ...batch("run-a4", "item1"), at: "2030-12-10T10:00:00Z" }];
     },
+    newest: page.locator('[data-run="run-a4"]'),
     other: page.locator('[data-run="run-b1"]').getByRole("button", { name: "Undo sync" }),
     undo: row.getByRole("button", { name: "Undo sync" }),
     confirm: row.getByRole("button", { name: "Confirm undo" }),
@@ -134,6 +141,83 @@ const openTwo = async (page: Page) => {
 };
 
 export const defineConfirmUndoTests = () => {
+  for (const run of RUNS) {
+    test(`a new press after a refusal asks again for ${run.kind}`, async ({ page }) => {
+      const ui = await open(
+        page,
+        [
+          [409, BLOCKED],
+          [200, { ok: true }],
+          [200, { ok: true }],
+        ],
+        run,
+      );
+      await ui.undo.click();
+      await expect(ui.row).toContainText("Undo first");
+      await ui.undo.click();
+      await expect(ui.row).not.toContainText("Undo first");
+      await ui.confirm.click();
+      await expect(ui.row).toContainText("Undone");
+      expect(ui.sent).toEqual([null, null, {}]);
+    });
+
+    test(`a failed read drops the old refusal for ${run.kind}`, async ({ page }) => {
+      const ui = await open(
+        page,
+        [
+          [409, BLOCKED],
+          [409, { error: "A sync is running" }],
+        ],
+        run,
+      );
+      await ui.undo.click();
+      await expect(ui.row).toContainText("Undo first");
+      await ui.undo.click();
+      await expect(page.getByText("A sync is running")).toBeVisible();
+      await expect(ui.row).not.toContainText("Undo first");
+    });
+  }
+
+  for (const size of SIZES) {
+    test.describe(`a bank sync at ${size.width}`, () => {
+      test.use({ viewport: size });
+
+      test("says it pauses the bank and sends nothing until confirmed", async ({ page }) => {
+        const ui = await open(page, [
+          [200, { ok: true }],
+          [200, { ok: true }],
+          [200, { ok: true }],
+        ]);
+        await ui.undo.click();
+        const says = ui.row.getByRole("status");
+        await expect(says).toHaveText("Pauses Example Bank until you resume it");
+        await expect(ui.row.getByRole("button")).toHaveText(["Cancel", "Confirm undo"]);
+        await expect(ui.cancel).toBeFocused();
+        await ui.cancel.click();
+        await expect(says).toHaveCount(0);
+        expect(ui.sent).toEqual([null]);
+        await ui.undo.click();
+        await ui.confirm.click();
+        await expect(ui.row).toContainText("Undone");
+        expect(ui.sent).toEqual([null, null, {}]);
+      });
+
+      test("says the pause and the lost edits in one question", async ({ page }) => {
+        const ui = await open(page, [
+          [409, asks(2)],
+          [200, { ok: true, dropped: 2 }],
+        ]);
+        await ui.undo.click();
+        await expect(ui.row.getByRole("status")).toHaveText(
+          "Pauses Example Bank until you resume it. 2 edits would be lost",
+        );
+        await ui.confirm.click();
+        await expect(ui.row).toContainText("Undone");
+        expect(ui.sent).toEqual([null, { dropEdits: 2 }]);
+      });
+    });
+  }
+
   for (const size of SIZES) {
     test.describe(`confirm undo at ${size.width}`, () => {
       test.use({ viewport: size });
@@ -149,11 +233,10 @@ export const defineConfirmUndoTests = () => {
             run,
           );
           await ui.undo.click();
-          if (run.id !== "run-a3") {
-            await expect(ui.row).toContainText("Removes accounts from");
-            await ui.confirm.click();
-          }
-          await expect(ui.row).toContainText("3 edits would be lost");
+          const does = run.id === "run-a3" ? "Pauses Example Bank until you resume it" : null;
+          await expect(ui.row.getByRole("status")).toHaveText(
+            `${does ?? "Removes accounts from Example Bank"}. 3 edits would be lost`,
+          );
           await expect(ui.undo).toHaveCount(0);
           await expect(ui.row.getByRole("button")).toHaveText(["Cancel", "Confirm undo"]);
           await expect(ui.cancel).toBeFocused();
@@ -164,7 +247,7 @@ export const defineConfirmUndoTests = () => {
             page.getByRole("status").filter({ hasText: "dropped 3 edits" }),
           ).toBeVisible();
           await expect(ui.row).not.toContainText("would be lost");
-          expect(ui.sent).toEqual([{}, { dropEdits: 3 }]);
+          expect(ui.sent).toEqual([null, { dropEdits: 3 }]);
         });
 
       test("shows the new number when it changed and asks again", async ({ page }) => {
@@ -179,7 +262,7 @@ export const defineConfirmUndoTests = () => {
         await expect(ui.row).toContainText("2 edits would be lost");
         await ui.confirm.click();
         await expect(ui.row).toContainText("Undone");
-        expect(ui.sent).toEqual([{}, { dropEdits: 1 }, { dropEdits: 2 }]);
+        expect(ui.sent).toEqual([null, { dropEdits: 1 }, { dropEdits: 2 }]);
       });
 
       test("works from the keyboard", async ({ page }) => {
@@ -292,7 +375,7 @@ export const defineConfirmUndoTests = () => {
     await ui.undo.click();
     await ui.confirm.focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => ui.sent.length).toBe(2);
+    await expect.poll(() => ui.sent.length).toBe(1);
     await page.keyboard.press("Escape");
     await expect(ui.row).toContainText("3 edits would be lost");
     await expect(ui.other).toBeDisabled();
@@ -326,7 +409,7 @@ export const defineConfirmUndoTests = () => {
     await ui.confirm.dblclick({ delay: 100 });
     await expect(ui.row).toContainText("7 edits would be lost");
     await expect(ui.cancel).toBeFocused();
-    expect(ui.sent).toEqual([{}, { dropEdits: 1 }]);
+    expect(ui.sent).toEqual([null, { dropEdits: 1 }]);
   });
 
   test("a new number puts the keyboard back on Cancel", async ({ page }) => {
@@ -360,6 +443,18 @@ export const defineConfirmUndoTests = () => {
     await page.locator("li").filter({ hasText: "Corner Deli" }).getByRole("button").last().click();
     await expect(ui.row).not.toContainText("would be lost");
     await expect(ui.confirm).toHaveCount(0);
+    await ui.newest.getByRole("button", { name: /^Undo sync/ }).click();
+    await ui.newest.getByRole("button", { name: "Confirm undo" }).click();
+    await expect(ui.undo).toBeVisible();
+    await expect(ui.confirm).toHaveCount(0);
+  });
+
+  test("a sync that cannot be asked about keeps the keyboard", async ({ page }) => {
+    const ui = await open(page, [[409, { error: "A sync is running" }]]);
+    await ui.undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("A sync is running")).toBeVisible();
+    await expect(ui.undo).toBeFocused();
   });
 
   test("another refusal still shows as before", async ({ page }) => {

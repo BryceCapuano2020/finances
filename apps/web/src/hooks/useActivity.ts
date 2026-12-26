@@ -313,6 +313,27 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [runInFlight, setRunInFlight] = useState(false);
   const dismissRefusal = useCallback(() => setRefused(null), []);
 
+  const askRun = useCallback(
+    async (run: SyncRunView): Promise<number | null> => {
+      if (demo) return 0;
+      setRefused((old) => (old?.runId === run.id ? null : old));
+      setRunInFlight(true);
+      try {
+        await getJson(`/api/plaid/runs/${run.id}/undo`);
+        return 0;
+      } catch (e) {
+        const why = e instanceof ApiError ? (e.body as Partial<RunRefusal> | undefined) : null;
+        if (why?.droppable) return why.edits ?? 0;
+        if (why?.edits) setRefused({ ...(why as RunRefusal), runId: run.id });
+        else toast.refuse(errorMessage(e));
+        return null;
+      } finally {
+        setRunInFlight(false);
+      }
+    },
+    [demo, toast],
+  );
+
   const undoRun = useCallback(
     (run: SyncRunView, dropEdits?: number) =>
       guarded(sessionKey(run.id), async () => {
@@ -375,6 +396,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     undo,
     undoGroup,
     undoSession,
+    askRun,
     undoRun,
     refused,
     stuck,

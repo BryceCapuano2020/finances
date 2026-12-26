@@ -72,7 +72,7 @@ export const runWords = ({ bank, linked, total }: SyncRunView) => {
       undo: "Undo sync",
       spoken: `Undo sync for ${bank}`,
       done: `Undid sync for ${bank}`,
-      ask: null,
+      ask: `Pauses ${bank} until you resume it`,
     };
   return {
     title: `Linked ${bank}`,

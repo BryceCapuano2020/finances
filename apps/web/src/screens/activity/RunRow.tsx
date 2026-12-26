@@ -14,6 +14,7 @@ export const RunRow = ({
   batches = [],
   canUndo,
   busy,
+  onAsk,
   onUndo,
   refused,
   onDismiss,
@@ -22,7 +23,8 @@ export const RunRow = ({
   batches?: ChangeBatch[];
   canUndo: boolean;
   busy: boolean;
-  onUndo: (run: SyncRunView, dropEdits?: number) => void;
+  onAsk: (run: SyncRunView) => Promise<number | null>;
+  onUndo: (run: SyncRunView, dropEdits?: number) => Promise<void>;
   refused: RunRefusal | null;
   onDismiss: () => void;
 }) => {
@@ -31,9 +33,18 @@ export const RunRow = ({
   const row = useRef<HTMLLIElement>(null);
   const asked = useRef(false);
   const words = runWords(run);
-  const [confirming, setConfirming] = useState(false);
-  const linking = confirming && !run.undone && canUndo && !why ? words.ask : null;
-  const open = asking !== null || linking !== null;
+  const [edits, setEdits] = useState<number | null>(null);
+  const confirming = edits !== null && !run.undone && canUndo && !why;
+  const open = asking !== null || confirming;
+  const going = asking?.edits ?? edits ?? 0;
+  const says = going ? `${words.ask}. ${lost(going)}` : words.ask;
+  const ask = async () => {
+    asked.current = true;
+    setEdits(await onAsk(run));
+  };
+  useEffect(() => {
+    if (!canUndo || run.undone) setEdits(null);
+  }, [canUndo, run.undone]);
   useEffect(() => {
     if (open) asked.current = true;
     else if (asked.current && !busy) {
@@ -76,36 +87,23 @@ export const RunRow = ({
         <span className="act-action">
           {run.undone ? (
             <UndoneAction time={run.undoneTime} label={run.bank} busy={busy} onRedo={undefined} />
-          ) : canUndo && !asking && !linking ? (
-            <Button
-              data-undo
-              disabled={busy}
-              aria-label={words.spoken}
-              onClick={() => (words.ask ? setConfirming(true) : onUndo(run))}
-            >
+          ) : canUndo && !open ? (
+            <Button data-undo disabled={busy} aria-label={words.spoken} onClick={ask}>
               <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
               {words.undo}
             </Button>
           ) : null}
         </span>
       </div>
-      {asking ? (
+      {open ? (
         <RunQuestion
-          says={lost(asking.edits)}
+          says={says}
           busy={busy}
           onCancel={() => {
-            setConfirming(false);
-            onDismiss();
+            setEdits(null);
+            if (asking) onDismiss();
           }}
-          onConfirm={() => onUndo(run, asking.edits)}
-        />
-      ) : null}
-      {linking ? (
-        <RunQuestion
-          says={linking}
-          busy={busy}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => onUndo(run)}
+          onConfirm={() => onUndo(run, going || undefined).then(() => setEdits(null))}
         />
       ) : null}
       {why && !why.droppable ? <RunBlockers refusal={why} /> : null}
