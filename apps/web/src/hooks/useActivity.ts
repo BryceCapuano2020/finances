@@ -319,7 +319,6 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       setRunInFlight(true);
       try {
         await getJson(`/api/plaid/runs/${run.id}/undo`);
-        setRefused(null);
         return 0;
       } catch (e) {
         const why = e instanceof ApiError ? (e.body as Partial<RunRefusal> | undefined) : null;
