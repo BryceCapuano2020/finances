@@ -739,7 +739,7 @@ importers() {
 }
 failed_files() {
   local found file
-  found="$(awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^ :]+\.ts' | sort -u || true)"
+  found="$(awk '/^ +[0-9]+ failed/ { on = 1; next } on && (/^ +[0-9]+ / || /^[^ ]/) { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^ :]+\.ts' | sort -u || true)"
   grep -q '\.e2e\.ts$' <<<"$found" || return 0
   for file in $found; do
     case "$file" in *.e2e.ts) echo "$file" ;; *) importers "$file" ;; esac
@@ -769,7 +769,7 @@ rerun_e2e() {
 e2e_ids() {
   perl -ne 's/\e\[[0-9;]*[A-Za-z]//g;
     if (/^ +\d+ failed/) { $on = 1; next }
-    $on = 0 if /^ +\d+ /;
+    $on = 0 if /^ +\d+ / || /^\S/;
     next unless $on && m{\be2e/};
     s/^ +//; s/(\s|\xe2\x94\x80)+$//; s/(\.\w+):\d+:\d+/$1/; print "$_\n"' "$@" 2>/dev/null | sort -u || true
 }
@@ -1162,7 +1162,7 @@ test_batch() {
   echo "$(getconf _NPROCESSORS_ONLN) cores. Load $load at the start and $(load_now) at the end."
   cat "$logbase.times" 2>/dev/null || true
   lock_or_stop
-  awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null | grep -v 'holdout/' || true
+  awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && (/^ +[0-9]+ / || /^[^ ]/) { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null | grep -v 'holdout/' || true
   sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null | grep -v 'holdout/' || true
   if [ -f "$logbase.failed" ]; then
     echo "Failed: $(tr "\n" " " <"$logbase.failed")" >&2
