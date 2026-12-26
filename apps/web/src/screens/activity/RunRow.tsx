@@ -1,3 +1,4 @@
+import type { ChangeBatch } from "@finances/core";
 import { Pause, Play, RefreshCw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
@@ -10,6 +11,7 @@ const lost = (n: number): string => `${n === 1 ? "1 edit" : `${n} edits`} would 
 
 export const RunRow = ({
   run,
+  batches = [],
   canUndo,
   busy,
   onUndo,
@@ -17,6 +19,7 @@ export const RunRow = ({
   onDismiss,
 }: {
   run: SyncRunView;
+  batches?: ChangeBatch[];
   canUndo: boolean;
   busy: boolean;
   onUndo: (run: SyncRunView, dropEdits?: number) => void;
@@ -40,7 +43,13 @@ export const RunRow = ({
     }
   }, [open, busy]);
   return (
-    <li ref={row} className={`act-run${run.undone ? " undone" : ""}`} data-run={run.id}>
+    <li
+      ref={row}
+      tabIndex={-1}
+      className={`act-run${run.undone ? " undone" : ""}`}
+      data-run={run.id}
+      data-batch={batches.map((b) => b.id).join(" ")}
+    >
       <div className="act-row">
         <span className="act-cells">
           <span className="act-time">{timeLabel(run.at)}</span>

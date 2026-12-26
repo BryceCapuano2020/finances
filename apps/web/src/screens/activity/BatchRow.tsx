@@ -10,10 +10,9 @@ import {
   timeLabel,
   undoneAt,
 } from "../../lib/activity.ts";
-import type { Blocker } from "../../lib/syncRuns.ts";
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
-import { UndoFirst } from "./RunQuestion.tsx";
+import { type LaterStep, UndoFirst } from "./RunQuestion.tsx";
 import { SkippedChip } from "./SkippedChip.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
@@ -70,7 +69,7 @@ export const BatchRow = memo(
     busy: boolean;
     skipped?: number;
     fresh?: boolean;
-    blocker?: Blocker | null;
+    blocker?: LaterStep | null;
     onUndo: (batch: ChangeBatch) => unknown;
     onRedo?: (batch: ChangeBatch) => unknown;
   }) => {

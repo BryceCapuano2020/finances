@@ -81,8 +81,14 @@ export const Activity = () => {
     runs.set(key, runView(batch.sessionId ?? "", own, batches, bankOf));
   }
   const newest = newestRunIds([...runs.values()]);
-  const blockerFor = (key: string, own: ChangeBatch[]) =>
-    stuck === key ? laterBlocker(own, batches, nameOf) : null;
+  const blockerFor = (key: string, own: ChangeBatch[]) => {
+    const later = stuck === key ? laterBlocker(own, batches, nameOf) : null;
+    const batch = later?.by === "link" ? batches.find((b) => b.id === later.id) : undefined;
+    const run = batch ? runs.get(runKey(batch)) : undefined;
+    return later && run && !run.undone && newest.has(run.key)
+      ? { ...later, name: `linking ${run.bank}`, by: null }
+      : later;
+  };
   const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
   const pausedTime = (itemId: string) =>
     [...runs.values()].find((r) => r.itemId === itemId && r.undoneTime)?.undoneTime ?? null;
@@ -147,6 +153,7 @@ export const Activity = () => {
                   <RunRow
                     key={entry.key}
                     run={runs.get(entry.key) as SyncRunView}
+                    batches={entry.batches}
                     canUndo={newest.has(entry.key)}
                     busy={runInFlight || busyId === `session:${entry.sessionId}`}
                     onUndo={undoRun}

@@ -11,8 +11,7 @@ import {
   groupSummary,
   timeLabel,
 } from "../../lib/activity.ts";
-import type { Blocker } from "../../lib/syncRuns.ts";
-import { UndoFirst } from "./RunQuestion.tsx";
+import { type LaterStep, UndoFirst } from "./RunQuestion.tsx";
 import { UndoneAction } from "./UndoneAction.tsx";
 
 const ICONS = { user: User, agent: Bot };
@@ -41,7 +40,7 @@ export const GroupRow = ({
   group: ChangeGroup;
   nameOf: NameOf;
   busy: boolean;
-  blocker?: Blocker | null;
+  blocker?: LaterStep | null;
   onUndo: (group: ChangeGroup) => unknown;
   onRedo: (group: ChangeGroup) => unknown;
 }) => {
