@@ -697,14 +697,17 @@ took() {
   return "$rc"
 }
 e2e_part() {
-  local s pids=() rc=0 only=()
+  local s pids=() codes=() rc=0 only=()
   ! $cloud_only_holdouts || only=(e2e/holdout)
   for s in 1 2; do
     (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) took "Playwright shard $s of 2" npx playwright test ${only[@]+"${only[@]}"} --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace on-first-retry --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
     pids+=($!)
   done
-  for s in "${pids[@]}"; do wait "$s" || rc=1; done
+  for s in "${pids[@]}"; do if wait "$s"; then codes+=(0); else codes+=(1) rc=1; fi; done
   cat "$logbase.e2e1.log" "$logbase.e2e2.log"
+  for s in 1 2; do
+    [ "${codes[s - 1]}" != 0 ] || grep -q '^Running ' "$logbase.e2e$s.log" || echo "  0 passed" >>"$logbase.e2e$s.log"
+  done
   return "$rc"
 }
 
@@ -802,7 +805,7 @@ skipped_some() { perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $n = 1 if /^ +\d+ did not r
 stopped_early() { grep -q 'Testing stopped early' "$1" 2>/dev/null; }
 ran_all() { ! stopped_early "$1" && ! skipped_some "$1" && ! grep -q 'not a part of any test' "$1"; }
 finished() {
-  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky)/; $cut = 1 if /^ +\d+ interrupted/; $early = 1 if /Testing stopped early/;
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; $done = 1 if /^ +\d+ (passed|failed|flaky|skipped)/; $cut = 1 if /^ +\d+ interrupted/; $early = 1 if /Testing stopped early/;
     END { exit !($done && ($early || !$cut)) }' "$1" 2>/dev/null
 }
 shards_finished() { finished "$1.e2e1.log" && finished "$1.e2e2.log"; }

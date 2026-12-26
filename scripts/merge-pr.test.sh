@@ -537,6 +537,8 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
+    case "${EMPTY:-}:$*" in ?*:*--shard=2/2*) exit 0 ;; esac
+    case "${SKIPS:-}:$*" in ?*:*--shard=2/2*) printf 'Running 1 test using 1 worker\n  1 skipped\n'; exit 0 ;; esac
     case "${ALLFAIL:-}:$*" in ?*:*--shard=*) printf 'Running 1 test using 1 worker\n[1/1] [chromium] \xe2\x80\xba e2e/holdout/feat/q.e2e.ts:1:1 \xe2\x80\xba purple walrus\n' ;; esac
     out="" heads="" n=0
     add() { out="$out    [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; heads="$heads  1) [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; n=$((n + 1)); }
@@ -1053,6 +1055,11 @@ expect "a reviewed name with no checks is left out without a word" "$(merges)$(s
 once='case "$*" in *--shard=*) true ;; *) false ;; esac'
 run="$(ALLFAIL=1 HIDDEN="$once" PRS=1 lock_wait : 1)"
 expect "a part with only failures does not read the next part's lines as failures" "$(judged)" "rc=0 merged[merge 1 ] fails: 0 public=0"
+
+run="$(EMPTY=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a part with no test counts as finished" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(SKIPS=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "so does a part that only skips" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
