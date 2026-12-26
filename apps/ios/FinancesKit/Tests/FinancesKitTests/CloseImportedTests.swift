@@ -58,6 +58,14 @@ struct CloseImportedTests {
         #expect(store.undoable?.label == "Everyday Checking closed")
     }
 
+    @Test func offersUndoInDemoToo() async throws {
+        let store = try makeStore()
+        await store.load(demo: true)
+        try await store.sample()
+        try await store.closeImported("brokerage")
+        #expect(store.undoable?.label.hasSuffix("closed") == true)
+    }
+
     @Test(arguments: [409, 500]) func aRefusalChangesNothingAndSaysSo(_ status: Int) async throws {
         let writer = ScriptedWriter { _, _ in ApiReply(status: status, body: #"{"error":"Not now"}"#) }
         let store = try await opened(writer)

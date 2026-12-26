@@ -82,7 +82,7 @@ struct AccountDetailScreen: View {
             if let asked = launch, account.closable {
                 launch = nil
                 Task {
-                    try? await Task.sleep(for: .milliseconds(500))
+                    try? await Task.sleep(for: asked == "close" ? .milliseconds(500) : .seconds(4))
                     if asked == "close" { closing = true } else { try? await store.closeImported(account.id) }
                 }
             }
