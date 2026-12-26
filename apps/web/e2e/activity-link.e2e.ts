@@ -167,3 +167,23 @@ test("a later step in an agent session is jumped to", async ({ page }) => {
   await line.getByRole("button").click();
   await expect(page.locator('[data-batch="second"]')).toBeFocused();
 });
+
+test("two later syncs on one row point at the newest sync first", async ({ page }) => {
+  const newer = {
+    ...fromBank("newer", "run-2", "2030-11-13T12:00:00.000Z"),
+    rows: [{ ...account("plaid:a"), field: "name", before: "Old", after: "New" }],
+  };
+  await open(page, [newer, fromBank("sync", "run-1"), closing("first", at)]);
+  const line = await refusedUndo(page);
+  await expect(line).toHaveText("Undo the bank sync, Nov 13 first.");
+  await line.getByRole("button", { name: "the bank sync, Nov 13" }).click();
+  await expect(page.locator('[data-run="run-2"]')).toBeFocused();
+});
+
+test("a refused undo inside an agent session says what goes first", async ({ page }) => {
+  const mine = { ...closing("first", at), actor: closing("x", at).actor, sessionId: "s1" };
+  await open(page, [closing("second", "2030-11-12T12:00:00.000Z", false), mine]);
+  const line = await refusedUndo(page);
+  await expect(line).toHaveText("Undo Example 401k, Nov 12 first");
+  await expect(page.locator(".toast")).toHaveCount(0);
+});

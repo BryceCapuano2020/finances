@@ -96,3 +96,24 @@ export const newestRunIds = (runs: SyncRunView[]): Set<string> => {
   }
   return new Set([...newest.values()].map((r) => r.key));
 };
+
+/** The batch to undo first: the newest change to the same rows by the bank's newest run. */
+export const runBatchOnRow = (
+  run: SyncRunView,
+  own: ChangeBatch[],
+  all: ChangeBatch[],
+  runs: Map<string, SyncRunView>,
+  newest: Set<string>,
+): ChangeBatch | undefined => {
+  const keyOf = runKeys(all);
+  const rows = new Set(own.flatMap((b) => b.rows.map((r) => `${r.entity}:${r.entityId}`)));
+  return all.find((b) => {
+    const other = runs.get(keyOf(b));
+    return (
+      other !== undefined &&
+      newest.has(other.key) &&
+      bankKey(other) === bankKey(run) &&
+      b.rows.some((r) => rows.has(`${r.entity}:${r.entityId}`))
+    );
+  });
+};
