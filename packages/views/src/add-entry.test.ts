@@ -47,8 +47,36 @@ describe("the add form", () => {
     expect(view(form({ account: "new:other", income: true })).nowLabel).toBe("Balance now");
   });
 
-  it("keeps the chosen account when it has been made since", () => {
-    expect(view(form({ account: "new:cash" }), [cash]).account).toBe("new:cash");
+  describe("when the chosen new account has been made since", () => {
+    const stale = form({ account: "new:cash", now: "20" });
+    const ownRow = { id: entryOf(snapshot(), TODAY, stale).id, accountId: "hand:a1" };
+    const after = { ...snapshot([cash]), transactions: [ownRow] as Snapshot["transactions"] };
+
+    it("moves to the real one and drops the balance field", () => {
+      expect(view(stale, [cash])).toMatchObject({ account: "hand:a1", nowLabel: null });
+      expect(entryOf(snapshot([cash]), TODAY, stale)).toMatchObject({
+        accountId: "hand:a1",
+        newAccount: null,
+        nowCents: 0,
+      });
+    });
+
+    it("sends an unanswered first try again as it was", () => {
+      expect(entryOf(after, TODAY, stale)).toEqual(entryOf(snapshot(), TODAY, stale));
+    });
+
+    it("shows the real account for that try too", () => {
+      expect(addEntry({ snapshot: after, today: TODAY }, { ...stale })).toMatchObject({
+        account: "hand:a1",
+        nowLabel: null,
+      });
+    });
+
+    it("matches the account by the name web makes it under", () => {
+      const renamed = { ...cash, name: "Wallet", userName: "CASH" };
+      expect(view(stale, [renamed]).account).toBe("hand:a1");
+      expect(view(form({ account: "new:other" }), [renamed]).account).toBe("new:other");
+    });
   });
 
   it("makes the entry web sends", () => {

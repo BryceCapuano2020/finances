@@ -79,6 +79,20 @@ struct AddEntryTests {
     }
 
     @Test(.enabled(if: Golden.ready))
+    func pinsTheDateAndAccountItFirstShows() async throws {
+        let store = try makeStore()
+        await store.load(demo: true)
+        let model = AddEntryModel()
+        let first: AddEntryView = try #require(await store.view("addEntry", model.form))
+        model.pin(first)
+        #expect(model.form.date == first.date)
+        #expect(model.form.account == first.account)
+        model.form.account = "new:other"
+        model.pin(first)
+        #expect(model.form.account == "new:other")
+    }
+
+    @Test(.enabled(if: Golden.ready))
     func demoAddsToThePhoneOnly() async throws {
         let writer = FakeWriter()
         let store = try makeStore(writer: writer)

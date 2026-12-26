@@ -8,6 +8,7 @@ struct AddEntrySheet: View {
     @State private var view: AddEntryView?
     @State private var picksCategory = false
     @State private var launch = launchState("add")
+    @FocusState private var typingAmount: Bool
 
     var body: some View {
         PageStack {
@@ -60,10 +61,12 @@ struct AddEntrySheet: View {
         @Bindable var model = model
         Section {
             LabeledContent("Amount") {
-                TextField("0", text: $model.form.amount)
+                TextField("0", text: $model.form.amount.asTyped)
                     .accessibilityLabel("Amount")
                     .keyboardType(.decimalPad)
-                    .ungrouping($model.form.amount)
+                    .ungrouping($model.form.amount.asTyped)
+                    .focused($typingAmount)
+                    .onAppear { typingAmount = model.form.amount.isEmpty }
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()
             }
@@ -82,7 +85,8 @@ struct AddEntrySheet: View {
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .onChange(of: model.form.merchant) {
-                        if model.form.merchant.count > 100 { model.form.merchant = String(model.form.merchant.prefix(100)) }
+                        let cut = MerchantName.cut(model.form.merchant)
+                        if cut != model.form.merchant { model.form.merchant = cut }
                     }
             }
             DatePicker(
@@ -90,7 +94,7 @@ struct AddEntrySheet: View {
                 in: IsoDay.date(view.firstDay)...IsoDay.date(view.today), displayedComponents: .date
             )
             .environment(\.timeZone, .gmt)
-            Picker("Account", selection: $model.form.account) {
+            Picker("Account", selection: account(view.account)) {
                 ForEach(view.accounts, id: \.value) { account in
                     VStack {
                         Text(account.label)
@@ -102,10 +106,10 @@ struct AddEntrySheet: View {
             .tint(.primary)
             if let label = view.nowLabel {
                 LabeledContent(label) {
-                    TextField("0", text: $model.form.now)
+                    TextField("0", text: $model.form.now.asTyped)
                         .accessibilityLabel(label)
                         .keyboardType(.decimalPad)
-                        .ungrouping($model.form.now)
+                        .ungrouping($model.form.now.asTyped)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
                 }
@@ -115,6 +119,10 @@ struct AddEntrySheet: View {
                     .foregroundStyle(Color.primary)
             }
         }
+    }
+
+    private func account(_ shown: String) -> Binding<String> {
+        Binding(get: { shown }, set: { model.form.account = $0 })
     }
 
     private func day(_ shown: String) -> Binding<Date> {
@@ -128,7 +136,7 @@ struct AddEntrySheet: View {
         let fresh: AddEntryView? = await store.view("addEntry", asked)
         guard let fresh, asked == model.form else { return }
         view = fresh
-        if model.form.account.isEmpty { model.form.account = fresh.account }
+        model.pin(fresh)
         await runLaunch()
     }
 

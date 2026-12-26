@@ -15,6 +15,11 @@ public final class AddEntryModel {
         form = EntryForm(seed: seed, at: at)
     }
 
+    public func pin(_ view: AddEntryView) {
+        if form.date.isEmpty { form.date = view.date }
+        if form.account.isEmpty { form.account = view.account }
+    }
+
     public func save(in store: AppStore) async -> Bool {
         guard !busy else { return false }
         busy = true

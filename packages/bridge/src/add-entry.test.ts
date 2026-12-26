@@ -74,6 +74,29 @@ describe("adding by hand", () => {
     expect(ids.filter((id: string) => id.startsWith("hand:"))).toHaveLength(1);
   });
 
+  test("sends the same body again after a lost answer made the account", () => {
+    const asked = form({ account: "new:other", now: "20" });
+    const first = edit("addEntry", asked);
+    const [[, , body]] = sent(first) as [[string, string, object]];
+    session.revert(first.token);
+    const reread = json(session.text());
+    session.open(
+      JSON.stringify({
+        ...reread,
+        accounts: [...reread.accounts, { ...reread.accounts[1], id: "hand:o1", name: "Other" }],
+        transactions: [
+          ...reread.transactions,
+          row((body as { id: string }).id, { accountId: "hand:o1", merchant: "Stall" }),
+        ],
+      }),
+      TODAY,
+    );
+    const again = edit("addEntry", asked);
+    expect((sent(again)[0] as unknown[])[2]).toEqual(body);
+    session.confirm(again.token, ['{"changeId":"ch1"}']);
+    expect(added()).toHaveLength(1);
+  });
+
   test("leaves nothing behind when the server refuses", () => {
     session.revert(edit("addEntry", form()).token);
     expect(added()).toHaveLength(0);
