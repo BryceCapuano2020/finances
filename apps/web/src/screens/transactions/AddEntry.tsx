@@ -62,6 +62,8 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
     const name = draft.merchant.trim();
     try {
       let changeId: string | null = null;
+      // A live list holds its own rows, so it reads them again. Also after a failure, since the
+      // write can land while its answer is lost.
       await editSnapshot(
         (s) => brandSnapshot(withHandEntry(coreSnapshot(s), draft, ids)),
         async () => {
@@ -72,17 +74,13 @@ export const AddEntry = ({ onClose }: { onClose: () => void }) => {
           changeId = sent.changeId;
         },
         () => true,
-      );
-      // A live list holds its own rows, so it has to read them again.
-      announceBankRows();
-      const undo = async () => {
-        await editSnapshot(
+      ).finally(announceBankRows);
+      const undo = () =>
+        editSnapshot(
           (s) => brandSnapshot(withoutHandEntry(coreSnapshot(s), ids)),
           () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
           () => true,
-        );
-        announceBankRows();
-      };
+        ).finally(announceBankRows);
       toast.show(`Added ${name}`, {
         label: "Undo",
         run: () => void undo().catch((e) => toast.refuse(errorMessage(e))),

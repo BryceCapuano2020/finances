@@ -1,5 +1,4 @@
 import type { Account, Cents, IsoDate, Snapshot } from "../domain.ts";
-import { accountRowName } from "./name.ts";
 
 export const NEW_HAND_ACCOUNTS = ["cash", "other"] as const;
 export type NewHandAccount = (typeof NEW_HAND_ACCOUNTS)[number];
@@ -25,7 +24,12 @@ export interface HandChoice {
 
 export const handAccountChoices = (accounts: Account[]): HandChoice[] => {
   const hand = accounts.filter((a) => a.openedOn && !a.closedOn && !a.hidden);
-  const open = hand.map((a) => ({ accountId: a.id, newAccount: null, name: accountRowName(a) }));
+  // The name as typed, so two names never clean down to one. Only a repeat carries a number.
+  const open = hand.map((a) => ({
+    accountId: a.id,
+    newAccount: null,
+    name: a.userName ?? (a.mask ? `${a.name} ${a.mask}` : a.name),
+  }));
   const names = new Set(hand.map((a) => (a.userName ?? a.name).toLowerCase()));
   const fresh = NEW_HAND_ACCOUNTS.map((t) => ({
     accountId: null,
