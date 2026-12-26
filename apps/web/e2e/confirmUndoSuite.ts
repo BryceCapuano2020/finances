@@ -112,6 +112,11 @@ const openTwo = async (page: Page) => {
     "POST /api/changes/edit/undo": (r: Route) =>
       r.fulfill({ json: { ...edit, id: "u2", undoes: "edit", rows: [], skipped: [] } }),
     "GET /api/plaid/runs/run-a3/undo": (r: Route) => r.fulfill({ status: 409, json: asks(3) }),
+    "GET /api/plaid/runs/run-a4/undo": (r: Route) => r.fulfill({ json: { ok: true } }),
+    "POST /api/plaid/runs/run-a4/undo": (r: Route) => {
+      extra = [];
+      return r.fulfill({ json: { ok: true } });
+    },
     "POST /api/plaid/runs/run-a3/undo": async (r: Route) => {
       sent.push(r.request().postDataJSON());
       await held;
@@ -127,6 +132,7 @@ const openTwo = async (page: Page) => {
     newer: () => {
       extra = [{ ...batch("run-a4", "item1"), at: "2030-12-10T10:00:00Z" }];
     },
+    newest: page.locator('[data-run="run-a4"]'),
     other: page.locator('[data-run="run-b1"]').getByRole("button", { name: "Undo sync" }),
     undo: row.getByRole("button", { name: "Undo sync" }),
     confirm: row.getByRole("button", { name: "Confirm undo" }),
@@ -401,6 +407,18 @@ export const defineConfirmUndoTests = () => {
     await page.locator("li").filter({ hasText: "Corner Deli" }).getByRole("button").last().click();
     await expect(ui.row).not.toContainText("would be lost");
     await expect(ui.confirm).toHaveCount(0);
+    await ui.newest.getByRole("button", { name: /^Undo sync/ }).click();
+    await ui.newest.getByRole("button", { name: "Confirm undo" }).click();
+    await expect(ui.undo).toBeVisible();
+    await expect(ui.confirm).toHaveCount(0);
+  });
+
+  test("a sync that cannot be asked about keeps the keyboard", async ({ page }) => {
+    const ui = await open(page, [[409, { error: "A sync is running" }]]);
+    await ui.undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("A sync is running")).toBeVisible();
+    await expect(ui.undo).toBeFocused();
   });
 
   test("another refusal still shows as before", async ({ page }) => {

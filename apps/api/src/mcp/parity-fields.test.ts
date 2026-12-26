@@ -64,6 +64,7 @@ const ROUTES: Record<string, Coverage> = {
 
   "GET /api/plaid/items": { tool: "list_connections" },
   "POST /api/plaid/sync": { tool: "sync_now" },
+  "GET /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
   "POST /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
   "POST /api/plaid/items/:id/resume": { tool: "resume_connection" },
   "POST /api/plaid/items/:id/repaired": { tool: "mark_repaired" },

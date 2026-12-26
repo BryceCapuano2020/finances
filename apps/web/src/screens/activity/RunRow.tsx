@@ -40,7 +40,14 @@ export const RunRow = ({
   const says = [run.linked === null || !asking ? words.ask : null, going ? lost(going) : null]
     .filter(Boolean)
     .join(". ");
-  const ask = async () => setEdits(run.linked === null ? await onAsk(run) : 0);
+  const ask = async () => {
+    if (run.linked !== null) return setEdits(0);
+    asked.current = true;
+    setEdits(await onAsk(run));
+  };
+  useEffect(() => {
+    if (!canUndo || run.undone) setEdits(null);
+  }, [canUndo, run.undone]);
   useEffect(() => {
     if (open) asked.current = true;
     else if (asked.current && !busy) {
