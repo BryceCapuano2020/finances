@@ -59,6 +59,30 @@ export const defineListTotalRequestTests = () => {
     expect(server.asked).toEqual(["Stall"]);
   });
 
+  test("a total that failed is asked again when the list answers", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    const server = spentOn(() => [stall("one", 4000)]);
+    let failures = 0;
+    await openLive(page, "/spending/transactions?q=Stall", {
+      "GET /api/transactions": async (r) => {
+        await held;
+        await r.fulfill({ json: [stall("one", 4000)] });
+      },
+      "GET /api/transactions/total": (r) => {
+        if (failures) return server.total(r);
+        failures += 1;
+        return r.fulfill({ status: 500, json: {} });
+      },
+    });
+    await expect.poll(() => failures).toBe(1);
+    release();
+    await expect(figure(page)).toHaveText("$40");
+    expect(server.asked).toEqual(["Stall"]);
+  });
+
   test("an edit and its Undo each ask for the total again", async ({ page }) => {
     const demo = demoSnapshot();
     let rows = [stall("one", 4000), stall("two", 1500)];
