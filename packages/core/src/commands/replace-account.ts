@@ -1,7 +1,8 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import { LINKS_TABLE } from "../sync/types.ts";
-import { type Command, refused } from "./types.ts";
+import { namingRows, renameOps } from "./move-account-refs.ts";
+import { type Command, type Op, refused } from "./types.ts";
 
 export interface ReplaceAccount {
   account: string;
@@ -9,6 +10,8 @@ export interface ReplaceAccount {
   closes: boolean;
   on: string;
   since?: { account: string; day: string; cents: number }[];
+  rule_ids?: string[];
+  filter_ids?: string[];
 }
 
 export const replaceAccountArgs: Args = {
@@ -29,6 +32,8 @@ export const replaceAccountArgs: Args = {
     maxItems: 20,
     optional: true,
   },
+  rule_ids: { kind: "list", of: { kind: "id" }, optional: true },
+  filter_ids: { kind: "list", of: { kind: "id" }, optional: true },
 };
 
 const taken = (part: ChangeRecord, link: ChangeRecord | null, account: string): boolean =>
@@ -44,21 +49,23 @@ export const replaceAccount: Command<ReplaceAccount> = {
   object: "account",
   destructive: false,
   parse: (raw) => validateArgs<ReplaceAccount>(replaceAccountArgs, raw),
-  reads: ({ account, parts }) => [
+  reads: ({ account, parts, ...input }) => [
     { table: "accounts", key: { id: account } },
     ...parts.map((id) => ({ table: "accounts", key: { id } })),
     ...parts.map((id) => ({ table: LINKS_TABLE, key: { plaid_account_id: id } })),
+    ...namingRows(input),
   ],
   accounts: (_, { account, parts }) => [account, ...parts],
 
-  plan([whole, ...rows], { account, parts, closes, on, since = [] }) {
+  plan([whole, ...rows], { account, parts, closes, on, since = [], ...input }) {
     if (!whole) return refused("not_found", "account not found");
     if (whole.source !== "monarch")
       return refused("invalid_input", "only an imported account can be replaced");
     if (whole.type !== "investment" || rows.slice(0, parts.length).some(otherKind))
       return refused("invalid_input", "only investment accounts can be part of one another");
     if (whole.closed_on) return refused("invalid_input", "that account is closed");
-    const ops = [];
+    const ops: Op[] = [];
+    const added: string[] = [];
     for (const [i, id] of parts.entries()) {
       const part = rows[i];
       if (!part || taken(part, rows[parts.length + i] ?? null, account))
@@ -66,6 +73,7 @@ export const replaceAccount: Command<ReplaceAccount> = {
       if (part.part_of === account) continue;
       const first = since.find((s) => s.account === id);
       if (!first) return refused("invalid_input", `The bank has sent no balance yet for ${id}`);
+      added.push(id);
       ops.push({
         kind: "update" as const,
         table: "accounts",
@@ -76,6 +84,10 @@ export const replaceAccount: Command<ReplaceAccount> = {
           part_on: first.day,
         },
       });
+    }
+    if (added.length) {
+      const takenOver = new Map([[account, [account, ...added]]]);
+      ops.push(...renameOps(rows.slice(2 * parts.length), namingRows(input), takenOver));
     }
     const close = {
       kind: "update" as const,

@@ -15,6 +15,7 @@ import {
   syncAccounts,
   todayIso,
 } from "@finances/core";
+import { namingAccounts } from "../../db/account-refs.ts";
 import { stillHolds } from "../../db/changes/spent.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
@@ -154,20 +155,6 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
   return inputs;
 };
 
-const naming = async (db: D1Database, table: string, column: string, ids: string[]) =>
-  (
-    await db
-      .prepare(
-        `SELECT id FROM ${table} WHERE EXISTS (
-           SELECT 1 FROM (
-             SELECT value FROM json_each(${column}, '$.accountIds')
-             UNION ALL SELECT value FROM json_each(${column}, '$.exceptAccountIds'))
-           WHERE value IN (SELECT value FROM json_each(?)))`,
-      )
-      .bind(JSON.stringify(ids))
-      .all<{ id: string }>()
-  ).results.map((r) => r.id);
-
 const scheduledIn = async (db: D1Database, ids: string[]) =>
   (
     await db
@@ -183,8 +170,7 @@ const refsStep = async (
   moves: { from: string; to: string }[],
 ): Promise<Step | null> => {
   const old = moves.map((m) => m.from);
-  const rule_ids = await naming(db, "rules", "criteria_json", old);
-  const filter_ids = await naming(db, "saved_filters", "query_json", old);
+  const { rule_ids, filter_ids } = await namingAccounts(db, old);
   const schedule_ids = await scheduledIn(db, old);
   return rule_ids.length || filter_ids.length || schedule_ids.length
     ? { command: "move_account_refs", input: { moves, rule_ids, filter_ids, schedule_ids } }

@@ -69,7 +69,37 @@ const reopenWholes = (db: D1Database, parts: string) => {
   };
 };
 
+const ACCOUNT_LISTS = [
+  ["rules", "criteria_json", "accountIds"],
+  ["saved_filters", "query_json", "accountIds"],
+  ["saved_filters", "query_json", "exceptAccountIds"],
+] as const;
+
+/** A part that goes with its bank comes off whatever still names the account it was part of. */
+const forgetParts = (db: D1Database, ids: string) =>
+  ACCOUNT_LISTS.map(([table, column, key]) => {
+    const list = `json_each(${table}.${column}, '$.${key}')`;
+    const gone = `SELECT json_extract(h.key_json, '$[0]') FROM change_rows h
+      WHERE h.tbl = 'accounts'
+        AND json_extract(h.after_json, '$.part_of') IN (SELECT value FROM ${list})
+        AND json_extract(h.key_json, '$[0]') IN (SELECT value FROM ${list})
+        AND NOT EXISTS (SELECT 1 FROM accounts a
+          WHERE a.id = json_extract(h.key_json, '$[0]') AND a.id NOT ${ANY_OF})`;
+    const where = `EXISTS (${gone})`;
+    return {
+      capture: capture(table, `SELECT id AS k0 FROM ${table} WHERE ${where}`, ids),
+      statement: db
+        .prepare(
+          `UPDATE ${table} SET ${column} = json_set(${column}, '$.${key}', json((
+             SELECT json_group_array(value) FROM ${list} WHERE value NOT IN (${gone}))))
+           WHERE ${where}`,
+        )
+        .bind(ids, ids),
+    };
+  });
+
 export const bankAccounts = (db: D1Database, ids: string) => [
+  ...forgetParts(db, ids),
   reopenWholes(db, ids),
   removal(db, LINKS_TABLE, "plaid_account_id AS k0", `plaid_account_id ${ANY_OF}`, ids),
   removal(db, "accounts", "id AS k0", `id ${ANY_OF}`, ids),
