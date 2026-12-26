@@ -16,6 +16,7 @@ import {
   type Snapshot,
   type Transaction,
   type TransactionQuery,
+  wantedCategoryIds,
 } from "@finances/core";
 import { iconFor } from "./category-icon.ts";
 import { categorySections } from "./category-sections.ts";
@@ -27,7 +28,7 @@ import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
 import { transferIds } from "./paybacks.ts";
 import { inTone, type Text, titles, toneName } from "./row.ts";
-import { isEmptyQuery, knownIdsOnly } from "./transaction-filters.ts";
+import { exceptLabel, isEmptyQuery, knownIdsOnly, UNCATEGORIZED } from "./transaction-filters.ts";
 import { txAmount } from "./tx-amount.ts";
 
 interface Heading {
@@ -104,13 +105,20 @@ export const total = ({ money }: Prepared, cents: number): Text | null =>
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every(isText);
 
+const isIdList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((id) => typeof id === "string");
+
 const queryOf = ({ query: asked }: Params): TransactionQuery => {
   if (typeof asked !== "object" || asked === null) return {};
   const q = asked as Record<string, unknown>;
   const query: TransactionQuery = {};
   if (isText(q.text)) query.text = q.text;
-  for (const key of ["accountIds", "categoryIds", "tagIds"] as const)
+  for (const key of ["accountIds", "tagIds", "merchants"] as const)
     if (isList(q[key])) query[key] = q[key];
+  for (const key of ["exceptAccountIds", "exceptTagIds", "exceptMerchants"] as const)
+    if (isList(q[key])) query[key] = q[key];
+  for (const key of ["categoryIds", "exceptCategoryIds"] as const)
+    if (isIdList(q[key])) query[key] = q[key];
   if (Number.isInteger(q.minCents)) query.minCents = q.minCents as number;
   if (Number.isInteger(q.maxCents)) query.maxCents = q.maxCents as number;
   if (isText(q.from) && isRealIsoDate(q.from)) query.from = q.from;
@@ -125,18 +133,21 @@ const filtersOf = (view: Prepared, asked: TransactionQuery) => {
   const tags = snapshot.tags ?? [];
   const accounts = accountFilterOptions(
     { accounts: view.accounts, transactions: snapshot.transactions },
-    asked.accountIds,
+    asked.accountIds ?? asked.exceptAccountIds,
   );
   const query = knownIdsOnly(asked, {
     accountIds: new Set(accounts.flatMap((a) => a.accountIds)),
-    categoryIds: new Set(snapshot.categories.map((c) => c.id)),
+    categoryIds: new Set([UNCATEGORIZED.id, ...snapshot.categories.map((c) => c.id)]),
     tagIds: new Set(tags.map((t) => t.id)),
   });
   const presets = datePresets(today);
   const nameOf = (ids: string[], known: { id: string; name: string }[], word: string) =>
     ids.length > 1
       ? `${ids.length} ${word}`
-      : (known.find((k) => k.id === ids[0])?.name ?? `1 ${word}`);
+      : ([...known, UNCATEGORIZED].find((k) => k.id === ids[0])?.name ?? `1 ${word}`);
+  const single = (known: { id: string; name: string }[]) =>
+    [...known, UNCATEGORIZED].map((k) => ({ name: k.name, ids: [k.id] }));
+  const accountOptions = accounts.map((a) => ({ name: a.name, ids: a.accountIds }));
   const account = accounts.find(
     (a) =>
       a.accountIds.length === query.accountIds?.length &&
@@ -160,6 +171,30 @@ const filtersOf = (view: Prepared, asked: TransactionQuery) => {
       label: nameOf(query.categoryIds, snapshot.categories, "categories"),
     },
     query.tagIds && { key: "tagIds", label: `#${nameOf(query.tagIds, tags, "tags")}` },
+    query.merchants && {
+      key: "merchants",
+      label:
+        query.merchants.length > 1 ? `${query.merchants.length} merchants` : query.merchants[0],
+    },
+    query.exceptAccountIds && {
+      key: "exceptAccountIds",
+      label: exceptLabel(query.exceptAccountIds, accountOptions),
+    },
+    query.exceptCategoryIds && {
+      key: "exceptCategoryIds",
+      label: exceptLabel(query.exceptCategoryIds, single(snapshot.categories)),
+    },
+    query.exceptTagIds && {
+      key: "exceptTagIds",
+      label: exceptLabel(query.exceptTagIds, single(tags)),
+    },
+    query.exceptMerchants && {
+      key: "exceptMerchants",
+      label: exceptLabel(
+        query.exceptMerchants,
+        query.exceptMerchants.map((name) => ({ name, ids: [name] })),
+      ),
+    },
     query.direction && { key: "direction", label: query.direction === "in" ? "In" : "Out" },
     query.reviewed === false && { key: "reviewed", label: "To review" },
     query.minCents !== undefined && {
@@ -266,9 +301,12 @@ export const transactions: View = (context, params: Params = {}) => {
   const month = counted && isIsoMonth(counted) ? counted : null;
   const grouping = text(params, "group") === "category" ? "category" : "day";
   const { rows, inReview } = listed(view, filters.query, month, context.older ?? []);
-  const spent = month ? listedSpentCents(snapshot, rows, filters.query.categoryIds) : 0;
+  const spent = month
+    ? listedSpentCents(snapshot, rows, wantedCategoryIds(filters.query, snapshot.categories))
+    : 0;
   const limit = typeof params.limit === "number" ? params.limit : Number.POSITIVE_INFINITY;
-  const { categoryIds, text: asked } = filters.query;
+  const { text: asked } = filters.query;
+  const categoryIds = wantedCategoryIds(filters.query, snapshot.categories);
   const groups = groupsOf(view, rows, grouping, inReview, limit, categoryIds, asked);
   const more = grouping === "day" && groups.flatMap((g) => g.rows).length < rows.length;
   return {

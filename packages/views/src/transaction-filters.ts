@@ -2,11 +2,53 @@ import type { TransactionQuery } from "@finances/core";
 
 export { filterTransactions } from "@finances/core";
 
+const PICKS = {
+  account: { only: "accountIds", except: "exceptAccountIds" },
+  category: { only: "categoryIds", except: "exceptCategoryIds" },
+  tag: { only: "tagIds", except: "exceptTagIds" },
+  merchant: { only: "merchants", except: "exceptMerchants" },
+} as const;
+
+export type PickList = keyof typeof PICKS;
+export type PickMode = "only" | "except";
+export const PICK_MODES: { value: PickMode; label: string }[] = [
+  { value: "only", label: "Only" },
+  { value: "except", label: "Except" },
+];
+export const UNCATEGORIZED = { id: "", name: "Uncategorized" };
+
+export const pickKey = (list: PickList, mode: PickMode) => PICKS[list][mode];
+
+export const moveMode = (q: TransactionQuery, list: PickList, to: PickMode): TransactionQuery => {
+  const from = pickKey(list, to === "only" ? "except" : "only");
+  const { [from]: moved, ...rest } = q;
+  return moved?.length && !q[pickKey(list, to)]?.length
+    ? { ...rest, [pickKey(list, to)]: moved }
+    : rest;
+};
+
+export const exceptLabel = (ids: string[], options: { name: string; ids: string[] }[]): string => {
+  const matched = options.filter((o) => o.ids.every((id) => ids.includes(id)));
+  const covered = new Set(matched.flatMap((o) => o.ids));
+  const whole = ids.every((id) => covered.has(id));
+  if (whole && matched.length === 1) return `Not ${matched[0]?.name}`;
+  return `Not ${whole ? matched.length : ids.length}`;
+};
+
+const LISTS = [
+  "accountIds",
+  "categoryIds",
+  "tagIds",
+  "merchants",
+  "exceptAccountIds",
+  "exceptCategoryIds",
+  "exceptTagIds",
+  "exceptMerchants",
+] as const;
+
 export const isEmptyQuery = (q: TransactionQuery): boolean =>
   !q.text?.trim() &&
-  !q.accountIds?.length &&
-  !q.categoryIds?.length &&
-  !q.tagIds?.length &&
+  LISTS.every((key) => !q[key]?.length) &&
   q.minCents === undefined &&
   q.maxCents === undefined &&
   !q.from &&
@@ -21,6 +63,11 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
   for (const id of q.accountIds ?? []) p.append("accountId", id);
   for (const id of q.categoryIds ?? []) p.append("categoryId", id);
   for (const id of q.tagIds ?? []) p.append("tagId", id);
+  for (const name of q.merchants ?? []) p.append("merchant", name);
+  for (const id of q.exceptAccountIds ?? []) p.append("exceptAccountId", id);
+  for (const id of q.exceptCategoryIds ?? []) p.append("exceptCategoryId", id);
+  for (const id of q.exceptTagIds ?? []) p.append("exceptTagId", id);
+  for (const name of q.exceptMerchants ?? []) p.append("exceptMerchant", name);
   if (q.minCents !== undefined) p.set("minCents", String(q.minCents));
   if (q.maxCents !== undefined) p.set("maxCents", String(q.maxCents));
   if (q.from) p.set("from", q.from);
@@ -33,7 +80,6 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
 export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>
   queryParams(a).toString() === queryParams(b).toString();
 
-const LISTS = ["accountIds", "categoryIds", "tagIds"] as const;
 const SCALARS = [
   "text",
   "minCents",
@@ -98,12 +144,15 @@ export const knownIdsOnly = (
   q: TransactionQuery,
   known: { accountIds: Set<string>; categoryIds: Set<string>; tagIds: Set<string> },
 ): TransactionQuery => {
-  const keep = (key: "accountIds" | "categoryIds" | "tagIds") => {
-    const ids = q[key]?.filter((id) => known[key].has(id));
-    return ids?.length ? { [key]: ids } : {};
-  };
-  const { accountIds, categoryIds, tagIds, ...rest } = q;
-  return { ...rest, ...keep("accountIds"), ...keep("categoryIds"), ...keep("tagIds") };
+  const next = { ...q };
+  for (const list of ["account", "category", "tag"] as const)
+    for (const mode of ["only", "except"] as const) {
+      const key = pickKey(list, mode);
+      const ids = next[key]?.filter((id) => known[`${list}Ids`].has(id));
+      if (ids?.length) next[key] = ids;
+      else delete next[key];
+    }
+  return next;
 };
 
 export const neighborId = (ids: string[], current: string | null, delta: 1 | -1): string | null => {

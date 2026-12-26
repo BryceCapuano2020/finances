@@ -20,10 +20,11 @@ test.describe("A1 listbox and combobox semantics", () => {
     await expect(trigger).toHaveAttribute("aria-controls", (await list.getAttribute("id")) ?? "");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(list.getByRole("option")).toHaveCount(0);
-    const buttons = list.getByRole("button");
+    const buttons = list.locator("button.menu-option");
     expect(await buttons.count()).toBeGreaterThan(1);
-    await expect(list.locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await expect(list.locator('button[aria-pressed="false"]').first()).toBeVisible();
+    await expect(list.locator('button.menu-option[aria-pressed="true"]')).toHaveCount(1);
+    await expect(list.locator('button.menu-option[aria-pressed="false"]').first()).toBeVisible();
+    await expect(list.getByRole("group").getByRole("button", { pressed: true })).toHaveText("Only");
     await expect(buttons.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(buttons.nth(1)).toBeFocused();
