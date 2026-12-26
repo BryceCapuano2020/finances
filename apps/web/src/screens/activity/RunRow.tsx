@@ -37,11 +37,8 @@ export const RunRow = ({
   const confirming = edits !== null && !run.undone && canUndo && !why;
   const open = asking !== null || confirming;
   const going = asking?.edits ?? edits ?? 0;
-  const says = [run.linked === null || !asking ? words.ask : null, going ? lost(going) : null]
-    .filter(Boolean)
-    .join(". ");
+  const says = going ? `${words.ask}. ${lost(going)}` : words.ask;
   const ask = async () => {
-    if (run.linked !== null) return setEdits(0);
     asked.current = true;
     setEdits(await onAsk(run));
   };
