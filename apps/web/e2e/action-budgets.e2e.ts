@@ -2,6 +2,7 @@ import { ACTIONS, type ActionName, type ActionPoint, actionLimitMs } from "@fina
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { EVENT_DURATION_THRESHOLD_MS } from "../src/telemetry/constants.ts";
 import { openLive, respond } from "./liveApi.ts";
+import { countedRowId, searchRoutes, timeRowGone } from "./searchTiming.ts";
 
 test.use({ timezoneId: "UTC" });
 test.describe.configure({ mode: "default" });
@@ -29,6 +30,12 @@ interface Scenario {
   // nothing to measure. A live run of this scenario keeps driving until this many points that sent
   // a request exist, however many presses that takes.
   minRequestPoints?: number;
+  // A second measure of the same drive, which the demo and attribution runs have no use for.
+  liveOnly?: true;
+  routes?: (state: PageState) => Parameters<typeof openLive>[2];
+  // What a live run measures in place of the settled time, and what it may take over the ceiling.
+  live?: { metric?: Metric; extraMs?: number };
+  check?: (state: PageState, medianMs: number, ceilingMs: number) => void;
 }
 
 const SKIPPED: Partial<Record<ActionName, string>> = {};
@@ -91,11 +98,20 @@ interface PageState {
   // cannot reach the next test.
   beacons: ActionPoint[];
   received: number;
+  // For a search: the texts whose total was asked, and how long each key took to drop its row.
+  asked: string[];
+  rowMs: number[];
 }
 
 const states = new WeakMap<Page, PageState>();
 const stateOf = (page: Page): PageState => {
-  const found = states.get(page) ?? { live: false, beacons: [], received: 0 };
+  const found = states.get(page) ?? {
+    live: false,
+    beacons: [],
+    received: 0,
+    asked: [],
+    rowMs: [],
+  };
   states.set(page, found);
   return found;
 };
@@ -165,6 +181,37 @@ const keysThenBack = (label: string, forward: string, back: string): Scenario =>
   label,
 });
 
+const searchScenario = (): Scenario => ({
+  route: "/spending/transactions",
+  minRequestPoints: 3,
+  routes: ({ asked }) => searchRoutes(asked),
+  drive: async (page, round) => {
+    const state = stateOf(page);
+    const input = page.getByRole("searchbox", { name: "Search" });
+    if (round <= 0) await input.focus();
+    // Every key sends a search request and a newer key aborts the one before it. Live runs wait
+    // for the responses to this key's text before the next key. Otherwise the aborted requests
+    // settle early and the one that carries the cost can start after its window closed. Demo
+    // has no requests.
+    const text = `${await input.inputValue()}a`;
+    const answered = (path: string) =>
+      page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === path && new URL(r.url()).searchParams.get("text") === text,
+      );
+    const responses = state.live
+      ? [answered("/api/transactions"), answered("/api/transactions/total")]
+      : [];
+    // The first key drops no row.
+    const rowGone =
+      state.live && text.length > 1 ? await timeRowGone(page, countedRowId(text.length)) : null;
+    await page.keyboard.press("a");
+    await expect(input).toHaveValue(text);
+    if (rowGone) state.rowMs.push(await rowGone());
+    for (const response of await Promise.all(responses)) await response.finished();
+  },
+});
+
 const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "review.confirm": [reviewScenario(andBack(reviewClick("Confirm"))), reviewKeys("key", "e")],
   "review.exclude": [reviewScenario(andBack(reviewClick("Exclude"))), reviewKeys("key", "x")],
@@ -228,29 +275,30 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       await expect(page.locator(".drawer")).toHaveCount(0);
     },
   },
-  "transactions.search": {
-    route: "/spending/transactions",
-    minRequestPoints: 3,
-    drive: async (page, round) => {
-      const input = page.getByRole("searchbox", { name: "Search" });
-      if (round <= 0) await input.focus();
-      // Every key sends a search request and a newer key aborts the one before it. Live runs wait
-      // for the response to this key's text before the next key. Otherwise the aborted requests
-      // settle early and the one that carries the cost can start after its window closed. Demo
-      // has no requests.
-      const text = `${await input.inputValue()}a`;
-      const answered = stateOf(page).live
-        ? page.waitForResponse(
-            (r) =>
-              new URL(r.url()).pathname === "/api/transactions" &&
-              new URL(r.url()).searchParams.get("text") === text,
-          )
-        : Promise.resolve(null);
-      await page.keyboard.press("a");
-      await expect(input).toHaveValue(text);
-      await (await answered)?.finished();
+  "transactions.search": [
+    // The rows after a key. They must not wait for anything, the total included.
+    {
+      ...searchScenario(),
+      live: { metric: "durationMs" },
+      check: ({ rowMs }, _, ceilingMs) => {
+        console.log(`MEDIAN live transactions.search rows gone ${median(rowMs)}`);
+        expect(median(rowMs), "the rows of a key took too long").toBeLessThanOrEqual(ceilingMs);
+      },
     },
-  },
+    // The total of a list that is not whole, which takes one round trip the screen waits on.
+    {
+      ...searchScenario(),
+      label: "total",
+      liveOnly: true,
+      live: { extraMs: NETWORK_MS },
+      check: ({ asked }, medianMs) => {
+        expect(medianMs, "the total left the measure").toBeGreaterThanOrEqual(NETWORK_MS);
+        expect(asked, "each key asks for its total once").toEqual(
+          asked.map((_, i) => "a".repeat(i + 1)),
+        );
+      },
+    },
+  ],
   "transactions.filter": {
     route: "/spending/transactions",
     drive: (page) => pressedFlips(page, page.locator(".chips .chip", { hasText: "Big charges" })),
@@ -394,7 +442,7 @@ const median = (values: number[]): number => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
-const open = async (page: Page, mode: Mode, route: string) => {
+const open = async (page: Page, mode: Mode, { route, routes }: Scenario) => {
   const state = stateOf(page);
   state.live = mode === "live";
   if (mode === "demo") await page.goto(`/?demo#${route}`);
@@ -402,7 +450,7 @@ const open = async (page: Page, mode: Mode, route: string) => {
     await openLive(
       page,
       route,
-      { "POST /api/rules/apply": respond(200, { before: [], after: [] }) },
+      { "POST /api/rules/apply": respond(200, { before: [], after: [] }), ...routes?.(state) },
       "shifted",
     );
     await page.route("**/api/**", async (r) => {
@@ -470,13 +518,14 @@ const countOf = (points: ActionPoint[], name: ActionName) =>
   points.filter((p) => p.action === name).length;
 
 const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scenario) => {
-  await open(page, mode, scenario.route);
+  await open(page, mode, scenario);
   await scenario.setup?.(page);
   await scenario.drive(page, -1);
   const warmPoints =
     mode === "demo" ? await demoPointsOf(page, name, 1) : await readPoints(page, mode);
   const warm = warmPoints.length;
   stateOf(page).beacons = [];
+  stateOf(page).rowMs = [];
   const need = mode === "live" ? (scenario.minRequestPoints ?? 0) : 0;
   const reported = (all: ActionPoint[]) =>
     all.filter((p) => p.action === name && p.requests > 0).length;
@@ -492,7 +541,7 @@ const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scena
   expect(reported(points), `${name}: too few points that sent a request`).toBeGreaterThanOrEqual(
     need,
   );
-  const metric = measuredMetric(mode);
+  const metric = (mode === "live" && scenario.live?.metric) || measuredMetric(mode);
   // A scenario that needs request points counts only those: a keyup alone sends nothing.
   const counted = points.filter((p) => p.action === name && (need === 0 || p.requests > 0));
   const found = counted.map((p) => p[metric]);
@@ -521,6 +570,7 @@ for (const mode of ["demo", "live"] as const) {
   test.describe(mode, () => {
     for (const name of ACTIONS) {
       for (const scenario of variantsOf(name)) {
+        if (mode === "demo" && scenario.liveOnly) continue;
         test(testName(name, scenario), { tag: "@timing" }, async ({ page }) => {
           const {
             median: medianMs,
@@ -528,7 +578,7 @@ for (const mode of ["demo", "live"] as const) {
             recorded,
           } = await measure(page, mode, name, scenario);
           const limit = actionLimitMs(name);
-          const ceiling = limit * TOLERANCE;
+          const ceiling = limit * TOLERANCE + (mode === "live" ? (scenario.live?.extraMs ?? 0) : 0);
           console.log(
             `MEDIAN ${mode} ${testName(name, scenario)} duration ${durationMedian} settled ${medianMs} limit ${limit} recorded ${JSON.stringify(recorded)}`,
           );
@@ -545,6 +595,7 @@ for (const mode of ["demo", "live"] as const) {
             medianMs,
             `${name} median ${medianMs} ms is over the ${ceiling} ms ceiling (limit ${limit} ms)`,
           ).toBeLessThanOrEqual(ceiling);
+          if (mode === "live") scenario.check?.(stateOf(page), medianMs, ceiling);
         });
       }
     }
@@ -567,7 +618,7 @@ test("nav.route (cold into Review)", { tag: "@timing" }, async ({ browser }) => 
       timezoneId: "UTC",
     });
     const page = await context.newPage();
-    await open(page, "demo", "/spending");
+    await open(page, "demo", { route: "/spending", drive: async () => {} });
     // Start-up work, such as lazy chunks, runs after load. The browser reports its main thread
     // idle once that work is done, so the cold run starts from rest without a clock.
     await idle(page);
@@ -590,8 +641,9 @@ const SLOW_EVENT_MS = 40;
 test.describe("attribution", () => {
   for (const name of ACTIONS) {
     for (const scenario of variantsOf(name)) {
+      if (scenario.liveOnly) continue;
       test(testName(name, scenario), async ({ page }) => {
-        await open(page, "demo", scenario.route);
+        await open(page, "demo", scenario);
         await scenario.setup?.(page);
         await page.evaluate((ms) => {
           // On window: Review handles its keys in a capture listener there and stops them, so a
