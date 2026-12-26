@@ -108,7 +108,7 @@ describe.each(LINKS)("undoing what an undone link %s wrote", (_, body) => {
 
 describe("after an undone link", () => {
   it.each(LINKS)(
-    "links again days later %s, carrying the old balance over the gap",
+    "links again days later %s, with the days in between as they were",
     async (_, body) => {
       let today = NOW;
       const w = await linkedWorld(() => today);
@@ -136,7 +136,9 @@ describe("after an undone link", () => {
       expect(signIns()).toBe(before);
       const again = await dayNet();
       expect(again.pop()).toEqual(["2030-11-16", linked["2030-11-16"]]);
-      expect(again.map(([, cents]) => cents)).toEqual(again.map(() => 1_000_000));
+      const [eve, ...since] = again.map(([, cents]) => cents);
+      expect(eve).toBe(1_000_000);
+      expect(since).toEqual(since.map(() => linked["2030-11-16"]));
       const logged = await w.db
         .prepare(
           "SELECT 1 FROM change_rows WHERE tbl = 'account_balances' AND key_json LIKE '%2030-11-11%' AND before_json IS NOT NULL",

@@ -18,6 +18,7 @@ import {
 import { stillHolds } from "../../db/changes/spent.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
+import { restoreBalances } from "../../db/write/kept-balances.ts";
 import type { CommandOutcome } from "../../db/write/run.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { awaitedElsewhere, awaitedHere } from "./awaited.ts";
@@ -33,6 +34,7 @@ import {
 } from "./held.ts";
 import { finishHeld } from "./held-finish.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
+import { type KeptBalance, keptBalances, replacedSince } from "./kept-balances.ts";
 import { type PartChoices, replacements, withFirstBalances } from "./link-parts.ts";
 import {
   type AccountPlan,
@@ -65,6 +67,7 @@ export interface ConfirmDeps {
 
 type Command =
   | "sync_accounts"
+  | "restore_balances"
   | "link_account"
   | "adopt_history"
   | "replace_account"
@@ -117,12 +120,19 @@ const balanceDates = async (db: D1Database, accountId: string) =>
       .all<{ date: string }>()
   ).results.map((r) => r.date);
 
-const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) => {
+const adoptChunks = async (
+  db: D1Database,
+  plan: AccountPlan,
+  settled: Settled,
+  kept: KeptBalance[],
+) => {
   const monarch = plan.monarch?.id ?? "";
+  const closed_on = kept.find((k) => k.account === plan.account.id)?.day;
   const base = {
+    ...(closed_on && { closed_on }),
     plaid_account: plan.account.id,
     monarch_account: monarch,
-    balance_dates: await balanceDates(db, monarch),
+    balance_dates: (await balanceDates(db, monarch)).filter((d) => !closed_on || d <= closed_on),
   };
   const rowChunks: BankRow[][] = chunked(plan.rows, CHUNK);
   const monarchChunks = chunked([...settled.unmatchedMonarch, ...settled.olderMonarch], CHUNK);
@@ -305,12 +315,15 @@ const planSteps = async (
     }),
   );
   const accepted = new Set(body.likelyAccepted ?? []);
+  const ids = fetched.accounts.map((a) => a.id);
+  const kept = await keptBalances(deps.db, ids, deps.timeZone);
   const steps: Step[] = [
     {
       command: "sync_accounts",
       input: { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts, fetched.details) },
     },
   ];
+  if (kept.length) steps.push({ command: "restore_balances", input: kept });
   for (const plan of plans) {
     steps.push({
       command: "link_account",
@@ -321,10 +334,15 @@ const planSteps = async (
       },
     });
     if (!plan.monarch || !plan.matches) continue;
-    for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
+    for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted), kept))
       steps.push({ command: "adopt_history", input });
   }
-  for (const input of await withFirstBalances(deps.db, replaced, fetched.accounts))
+  for (const input of await withFirstBalances(
+    deps.db,
+    replacedSince(replaced, kept),
+    fetched.accounts,
+    kept,
+  ))
     steps.push({ command: "replace_account", input });
   const refs = await refsStep(
     deps.db,
@@ -676,9 +694,14 @@ export const advanceLink = async (
         });
         return "live" as const;
       }
-      const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
-      const run = () => ledger.run(command, input, options);
-      const refused = refusal(command.name, await runStep(step.command, run));
+      let refused: string | null = null;
+      if (step.command === "restore_balances")
+        await restoreBalances(deps.db, input as KeptBalance[]);
+      else {
+        const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
+        const run = () => ledger.run(command, input, options);
+        refused = refusal(command.name, await runStep(step.command, run));
+      }
       if (refused) {
         emitFor(deps.db, "link.confirm.step", { step: "rollback", rows: step.seq, of: step.total });
         await rollback(refused);
