@@ -80,6 +80,7 @@ public struct ActivityAction: Codable, Sendable, Equatable {
     public var path: String
     public var body: String?
     public var op: ActivityOp
+    public var ask: String?
 }
 
 public struct ActivityOp: Codable, Sendable, Hashable {

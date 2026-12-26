@@ -46,6 +46,7 @@ describe("a link in Activity", () => {
     expect(link.total).toBeNull();
     expect(link.undo?.label).toBe("Undo");
     expect(link.undo?.spoken).toBe("Undo linking Example Invest");
+    expect(link.undo?.ask).toBe("Removes accounts from Example Invest");
   });
 
   it("says when a sync brought nothing new", () => {
