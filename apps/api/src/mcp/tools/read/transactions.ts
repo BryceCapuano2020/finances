@@ -30,7 +30,6 @@ import { filedUnder } from "../write/refs.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";
 import { activityOfRule } from "./pages.ts";
-import { searched } from "./searched.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const MAX_IDS = 200;
@@ -315,7 +314,7 @@ export const searchTransactions = readTool({
     };
     const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
     const exceptTagIds = resolveAll(args.except_tag, reference.tags ?? [], "tag");
-    const matched = await searched(ctx, {
+    const matched = await ctx.ledger.transactions({
       limit: EVERY_ROW,
       ...(args.text && !args.counted_month ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),

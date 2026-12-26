@@ -125,7 +125,7 @@ const PICK_PARAMS = [
 export const searchRefusal = (params: URLSearchParams): string =>
   PICK_PARAMS.some((key) => params.getAll(key).length > MAX_PICKS)
     ? `Choose ${MAX_PICKS} or fewer accounts, categories, tags or merchants in one filter`
-    : "invalid search filters: dates need both from and to, amounts are integers";
+    : "invalid search filters: from cannot be after to, amounts are integers";
 
 export const parseSearchParams = (params: URLSearchParams): TransactionQuery | null => {
   const candidate = {
@@ -153,7 +153,7 @@ export const parseSearchParams = (params: URLSearchParams): TransactionQuery | n
     }),
   );
   const query = parseFields(defined, queryFields, []);
-  if (!query || Boolean(query.from) !== Boolean(query.to)) return null;
+  if (!query) return null;
   return query.from && query.to && query.from > query.to ? null : query;
 };
 

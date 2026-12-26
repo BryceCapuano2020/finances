@@ -57,6 +57,6 @@ describe("GET /transactions/total", () => {
   it("answers null when nothing found counts and refuses bad filters", async () => {
     const { get } = await setup();
     expect((await get("text=nobody")).body).toBeNull();
-    expect((await get("from=2026-01-01")).status).toBe(400);
+    expect((await get("from=2026-02-01&to=2026-01-01")).status).toBe(400);
   });
 });

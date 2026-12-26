@@ -78,9 +78,9 @@ describe("search with a pasted text", () => {
       expect(await found(pasted.slice(0, length))).toEqual(["exact", "upper"]);
   });
 
-  it("folds case for ASCII letters only", async () => {
+  it("folds case for every letter", async () => {
     expect(await found("PAYMENT TO ZOë")).toEqual(["exact", "near", "upper"]);
-    expect(await found("zoË")).toEqual([]);
+    expect(await found("zoË")).toEqual(["exact", "near", "upper"]);
   });
 });
 

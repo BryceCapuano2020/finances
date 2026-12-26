@@ -26,7 +26,6 @@ import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "../read/listed.ts";
 import { accountNames } from "../read/load.ts";
-import { searched } from "../read/searched.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 import { editEffect, linkEffect } from "./spent-effect.ts";
 
@@ -210,13 +209,15 @@ const matching = async (
     ...(q.include_closed === false ? { openOnly: true } : {}),
     ...(q.unmatched === undefined ? {} : { unmatched: q.unmatched }),
   };
-  const found = await searched(ctx, query);
+  const found = await ctx.ledger.transactions(query);
   const queued = q.reviewed === false ? found.filter(inReviewQueue) : found;
   const onList = onScreen(await snapshotFor(ctx, queued), queued, q.direction);
   const listed = q.merchant ? ofOneMerchant(onList, q.merchant) : onList;
   const ids = listed.map((t) => t.id);
   if (!q.text || q.include_bank_text) return ok({ ids, left: 0 });
-  const named = new Set((await searched(ctx, query, false)).map((t) => t.id));
+  const named = new Set(
+    (await ctx.ledger.transactions({ ...query, bankText: false })).map((t) => t.id),
+  );
   const kept = ids.filter((id) => named.has(id));
   return ok({ ids: kept, left: ids.length - kept.length });
 };
