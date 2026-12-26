@@ -103,7 +103,7 @@ export interface Data extends Loaded, Loading {
   hold(change: (s: Snapshot) => Snapshot): { sent(): void; drop(): void };
   refresh(): Promise<void>;
   takeIn(): Promise<void>;
-  saves: Pick<ReturnType<typeof createWriteTracker>, "settled" | "started">;
+  saves: Pick<ReturnType<typeof createWriteTracker>, "settled" | "started" | "busy">;
   setBackfill(on: boolean): Promise<void>;
 }
 

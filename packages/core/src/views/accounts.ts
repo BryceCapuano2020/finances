@@ -32,3 +32,12 @@ export const accountFilterOptions = (
 
 export const accountFilterIds = (options: AccountFilterOption[], accountId: string): string[] =>
   options.find((o) => o.accountIds.includes(accountId))?.accountIds ?? [accountId];
+
+/** The ids, each with every copy of the same merged account. */
+export const withMergedAccounts = (accounts: Account[], ids: string[]): string[] => {
+  const options = accountFilterOptions({
+    accounts,
+    transactions: accounts.map((a) => ({ accountId: a.id })),
+  });
+  return [...new Set(ids.flatMap((id) => accountFilterIds(options, id)))];
+};

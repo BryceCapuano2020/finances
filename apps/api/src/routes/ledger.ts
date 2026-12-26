@@ -7,13 +7,13 @@ import {
   todayIso,
   updateTransaction,
   updateTransactions,
+  withMergedAccounts,
 } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
 import { skippedNote, skipSplitCategories } from "../db/split-category-skip.ts";
 import type { Env } from "../env.ts";
-import { withMergedAccounts } from "../merged-accounts.ts";
 import { boundedInt, objectList, plainObject, transactionCursor } from "../parse.ts";
 import { changeRoutes } from "./changes.ts";
 import { duplicateRoutes } from "./duplicates.ts";

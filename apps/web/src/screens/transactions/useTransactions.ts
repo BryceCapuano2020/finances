@@ -6,8 +6,9 @@ import { useEditors } from "../../hooks/useEditors.ts";
 import { afterPaint } from "../../lib/afterPaint.ts";
 import { countedRows } from "../../lib/countedList.ts";
 import { PAGE_SIZE, takeFirstTransactions, transactionsPath } from "../../lib/firstTransactions.ts";
+import { holdsUnsent } from "../../lib/heldChanges.ts";
 import { type ListEdit, useBankRows, useListEdits } from "../../lib/listEdits.ts";
-import type { Transaction } from "../../lib/merchant.ts";
+import type { Snapshot, Transaction } from "../../lib/merchant.ts";
 import { inMergedCategory } from "../../lib/mergedCategories.ts";
 import { onlyTextNarrowed } from "../../lib/searchRefine.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
@@ -33,6 +34,10 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const cursor = useRef<Transaction | undefined>(undefined);
   const shownKey = useRef<string | null>(null);
   const marks = useRef(0);
+  const [answered, setAnswered] = useState<{ query: TransactionQuery; snapshot: Snapshot }>();
+  // Read when a request starts. Neither a new query object nor an edit asks for the list again.
+  const asking = useRef({ query, snapshot });
+  asking.current = { query, snapshot };
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -77,6 +82,9 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     // on screen, so the request is a refresh the person does not wait for.
     const refresh = shownKey.current !== null && onlyTextNarrowed(shownKey.current, key);
     shownKey.current = key;
+    const asked = asking.current;
+    const unsaved = saves.busy() || holdsUnsent();
+    const seen = saves.started();
     (refresh
       ? inBackground(() => fetchPage(undefined, replaced.signal))
       : fetchPage(undefined, replaced.signal)
@@ -86,6 +94,8 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
         cursor.current = page.at(-1);
         setLive(page);
         setDone(page.length < PAGE_SIZE);
+        const settled = !unsaved && saves.started() === seen;
+        setAnswered(page.length < PAGE_SIZE && settled ? asked : undefined);
         setError("");
       })
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Request failed"))
@@ -94,7 +104,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       cancelled = true;
       replaced.abort();
     };
-  }, [local, fetchPage, key]);
+  }, [local, fetchPage, key, saves]);
 
   const readAgain = useCallback(async () => {
     if (local) return;
@@ -187,6 +197,8 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     transactions: countedMonth ? counted : demo ? snapshot.transactions : shownLive,
     done: local || done,
     pagedTo: cursor.current?.date,
+    // The query whose every match is loaded, until anything changes the snapshot it was read under.
+    wholeFor: !local && answered?.snapshot === snapshot ? answered.query : undefined,
     loading,
     error,
     loadMore,

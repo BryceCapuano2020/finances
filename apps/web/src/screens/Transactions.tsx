@@ -207,6 +207,7 @@ export const Transactions = () => {
     transactions,
     done,
     pagedTo,
+    wholeFor,
     loading,
     error,
     loadMore,
@@ -711,7 +712,13 @@ export const Transactions = () => {
         }}
       >
         {countedMonth ? null : (
-          <ListTotalFigure query={deferredQuery} rows={filtered} grouped={byCategory} />
+          <ListTotalFigure
+            wholeFor={wholeFor}
+            rowsLag={listLags}
+            query={deferredQuery}
+            rows={filtered}
+            grouped={byCategory}
+          />
         )}
       </Filters>
       <ErrorText message={error || actionError} />

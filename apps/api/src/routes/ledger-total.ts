@@ -8,12 +8,12 @@ import {
   reviewQueueIds,
   rowTitle,
   wantedCategoryIds,
+  withMergedAccounts,
   withoutTransactions,
 } from "@finances/core";
 import { type Context, Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { scheduledSnapshot } from "../db/scheduled-snapshot.ts";
-import { withMergedAccounts } from "../merged-accounts.ts";
 import { parseSearchParams, searchRefusal } from "./ledger-input-daily.ts";
 import { badRequest } from "./ledger-respond.ts";
 
