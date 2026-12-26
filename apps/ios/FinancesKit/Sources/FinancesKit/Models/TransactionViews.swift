@@ -229,10 +229,12 @@ public struct CategoryChoicesView: Codable, Sendable, Equatable {
 public struct CategoryChoicesParams: Encodable, Sendable, Hashable {
     public let current: String?
     public let text: String
+    public let unset: String?
 
-    public init(current: String?, text: String = "") {
+    public init(current: String?, text: String = "", unset: String? = nil) {
         self.current = current
         self.text = text
+        self.unset = unset
     }
 }
 

@@ -1,6 +1,7 @@
 import type { TransactionQuery } from "@finances/core";
 import { accountMakers } from "./account-edits.ts";
 import { activityMakers } from "./activity-edits.ts";
+import { entryMakers } from "./add-entry.ts";
 import { addBillChange, recurringChange } from "./bills.ts";
 import { budgetMakers } from "./budget-edits.ts";
 import { categoryMakers } from "./category-edits.ts";
@@ -88,6 +89,7 @@ export const makers: Makers = {
   sample: ({ world }) => sampleChange(world),
   undo: ({ undo }, input) => undo(num(input, "token")),
   ...activityMakers,
+  ...entryMakers,
   ...ruleMakers,
   ...categoryMakers,
   ...connectionMakers,

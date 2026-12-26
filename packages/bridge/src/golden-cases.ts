@@ -24,6 +24,7 @@ export const viewInputs = (): Record<string, object> => {
       path: "api/plaid/runs/r1/undo",
     },
     amount: { text: "12.50" },
+    addEntry: { account: "new:cash" },
     agentCap: { text: "1,200" },
     agents: { demo: true },
     display: {},

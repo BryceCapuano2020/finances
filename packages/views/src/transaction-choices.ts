@@ -20,7 +20,8 @@ export const categoryChoices: View = (context, params: Params = {}) => {
     icon: iconFor(snapshot.categories, c.name, c.group) as string | null,
     selected: c.id === current,
   }));
-  const none = { id: null, name: "Uncategorized", group: "", icon: null, selected: !current };
+  const unset = text(params, "unset") ?? "Uncategorized";
+  const none = { id: null, name: unset, group: "", icon: null, selected: !current };
   return { rows: q ? rows : [none, ...rows] };
 };
 

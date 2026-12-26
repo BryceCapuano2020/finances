@@ -16,6 +16,7 @@ struct TransactionsScreen: View {
     @State private var filtering = false
     @State private var opened: Opened?
     @State private var picking: Picking?
+    @State private var adding = false
     @State private var search = ""
     @State private var launch = TransactionsLaunch(defaults: .standard)
 
@@ -81,6 +82,7 @@ struct TransactionsScreen: View {
         .sheet(isPresented: $filtering) {
             TransactionFilterSheet(query: $query, group: $group, filters: view?.filters)
         }
+        .sheet(isPresented: $adding) { AddEntrySheet() }
         .sheet(item: $opened) {
             TransactionSheet(id: $0.id, startsAtBottom: $0.startsAtBottom, startsSplitting: $0.startsSplitting)
         }
@@ -123,6 +125,12 @@ struct TransactionsScreen: View {
                         .frame(minWidth: 24, minHeight: 30)
                 }
                 .accessibilityLabel("Filters")
+                if !editMode.isEditing {
+                    Button { adding = true } label: {
+                        Image(systemName: "plus").frame(minWidth: 24, minHeight: 30)
+                    }
+                    .accessibilityLabel("Add")
+                }
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
@@ -312,6 +320,7 @@ struct TransactionsScreen: View {
             query = list?.filters.first?.query ?? query
         }
         filtering = asked.filters
+        adding = launchState("add") != nil
         if asked.selects { editMode = .active }
     }
 }

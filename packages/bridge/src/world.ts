@@ -7,9 +7,14 @@ export interface World {
 
 export type Apply = (snapshot: Snapshot) => Snapshot;
 
+const rewritten = (snapshot: Snapshot, older: Transaction[], apply: Apply): Transaction[] => {
+  const known = new Set(older.map((t) => t.id));
+  return apply({ ...snapshot, transactions: older }).transactions.filter((t) => known.has(t.id));
+};
+
 export const applied = ({ snapshot, older }: World, apply: Apply): World => ({
   snapshot: apply(snapshot),
-  older: older.length ? apply({ ...snapshot, transactions: older }).transactions : older,
+  older: older.length ? rewritten(snapshot, older, apply) : older,
 });
 
 export const mapRows =

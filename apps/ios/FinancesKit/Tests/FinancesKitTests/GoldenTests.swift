@@ -88,6 +88,7 @@ struct GoldenTests {
         "overview": OverviewView.self, "periodLimits": PeriodLimits.self, "review": ReviewView.self,
         "reviewCount": ReviewCountView.self, "categoryChoices": CategoryChoicesView.self,
         "tagChoices": TagChoicesView.self,
+        "addEntry": AddEntryView.self,
         "amount": AmountView.self,
         "connections": ConnectionsView.self, "duplicates": DuplicatesView.self, "linkReview": LinkReviewView.self,
         "savedFilters": SavedFiltersView.self,
