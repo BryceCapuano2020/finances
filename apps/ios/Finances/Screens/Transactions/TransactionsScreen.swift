@@ -111,7 +111,7 @@ struct TransactionsScreen: View {
                 Text(total.amount.text)
                     .foregroundStyle(total.amount.tone == nil ? Color.primary : total.amount.tone.color)
             }
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             .listRowBackground(Color.clear)
         }
     }
