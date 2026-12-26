@@ -57,6 +57,10 @@ const EDITS = `WITH here AS (
         AND json_extract(b.actor_json, '$.kind') IN ('user', 'agent')
         AND (r.tbl <> 'accounts'
           OR json_extract(r.after_json, '$.part_of') IS json_extract(r.before_json, '$.part_of'))
+        AND NOT (r.tbl IN ('rules', 'saved_filters') AND EXISTS (
+          SELECT 1 FROM change_rows part WHERE part.batch_id = b.id AND part.tbl = 'accounts'
+            AND json_extract(part.after_json, '$.part_of')
+              IS NOT json_extract(part.before_json, '$.part_of')))
   ), named AS (
     SELECT s.tbl, s.id FROM since s, json_each(?1) a
       WHERE instr(s.after_json, '"' || a.value)

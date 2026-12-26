@@ -89,3 +89,53 @@ describe("an Except filter and merge_accounts", () => {
     expect(await excepted(f)).toEqual([["a2"]]);
   });
 });
+
+const criteria = (accountIds: string[]) => ({
+  merchant: { op: "eq" as const, value: "Kiosk" },
+  accountIds,
+});
+
+const ruled = async (...accountIds: string[]) => {
+  const f = await scheduleFixture();
+  await f.ledger.createRule({ criteria: criteria(accountIds), actions: { setCategoryId: "c2" } });
+  return f;
+};
+
+const accountsOfRules = async (f: Fixture) =>
+  (await f.ledger.rules())
+    .filter((r) => r.criteria.merchant?.value === "Kiosk")
+    .map((r) => [...(r.criteria.accountIds ?? [])].sort());
+
+const apply = async (f: Fixture, extra: object = {}) => {
+  const args = { from_account: "a2", into_account: "a1", idempotency_key: "m1", ...extra };
+  const dry = await f.call("merge_accounts", { ...args, dry_run: true });
+  if (!dry.ok) throw new Error(dry.error.message);
+  const { preview_handle } = dry.value as unknown as { preview_handle: string };
+  const done = await f.call("merge_accounts", { ...args, preview_handle });
+  if (!done.ok) throw new Error(done.error.message);
+  return (done.value as unknown as { change_id: string }).change_id;
+};
+
+describe("rules follow merge_accounts", () => {
+  it("names the account the rows moved to, and undoes", async () => {
+    const f = await ruled("a2");
+    const change = await apply(f, { move_unpaired: true });
+    expect(await accountsOfRules(f)).toEqual([["a1"]]);
+    expect((await f.call("undo_change", { change_id: change })).ok).toBe(true);
+    expect(await accountsOfRules(f)).toEqual([["a2"]]);
+  });
+
+  it("names both accounts while rows are left behind", async () => {
+    const f = await ruled("a2");
+    await apply(f, { move_unpaired: false });
+    expect(await accountsOfRules(f)).toEqual([["a1", "a2"]]);
+  });
+
+  it("refuses a limited connection when a rule reaches a hidden account", async () => {
+    const f = await ruled("a2", "a4");
+    const args = { from_account: "a2", into_account: "a1", idempotency_key: "m1", dry_run: true };
+    const refused = await f.call("merge_accounts", args, { accountIds: ["a1", "a2"] });
+    expect(refused).toMatchObject({ ok: false, error: { code: "account_not_allowed" } });
+    expect(JSON.stringify(refused)).not.toContain("a4");
+  });
+});

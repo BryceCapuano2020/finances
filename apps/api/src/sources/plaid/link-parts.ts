@@ -4,6 +4,7 @@ import {
   type IsoDate,
   type ReplaceAccount,
 } from "@finances/core";
+import { namingAccounts } from "../../db/account-refs.ts";
 import { firstBalances } from "../../db/first-balances.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 
@@ -48,9 +49,11 @@ export const withFirstBalances = async (
     replaced.flatMap((r) => r.parts),
   );
   const ledger = await d1Ledger(db).accounts();
-  return replaced.map((input) =>
+  const named = await Promise.all(replaced.map((r) => namingAccounts(db, [r.account])));
+  return replaced.map((input, i) =>
     closingWhenCovered(ledger, {
       ...input,
+      ...named[i],
       since: input.parts.flatMap((id) => {
         const known = recorded.find((b) => b.account === id);
         const fetched = accounts.find((a) => a.id === id);

@@ -12,6 +12,7 @@ import {
   updateTransactions,
 } from "@finances/core";
 import { feedEnded } from "./account-feed.ts";
+import { namingAccounts } from "./account-refs.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { balanceSetting } from "./correction.ts";
@@ -130,7 +131,8 @@ export const d1Ledger = (
     closeAccount: (accountId, on) => commands.run(closeAccount, { account: accountId, on }),
     replaceAccount: async (replaced) => {
       const since = await firstBalances(db, replaced.parts);
-      const input = closingWhenCovered(await reads.accounts(), { ...replaced, since });
+      const named = await namingAccounts(db, [replaced.account]);
+      const input = closingWhenCovered(await reads.accounts(), { ...replaced, ...named, since });
       return commands.run(replaceAccount, input);
     },
     keepByStatement: async (accountId) =>
