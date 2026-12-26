@@ -18,9 +18,9 @@ struct SuggestSheet: View {
                         ForEach(view.lines) { line in
                             VStack(alignment: .leading, spacing: 2) {
                                 LabeledContent(line.name) {
-                                    TextField(line.input, text: typed(line))
+                                    TextField(line.input, text: typed(line).asTyped)
                                         .keyboardType(.decimalPad)
-                                        .ungrouping(typed(line))
+                                        .ungrouping(typed(line).asTyped)
                                         .multilineTextAlignment(.trailing)
                                         .monospacedDigit()
                                 }

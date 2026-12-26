@@ -19,9 +19,9 @@ struct AmountSheet: View {
         PageStack {
             Form {
                 Section {
-                    TextField("Amount", text: $text)
+                    TextField("Amount", text: $text.asTyped)
                         .keyboardType(.decimalPad)
-                        .ungrouping($text)
+                        .ungrouping($text.asTyped)
                         .focused($focused)
                         .font(.title3)
                         .monospacedDigit()
