@@ -4,6 +4,16 @@ import { mapRows, type World } from "./world.ts";
 
 const LONG_NAME = "Northwest Community Cooperative Market 2";
 
+const replacedAccount = <S extends World["snapshot"]>(snapshot: S): S => ({
+  ...snapshot,
+  accounts: snapshot.accounts.map((a) => {
+    if (a.id === "brokerage")
+      return { ...a, source: "monarch", name: "Old investments", balanceCents: 2_000_000 };
+    if (a.id !== "ira") return a;
+    return { ...a, partOf: "brokerage", partCents: 5_820_000, partOn: "2026-11-01" };
+  }),
+});
+
 export const sampleChange = ({ snapshot }: World): Change => {
   const [first, second] = [...snapshot.transactions]
     .filter((t) => t.date <= DEMO_TODAY && t.amountCents < 0 && t.categoryId && !t.reviewed)
@@ -19,9 +29,12 @@ export const sampleChange = ({ snapshot }: World): Change => {
   return {
     label: null,
     requests: [],
-    apply: mapRows((t) => {
-      if (t.id === first.id) return { ...t, splits };
-      return t.id === second.id ? { ...t, merchant: LONG_NAME } : t;
-    }),
+    apply: (s) =>
+      replacedAccount(
+        mapRows((t) => {
+          if (t.id === first.id) return { ...t, splits };
+          return t.id === second.id ? { ...t, merchant: LONG_NAME } : t;
+        })(s),
+      ),
   };
 };

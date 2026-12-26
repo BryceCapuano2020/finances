@@ -13,6 +13,8 @@ struct AccountDetailScreen: View {
     @State private var returnsRange = UserDefaults.standard.string(forKey: "accountRange") ?? "1Y"
     @State private var openHoldings = Set([UserDefaults.standard.string(forKey: "accountHolding")].compactMap(\.self))
     @State private var scroll = UserDefaults.standard.string(forKey: "accountScroll")
+    @State private var closing = false
+    @State private var launch = launchState("accountState")
     @State private var asksRename = UserDefaults.standard.bool(forKey: "accountRename")
 
     private struct Opened: Identifiable {
@@ -69,6 +71,7 @@ struct AccountDetailScreen: View {
         .onChange(of: view) { settle() }
         .renaming($renaming, limit: view?.account?.maxName ?? 0)
         .sheet(item: $opened) { TransactionSheet(id: $0.id) }
+        .sheet(isPresented: $closing) { CloseAccountSheet(id: shown ?? id) }
     }
 
     private func settle() {
@@ -76,6 +79,13 @@ struct AccountDetailScreen: View {
         if let movedTo = view.movedTo {
             shown = movedTo
         } else if let account = view.account {
+            if let asked = launch, account.closable {
+                launch = nil
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if asked == "close" { closing = true } else { try? await store.closeImported(account.id) }
+                }
+            }
             if asksRename {
                 asksRename = false
                 Task {
@@ -96,11 +106,18 @@ struct AccountDetailScreen: View {
         Section {
             HStack(spacing: 12) {
                 AccountLogo(logo: account.logo, initials: account.initials, venmo: account.venmo, size: 44)
-                Figure("Balance", text: account.balance)
+                Figure(account.balanceLabel, text: account.balance)
             }
             LabeledContent("Institution", value: account.institution)
             LabeledContent("Type", value: account.type)
-            LabeledContent("Updated") { AccountAgeMark(age: account.age) }
+            if let closed = account.closed {
+                LabeledContent("Closed", value: closed)
+            } else {
+                LabeledContent("Updated") { AccountAgeMark(age: account.age) }
+            }
+            if account.closable {
+                Button("Close account", systemImage: "xmark.circle") { closing = true }
+            }
             if account.statement == "kept" {
                 Label("By statement", systemImage: "doc.text")
             } else if account.statement == "offer" {

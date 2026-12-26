@@ -80,7 +80,7 @@ struct GoldenTests {
         "syncStatus": SyncStatusView.self,
         "activity": ActivityView.self, "activityResult": ActivityResultView.self, "runUndo": RunUndoView.self,
         "categories": CategoryListView.self, "categoryEditor": CategoryEditorView.self,
-        "account": AccountPageView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
+        "account": AccountPageView.self, "accountClose": AccountCloseView.self, "accounts": AccountsView.self, "budget": BudgetView.self,
         "bill": BillPageView.self, "budgetSuggest": BudgetSuggestView.self, "schedule": ScheduleView.self,
         "scheduleDraft": ScheduleForm.self,
         "cashFlow": CashFlowView.self, "categoryDraft": CategoryCheck.self, "categoryPage": CategoryPageView.self,

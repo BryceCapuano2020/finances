@@ -201,6 +201,15 @@ public struct LabelledFigure: Codable, Sendable, Equatable {
     public var arrow: String?
 }
 
+public struct AccountCloseView: Codable, Sendable, Equatable {
+    public struct Closing: Codable, Sendable, Equatable {
+        public var figures: [ObjectFigure]
+        public var confirm: String
+    }
+
+    public var closing: Closing?
+}
+
 public struct AccountPageView: Codable, Sendable, Equatable {
     public struct Returns: Codable, Sendable, Equatable {
         public var dates: String?
@@ -249,6 +258,9 @@ public struct AccountPageView: Codable, Sendable, Equatable {
         public var venmo: Bool
         public var statement: String?
         public var balance: String
+        public var balanceLabel: String
+        public var closed: String?
+        public var closable: Bool
         public var type: String
         public var age: AccountAge
         public var spark: [Int?]

@@ -1,4 +1,4 @@
-import { type Account, accountRowName, withDefaults } from "@finances/core";
+import { type Account, accountRowName, closableByHand, withDefaults } from "@finances/core";
 import { type AccountPatch, patchAccount, renamedTo } from "@finances/views/account-edits";
 import { type Change, request } from "./change.ts";
 import type { Making } from "./edits.ts";
@@ -69,6 +69,37 @@ const close = ({ world, today }: Making, input: Input): Change => {
   };
 };
 
+const unchanged: Apply = (s) => s;
+
+const closeImported = ({ world, today }: Making, input: Input): Change => {
+  const id = text(input, "id");
+  const name = accountRowName(found(world, id));
+  if (!closableByHand(world.snapshot.accounts, id))
+    throw new Error("This account can no longer be closed");
+  const onceTaken = (change: (a: Account) => Account, requests: Change["requests"]) => ({
+    apply: unchanged,
+    settle: () => each(id, change),
+    requests,
+  });
+  return {
+    ...onceTaken(
+      (a) => ({ ...a, closedOn: today }),
+      [request("PATCH", path(id), { closed: true })],
+    ),
+    label: `${name} closed`,
+    undo: ([reply]) =>
+      reply && !reply.changeId
+        ? nothing
+        : {
+            label: null,
+            ...onceTaken(
+              ({ closedOn: _, ...open }) => open,
+              reply ? [request("POST", `api/changes/${reply.changeId}/undo`)] : [],
+            ),
+          },
+  };
+};
+
 const keepByStatement = ({ world }: Making, input: Input): Change => {
   const id = text(input, "id");
   found(world, id);
@@ -102,6 +133,7 @@ export const accountMakers = {
   renameAccount: rename,
   hideAccount: hide,
   closeAccount: close,
+  closeImported,
   keepByStatement,
   backfill,
   undoChange,

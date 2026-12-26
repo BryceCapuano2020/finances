@@ -155,6 +155,7 @@ struct WealthScreen: View {
             showHidden = true
         }
         if asked.section == "investments" { navigator.paths[.wealth] = [.performance] }
+        if asked.sample { try? await store.sample() }
         if let id = asked.account { navigator.paths[.wealth] = [.account(id)] }
         try? await Task.sleep(for: .milliseconds(500))
         point = asked.point

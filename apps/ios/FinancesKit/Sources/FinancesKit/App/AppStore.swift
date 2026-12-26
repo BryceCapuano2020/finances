@@ -343,7 +343,7 @@ public final class AppStore {
     @discardableResult
     func edit(
         _ name: String, _ input: some Encodable & Sendable, offersUndo: Bool = true, undoing: Int? = nil,
-        holds: Bool = false, applied: Applied? = nil
+        holds: Bool = false, offersUndoOnceSaved: Bool = false, applied: Applied? = nil
     ) async throws -> Made? {
         guard hasData else { return nil }
         flush()
@@ -354,8 +354,9 @@ public final class AppStore {
         latest = pending.token
         notice = nil
         if let undoing { undone = Undone(token: undoing, row: pending.row) }
+        let offer = offersUndo ? pending.label.map { Undo(token: pending.token, label: $0) } : nil
         if pending.label != nil || !pending.requests.isEmpty {
-            undoable = offersUndo ? pending.label.map { Undo(token: pending.token, label: $0) } : nil
+            undoable = offersUndoOnceSaved ? nil : offer
         }
         if pending.label != nil { applied?(pending.token) }
         revision += 1
@@ -365,7 +366,9 @@ public final class AppStore {
             return nil
         }
         let write = live && !pending.requests.isEmpty ? enqueue(pending) : nil
-        return try await deliver(pending, write, undoing: undoing)
+        let made = try await deliver(pending, write, undoing: undoing)
+        if offersUndoOnceSaved, opened == session, latest == pending.token { undoable = offer }
+        return made
     }
 
     private func deliver(
@@ -393,6 +396,7 @@ public final class AppStore {
             }
         } else {
             await logic.confirm(pending.token, [])
+            revision += 1
         }
         let made = Made(token: pending.token, id: pending.id, replies: replies)
         guard opened == session else {

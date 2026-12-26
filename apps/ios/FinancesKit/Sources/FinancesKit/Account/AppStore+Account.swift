@@ -11,6 +11,10 @@ extension AppStore {
         try await edit("closeAccount", IdParams(id))
     }
 
+    public func closeImported(_ id: String) async throws {
+        try await edit("closeImported", IdParams(id), offersUndoOnceSaved: true)
+    }
+
     public func keepByStatement(_ id: String) async throws {
         try await edit("keepByStatement", IdParams(id))
     }
