@@ -1,4 +1,4 @@
-import { windowed } from "@finances/core";
+import { DEMO_TODAY, historyStart, windowed } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { outlastToast, pick } from "./helpers.ts";
@@ -138,6 +138,11 @@ const loadedYear = () => {
   return windowed(full as never, "2026-01-01");
 };
 
+// The list also reads further back for the totals of its older rows. Only the
+// reads of the loaded year are the re-reads these tests count.
+const isYearRead = (request: { url: () => string }) =>
+  request.url().includes(`/api/snapshot?from=${historyStart(DEMO_TODAY)}&`);
+
 const openBehind = async (
   page: Page,
   answer: (r: Route, json: unknown, read: number) => Promise<void>,
@@ -169,6 +174,7 @@ const openBehind = async (
     // The second read is the one after the delete. It answers with what was saved when asked.
     "GET /api/snapshot": async (r) => {
       const json = windowed(saved as never, "2026-01-01");
+      if (!isYearRead(r.request())) return r.fulfill({ json });
       reads += 1;
       await answer(r, json, reads);
     },
@@ -229,7 +235,7 @@ export const defineNeverPostedTests = () => {
       const { newest, tag } = server;
       await newest.locator(".tx-main").click();
       // The delete is sent when its Undo toast leaves, so wait for the read it causes.
-      const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
+      const reread = page.waitForRequest(isYearRead);
       await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
       if (saveDuringRead) {
         await outlastToast(page);
@@ -254,7 +260,7 @@ export const defineNeverPostedTests = () => {
       read > 1 && failing ? r.fulfill({ status: 500, json: {} }) : r.fulfill({ json }),
     );
     await server.newest.locator(".tx-main").click();
-    const lost = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    const lost = page.waitForResponse((r) => isYearRead(r.request()));
     await page.locator(".drawer").getByRole("button", { name: "Delete" }).click();
     await outlastToast(page);
     await lost;
@@ -308,7 +314,7 @@ export const defineNeverPostedTests = () => {
     server.recover();
     let asked = 0;
     page.on("request", (r) => {
-      if (r.url().includes("/api/snapshot")) asked += 1;
+      if (isYearRead(r)) asked += 1;
     });
     await visit(page, "/spending");
     await page.goBack();
@@ -319,7 +325,7 @@ export const defineNeverPostedTests = () => {
 
   test("a read lost twice is still owed", async ({ page }) => {
     const server = await deleteWithLostRead(page);
-    const again = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    const again = page.waitForResponse((r) => isYearRead(r.request()));
     await events["coming back to the tab"](page);
     await again;
     await expect(server.tag).toHaveCount(0);
@@ -355,7 +361,7 @@ export const defineNeverPostedTests = () => {
       await hold.locator(".tx-main").click();
       await pick(page.locator(".drawer:not(.leaving)"), "Category", "Restaurants");
     };
-    const lost = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
+    const lost = page.waitForResponse((r) => isYearRead(r.request()));
     await refuse();
     await lost;
     server.renameBankCategory("North supplies");
@@ -397,7 +403,7 @@ export const defineNeverPostedTests = () => {
     const tag = row.getByText("Never posted", { exact: true });
     await expect(tag).toHaveCount(1);
     await row.locator(".tx-main").click();
-    const reread = page.waitForRequest((r) => r.url().includes("/api/snapshot"));
+    const reread = page.waitForRequest(isYearRead);
     await pick(page.locator(".drawer"), "Category", "Restaurants");
     await reread;
     await expect(row).toContainText("Restaurants");
