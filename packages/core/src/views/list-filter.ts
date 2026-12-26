@@ -31,6 +31,8 @@ const LEAD = 12;
 export const WORD_BREAKS = [..." \t\n*#-/\\.:,;&_@+=|()[]<>'\"!?"];
 const AT_WORD_START = `(?<=^|[${WORD_BREAKS.join("").replace(/[\\\][\-^]/g, "\\$&")}])`;
 
+export const foldCase = (text: string): string => text.toLowerCase().replaceAll("ς", "σ");
+
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
 
@@ -69,14 +71,14 @@ const textSearch = <T extends Listed>(
     const own = `${String(t.merchant)} ${t.sourceMerchant ?? ""} ${titleOf?.(t) ?? ""} ${t.notes}`;
     return (
       (amount !== null && sizes(t).some((size) => size >= amount.min && size <= amount.max)) ||
-      partCategoryIds(t).some((id) => `${own} ${names.get(id) ?? ""}`.toLowerCase().includes(text))
+      partCategoryIds(t).some((id) => foldCase(`${own} ${names.get(id) ?? ""}`).includes(text))
     );
   };
   const inBank = bankSnippet(text);
   return { shown, inBank: (t: T) => inBank(t.rawDescription) };
 };
 
-const searchText = (text: string | undefined) => text?.trim().toLowerCase() ?? "";
+const searchText = (text: string | undefined) => foldCase(text?.trim() ?? "");
 
 export const bankSnippet = (query: string | undefined) => {
   const text = searchText(query);

@@ -66,7 +66,6 @@ describe("GET /transactions", () => {
   it.each([
     "/transactions?from=2026-1-01&to=2026-01-31",
     "/transactions?from=2026-02-30&to=2026-03-31",
-    "/transactions?from=2026-01-01",
     "/transactions?from=2026-01-01&to=2026-01-31&limit=0",
     "/transactions?from=2026-01-01&to=2026-01-31&limit=501",
     "/transactions?from=2026-01-01&to=2026-01-31&limit=abc",

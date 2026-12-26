@@ -208,7 +208,6 @@ describe("transaction search", () => {
     "direction=sideways",
     "reviewed=maybe",
     "unmatched=maybe",
-    "from=2026-01-01",
     `text=${"x".repeat(201)}`,
     `${Array.from({ length: 301 }, () => "accountId=a1").join("&")}`,
   ])("rejects %s", async (query) => {

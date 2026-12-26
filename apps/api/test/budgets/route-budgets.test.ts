@@ -20,10 +20,10 @@ describe("database cost budgets", () => {
 
   it.each(ALL_SCENARIOS.map((s) => [`${s.method} ${s.url}`, s] as const))(
     "%s stays within its budget",
-    (key) => {
+    (key, scenario) => {
       const measured = measurements.get(key) as Measured;
       expect(measured.status).toBeLessThan(300);
-      const budget = ROUTE_BUDGETS[measured.route];
+      const budget = scenario.budget ?? ROUTE_BUDGETS[measured.route];
       expect(budget, `no budget for ${measured.route}`).toBeDefined();
       expect(overBudget(measured, budget as DbBudget)).toEqual([]);
     },

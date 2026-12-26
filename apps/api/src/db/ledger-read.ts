@@ -55,9 +55,10 @@ import {
   toTag,
   toTransaction,
 } from "./ledger-rows.ts";
+import { matchingText } from "./ledger-search.ts";
 import {
   accountsWithRowsSql,
-  type PageQuery,
+  type SearchQuery,
   transactionPage,
   transactionSelect,
 } from "./ledger-transactions.ts";
@@ -76,7 +77,7 @@ export type LedgerReads = Omit<LedgerReader, "snapshot" | "transactions" | "netW
     linkedAccounts(): Promise<Account[]>;
     partLinks(): Promise<{ id: string; whole: string }[]>;
     rules(): Promise<Rule[]>;
-    transactions(query: PageQuery): Promise<Transaction[]>;
+    transactions(query: SearchQuery): Promise<Transaction[]>;
     ruleInputs(from: IsoDate, to: IsoDate): Promise<RuleInputs>;
     netWorth(
       from: IsoDate,
@@ -192,9 +193,19 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return { categories: cats, rules, transactions };
     },
 
-    transactions: (query) => {
+    transactions: async ({ text, bankText, limit, offset = 0, ...query }) => {
+      if (!text?.trim()) {
+        const { sql, params } = transactionPage({ ...query, offset, ...(limit ? { limit } : {}) });
+        return all(toTransaction, sql, ...params);
+      }
       const { sql, params } = transactionPage(query);
-      return all(toTransaction, sql, ...params);
+      const [rows, categories, named] = await Promise.all([
+        all(toTransaction, sql, ...params),
+        allCategories(),
+        accounts(),
+      ]);
+      const found = matchingText(rows, { text, bankText }, categories, named);
+      return found.slice(offset, limit === undefined ? undefined : offset + limit);
     },
 
     transactionById,

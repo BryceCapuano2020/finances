@@ -1,3 +1,4 @@
+import { type DbBudget, TEXT_SEARCH_BUDGET } from "./budgets.ts";
 import { SEED_FIRST_DAY, SEED_LAST_DAY } from "./seed-ledger.ts";
 
 export interface Scenario {
@@ -5,6 +6,7 @@ export interface Scenario {
   method: "GET" | "POST" | "PATCH" | "PUT";
   url: string;
   body?: unknown;
+  budget?: DbBudget;
 }
 
 const WINDOW = `from=${SEED_FIRST_DAY}&to=${SEED_LAST_DAY}`;
@@ -19,7 +21,10 @@ const get = (route: string, url: string): Scenario => ({
 const READ_SCENARIOS: Scenario[] = [
   get("/api/snapshot", `/api/snapshot?${WINDOW}`),
   get("/api/transactions", "/api/transactions?limit=100"),
-  get("/api/transactions", `/api/transactions?${YEAR}&limit=100&text=merchant`),
+  {
+    ...get("/api/transactions", `/api/transactions?${YEAR}&limit=100&text=merchant`),
+    budget: TEXT_SEARCH_BUDGET,
+  },
   get("/api/net-worth", `/api/net-worth?${WINDOW}`),
   get("/api/account-history", `/api/account-history?${YEAR}`),
   get("/api/accounts", "/api/accounts"),

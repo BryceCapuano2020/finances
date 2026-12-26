@@ -1,4 +1,4 @@
-import { searchAmountRange, type TransactionQuery, UNMATCHED, WORD_BREAKS } from "@finances/core";
+import { type TransactionQuery, UNMATCHED } from "@finances/core";
 
 type ListQuery = TransactionQuery & {
   accountId?: string;
@@ -6,7 +6,6 @@ type ListQuery = TransactionQuery & {
   offset?: number;
   before?: { date: string; id: string };
   openOnly?: boolean;
-  bankText?: boolean;
 };
 
 const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END";
@@ -46,17 +45,6 @@ const parentOrLine = (parent: string, line: string) =>
 const wholeOrLine = (whole: string, line: string) => `((${whole}) OR ${anyLine(line)})`;
 
 const ANY_OF = "IN (SELECT value FROM json_each(?))";
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
-
-const D1_PATTERN_BYTES = 50;
-
-const holding = (text: string) => {
-  const like = `%${escapeLike(text)}%`;
-  return new TextEncoder().encode(like).length <= D1_PATTERN_BYTES
-    ? { value: like, in: (expr: string) => `${expr} LIKE ? ESCAPE '\\'` }
-    : { value: text, in: (expr: string) => `instr(lower(${expr}), lower(?)) > 0` };
-};
-
 const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -119,38 +107,11 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
       `${q.unmatched ? "" : "NOT "}EXISTS (SELECT 1 FROM transaction_flags f WHERE f.transaction_id = t.id AND f.reason = ?)`,
       UNMATCHED,
     );
-  if (q.text) {
-    const text = holding(q.text);
-    const amount = searchAmountRange(q.text);
-    const named = (categoryId: string) =>
-      `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryId} AND ${text.in("c.name")})`;
-    const clauses = [
-      text.in(merchantExpr),
-      text.in("t.merchant"),
-      text.in(notesExpr),
-      text.in("t.counterparty"),
-      parentOrLine(named(categoryExpr), named(lineCategory)),
-    ];
-    const values: unknown[] = Array(clauses.length + 1).fill(text.value);
-    const written = q.text.trim();
-    if (amount === null && q.bankText !== false && written) {
-      clauses.push(
-        `(${holding(written).in("t.raw_description")} AND EXISTS (SELECT 1 FROM json_each(?) b WHERE instr(lower(' ' || t.raw_description), b.value || lower(?)) > 0))`,
-      );
-      values.push(holding(written).value, JSON.stringify(WORD_BREAKS), written);
-    }
-    if (amount !== null) {
-      clauses.push(
-        wholeOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),
-      );
-      values.push(amount.min, amount.max, amount.min, amount.max);
-    }
-    add(`(${clauses.join(" OR ")})`, ...values);
-  }
   return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
 };
 
-export type PageQuery = Omit<ListQuery, "limit"> & { limit?: number };
+export type PageQuery = Omit<ListQuery, "limit" | "text"> & { limit?: number };
+export type SearchQuery = PageQuery & { text?: string; bankText?: boolean };
 
 const branch = (
   { before, ...q }: Omit<PageQuery, "limit" | "offset">,
