@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { arrival, heldWorld } from "../../../test/plaid/held-world.ts";
 import { linkWorld, PICKS } from "../../../test/plaid/link-world.ts";
 
 type World = Awaited<ReturnType<typeof linkWorld>>;
@@ -13,11 +14,11 @@ const confirm = async (world: World, picks = PICKS as object) =>
 const undo = async (world: World) =>
   expect((await world.send("/runs/link:item-1/undo", {})).status).toBe(200);
 
-const syncDays = async (world: World, days: string[]) => {
+const syncDays = async (world: World, days: string[], step = 1) => {
   for (const day of days) {
     on(world, day);
     for (const account of world.listed)
-      account.balances.current = Number(account.balances.current) + 1;
+      account.balances.current = Number(account.balances.current) + step;
     await world.sync();
   }
 };
@@ -48,6 +49,20 @@ describe("linking again days after a link was undone", () => {
 
     await undo(world);
     expect(await balances(world)).toEqual([]);
+    on(world, LATER);
+    await confirm(world);
+
+    expect(before(await balances(world), LATER)).toEqual(had);
+  });
+
+  it("puts them back for accounts whose balance never moved", async () => {
+    const world = await linkWorld(5);
+    await confirm(world);
+    await syncDays(world, AWAY, 0);
+    const had = await balances(world);
+    expect(had).toHaveLength(8);
+
+    await undo(world);
     on(world, LATER);
     await confirm(world);
 
@@ -90,5 +105,30 @@ describe("linking again days after a link was undone", () => {
     expect(before(await balances(world, "monarch:m1"), LATER)).toEqual([
       "monarch:m1 2030-10-01 111",
     ]);
+  });
+});
+
+describe("matching a waiting account again after the match was undone", () => {
+  it("puts its earlier days back", async () => {
+    const world = await heldWorld([arrival("new")]);
+    await world.sync();
+    const match = async () => {
+      const picks = { matches: { "plaid:new": "monarch:new" } };
+      expect((await world.send("/items/item-1/confirm", picks)).status).toBe(202);
+      const link = await world.send("/items/item-1/link");
+      return ((await link.json()) as { linkSession: string }).linkSession;
+    };
+    const session = await match();
+    await world.db
+      .prepare("INSERT INTO account_balances VALUES ('plaid:new', '2030-11-19', 7)")
+      .run();
+    expect((await world.send(`/runs/${session}/undo`, {})).status).toBe(200);
+    await match();
+
+    expect(
+      await world.column(
+        "SELECT date || ' ' || balance_cents AS v FROM account_balances WHERE account_id = 'plaid:new' ORDER BY 1",
+      ),
+    ).toEqual(["2030-11-19 7", "2030-11-20 500000"]);
   });
 });
