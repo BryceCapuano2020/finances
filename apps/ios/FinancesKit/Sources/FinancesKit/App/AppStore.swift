@@ -271,13 +271,19 @@ public final class AppStore {
         try await edit(name, input, applied: applied)
     }
 
-    public func dismissNotice() {
+    public func dismissNotice(_ shown: String) {
+        guard notice == shown else { return }
         notice = nil
     }
 
     public func dismissUndo() {
         undoable = nil
         flush()
+    }
+
+    public func dismissUndo(token: Int) {
+        guard undoable?.token == token else { return }
+        dismissUndo()
     }
 
     public func storedCredentials() -> Credentials? {
