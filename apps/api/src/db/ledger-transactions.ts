@@ -71,14 +71,31 @@ const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   if (accountIds.length) add(`t.account_id ${ANY_OF}`, JSON.stringify(accountIds));
   if (q.openOnly && !accountIds.length)
     add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
-  if (q.categoryIds?.length) {
-    const picked = JSON.stringify(q.categoryIds);
-    add(parentOrLine(`${categoryExpr} ${ANY_OF}`, `${lineCategory} ${ANY_OF}`), picked, picked);
+  if (q.exceptAccountIds?.length)
+    add(`t.account_id NOT ${ANY_OF}`, JSON.stringify(q.exceptAccountIds));
+  if (q.merchants?.length) add(`${merchantExpr} ${ANY_OF}`, JSON.stringify(q.merchants));
+  if (q.exceptMerchants?.length)
+    add(`${merchantExpr} NOT ${ANY_OF}`, JSON.stringify(q.exceptMerchants));
+  const categoryLists = [
+    ...(q.categoryIds?.length ? [{ test: ANY_OF, ids: q.categoryIds }] : []),
+    ...(q.exceptCategoryIds?.length ? [{ test: `NOT ${ANY_OF}`, ids: q.exceptCategoryIds }] : []),
+  ];
+  if (categoryLists.length) {
+    const held = (column: string) =>
+      categoryLists.map((l) => `COALESCE(${column}, '') ${l.test}`).join(" AND ");
+    const picked = categoryLists.map((l) => JSON.stringify(l.ids));
+    add(parentOrLine(held(categoryExpr), held(lineCategory)), ...picked, ...picked);
   }
   if (q.tagIds?.length) {
     add(
       `EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id ${ANY_OF})`,
       JSON.stringify(q.tagIds),
+    );
+  }
+  if (q.exceptTagIds?.length) {
+    add(
+      `NOT EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id ${ANY_OF})`,
+      JSON.stringify(q.exceptTagIds),
     );
   }
   const bounds = [

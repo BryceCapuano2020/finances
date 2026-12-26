@@ -53,6 +53,7 @@ const LINKS: Record<string, Link[]> = {
     field("rules", "actions_json", "setCategoryId"),
     field("rules", "actions_json", "paybackCategoryId"),
     list("saved_filters", "query_json", "categoryIds"),
+    list("saved_filters", "query_json", "exceptCategoryIds"),
     list("budget_settings", "off_category_ids_json"),
     each("budget_settings", "sinking_funds_json", "categoryId"),
     column("recurring_streams", "category_id"),
@@ -67,6 +68,7 @@ const LINKS: Record<string, Link[]> = {
     },
     list("rules", "actions_json", "addTags"),
     list("saved_filters", "query_json", "tagIds"),
+    list("saved_filters", "query_json", "exceptTagIds"),
   ],
   accounts: [
     column("transactions", "account_id"),
@@ -76,6 +78,7 @@ const LINKS: Record<string, Link[]> = {
     column("investment_flows", "account_id"),
     list("rules", "criteria_json", "accountIds"),
     list("saved_filters", "query_json", "accountIds"),
+    list("saved_filters", "query_json", "exceptAccountIds"),
     list("goals", "account_ids_json"),
     column("recurring_streams", "account_id"),
     column("schedule_entries", "account_id"),

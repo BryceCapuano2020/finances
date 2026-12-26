@@ -159,7 +159,9 @@ const naming = async (db: D1Database, table: string, column: string, ids: string
     await db
       .prepare(
         `SELECT id FROM ${table} WHERE EXISTS (
-           SELECT 1 FROM json_each(${column}, '$.accountIds')
+           SELECT 1 FROM (
+             SELECT value FROM json_each(${column}, '$.accountIds')
+             UNION ALL SELECT value FROM json_each(${column}, '$.exceptAccountIds'))
            WHERE value IN (SELECT value FROM json_each(?)))`,
       )
       .bind(JSON.stringify(ids))

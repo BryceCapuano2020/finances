@@ -27,6 +27,9 @@ const FILTER = {
   "query.accountIds": "query.account",
   "query.categoryIds": "query.category",
   "query.tagIds": "query.tag",
+  "query.exceptAccountIds": "query.except_account",
+  "query.exceptCategoryIds": "query.except_category",
+  "query.exceptTagIds": "query.except_tag",
 };
 
 const CADENCE = (at: string) =>
@@ -88,6 +91,11 @@ const ROUTES: Record<string, Coverage> = {
     as: {
       accountId: "account",
       categoryId: "category",
+      exceptAccountId: "except_account",
+      exceptCategoryId: "except_category",
+      exceptTagId: "except_tag",
+      merchant: "merchants",
+      exceptMerchant: "except_merchants",
       tagId: "tag",
       minCents: "amount.min_cents",
       maxCents: "amount.max_cents",
@@ -101,6 +109,11 @@ const ROUTES: Record<string, Coverage> = {
       accountId: "account",
       categoryId: "category",
       tagId: "tag",
+      exceptAccountId: "except_account",
+      exceptCategoryId: "except_category",
+      exceptTagId: "except_tag",
+      merchant: "merchants",
+      exceptMerchant: "except_merchants",
       minCents: "amount.min_cents",
       maxCents: "amount.max_cents",
     },

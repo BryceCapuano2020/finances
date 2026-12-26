@@ -23,7 +23,7 @@ import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
 import { parseRange } from "./ledger-input.ts";
-import { parseSearchParams } from "./ledger-input-daily.ts";
+import { parseSearchParams, searchRefusal } from "./ledger-input-daily.ts";
 import { ledgerInvestmentRoutes } from "./ledger-investments.ts";
 import { ledgerPreferenceRoutes } from "./ledger-preferences.ts";
 import { ledgerRecurringRoutes } from "./ledger-recurring.ts";
@@ -69,9 +69,9 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.get("/accounts", async (c) => c.json(await store().accounts()));
 
   app.get("/transactions", async (c) => {
-    const query = parseSearchParams(new URL(c.req.url).searchParams);
-    if (!query)
-      return bad("invalid search filters: dates need both from and to, amounts are integers");
+    const params = new URL(c.req.url).searchParams;
+    const query = parseSearchParams(params);
+    if (!query) return bad(searchRefusal(params));
     const limit = parseLimit(c.req.query("limit"));
     if (limit === null) return bad("limit must be an integer from 1 to 500");
     const offset = parseOffset(c.req.query("offset"));
@@ -79,12 +79,15 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const before = transactionCursor(c.req.query("before"));
     if (before === null) return bad("before must be a date and an id joined by |");
     const ledger = store();
-    const accountIds = query.accountIds?.length
-      ? withMergedAccounts(await ledger.accounts(), query.accountIds)
-      : query.accountIds;
+    const named = [query.accountIds, query.exceptAccountIds];
+    const accounts = named.some((ids) => ids?.length) ? await ledger.accounts() : [];
+    const [accountIds, exceptAccountIds] = named.map(
+      (ids) => ids?.length && withMergedAccounts(accounts, ids),
+    );
     const rows = await ledger.transactions({
       ...query,
       ...(accountIds ? { accountIds } : {}),
+      ...(exceptAccountIds ? { exceptAccountIds } : {}),
       limit,
       offset,
       ...(before ? { before } : {}),

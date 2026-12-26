@@ -10,6 +10,11 @@ export type Reference = Pick<
 export const reference = (ctx: ToolContext): Promise<Reference> =>
   ctx.ledger.snapshot(ctx.today, ctx.today);
 
+export const filedUnder = (categories: Named[]): Named[] =>
+  categories.some((c) => c.name === "Uncategorized")
+    ? categories
+    : [...categories, { id: "", name: "Uncategorized" }];
+
 export const accountsOf = (ref: Reference): Named[] =>
   ref.accounts.map((a) => ({ id: a.id, name: a.userName ?? a.name }));
 

@@ -21,6 +21,11 @@ const sample: Required<TransactionQuery> = {
   reviewed: false,
   direction: "out",
   unmatched: true,
+  merchants: ["Stall"],
+  exceptAccountIds: [account],
+  exceptCategoryIds: ["groceries"],
+  exceptTagIds: [tag],
+  exceptMerchants: ["Stall"],
 };
 
 const listed = (query: object, current: object = {}) => {

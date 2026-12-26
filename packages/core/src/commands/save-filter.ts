@@ -34,7 +34,17 @@ export const saveSavedFilterArgs: Args = {
     kind: "object",
     optional: true,
     description: "Replaces the whole query. Account, category and tag take ids or names",
-    fields: { ...queryFields, account: refList, category: refList, tag: refList },
+    fields: {
+      ...queryFields,
+      account: refList,
+      category: refList,
+      tag: refList,
+      merchants: refList,
+      except_account: refList,
+      except_category: refList,
+      except_tag: refList,
+      except_merchants: refList,
+    },
   },
 };
 
@@ -49,7 +59,17 @@ const filterArgs: Args = {
   query: {
     kind: "object",
     optional: true,
-    fields: { ...queryFields, account_ids: idList, category_ids: idList, tag_ids: idList },
+    fields: {
+      ...queryFields,
+      account_ids: idList,
+      category_ids: refList,
+      tag_ids: idList,
+      merchants: refList,
+      except_account_ids: idList,
+      except_category_ids: refList,
+      except_tag_ids: idList,
+      except_merchants: refList,
+    },
   },
 };
 

@@ -210,7 +210,7 @@ describe("transaction search", () => {
     "unmatched=maybe",
     "from=2026-01-01",
     `text=${"x".repeat(201)}`,
-    `${Array.from({ length: 51 }, () => "accountId=a1").join("&")}`,
+    `${Array.from({ length: 301 }, () => "accountId=a1").join("&")}`,
   ])("rejects %s", async (query) => {
     const { send } = await setup();
     expect(await statusOf(send("GET", `/transactions?${query}`))).toBe(400);

@@ -77,14 +77,27 @@ const asSavedArgs = ({
   accountIds: account,
   categoryIds: category,
   tagIds: tag,
+  exceptAccountIds: except_account,
+  exceptCategoryIds: except_category,
+  exceptTagIds: except_tag,
+  exceptMerchants: except_merchants,
   minCents: min_cents,
   maxCents: max_cents,
   ...rest
 }: TransactionQuery) =>
   Object.fromEntries(
-    Object.entries({ ...rest, min_cents, max_cents, account, category, tag }).filter(
-      ([, v]) => v !== undefined,
-    ),
+    Object.entries({
+      ...rest,
+      min_cents,
+      max_cents,
+      account,
+      category,
+      tag,
+      except_account,
+      except_category,
+      except_tag,
+      except_merchants,
+    }).filter(([, v]) => v !== undefined),
   );
 
 const describedPreference = (p: PreferenceInfo) => ({

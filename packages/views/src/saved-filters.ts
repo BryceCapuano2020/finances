@@ -14,6 +14,11 @@ const APP_APPLIES: Record<keyof TransactionQuery, boolean> = {
   reviewed: true,
   direction: true,
   unmatched: false,
+  merchants: false,
+  exceptAccountIds: false,
+  exceptCategoryIds: false,
+  exceptTagIds: false,
+  exceptMerchants: false,
 };
 
 export const appQueryKeys = (Object.keys(APP_APPLIES) as (keyof TransactionQuery)[]).filter(

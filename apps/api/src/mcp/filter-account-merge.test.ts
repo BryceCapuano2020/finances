@@ -64,3 +64,28 @@ describe("saved filters follow merge_accounts", () => {
     expect((await f.call("merge_accounts", args, { accountIds: ["a1", "a2"] })).ok).toBe(true);
   });
 });
+
+describe("an Except filter and merge_accounts", () => {
+  const excepted = async (f: Fixture) =>
+    (await f.ledger.savedFilters()).map((s) => s.query.exceptAccountIds);
+
+  it("follows the account and comes back with Undo", async () => {
+    const f = await scheduleFixture();
+    await f.ledger.createSavedFilter({ name: "Except", query: { exceptAccountIds: ["a2"] } });
+    const args = {
+      from_account: "a2",
+      into_account: "a1",
+      move_unpaired: true,
+      idempotency_key: "m1",
+    };
+    const dry = await f.call("merge_accounts", { ...args, dry_run: true });
+    if (!dry.ok) throw new Error(dry.error.message);
+    const { preview_handle } = dry.value as unknown as { preview_handle: string };
+    const done = await f.call("merge_accounts", { ...args, preview_handle });
+    if (!done.ok) throw new Error(done.error.message);
+    expect(await excepted(f)).toEqual([["a1"]]);
+    const { change_id } = done.value as unknown as { change_id: string };
+    expect((await f.call("undo_change", { change_id })).ok).toBe(true);
+    expect(await excepted(f)).toEqual([["a2"]]);
+  });
+});
