@@ -160,6 +160,9 @@ it("puts them back for a match made at a live bank too", async () => {
     )
     .bind(later)
     .run();
+  await w.db
+    .prepare("UPDATE accounts SET balance_cents = balance_cents + 5 WHERE id = 'plaid:new'")
+    .run();
   expect((await w.send(`/runs/${session}/undo`, {})).status).toBe(200);
   expect(await balances()).toEqual([]);
   await match();

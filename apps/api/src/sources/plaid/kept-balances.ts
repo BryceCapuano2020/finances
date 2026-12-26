@@ -11,14 +11,16 @@ export const keptBalances = async (
   const { results } = await db
     .prepare(
       `SELECT json_extract(r.key_json, '$[0]') AS account, json_extract(r.key_json, '$[1]') AS day,
-         json_extract(r.before_json, '$.balance_cents') AS cents, t.at AS linkedAt
+         json_extract(r.before_json, '$.balance_cents') AS cents, undo.linkedAt
        FROM change_rows r
-       JOIN change_batches u ON u.id = r.batch_id
-       JOIN change_batches t ON t.id = u.undoes
+       JOIN change_batches b ON b.id = r.batch_id
+       JOIN (SELECT u.at, MIN(t.at) AS linkedAt FROM change_batches u
+         JOIN change_batches t ON t.id = u.undoes
+         WHERE t.session_id LIKE 'link:%' GROUP BY u.at) undo ON undo.at = b.at
        WHERE r.tbl = 'account_balances' AND r.after_json IS NULL AND r.before_json IS NOT NULL
-         AND u.undone_by IS NULL AND t.session_id LIKE 'link:%'
+         AND b.undone_by IS NULL
          AND json_extract(r.key_json, '$[0]') IN (SELECT value FROM json_each(?))
-       ORDER BY u.seq`,
+       ORDER BY b.seq`,
     )
     .bind(JSON.stringify(accounts))
     .all<KeptBalance & { linkedAt: string }>();
