@@ -5,6 +5,7 @@ import { dump } from "../../../test/changes/fixture.ts";
 import { assistant } from "../../../test/mcp/bank.ts";
 import { LUMP, lumpWorld, NEW, NOW } from "../../../test/plaid/lump-world.ts";
 import { changeRoutes } from "../../routes/changes.ts";
+import { runPlaidSync } from "./source.ts";
 
 const LINKS = [
   ["by parts", { matches: NEW, parts: { "plaid:roth": LUMP }, finished: [LUMP] }],
@@ -12,8 +13,8 @@ const LINKS = [
   ["as new accounts", { matches: NEW }],
 ] as const;
 
-const linkedWorld = async () => {
-  const w = await lumpWorld();
+const linkedWorld = async (clock = () => NOW) => {
+  const w = await lumpWorld(6000, true, clock);
   await w.ledger.recordBalances(
     ["2030-10-01", "2030-10-30"].map((date) => ({
       accountId: LUMP,
@@ -106,6 +107,45 @@ describe.each(LINKS)("undoing what an undone link %s wrote", (_, body) => {
 });
 
 describe("after an undone link", () => {
+  it.each(LINKS)(
+    "links again days later %s, carrying the old balance over the gap",
+    async (_, body) => {
+      let today = NOW;
+      const w = await linkedWorld(() => today);
+      const fetchOn = async (day: string) => {
+        today = new Date(`${day}T12:00:00Z`);
+        expect((await runPlaidSync(w.env, w.deps))?.ok).toBe(true);
+      };
+      await w.link(body);
+      await fetchOn("2030-11-11");
+      await fetchOn("2030-11-12");
+      const dayNet = async () =>
+        (await w.ledger.netWorth("2030-11-09", "2030-11-16", { backfill: true })).map((p) => [
+          p.date,
+          p.assetsCents - p.liabilitiesCents,
+        ]);
+      const linked = Object.fromEntries(await dayNet());
+      today = new Date("2030-11-13T12:00:00Z");
+      await w.undoLink();
+      await fetchOn("2030-11-15");
+      today = new Date("2030-11-16T12:00:00Z");
+      const signIns = () =>
+        w.fake.seen.filter((c) => /link\/token|public_token/.test(c.path)).length;
+      const before = signIns();
+      await w.link(body);
+      expect(signIns()).toBe(before);
+      const again = await dayNet();
+      expect(again.pop()).toEqual(["2030-11-16", linked["2030-11-16"]]);
+      expect(again.map(([, cents]) => cents)).toEqual(again.map(() => 1_000_000));
+      const logged = await w.db
+        .prepare(
+          "SELECT 1 FROM change_rows WHERE tbl = 'account_balances' AND key_json LIKE '%2030-11-11%' AND before_json IS NOT NULL",
+        )
+        .all();
+      expect(logged.results.length).toBeGreaterThan(0);
+    },
+  );
+
   it("still undoes and redoes a rename and hiding the old account", async () => {
     const w = await linkedWorld();
     await w.link(LINKS[0][1]);
