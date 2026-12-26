@@ -4,7 +4,7 @@ set -o pipefail
 # The merge lane runs these tests inside a merge. Its own settings must not reach them.
 for name in $(compgen -e | grep -E '^(MERGE_|VERIFY_DIR$)'); do unset "$name"; done
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^flaky_list()/p; /^fail_alone()/,/^}/p; /^among()/p; /^fails_them_too()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^script_tests()/,/^}/p; /^lane_fault()/,/^}/p; /^flaky_batch()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^e2e_named()/,/^}/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^unanswered()/p; /^owed()/,/^}/p; /^e2e_ids()/,/^}/p; /^flaky_lines()/,/^}/p; /^batch_features()/p; /^reviewed_only()/,/^}/p; /^flaky_list()/p; /^fail_alone()/,/^}/p; /^among()/p; /^fails_them_too()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p; /^land_fast_first()/,/^}/p' "$here/merge-pr.sh")"
 eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh"; sed -n '/^cloud_safe_files()/,/^}/p' "$here/cloud-run.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -17,6 +17,7 @@ report_fail() { :; }
 merge_kept() { merged="$merged $*"; }
 failed_files() { echo e2e/x.e2e.ts; }
 rerun_e2e() { $e2e_rerun_passes; }
+check_main() { :; }
 batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err"; $touches; }
 base=main-sha
 touches=false
@@ -548,6 +549,7 @@ case "$*" in
     case "${TRIO:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/y.e2e.ts*) [ ! -e ../../file2 ] || add e2e/y.e2e.ts:1:1 y ;; esac
     case "${OTHER:-}:$*" in ?*:*e2e/x.e2e.ts*) [ -e ../../file2 ] || add e2e/x.e2e.ts:9:1 z ;; esac
     case "${DIES:-}:$*" in ?*:*--reporter=list*) [ -e ../../file2 ] || exit 1 ;; esac
+    case "${MINE:-}:$*" in ?*:*--shard=1/2* | ?*:*e2e/x.e2e.ts*) [ ! -e ../../file1 ] || add e2e/x.e2e.ts:1:1 x ;; esac
     case "${SILENT:-}:$*" in ?*:*--reporter=list*) exit 0 ;; esac
     case "$*" in *--reporter=list*)
       for id in "e2e/holdout/feat/${HIDDEN_FILE:-q.e2e.ts}:1:1 \xe2\x80\xba purple walrus" 'e2e/x.e2e.ts:1:1 \xe2\x80\xba x' 'e2e/suite.ts:2:28 \xe2\x80\xba shared' 'e2e/y.e2e.ts:1:1 \xe2\x80\xba y'; do
@@ -590,7 +592,9 @@ NPM
   chmod +x "$box/bin/"*
   touch "$box/calls"
   case " $* " in *" --dry-run "*) mkdir "$box/run/.git/merge-pr.lock" && echo "$$ $(ps -o lstart= -p $$ | sed 's/^ *//; s/ *$//')" >"$box/run/.git/merge-pr.lock/pid" ;; esac
-  [ -z "${HIDDEN:-}" ] || (. "$box/lib" && mkdir -p "$box/verify/holdout/feat" && touch "$box/verify/holdout/feat/q.e2e.ts" && git_in verify add -A && git_in verify commit -qm holdout && git_in verify push -q && set_pr 1 '.labels = [{name: "feature:feat"}]') >/dev/null 2>&1
+  [ -z "${HIDDEN:-}" ] || (. "$box/lib" && mkdir -p "$box/verify/holdout/feat" && touch "$box/verify/holdout/feat/q.e2e.ts" && git_in verify add -A && git_in verify commit -qm holdout && git_in verify push -q && { [ -n "${REVIEWED:-}" ] || set_pr 1 '.labels = [{name: "feature:feat"}]'; }) >/dev/null 2>&1
+  for n in ${REVIEWED:-}; do : >"$box/verify/verdicts/$(cat "$box/head$n").${REVIEWED_AS:-feat}.done"; done
+  [ -z "${REVIEWED:-}" ] || (. "$box/lib" && git_in verify add -A && git_in verify commit -qm reviewed && git_in verify push -q) >/dev/null 2>&1
   (. "$box/lib" && eval "${BEFORE:-}") >/dev/null 2>&1
   cd "$box/run" && PATH="$box/bin:$PATH" EVENT="$1" VERIFY_DIR="$box/verify" MERGE_HOST=lane CLOUD_PR_WAIT="$([ -n "${IOS:-}" ] && echo 600 || echo 0)" CLOUD_POLL="$([ -n "${IOS:-}" ] && echo 7 || echo 0)" \
     perl -e 'alarm shift; exec @ARGV' "${case_limit:-240}" bash scripts/merge-pr.sh "${@:2}" 2>&1 |
@@ -836,6 +840,17 @@ listed() { awk '/^Flaky, fix these:/ { on = 1; next } !/^  [0-9]+\) \[/ { on = 0
 expect "and is listed for a flaky issue" "$(listed e2e/x.e2e.ts)" 1
 run="$(BROKEN=1 HIDDEN='case "$*" in *--shard=*) true ;; *) false ;; esac' PRS=1 lock_wait : 1)"
 expect "a hidden check never gets into that list" "$(listed holdout)" 0
+alarmed() { said '^issue .*title=a visible test fails on main: e2e/x.e2e.ts -f body=It fails on main at [0-9a-f]'; }
+run="$(BROKEN=1 PRS=1 lock_wait : 1)"
+expect "a visible test that is red on main too is raised by its file" "$(merges)$(alarmed)" "merge 1 1"
+run="$(MINE=1 PRS=1 lock_wait : 1)"
+expect "one that passes on main is not" "$(merges)$(alarmed)" "merge 1 0"
+run="$(BROKEN=1 PRS=1 BEFORE='echo "[{\"number\": 41, \"title\": \"a visible test fails on main: e2e/x.e2e.ts\"}]" >"$BOX/issues.json"' lock_wait : 1)"
+expect "and one open issue for the file stops another, whatever main it was raised on" "$(merges)$(said '^issue .*title=a visible test fails on main')" "merge 1 0"
+run="$(BROKEN=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "it is raised beside a hidden failure too, apart from the hidden alarm" "$(alarmed) $(said '^issue .*title=a check fails on main ') $(public)" "1 0 0"
+run="$(BROKEN=1 lock_wait : 1 2)"
+expect "a batch raises it once" "$(alarmed)" 1
 run="$(BROKEN=1 lock_wait : 1 2)"
 expect "a batch merges when every PR of it fails such a test" "$(judged) $(listed e2e/x.e2e.ts)" "rc=0 merged[merge 1 merge 2 ] fails: 0 public=0 1"
 run="$(TOUCH=1 BROKEN=1 lock_wait : 1 2)"
@@ -875,7 +890,7 @@ expect "a hidden check from a shared file that the PR breaks fails it" "$(judged
 
 judged_logs() (
   set -uo pipefail
-  eval "$(sed -n '/^batch_features()/p; /^named_checks()/p; /^changed_ids()/,/^}/p; /^e2e_ids()/,/^}/p; /^e2e_named()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^visible_files()/p; /^judge_hidden()/,/^}/p' "$here/merge-pr.sh")"
+  eval "$(sed -n '/^batch_features()/p; /^run_features()/p; /^named_checks()/p; /^changed_ids()/,/^}/p; /^e2e_ids()/,/^}/p; /^e2e_named()/,/^}/p; /^finished()/,/^}/p; /^shards_finished()/p; /^skipped_some()/p; /^stopped_early()/p; /^ran_all()/p; /^visible_files()/p; /^judge_hidden()/,/^}/p' "$here/merge-pr.sh")"
   logbase="$tmp/judge" dry=true
   rm -f "$logbase".*
   one='  1 failed\n    [chromium] \xe2\x80\xba e2e/holdout/f/q.e2e.ts:1:1 \xe2\x80\xba a\n'
@@ -994,7 +1009,7 @@ rerun_list() (
 expect "a failed suite test reruns every file that runs its suite" "$(rerun_list aSuite.ts y.e2e.ts)" "e2e/aSuite.ts e2e/bSuite.ts e2e/phone.e2e.ts e2e/wide.e2e.ts e2e/y.e2e.ts "
 expect "only suite failures leave no files to rerun, as before" "$(rerun_list aSuite.ts)" ""
 placed() (
-  eval "$(sed -n '/^batch_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
+  eval "$(sed -n '/^batch_features()/p; /^run_features()/p; /^hidden_features()/p; /^add_holdouts()/,/^}/p' "$here/merge-pr.sh")"
   work="$tmp/placed" kept=(0) features=("own") carried="other"
   holdout_dir() { echo "$tmp/placed-src"; }
   mkdir -p "$tmp/placed-src" && : >"$tmp/placed-src/q.e2e.ts"
@@ -1020,6 +1035,19 @@ run="$(BEFORE="$short" DURING1="$hang" RERUN1='rm "$BOX/e2e_fails"' PRS=1 lock_w
 expect "nor after a rerun that passes" "$(unfinished)" "rc=1 merged[] fails: 0 1"
 run="$(BEFORE="$short" DURING1="$hang" RERUN2='rm "$BOX/e2e_fails"' lock_wait : 1 2)"
 expect "nor does a batch that no PR fails alone" "$(head -n 1 <<<"$run" | cut -d' ' -f1) merged[$(merges)] $(sed -n 3p <<<"$run")" "rc=1 merged[] fails: 0"
+
+run="$(REVIEWED=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "the checks a reviewer ran on the head run, with no label" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(REVIEWED='1 2' HIDDEN=false lock_wait : 1 2)"
+expect "a feature two PRs share runs once for the batch" "$(merges)$(said '^Running holdout tests for feat\.$')" "merge 1 merge 2 1"
+run="$(REVIEWED=1 HIDDEN=true PRS=1 lock_wait : 1)"
+expect "a reviewer's check that fails on main too holds nobody" "$(judged)" "rc=0 merged[merge 1 ] fails: 0 public=0"
+run="$(REVIEWED=1 HIDDEN='exit 1' PRS=1 lock_wait : 1)"
+expect "a reviewer's check that cannot load on main either fails nobody" "$(judged)" "rc=1 merged[] fails: 0 public=0"
+run="$(REVIEWED=1 HIDDEN='[ ! -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
+expect "one that only the PR cannot load fails it" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(REVIEWED=1 REVIEWED_AS=vanished HIDDEN=true PRS=1 lock_wait : 1)"
+expect "a reviewed name with no checks is left out without a word" "$(merges)$(said 'vanished')" "merge 1 0"
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
