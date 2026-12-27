@@ -68,6 +68,10 @@ extension Destination {
             self = .category(id)
         } else if let name = defaults.string(forKey: "merchant") {
             self = .merchant(name)
+        } else if let name = defaults.string(forKey: "person") {
+            self = .person(name)
+        } else if let rule = defaults.string(forKey: "rulePage") {
+            self = .rule(rule)
         } else {
             return nil
         }

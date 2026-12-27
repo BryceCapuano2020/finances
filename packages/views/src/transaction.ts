@@ -19,6 +19,7 @@ import { type Params, type Prepared, prepare, text, type View } from "./context.
 import { fullDate, shortDay } from "./dates.ts";
 import { moneyFormat, signedBy } from "./format.ts";
 import { chargesFor, paybackFor, transferIds } from "./paybacks.ts";
+import { personShown } from "./person.ts";
 import { titles, toneName } from "./row.ts";
 import { txAmount } from "./tx-amount.ts";
 
@@ -128,13 +129,15 @@ export const transaction: View = (context, params: Params = {}) => {
   const stream = entryFor(snapshot.schedule ?? [], tx);
   const name = titles(view.accounts)(tx);
   const effects = deletionEffects(snapshot, tx);
+  const person = personShown(view, tx);
   const tagNames = new Map((snapshot.tags ?? []).map((t) => [t.id, t.name]));
   return {
     id: tx.id,
     ...name,
     icon: category ? iconFor(snapshot.categories, category.name, category.group) : null,
     logoUrl: tx.logoUrl ?? null,
-    merchantId: name.venmo ? null : (tx.sourceMerchant ?? tx.merchant),
+    person,
+    merchantId: name.venmo || person ? null : (tx.sourceMerchant ?? tx.merchant),
     amount: { text: amount.text, tone: toneName(amount.tone) },
     badge: unposted ? "Never posted" : tx.pending ? "Pending" : null,
     source: [

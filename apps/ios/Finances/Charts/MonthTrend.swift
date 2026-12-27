@@ -10,9 +10,9 @@ struct MonthTrend: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !namesLine {
+            if !namesLine, chart.average != nil || picked != nil {
                 FigureStrip {
-                    Figure(chart.average.label, text: chart.average.value)
+                    if let average = chart.average { Figure(average.label, text: average.value) }
                     if let bar = chart.bars.first(where: { $0.key == picked }) {
                         Figure(bar.label, text: bar.value)
                     }
@@ -27,11 +27,13 @@ struct MonthTrend: View {
                             .accessibilityAddTraits(strong(bar) ? .isSelected : [])
                     }
                 }
-                .overlay(alignment: .top) { line(at: chart.averageAt, color: .secondary) }
+                .overlay(alignment: .top) {
+                    if let average = chart.averageAt { line(at: average, color: .secondary) }
+                }
                 .overlay(alignment: .top) {
                     if let plan = chart.planAt { line(at: plan, color: .primary) }
                 }
-                if namesLine { lineName }
+                if namesLine, let average = chart.average, let at = chart.averageAt { lineName(average, at: at) }
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
@@ -42,11 +44,11 @@ struct MonthTrend: View {
         bar.key == picked || (picked == nil && bar.selected)
     }
 
-    private var lineName: some View {
-        let top = plot * (1 - chart.averageAt) - 13
+    private func lineName(_ average: LabeledValue, at: Double) -> some View {
+        let top = plot * (1 - at) - 13
         return VStack(alignment: .trailing, spacing: 0) {
-            Text(chart.average.label)
-            Text(chart.average.value).fontWeight(.semibold).monospacedDigit()
+            Text(average.label)
+            Text(average.value).fontWeight(.semibold).monospacedDigit()
         }
         .font(.caption2)
         .foregroundStyle(.secondary)

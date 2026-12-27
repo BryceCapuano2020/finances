@@ -11,6 +11,7 @@ enum ReviewCommand {
 struct ReviewCard: View {
     let card: ReviewView.Card
     let act: (ReviewCommand) -> Void
+    @Environment(\.push) private var push
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -25,9 +26,7 @@ struct ReviewCard: View {
     private var header: some View {
         VStack(spacing: 6) {
             CategoryIcon(key: card.icon, size: 52)
-            Text(card.title)
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
+            title
             if let memo = card.memo {
                 Text(memo).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -42,6 +41,27 @@ struct ReviewCard: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var title: some View {
+        let name = Text(card.title)
+            .font(.title3.weight(.semibold))
+            .multilineTextAlignment(.center)
+        if let person = card.person {
+            Button { push(.person(person)) } label: {
+                HStack(spacing: 4) {
+                    name
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            name
+        }
     }
 
     private var chips: some View {
