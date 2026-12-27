@@ -23,7 +23,7 @@ import { settingsViews } from "./settings/index.ts";
 import { splitDraft } from "./split-draft.ts";
 import { transaction } from "./transaction.ts";
 import { categoryChoices, tagChoices } from "./transaction-choices.ts";
-import { transactions } from "./transactions.ts";
+import { transactionPicks, transactions } from "./transactions.ts";
 import { wealth } from "./wealth.ts";
 
 export { type Params, prepare, type View, type ViewContext } from "./context.ts";
@@ -33,6 +33,7 @@ export const views: Record<string, View> = {
   accent,
   overview,
   transactions,
+  transactionPicks,
   transaction,
   categoryChoices,
   splitDraft,

@@ -23,6 +23,10 @@ private struct Version: Decodable {
     var version: String
 }
 
+private struct Confirmed: Decodable {
+    var label: String?
+}
+
 private struct Today: Decodable {
     var today: String
 }
@@ -102,8 +106,10 @@ public actor SharedLogic: FinanceLogic {
         try decoded(run("edit", [name, json(input)]))
     }
 
-    public func confirm(_ token: Int, _ replies: [String]) {
-        _ = try? run("confirm", [token, replies])
+    @discardableResult
+    public func confirm(_ token: Int, _ replies: [String]) -> String? {
+        let confirmed: Confirmed? = try? decoded(run("confirm", [token, replies]))
+        return confirmed?.label
     }
 
     public func olderRequest(_ params: some Encodable & Sendable) throws -> OlderPage {

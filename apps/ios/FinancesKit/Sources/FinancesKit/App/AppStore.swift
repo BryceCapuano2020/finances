@@ -116,6 +116,14 @@ public final class AppStore {
         try await edit("tags", TagsInput(id: id, tagIds: tagIds))
     }
 
+    public func patchRows(_ ids: [String], _ set: RowPatch) async throws {
+        try await edit("patchRows", PatchRowsInput(ids: ids, set: set))
+    }
+
+    public func tagRows(_ ids: [String], _ tagId: String) async throws {
+        try await edit("tagRows", TagRowsInput(ids: ids, tagId: tagId))
+    }
+
     public func createTag(_ name: String) async throws -> String? {
         guard let made = try await edit("addTag", TagInput(name: name), offersUndo: false) else { return nil }
         let reply = made.replies.first.flatMap { try? JSONDecoder().decode(Reply.self, from: Data($0.utf8)) }
@@ -271,6 +279,10 @@ public final class AppStore {
         try await edit(name, input, applied: applied)
     }
 
+    public func tell(_ words: String) {
+        notice = words
+    }
+
     public func dismissNotice(_ shown: String) {
         guard notice == shown else { return }
         notice = nil
@@ -404,7 +416,8 @@ public final class AppStore {
         if undoing != nil { notice = Self.skippedNote(replies) }
         guard write != nil else { return made }
         await cache()
-        if pending.reread, opened == session { await load(demo: false, unseen: seen) }
+        let refused = undoing != nil && notice != nil
+        if pending.reread || refused, opened == session { await load(demo: false, unseen: seen) }
         return made
     }
 
@@ -423,7 +436,9 @@ public final class AppStore {
                         replies.append("")
                     }
                 }
-                await logic.confirm(pending.token, replies)
+                if let label = await logic.confirm(pending.token, replies), undoable?.token == pending.token {
+                    undoable = Undo(token: pending.token, label: label)
+                }
                 return replies
             } catch {
                 await logic.revert(pending.token)
@@ -556,6 +571,16 @@ private struct TagsInput: Encodable, Sendable {
 
 private struct TagInput: Encodable, Sendable {
     let name: String
+}
+
+private struct PatchRowsInput: Encodable, Sendable {
+    let ids: [String]
+    let set: RowPatch
+}
+
+private struct TagRowsInput: Encodable, Sendable {
+    let ids: [String]
+    let tagId: String
 }
 
 private struct PaybackInput: Encodable, Sendable {
