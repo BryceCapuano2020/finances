@@ -46,6 +46,7 @@ struct TransactionDetailScreen: View {
             .onChange(of: view?.id) {
                 if startsAtBottom { scroll.scrollTo("bottom", anchor: .bottom) }
                 splitting = startsSplitting
+                if launchState("txPush") == "rule", let rule = view?.rule { push(.rule(rule.id)) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -125,8 +126,9 @@ struct TransactionDetailScreen: View {
 
     @ViewBuilder
     private func links(_ view: TransactionPageView) -> some View {
-        if view.merchantId != nil || view.category?.id != nil || view.rule != nil {
+        if view.person != nil || view.merchantId != nil || view.category?.id != nil || view.rule != nil {
             FlowLayout(spacing: 8) {
+                if let person = view.person { link("Person", .person(person)) }
                 if let merchant = view.merchantId { link("Merchant", .merchant(merchant, month: view.month)) }
                 if let category = view.category?.id { link("Category", .category(category, month: view.month)) }
                 if let rule = view.rule {
@@ -365,6 +367,7 @@ struct TransactionSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
         }
+        .environment(\.inSheet, true)
         .overlay(alignment: .bottom) { UndoToast(lift: 12) }
         .presentationDragIndicator(.visible)
     }

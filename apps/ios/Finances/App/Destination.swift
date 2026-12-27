@@ -6,6 +6,7 @@ enum Destination: Hashable {
     case account(String)
     case category(String, month: String? = nil)
     case merchant(String, month: String? = nil)
+    case person(String)
     case rule(String)
     case connectionActivity(String)
     case bill(id: String, month: String)
@@ -22,6 +23,7 @@ struct DestinationView: View {
         case .account(let id): AccountDetailScreen(id: id)
         case .category(let id, let month): CategoryScreen(id: id, openedMonth: month)
         case .merchant(let id, let month): MerchantScreen(id: id, month: month)
+        case .person(let name): PersonScreen(id: name)
         case .rule(let id): RuleDetailScreen(id: id)
         case .categories: CategoriesScreen()
         case .rules: RulesScreen()
@@ -61,4 +63,5 @@ extension View {
 
 extension EnvironmentValues {
     @Entry var push: (Destination) -> Void = { _ in }
+    @Entry var inSheet = false
 }

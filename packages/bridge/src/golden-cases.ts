@@ -50,6 +50,7 @@ export const viewInputs = (): Record<string, object> => {
       width: 358,
     },
     merchantPage: { id: snapshot.transactions[0]?.merchant },
+    personPage: { id: "Morgan Reyes" },
     categoryPage: { id: snapshot.categories[0]?.id },
     categoryDraft: { draft: snapshot.categories[0] },
     objectHistory: { kind: "category", id: snapshot.categories[0]?.id },
