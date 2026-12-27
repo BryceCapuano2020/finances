@@ -26,7 +26,7 @@ struct ConnectionStatusLabel: View {
         case "pos": .green
         case "neg": .red
         case "caution": .orange
-        case "accent": .accentColor
+        case "accent": Color.brand
         default: .secondary
         }
     }

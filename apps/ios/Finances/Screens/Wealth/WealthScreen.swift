@@ -104,7 +104,7 @@ struct WealthScreen: View {
             }
             .swipeActions(edge: .leading) {
                 Button("Rename", systemImage: "pencil") { rename(row) }
-                    .tint(.accentColor)
+                    .tint(Color.brand)
             }
             .contextMenu {
                 Button("Rename", systemImage: "pencil") { rename(row) }
