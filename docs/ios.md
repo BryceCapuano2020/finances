@@ -54,7 +54,7 @@ Push, widgets and sign-in for a second user come after parity.
 
 `packages/bridge/src/parity` reads the web app and the iPhone app. It fails when web has a room, a kind of page, a Display preference or a write that the iPhone lacks and this table does not name. It fails too when a row is no longer a gap. A reason starts with "To build." or "Not planned.".
 
-It cannot see a new section, figure, filter, button or reading on a screen that both apps have. Older months and holdings by account are such gaps. Check those against `docs/mcp-parity.md`.
+It cannot see a new section, figure, filter, button or reading on a screen that both apps have. Older months are such a gap. Check those against `docs/mcp-parity.md`.
 
 | Web | Reason |
 | --- | --- |
