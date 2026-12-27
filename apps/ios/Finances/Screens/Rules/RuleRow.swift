@@ -3,32 +3,37 @@ import SwiftUI
 
 struct RuleRow: View {
     let row: RuleRowData
+    let edit: () -> Void
+    let open: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(row.number)
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 18, alignment: .leading)
-            if !typeSize.isAccessibilitySize {
-                CategoryIcon(key: row.icon)
-            }
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 8) {
+            Button(action: edit) {
+                HStack(spacing: 10) {
+                    Text(row.number)
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 18, alignment: .leading)
+                    if !typeSize.isAccessibilitySize {
+                        CategoryIcon(key: row.icon)
+                    }
                     details
-                    count
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-            } else {
-                details
-                Spacer(minLength: 8)
-                count
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
+            .buttonStyle(.plain)
+            Button(action: open) {
+                count
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
         }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
     }
 
     private var details: some View {
@@ -53,7 +58,7 @@ struct RuleRow: View {
 
     @ViewBuilder
     private var count: some View {
-        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+        VStack(alignment: .trailing, spacing: 3) {
             if let status = row.status {
                 Text(status)
                     .font(.footnote.weight(.medium))
@@ -61,7 +66,7 @@ struct RuleRow: View {
             } else {
                 Text(row.matches)
                     .monospacedDigit()
-                    .foregroundStyle(row.matches == "0" ? Color.secondary : .primary)
+                    .foregroundStyle(row.matches == "0" ? Color.secondary : .accentColor)
                     .accessibilityLabel("Matches \(row.matches)")
             }
             if row.unused {
