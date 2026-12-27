@@ -26,12 +26,16 @@ import { axisDate, tickIndexes } from "./wealth-chart.ts";
 const aYear = (ratio: number | null | undefined): string | null =>
   ratio === null || ratio === undefined ? null : `${percentLabel(ratio)} a year`;
 
-const tile = (label: string, value: string, sub: string | null = null) => ({ label, value, sub });
+const tile = (
+  label: string,
+  value: string,
+  sub: string | null = null,
+  arrow: "up" | "down" | null = null,
+) => ({ label, value, sub, arrow });
 
-const changeText = (money: MoneyFormat, cents: number): string => {
+const marketTile = (money: MoneyFormat, cents: number) => {
   const { arrow, size } = changeOf(cents, money);
-  const word = arrow === "up" ? "Up " : arrow === "down" ? "Down " : "";
-  return `${word}${money.formatDollars(size)}`;
+  return tile("Market change", money.formatDollars(size), null, arrow);
 };
 
 const chartOf = (
@@ -84,6 +88,7 @@ const chartOf = (
 export const investmentsSection = (
   money: MoneyFormat,
   accounts: Account[],
+  named: Account[],
   today: string,
   range: InvestmentRange,
   feed: Sources,
@@ -113,7 +118,7 @@ export const investmentsSection = (
         : [],
     error,
     waiting,
-    byAccount: (data ? byAccountRows(data, accounts, stale, today, money) : []).map((r) => {
+    byAccount: (data ? byAccountRows(data, named, stale, today, money) : []).map((r) => {
       const market = r.shownMarketChangeCents;
       const change = market === null ? null : changeOf(market, money);
       return {
@@ -142,7 +147,7 @@ export const investmentsSection = (
               : []),
           ]
         : []),
-      ...(market === null ? [] : [tile("Market change", changeText(money, market))]),
+      ...(market === null ? [] : [marketTile(money, market)]),
       ...(trusted ? [tile("Net contributions", c ? money.formatSigned(c.netCents) : "-")] : []),
     ],
     chart: history

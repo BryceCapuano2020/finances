@@ -14,11 +14,11 @@ import {
   totalShownCents,
 } from "@finances/core";
 import { accountAge, balanceText, identity, spark } from "./account-row.ts";
-import { backfillOf, read, type Sources, sharedReads, sources } from "./account-sources.ts";
+import { backfillOf, netWorthRead, type Sources, sharedReads, sources } from "./account-sources.ts";
 import { ACCOUNT_TYPES } from "./account-types.ts";
-import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
+import { oneOf, type Prepared, prepare, type View } from "./context.ts";
 import { sinceDate } from "./dates.ts";
-import { INVESTMENT_RANGES, type InvestmentRange, investmentFrom } from "./investments.ts";
+import { INVESTMENT_RANGES, type InvestmentRange, investmentsRead } from "./investments.ts";
 import { investmentsSection } from "./investments-section.ts";
 import { wealthChart } from "./wealth-chart.ts";
 import { NET_WORTH_RANGES } from "./wealth-ranges.ts";
@@ -110,27 +110,13 @@ const groups = (
   });
 };
 
-const NET_WORTH_FROM = "2000-01-01";
-
 const reads = ({ snapshot, today }: Prepared, feed: Sources, range: InvestmentRange) => {
-  const from = investmentFrom(range, today, feed.netWorth?.[0]?.date);
-  const backfill = backfillOf(snapshot) ? 1 : 0;
   return [
-    read(
-      "netWorth",
-      `api/net-worth?from=${NET_WORTH_FROM}&to=${today}&backfill=${backfill}&accounts=1`,
-    ),
+    netWorthRead(snapshot, today),
     ...sharedReads(today),
-    read(
-      "investments",
-      `api/investments/performance?from=${from}&to=${today}`,
-      `investments-${range}`,
-    ),
+    investmentsRead(today, range, feed),
   ];
 };
-
-const oneOf = <T extends string>(params: Params, key: string, known: T[], fallback: T): T =>
-  known.find((k) => k === text(params, key)) ?? fallback;
 
 export const wealth: View = (context, params = {}) => {
   const view = prepare(context, params);
@@ -158,6 +144,7 @@ export const wealth: View = (context, params = {}) => {
     investments: investmentsSection(
       money,
       snapshot.accounts,
+      view.accounts,
       today,
       investmentRange,
       feed,

@@ -1,5 +1,6 @@
 import { accent } from "./accent-colors.ts";
 import { account } from "./account.ts";
+import { accountClose } from "./account-close.ts";
 import { activityViews } from "./activity/index.ts";
 import { amount } from "./amount.ts";
 import { bill } from "./bill.ts";
@@ -54,6 +55,7 @@ export const views: Record<string, View> = {
   bill,
   wealth,
   account,
+  accountClose,
   cashFlow,
   merchantPage,
   personPage,

@@ -54,7 +54,7 @@ Push, widgets and sign-in for a second user come after parity.
 
 `packages/bridge/src/parity` reads the web app and the iPhone app. It fails when web has a room, a kind of page, a Display preference or a write that the iPhone lacks and this table does not name. It fails too when a row is no longer a gap. A reason starts with "To build." or "Not planned.".
 
-It cannot see a new section, figure, filter, button or reading on a screen that both apps have. Older months and holdings by account are such gaps. Check those against `docs/mcp-parity.md`.
+It cannot see a new section, figure, filter, button or reading on a screen that both apps have. Older months are such a gap. Check those against `docs/mcp-parity.md`.
 
 | Web | Reason |
 | --- | --- |
@@ -66,7 +66,6 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | `write POST api/plaid/link-token` | Not planned. Linking and repairing a bank opens the web page until a paid Apple account exists. |
 | `write POST api/plaid/exchange` | Not planned. Finishes a bank link, which happens on the web page. |
 | `write POST api/plaid/items/:/repaired` | Not planned. Finishes a bank repair, which happens on the web page. |
-| Close by hand an imported account that bank accounts partly replaced | To build. The button and its net worth step on the account page. |
 | One question for a bank Undo that would also lose edits | To build. The iPhone asks before the Undo, then asks again about the edits. |
 
 ## Steps

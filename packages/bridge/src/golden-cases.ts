@@ -14,6 +14,7 @@ export const viewInputs = (): Record<string, object> => {
   return {
     accent: {},
     account: { id: snapshot.accounts[0]?.id, demo: true },
+    accountClose: { id: "brokerage" },
     accounts: {},
     activity: { demo: true },
     activityResult: { demo: true },
