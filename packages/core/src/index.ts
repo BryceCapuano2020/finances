@@ -80,3 +80,4 @@ export * from "./views/index.ts";
 export * from "./views/list-filter.ts";
 export * from "./views/list-total.ts";
 export * from "./views/row-title.ts";
+export * from "./views/whole-list.ts";

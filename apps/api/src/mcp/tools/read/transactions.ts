@@ -24,8 +24,8 @@ import {
   type TransactionQuery,
   transactionObject,
   wantedCategoryIds,
+  withMergedAccounts,
 } from "@finances/core";
-import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { filedUnder } from "../write/refs.ts";
 import { ofOneMerchant, onScreen, snapshotFor } from "./listed.ts";
 import { accountNames, loadReference } from "./load.ts";

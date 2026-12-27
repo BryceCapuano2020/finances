@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureHeld, holdOverReads } from "./heldChanges.ts";
+import { captureHeld, holdOverReads, holdsUnsent } from "./heldChanges.ts";
 import type { Snapshot } from "./merchant.ts";
 
 const KINDS = ["read", "answer", "hold", "sent", "drop"] as const;
@@ -53,5 +53,16 @@ const play = (seed: number) => {
 describe("changes held over reads", () => {
   it("are on every read that may lack them, in any order", () => {
     expect(Array.from({ length: 20_000 }, (_, i) => play(i + 1)).flat()).toEqual([]);
+  });
+});
+
+describe("holdsUnsent", () => {
+  it("is true only while a held change has not been sent", () => {
+    const before = holdsUnsent();
+    const held = holdOverReads(marked(0));
+    expect(holdsUnsent()).toBe(true);
+    held.sent();
+    expect(holdsUnsent()).toBe(before);
+    held.drop();
   });
 });

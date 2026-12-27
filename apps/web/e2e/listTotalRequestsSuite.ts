@@ -23,7 +23,71 @@ const spentOn = (rows: () => { merchant: string; amountCents: number }[]) => {
 
 const stall = (id: string, cents: number) => row(id, "Sample Stall", { amountCents: -cents });
 
+/** Rows from before today that the snapshot holds too, so the screen has the whole list. */
+const wholeList = async (page: Page) => {
+  const demo = demoSnapshot();
+  const rows = [
+    row("one", "Sample Stall", { amountCents: -4000, date: "2026-12-08" }),
+    row("two", "Sample Stand", { amountCents: -1500, date: "2026-12-07" }),
+  ];
+  const server = spentOn(() => rows);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await openLive(
+    page,
+    "/spending/transactions?q=Sta",
+    {
+      "GET /api/snapshot": (r) => r.fulfill({ json: { ...demo, transactions: rows } }),
+      // Only the first text is answered, so the longer ones have just the rows already here.
+      "GET /api/transactions": async (r) => {
+        if (textOf(r) !== "Sta") await held;
+        const found = rows.filter((t) => t.merchant.includes(textOf(r)));
+        await r.fulfill({ json: found });
+      },
+      "GET /api/transactions/total": server.total,
+      "PATCH /api/transactions/one": (r) => r.fulfill({ json: {} }),
+    },
+    "shifted",
+  );
+  await expect(figure(page)).toHaveText("$55");
+  await expect(page.locator("[data-tx-id]")).toHaveCount(2);
+  server.asked.length = 0;
+  const search = page.getByRole("searchbox", { name: "Search" });
+  await search.press("End");
+  return { server, search, release };
+};
+
 export const defineListTotalRequestTests = () => {
+  test("text that narrows a whole list is totalled from its rows, with no request", async ({
+    page,
+  }) => {
+    const { server, search } = await wholeList(page);
+    await search.pressSequentially("ll");
+    await expect(figure(page)).toHaveText("$40");
+    await previewSettled(page);
+    expect(server.asked).toEqual([]);
+  });
+
+  test("text that no longer narrows the whole list asks the server", async ({ page }) => {
+    const { server, search } = await wholeList(page);
+    await search.press("Backspace");
+    await expect(figure(page)).toHaveText("$55");
+    expect(server.asked).toEqual(["St"]);
+  });
+
+  test("after an edit the server is asked again", async ({ page }) => {
+    const { server, search } = await wholeList(page);
+    await search.press("l");
+    await expect(figure(page)).toHaveText("$40");
+    await page
+      .getByRole("button", { name: /mark Sample/i })
+      .first()
+      .click();
+    await expect.poll(() => server.asked).toEqual(["Stal"]);
+  });
+
   test("one key asks for the total once, without waiting for the list", async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>((done) => {

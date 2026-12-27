@@ -27,6 +27,10 @@ export const holdOverReads = (change: (s: Snapshot) => Snapshot) => {
 
 export const heldSoFar = (): Held[] => [...held];
 
+/** True while the server has not been sent a change the screen already shows. */
+export const holdsUnsent = (): boolean =>
+  [...held].some((e) => e.sentAt === Number.POSITIVE_INFINITY);
+
 /** Call as a read starts; apply the result to what it returns. */
 export const captureHeld = () => {
   const startedAt = ++clock;

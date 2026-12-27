@@ -17,9 +17,9 @@ import {
   type TransactionsEdit,
   transactionObject,
   updateTransactions,
+  withMergedAccounts,
 } from "@finances/core";
 import { skippedNote, skipSplitCategories } from "../../../db/split-category-skip.ts";
-import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { fail, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { TIED_OUTSIDE, tiedOutside } from "../../limited.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
