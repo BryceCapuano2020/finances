@@ -1,24 +1,77 @@
 import {
   type Direction,
+  type IsoDate,
+  listedRows,
   monthBarFigures,
   monthOf,
+  olderStart,
   personFigures,
+  personKey,
+  personOf,
   personRows,
+  personStartKnown,
   personSummary,
+  type Snapshot,
+  type Transaction,
 } from "@finances/core";
-import { type Params, prepare, text, type View } from "./context.ts";
+import { type Params, type Prepared, prepare, text, type View } from "./context.ts";
 import { monthLabel } from "./dates.ts";
-import { heldRows, newestFirst, objectRows } from "./merchant.ts";
+import { initials } from "./initials.ts";
+import { objectRows } from "./merchant.ts";
+import { titles } from "./row.ts";
 
+const SHOWN = 10;
 const WORD = { in: "In", out: "Out" };
+
+export const personShown = ({ snapshot }: Prepared, tx: Transaction) =>
+  personOf(tx, snapshot.accounts.find((a) => a.id === tx.accountId)?.institution);
+
+const noteRows = (view: Prepared, name: string, rows: Transaction[]) => {
+  const row = objectRows(view, rows);
+  const title = titles(view.accounts);
+  return (tx: Transaction) => {
+    const said = tx.notes || title(tx).memo || tx.rawDescription;
+    const repeats = said.toLowerCase().includes(name.toLowerCase());
+    return { ...row(tx), title: repeats ? name : said, memo: null };
+  };
+};
+
+export const personLacksRows = (
+  snapshot: Snapshot,
+  name: string,
+  all: boolean,
+  today: IsoDate,
+): boolean =>
+  olderStart(snapshot) !== undefined &&
+  (all || personRows(snapshot, name).length < SHOWN || !personStartKnown(snapshot, name, today));
 
 export const personPage: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
-  const { today, money } = view;
+  const { snapshot, today, money } = view;
   const id = text(params, "id") ?? "";
-  const snapshot = { ...view.snapshot, transactions: heldRows(context, view) };
+  const all = params.all === true;
   const rows = personRows(snapshot, id);
-  if (rows.length === 0) return { id, missing: "Person not found" };
+  const [latest] = rows;
+  const name = (latest && personShown(view, latest)) ?? id;
+  const page = {
+    id,
+    missing: null,
+    name,
+    initials: initials(name),
+    more: !all && (rows.length > SHOWN || olderStart(snapshot) !== undefined),
+    visits: (all ? rows : rows.slice(0, SHOWN)).map(noteRows(view, name, rows)),
+  };
+  if (rows.length === 0)
+    return {
+      ...page,
+      more: false,
+      empty: personLacksRows(snapshot, id, all, today) ? null : "None",
+      figure: null,
+      totals: [],
+      direction: null,
+      directions: [],
+      chart: null,
+    };
   const summary = personSummary(snapshot, id, today);
   const direction = (text(params, "direction") as Direction | null) ?? summary.leading;
   const signed = (cents: number) => money.formatNet(direction === "in" ? -cents : cents);
@@ -39,9 +92,8 @@ export const personPage: View = (context, params: Params = {}) => {
   const both = other !== undefined;
   const single = side && !both ? totals[side === "in" ? 0 : 1] : undefined;
   return {
-    id,
-    missing: null,
-    name: id,
+    ...page,
+    empty: null,
     figure: single ?? shown("Net 12 months", figures.netCents),
     totals: both ? totals : [],
     direction,
@@ -63,6 +115,20 @@ export const personPage: View = (context, params: Params = {}) => {
         selected: m.month === monthOf(today),
       })),
     },
-    visits: newestFirst(rows).map(objectRows(view, rows)),
   };
+};
+
+const PEOPLE_FOUND = 3;
+
+export const peopleNamed = (view: Prepared, query: string | undefined) => {
+  const wanted = query ? personKey(query) : "";
+  if (!wanted) return [];
+  const found = new Map<string, string>();
+  for (const tx of listedRows(view.snapshot)) {
+    const name = personShown(view, tx);
+    if (name && personKey(name).includes(wanted)) found.set(personKey(name), name);
+  }
+  return [...found.values()]
+    .slice(0, PEOPLE_FOUND)
+    .map((name) => ({ name, initials: initials(name) }));
 };

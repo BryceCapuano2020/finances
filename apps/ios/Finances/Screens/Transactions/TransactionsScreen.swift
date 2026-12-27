@@ -41,6 +41,7 @@ struct TransactionsScreen: View {
             SyncSection()
             if let view {
                 chips(view)
+                people(view)
                 if let empty = view.empty { EmptyLine(text: empty) }
                 ForEach(view.groups, id: \.key) { section($0, view) }
                 footer(view)
@@ -129,6 +130,25 @@ struct TransactionsScreen: View {
             .font(.subheadline)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
+        }
+    }
+
+    @ViewBuilder
+    private func people(_ view: TransactionsView) -> some View {
+        if !view.people.isEmpty, !editMode.isEditing {
+            Section {
+                ForEach(view.people, id: \.name) { person in
+                    NavigationLink(value: Destination.person(person.name)) {
+                        HStack(spacing: 12) {
+                            AccountLogo(logo: nil, initials: person.initials, venmo: false, size: 36)
+                            Text(person.name).lineLimit(2)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                }
+            } header: {
+                SectionTitle("People")
+            }
         }
     }
 
