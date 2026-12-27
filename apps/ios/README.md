@@ -57,6 +57,7 @@ Launch arguments open any screen on demo data with no taps.
 - `only=light` in `preview.sh` skips the dark and large text pictures.
 - Cash flow, `spending/cashflow`, takes `period`, `steps`, `projected`, `flowCompare`, `flowTable`, `flowAll` and `flowNode=<node id>`.
 - `merchant=<name>`, with `%20` for a space in `preview.sh`, opens a merchant page and takes `merchantState=weekly|rename|excluded|bottom`. `category=<id>` opens a category page and takes `categorySheet=edit|merge|delete|bottom`.
+- `prefer` turns Display options on at launch, for example `prefer=gapShading,accent=blue`.
 - Categories takes `categoryState=add|edit|merge|undo`.
 - Rules takes `ruleState=editor|new|unused|reorder`, for example `settings/rules,ruleState=editor`.
 - Activity takes `activityState=expanded|skipped|paused|undone|filtered`.

@@ -12,6 +12,7 @@ export const viewInputs = (): Record<string, object> => {
   const snapshot = demoSnapshot();
   const period = periodOf("month", DEMO_TODAY);
   return {
+    accent: {},
     account: { id: snapshot.accounts[0]?.id, demo: true },
     accounts: {},
     activity: { demo: true },

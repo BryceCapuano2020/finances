@@ -63,11 +63,6 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | `write POST api/transactions` | To build. Add a charge or income by hand. |
 | `write POST api/accounts/:/balance` | To build. Set the balance of an account made by hand. |
 | `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. |
-| `preference accent` | To build. Accent color on Display. |
-| `preference categoryIcons` | To build. Category icons on Display. |
-| `preference compareTo` | To build. Compare with last year on Display. |
-| `preference gapShading` | To build. Gap shading on Display. |
-| `preference merchantSpark` | To build. Merchant trend on Display. |
 | `write POST api/connections/requests/:` | Not planned. An assistant asks for access in a browser, and that page answers it. |
 | `write POST api/plaid/link-token` | Not planned. Linking and repairing a bank opens the web page until a paid Apple account exists. |
 | `write POST api/plaid/exchange` | Not planned. Finishes a bank link, which happens on the web page. |

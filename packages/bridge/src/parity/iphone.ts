@@ -1,3 +1,4 @@
+import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { views } from "@finances/views";
 import type { Files } from "./files.ts";
 import { pathAt, pattern } from "./paths.ts";
@@ -18,7 +19,7 @@ export const iphonePages = (files: Files): string[] => {
 };
 
 export const iphonePreferences = (): string[] => {
-  const view = JSON.stringify(views.display?.({ snapshot: {} } as never, {}));
+  const view = JSON.stringify(views.display?.({ snapshot: demoSnapshot(), today: DEMO_TODAY }, {}));
   return [...view.matchAll(/"key":"(\w+)"/g)].map((m) => m[1] ?? "");
 };
 

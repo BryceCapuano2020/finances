@@ -43,13 +43,13 @@ struct PaceChart: View {
             }
             ForEach(spots(chart.projected ?? [], offset: chart.line.count - 1)) { spot in
                 LineMark(x: .value("Day", spot.index), y: .value("Projected", spot.cents), series: .value("Line", "projected"))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .lineStyle(StrokeStyle(lineWidth: 2, dash: [2, 4]))
                     .accessibilityHidden(true)
             }
             ForEach(spots(chart.line)) { spot in
                 LineMark(x: .value("Day", spot.index), y: .value("Spent", spot.cents), series: .value("Line", "spent"))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .accessibilityLabel(spoken(spot.index)?.date ?? "")
                     .accessibilityValue(spoken(spot.index)?.value ?? "")
@@ -67,7 +67,7 @@ struct PaceChart: View {
             }
             if chart.partial, let end = chart.line.last, selected == nil {
                 PointMark(x: .value("Day", chart.line.count - 1), y: .value("Spent", end))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .symbolSize(70)
                     .annotation(position: todayPosition, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text("Today").font(.caption2).foregroundStyle(.secondary)
@@ -96,6 +96,7 @@ struct PaceChart: View {
                 }
             }
         }
+        .chartBackground { proxy in shading(proxy) }
         .chartOverlay(alignment: .topLeading) { _ in sides }
         .overlay(alignment: .top) {
             if let note = chart.note {
@@ -108,6 +109,40 @@ struct PaceChart: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(chart.spoken ?? chart.label)
+    }
+
+    private func shading(_ proxy: ChartProxy) -> some View {
+        GeometryReader { geometry in
+            if let anchor = proxy.plotFrame, let low = corner(proxy, x: from, y: chart.low),
+               let high = corner(proxy, x: last, y: chart.high) {
+                let origin = geometry[anchor].origin
+                ForEach(Array(chart.shade.enumerated()), id: \.offset) { _, area in
+                    outline(area, from: low, to: high)
+                        .offset(x: origin.x, y: origin.y)
+                        .fill((area.under ? Color.green : Color.secondary).opacity(0.14))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func corner(_ proxy: ChartProxy, x: Int, y: Double) -> CGPoint? {
+        guard let across = proxy.position(forX: x), let down = proxy.position(forY: y) else { return nil }
+        return CGPoint(x: across, y: down)
+    }
+
+    private func outline(_ area: OverviewView.Chart.Shade, from low: CGPoint, to high: CGPoint) -> Path {
+        let days = Double(max(last - from, 1))
+        let cents = max(chart.high - chart.low, 1)
+        let points: [CGPoint] = area.points.map { point in
+            let across: Double = (point.index - Double(from)) / days
+            let up: Double = (point.cents - chart.low) / cents
+            return CGPoint(x: low.x + CGFloat(across) * (high.x - low.x), y: low.y + CGFloat(up) * (high.y - low.y))
+        }
+        var path = Path()
+        path.addLines(points)
+        path.closeSubpath()
+        return path
     }
 
     private var todayPosition: AnnotationPosition {
@@ -164,7 +199,7 @@ struct PaceChart: View {
             }
         if point.index < chart.line.count {
             PointMark(x: .value("Day", point.index), y: .value("Spent", chart.line[point.index]))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.brand)
                 .symbolSize(70)
         }
     }
@@ -202,7 +237,7 @@ struct ChartLegend: View {
         switch on {
         case .reference: .secondary
         case .plan: .primary.opacity(0.55)
-        case .projection, .spent: .accentColor
+        case .projection, .spent: Color.brand
         }
     }
 

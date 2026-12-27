@@ -26,11 +26,11 @@ struct MonthBars: View {
                 Color.clear
                 if bar.key == year.current {
                     RoundedRectangle(cornerRadius: 3)
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        .stroke(Color.brand, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
                         .frame(height: plot * max(0, bar.outline))
                 }
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.accentColor.opacity(bar.key == year.selected ? 1 : bar.over ? 0.6 : 0.35))
+                    .fill(Color.brand.opacity(bar.key == year.selected ? 1 : bar.over ? 0.6 : 0.35))
                     .frame(height: plot * max(0, bar.height))
             }
             .frame(height: plot)
