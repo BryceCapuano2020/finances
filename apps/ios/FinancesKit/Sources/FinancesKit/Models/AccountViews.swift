@@ -113,6 +113,7 @@ public struct WealthView: Codable, Sendable, Equatable {
             public var label: String
             public var value: String
             public var sub: String?
+            public var arrow: String?
         }
 
         public struct Chart: Codable, Sendable, Equatable {
@@ -194,8 +195,22 @@ public struct WealthView: Codable, Sendable, Equatable {
     public var maxName: Int
 }
 
+public struct LabelledFigure: Codable, Sendable, Equatable {
+    public var label: String
+    public var value: String
+    public var arrow: String?
+}
+
 public struct AccountPageView: Codable, Sendable, Equatable {
+    public struct Returns: Codable, Sendable, Equatable {
+        public var dates: String?
+        public var ranges: [WealthView.Range]
+        public var figures: [LabelledFigure]
+    }
+
     public struct Holding: Codable, Sendable, Equatable {
+        public var chip: LabelledFigure?
+        public var figures: [LabelledFigure]
         public var symbol: String
         public var shares: String?
         public var cost: String?
@@ -238,7 +253,9 @@ public struct AccountPageView: Codable, Sendable, Equatable {
         public var age: AccountAge
         public var spark: [Int?]
         public var sparkLabel: String?
+        public var holdingsNote: String?
         public var holdings: [Holding]
+        public var returns: Returns?
         public var days: [Day]
         public var accountIds: [String]
         public var history: [Change]?
@@ -271,12 +288,14 @@ public struct WealthParams: Encodable, Sendable, Hashable {
 public struct AccountParams: Encodable, Sendable, Hashable {
     public var id: String
     public var all: Bool
+    public var returnsRange: String
     public var demo: Bool
     public var nowMs = 0
     public var data: [String: String] = [:]
     public var stamp = 0
 
-    public init(id: String, all: Bool = false, demo: Bool) {
+    public init(id: String, all: Bool = false, returnsRange: String = "1Y", demo: Bool) {
+        self.returnsRange = returnsRange
         self.id = id
         self.all = all
         self.demo = demo
