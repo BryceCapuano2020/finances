@@ -19,4 +19,18 @@ struct MerchantNameTests {
         let long = String(repeating: "a", count: 130)
         #expect(MerchantName.renamed(long, shown: "Cafe", stored: "Cafe")?.count == 100)
     }
+
+    @Test(arguments: [
+        (String(repeating: "a", count: 101), 100),
+        (String(repeating: "😀", count: 100), 50),
+        ("a" + String(repeating: "😀", count: 50), 50),
+        (String(repeating: "👨‍👩‍👧", count: 13), 12),
+        ("Corner Cafe", 11),
+    ])
+    func cutsAtWhatTheServerCountsWithoutSplittingACharacter(_ typed: String, _ characters: Int) {
+        let cut = MerchantName.cut(typed)
+        #expect(cut.utf16.count <= 100)
+        #expect(cut.count == characters)
+        #expect(typed.hasPrefix(cut))
+    }
 }

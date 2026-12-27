@@ -23,7 +23,7 @@ export const categoryChoices: View = (context, params: Params = {}) => {
   }));
   const none = {
     id: null,
-    name: "Uncategorized",
+    name: text(params, "unset") ?? "Uncategorized",
     group: "",
     icon: null,
     selected: marks && !current,

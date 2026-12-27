@@ -5,6 +5,7 @@ struct CategoryPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     var current: String?
     var unmarked = false
+    var unset: String?
     let pick: (String?) -> Void
     @State private var text = ""
     @State private var view: CategoryChoicesView?
@@ -41,7 +42,10 @@ struct CategoryPickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
-            .loading($view, from: "categoryChoices", with: CategoryChoicesParams(current: current, text: text, unmarked: unmarked))
+            .loading(
+                $view, from: "categoryChoices",
+                with: CategoryChoicesParams(current: current, text: text, unmarked: unmarked, unset: unset)
+            )
         }
     }
 }

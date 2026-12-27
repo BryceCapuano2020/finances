@@ -22,6 +22,7 @@ export const views: Record<string, View> = {
   account: shared.account as View,
   accountClose: shared.accountClose as View,
   amount: shared.amount as View,
+  addEntry: shared.addEntry as View,
   accounts,
   bill: shared.bill as View,
   budget: shared.budget as View,

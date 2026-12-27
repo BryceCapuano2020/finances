@@ -58,7 +58,6 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 
 | Web | Reason |
 | --- | --- |
-| `write POST api/transactions` | To build. Add a charge or income by hand. |
 | `write POST api/accounts/:/balance` | To build. Set the balance of an account made by hand. |
 | `write POST api/data/delete` | Not planned. Only a person signed in on the web can delete everything. |
 | `write POST api/connections/requests/:` | Not planned. An assistant asks for access in a browser, and that page answers it. |

@@ -286,11 +286,13 @@ public struct CategoryChoicesParams: Encodable, Sendable, Hashable {
     public let current: String?
     public let text: String
     public let unmarked: Bool
+    public let unset: String?
 
-    public init(current: String?, text: String = "", unmarked: Bool = false) {
+    public init(current: String?, text: String = "", unmarked: Bool = false, unset: String? = nil) {
         self.current = current
         self.text = text
         self.unmarked = unmarked
+        self.unset = unset
     }
 }
 

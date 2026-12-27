@@ -43,7 +43,7 @@ shot() {
   xcrun simctl terminate "$udid" dev.finances.app 2>/dev/null || true
   xcrun simctl launch "$udid" dev.finances.app -demo YES "$@" >/dev/null
   sleep "$settle"
-  [[ " $* " != *" -txOpen "* && " $* " != *" -txFilters "* && " $* " != *" -reviewState "* ]] || sleep "$settle"
+  [[ " $* " != *" -txOpen "* && " $* " != *" -txFilters "* && " $* " != *" -reviewState "* && " $* " != *" -add "* ]] || sleep "$settle"
   xcrun simctl io "$udid" screenshot "$out" >/dev/null 2>&1
   local tries=0
   while [ $((tries += 1)) -le 20 ]; do
@@ -53,7 +53,7 @@ shot() {
     [ "$(wc -c <"$out")" -lt 100000 ] || ! cmp -s "$out" "$derived/before.png" || break
   done
   echo "$out"
-  if [[ " $* " == *" -screen spending/"* ]] && ! [[ " $* " =~ \ -tx(Open|Filters|Select|Splitting)\  ]]; then
+  if [[ " $* " == *" -screen spending/"* ]] && ! [[ " $* " =~ \ -(tx(Open|Filters|Select|Splitting)|add)\  ]]; then
     "$derived/uncut" "$out" Overview "Cash flow" Transactions || cut=yes
   fi
 }
