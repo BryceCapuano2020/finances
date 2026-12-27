@@ -12,9 +12,10 @@ struct EmptyLine: View {
 
 struct HistoryFailedLines: View {
     @Environment(AppStore.self) private var store
+    var text = "Could not load this period"
 
     var body: some View {
-        ErrorLine(text: "Could not load this period")
+        ErrorLine(text: text)
         Button("Retry") { Task { await store.loadHistory(retry: true) } }
             .frame(minHeight: 44)
     }

@@ -52,6 +52,15 @@ struct HistoryTests {
         #expect(read.value?.period.param == "month:2020-03-01")
     }
 
+    @Test func aPersonPageStaysWhileHistoryIsRead() async throws {
+        let store = try await opened(HistoryWriter(wholeHistory))
+        let params = PersonParams(id: "Nobody Here", direction: nil, all: false)
+        let read: Read<PersonPageView> = try #require(await store.read("personPage", params))
+        #expect(read.history == .loading)
+        #expect(read.value?.id == "Nobody Here")
+        #expect(read.value?.empty == nil)
+    }
+
     @Test func historyIsReadOnce() async throws {
         let writer = HistoryWriter(wholeHistory)
         let store = try await opened(writer)
