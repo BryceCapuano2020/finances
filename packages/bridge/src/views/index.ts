@@ -19,6 +19,7 @@ export const views: Record<string, View> = {
   duplicates: shared.duplicates as View,
   linkReview: shared.linkReview as View,
   account: shared.account as View,
+  accountClose: shared.accountClose as View,
   amount: shared.amount as View,
   accounts,
   bill: shared.bill as View,

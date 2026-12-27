@@ -13,6 +13,7 @@ export const viewInputs = (): Record<string, object> => {
   const period = periodOf("month", DEMO_TODAY);
   return {
     account: { id: snapshot.accounts[0]?.id, demo: true },
+    accountClose: { id: "brokerage" },
     accounts: {},
     activity: { demo: true },
     activityResult: { demo: true },
