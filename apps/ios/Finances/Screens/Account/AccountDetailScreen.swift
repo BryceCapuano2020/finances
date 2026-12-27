@@ -10,6 +10,9 @@ struct AccountDetailScreen: View {
     @State private var view: AccountPageView?
     @State private var opened: Opened?
     @State private var renaming: RenamedAccount?
+    @State private var returnsRange = UserDefaults.standard.string(forKey: "accountRange") ?? "1Y"
+    @State private var openHoldings = Set([UserDefaults.standard.string(forKey: "accountHolding")].compactMap(\.self))
+    @State private var scroll = UserDefaults.standard.string(forKey: "accountScroll")
     @State private var asksRename = UserDefaults.standard.bool(forKey: "accountRename")
 
     private struct Opened: Identifiable {
@@ -22,27 +25,33 @@ struct AccountDetailScreen: View {
     }
 
     private var params: AccountParams {
-        AccountParams(id: shown ?? id, demo: store.demo).filled(side, for: store)
+        AccountParams(id: shown ?? id, returnsRange: returnsRange, demo: store.demo).filled(side, for: store)
     }
 
     var body: some View {
-        ScreenList {
-            if let account = view?.account {
-                header(account)
-                chart(account)
-                holdings(account)
-                transactions(account)
-                AccountHistorySection(history: account.history, failed: side.texts["changes-\(shown ?? id)Error"] != nil)
-            } else if view == nil, store.hasData || store.sync == .syncing {
-                ProgressView().frame(maxWidth: .infinity)
-            } else {
-                EmptyLine(text: "Account not found")
+        ScrollViewReader { proxy in
+            ScreenList {
+                if let account = view?.account {
+                    header(account)
+                    chart(account)
+                    HoldingsSection(holdings: account.holdings, note: account.holdingsNote, opened: $openHoldings)
+                    if let returns = account.returns {
+                        ReturnsSection(returns: returns, range: $returnsRange)
+                    }
+                    transactions(account)
+                    AccountHistorySection(history: account.history, failed: side.texts["changes-\(shown ?? id)Error"] != nil)
+                } else if view == nil, store.hasData || store.sync == .syncing {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    EmptyLine(text: "Account not found")
+                }
             }
-        }
-        .wealthListLook()
-        .refreshable {
-            await store.load(demo: store.demo)
-            await side.refresh(view?.reads ?? [], from: store)
+            .wealthListLook()
+            .refreshable {
+                await store.load(demo: store.demo)
+                await side.refresh(view?.reads ?? [], from: store)
+            }
+            .launchScroll(proxy, to: $scroll, ready: view?.account != nil)
         }
         .navigationTitle(view?.account?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -111,20 +120,6 @@ struct AccountDetailScreen: View {
                         .frame(height: 120)
                 }
                 .padding(.vertical, 4)
-            }
-        }
-    }
-
-    @ViewBuilder private func holdings(_ account: AccountPageView.Page) -> some View {
-        if !account.holdings.isEmpty {
-            Section {
-                ForEach(account.holdings, id: \.symbol) { holding in
-                    LabeledContent(holding.symbol) {
-                        Text(holding.value).monospacedDigit().foregroundStyle(.primary)
-                    }
-                }
-            } header: {
-                SectionTitle("Holdings")
             }
         }
     }
