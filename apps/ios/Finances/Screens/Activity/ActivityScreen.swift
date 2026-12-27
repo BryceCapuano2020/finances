@@ -103,7 +103,7 @@ struct ActivityScreen: View {
         .padding(.leading, indent)
         .swipeActions {
             if let action = shown.undo ?? shown.redo {
-                Button(action.label) { run(action) }.tint(.accentColor)
+                Button(action.label) { run(action) }.tint(Color.brand)
             }
         }
         if let (op, question) = asked {
