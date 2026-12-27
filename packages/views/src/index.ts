@@ -13,6 +13,7 @@ import { objectHistory } from "./category-page-history-view.ts";
 import { connectionViews } from "./connections/index.ts";
 import type { View } from "./context.ts";
 import { displayViews } from "./display/index.ts";
+import { firstRun } from "./first-run.ts";
 import { merchantPage } from "./merchant.ts";
 import { overview } from "./overview/index.ts";
 import { personPage } from "./person.ts";
@@ -33,6 +34,7 @@ export { printView } from "./print.ts";
 export const views: Record<string, View> = {
   accent,
   overview,
+  firstRun,
   transactions,
   transactionPicks,
   transaction,
