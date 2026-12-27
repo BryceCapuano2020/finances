@@ -106,6 +106,7 @@ public struct ReviewView: Codable, Sendable, Equatable {
         public var venmo: Bool
         public var icon: String?
         public var initials: String
+        public var person: String?
         public var amount: Amount
         public var date: String
         public var account: String
