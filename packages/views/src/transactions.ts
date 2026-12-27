@@ -8,8 +8,10 @@ import {
   isExcluded,
   isIsoMonth,
   isRangeInOrder,
+  isSplit,
   listedRows,
   listedSpentCents,
+  MAX_ROWS_PER_CALL,
   neverPostedIds,
   paybackNet,
   reviewQueue,
@@ -335,5 +337,29 @@ export const transactions: View = (context, params: Params = {}) => {
     more,
     empty: groups.length === 0 ? "No results" : null,
     people: peopleNamed(view, filters.query.text),
+  };
+};
+
+const onScreen = ({ snapshot, money }: Prepared, rows: Transaction[], params: Params) => {
+  if (params.group !== "category") return groupByDay(rows).flatMap((day) => day.items);
+  const closed = new Set(isList(params.collapsed) ? params.collapsed : []);
+  const open = categorySections(snapshot, rows, { whole: money.whole })
+    .filter((s) => !closed.has(s.group.key))
+    .flatMap((s) => s.items);
+  return [...new Set(open)];
+};
+
+export const transactionPicks: View = (context, params: Params = {}) => {
+  const view = prepare(context, params);
+  const { query, active } = filtersOf(view, queryOf(params));
+  const found = listed(view, query, null, context.older ?? []).rows;
+  const rows = onScreen(view, found, params);
+  const ids = rows.map((t) => t.id);
+  return {
+    ids,
+    splits: rows.filter(isSplit).map((t) => t.id),
+    all: active && ids.length > 0 && ids.length <= MAX_ROWS_PER_CALL,
+    limit: MAX_ROWS_PER_CALL,
+    full: `${MAX_ROWS_PER_CALL} is the most at once`,
   };
 };
