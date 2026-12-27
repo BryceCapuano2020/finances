@@ -41,6 +41,7 @@ export const views: Record<string, View> = {
   tagChoices: shared.tagChoices as View,
   ruleEditor: shared.ruleEditor as View,
   ruleList: shared.ruleList as View,
+  rulePage: shared.rulePage as View,
   savedFilters: shared.savedFilters as View,
   splitDraft: shared.splitDraft as View,
   transaction: shared.transaction as View,
