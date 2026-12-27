@@ -8,6 +8,7 @@ struct WealthLaunch {
     let table: Bool
     let rename: Bool
     let account: String?
+    let sample: Bool
 
     init(defaults: UserDefaults) {
         range = defaults.string(forKey: "wealthRange")
@@ -17,5 +18,6 @@ struct WealthLaunch {
         table = defaults.bool(forKey: "wealthTable")
         rename = defaults.bool(forKey: "wealthRename")
         account = defaults.string(forKey: "account")
+        sample = defaults.bool(forKey: "sample")
     }
 }
