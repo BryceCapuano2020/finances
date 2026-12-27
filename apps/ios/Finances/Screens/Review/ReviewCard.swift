@@ -82,7 +82,7 @@ struct ReviewCard: View {
                     }
                     .frame(minHeight: 30)
                 }
-                .tint(pick.selected ? .accentColor : .secondary)
+                .tint(pick.selected ? Color.brand : .secondary)
             }
             if let current = card.current {
                 Button {} label: {

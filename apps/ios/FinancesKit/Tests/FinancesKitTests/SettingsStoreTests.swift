@@ -17,6 +17,24 @@ struct SettingsStoreTests {
     }
 
     @Test(.enabled(if: Golden.ready))
+    func theAccentIsSavedForTheAccountAndUndone() async throws {
+        let writer = FakeWriter()
+        let store = try makeStore(writer: writer)
+        await store.load(demo: false)
+        let gold: AccentColors? = await store.view("accent")
+        try await store.setAccent("blue")
+        let blue: AccentColors? = await store.view("accent")
+        #expect(writer.sent.withLock { $0 } == [
+            ApiRequest(method: .patch, path: "api/preferences", body: #"{"accent":"blue"}"#),
+        ])
+        #expect(store.undoable?.label == "Accent saved")
+        #expect(blue != gold)
+        try await store.undo()
+        let back: AccentColors? = await store.view("accent")
+        #expect(back == gold)
+    }
+
+    @Test(.enabled(if: Golden.ready))
     func demoAsksTheServerForNothing() async throws {
         let writer = FakeWriter()
         let store = try makeStore(writer: writer)
