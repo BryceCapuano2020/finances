@@ -5,6 +5,7 @@ struct TransactionsScreen: View {
     @Environment(AppStore.self) private var store
     @Environment(Navigator.self) private var navigator
     @State private var view: TransactionsView?
+    @State private var answered: ListAnswer?
     @State private var query = TransactionsQuery()
     @State private var group = "day"
     @State private var limit = TransactionsScreen.page
@@ -30,6 +31,11 @@ struct TransactionsScreen: View {
         var startsSplitting = false
     }
 
+    private struct TotalKey: Hashable {
+        let path: String?
+        let revision: Int
+    }
+
     private struct Picking: Identifiable {
         let id: String
         var current: String?
@@ -41,6 +47,7 @@ struct TransactionsScreen: View {
             if let view {
                 chips(view)
                 people(view)
+                if let total = view.listTotal { totalLine(total) }
                 if let empty = view.empty { EmptyLine(text: empty) }
                 ForEach(view.groups, id: \.key) { section($0, view) }
                 footer(view)
@@ -66,7 +73,8 @@ struct TransactionsScreen: View {
             query: query, group: group, collapsed: collapsed, olderDone: store.demo || older == .done,
             editMode: $editMode, selection: $selection, preset: $selecting
         ))
-        .loading($view, from: "transactions", with: TransactionsParams(query: query, group: group, limit: limit))
+        .loading($view, from: "transactions", with: params)
+        .task(id: TotalKey(path: view?.listTotalPath, revision: store.revision)) { await loadTotal() }
         .onChange(of: search) { query.text = search.isEmpty ? nil : search }
         .onChange(of: query) {
             limit = Self.page
@@ -85,6 +93,27 @@ struct TransactionsScreen: View {
                 Task { try? await store.patch([target.id], RowPatch(categoryId: .some(category), reviewed: true)) }
             }
         }
+    }
+
+    private var params: TransactionsParams {
+        TransactionsParams(query: query, group: group, limit: limit, demo: store.demo, answered: answered)
+    }
+
+    private func totalLine(_ total: ListFigure) -> some View {
+        Section {
+            Figure(label: total.label) {
+                Text(total.amount.text)
+                    .foregroundStyle(total.amount.tone == nil ? Color.primary : total.amount.tone.color)
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private func loadTotal() async {
+        guard let path = view?.listTotalPath else { return }
+        let answer = await store.listTotal(path)
+        if !Task.isCancelled { answered = answer }
     }
 
     private func chips(_ view: TransactionsView) -> some View {
@@ -283,6 +312,9 @@ struct TransactionsScreen: View {
         group = asked.group ?? group
         if let text = asked.search { search = text }
         if asked.needsReview { query.reviewed = false }
+        if let name = asked.category, let found = view?.filters.categories.first(where: { $0.name == name }) {
+            query.categoryIds = [found.id]
+        }
         if asked.undo || asked.opens != nil {
             let shown: TransactionsView? = await store.view("transactions", TransactionsParams())
             let rows = shown?.groups.flatMap(\.rows) ?? []

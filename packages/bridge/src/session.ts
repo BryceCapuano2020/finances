@@ -195,7 +195,8 @@ const seen = ({ history, edits, cache, saved, shown }: Held): Snapshot | undefin
 const drawn = (state: Held, name: string, make: View, params: Input): object => {
   const { shown, today, history } = state;
   const longer = state.longer?.of === shown ? { longer: state.longer.value } : {};
-  const input = { ...params, ...longer };
+  const without = pending(state.edits).flatMap((e) => e.change.removes ?? []);
+  const input = { ...params, ...longer, ...(without.length ? { without } : {}) };
   const { snapshot } = shown;
   const data = seen(state);
   const older = FINDS_OLDER_ROWS.has(name) ? widened(shown, data).older : shown.older;

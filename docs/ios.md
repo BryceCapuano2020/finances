@@ -65,6 +65,7 @@ It cannot see a new section, figure, filter, button or reading on a screen that 
 | `write POST api/plaid/link-token` | Not planned. Linking and repairing a bank opens the web page until a paid Apple account exists. |
 | `write POST api/plaid/exchange` | Not planned. Finishes a bank link, which happens on the web page. |
 | `write POST api/plaid/items/:/repaired` | Not planned. Finishes a bank repair, which happens on the web page. |
+| What bank accounts took over from an imported account: "Left of" and "Since" on its page, "now part of this" in its History | To build. First in line, since web shows it when an investment account is linked. |
 | One question for a bank Undo that would also lose edits | To build. The iPhone asks before the Undo, then asks again about the edits. |
 
 ## Steps

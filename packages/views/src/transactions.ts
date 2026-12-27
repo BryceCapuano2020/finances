@@ -29,6 +29,7 @@ import { datePresets, isRealIsoDate } from "./date-presets.ts";
 import { dateInputLabel, longDay, monthLabel, shortDay } from "./dates.ts";
 import { groupByDay } from "./group-by-day.ts";
 import { initials } from "./initials.ts";
+import { listTotalFigure } from "./list-total.ts";
 import { transferIds } from "./paybacks.ts";
 import { peopleNamed } from "./person.ts";
 import { inTone, type Text, titles, toneName } from "./row.ts";
@@ -337,6 +338,7 @@ export const transactions: View = (context, params: Params = {}) => {
     more,
     empty: groups.length === 0 ? "No results" : null,
     people: peopleNamed(view, filters.query.text),
+    ...(month ? {} : listTotalFigure(view, filters.query, rows, grouping === "category", params)),
   };
 };
 

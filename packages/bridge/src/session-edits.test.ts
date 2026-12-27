@@ -503,3 +503,15 @@ describe("older rows are read again", () => {
     expect(json(session.rereadStart()).request).toBeNull();
   });
 });
+
+describe("the total of a searched list", () => {
+  const path = () => view("transactions", { query: { text: "a" } }).listTotalPath;
+
+  test("leaves out a row whose delete has not been sent", () => {
+    expect(path()).toBe("api/transactions/total?text=a");
+    const made = edit("delete", { id: "t1" });
+    expect(path()).toBe("api/transactions/total?text=a&without=t1");
+    session.confirm(made.token, ["{}"]);
+    expect(path()).toBe("api/transactions/total?text=a");
+  });
+});
