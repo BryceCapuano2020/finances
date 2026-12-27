@@ -24,10 +24,36 @@ public struct DisplayView: Codable, Sendable, Equatable {
         public var key: String
         public var label: String
         public var on: Bool
+        public var enabled: Bool
+        public var note: String?
         public var id: String { key }
     }
 
-    public var rows: [Row]
+    public struct Section: Codable, Sendable, Equatable {
+        public var title: String
+        public var rows: [Row]
+        public var accent: Accent?
+    }
+
+    public struct Accent: Codable, Sendable, Equatable {
+        public struct Option: Codable, Sendable, Equatable {
+            public var value: String
+            public var label: String
+            public var swatch: AccentColors
+            public var selected: Bool
+        }
+
+        public var key: String
+        public var label: String
+        public var options: [Option]
+    }
+
+    public var sections: [Section]
+}
+
+public struct AccentColors: Codable, Sendable, Hashable {
+    public var light: String
+    public var dark: String
 }
 
 public struct AgentsView: Codable, Sendable, Equatable {

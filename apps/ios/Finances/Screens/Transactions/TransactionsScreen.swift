@@ -201,7 +201,7 @@ struct TransactionsScreen: View {
         return Button {
             opened = Opened(id: row.id)
         } label: {
-            TransactionRow(row: row, showsDate: showsDate)
+            TransactionRow(row: row, showsDate: showsDate, showsLogo: true)
                 .foregroundStyle(.primary)
                 .contentShape(Rectangle())
         }
@@ -216,7 +216,7 @@ struct TransactionsScreen: View {
         .swipeActions(edge: .trailing) {
             if !split {
                 Button("Category", systemImage: "square.grid.2x2") { pick(row) }
-                    .tint(.accentColor)
+                    .tint(Color.brand)
             }
         }
         .contextMenu {
