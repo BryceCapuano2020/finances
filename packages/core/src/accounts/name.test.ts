@@ -8,6 +8,12 @@ const base = {
 };
 
 describe("accountDisplayName", () => {
+  it("adds a short mask once when the name already carries it", () => {
+    const card = { name: "Brokerage", institution: "Example", type: "investment" as const };
+    const name = accountDisplayName({ ...card, mask: "12" });
+    expect(accountDisplayName({ ...card, name, mask: "12" })).toBe("Brokerage 12");
+  });
+
   it("uses the institution and last four for banking accounts", () => {
     expect(accountDisplayName({ ...base, mask: "0000" })).toBe("Example Bank 0000");
   });
