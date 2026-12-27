@@ -7,6 +7,7 @@ struct RulesScreen: View {
     @State private var opened: Opened?
     @State private var showsUnused = false
     @State private var editMode = EditMode.inactive
+    @Environment(\.push) private var push
 
     private struct Opened: Identifiable {
         var rule: String?
@@ -91,14 +92,11 @@ struct RulesScreen: View {
 
     private func rows(_ rows: [RuleRowData]) -> some View {
         ForEach(rows) { row in
-            Button {
+            RuleRow(row: row) {
                 opened = Opened(rule: row.id)
-            } label: {
-                RuleRow(row: row)
-                    .foregroundStyle(.primary)
-                    .contentShape(Rectangle())
+            } open: {
+                push(.rule(row.id))
             }
-            .buttonStyle(.plain)
             .swipeActions {
                 Button("Delete", systemImage: "trash", role: .destructive) { delete(row.id) }
             }
