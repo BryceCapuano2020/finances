@@ -123,10 +123,16 @@ export const useData = (): Data => {
 };
 
 const DEMO_EDITS_KEY = "finances-demo-edits";
+const TOUR_EDITS_KEY = `${DEMO_EDITS_KEY}-tour`;
+
+const editsKey = () =>
+  new URLSearchParams(window.location.search).get("demo") === "tour"
+    ? TOUR_EDITS_KEY
+    : DEMO_EDITS_KEY;
 
 const readDemoEdits = (): Loaded | null => {
   try {
-    const raw = sessionStorage.getItem(DEMO_EDITS_KEY);
+    const raw = sessionStorage.getItem(editsKey());
     return raw ? (JSON.parse(raw) as Loaded) : null;
   } catch {
     return null;
@@ -135,9 +141,9 @@ const readDemoEdits = (): Loaded | null => {
 
 const writeDemoEdits = (data: Loaded) => {
   try {
-    sessionStorage.setItem(DEMO_EDITS_KEY, JSON.stringify(data));
+    sessionStorage.setItem(editsKey(), JSON.stringify(data));
   } catch {
-    sessionStorage.removeItem(DEMO_EDITS_KEY);
+    sessionStorage.removeItem(editsKey());
   }
 };
 
@@ -234,6 +240,7 @@ const load = (): Promise<Loaded> => {
     return Promise.all([loadDemo(), import("./fixtureTour.ts")]).then(([d, t]) => t.toured(d));
   if (variant !== null) return loadDemo();
   sessionStorage.removeItem(DEMO_EDITS_KEY);
+  sessionStorage.removeItem(TOUR_EDITS_KEY);
   const moved = moveBackfillChoice(localStorage, (netWorthBackfill) =>
     savePreferences({ netWorthBackfill }),
   );

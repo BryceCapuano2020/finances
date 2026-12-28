@@ -39,4 +39,22 @@ export const defineDemoTourTests = () => {
     await expect(page.locator("[data-paused='item1']")).toBeVisible();
     await expect(page).toHaveURL(/demo=tour/);
   });
+
+  test("edits under ?demo and ?demo=tour stay apart in one tab", async ({ page }) => {
+    await page.goto("/?demo#/settings/activity");
+    const undo = async () => {
+      const run = page.locator('[data-run="run-a3"]');
+      await run.getByRole("button", { name: /^Undo sync/ }).click();
+      await run.getByRole("button", { name: "Confirm undo" }).click();
+      await expect(page.locator("[data-paused='item1']")).toBeVisible();
+    };
+    await undo();
+    await open(page, "/settings/activity");
+    await nothingWrong(page);
+    await page.goto("/?demo=tour#/settings/activity");
+    await undo();
+    await page.goto("/?demo#/settings/activity");
+    await expect(page.locator(".sync-pill").first()).toHaveClass(/stale/);
+    await expect(page.locator("[data-paused='item8']")).toBeVisible();
+  });
 };
