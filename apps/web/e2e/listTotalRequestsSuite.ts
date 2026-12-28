@@ -1,10 +1,17 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { previewSettled } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 import { openBank, press, row, running } from "./refreshBank.ts";
 
 const figure = (page: Page) => page.locator(".list-total .value");
+/** Set directly: in some runs on a Mac the End key leaves the caret at the start. */
+const caretToEnd = async (search: Locator) => {
+  await search.focus();
+  await search.evaluate((e: HTMLInputElement) =>
+    e.setSelectionRange(e.value.length, e.value.length),
+  );
+};
 const textOf = (route: Route) => new URL(route.request().url()).searchParams.get("text") ?? "";
 
 /** Sums the matching rows the fake server holds now, so a stale figure shows. */
@@ -55,7 +62,7 @@ const wholeList = async (page: Page) => {
   await expect(page.locator("[data-tx-id]")).toHaveCount(2);
   server.asked.length = 0;
   const search = page.getByRole("searchbox", { name: "Search" });
-  await search.press("End");
+  await caretToEnd(search);
   return { server, search, release };
 };
 
@@ -110,7 +117,7 @@ export const defineListTotalRequestTests = () => {
     server.asked.length = 0;
 
     const search = page.getByRole("searchbox", { name: "Search" });
-    await search.press("End");
+    await caretToEnd(search);
     await search.press("l");
     await expect.poll(() => server.asked).toEqual(["Stall"]);
 
