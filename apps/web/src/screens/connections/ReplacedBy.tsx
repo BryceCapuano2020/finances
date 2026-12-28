@@ -1,139 +1,84 @@
-import { Check } from "lucide-react";
+import { replacedShownCents } from "@finances/core";
 import { useData } from "../../data.tsx";
-import { dateInputLabel, shortDate } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
-import type { holdNote, replacementView } from "../../lib/plaidReview.ts";
+import { formatDollars, viewOptions } from "../../lib/format.ts";
+import { type holdNote, type replacementView, rowDate } from "../../lib/plaidReview.ts";
 
 type Card = ReturnType<typeof replacementView>["cards"][number];
 
-const Amount = ({ cents }: { cents: number | null }) => (
-  <span className="px-amt">{cents === null ? "-" : formatDollars(cents)}</span>
-);
-
-const Line = ({
-  name,
-  note,
-  cents,
-  checked,
-  disabled,
-  onChange,
-}: {
-  name: string;
-  note?: string | undefined;
-  cents: number | null;
-  checked: boolean;
-  disabled: boolean;
-  onChange: () => void;
-}) => (
-  <label className="px-line">
-    <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
-    <span>
-      {name}
-      {note ? <span className="px-label">{note}</span> : null}
-    </span>
-    <Amount cents={cents} />
-  </label>
+const Sum = ({ label, cents }: { label: string; cents: number }) => (
+  <div className="px-fig">
+    <div className="px-label">{label}</div>
+    <div className="v">{formatDollars(cents)}</div>
+  </div>
 );
 
 const Choice = ({
   name,
-  label,
+  title,
+  line,
   checked,
   disabled,
+  className = "",
   onChange,
 }: {
   name: string;
-  label: string;
+  title: string;
+  line: string;
   checked: boolean;
   disabled?: boolean;
+  className?: string;
   onChange: () => void;
 }) => (
-  <label className="px-opt">
+  <label className={`px-choice ${className}`.trim()}>
     <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} />
-    {checked ? <Check aria-hidden="true" strokeWidth={2} /> : null}
-    {label}
+    <span>
+      <b>{title}</b>
+      <span className="px-label">{line}</span>
+    </span>
   </label>
 );
 
 export const ReplacedBy = ({
   whole,
   note,
-  onPart,
-  onNone,
   onAll,
 }: {
   whole: Card;
   note: ReturnType<typeof holdNote>;
-  onPart: (account: string) => void;
-  onNone: () => void;
   onAll: (all: boolean) => void;
 }) => {
   const { today } = useData();
+  const left = formatDollars(whole.leftCents);
   return (
-    <section className="px-acct" aria-label={`${whole.name} replaced by`}>
-      <div className="px-line px-whole">
-        <span>
-          <b>{whole.name}</b>
-          {whole.since ? (
-            <span className="px-label">Since {dateInputLabel(whole.since)}</span>
-          ) : null}
-        </span>
-        <Amount cents={whole.totalCents} />
+    <section className="px-acct px-old" aria-label={`${whole.name} not replaced`}>
+      <b>{whole.name}</b>
+      <div className="px-sums">
+        <Sum
+          label={whole.asOf ? `Balance ${rowDate(whole.asOf, today)}` : "Balance"}
+          cents={whole.totalCents}
+        />
+        <Sum label="Replaced" cents={replacedShownCents(whole, viewOptions().whole)} />
+        <Sum label="Not replaced" cents={whole.leftCents} />
       </div>
-      <div className="px-match">
-        <div className="px-label">Replaced by</div>
-        {whole.counted.map((a) => (
-          <div key={a.name} className="px-line">
-            <span>
-              {a.name}
-              <span className="px-label">Since {shortDate(a.on)}</span>
-            </span>
-            <Amount cents={a.cents} />
-          </div>
-        ))}
-        {whole.lines.map((a) => (
-          <Line
-            key={a.id}
-            name={a.name}
-            note={a.cents === null ? "Waiting for the bank" : undefined}
-            cents={a.cents}
-            checked={a.checked}
-            disabled={a.cents === null || a.elsewhere}
-            onChange={() => onPart(a.id)}
-          />
-        ))}
-        <label className="px-line">
-          <input type="checkbox" checked={whole.none} onChange={onNone} />
-          <span>None of these</span>
-        </label>
+      <div className="px-choices" role="radiogroup" aria-label={`Left of ${whole.name}`}>
+        <Choice
+          name={`left-${whole.id}`}
+          title={`Keep ${left}`}
+          line="More accounts to link"
+          checked={!whole.all}
+          onChange={() => onAll(false)}
+        />
+        <Choice
+          name={`left-${whole.id}`}
+          title={`Remove ${left}`}
+          line="Nothing more to link"
+          className="remove"
+          checked={whole.all}
+          disabled={whole.held}
+          onChange={() => onAll(true)}
+        />
       </div>
-      <div className="px-line px-left">
-        <span>
-          Left
-          {whole.removed && !whole.match && whole.leftCents > 0 ? (
-            <span className="px-label">Removed on {shortDate(today)}</span>
-          ) : null}
-        </span>
-        <Amount cents={whole.leftCents} />
-      </div>
-      {whole.ask ? (
-        <div className="px-match px-opts" role="radiogroup" aria-label={`Left of ${whole.name}`}>
-          <Choice
-            name={`left-${whole.id}`}
-            label="More to come"
-            checked={!whole.all}
-            onChange={() => onAll(false)}
-          />
-          <Choice
-            name={`left-${whole.id}`}
-            label="That was all"
-            checked={whole.all}
-            disabled={whole.held}
-            onChange={() => onAll(true)}
-          />
-        </div>
-      ) : null}
-      {whole.ask && note ? (
+      {note ? (
         <div className="px-label px-why">
           <a href={`#/settings/connections/review?item=${encodeURIComponent(note.itemId)}`}>
             {note.name}

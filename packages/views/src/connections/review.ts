@@ -74,10 +74,10 @@ const inCard = (a: ReviewAccount, wholes: ReadonlySet<string>): string[] => {
 
 const pickOf = (a: ReviewAccount, wholes: ReadonlySet<string>): string | null | undefined => {
   const { match } = a;
+  if (a.type === "investment" && wholes.size > 0)
+    return match.kind === "sure" && !wholes.has(match.monarch) ? match.monarch : undefined;
   if (match.kind === "new") return null;
-  const carded = inCard(a, wholes).length;
-  if (match.kind === "sure") return carded ? null : match.monarch;
-  return carded === match.candidates.length ? null : undefined;
+  return match.kind === "sure" ? match.monarch : undefined;
 };
 
 export const initialPicks = (
@@ -103,9 +103,12 @@ export const startOfReview = (preview: LinkPreview, day: string) => {
     const close = whole && isWholeMatch(whole, [{ cents: a.cents ?? null }], true, day);
     return close ? [[a.plaidAccount, whole.id] as const] : [];
   });
+  for (const [account] of sure) picks[account] = null;
   const replaced: Replaced = {
     parts: Object.fromEntries(sure),
-    chosenAll: new Set(sure.map(([, id]) => id)),
+    chosenAll: new Set(
+      sure.flatMap(([, id]) => (sure.filter(([, other]) => other === id).length === 1 ? [id] : [])),
+    ),
   };
   return { picks, replaced };
 };
@@ -116,6 +119,17 @@ export interface Choices {
   accepted: ReadonlySet<string>;
 }
 
+const onScreen = (preview: LinkPreview, parts: Replaced["parts"], id: string): string => {
+  const whole = preview.wholes?.find((w) => w.id === id);
+  return JSON.stringify([
+    whole?.cents,
+    whole?.counted.map((c) => c.cents),
+    preview.accounts
+      .flatMap((a) => (parts[a.plaidAccount] === id ? [[a.plaidAccount, a.cents]] : []))
+      .sort(),
+  ]);
+};
+
 export const keptChoices = (
   before: LinkPreview,
   kept: Choices,
@@ -124,32 +138,38 @@ export const keptChoices = (
 ): Choices => {
   const start = startOfReview(preview, day);
   const wholes = wholeIds(preview);
-  const seen = new Set(before.accounts.map((a) => a.plaidAccount));
-  const stays = new Set(
-    preview.accounts.flatMap((a) =>
-      seen.has(a.plaidAccount) && !waitsForBank(preview, a) ? [a.plaidAccount] : [],
-    ),
+  const seen = new Set(
+    before.accounts.flatMap((a) => (waitsForBank(before, a) ? [] : [a.plaidAccount])),
   );
-  const merged = <T>(fresh: Record<string, T>, old: Record<string, T>): Record<string, T> =>
-    Object.fromEntries([
-      ...Object.entries(fresh).filter(([account]) => !stays.has(account)),
-      ...Object.entries(old).filter(([account]) => stays.has(account)),
-    ]);
-  const offered = (ids: ReadonlySet<string> = new Set()) => [...ids].filter((id) => wholes.has(id));
+  const picks: Picks = {};
+  const parts: Replaced["parts"] = {};
+  for (const account of preview.accounts) {
+    const id = account.plaidAccount;
+    const stays = seen.has(id) && !waitsForBank(preview, account);
+    const from = stays ? kept : start;
+    const pick = from.picks[id];
+    const part = from.replaced.parts[id];
+    const gone =
+      (part !== undefined && !wholes.has(part)) ||
+      (pick !== undefined &&
+        !optionsFor(account, () => undefined, wholes).some((o) => o.value === pick));
+    picks[id] = gone ? undefined : pick;
+    if (!gone && part !== undefined) parts[id] = part;
+  }
+  const chosenAll = [...kept.replaced.chosenAll].filter((id) => {
+    if (!wholes.has(id)) return false;
+    const shown = onScreen(preview, parts, id);
+    return (
+      shown === onScreen(before, kept.replaced.parts, id) ||
+      (start.replaced.chosenAll.has(id) && shown === onScreen(preview, start.replaced.parts, id))
+    );
+  });
   const oldRows = new Set(
     before.accounts.flatMap((a) => a.adopted.likely.map((pair) => pair.plaid_id)),
   );
   return {
-    picks: merged(start.picks, kept.picks),
-    replaced: {
-      parts: Object.fromEntries(
-        Object.entries(merged(start.replaced.parts, kept.replaced.parts)).filter(([, id]) =>
-          wholes.has(id),
-        ),
-      ),
-      chosenAll: new Set(offered(kept.replaced.chosenAll)),
-      none: new Set(offered(kept.replaced.none)),
-    },
+    picks,
+    replaced: { parts, chosenAll: new Set(chosenAll) },
     accepted: new Set([
       ...kept.accepted,
       ...[...defaultAccepted(preview.accounts)].filter((row) => !oldRows.has(row)),
@@ -215,7 +235,6 @@ export interface Replaced {
   parts: Record<string, string>;
   chosenAll: ReadonlySet<string>;
   finished?: string[];
-  none?: ReadonlySet<string>;
   matches?: Record<string, string>;
   seen?: SeenWorth;
 }
@@ -272,46 +291,28 @@ export const replacementView = (
     { ...read, wholes: offered },
     { matches: picks, parts, finished: [...chosenAll].filter((id) => !held.has(id)) },
   );
-  const investments = preview.accounts.filter((a) => a.type === "investment");
   const cards = offered.map((whole) => {
-    const lines = investments.map((a) => ({
-      id: a.plaidAccount,
-      name: a.name,
-      cents: a.cents ?? null,
-      checked: parts[a.plaidAccount] === whole.id,
-      elsewhere: (parts[a.plaidAccount] ?? whole.id) !== whole.id,
-    }));
-    const ticked = lines.filter((line) => line.checked);
+    const ticked = preview.accounts.flatMap((a) =>
+      parts[a.plaidAccount] === whole.id ? [{ id: a.plaidAccount, cents: a.cents ?? null }] : [],
+    );
     const all = !held.has(whole.id) && chosenAll.has(whole.id);
     return {
       ...whole,
       ...(figures.wholes[whole.id] as WholeFigures),
       all,
       held: held.has(whole.id),
-      none: Boolean(replaced.none?.has(whole.id)),
       match: isWholeMatch(whole, ticked, all, day) ? ticked[0]?.id : undefined,
-      lines,
     };
   });
   const matches = Object.fromEntries(cards.flatMap((c) => (c.match ? [[c.match, c.id]] : [])));
   const finished = cards.filter((c) => c.removed && !c.match).map((c) => c.id);
-  const unanswered = cards.some((c) => !c.none && !c.lines.some((line) => line.checked));
-  const roles = Object.fromEntries(
-    cards.flatMap((c) =>
-      c.lines
-        .filter((line) => line.checked)
-        .map((line) => [line.id, c.match ? "Matched" : `Part of ${c.name}`]),
-    ),
-  );
   const kept = Object.fromEntries(Object.entries(parts).filter(([id]) => !matches[id]));
   const shown = preview.netWorthCents !== undefined;
-  const answered = !unanswered && missingPicks(picks) === 0;
+  const answered = missingPicks(picks) === 0;
   const sent = { parts: kept, finished, matches };
   const worth = linkWorth(read, sentChoices(picks, sent));
   return {
     cards,
-    unanswered,
-    roles,
     netWorth: shown
       ? {
           now: worth.netWorth.now,
@@ -329,31 +330,20 @@ export const replacementView = (
 
 export const tickPart = (
   picks: Picks,
-  { parts, chosenAll, none }: Replaced,
+  { parts, chosenAll }: Replaced,
   account: string,
   whole: string,
 ) => {
   const { [account]: had, ...rest } = parts;
-  const answered = new Set(none);
-  answered.delete(whole);
-  if (had) return { picks, replaced: { parts: rest, chosenAll, none: answered } };
+  if (had) return { picks, replaced: { parts: rest, chosenAll } };
   const cleared = Object.fromEntries(
     Object.entries(picks).map(([id, pick]) => [id, id === account || pick === whole ? null : pick]),
   );
-  const next = { parts: { ...rest, [account]: whole }, chosenAll, none: answered };
-  return { picks: cleared, replaced: next };
-};
-
-export const tickNone = ({ parts, chosenAll, none }: Replaced, whole: string): Replaced => {
-  const next = new Set(none);
-  if (next.delete(whole)) return { parts, chosenAll, none: next };
-  next.add(whole);
-  const kept = Object.entries(parts).filter(([, of]) => of !== whole);
-  return { parts: Object.fromEntries(kept), chosenAll, none: next };
+  return { picks: cleared, replaced: { parts: { ...rest, [account]: whole }, chosenAll } };
 };
 
 export const untickFor = (
-  { parts, chosenAll, none = new Set() }: Replaced,
+  { parts, chosenAll }: Replaced,
   account: string,
   pick: string | null,
 ): Replaced => ({
@@ -361,7 +351,6 @@ export const untickFor = (
     Object.entries(parts).filter(([id, whole]) => !pick || (id !== account && whole !== pick)),
   ),
   chosenAll,
-  none,
 });
 
 export const confirmBody = (

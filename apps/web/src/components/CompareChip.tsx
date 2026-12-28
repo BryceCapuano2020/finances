@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 export interface CompareChipFigure {
   arrow: "down" | "up";
   amount: string;
-  tone: "pos" | "neutral" | "caution";
+  tone: "pos" | "neg" | "neutral" | "caution";
 }
 
 export const CompareChip = ({ chip, versus }: { chip: CompareChipFigure; versus: string }) => (

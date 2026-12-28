@@ -1,6 +1,7 @@
 import type { ReplaceAccount } from "../commands/replace-account.ts";
 import type { Account, Cents, IsoDate } from "../domain.ts";
 import { closeAmounts } from "../networth/gap.ts";
+import { differenceCents } from "../views/rounding.ts";
 
 export { closeAmounts };
 
@@ -43,6 +44,11 @@ export const replacementFigures = ({
   const netWorth = { now: netWorthCents, after, difference: after - netWorthCents };
   return { wholes: figures, netWorth };
 };
+
+export const replacedShownCents = (
+  { totalCents, leftCents }: Pick<WholeFigures, "totalCents" | "leftCents">,
+  whole: boolean,
+): Cents => differenceCents(totalCents, leftCents, whole);
 
 export const earlierOf = (
   earlier: Record<string, Cents | null>,

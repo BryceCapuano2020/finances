@@ -59,33 +59,49 @@ const Balance = ({ account }: { account: Account }) => {
   );
 };
 
+type RowsProps = {
+  account: Account;
+  accepted: ReadonlySet<string>;
+  onToggleLikely: (plaidId: string) => void;
+};
+
+export const AccountRows = ({ account, accepted, onToggleLikely }: RowsProps) => (
+  <>
+    {account.figures.length > 0 || account.tieOut ? (
+      <div className="px-figs">
+        {account.figures.map((f) => (
+          <Figure key={f.key} label={FIGURE_LABELS[f.key]} value={f.count} />
+        ))}
+        {account.tieOut ? <Balance account={account} /> : null}
+      </div>
+    ) : null}
+    {rowTotal(account) > 0 ? (
+      <details className="px-details px-rows-det">
+        <summary>
+          Rows <ChevronDown aria-hidden="true" strokeWidth={2} />
+        </summary>
+        <LikelyTable pairs={account.adopted.likely} accepted={accepted} onToggle={onToggleLikely} />
+        <UnmatchedTable title="Only in Ingot" rows={account.unmatched.monarchRows} />
+        <UnmatchedTable title="Only at bank" rows={account.unmatched.plaidRows} />
+      </details>
+    ) : null}
+  </>
+);
+
 export const ReviewAccount = ({
   account,
   pick,
-  role,
-  wholes,
-  carded,
-  waits,
   accepted,
   nameOf,
   onPick,
   onToggleLikely,
-}: {
-  account: Account;
+}: RowsProps & {
   pick: string | null | undefined;
-  role?: string | undefined;
-  wholes?: ReadonlySet<string> | undefined;
-  carded?: boolean;
-  waits?: boolean;
-  accepted: ReadonlySet<string>;
   nameOf: (id: string) => string | undefined;
   onPick: (value: string | null) => void;
-  onToggleLikely: (plaidId: string) => void;
 }) => {
   const Icon = icon(account.type);
   const tag = accountTag(account, pick);
-  const options = optionsFor(account, nameOf, wholes);
-  const settled = role || waits || (carded && options.length === 1);
   return (
     <section className="px-acct" aria-label={account.name}>
       <div className="px-ahead">
@@ -98,25 +114,19 @@ export const ReviewAccount = ({
             {account.mask ? <span className="px-ahead-mask">Ending {account.mask}</span> : null}
           </div>
         </div>
-        <Chip tone={waits ? "caution" : role ? "accent" : TAG_TONES[tag]}>
+        <Chip tone={TAG_TONES[tag]}>
           {tag === "pick" ? (
             <TriangleAlert aria-hidden="true" strokeWidth={2} />
           ) : (
             <CircleCheck aria-hidden="true" strokeWidth={2} />
           )}
-          {waits ? "Waiting for the bank" : (role ?? TAG_LABELS[tag])}
+          {TAG_LABELS[tag]}
         </Chip>
       </div>
-      {carded && typeof account.cents === "number" ? (
-        <div className="px-fig">
-          <div className="px-label">Balance</div>
-          <div className="v">{formatDollars(account.cents)}</div>
-        </div>
-      ) : null}
-      <div className="px-match" hidden={Boolean(settled)}>
+      <div className="px-match">
         <div className="px-label">Matches</div>
         <div className="px-opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
-          {options.map((o) => {
+          {optionsFor(account, nameOf).map((o) => {
             const on = pick === o.value;
             return (
               <label key={o.label} className="px-opt">
@@ -133,28 +143,7 @@ export const ReviewAccount = ({
           })}
         </div>
       </div>
-      {account.figures.length > 0 || account.tieOut ? (
-        <div className="px-figs">
-          {account.figures.map((f) => (
-            <Figure key={f.key} label={FIGURE_LABELS[f.key]} value={f.count} />
-          ))}
-          {account.tieOut ? <Balance account={account} /> : null}
-        </div>
-      ) : null}
-      {rowTotal(account) > 0 ? (
-        <details className="px-details px-rows-det">
-          <summary>
-            Rows <ChevronDown aria-hidden="true" strokeWidth={2} />
-          </summary>
-          <LikelyTable
-            pairs={account.adopted.likely}
-            accepted={accepted}
-            onToggle={onToggleLikely}
-          />
-          <UnmatchedTable title="Only in Ingot" rows={account.unmatched.monarchRows} />
-          <UnmatchedTable title="Only at bank" rows={account.unmatched.plaidRows} />
-        </details>
-      ) : null}
+      <AccountRows account={account} accepted={accepted} onToggleLikely={onToggleLikely} />
     </section>
   );
 };

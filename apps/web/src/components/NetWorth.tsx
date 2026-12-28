@@ -1,10 +1,21 @@
 import { differenceCents } from "@finances/core";
+import type { ReactNode } from "react";
 import { formatBalance, formatDollars, viewOptions } from "../lib/format.ts";
 
-const Figure = ({ label, cents }: { label: string; cents: number | null }) => (
+export const Figure = ({
+  label,
+  cents,
+  children,
+}: {
+  label: string;
+  cents: number | null;
+  children?: ReactNode;
+}) => (
   <div>
     <div className="worth-label">{label}</div>
-    <div className="worth-v">{cents === null ? "-" : formatBalance(cents)}</div>
+    <div className="worth-v">
+      {cents === null ? "-" : formatBalance(cents)} {children}
+    </div>
   </div>
 );
 
