@@ -1,6 +1,6 @@
 # Ingot
 
-A personal finance app I use every day with my own banks. It syncs through Plaid, sorts the spending, plans the month and tracks net worth. AI agents can work in it too, and every change they make can be undone.
+A personal finance app I use every day with my own banks. It syncs through Plaid, sorts the spending, plans the month and tracks net worth. AI agents can work in it too. Their edits are logged and can be undone.
 
 **[Try the demo](https://brycecapuano2020.github.io/ingot/demo/?demo)**. It is the same code as the live app, on made-up data.
 
@@ -16,7 +16,7 @@ A personal finance app I use every day with my own banks. It syncs through Plaid
 | **Review** | New charges one at a time, by keyboard |
 | **Budget** | Fixed bills, flexible spending and yearly costs |
 | **Wealth** | Net worth over time, holdings, and returns next to the S&P 500 |
-| **Activity** | Every change by a person, a rule, a bank or an agent, each with Undo |
+| **Activity** | Changes by people, rules, banks and agents, with Undo for edits and for each bank's latest sync |
 
 | Cash flow | Wealth |
 |---|---|
@@ -27,7 +27,7 @@ A personal finance app I use every day with my own banks. It syncs through Plaid
 An MCP server gives an assistant the same reach as the screens. It has 54 tools. An agent can read figures, sort charges and plan a budget. It cannot connect a bank or delete all data.
 
 - Each agent has its own access, limited by account and by rows changed a day.
-- Changes can be previewed first, and one Undo takes back a whole session.
+- Changes can be previewed first, and one Undo takes back a session's edits. A few bank repair steps can't be undone.
 - An agent reads its figures from the same code as the screens, so the two agree.
 
 ![Activity, with two changes by Claude that can be undone together](docs/images/activity.webp)
@@ -51,7 +51,7 @@ AI agents wrote the code. I decided what to build, set the rules and designed th
 1. A builder agent opens a pull request. It never sees the hidden tests.
 2. A second agent, which did not write the change, tries to break it and runs the hidden tests.
 3. The change is tested again, merged with everything else that is ready.
-4. Before a release, the full suite runs on the exact version that would go live. It once stopped a release because a search took 0.18 seconds, and the limit is 0.15.
+4. Before a release, the full suite runs on the exact version that would go live. I can overrule it, and I have a few times. It once stopped a release because a search took 0.18 seconds, and the limit is 0.15.
 
 From December 11 to 27, 2026:
 
