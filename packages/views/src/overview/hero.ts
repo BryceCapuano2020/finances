@@ -1,14 +1,18 @@
 import {
   type CompareTo,
   differenceCents,
+  flexibleShownCents,
   heroFigures,
   type IsoDate,
   landedCurve,
   overviewStrip,
   type Period,
+  pinProjected,
+  pinSpent,
   projectedCurve,
   projectedFlexibleCents,
   type Snapshot,
+  yearSpentCents,
 } from "@finances/core";
 import { referenceName, versusName } from "../compare.ts";
 import type { MoneyFormat } from "../format.ts";
@@ -21,6 +25,20 @@ import {
 } from "../hero.ts";
 import { firstDataIndex, hoverLabel } from "../hero-hover.ts";
 import { budgetMonth, periodThrough } from "../period.ts";
+
+const shownSpent = (
+  snapshot: Snapshot,
+  period: Period,
+  today: IsoDate,
+  whole: boolean,
+): number | null => {
+  if (period.start > today) return null;
+  if (period.kind === "month") {
+    return flexibleShownCents(snapshot, budgetMonth(period), { whole });
+  }
+  if (period.kind !== "year" || period.end < today) return null;
+  return yearSpentCents(snapshot, Number(period.start.slice(0, 4)), today, { whole });
+};
 
 export const heroModel = (
   snapshot: Snapshot,
@@ -39,7 +57,9 @@ export const heroModel = (
   const { lacking, loading, failed } = compared;
   const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);
-  const cmp = spendingView(compared.snapshot, period, today, to, compared.since);
+  const exact = spendingView(compared.snapshot, period, today, to, compared.since);
+  const spent = shownSpent(snapshot, period, today, money.whole);
+  const cmp = spent === null ? exact : pinSpent(exact, spent);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const hasReference = cmp.referenceComplete && !loading && !(lacking && failed);
   const chart: SpendingChart =
@@ -51,12 +71,13 @@ export const heroModel = (
     figures.daysLeft > 0
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
-  const projectedCents =
+  const ahead =
     curve === null
       ? null
       : to === "lastYear"
         ? projectedFlexibleCents(compared.snapshot, month, today, to, compared.since)
         : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
+  const projectedCents = pinProjected(ahead, exact, cmp);
   return {
     strip: overviewStrip(snapshot, period, today, { whole: money.whole }),
     cmp,

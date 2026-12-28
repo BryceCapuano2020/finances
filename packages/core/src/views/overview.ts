@@ -5,6 +5,7 @@ import { formatDollars } from "../money.ts";
 import type { Period } from "../period/period.ts";
 import { reviewQueue } from "../review/queue.ts";
 import { billsView } from "./bills.ts";
+import { flexibleShownCents } from "./plan.ts";
 import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 const REVIEW_CAP = 99;
@@ -53,13 +54,12 @@ const flexibleBlock = (
   const money = (cents: Cents): string => formatDollars(cents, { cents: !whole });
   const planned = hero.flexPlanCents > 0;
   const plan = shownCents(hero.flexPlanCents, whole);
-  const spentCents = hero.flexPlanCents - hero.flexLeftCents;
+  const spentCents = flexibleShownCents(snapshot, month, { whole });
   const left = differenceCents(hero.flexPlanCents, spentCents, whole);
   const over = planned && left < 0;
   return {
     planCents: planned ? plan : null,
     ofLabel: planned ? `of ${money(plan)}` : null,
-    // Flexible spent is the plan minus what is left, so rent and other bills never fill the bar.
     usedFraction: planned ? Math.min(1, Math.max(0, spentCents / hero.flexPlanCents)) : null,
     monthFraction: current
       ? Number(today.slice(8, 10)) / Number(monthEnd(month).slice(8, 10))

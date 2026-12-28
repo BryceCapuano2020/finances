@@ -20,9 +20,9 @@ beforeEach(async () => {
         figures.queue++;
         return actual.reviewQueue(...args);
       },
-      headlineFigures: (...args: Parameters<typeof actual.headlineFigures>) => {
+      flexibleShownCents: (...args: Parameters<typeof actual.flexibleShownCents>) => {
         figures.calls++;
-        return actual.headlineFigures(...args);
+        return actual.flexibleShownCents(...args);
       },
     };
   });
@@ -61,7 +61,7 @@ const render = (snapshot: ReturnType<typeof demoSnapshot>) => {
 };
 
 describe("Review derives each figure once and the spent figure only for the done card", () => {
-  it("does not run headlineFigures while a card is showing", () => {
+  it("does not derive the spent figure while a card is showing", () => {
     const { html, calls } = render(demoSnapshot());
     expect(html).toContain("rv-card");
     expect(html).not.toContain("rv-done");

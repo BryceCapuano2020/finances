@@ -5,6 +5,7 @@ import {
   comparePeriod,
   DEMO_TODAY,
   differenceCents,
+  flexibleShownCents,
   formatDollars,
   formatNet,
   formatSigned,
@@ -16,6 +17,8 @@ import {
   paceAxis,
   paceChart,
   periodOf,
+  pinProjected,
+  pinSpent,
   projectedCurve,
   projectedFlexibleCents,
   type Snapshot,
@@ -31,9 +34,14 @@ const MONTH = "2026-12";
 const period = periodOf("month", `${MONTH}-01`);
 const historyFrom = addDays(DEMO_TODAY, -365);
 const snapshot = demoSnapshot() as unknown as Snapshot;
-const pace = comparePeriod(includedFlexible(snapshot), period, DEMO_TODAY, "usual", historyFrom);
+const exact = comparePeriod(includedFlexible(snapshot), period, DEMO_TODAY, "usual", historyFrom);
+const pace = pinSpent(exact, flexibleShownCents(snapshot, MONTH));
 const today = pace.current.length - 1;
-const projected = projectedFlexibleCents(snapshot, MONTH, DEMO_TODAY, "usual", historyFrom);
+const projected = pinProjected(
+  projectedFlexibleCents(snapshot, MONTH, DEMO_TODAY, "usual", historyFrom),
+  exact,
+  pace,
+) as number;
 const landed = landedCurve(projectedCurve(pace.current, pace.reference) ?? [], projected);
 const planCents = heroFigures(snapshot, MONTH, DEMO_TODAY).flexPlanCents;
 

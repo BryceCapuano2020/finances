@@ -1,10 +1,9 @@
-import { addDays, DEMO_TODAY, demoSnapshot, headlineFigures } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, flexibleShownCents, monthOf } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { linkFor, patchFor, spentPreview } from "./preview.ts";
 
 const snapshot = demoSnapshot() as never;
-const historyFrom = addDays(DEMO_TODAY, -365);
 const queue = reviewQueue(snapshot);
 const item = queue.find((i) => i.kind === "review" && i.transaction.categoryId)!;
 const tx = item.transaction as ReviewTransaction;
@@ -25,9 +24,9 @@ describe("patchFor", () => {
 });
 
 describe("spentPreview", () => {
-  it("starts from the headline spent figure", () => {
+  it("starts from the flexible figure Budget shows", () => {
     const { from } = spentPreview(snapshot, DEMO_TODAY, tx, { reviewed: true });
-    expect(from).toBe(headlineFigures(snapshot, DEMO_TODAY, historyFrom).spentCents);
+    expect(from).toBe(flexibleShownCents(snapshot, monthOf(DEMO_TODAY)));
   });
 
   it("drops a counted charge when it is excluded", () => {

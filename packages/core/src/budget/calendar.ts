@@ -211,8 +211,10 @@ export const withoutBills = (snapshot: Snapshot): Snapshot =>
   withoutCategories(pinUnposted(snapshot), billIds(snapshot));
 
 export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
+  const lumpy = idsOf(snapshot, "non_monthly");
   const dropped = new Set([
-    ...idsOf(snapshot, "fixed", "non_monthly"),
+    ...idsOf(snapshot, "fixed"),
+    ...snapshot.categories.filter((c) => !c.disabled && lumpy.has(c.id)).map((c) => c.id),
     ...(snapshot.budgetSettings?.offCategoryIds ?? []),
   ]);
   const paired = pairedIds(snapshot);

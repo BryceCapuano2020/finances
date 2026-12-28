@@ -1,6 +1,13 @@
 import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { apportionShown, shownCents } from "../views/rounding.ts";
+import { flexibleShownCents } from "../views/plan.ts";
+import {
+  apportionShown,
+  shownCents,
+  sumCents,
+  totalShownCents,
+  type ViewOptions,
+} from "../views/rounding.ts";
 import { flexibleAverage, flexibleSpentCents } from "./averages.ts";
 import { includedFlexible } from "./flexible.ts";
 import { type BreakdownSlice, breakdownView } from "./hero.ts";
@@ -144,6 +151,37 @@ const yearChanges = (
   );
 };
 
+const shownMonths = (
+  snapshot: Snapshot,
+  months: YearMonth[],
+  today: IsoDate,
+  whole: boolean,
+): YearMonth[] => {
+  const now = months.find((m) => m.month === monthOf(today));
+  const pinned = now ? flexibleShownCents(snapshot, now.month, { whole }) : 0;
+  const rest = months.filter((m) => m !== now && m.cents !== 0);
+  const exact = months.map((m) => m.cents);
+  const shown = apportionShown(
+    rest.map((m) => m.cents),
+    whole,
+    totalShownCents(exact, whole) - pinned,
+  );
+  return months.map((m) => ({
+    month: m.month,
+    cents: m === now ? pinned : (shown[rest.indexOf(m)] ?? 0),
+  }));
+};
+
+export const yearSpentCents = (
+  snapshot: Snapshot,
+  year: number,
+  today: IsoDate,
+  { whole = true }: ViewOptions = {},
+): number =>
+  sumCents(
+    shownMonths(snapshot, monthsOf(snapshot, year, today), today, whole).map((m) => m.cents),
+  );
+
 export const yearView = (
   snapshot: Snapshot,
   year: number,
@@ -152,12 +190,7 @@ export const yearView = (
   selected?: IsoMonth,
   { whole = false }: { whole?: boolean } = {},
 ): YearView => {
-  const exact = monthsOf(snapshot, year, today);
-  const shown = apportionShown(
-    exact.map((m) => m.cents),
-    whole,
-  );
-  const months = exact.map((m, i) => ({ month: m.month, cents: shown[i] ?? m.cents }));
+  const months = shownMonths(snapshot, monthsOf(snapshot, year, today), today, whole);
   const avg = usualMonthCents(snapshot, averageMonthOf(year, today, selected), today, historyFrom);
   return {
     months,

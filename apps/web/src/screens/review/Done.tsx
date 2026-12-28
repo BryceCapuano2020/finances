@@ -1,16 +1,16 @@
-import { headlineFigures } from "@finances/core";
+import { flexibleShownCents, monthOf } from "@finances/core";
 import { Check } from "lucide-react";
 import { useMemo } from "react";
 import { useData } from "../../data.tsx";
-import { formatNet } from "../../lib/format.ts";
+import { formatNet, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 
 // Own component so the spent figure is only derived once the queue is empty, not on every edit.
 export const Done = ({ reviewed }: { reviewed: number }) => {
-  const { snapshot, today, historyFrom } = useData();
+  const { snapshot, today } = useData();
   const spent = useMemo(
-    () => headlineFigures(coreSnapshot(snapshot), today, historyFrom).spentCents,
-    [snapshot, today, historyFrom],
+    () => flexibleShownCents(coreSnapshot(snapshot), monthOf(today), viewOptions()),
+    [snapshot, today],
   );
   return (
     <div className="rv-card rv-done" tabIndex={-1}>
