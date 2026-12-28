@@ -2,7 +2,7 @@
 
 A personal finance app I use every day with my own banks. It syncs through Plaid, sorts the spending, plans the month and tracks net worth. AI agents can work in it too. Their edits are logged and can be undone.
 
-**[Try the demo](https://brycecapuano2020.github.io/ingot/demo/?demo)**. It is the same code as the live app, on made-up data.
+**[Try the demo](https://brycecapuano2020.github.io/ingot/demo/?demo=tour)**. It is the same code as the live app, on made-up data.
 
 ![Spending in December, with the plan, the projection and a calendar of days](docs/images/overview.webp)
 
