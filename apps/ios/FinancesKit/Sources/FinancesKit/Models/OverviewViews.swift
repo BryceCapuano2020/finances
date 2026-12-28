@@ -253,8 +253,10 @@ public struct OverviewView: Codable, Sendable, Equatable {
         public struct Change: Codable, Sendable, Equatable {
             public var name: String
             public var value: String
+            public var moneyIn: Bool
             public var arrow: String
             public var chip: String
+            public var said: String
         }
 
         public var title: String

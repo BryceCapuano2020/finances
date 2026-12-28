@@ -60,7 +60,7 @@ export const YearSection = () => {
             {rows.map((r) => (
               <tr key={r.name}>
                 <th scope="row">{r.name}</th>
-                <td className="num">{r.value}</td>
+                <td className={`num ${r.moneyIn ? "pos" : ""}`}>{r.value}</td>
                 <td>
                   <span className="chip compare-chip">
                     {r.arrow === "down" ? (
@@ -68,7 +68,7 @@ export const YearSection = () => {
                     ) : (
                       <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
                     )}
-                    <span className="sr">{r.arrow === "down" ? "Down" : "Up"} </span>
+                    <span className="sr">{r.said} </span>
                     {r.chip}
                   </span>
                 </td>

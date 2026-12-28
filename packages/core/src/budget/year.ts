@@ -1,6 +1,6 @@
 import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { apportionShown } from "../views/rounding.ts";
+import { apportionShown, shownCents } from "../views/rounding.ts";
 import { flexibleAverage, flexibleSpentCents } from "./averages.ts";
 import { includedFlexible } from "./flexible.ts";
 import { type BreakdownSlice, breakdownView } from "./hero.ts";
@@ -104,17 +104,22 @@ const usualMonthCents = (
 // Other holds different categories each year, so open it and compare category by category.
 const categoriesIn = (slices: BreakdownSlice[]): BreakdownSlice[] =>
   slices.flatMap((s) => s.inside ?? [s]);
-const changesOf = (now: BreakdownSlice[], before: BreakdownSlice[]): YearChange[] => {
+const changesOf = (
+  now: BreakdownSlice[],
+  before: BreakdownSlice[],
+  whole: boolean,
+): YearChange[] => {
   if (before.length === 0) return [];
   const prior = new Map(categoriesIn(before).map((s) => [s.categoryId, s.cents]));
   return categoriesIn(now)
     .map((s) => {
       const deltaCents = s.cents - (prior.get(s.categoryId) ?? 0);
+      const fell = deltaCents < 0 !== shownCents(s.cents, whole) < 0;
       return {
         name: s.name,
         cents: s.cents,
         deltaCents,
-        arrow: deltaCents < 0 ? ("down" as const) : ("up" as const),
+        arrow: fell ? ("down" as const) : ("up" as const),
         chipCents: Math.abs(deltaCents),
       };
     })
@@ -127,13 +132,15 @@ const yearChanges = (
   snapshot: Snapshot,
   year: number,
   today: IsoDate,
-  historyFrom?: IsoDate,
+  historyFrom: IsoDate | undefined,
+  whole: boolean,
 ): YearChange[] => {
   if (!priorYearCovered(snapshot, year, historyFrom)) return [];
   const span = lastYearSpan(year, today);
   return changesOf(
     breakdownView(snapshot, span.from, span.to, EXACT).slices,
     breakdownView(snapshot, span.priorFrom, span.priorTo, EXACT).slices,
+    whole,
   );
 };
 
@@ -158,6 +165,6 @@ export const yearView = (
     avgCents: avg ?? 0,
     avgKnown: avg !== null,
     dataFrom: firstLoadedMonth(snapshot) ?? monthOf(today),
-    changes: yearChanges(snapshot, year, today, historyFrom),
+    changes: yearChanges(snapshot, year, today, historyFrom, whole),
   };
 };

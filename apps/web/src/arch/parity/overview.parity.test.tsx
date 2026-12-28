@@ -147,12 +147,7 @@ const changeTokens = (v: Overview) =>
         "Category",
         v.year.title,
         v.year.changesAgainst,
-        ...v.year.changes.flatMap((c: Overview) => [
-          c.name,
-          c.value,
-          c.arrow === "down" ? "Down" : "Up",
-          c.chip,
-        ]),
+        ...v.year.changes.flatMap((c: Overview) => [c.name, c.value, c.said, c.chip]),
       ];
 
 const check = (house: Household, chosen: Record<string, string>) => {

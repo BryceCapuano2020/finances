@@ -13,8 +13,10 @@ export interface YearBar {
 export interface ChangeRow {
   name: string;
   value: string;
+  moneyIn: boolean;
   arrow: "up" | "down";
   chip: string;
+  said: string;
 }
 
 export const yearBars = (money: MoneyFormat, months: YearMonth[], dataFrom = ""): YearBar[] =>
@@ -30,12 +32,18 @@ export const yearBars = (money: MoneyFormat, months: YearMonth[], dataFrom = "")
   }));
 
 export const changeRows = (money: MoneyFormat, changes: YearChange[]): ChangeRow[] =>
-  changes.map((c) => ({
-    name: c.name,
-    value: money.formatDollars(c.cents),
-    arrow: c.arrow,
-    chip: money.formatDollars(c.chipCents),
-  }));
+  changes.map((c) => {
+    const moneyIn = money.rowShown(c.cents) < 0;
+    const way = c.arrow === "down" ? "down" : "up";
+    return {
+      name: c.name,
+      value: money.formatNet(c.cents),
+      moneyIn,
+      arrow: c.arrow,
+      chip: money.formatDollars(c.chipCents),
+      said: moneyIn ? `Money in ${way}` : way === "up" ? "Up" : "Down",
+    };
+  });
 
 export const yearFigures = (
   money: MoneyFormat,
