@@ -230,6 +230,8 @@ const withoutPlan = (data: Loaded): Loaded => ({
 const load = (): Promise<Loaded> => {
   const variant = new URLSearchParams(window.location.search).get("demo");
   if (variant === "no-plan" && !readDemoEdits()) return loadDemo().then(withoutPlan);
+  if (variant === "tour" && !readDemoEdits())
+    return Promise.all([loadDemo(), import("./fixtureTour.ts")]).then(([d, t]) => t.toured(d));
   if (variant !== null) return loadDemo();
   sessionStorage.removeItem(DEMO_EDITS_KEY);
   const moved = moveBackfillChoice(localStorage, (netWorthBackfill) =>
