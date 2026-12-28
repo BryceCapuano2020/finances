@@ -34,7 +34,10 @@ struct YearSection: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(change.name).lineLimit(2)
-                Text(change.value).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                Text(change.value)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(change.moneyIn ? Color.green : Color.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Label(change.chip, systemImage: change.arrow == "down" ? "arrow.down" : "arrow.up")
@@ -44,7 +47,7 @@ struct YearSection: View {
                 .padding(.vertical, 3)
                 .background(Color.primary.opacity(0.08), in: Capsule())
                 .fixedSize()
-                .accessibilityLabel("\(change.arrow == "down" ? "Down" : "Up") \(change.chip)")
+                .accessibilityLabel("\(change.said) \(change.chip)")
         }
         .frame(minHeight: 44)
     }

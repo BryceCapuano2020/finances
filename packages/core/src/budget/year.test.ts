@@ -43,6 +43,29 @@ describe("yearView changes", () => {
     expect(formatDollars(row?.chipCents ?? 0)).toBe(chip);
   });
 
+  it.each([
+    { now: -50_000, before: -90_000, arrow: "down" },
+    { now: -90_000, before: -50_000, arrow: "up" },
+    { now: -50_000, before: 0, arrow: "up" },
+    { now: -50_000, before: 20_000, arrow: "up" },
+    { now: 20_000, before: -50_000, arrow: "up" },
+    { now: -49, before: 20_000, arrow: "down" },
+  ])("points $arrow for $now net spent against $before", ({ now, before, arrow }) => {
+    const { changes } = yearView(
+      ledger([
+        ["a", NOW, now],
+        ["a", BEFORE, before],
+        ["b", BEFORE, 100],
+      ]),
+      2026,
+      TODAY,
+      undefined,
+      undefined,
+      { whole: true },
+    );
+    expect(changes.find((c) => c.name === "a")?.arrow).toBe(arrow);
+  });
+
   it.each([20, -49])("drops a change of %i cents that rounds to $0", (delta) => {
     expect(
       changesOf([

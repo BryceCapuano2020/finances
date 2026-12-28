@@ -27,12 +27,24 @@ const change = (over: Partial<YearChange>): YearChange => ({
 describe("changeRows", () => {
   it("formats the value and the chip", () => {
     expect(changeRows([change({})])).toEqual([
-      { name: "Coffee", value: "$600", arrow: "up", chip: "$150" },
+      { name: "Coffee", value: "$600", moneyIn: false, arrow: "up", chip: "$150", said: "Up" },
     ]);
   });
   it("keeps the arrow core picks for a drop", () => {
     const [row] = changeRows([change({ deltaCents: -12_000, arrow: "down", chipCents: 12_000 })]);
     expect(row).toMatchObject({ arrow: "down", chip: "$120" });
+  });
+  it("shows a year that is net money in with a plus and says the chip is money in", () => {
+    const [row] = changeRows([
+      change({
+        name: "Gifts",
+        cents: -50_000,
+        deltaCents: 40_000,
+        arrow: "down",
+        chipCents: 40_000,
+      }),
+    ]);
+    expect(row).toMatchObject({ value: "+$500", moneyIn: true, said: "Money in down" });
   });
   it("lists nothing when core has no changes", () => {
     expect(changeRows([])).toEqual([]);

@@ -76,12 +76,12 @@ const twoYears: Snapshot = {
   ],
 };
 
-const openTwoYears = async (page: Page) => {
+const openTwoYears = async (page: Page, shown: Snapshot = twoYears) => {
   await page.clock.install({ time: new Date(`${TODAY}T12:00:00Z`) });
   await page.route("**/api/**", async (r) => {
     const { pathname } = new URL(r.request().url());
-    if (pathname === "/api/snapshot") await r.fulfill({ json: twoYears });
-    else if (pathname === "/api/transactions") await r.fulfill({ json: twoYears.transactions });
+    if (pathname === "/api/snapshot") await r.fulfill({ json: shown });
+    else if (pathname === "/api/transactions") await r.fulfill({ json: shown.transactions });
     else await serve(r);
   });
   await page.goto("/#/spending");
@@ -115,6 +115,25 @@ for (const width of [1440, 390]) {
         await expect(row.locator(`.chip svg.lucide-arrow-${c.arrow}`)).toHaveCount(1);
       }
       await expect(rows.first().locator(".chip")).toHaveText("Up $150");
+    });
+
+    test("a category with more money in than out shows a plus and says money in", async ({
+      page,
+    }) => {
+      await openTwoYears(page, {
+        ...twoYears,
+        transactions: [
+          ...twoYears.transactions,
+          spend("travel", "2026-01-10", -90_000),
+          spend("travel", "2027-01-10", -50_000),
+        ],
+      });
+      const row = year(page).locator("table.year-changes tbody tr").first();
+      await expect(row.locator("th")).toHaveText("Travel");
+      await expect(row.locator("td.num")).toHaveText("+$500");
+      await expect(row.locator("td.num")).toHaveClass(/pos/);
+      await expect(row.locator(".chip")).toHaveText("Money in down $400");
+      await expect(row.locator(".chip svg.lucide-arrow-down")).toHaveCount(1);
     });
 
     test("a change under 50 cents shows no row", async ({ page }) => {
