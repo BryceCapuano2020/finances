@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { flexibleSpentCents } from "../budget/averages.ts";
 import { yearView } from "../budget/year.ts";
 import type { Snapshot } from "../domain.ts";
 import { category, tx, withSnapshot } from "../insights/testkit.ts";
@@ -39,6 +40,40 @@ describe("flexible spent in whole dollars", () => {
     const view = yearView(uneven, 2026, "2026-12-10", undefined, undefined, { whole: true });
     expect(view.months.at(-1)?.cents).toBe(2_000);
     expect(view.totalCents).toBe(2_000);
+  });
+
+  it("counts a hidden non-monthly category everywhere, as Budget's Hidden row does", () => {
+    const hidden = withSnapshot({
+      categories: [
+        flexible("a"),
+        category({ id: "trips", variability: "non_monthly", disabled: true }),
+      ],
+      transactions: [
+        { ...spend("a", 10_000), id: "jan", date: "2026-01-05" },
+        spend("a", 5_000),
+        spend("trips", 90_000),
+      ],
+    });
+    const view = yearView(hidden, 2026, "2026-12-10", undefined, undefined, { whole: true });
+    expect(view.months[0]?.cents).toBe(10_000);
+    expect(view.months.at(-1)?.cents).toBe(95_000);
+    expect(flexibleSpentCents(hidden, "2026-12")).toBe(95_000);
+  });
+
+  it("is the pace chart's figure to the cent, hidden categories included", () => {
+    holds(
+      fc.tuple(snapshotArb, fc.subarray(["fun", "gifts", "travel"])),
+      ([{ snapshot, month }, hidden]) => {
+        const some = {
+          ...snapshot,
+          categories: snapshot.categories.map((c) => ({ ...c, disabled: hidden.includes(c.id) })),
+        };
+        expect(flexibleShownCents(some, month, { whole: false })).toBe(
+          flexibleSpentCents(some, month),
+        );
+      },
+      500,
+    );
   });
 
   it("is what Budget shows for any ledger", () => {

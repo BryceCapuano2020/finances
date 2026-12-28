@@ -492,7 +492,6 @@ const hiddenIdsOf = (snapshot: Snapshot, off: Set<string>): string[] =>
 
 const flexibleSeen = new WeakMap<Snapshot, Map<string, number>>();
 
-/** The Flexible spent that Budget shows, without the rest of the plan. Every screen reads this. */
 export const flexibleShownCents = (
   snapshot: Snapshot,
   month: IsoMonth,

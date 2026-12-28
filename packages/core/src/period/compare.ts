@@ -178,7 +178,6 @@ const deriveComparison = (
   return finish(current, reference, X_LABELS[period.kind], label, complete);
 };
 
-/** The comparison ending on the spent figure another screen shows for the same period. */
 export const pinSpent = (cmp: PaceComparison, spentCents: number): PaceComparison => ({
   ...cmp,
   current: [...cmp.current.slice(0, -1), spentCents],
@@ -186,7 +185,6 @@ export const pinSpent = (cmp: PaceComparison, spentCents: number): PaceCompariso
   deltaCents: cmp.deltaCents + spentCents - cmp.spentCents,
 });
 
-/** A projection of the exact figure, moved to start from the pinned one. */
 export const pinProjected = (
   projectedCents: number | null,
   exact: PaceComparison,

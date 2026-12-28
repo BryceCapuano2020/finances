@@ -151,8 +151,6 @@ const yearChanges = (
   );
 };
 
-// The month today is in shows Budget's figure. The others take up the difference, so the year
-// still adds up to its once-rounded total.
 const shownMonths = (
   snapshot: Snapshot,
   months: YearMonth[],
