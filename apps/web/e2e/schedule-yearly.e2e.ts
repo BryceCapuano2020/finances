@@ -32,3 +32,27 @@ test("a bill with two subscriptions names each with its year", async ({ page }) 
     page.locator(".obj-prop", { hasText: "StreamBox" }).locator("[data-yearly]"),
   ).toHaveCount(1);
 });
+
+test("a weak suggestion shows its year and counts in the heading", async ({ page }) => {
+  const base = world(true);
+  const weak = base.schedule.find((e) => e.id === "s-cloud") as (typeof base.schedule)[number];
+  await openWorld(page, "/budget/schedule", {
+    ...base,
+    schedule: [
+      ...base.schedule,
+      {
+        ...weak,
+        id: "s-weak",
+        name: "Lantern Radio",
+        payees: ["Lantern Radio"],
+        amountCents: -500,
+        state: "suggested",
+        strength: "weak",
+      },
+    ],
+  });
+  await expect(page.locator(row("s-weak"))).toHaveText("Per year $60");
+  const shown = await page.locator(".sched-item [data-yearly] .num").allInnerTexts();
+  const sum = shown.reduce((total, text) => total + Number(text.replace(/[$,]/g, "")), 0);
+  await expect(page.locator("[data-yearly-total]")).toHaveText(`Per year $${sum + 22}`);
+});

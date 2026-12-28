@@ -20,7 +20,7 @@ export const yearlyEntryCents = (
   entry: Pick<ScheduleEntry, "amountCents" | "cadence"> & { endsOn?: IsoDate | null },
   today?: IsoDate,
 ): Cents => {
-  const over = today !== undefined && !!entry.endsOn && entry.endsOn < today;
+  const over = today !== undefined && !!entry.endsOn && entry.endsOn <= today;
   return over ? 0 : entry.amountCents * perYear(entry.cadence);
 };
 

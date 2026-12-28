@@ -80,5 +80,6 @@ describe("the year ahead", () => {
     const ended = entry({ amountCents: -5_000, anchor: "2030-01-05", endsOn: "2030-03-05" });
     expect(yearlyEntryCents(ended, TODAY)).toBe(0);
     expect(yearlyEntryCents({ ...ended, endsOn: "2030-12-05" }, TODAY)).toBe(-60_000);
+    expect(yearlyEntryCents({ ...ended, endsOn: TODAY }, TODAY)).toBe(0);
   });
 });

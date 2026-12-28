@@ -48,10 +48,15 @@ describe("subscriptionCosts", () => {
     ["an ended one", { endsOn: "2031-11-05" }],
     ["one ending today", { endsOn: TODAY }],
     ["a dismissed one", { state: "dismissed" }],
-    ["a weak suggestion", { state: "suggested", strength: "weak" }],
     ["one with no rhythm", { cadence: { every: "unknown" } }],
   ] as const)("leaves out %s", (_, over) => {
     expect(costs([sub(over)])).toEqual({ rows: new Map(), totalCents: null });
+  });
+
+  it("counts a weak suggestion, which is listed under the heading like the others", () => {
+    const weak = sub({ state: "suggested", strength: "weak" });
+    expect(costs([weak, sub({ name: "Harbor" })]).totalCents).toBe(2 * 14_400);
+    expect(costs([weak]).rows.get("Tidepool")).toBe(14_400);
   });
 
   it("totals the rows as they are shown", () => {
@@ -72,6 +77,12 @@ describe("billYearly", () => {
       { categoryId: "streaming", marked, streamIds: ["Tidepool"] },
       TODAY,
     );
+
+  it("keeps a weak suggestion off the bill page", () => {
+    expect(of([sub({ categoryId: "streaming", state: "suggested", strength: "weak" })])).toEqual(
+      [],
+    );
+  });
 
   it("needs no name when the bill is that one subscription", () => {
     expect(of([tidepool])).toEqual([{ id: "Tidepool", name: null, cents: 14_400 }]);
