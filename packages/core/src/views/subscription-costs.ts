@@ -3,11 +3,11 @@ import type { IsoDate, Snapshot } from "../domain.ts";
 import { type ScheduleEntry, yearlyEntryCents } from "../schedule/index.ts";
 import { shownCents, sumCents, type ViewOptions } from "./rounding.ts";
 
+const running = (entry: ScheduleEntry, today: IsoDate) =>
+  entry.state !== "dismissed" && (entry.endsOn === null || entry.endsOn > today);
+
 const counts = (entry: ScheduleEntry, today: IsoDate): boolean =>
-  entry.kind === "subscription" &&
-  (entry.state === "confirmed" || (entry.state === "suggested" && entry.strength === "strong")) &&
-  (entry.endsOn === null || entry.endsOn > today) &&
-  entry.cadence.every !== "unknown";
+  entry.kind === "subscription" && running(entry, today) && entry.cadence.every !== "unknown";
 
 const billedYearly = ({ cadence }: ScheduleEntry) =>
   cadence.every === "month" && cadence.interval === 12;
@@ -26,9 +26,6 @@ export const subscriptionCosts = (
   };
 };
 
-const running = (entry: ScheduleEntry, today: IsoDate) =>
-  entry.state !== "dismissed" && (entry.endsOn === null || entry.endsOn > today);
-
 export const billYearly = (
   snapshot: Snapshot,
   bill: { categoryId: string; marked: boolean; streamIds: string[] },
@@ -39,6 +36,7 @@ export const billYearly = (
   const inBill = (snapshot.schedule ?? []).filter(
     (e) =>
       running(e, today) &&
+      e.strength !== "weak" &&
       (bill.marked ? bill.streamIds.includes(e.id) : e.categoryId === bill.categoryId),
   );
   return inBill.flatMap((e) => {
