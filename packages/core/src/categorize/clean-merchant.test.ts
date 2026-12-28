@@ -41,6 +41,16 @@ describe("cleanMerchant", () => {
     ["WITHDRAWAL TO EXAMPLE SAVINGS XXXXXXX1234", "Withdrawal to Example Savings"],
     ["TO THE BANK OF EXAMPLE AT HOME", "To the Bank of Example at Home"],
     ["Box 12 Store", "Box 12 Store"],
+    ["NORTHSIDE CLIMBING SF", "Northside Climbing SF"],
+    ["northside climbing sf", "Northside Climbing SF"],
+    ["HARBOR BAGELS NYC #12", "Harbor Bagels NYC #12"],
+    ["PINE TAQUERIA LA", "Pine Taqueria LA"],
+    ["EXAMPLE PARTNERS LLP", "Example Partners LLP"],
+    ["EXAMPLE FREIGHT UK.", "Example Freight UK."],
+    ["LA PINE TAQUERIA", "La Pine Taqueria"],
+    ["CASA DE LA ROSA", "Casa De La Rosa"],
+    ["ABOUT US COFFEE", "About Us Coffee"],
+    ["DROP IN", "Drop in"],
   ])("cleans %s", (raw, expected) => {
     expect(cleanMerchant(raw)).toBe(expected);
   });
