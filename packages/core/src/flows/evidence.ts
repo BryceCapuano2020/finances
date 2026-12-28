@@ -1,7 +1,7 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
-import { BANK_ID_PREFIX } from "../sync/types.ts";
-import { amountGroup, IMPORTED_ID_PREFIX, neverPostedIds, POST_DAYS } from "./never-posted.ts";
+import { BANK_ID_PREFIX, IMPORTED_ID_PREFIX } from "../sync/types.ts";
+import { amountGroup, neverPostedIds, POST_DAYS } from "./never-posted.ts";
 
 const EVIDENCE_LIMIT = 400;
 

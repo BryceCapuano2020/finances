@@ -2,7 +2,7 @@ import { addDays } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { dueDates, owedFrom } from "./cadence.ts";
 import { nextPaycheck, unpaid, unpaidCents } from "./figures.ts";
-import { settle, settler } from "./settle.ts";
+import { payingSettler } from "./settle.ts";
 import type { Cadence, Due, ScheduleEntry } from "./types.ts";
 import type { DateRange } from "./view.ts";
 
@@ -44,7 +44,7 @@ export const duesAsRead = (
   transactions: Transaction[],
   today: IsoDate,
   { from, to }: DateRange,
-): ReadDue[] => asRead(settler(entries, transactions, today)(from, to, true));
+): ReadDue[] => asRead(payingSettler(entries, transactions, today)(from, to, true));
 
 /** The oldest late date, else the latest due date while it is unpaid, else the next one to pay. */
 const pick = <D extends ReadDue>(dues: D[], today: IsoDate, range?: DateRange): D | undefined => {
@@ -66,7 +66,7 @@ export const entryStatuses = (
   today: IsoDate,
   range?: DateRange,
 ): Map<string, EntryStatus<DueStatus>> => {
-  const settled = settler(entries, transactions, today);
+  const settled = payingSettler(entries, transactions, today);
   const read = (from: IsoDate, to: IsoDate): ReadDue[] =>
     range ? asRead(settled(from, to, true)) : settled(from, to);
   return statusesFrom(entries, read, today, range);
@@ -115,7 +115,7 @@ export const beforeNextPaycheck = (
   today: IsoDate,
 ) => {
   const from = addDays(today, -OVERDUE_DAYS);
-  const dues = settle(entries, transactions, from, addDays(today, YEAR_AND_A_BIT), today);
+  const dues = payingSettler(entries, transactions, today)(from, addDays(today, YEAR_AND_A_BIT));
   const paycheck = nextPaycheck(dues, today);
   if (!paycheck) return { paycheck, unpaid: [], totalCents: 0 };
   const dayBefore = addDays(paycheck.dueOn, -1);

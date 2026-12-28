@@ -2,7 +2,7 @@ import { addDays, daysBetween } from "../dates.ts";
 import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { editsFrom } from "./edits.ts";
 import { scheduleRows } from "./rows.ts";
-import { settler } from "./settle.ts";
+import { payingSettler, settler } from "./settle.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 export interface DateRange {
@@ -40,8 +40,19 @@ export const scheduleView = (
   categories: Category[] = [],
   paired: ReadonlySet<string> = new Set(),
 ) => {
-  const dues = settler(entries, transactions, today);
-  const edits = editsFrom(entries, transactions, today, dues, categories, paired);
+  const dues = payingSettler(entries, transactions, today);
+  const learned = transactions.some((t) => t.pending)
+    ? settler(entries, transactions, today)
+    : dues;
+  const waiting = new Set(transactions.filter((t) => t.pending).map((t) => t.id));
+  const edits = editsFrom(entries, transactions, today, learned, categories, paired).filter(
+    (edit) =>
+      edit.reason !== "ended" ||
+      !dues(edit.endsOn, today).some(
+        (due) =>
+          due.entryId === edit.entryId && due.payments.some((p) => waiting.has(p.transactionId)),
+      ),
+  );
   return {
     entries,
     dues: dues(from, to),
@@ -65,6 +76,6 @@ export const scheduleRead = (
   const screen = transactions.filter((t) => t.date >= since);
   return {
     ...scheduleView(entries, screen, range, today, categories, paired),
-    dues: settler(entries, transactions, today)(range.from, range.to),
+    dues: payingSettler(entries, transactions, today)(range.from, range.to),
   };
 };

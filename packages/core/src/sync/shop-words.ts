@@ -1,7 +1,7 @@
 import type { Transaction } from "../domain.ts";
 import { bankMerchantOf } from "../merchant/source.ts";
 import { withoutTrailer } from "../review/venmo.ts";
-import { BANK_WORDS, looselySame, words } from "../sync/words.ts";
+import { BANK_WORDS, looselySame, words } from "./words.ts";
 
 const BOOKING_STATES = [
   "auth",

@@ -104,10 +104,13 @@ describe("a new entry with an old first date", () => {
     expect((await f.stored())[0]?.anchor).toBe("2029-09-05");
   });
 
-  it("does not count a pending charge as a payment", async () => {
+  it("does not count from a pending charge, which still shows as paid", async () => {
     const f = await fixture(["2029-09-05"], { pending: true });
     await f.addBill("2029-09-05");
-    expect(await f.dues()).toEqual([["2030-02-05", "due"]]);
+    expect(await f.dues()).toEqual([
+      ["2029-09-05", "paid"],
+      ["2030-02-05", "due"],
+    ]);
   });
 
   it("keeps the typed date when it is added already ended", async () => {

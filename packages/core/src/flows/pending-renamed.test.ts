@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 import { categorize } from "../categorize/index.ts";
 import { demoSnapshot } from "../demo/index.ts";
 import type { Rule, Snapshot, Transaction } from "../domain.ts";
+import { postedCopies } from "../sync/pending-copies.ts";
 import { holds } from "../testkit/snapshot.ts";
 import { listedRows } from "./listed.ts";
-import { postedCopies } from "./pending.ts";
 
 const base = demoSnapshot();
 const template = base.transactions[0] as Transaction;

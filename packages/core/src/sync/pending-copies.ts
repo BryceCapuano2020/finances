@@ -1,8 +1,8 @@
 import { dayNumber } from "../dates.ts";
 import type { Transaction } from "../domain.ts";
 import { bankMerchantOf, sourceMerchantOf } from "../merchant/source.ts";
-import { BANK_ID_PREFIX } from "../sync/types.ts";
 import { mayBeOneShop } from "./shop-words.ts";
+import { BANK_ID_PREFIX } from "./types.ts";
 
 // A charge posts on its own purchase date or the day after, never before it.
 const GAPS = [0, 1];

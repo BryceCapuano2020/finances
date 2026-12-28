@@ -2,10 +2,9 @@ import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { pairRows } from "../sync/pair-rows.ts";
-import { BANK_ID_PREFIX, type MatchableRow } from "../sync/types.ts";
+import { BANK_ID_PREFIX, IMPORTED_ID_PREFIX, type MatchableRow } from "../sync/types.ts";
 import { perSnapshot } from "./memo.ts";
 
-export const IMPORTED_ID_PREFIX = "monarch:";
 export const POST_DAYS = 4;
 
 export const amountGroup = (t: Transaction): string => `${t.accountId}|${t.amountCents}`;
