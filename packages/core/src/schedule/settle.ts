@@ -1,5 +1,7 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
+import { postedCopies } from "../sync/pending-copies.ts";
+import { IMPORTED_ID_PREFIX } from "../sync/types.ts";
 import { dueDates, owedFrom } from "./cadence.ts";
 import { type Candidate, candidates } from "./candidates.ts";
 import { type DueCalendar, dueCalendar } from "./due-calendar.ts";
@@ -90,11 +92,20 @@ const stillOwed = (dues: Due[], keepCleared: boolean): Due[] => {
 const isHistory = (entry: ScheduleEntry, { payments, status }: Due) =>
   payments.length > 0 && (status === "paid" || owedFrom(entry) === entry.anchor);
 
-export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
-  const counted = entries.filter(isCounted);
-  const rows = transactions
-    .filter((t) => !t.pending && t.amountCents !== 0 && t.date <= today)
+const booked = (transactions: Transaction[], today: IsoDate) =>
+  transactions
+    .filter((t) => t.amountCents !== 0 && t.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+/**
+ * An imported pending row may never post. A pending deposit is not income yet, so it pays no
+ * paycheck either.
+ */
+const mayPay = (t: Transaction) =>
+  !t.pending || (t.amountCents < 0 && !t.id.startsWith(IMPORTED_ID_PREFIX));
+
+const settlerOver = (entries: ScheduleEntry[], rows: Transaction[], today: IsoDate) => {
+  const counted = entries.filter(isCounted);
   // The whole history settles together, so the range asked for never changes an answer.
   const settled = assign(counted, rows, today, dueCalendar(rows, today));
   return (from: IsoDate, to: IsoDate, keepCleared = false): Due[] => {
@@ -117,6 +128,27 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.entryId.localeCompare(b.entryId));
   };
 };
+
+/** Posted rows only, for what the schedule learns from. */
+export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) =>
+  settlerOver(
+    entries,
+    booked(transactions, today).filter((t) => !t.pending),
+    today,
+  );
+
+/** A pending charge pays as a posted one does, and never beside its posted row. */
+export const payingRows = (transactions: Transaction[], today: IsoDate) => {
+  const rows = booked(transactions, today).filter(mayPay);
+  const posted = postedCopies(rows);
+  return rows.filter((t) => !posted.has(t));
+};
+
+export const payingSettler = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+) => settlerOver(entries, payingRows(transactions, today), today);
 
 export const settlingRows = ({
   transactions,

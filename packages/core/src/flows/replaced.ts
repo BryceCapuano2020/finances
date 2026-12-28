@@ -1,8 +1,8 @@
 import { isExcluded } from "../budget/spend.ts";
 import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
+import { postedCopies } from "../sync/pending-copies.ts";
 import { perSnapshot } from "./memo.ts";
 import { neverPostedIds } from "./never-posted.ts";
-import { postedCopies } from "./pending.ts";
 
 export const replacedRows = perSnapshot((snapshot: Snapshot): Map<Transaction, Transaction> => {
   const unposted = neverPostedIds(snapshot);

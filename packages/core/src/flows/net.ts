@@ -2,10 +2,10 @@ import { isTransfer } from "../categorize/category-kind.ts";
 import { daysBetween } from "../dates.ts";
 import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { expandSplits } from "../splits/index.ts";
+import { compareIds } from "../sync/pending-copies.ts";
 import { perSnapshot } from "./memo.ts";
 import { neverPostedIds } from "./never-posted.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
-import { compareIds } from "./pending.ts";
 
 const AUTO_PAIR_DAYS = 3;
 

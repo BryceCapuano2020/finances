@@ -1,7 +1,7 @@
 import type { Snapshot, Transaction } from "../domain.ts";
+import { postedCopies } from "../sync/pending-copies.ts";
 import { perSnapshot } from "./memo.ts";
 import { neverPostedIds } from "./never-posted.ts";
-import { postedCopies } from "./pending.ts";
 
 const replacedIds = (
   rows: Transaction[],

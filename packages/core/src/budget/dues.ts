@@ -3,9 +3,9 @@ import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import {
   type Due,
   isCounted,
+  payingSettler,
   type ScheduleEntry,
   SHIFT_DAYS,
-  settler,
   settlingRows,
 } from "../schedule/index.ts";
 
@@ -35,7 +35,7 @@ const readerFor = (snapshot: Snapshot, today: IsoDate): Reader => {
   const known = days.get(today);
   if (known) return known;
   const entries = new Map(scheduleOf(snapshot).map((e) => [e.id, e]));
-  const settled = settler([...entries.values()], settlingRows(snapshot), today);
+  const settled = payingSettler([...entries.values()], settlingRows(snapshot), today);
   const reader: Reader = (from, to, keepCleared) =>
     settled(from, to, keepCleared).map((due) => ({
       ...due,

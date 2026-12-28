@@ -5,7 +5,7 @@ import { cycleDays } from "./cadence.ts";
 import { byName } from "./lookup.ts";
 import { statusesFrom } from "./overview.ts";
 import { knownPayees, namesOf } from "./payee.ts";
-import { settler } from "./settle.ts";
+import { payingRows, payingSettler } from "./settle.ts";
 import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
 
 const QUIET_CYCLES = 1.5;
@@ -33,13 +33,15 @@ export interface ScheduleRows {
 const problemOf = (
   entry: ScheduleEntry,
   charges: Transaction[],
+  waiting: Transaction[],
   today: IsoDate,
 ): ScheduleRow["problem"] => {
   const last = charges.at(-1);
   if (!last) return null;
   if (entry.state === "suggested" && entry.strength === "weak" && charges.length === 1)
     return { type: "once", date: last.date };
-  const quiet = daysBetween(last.date, today) > cycleDays(entry.cadence) * QUIET_CYCLES;
+  const quiet =
+    daysBetween(waiting.at(-1)?.date ?? last.date, today) > cycleDays(entry.cadence) * QUIET_CYCLES;
   return quiet ? { type: "quiet", date: last.date } : null;
 };
 
@@ -72,7 +74,7 @@ export const scheduleRows = (
   transactions: Transaction[],
   edits: ProposedEdit[],
   today: IsoDate,
-  duesIn = settler(entries, transactions, today),
+  duesIn = payingSettler(entries, transactions, today),
 ): ScheduleRows => {
   const listed = entries.filter((e) => e.state !== "dismissed");
   const statuses = statusesFrom(listed, duesIn, today);
@@ -82,14 +84,19 @@ export const scheduleRows = (
       .sort((a, b) => a.date.localeCompare(b.date)),
     namesOf,
   );
+  const pending = byName(
+    payingRows(transactions, today).filter((t) => t.pending),
+    namesOf,
+  );
   const rows = listed.map((entry): ScheduleRow => {
     const charges = named(knownPayees(entry.payees)).filter(
       (t) => Math.sign(t.amountCents) === Math.sign(entry.amountCents),
     );
+    const waiting = pending(knownPayees(entry.payees)).filter((t) => t.amountCents < 0);
     const ended = entry.endsOn !== null && entry.endsOn <= today;
     const own = edits.filter((e) => e.entryId === entry.id);
     const offered = own.some((e) => e.reason !== "amount");
-    const problem = ended || offered ? null : problemOf(entry, charges, today);
+    const problem = ended || offered ? null : problemOf(entry, charges, waiting, today);
     const at = statuses.get(entry.id);
     return {
       entry,

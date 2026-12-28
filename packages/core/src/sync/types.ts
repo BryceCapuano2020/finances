@@ -137,3 +137,4 @@ export const TOMBSTONES_TABLE = "removed_bank_rows";
 export const MERGED_TABLE = "merged_imports";
 export const KEPT_TABLE = "kept_pending_edits";
 export const BANK_ID_PREFIX = "plaid:";
+export const IMPORTED_ID_PREFIX = "monarch:";

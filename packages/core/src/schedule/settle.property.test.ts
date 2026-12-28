@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays } from "../dates.ts";
 import { holds } from "../testkit/snapshot.ts";
-import { dueDates, overpaidCents, settle, unpaidCents } from "./index.ts";
+import { dueDates, overpaidCents, payingSettler, settle, settler, unpaidCents } from "./index.ts";
 import { entry, row } from "./testkit.ts";
 import type { Cadence } from "./types.ts";
 
@@ -89,6 +89,33 @@ describe("settle over generated households", () => {
       }
       expect(sum(dues, (d) => d.paidCents) + sum(dues, unpaidCents)).toBe(
         sum(dues, (d) => d.expectedCents) + sum(dues, overpaidCents),
+      );
+    });
+  });
+});
+
+describe("pending charges over generated households", () => {
+  const some = fc.tuple(household, fc.array(fc.boolean(), { minLength: 30, maxLength: 30 }));
+
+  it("pay as posted ones do", () => {
+    holds(some, ([{ entries, history }, waits]) => {
+      const rows = history.map((t, i) => ({
+        ...t,
+        pending: t.amountCents < 0 && waits[i] === true,
+      }));
+      expect(payingSettler(entries, rows, TODAY)(FROM, TO)).toEqual(
+        settler(entries, history, TODAY)(FROM, TO),
+      );
+    });
+  });
+
+  it("never count a second time beside their posted row", () => {
+    holds(some, ([{ entries, history }, waits]) => {
+      const copies = history
+        .filter((t, i) => t.amountCents < 0 && waits[i])
+        .map((t) => ({ ...t, id: `plaid:${t.id}`, pending: true }));
+      expect(payingSettler(entries, [...history, ...copies], TODAY)(FROM, TO)).toEqual(
+        settler(entries, history, TODAY)(FROM, TO),
       );
     });
   });
