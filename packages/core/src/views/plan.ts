@@ -129,7 +129,7 @@ interface Exact {
   spentCents: number;
   hasAverage: boolean;
   /** The whole-dollar figure the Breakdown shows for this category, so Plan and Breakdown agree. */
-  sharedSpentCents?: number;
+  sharedSpentCents?: number | undefined;
 }
 
 // A hidden fixed category stays a bill, so Bills and Spending agree.
@@ -449,18 +449,10 @@ const markedPlanCents = (snapshot: Snapshot, month: IsoMonth, marked: BillRow[])
   );
 };
 
-// The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
-// each view built from them only chooses which rows to show.
-const planBuilder = (
-  snapshot: Snapshot,
-  month: IsoMonth,
-  { whole = true, keep, averages = false, today = snapshot.asOf, historyFrom }: PlanOptions = {},
-): ((showUnused: boolean) => PlanView) => {
+const spendingOf = (snapshot: Snapshot, month: IsoMonth, whole: boolean) => {
   const rest = withoutBillMoney(snapshot);
-  const counted = countedSpending(rest, month, true);
   const inCategory = monthSpendByCategory(rest, month, true);
   const all = monthSpendByCategory(snapshot, month, true);
-  const billedSpent = sum([...all.values()]) - sum([...inCategory.values()]);
   const known = new Set(snapshot.categories.map((c) => c.id));
   const spent = new Map<string, number>();
   for (const [categoryId, cents] of inCategory) {
@@ -471,7 +463,75 @@ const planBuilder = (
   if (whole)
     for (const slice of breakdownView(snapshot, `${month}-01`, monthEnd(month)).slices)
       for (const part of slice.inside ?? [slice]) shared.set(part.categoryId ?? "", part.cents);
-  const off = new Set(snapshot.budgetSettings?.offCategoryIds);
+  // Categories that gave money to Bills take their own figure, not the Breakdown's.
+  const moved = new Set(
+    [...all]
+      .filter(([id, cents]) => inCategory.get(id) !== cents)
+      .map(([id]) => (known.has(id) ? id : "")),
+  );
+  return {
+    rest,
+    spent,
+    billedSpent: sum([...all.values()]) - sum([...inCategory.values()]),
+    sharedOf: (ids: string[]): number | undefined =>
+      whole && !ids.some((id) => moved.has(id))
+        ? sum(ids.map((id) => shared.get(id) ?? 0))
+        : undefined,
+  };
+};
+
+const offIdsOf = (snapshot: Snapshot): Set<string> =>
+  new Set(snapshot.budgetSettings?.offCategoryIds);
+
+const hiddenIdsOf = (snapshot: Snapshot, off: Set<string>): string[] =>
+  snapshot.categories
+    .filter(
+      (c) => c.disabled && c.kind === "expense" && c.variability !== "fixed" && !off.has(c.id),
+    )
+    .map((c) => c.id);
+
+const flexibleSeen = new WeakMap<Snapshot, Map<string, number>>();
+
+/** The Flexible spent that Budget shows, without the rest of the plan. Every screen reads this. */
+export const flexibleShownCents = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  { whole = true }: ViewOptions = {},
+): number => {
+  const seen = flexibleSeen.get(snapshot) ?? new Map<string, number>();
+  flexibleSeen.set(snapshot, seen);
+  const key = `${month}|${whole}`;
+  const cents = seen.get(key) ?? deriveFlexibleShown(snapshot, month, whole);
+  seen.set(key, cents);
+  return cents;
+};
+
+const deriveFlexibleShown = (snapshot: Snapshot, month: IsoMonth, whole: boolean): number => {
+  const { spent, sharedOf } = spendingOf(snapshot, month, whole);
+  const off = offIdsOf(snapshot);
+  const groups = snapshot.categories
+    .filter((c) => isBudgeted(c) && !off.has(c.id) && (c.variability ?? "flexible") === "flexible")
+    .map((c) => [c.id]);
+  groups.push(hiddenIdsOf(snapshot, off));
+  const rows = groups.map((ids) => ({
+    shared: sharedOf(ids),
+    cents: sum(ids.map((id) => spent.get(id) ?? 0)),
+  }));
+  rows.push({ shared: sharedOf([""]), cents: spent.get(UNCATEGORIZED_ROW) ?? 0 });
+  const own = rows.filter((r) => r.shared === undefined);
+  return sum(rows.map((r) => r.shared ?? 0)) + shownCents(sum(own.map((r) => r.cents)), whole);
+};
+
+// The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
+// each view built from them only chooses which rows to show.
+const planBuilder = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  { whole = true, keep, averages = false, today = snapshot.asOf, historyFrom }: PlanOptions = {},
+): ((showUnused: boolean) => PlanView) => {
+  const { rest, spent, billedSpent, sharedOf } = spendingOf(snapshot, month, whole);
+  const counted = countedSpending(rest, month, true);
+  const off = offIdsOf(snapshot);
   const avgOf = new Map<string, CategoryAverage>(
     averages ? categoryAverages(rest, month, today).map((a) => [a.categoryId, a]) : [],
   );
@@ -492,13 +552,6 @@ const planBuilder = (
   const editOf = planEdits(snapshot, month, billClaims(marked));
   const labels = cellLabels(snapshot.categories);
   const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
-  // Categories that gave money to Bills take their own figure, not the Breakdown's.
-  const moved = new Set(
-    [...all]
-      .filter(([id, cents]) => inCategory.get(id) !== cents)
-      .map(([id]) => (known.has(id) ? id : "")),
-  );
-  const unmoved = (ids: string[]) => whole && !ids.some((id) => moved.has(id));
   const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
   return (showUnused) => {
@@ -541,7 +594,7 @@ const planBuilder = (
       const label = labels.get(c.id);
       if (label !== undefined && label !== c.name) row.view.label = label;
       if (outside) billedFromUnplanned += billed;
-      if (unmoved([c.id]) && !(outside && billed)) row.sharedSpentCents = shared.get(c.id) ?? 0;
+      if (!(outside && billed)) row.sharedSpentCents = sharedOf([c.id]);
       if (c.variability === "fixed")
         row.view.unbilledCents = shownCents(loose.get(c.id) ?? 0, whole);
       const used = row.capCents !== 0 || row.spentCents !== 0 || row.view.billed === true;
@@ -554,14 +607,10 @@ const planBuilder = (
     const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);
     if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0) {
       const row = exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage);
-      if (unmoved([""])) row.sharedSpentCents = shared.get("") ?? 0;
+      row.sharedSpentCents = sharedOf([""]);
       put(averages ? "flexible" : "unplanned", row);
     }
-    const hiddenIds = snapshot.categories
-      .filter(
-        (c) => c.disabled && c.kind === "expense" && c.variability !== "fixed" && !off.has(c.id),
-      )
-      .map((c) => c.id);
+    const hiddenIds = hiddenIdsOf(snapshot, off);
     if (hiddenIds.length > 0) {
       const hiddenSpent = sum(hiddenIds.map((id) => spent.get(id) ?? 0));
       const mine = hiddenIds.map((id) => averageFor(id) ?? NO_AVERAGE);
@@ -572,8 +621,7 @@ const planBuilder = (
           }
         : undefined;
       const row = exactRow(HIDDEN_ROW, "Hidden", 0, 0, hiddenSpent, whole, hiddenAverage, true);
-      if (unmoved(hiddenIds))
-        row.sharedSpentCents = sum(hiddenIds.map((id) => shared.get(id) ?? 0));
+      row.sharedSpentCents = sharedOf(hiddenIds);
       const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
       if (averages ? !idle || showUnused : hiddenSpent !== 0)
         put(averages ? "flexible" : "unplanned", row);
@@ -584,7 +632,7 @@ const planBuilder = (
     const offSpent = sum(offIds.map((id) => spent.get(id) ?? 0));
     if (offSpent !== 0) {
       const row = exactRow(TURNED_OFF_ROW, "Turned off", 0, 0, offSpent, whole, undefined, true);
-      if (unmoved(offIds)) row.sharedSpentCents = sum(offIds.map((id) => shared.get(id) ?? 0));
+      row.sharedSpentCents = sharedOf(offIds);
       put("unplanned", row);
     }
 

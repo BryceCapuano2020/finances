@@ -1,6 +1,7 @@
 import {
-  headlineFigures,
+  flexibleShownCents,
   type Insight,
+  monthOf,
   type ReviewItem,
   reviewQueue,
   type Snapshot,
@@ -153,7 +154,7 @@ export const reviewCount: View = (context, params: Params = {}) => ({
 
 export const review: View = (context, params: Params = {}) => {
   const view = prepare(context, params);
-  const { snapshot, today, historyFrom, money } = view;
+  const { snapshot, today, money } = view;
   const { fresh, items } = queueFor(snapshot, params.visit);
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const live = items.map((i) => byId.get(i.transaction.id) ?? i.transaction);
@@ -179,7 +180,9 @@ export const review: View = (context, params: Params = {}) => {
             reviewedLabel: "Reviewed",
             reviewed: done.filter(Boolean).length,
             spentLabel: "Spent",
-            spent: money.formatNet(headlineFigures(snapshot, today, historyFrom).spentCents),
+            spent: money.formatNet(
+              flexibleShownCents(snapshot, monthOf(today), { whole: money.whole }),
+            ),
           },
     insights: insights.map((i) => insightRow(money, i)),
     visit: items.map(({ transaction, ...rest }): Visit => ({ ...rest, id: transaction.id })),
