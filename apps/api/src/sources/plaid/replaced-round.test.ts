@@ -4,7 +4,6 @@ import {
   type LinkPreview,
   replacementView,
   startOfReview,
-  tickNone,
   tickPart,
 } from "@finances/views/connections/review";
 import fc from "fast-check";
@@ -66,10 +65,10 @@ const chosen = (preview: LinkPreview, { ticked, thatWasAll }: Scenario) => {
   let { picks, replaced } = startOfReview(preview, DAY);
   const sent = preview.accounts.filter((a) => a.cents != null);
   for (const [i, a] of sent.entries()) {
-    if (Boolean(replaced.parts[a.plaidAccount]) === ticked[i]) continue;
-    ({ picks, replaced } = tickPart(picks, replaced, a.plaidAccount, LUMP));
+    if (Boolean(replaced.parts[a.plaidAccount]) !== ticked[i])
+      ({ picks, replaced } = tickPart(picks, replaced, a.plaidAccount, LUMP));
+    picks = { ...picks, [a.plaidAccount]: picks[a.plaidAccount] ?? null };
   }
-  if (!Object.keys(replaced.parts).length) replaced = tickNone(replaced, LUMP);
   replaced = { ...replaced, chosenAll: new Set(thatWasAll ? [LUMP] : []) };
   return { picks, view: replacementView(preview, picks, replaced, DAY) };
 };

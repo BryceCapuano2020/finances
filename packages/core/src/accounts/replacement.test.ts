@@ -5,6 +5,7 @@ import {
   leavesMoneyOut,
   linkWorth,
   type Replacement,
+  replacedShownCents,
   replacementFigures,
 } from "./replacement.ts";
 
@@ -195,5 +196,30 @@ describe("choices that would take what is left out of an imported account", () =
   it("is not so while more is to come, or for a new account", () => {
     expect(says(1_000_000, { matches: {}, parts: { a: "w" } })).toBe(false);
     expect(says(1_000_000, { matches: { a: null } })).toBe(false);
+  });
+});
+
+describe("the Replaced figure", () => {
+  const shown = (taken: number, whole: boolean) => {
+    const figures = replacementFigures({
+      netWorthCents: 1_000_040,
+      wholes: [{ id: "old", cents: 1_000_040, counted: [{ cents: 500_040 }] }],
+      accounts: [{ id: "a", cents: taken }],
+      parts: { a: "old" },
+      chosenAll: new Set(),
+    }).wholes.old;
+    return figures && replacedShownCents(figures, whole);
+  };
+
+  it("adds what replaced it earlier to what replaces it now", () => {
+    expect(shown(300_030, false)).toBe(800_070);
+  });
+
+  it("is never more than the account held", () => {
+    expect(shown(2_000_000, false)).toBe(1_500_080);
+  });
+
+  it("is Balance less Not replaced as shown in whole dollars", () => {
+    expect(shown(300_030, true)).toBe(800_100);
   });
 });

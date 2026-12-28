@@ -10,15 +10,18 @@ import {
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
+import { CompareChip } from "../../components/CompareChip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
-import { NetWorth, shownChange, signedChange } from "../../components/NetWorth.tsx";
+import { Figure, shownChange } from "../../components/NetWorth.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useHoldNote } from "../../hooks/useHoldNote.ts";
 import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
-import { footerText, waitsForBank } from "../../lib/plaidReview.ts";
+import { formatDollars } from "../../lib/format.ts";
+import { footerText, replaceRows } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
+import { NewAccounts } from "./NewAccounts.tsx";
 import { ReplacedBy } from "./ReplacedBy.tsx";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
@@ -91,6 +94,27 @@ const Linking = ({
   </div>
 );
 
+const Worth = ({ now, after }: { now: number; after: number | null }) => {
+  const change = shownChange(now, after);
+  return (
+    <section className="px-worth" aria-label="Net worth">
+      <Figure label="Net worth now" cents={now} />
+      <Figure label="After" cents={after}>
+        {change ? (
+          <CompareChip
+            chip={{
+              arrow: change < 0 ? "down" : "up",
+              tone: change < 0 ? "neg" : "pos",
+              amount: formatDollars(change),
+            }}
+            versus="now"
+          />
+        ) : null}
+      </Figure>
+    </section>
+  );
+};
+
 export const LinkReview = () => {
   const itemId = useLocation().params.get("item") ?? "";
   const { plaidItems } = useData();
@@ -98,10 +122,15 @@ export const LinkReview = () => {
   const review = useLinkReview(itemId);
   const { preview, status, missing } = review;
   const [discarding, setDiscarding] = useState(false);
-  const wholes = new Set(preview?.wholes?.map((w) => w.id));
-  const note = useHoldNote(preview, Boolean(review.view?.cards.some((c) => c.held)));
-  const worth = review.view?.netWorth;
-  const change = worth ? shownChange(worth.now, worth.after) : null;
+  const cards = review.view?.cards.filter((c) => c.ask) ?? [];
+  const note = useHoldNote(
+    preview,
+    cards.some((c) => c.held),
+  );
+  const rows = preview
+    ? replaceRows(preview, review.picks, review.replaced, review.view?.cards ?? [], review.nameOf)
+    : [];
+  const inRows = new Set(rows.map((r) => r.account.plaidAccount));
   return (
     <>
       <PageHead title={name} />
@@ -143,33 +172,37 @@ export const LinkReview = () => {
           <p className="muted pad">Nothing to review</p>
         ) : status === "ready" && preview ? (
           <>
-            {review.view?.cards.map((whole) => (
+            {rows.length > 0 ? (
+              <NewAccounts
+                rows={rows}
+                accepted={review.accepted}
+                onReplace={review.replaceWith}
+                onToggleLikely={review.toggleLikely}
+              />
+            ) : null}
+            {cards.map((whole) => (
               <ReplacedBy
                 key={whole.id}
                 whole={whole}
                 note={whole.held ? note : null}
-                onPart={(account) => review.togglePart(account, whole.id)}
-                onNone={() => review.toggleNone(whole.id)}
                 onAll={(all) => review.chooseAll(whole.id, all)}
               />
             ))}
-            {preview.accounts.map((a) => (
-              <ReviewAccount
-                key={a.plaidAccount}
-                account={a}
-                pick={review.picks[a.plaidAccount]}
-                role={review.view?.roles[a.plaidAccount]}
-                wholes={wholes}
-                carded={wholes.size > 0 && a.type === "investment"}
-                waits={waitsForBank(preview, a)}
-                accepted={review.accepted}
-                nameOf={review.nameOf}
-                onPick={(value) => review.pick(a.plaidAccount, value)}
-                onToggleLikely={review.toggleLikely}
-              />
-            ))}
+            {preview.accounts
+              .filter((a) => !inRows.has(a.plaidAccount))
+              .map((a) => (
+                <ReviewAccount
+                  key={a.plaidAccount}
+                  account={a}
+                  pick={review.picks[a.plaidAccount]}
+                  accepted={review.accepted}
+                  nameOf={review.nameOf}
+                  onPick={(value) => review.pick(a.plaidAccount, value)}
+                  onToggleLikely={review.toggleLikely}
+                />
+              ))}
             <div className="px-bar">
-              {review.view?.netWorth ? <NetWorth {...review.view.netWorth} /> : null}
+              {review.view?.netWorth ? <Worth {...review.view.netWorth} /> : null}
               {missing > 0 ? (
                 <Chip tone="caution">
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
@@ -207,11 +240,11 @@ export const LinkReview = () => {
                   </Button>
                   <Button
                     variant="primary"
-                    disabled={missing > 0 || review.view?.unanswered || review.busy}
+                    disabled={missing > 0 || review.busy}
                     onClick={review.confirm}
                   >
                     <Check aria-hidden="true" strokeWidth={2} />
-                    {change ? `Confirm ${signedChange(change)}` : "Confirm"}
+                    Confirm
                   </Button>
                 </div>
               )}

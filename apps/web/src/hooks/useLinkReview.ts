@@ -3,6 +3,7 @@ import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import {
   type Choices,
+  chooseReplaces,
   confirmBody,
   defaultAccepted,
   keptChoices,
@@ -13,8 +14,6 @@ import {
   type Replaced,
   replacementView,
   startOfReview,
-  tickNone,
-  tickPart,
   untickFor,
 } from "../lib/plaidReview.ts";
 
@@ -139,16 +138,12 @@ export const useLinkReview = (itemId: string) => {
     });
   };
 
-  const togglePart = (account: string, whole: string) => {
+  const replaceWith = (account: string, value: string) => {
+    if (!preview) return;
     setError("");
-    const next = tickPart(picks, replaced, account, whole);
+    const next = chooseReplaces(preview, picks, replaced, account, value, today);
     setPicks(next.picks);
     setReplaced(next.replaced);
-  };
-
-  const toggleNone = (whole: string) => {
-    setError("");
-    setReplaced((current) => tickNone(current, whole));
   };
 
   const chooseAll = (whole: string, all: boolean) => {
@@ -260,8 +255,8 @@ export const useLinkReview = (itemId: string) => {
     pick,
     toggleLikely,
     view,
-    togglePart,
-    toggleNone,
+    replaceWith,
+    replaced,
     chooseAll,
     progress,
     confirm,

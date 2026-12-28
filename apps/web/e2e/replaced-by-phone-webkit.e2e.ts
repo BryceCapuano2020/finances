@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { demoPlaidItems } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
@@ -40,6 +40,12 @@ const preview = {
   ],
 };
 
+const choose = async (page: Page, name: string, option: string) => {
+  const added = page.getByRole("region", { name, exact: true });
+  await added.getByRole("button", { name: /^Replaces/ }).tap();
+  await added.getByRole("button", { name: new RegExp(`^${option}`) }).tap();
+};
+
 for (const height of [844, 664]) {
   test(`has Confirm and Discard free of the tab bar at 390 by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height });
@@ -66,11 +72,10 @@ for (const height of [844, 664]) {
     }
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.screenshot({ path: `test-results/replaced-phone-${height}.png` });
-    await page.getByRole("checkbox", { name: /Roth/ }).click();
-    await page.getByRole("checkbox", { name: /Brokerage/ }).click();
-    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveAccessibleName(
-      "Confirm +$15,000",
-    );
+    await choose(page, "Roth IRA", "Old investments");
+    await choose(page, "Brokerage", "Old investments");
+    await choose(page, "Health savings", "Nothing, new account");
+    await expect(page.getByRole("region", { name: "Net worth" })).toContainText("$75,000");
     const heights = await Promise.all(
       [/^Confirm/, "Discard"].map(async (name) => {
         const box = await page.getByRole("button", { name }).boundingBox();
@@ -95,7 +100,9 @@ test("says balances changed in the bar, above the buttons, until the next change
       stale: true,
     }),
   });
-  await page.getByRole("checkbox", { name: /Roth/ }).click();
+  await choose(page, "Roth IRA", "Old investments");
+  await choose(page, "Brokerage", "Nothing, new account");
+  await choose(page, "Health savings", "Nothing, new account");
   await page.getByRole("button", { name: /^Confirm/ }).click();
   const alert = page.getByRole("alert").filter({ hasText: "Balances changed" });
   await expect(alert).toBeInViewport({ ratio: 1 });
@@ -110,6 +117,6 @@ test("says balances changed in the bar, above the buttons, until the next change
     })
     .toBe(true);
   await page.screenshot({ path: "test-results/replaced-stale-664.png" });
-  await page.getByRole("checkbox", { name: /Brokerage/ }).click();
+  await choose(page, "Brokerage", "Old investments");
   await expect(page.getByText("Balances changed")).toHaveCount(0);
 });

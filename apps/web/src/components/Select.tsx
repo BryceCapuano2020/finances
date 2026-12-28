@@ -34,7 +34,7 @@ export const Select = ({
   picked,
   modes,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
