@@ -716,7 +716,7 @@
   flex: none;
 }
 .px-replaces .menu-popover {
-  max-width: min(420px, calc(100vw - 2 * var(--s4)));
+  width: 0;
 }
 .px-replaces .menu-option {
   min-height: 44px;

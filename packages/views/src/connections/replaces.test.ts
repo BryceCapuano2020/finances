@@ -5,10 +5,14 @@ import {
   keptChoices,
   type LinkPreview,
   missingPicks,
+  type Picks,
+  type Replaced,
   type ReviewAccount,
   replacementView,
   startOfReview,
 } from "./review.ts";
+
+type Answers = { picks: Picks; replaced: Replaced };
 
 const DAY = "2030-11-10";
 const OLD = "old";
@@ -256,5 +260,89 @@ describe("answers after the preview is read again", () => {
     const next = keptChoices(before, kept(), fresh, DAY);
     expect(next.picks.a).toBeUndefined();
     expect(next.replaced.parts).toEqual({});
+  });
+});
+
+describe("Remove stays only for what was on screen", () => {
+  const sure = { kind: "sure" as const, plaid: "a", monarch: OLD };
+  const preview = link([account("a", 5_900_000, sure), account("b", 100_000)]);
+  const started = () => ({ ...startOfReview(preview, DAY), accepted: new Set<string>() });
+  const keep = <T extends { replaced: Replaced }>(state: T): T => ({
+    ...state,
+    replaced: { ...state.replaced, chosenAll: new Set<string>() },
+  });
+  const choose = (of: LinkPreview, state: Answers, id: string, value: string) =>
+    chooseReplaces(of, state.picks, state.replaced, id, value, DAY);
+  const chosen = (state: Answers) => [...state.replaced.chosenAll];
+
+  it("changes nothing when the same value is picked again", () => {
+    const kept = keep(started());
+    const again = choose(preview, kept, "a", OLD);
+    expect(again.picks).toBe(kept.picks);
+    expect(again.replaced).toBe(kept.replaced);
+  });
+
+  it("goes back to Keep when an account is added beside the sure one", () => {
+    expect(chosen(choose(preview, started(), "b", OLD))).toEqual([]);
+  });
+
+  it("stays Keep when the added account leaves again", () => {
+    const added = choose(preview, started(), "b", OLD);
+    expect(chosen(choose(preview, added, "b", NEW_CHOICE))).toEqual([]);
+  });
+
+  it("starts on Keep with two sure close accounts for one old account", () => {
+    const two = link([account("a", 5_900_000, sure), account("b", 5_900_000, sure)]);
+    expect(chosen(startOfReview(two, DAY))).toEqual([]);
+  });
+
+  const read = (before: LinkPreview, state: Answers, fresh: LinkPreview) =>
+    keptChoices(before, { ...state, accepted: new Set() }, fresh, DAY);
+
+  it("keeps Remove when a new read changes nothing", () => {
+    expect(chosen(read(preview, started(), preview))).toEqual([OLD]);
+  });
+
+  it("goes back to Keep when the sure account reads back far lower", () => {
+    const fresh = link([account("a", 3_000_000, sure), account("b", 100_000)]);
+    const next = read(preview, started(), fresh);
+    expect(next.replaced.parts).toEqual({ a: OLD });
+    expect(chosen(next)).toEqual([]);
+  });
+
+  it("does not turn a Keep into Remove on a new read", () => {
+    const fresh = link([account("a", 5_950_000, sure), account("b", 100_000)]);
+    expect(chosen(read(preview, keep(started()), fresh))).toEqual([]);
+  });
+
+  it("goes back to Keep when the old account's amount changes", () => {
+    const fresh = link(preview.accounts, { wholes: [whole(OLD, 8_000_000)] });
+    expect(chosen(read(preview, started(), fresh))).toEqual([]);
+  });
+
+  it("goes back to Keep when its account waits and another is picked", () => {
+    const fresh = link([account("a", null, sure), account("b", 100_000)]);
+    const next = read(preview, started(), fresh);
+    expect(chosen(choose(fresh, next, "b", OLD))).toEqual([]);
+  });
+
+  it.each([
+    ["an old account for a row", "investment", [whole(OLD, 6_000_000)]],
+    ["a removed account for a row", "investment", [whole(ROTH, 1_000_000)]],
+    ["a candidate for a cash account", "depository", []],
+  ])("asks again when %s is no longer offered", (_, type, wholes) => {
+    const offering = (ids: string[]) => ({
+      ...account("a", 100_000, {
+        kind: "ambiguous",
+        plaid: "a",
+        candidates: ids.map((id) => ({ id, name: id })),
+      }),
+      type,
+    });
+    const before = link([offering(["gone", "other"])], { wholes });
+    const state = { picks: { a: "gone" }, replaced: { parts: {}, chosenAll: new Set<string>() } };
+    const next = read(before, state, link([offering(["other"])], { wholes }));
+    expect(next.picks).toEqual({ a: undefined });
+    expect(missingPicks(next.picks)).toBe(1);
   });
 });

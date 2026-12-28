@@ -256,6 +256,72 @@ export const defineReplacedByTests = () => {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     });
 
+  const sureClose = (cents: number) => ({
+    ...preview,
+    accounts: [
+      {
+        ...account("p-401k", "Work 401(k)", cents),
+        match: { kind: "sure", plaid: "p-401k", monarch: whole.id },
+      },
+      account("p-roth", "Roth IRA", 50_000),
+    ],
+  });
+
+  test("leaves Keep when the same old account is picked again", async ({ page }) => {
+    const { card } = await open(page, sureClose(5_900_000), []);
+    await choose(page, "Roth IRA", NEW);
+    await card.getByText("Keep $1,000").click();
+    await choose(page, "Work 401(k)", "Old investments");
+    await expect(card.getByRole("radio", { name: /^Keep/ })).toBeChecked();
+  });
+
+  test("goes back to Keep when another account is added", async ({ page }) => {
+    const { card } = await open(page, sureClose(5_900_000), []);
+    await expect(card.getByRole("radio", { name: /^Remove/ })).toBeChecked();
+    await choose(page, "Roth IRA", "Old investments");
+    await expect(card.getByRole("radio", { name: /^Keep/ })).toBeChecked();
+  });
+
+  for (const [when, cents, checked] of [
+    ["keeps Remove when nothing changed", 5_900_000, /^Remove/],
+    ["goes back to Keep when the balance reads far lower", 3_000_000, /^Keep/],
+  ] as const)
+    test(`after a refused confirm, ${when}`, async ({ page }) => {
+      const { card } = await open(page, sureClose(5_900_000), []);
+      let refused = false;
+      await page.route("**/api/plaid/items/item9/preview", (r) =>
+        r.fulfill({ json: sureClose(refused ? cents : 5_900_000) }),
+      );
+      await page.route("**/api/plaid/items/item9/confirm", (r) => {
+        refused = true;
+        return r.fulfill({ status: 409, json: { error: "Balances changed", stale: true } });
+      });
+      await page.reload();
+      await choose(page, "Roth IRA", NEW);
+      await expect(card.getByRole("radio", { name: /^Remove/ })).toBeChecked();
+      await page.getByRole("button", { name: "Confirm" }).click();
+      await expect(page.getByRole("alert")).toContainText("Balances changed");
+      await expect(card.getByRole("radio", { name: checked })).toBeChecked();
+    });
+
+  test("keeps the open list inside its field with long names", async ({ page }) => {
+    const name = "Managed Rollover Individual Retirement Account For Long Term Savings";
+    await open(
+      page,
+      {
+        ...single(2_000_000),
+        wholes: [whole, { ...whole, id: "monarch:long", name: `${name} imported` }],
+      },
+      [],
+    );
+    await replaces(page, "Work 401(k)").click();
+    const list = await row(page, "Work 401(k)").locator(".menu-popover").boundingBox();
+    const trigger = await replaces(page, "Work 401(k)").boundingBox();
+    expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThanOrEqual(
+      (trigger?.x ?? 0) + (trigger?.width ?? 0) + 0.5,
+    );
+  });
+
   test("is answered by keyboard", async ({ page }) => {
     const { card } = await open(page, single(2_000_000), []);
     await replaces(page, "Work 401(k)").focus();
@@ -476,10 +542,10 @@ export const defineReplacedByTests = () => {
       await expect(page.getByRole("alert")).toContainText("Balances changed");
       await expect(replaces(page, "Roth IRA")).toContainText("Old investments");
       await expect(row(page, "Roth IRA")).toContainText("$21,000");
-      await expect(card.getByRole("radio", { name: /^Remove/ })).toBeChecked();
+      await expect(card.getByRole("radio", { name: /^Keep/ })).toBeChecked();
       if (gone) await expect(row(page, "Brokerage")).toHaveCount(0);
       else await expect(replaces(page, "Brokerage")).toContainText("Old investments");
-      await expect(worth.locator(".chip.neg")).toContainText(gone ? "$39,000" : "$29,000");
+      await expect(worth.locator(".chip")).toHaveCount(0);
     });
   }
 

@@ -106,7 +106,9 @@ export const startOfReview = (preview: LinkPreview, day: string) => {
   for (const [account] of sure) picks[account] = null;
   const replaced: Replaced = {
     parts: Object.fromEntries(sure),
-    chosenAll: new Set(sure.map(([, id]) => id)),
+    chosenAll: new Set(
+      sure.flatMap(([, id]) => (sure.filter(([, other]) => other === id).length === 1 ? [id] : [])),
+    ),
   };
   return { picks, replaced };
 };
@@ -116,6 +118,17 @@ export interface Choices {
   replaced: Replaced;
   accepted: ReadonlySet<string>;
 }
+
+const onScreen = (preview: LinkPreview, parts: Replaced["parts"], id: string): string => {
+  const whole = preview.wholes?.find((w) => w.id === id);
+  return JSON.stringify([
+    whole?.cents,
+    whole?.counted.map((c) => c.cents),
+    preview.accounts
+      .flatMap((a) => (parts[a.plaidAccount] === id ? [[a.plaidAccount, a.cents]] : []))
+      .sort(),
+  ]);
+};
 
 export const keptChoices = (
   before: LinkPreview,
@@ -128,34 +141,35 @@ export const keptChoices = (
   const seen = new Set(
     before.accounts.flatMap((a) => (waitsForBank(before, a) ? [] : [a.plaidAccount])),
   );
-  const stays = new Set(
-    preview.accounts.flatMap(({ plaidAccount: id, ...a }) => {
-      const part = kept.replaced.parts[id];
-      const gone = part !== undefined && !wholes.has(part);
-      return seen.has(id) && !gone && !waitsForBank(preview, { ...a, plaidAccount: id })
-        ? [id]
-        : [];
-    }),
-  );
-  const merged = <T>(fresh: Record<string, T>, old: Record<string, T>): Record<string, T> =>
-    Object.fromEntries([
-      ...Object.entries(fresh).filter(([account]) => !stays.has(account)),
-      ...Object.entries(old).filter(([account]) => stays.has(account)),
-    ]);
-  const offered = (ids: ReadonlySet<string> = new Set()) => [...ids].filter((id) => wholes.has(id));
+  const picks: Picks = {};
+  const parts: Replaced["parts"] = {};
+  for (const account of preview.accounts) {
+    const id = account.plaidAccount;
+    const stays = seen.has(id) && !waitsForBank(preview, account);
+    const from = stays ? kept : start;
+    const pick = from.picks[id];
+    const part = from.replaced.parts[id];
+    const gone =
+      (part !== undefined && !wholes.has(part)) ||
+      (pick !== undefined &&
+        !optionsFor(account, () => undefined, wholes).some((o) => o.value === pick));
+    picks[id] = gone ? undefined : pick;
+    if (!gone && part !== undefined) parts[id] = part;
+  }
+  const chosenAll = [...kept.replaced.chosenAll].filter((id) => {
+    if (!wholes.has(id)) return false;
+    const shown = onScreen(preview, parts, id);
+    return (
+      shown === onScreen(before, kept.replaced.parts, id) ||
+      (start.replaced.chosenAll.has(id) && shown === onScreen(preview, start.replaced.parts, id))
+    );
+  });
   const oldRows = new Set(
     before.accounts.flatMap((a) => a.adopted.likely.map((pair) => pair.plaid_id)),
   );
   return {
-    picks: merged(start.picks, kept.picks),
-    replaced: {
-      parts: Object.fromEntries(
-        Object.entries(merged(start.replaced.parts, kept.replaced.parts)).filter(([, id]) =>
-          wholes.has(id),
-        ),
-      ),
-      chosenAll: new Set(offered(kept.replaced.chosenAll)),
-    },
+    picks,
+    replaced: { parts, chosenAll: new Set(chosenAll) },
     accepted: new Set([
       ...kept.accepted,
       ...[...defaultAccepted(preview.accounts)].filter((row) => !oldRows.has(row)),
