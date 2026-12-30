@@ -17,6 +17,7 @@ report_fail() { :; }
 merge_kept() { merged="$merged $*"; }
 failed_files() { echo e2e/x.e2e.ts; }
 rerun_e2e() { $e2e_rerun_passes; }
+reviewed_only() { return 1; }
 check_main() { :; }
 batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err"; $touches; }
 base=main-sha
@@ -460,6 +461,15 @@ lock_wait() (
   cp "$here/merge-pr.sh" "$here/cloud-run.sh" "$box/run/scripts/"
   mkdir "$box/run/apps/web/e2e" && touch "$box/run/apps/web/e2e/x.e2e.ts" "$box/run/package-lock.json"
   echo 1 >"$box/run/.nvmrc"
+  cat >"$box/verify/demo-year.sh" <<'YEAR'
+use_demo_year() {
+  [ -z "${NOYEAR:-}" ] || return 1
+  local dir file
+  shift
+  for dir; do for file in "$dir"/*.ts; do grep -q shifted "$file" || echo shifted >>"$file"; done; done
+}
+YEAR
+  [ -z "${YEARFILE:-}" ] || eval "$YEARFILE"
   [ -z "${PAIR:-}${TRIO:-}" ] || touch "$box/run/apps/web/e2e/y.e2e.ts"
   g run add -A && g run commit -qm base && g run push -q origin HEAD:main
   for ((n = 1; n <= ${PRS:-2}; n++)); do
@@ -537,6 +547,12 @@ GH
 case "$*" in
   *process.execPath*) echo "$3" >>"$BOX/node"; . "$BOX/lib"; eval "${AFTER_LOCK:-}" >/dev/null 2>&1; echo "$BOX/bin/node" ;;
   "playwright test"*)
+    broken() { [ -n "${NOLOAD:-}" ] && [ -e e2e/holdout/feat/q.e2e.ts ] && eval "$NOLOAD"; }
+    case "$*" in *--list*) pwd >>"$BOX/listed-in"; ! broken || exit 1; exit 0 ;; esac
+    ! broken || exit 1
+    case "${EMPTY:-}:$*" in ?*:*--shard=2/2*) exit 0 ;; esac
+    case "${SKIPS:-}:$*" in ?*:*--shard=2/2*) printf 'Running 1 test using 1 worker\n  1 skipped\n'; exit 0 ;; esac
+    case "${ALLFAIL:-}:$*" in ?*:*--shard=*) printf 'Running 1 test using 1 worker\n[1/1] [chromium] \xe2\x80\xba e2e/holdout/feat/q.e2e.ts:1:1 \xe2\x80\xba purple walrus\n' ;; esac
     out="" heads="" n=0
     add() { out="$out    [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; heads="$heads  1) [chromium] \xe2\x80\xba $1 \xe2\x80\xba $2\n"; n=$((n + 1)); }
     case "${FLAKE:-}:$*" in ?*:*--shard=1/2*) [ ! -e ../../file1 ] || [ ! -e ../../file2 ] || add e2e/x.e2e.ts:1:1 x ;; esac
@@ -565,7 +581,7 @@ case "$*" in
       esac
     fi
     case "${CRASH:-}:$*" in ?*:*--shard=2/2*) [ "$CRASH" = once ] && [ -e "$BOX/crashed" ] || { touch "$BOX/crashed"; exit 1; } ;; esac
-    [ "$n" -eq 0 ] || { printf "$heads  $n failed\n$out"; case "$*" in *--shard=*) printf '  1 passed (1s)\n%b' "${CUT:-}" ;; *) printf '%b' "${CUT_ALONE:-}" ;; esac; exit 1; }
+    [ "$n" -eq 0 ] || { printf "$heads  $n failed\n$out"; case "$*" in *--shard=*) [ -n "${ALLFAIL:-}" ] || printf '  1 passed (1s)\n'; printf '%b' "${CUT:-}" ;; *) printf '%b' "${CUT_ALONE:-}" ;; esac; exit 1; }
     case "$*" in *--shard=*) echo "  1 passed (1s)" ;; esac
     case "$*" in *e2e/x.e2e.ts*) echo x >>"$BOX/reruns"; . "$BOX/lib"; event="RERUN$(grep -c . "$BOX/reruns")"; eval "${!event:-}" >/dev/null 2>&1 ;; esac
     [ ! -e "$BOX/e2e_fails" ] || { printf '  1 failed\n    [chromium] \xe2\x80\xba e2e/x.e2e.ts:1:1 \xe2\x80\xba x\n'; exit 1; }
@@ -610,6 +626,7 @@ NPM
   echo "fails: $(cat "$box/verify/verdicts/"*.md | grep -c '^Verdict: FAIL')"
   cat "$box/out"
   cat "$box/raised" 2>/dev/null
+  echo "left: $(grep -e '-main/apps/web$' "$box/listed-in" 2>/dev/null | sort -u | while read -r dir; do [ ! -d "${dir%/apps/web}" ] || echo "${dir%/apps/web}"; done | grep -c .)"
   rm -rf "$box"
 )
 said() { grep -cE "$1" <<<"$run"; }
@@ -1014,10 +1031,13 @@ placed() (
   holdout_dir() { echo "$tmp/placed-src"; }
   mkdir -p "$tmp/placed-src" && : >"$tmp/placed-src/q.e2e.ts"
   place_unit() { echo "$1 $2"; }
+  leave_out_unloadable() { :; }
+  shift_years() { echo "${1#"$work-e2e"/}" >>"$tmp/shifted"; }
   add_holdouts | grep -v Running | tr '\n' ' '
   ls "$tmp/placed-e2e/apps/web/e2e/holdout" | tr '\n' ' '
 )
 expect "a carried feature brings its e2e checks and no unit checks" "$(placed)" "own core own api other own "
+expect "the years of every copied check are shifted" "$(sort -u "$tmp/shifted" | tr '\n' ' ')" "apps/web/e2e/holdout/other apps/web/e2e/holdout/own "
 
 run="$(GITHUB_RUN=green BEFORE='touch "$BOX/e2e_fails"' PRS=1 lock_wait : 1)"
 expect "a check that fails twice in an untouched file merges on a green GitHub run" "$(merges)" "merge 1 "
@@ -1048,6 +1068,34 @@ run="$(REVIEWED=1 HIDDEN='[ ! -e ../../file1 ] || exit 1' PRS=1 lock_wait : 1)"
 expect "one that only the PR cannot load fails it" "$(judged)" "rc=1 merged[] fails: 1 public=0"
 run="$(REVIEWED=1 REVIEWED_AS=vanished HIDDEN=true PRS=1 lock_wait : 1)"
 expect "a reviewed name with no checks is left out without a word" "$(merges)$(said 'vanished')" "merge 1 0"
+
+once='case "$*" in *--shard=*) true ;; *) false ;; esac'
+run="$(ALLFAIL=1 HIDDEN="$once" PRS=1 lock_wait : 1)"
+expect "a part with only failures does not read the next part's lines as failures" "$(judged)" "rc=0 merged[merge 1 ] fails: 0 public=0"
+
+run="$(EMPTY=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a part with no test counts as finished" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+run="$(SKIPS=1 HIDDEN='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "so does a part that only skips" "$(judged)" "rc=1 merged[] fails: 1 public=0"
+
+run="$(REVIEWED=1 HIDDEN=false NOLOAD=true lock_wait : 1 2)"
+expect "a file main cannot load is left out, its reviewer's PR waits and the other merges" "$(judged)" "rc=1 merged[merge 2 ] fails: 0 public=0"
+expect "it is named in the log" "$([ "$(said '^Left out, cannot load on main: e2e/holdout/feat/q\.e2e\.ts$')" -gt 0 ] && echo named)" named
+expect "and raised once, with no names" "$(said '^issue .*title=a hidden check cannot load on main ') $(public)" "1 0"
+expect "the copy of main is removed" "$(said '^left: 0$')" 1
+run="$(REVIEWED=1 HIDDEN=false NOLOAD='[ -e ../../file1 ]' PRS=1 lock_wait : 1)"
+expect "a file only the PR cannot load is that PR's failure" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[] fails: 1 public=0 0"
+run="$(REVIEWED='1 2' HIDDEN=false NOLOAD='[ -e ../../file1 ]' lock_wait : 1 2)"
+expect "in a batch only the PR that broke the load fails" "$(judged) $(said '^Left out, cannot load')" "rc=1 merged[merge 2 ] fails: 1 public=0 0"
+
+run="$(HIDDEN='! grep -q shifted e2e/holdout/feat/q.e2e.ts' PRS=1 lock_wait : 1)"
+expect "a hidden check runs with its years shifted" "$(judged)" "rc=0 merged[merge 1 ] fails: 0 public=0"
+run="$(NOYEAR=1 HIDDEN=false PRS=1 lock_wait : 1)"
+expect "the lane stops when the year cannot be read" "$(judged) $(said '^Could not set the demo year in the hidden checks, so this round stops')" "rc=70 merged[] fails: 0 public=0 1"
+for broken in 'rm "$box/verify/demo-year.sh"' 'echo "(" >>"$box/verify/demo-year.sh"'; do
+  run="$(YEARFILE="$broken" HIDDEN=false PRS=1 lock_wait : 1)"
+  expect "so it does when the year script is missing or broken" "$(judged) $(said '^Could not set the demo year in the hidden checks, so this round stops')" "rc=70 merged[] fails: 0 public=0 1"
+done
 
 long_status() (
   eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
