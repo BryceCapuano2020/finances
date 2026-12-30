@@ -46,10 +46,10 @@ Decisions are written down in [`docs/decisions`](docs/decisions) and the main de
 
 ## How it was made
 
-AI agents wrote the code. I decided what to build, set the rules and designed the process that checks their work.
+AI agents wrote the code. I decided what to make and set up how the work gets checked. [This page](https://brycecapuano2020.github.io/ingot/how/) has a diagram and what went wrong.
 
-1. A builder agent opens a pull request. It never sees the hidden tests.
-2. A second agent, which did not write the change, tries to break it and runs the hidden tests.
+1. An agent writes the change and opens a pull request. It is told to stay away from the hidden tests.
+2. A second agent, which did not write the change, tries to break it and runs the hidden tests. This review started on December 16, after about 390 changes.
 3. The change is tested again, merged with everything else that is ready.
 4. Before a release, the full suite runs on the exact version that would go live. I can overrule it, and I have a few times. It once stopped a release because a search took 0.18 seconds, and the limit is 0.15.
 
@@ -59,9 +59,11 @@ From December 11 to 27, 2026:
 |---|---|
 | Pull requests merged | 1,036 |
 | Versions checked by a second agent or the merge test | 1,037 |
-| Sent back | 247 |
+| Versions that did not pass | 247 |
 | Releases | 29 |
 | App code and test code | 98,000 and 155,000 lines of TypeScript |
+
+The 247 were not all bugs. Some conflicted with newer code, and some failed because of a problem with the tests.
 
 ## Run it
 
